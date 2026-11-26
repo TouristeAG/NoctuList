@@ -105,10 +105,10 @@ interface VolunteerPortalHost {
     /** Every guest form on this device, for decisions sent from the guest list page. */
     suspend fun guestForms(): List<GuestForm> = emptyList()
 
-    /** Every shift on this device, read for each guest list edit (grants given by shift types). */
+    /** The shifts the app shows, read for each guest list edit (grants given by shift types). */
     suspend fun jobs(): List<Job> = emptyList()
 
-    /** Every shift type on this device, read for each guest list edit. */
+    /** The shift types the app shows, read for each guest list edit. */
     suspend fun jobTypeConfigs(): List<JobTypeConfig> = emptyList()
 
     /**
@@ -791,9 +791,11 @@ class VolunteerPortalService(
                 host.volunteers().filter { it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId },
                 orgGuests(),
                 host.guestForms().filter { it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId },
-                // Same inputs as the publisher, so both see the same covered days.
+                // The ViewModel's job and shift type state, as the publisher gets it; both are
+                // then scoped to this organization in GuestListHolderGrants.
                 host.jobs(),
                 host.jobTypeConfigs(),
+                orgId,
             )
         }
         gateway.setPlainDocument(

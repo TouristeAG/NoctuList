@@ -52,7 +52,7 @@ data class GuestListCoverage(
             val perDay = linkedMapOf<String, MutableList<GuestListGrant>>()
             active.filterNot { it.unlimited }.forEach { grant ->
                 val last = grant.lastDayKey() ?: return@forEach
-                var key = maxOf(GuestListDays.key(grant.eventDateMillis), today)
+                var key = firstKey(grant, today)
                 while (key <= last) {
                     perDay.getOrPut(key) { mutableListOf() }.add(grant)
                     val next = GuestListDays.plusDays(key, 1)
@@ -71,15 +71,20 @@ data class GuestListCoverage(
          */
         fun grantIdFor(grants: List<GuestListGrant>, key: String, venue: String?, now: Long, offsetHours: Int): String? {
             val today = GuestListDays.todayKey(now, offsetHours)
-            if (key < today) return null
             return grants.filter { it.isActive(now, offsetHours) }
                 .sortedWith(compareBy({ it.eventDateMillis }, { it.id }))
                 .firstOrNull { grant ->
-                    val onDay = grant.unlimited ||
-                        (key >= GuestListDays.key(grant.eventDateMillis) && key <= (grant.lastDayKey() ?: key))
-                    onDay && (venue == null || DayCover(setOfNotBlank(grant.venueName), grant.id).allows(venue))
+                    coversDay(grant, key, today) && (venue == null || DayCover(setOfNotBlank(grant.venueName), grant.id).allows(venue))
                 }?.id
         }
+
+        /** First day [grant] covers: its own first day, never before [today]. Unlimited grants start [today]. */
+        private fun firstKey(grant: GuestListGrant, today: String): String =
+            if (grant.unlimited) today else maxOf(GuestListDays.key(grant.eventDateMillis), today)
+
+        /** Whether [grant] covers [key], with the same bounds [of] walks. */
+        private fun coversDay(grant: GuestListGrant, key: String, today: String): Boolean =
+            key >= firstKey(grant, today) && grant.lastDayKey().let { last -> last == null || key <= last }
 
         /** Whether [g] is a temporary guest of [key] in a venue [cover] allows. */
         fun coversGuest(key: String, cover: DayCover, g: Guest): Boolean {

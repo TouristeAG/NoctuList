@@ -297,6 +297,36 @@ class GuestPortalPublisherTest {
     }
 
     @Test
+    fun shiftTypesOfAnotherOrganizationDoNotCount() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(listOf(volunteer())).apply {
+            tempSpace = true
+            guests += listGuest("Ana", "TempNano00000000000001")
+        }
+        val job = Job(
+            jobNanoId = "JobNano00000000000001",
+            volunteerId = "V1",
+            jobType = com.eventmanager.app.data.models.JobType.BAR,
+            jobTypeName = "Bar",
+            venueName = "Club",
+            date = start,
+            shiftTime = com.eventmanager.app.data.models.ShiftTime.BEFORE_MIDNIGHT,
+            firebaseOrgId = ORG,
+        )
+        // Same name in another organization, listed last: it must not lengthen this one's access.
+        val configs = listOf(
+            JobTypeConfig(name = "Bar", guestListAccessDays = 1, firebaseOrgId = ORG),
+            JobTypeConfig(name = "Bar", guestListAccessDays = 5, firebaseOrgId = "org-b"),
+        )
+        run(gateway, host, jobs = listOf(job), configs = configs)
+        until("summary from the shift") { summaryOf(gateway) != null }
+        val summary = summaryOf(gateway).toString()
+        assertTrue(summary.contains(day1), summary)
+        assertFalse(summary.contains(GuestListDays.plusDays(day1, 4)), "the other organization's 5 days are not used")
+        assertFalse(summary.contains(GuestListDays.plusDays(day1, 1)), "one day only")
+    }
+
+    @Test
     fun removedGuestDeletesDayPage() = runBlocking {
         val gateway = FakeGateway()
         val host = FakeHost(listOf(listHolder(periodGrant()))).apply {

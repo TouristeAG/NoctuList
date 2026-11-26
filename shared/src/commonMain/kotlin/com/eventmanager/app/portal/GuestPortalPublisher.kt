@@ -112,7 +112,7 @@ internal class GuestPortalPublisher(
         if (host.temporaryGuestPortalEnabled()) {
             val offset = host.dateOffsetHours()
             val listVolunteers = volunteers.filter { (it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId) && it.portalEnabled && it.portalUid.isNotBlank() }
-            val grantsByUid = GuestListHolderGrants.byUid(listVolunteers, inOrg, jobs, jobTypeConfigs, offset)
+            val grantsByUid = GuestListHolderGrants.byUid(orgId, listVolunteers, inOrg, jobs, jobTypeConfigs, offset)
             val reviewsEnabled = host.portalValidateEnabled()
             val holderNames = (
                 volunteers.filter { (it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId) && it.portalUid.isNotBlank() }

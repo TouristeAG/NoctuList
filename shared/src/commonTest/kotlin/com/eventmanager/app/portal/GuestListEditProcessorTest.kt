@@ -402,8 +402,9 @@ class GuestListEditProcessorTest {
         jobs: List<Job> = emptyList(),
         configs: List<JobTypeConfig> = emptyList(),
         forms: List<GuestForm> = emptyList(),
+        orgId: String = "",
     ) = runBlocking {
-        GuestListEditProcessor(host, { now }, { journal += it }).apply(e, listOf(volunteer), host.guests.toList(), forms, jobs, configs)
+        GuestListEditProcessor(host, { now }, { journal += it }).apply(e, listOf(volunteer), host.guests.toList(), forms, jobs, configs, orgId)
     }
 
     private fun period(id: String, from: String, until: String, venue: String = "") =
@@ -455,6 +456,26 @@ class GuestListEditProcessorTest {
         assertEquals("REJECTED" to "NO_GRANT", runAt(now, addOn("20261206"), holderJson(""), listOf(job.copy(volunteerId = "V2")), configs), "another volunteer's shift")
         val revoked = GuestListGrants.revokeShift("", "j1", start("20261205"), "Admin", now)
         assertEquals("REJECTED" to "NO_GRANT", runAt(now, addOn("20261206"), holderJson(revoked), listOf(job), configs))
+        assertEquals(1, host.addedBatches.size)
+    }
+
+    @Test
+    fun shiftTypesOfAnotherOrganizationDoNotCount() {
+        val job = Job(
+            jobNanoId = "j1", volunteerId = "V1", jobType = JobType.BAR, jobTypeName = "Bar", venueName = "Groove",
+            date = noon("20261205"), shiftTime = ShiftTime.BEFORE_MIDNIGHT, firebaseOrgId = "org-a",
+        )
+        val now = noon("20261201")
+        val v = holderJson("")
+        // Same name in two organizations: only the edit's organization's setting counts, whatever the order.
+        val none = listOf(JobTypeConfig(name = "Bar", guestListAccessDays = 0, firebaseOrgId = "org-a"), JobTypeConfig(name = "Bar", guestListAccessDays = 2, firebaseOrgId = "org-b"))
+        assertEquals("REJECTED" to "NO_GRANT", runAt(now, addOn("20261205"), v, listOf(job), none, orgId = "org-a"))
+        val short = listOf(JobTypeConfig(name = "Bar", guestListAccessDays = 1, firebaseOrgId = "org-a"), JobTypeConfig(name = "Bar", guestListAccessDays = 5, firebaseOrgId = "org-b"))
+        assertEquals("REJECTED" to "NO_GRANT", runAt(now, addOn("20261207"), v, listOf(job), short, orgId = "org-a"))
+        assertEquals("DONE" to "", runAt(now, addOn("20261205"), v, listOf(job), short, orgId = "org-a"))
+        // A shift of another organization gives nothing either.
+        val mine = listOf(JobTypeConfig(name = "Bar", guestListAccessDays = 2, firebaseOrgId = "org-a"))
+        assertEquals("REJECTED" to "NO_GRANT", runAt(now, addOn("20261206"), v, listOf(job.copy(firebaseOrgId = "org-b")), mine, orgId = "org-a"))
         assertEquals(1, host.addedBatches.size)
     }
 
@@ -528,6 +549,8 @@ class GuestListEditProcessorTest {
         assertEquals(start("20261205"), GuestListEdit.parse("E9", doc + ("eventDateMillis" to event))!!.eventDateMillis, "the day key wins")
         assertNull(GuestListEdit.parse("E9", doc + ("dayKey" to "2026125")))
         assertNull(GuestListEdit.parse("E9", doc + ("dayKey" to "20261340")))
+        assertNull(GuestListEdit.parse("E9", doc + ("dayKey" to "20260231")))
+        assertNull(GuestListEdit.parse("E9", doc + ("dayKey" to "00000101")))
         assertNull(GuestListEdit.parse("E9", doc + ("dayKey" to "2026-12-5")))
         assertNull(GuestListEdit.parse("E9", doc + ("dayKey" to 20261205)))
         assertNull(GuestListEdit.parse("E9", doc - "dayKey"), "neither a day key nor a date")
