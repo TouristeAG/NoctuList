@@ -53,6 +53,20 @@ class GuestListCoverageTest {
     }
 
     @Test
+    fun finiteAllVenuesWinsOverUnlimitedVenue() {
+        val c = of(grant("U1", 0, venue = "A", unlimited = true), grant("G1", 3))
+        assertTrue(c.on(k(3))!!.venueNames.isEmpty())
+        assertEquals(setOf("A"), c.on(k(4))!!.venueNames)
+    }
+
+    @Test
+    fun unlimitedAllVenuesWinsOverFiniteVenue() {
+        val c = of(grant("U1", 0, unlimited = true), grant("G1", 3, venue = "B"))
+        assertTrue(c.on(k(3))!!.venueNames.isEmpty())
+        assertTrue(c.on(k(4))!!.venueNames.isEmpty())
+    }
+
+    @Test
     fun venueCompareIgnoresCase() {
         val cover = of(grant("G1", 1, venue = "Groove"), grant("G2", 1, venue = "GROOVE")).on(k(1))!!
         assertEquals(setOf("Groove"), cover.venueNames)

@@ -169,19 +169,17 @@ object GuestListPortalProjectionBuilder {
     ): Map<String, PortalProjection> {
         if (coverage.isEmpty) return emptyMap()
         val accessNames = accesses.associate { it.id to it.name }
-        val candidates = sortedSetOf<String>().apply {
-            addAll(coverage.days.keys)
-            if (coverage.unlimited != null) {
-                guests.filter { it.isTemporaryGuest }.mapNotNullTo(this) { g -> g.temporaryEventDate?.let { GuestListDays.key(it) } }
-                if (reviewsEnabled) reviewForms.mapTo(this) { GuestListDays.key(it.eventDateMillis) }
-            }
-        }.filter { it >= coverage.todayKey }
+        // Group once by day key: the cost follows the guests and forms, not the covered days.
+        val guestsByDay = guests.filter { it.isTemporaryGuest && it.temporaryEventDate != null }
+            .groupBy { GuestListDays.key(it.temporaryEventDate!!) }
+        val formsByDay = if (reviewsEnabled) reviewForms.groupBy { GuestListDays.key(it.eventDateMillis) } else emptyMap()
+        val candidates = (guestsByDay.keys + formsByDay.keys).filter { it >= coverage.todayKey }.sorted()
         val out = linkedMapOf<String, PortalProjection>()
         for (key in candidates) {
             val cover = coverage.on(key) ?: continue
             val start = GuestListDays.start(key) ?: continue
-            val members = sortedMembers(guests.filter { GuestListCoverage.coversGuest(key, cover, it) })
-            val reviews = if (reviewsEnabled) GuestListReviews.coveredOn(key, cover, reviewForms, orgId) else emptyList()
+            val members = sortedMembers(guestsByDay[key].orEmpty().filter { cover.allows(venueOf(it)) })
+            val reviews = GuestListReviews.coveredOn(key, cover, formsByDay[key].orEmpty(), orgId)
             if (members.isEmpty() && reviews.isEmpty()) continue
             val visibleUntil = TemporaryGuestPortalProjectionBuilder.visibleUntil(start, offsetHours)
             val payload = buildJsonObject {

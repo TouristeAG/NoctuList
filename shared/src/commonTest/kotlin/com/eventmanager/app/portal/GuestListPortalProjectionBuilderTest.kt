@@ -140,6 +140,15 @@ class GuestListPortalProjectionBuilderTest {
     }
 
     @Test
+    fun longGrantWithoutGuestsHasNoDayPages() {
+        val c = coverage(grant("G1", 0, 3659))
+        assertEquals(3660, c.days.size)
+        assertTrue(days(c, emptyList()).isEmpty())
+        assertEquals(setOf(k(5)), days(c, emptyList(), listOf(pendingForm(n = 5)), reviews = true).keys)
+        assertTrue(days(c, listOf(temp("B1", "Bob", n = -2))).isEmpty())
+    }
+
+    @Test
     fun dayPageHasNoNanoIdNorQr() {
         val a = temp("SECRETNANO000001", "Ann", used = 5L, access = "bs")
         val p = days(coverage(grant("G1", 0)), listOf(a)).getValue(k(0))
