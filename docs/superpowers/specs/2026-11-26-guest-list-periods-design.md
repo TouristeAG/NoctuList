@@ -138,7 +138,7 @@ liste est vide. Le `grantId` retenu pour le journal est celui du premier accès 
 le lieu.
 
 **Clé de jour** (mon choix) : `yyyymmdd` du jour calculé par
-`DateTimeUtils.getStartOfDayWithOffset(millis, offsetHours)` dans le fuseau de l'appareil. Elle
+`DateTimeUtils.getStartOfDayWithOffset(millis, offsetHours)` dans le fuseau de Genève (`GENEVA_TIMEZONE`, comme partout dans `DateTimeUtils`). Elle
 sert aux ids de pages de jour, aux clés de hash et aux modifications. La plateforme ne calcule
 jamais de jour à partir de millisecondes : elle manipule des clés.
 
@@ -239,7 +239,7 @@ modification, il republie le résumé et la page du jour touché.
 La publication doit aussi être relancée quand un shift ou un type de shift change (accès calculés),
 et à `visibleUntil` du premier jour couvert (`nextTemporaryExpiry`).
 
-## 7. Règles Firestore (v21)
+## 7. Règles Firestore (v22)
 
 ```
 match /orgs/{orgId}/guestListPortal/{uid}
@@ -260,7 +260,7 @@ par
 ```
 
 La page de jour est lisible seulement par le compte dont elle porte l'`uid`. Aucune `list`, aucune
-écriture côté web. `NOCTULIST_RULES_VERSION = 21`. Livraison : règles v21, hébergement et appareils
+écriture côté web. `NOCTULIST_RULES_VERSION = 22` (la v21 existe déjà). Livraison : règles v22, hébergement et appareils
 ensemble.
 
 ## 8. Migration
