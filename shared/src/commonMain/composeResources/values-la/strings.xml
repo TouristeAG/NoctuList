@@ -2953,6 +2953,14 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="guest_list_access_revoke">Removere</string>
     <string name="guest_list_access_given_by">Datus a %1$s die %2$s</string>
     <string name="guest_list_access_revoked_on">Remotus die %1$s</string>
+    <string name="guest_list_access_kind_date">Una dies</string>
+    <string name="guest_list_access_kind_period">Tempus</string>
+    <string name="guest_list_access_kind_unlimited">Sine fine</string>
+    <string name="guest_list_access_from">Ab</string>
+    <string name="guest_list_access_until">Ad</string>
+    <string name="guest_list_access_period">ab %1$s ad %2$s</string>
+    <string name="guest_list_access_unlimited">Sine fine</string>
+    <string name="guest_list_access_via_shift">Per vicem %1$s</string>
     <string name="guest_free_entry_venues">Introitus gratuitus in</string>
     <string name="sales_filter_status_label">Status</string>
     <string name="sales_filter_status_all">Omnia</string>

@@ -27,21 +27,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.eventmanager.app.portal.GuestListDays
 import com.eventmanager.app.portal.GuestListGrant
 import com.eventmanager.app.portal.GuestListGrants
 import com.eventmanager.app.portal.PortalHolder
+import com.eventmanager.app.portal.SHIFT_GRANT_PREFIX
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.close
 import com.eventmanager.app.resources.guest_list_access_add
 import com.eventmanager.app.resources.guest_list_access_all_venues
 import com.eventmanager.app.resources.guest_list_access_current
+import com.eventmanager.app.resources.guest_list_access_from
 import com.eventmanager.app.resources.guest_list_access_given_by
 import com.eventmanager.app.resources.guest_list_access_history
+import com.eventmanager.app.resources.guest_list_access_kind_date
+import com.eventmanager.app.resources.guest_list_access_kind_period
+import com.eventmanager.app.resources.guest_list_access_kind_unlimited
 import com.eventmanager.app.resources.guest_list_access_none
+import com.eventmanager.app.resources.guest_list_access_period
 import com.eventmanager.app.resources.guest_list_access_revoke
 import com.eventmanager.app.resources.guest_list_access_revoked_on
 import com.eventmanager.app.resources.guest_list_access_title
+import com.eventmanager.app.resources.guest_list_access_unlimited
+import com.eventmanager.app.resources.guest_list_access_until
+import com.eventmanager.app.resources.guest_list_access_via_shift
 import com.eventmanager.app.resources.portal_invites_venue
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.launch
@@ -59,18 +69,26 @@ private fun dateTime(millis: Long): String =
         .format(Instant.ofEpochMilli(millis).atZone(com.eventmanager.app.ui.utils.GuestListDefaultZoneId))
 
 /**
- * "Manage guest list access" (spec guest list access §6.1): current grants with Revoke, then the
- * history apart, and a new grant for a date and an optional venue.
+ * "Manage guest list access" (spec guest list periods §6.1): current grants (manual, then those
+ * of shifts) each with Remove, the history apart, and a new grant for a date, a period or without end.
  */
 @Composable
 fun GuestListGrantsDialog(viewModel: EventManagerViewModel, holder: PortalHolder, onDismiss: () -> Unit) {
     val volunteers by viewModel.volunteers.collectAsState()
     val guests by viewModel.guests.collectAsState()
+    val jobs by viewModel.jobs.collectAsState()
+    val configs by viewModel.jobTypeConfigs.collectAsState()
     val raw = remember(volunteers, guests, holder) { viewModel.guestListGrantsOf(holder) }
     val now = System.currentTimeMillis()
     val offset = remember { viewModel.dateChangeOffsetHours() }
-    val current = remember(raw) { GuestListGrants.active(raw, now, offset) }
-    val history = remember(raw) { GuestListGrants.history(raw, now, offset) }
+    val current = remember(raw) {
+        GuestListGrants.active(raw, now, offset).filterNot { it.id.startsWith(SHIFT_GRANT_PREFIX) }
+    }
+    val shiftCurrent = remember(volunteers, jobs, configs, holder) { viewModel.shiftGuestListGrantsOf(holder) }
+    val history = remember(raw) {
+        GuestListGrants.history(raw, now, offset).filterNot { it.id.startsWith(SHIFT_GRANT_PREFIX) }
+    }
+    val shiftHistory = remember(volunteers, jobs, holder) { viewModel.revokedShiftGuestListGrantsOf(holder) }
     var adding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -81,7 +99,7 @@ fun GuestListGrantsDialog(viewModel: EventManagerViewModel, holder: PortalHolder
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.guest_list_access_current), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                if (current.isEmpty()) {
+                if (current.isEmpty() && shiftCurrent.isEmpty()) {
                     Text(stringResource(Res.string.guest_list_access_none), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 current.forEach { grant ->
@@ -92,11 +110,26 @@ fun GuestListGrantsDialog(viewModel: EventManagerViewModel, holder: PortalHolder
                         }
                     }
                 }
+                shiftCurrent.forEach { (grant, typeName) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        GrantText(grant, Modifier.weight(1f), shiftTypeName = typeName)
+                        TextButton(
+                            onClick = {
+                                scope.launch { viewModel.revokeShiftGuestListAccess(holder, grant.jobNanoId, grant.eventDateMillis) }
+                            },
+                        ) {
+                            Text(stringResource(Res.string.guest_list_access_revoke), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
                 Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.guest_list_access_add)) }
-                if (history.isNotEmpty()) {
+                if (history.isNotEmpty() || shiftHistory.isNotEmpty()) {
                     HorizontalDivider()
                     Text(stringResource(Res.string.guest_list_access_history), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     history.forEach { grant -> GrantText(grant, Modifier.fillMaxWidth(), past = true) }
+                    shiftHistory.forEach { (grant, typeName) ->
+                        GrantText(grant, Modifier.fillMaxWidth(), past = true, shiftTypeName = typeName)
+                    }
                 }
             }
         },
@@ -107,19 +140,36 @@ fun GuestListGrantsDialog(viewModel: EventManagerViewModel, holder: PortalHolder
         AddGrantDialog(
             viewModel = viewModel,
             onDismiss = { adding = false },
-            onAdd = { date, venue ->
+            onAdd = { from, until, unlimited, venue ->
                 adding = false
-                scope.launch { viewModel.grantGuestListAccess(holder, date, venue) }
+                scope.launch { viewModel.grantGuestListAccess(holder, from, until, unlimited, venue) }
             },
         )
     }
 }
 
+/** The days a grant covers: one date, a period, or no end. */
 @Composable
-private fun GrantText(grant: GuestListGrant, modifier: Modifier, past: Boolean = false) {
+private fun grantDaysText(grant: GuestListGrant): String {
+    if (grant.unlimited) return stringResource(Res.string.guest_list_access_unlimited)
+    val lastKey = grant.lastDayKey()
+    if (lastKey == null || grant.untilDateMillis <= 0L || lastKey == GuestListDays.key(grant.eventDateMillis)) {
+        return day(grant.eventDateMillis)
+    }
+    return stringResource(Res.string.guest_list_access_period, day(grant.eventDateMillis), day(grant.untilDateMillis))
+}
+
+@Composable
+private fun GrantText(grant: GuestListGrant, modifier: Modifier, past: Boolean = false, shiftTypeName: String? = null) {
+    val days = grantDaysText(grant)
+    val first = if (shiftTypeName != null) {
+        stringResource(Res.string.guest_list_access_via_shift, shiftTypeName) + " · " + days
+    } else {
+        days + " · " + grant.venueName.ifBlank { stringResource(Res.string.guest_list_access_all_venues) }
+    }
     Column(modifier) {
         Text(
-            day(grant.eventDateMillis) + " · " + grant.venueName.ifBlank { stringResource(Res.string.guest_list_access_all_venues) },
+            first,
             style = MaterialTheme.typography.bodyMedium,
             color = if (past) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
@@ -140,17 +190,46 @@ private fun GrantText(grant: GuestListGrant, modifier: Modifier, past: Boolean =
     }
 }
 
+private enum class GrantKind { DATE, PERIOD, UNLIMITED }
+
 @Composable
-private fun AddGrantDialog(viewModel: EventManagerViewModel, onDismiss: () -> Unit, onAdd: (Long, String) -> Unit) {
-    var date by remember { mutableStateOf<Long?>(null) }
+private fun AddGrantDialog(viewModel: EventManagerViewModel, onDismiss: () -> Unit, onAdd: (Long, Long?, Boolean, String) -> Unit) {
+    var kind by remember { mutableStateOf(GrantKind.DATE) }
+    var from by remember { mutableStateOf<Long?>(null) }
+    var until by remember { mutableStateOf<Long?>(null) }
     var venue by remember { mutableStateOf("") }
     val venues by viewModel.venues.collectAsState()
+    val endBeforeStart = kind == GrantKind.PERIOD && from != null && until != null && until!! < from!!
+    val canAdd = from != null && (kind != GrantKind.PERIOD || (until != null && !endBeforeStart))
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.guest_list_access_add)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                EventDatePickerField(selectedDateMillis = date, onDateSelected = { date = it })
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    GrantKind.DATE to Res.string.guest_list_access_kind_date,
+                    GrantKind.PERIOD to Res.string.guest_list_access_kind_period,
+                    GrantKind.UNLIMITED to Res.string.guest_list_access_kind_unlimited,
+                ).forEach { (k, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = kind == k, onClick = { kind = k })
+                        Text(stringResource(label))
+                    }
+                }
+                if (kind == GrantKind.PERIOD) {
+                    EventDatePickerField(
+                        selectedDateMillis = from,
+                        onDateSelected = { from = it },
+                        label = stringResource(Res.string.guest_list_access_from),
+                    )
+                    EventDatePickerField(
+                        selectedDateMillis = until,
+                        onDateSelected = { until = it },
+                        label = stringResource(Res.string.guest_list_access_until),
+                    )
+                } else {
+                    EventDatePickerField(selectedDateMillis = from, onDateSelected = { from = it })
+                }
                 Text(stringResource(Res.string.portal_invites_venue), style = MaterialTheme.typography.labelMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = venue.isBlank(), onClick = { venue = "" })
@@ -164,7 +243,19 @@ private fun AddGrantDialog(viewModel: EventManagerViewModel, onDismiss: () -> Un
                 }
             }
         },
-        confirmButton = { Button(onClick = { date?.let { onAdd(it, venue) } }, enabled = date != null) { Text(stringResource(Res.string.guest_list_access_add)) } },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val start = from ?: return@Button
+                    when (kind) {
+                        GrantKind.DATE -> onAdd(start, null, false, venue)
+                        GrantKind.PERIOD -> until?.let { onAdd(start, it, false, venue) }
+                        GrantKind.UNLIMITED -> onAdd(start, null, true, venue)
+                    }
+                },
+                enabled = canAdd,
+            ) { Text(stringResource(Res.string.guest_list_access_add)) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }

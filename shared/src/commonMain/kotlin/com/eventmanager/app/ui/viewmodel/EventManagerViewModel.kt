@@ -1647,16 +1647,63 @@ class EventManagerViewModel(
     private fun guestListActor(): String =
         com.eventmanager.app.data.remote.FirebaseAuthBridge.currentUserEmail().orEmpty().trim()
 
-    /** Gives [holder] the whole temporary guest list of a date; [venueName] empty = every venue. */
-    suspend fun grantGuestListAccess(holder: PortalHolder, eventDateMillis: Long, venueName: String): Boolean {
-        val grant = com.eventmanager.app.portal.GuestListGrant(
+    /**
+     * Gives [holder] the whole temporary guest list of one date ([untilMillis] null), a period, or
+     * without end; [venueName] empty = every venue. False when the period ends before it starts.
+     */
+    suspend fun grantGuestListAccess(
+        holder: PortalHolder,
+        fromMillis: Long,
+        untilMillis: Long?,
+        unlimited: Boolean,
+        venueName: String,
+    ): Boolean {
+        val grant = com.eventmanager.app.portal.GuestListGrants.newGrant(
             id = NanoIdGenerator.generateGuestFormId(),
-            eventDateMillis = eventDateMillis,
-            venueName = venueName.trim(),
-            grantedBy = guestListActor(),
-            grantedAt = System.currentTimeMillis(),
-        )
+            fromMillis = fromMillis,
+            untilMillis = untilMillis,
+            unlimited = unlimited,
+            venueName = venueName,
+            by = guestListActor(),
+            at = System.currentTimeMillis(),
+        ) ?: return false
         return saveGuestListGrants(holder) { com.eventmanager.app.portal.GuestListGrants.add(it, grant) }
+    }
+
+    /** Active shift grants of a volunteer, each with the name of its shift type. */
+    fun shiftGuestListGrantsOf(holder: PortalHolder): List<Pair<com.eventmanager.app.portal.GuestListGrant, String>> {
+        if (holder.kind != PortalHolderKind.VOLUNTEER) return emptyList()
+        val volunteer = volunteers.value.firstOrNull { it.id == holder.id } ?: return emptyList()
+        val jobs = _jobs.value.filter { it.volunteerId == volunteer.id }
+        val offset = dateChangeOffsetHours()
+        val now = System.currentTimeMillis()
+        return com.eventmanager.app.portal.ShiftGuestListGrants
+            .of(jobs, _jobTypeConfigs.value, volunteer.guestListGrantsJson, offset)
+            .filter { it.isActive(now, offset) }
+            .sortedBy { it.eventDateMillis }
+            .mapNotNull { g ->
+                com.eventmanager.app.portal.ShiftGuestListGrants.typeNameOf(g, jobs)?.let { g to it }
+            }
+    }
+
+    /** Shift grants of a volunteer that were removed, still tied to an existing job. */
+    fun revokedShiftGuestListGrantsOf(holder: PortalHolder): List<Pair<com.eventmanager.app.portal.GuestListGrant, String>> {
+        if (holder.kind != PortalHolderKind.VOLUNTEER) return emptyList()
+        val volunteer = volunteers.value.firstOrNull { it.id == holder.id } ?: return emptyList()
+        val jobs = _jobs.value.filter { it.volunteerId == volunteer.id }
+        return com.eventmanager.app.portal.GuestListGrants.decode(volunteer.guestListGrantsJson)
+            .filter { it.id.startsWith(com.eventmanager.app.portal.SHIFT_GRANT_PREFIX) && it.revokedAt != 0L }
+            .mapNotNull { g ->
+                com.eventmanager.app.portal.ShiftGuestListGrants.typeNameOf(g, jobs)?.let { g to it }
+            }
+    }
+
+    /** Removes the access a shift gives (a volunteer only); other shifts stay active. */
+    suspend fun revokeShiftGuestListAccess(holder: PortalHolder, jobNanoId: String, shiftDayMillis: Long): Boolean {
+        if (holder.kind != PortalHolderKind.VOLUNTEER) return false
+        return saveGuestListGrants(holder) {
+            com.eventmanager.app.portal.GuestListGrants.revokeShift(it, jobNanoId, shiftDayMillis, guestListActor(), System.currentTimeMillis())
+        }
     }
 
     suspend fun revokeGuestListAccess(holder: PortalHolder, grantId: String): Boolean =

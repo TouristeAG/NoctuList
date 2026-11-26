@@ -56,6 +56,31 @@ object GuestListGrants {
 
     fun encode(list: List<GuestListGrant>): String = if (list.isEmpty()) "" else json.encodeToString(serializer, list)
 
+    /**
+     * A manual grant: one date ([untilMillis] null), a period, or unlimited (the end is ignored).
+     * Null when the period ends before it starts.
+     */
+    fun newGrant(
+        id: String,
+        fromMillis: Long,
+        untilMillis: Long?,
+        unlimited: Boolean,
+        venueName: String,
+        by: String,
+        at: Long,
+    ): GuestListGrant? {
+        if (!unlimited && untilMillis != null && untilMillis < fromMillis) return null
+        return GuestListGrant(
+            id = id,
+            eventDateMillis = fromMillis,
+            venueName = venueName.trim(),
+            grantedBy = by,
+            grantedAt = at,
+            untilDateMillis = if (unlimited) 0L else untilMillis ?: 0L,
+            unlimited = unlimited,
+        )
+    }
+
     fun add(raw: String, grant: GuestListGrant): String =
         encode(decode(raw).filterNot { it.id == grant.id } + grant)
 

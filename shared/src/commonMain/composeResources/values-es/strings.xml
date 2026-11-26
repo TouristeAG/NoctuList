@@ -2948,6 +2948,14 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="guest_list_access_revoke">Retirar</string>
     <string name="guest_list_access_given_by">Dado por %1$s el %2$s</string>
     <string name="guest_list_access_revoked_on">Retirado el %1$s</string>
+    <string name="guest_list_access_kind_date">Una fecha</string>
+    <string name="guest_list_access_kind_period">Un período</string>
+    <string name="guest_list_access_kind_unlimited">Sin fin</string>
+    <string name="guest_list_access_from">Desde</string>
+    <string name="guest_list_access_until">Hasta</string>
+    <string name="guest_list_access_period">del %1$s al %2$s</string>
+    <string name="guest_list_access_unlimited">Sin fin</string>
+    <string name="guest_list_access_via_shift">Por el turno %1$s</string>
     <string name="guest_free_entry_venues">Entrada gratuita en</string>
     <string name="sales_filter_status_label">Estado</string>
     <string name="sales_filter_status_all">Todos</string>

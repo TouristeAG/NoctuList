@@ -101,4 +101,30 @@ class GuestListGrantsTest {
         assertEquals(10L, list.single().revokedAt)
         assertEquals(setOf("job1"), GuestListGrants.revokedShiftJobs(raw))
     }
+
+    @Test
+    fun newGrantBuildsDatePeriodAndUnlimited() {
+        val a = geneva(2026, 12, 1)
+        val b = geneva(2026, 12, 10)
+        val one = GuestListGrants.newGrant("N1", a, null, false, " Venue ", "Admin", 5L)!!
+        assertEquals(a, one.eventDateMillis)
+        assertEquals(0L, one.untilDateMillis)
+        assertEquals("Venue", one.venueName)
+        assertEquals("Admin", one.grantedBy)
+        assertEquals(5L, one.grantedAt)
+        val period = GuestListGrants.newGrant("N2", a, b, false, "", "Admin", 5L)!!
+        assertEquals(b, period.untilDateMillis)
+        assertEquals("20261210", period.lastDayKey())
+        val same = GuestListGrants.newGrant("N3", a, a, false, "", "Admin", 5L)!!
+        assertEquals(a, same.untilDateMillis)
+        val unlimited = GuestListGrants.newGrant("N4", a, b, true, "", "Admin", 5L)!!
+        assertTrue(unlimited.unlimited)
+        assertEquals(0L, unlimited.untilDateMillis)
+        assertNull(unlimited.lastDayKey())
+    }
+
+    @Test
+    fun newGrantRefusesUntilBeforeFrom() {
+        assertNull(GuestListGrants.newGrant("N", geneva(2026, 12, 10), geneva(2026, 12, 1), false, "", "Admin", 5L))
+    }
 }
