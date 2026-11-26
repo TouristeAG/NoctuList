@@ -5708,7 +5708,7 @@ class EventManagerViewModel(
             } else if (remoteConfig.lastModified > localConfig.lastModified) {
                 // Remote version is newer
                 try {
-                    repository.updateJobTypeConfig(remoteConfig.copy(id = localConfig.id))
+                    repository.updateJobTypeConfig(remoteConfig.keepingLocalOnlyFields(localConfig).copy(id = localConfig.id))
                     jobTypesUpdated++
                     println("Updated job type config: ${remoteConfig.name}")
         } catch (e: Exception) {
