@@ -1560,7 +1560,10 @@ class VolunteerPortalService(
             deleteQrDocument(qrKey.removePrefix("$orgId/").removeSuffix(QR_SUFFIX), hashes)
         }
         // After the volunteers: a page they just took down may hand the shared photo to a guest.
-        guestPublisher.publish(snapshot.guests, snapshot.volunteers, snapshot.transfers, hashes, googleLinkAllowed, now, snapshot.guestForms)
+        guestPublisher.publish(
+            snapshot.guests, snapshot.volunteers, snapshot.transfers, hashes, googleLinkAllowed, now, snapshot.guestForms,
+            jobs = snapshot.jobs, jobTypeConfigs = snapshot.configs,
+        )
         host.savePublishedHashes(hashes)
         lastPublishDay = DateTimeUtils.getStartOfDayWithOffset(now, host.dateOffsetHours())
     }

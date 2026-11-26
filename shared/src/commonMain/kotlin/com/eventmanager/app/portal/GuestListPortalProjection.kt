@@ -22,8 +22,6 @@ object GuestListPortalProjectionBuilder {
     const val DAYS_COLLECTION = "guestListPortalDays"
     const val SCHEMA = 3
 
-    /** Schema of the single page [build] still writes until the publisher moves to day pages. */
-    private const val LEGACY_SCHEMA = 2
     private const val UNLIMITED_EXPIRY_DAYS = 400L
     private const val DAY_MILLIS = 86_400_000L
 
@@ -37,66 +35,6 @@ object GuestListPortalProjectionBuilder {
     fun covers(grant: GuestListGrant, g: Guest): Boolean =
         g.isTemporaryGuest && g.temporaryEventDate != null && day(g.temporaryEventDate!!) == day(grant.eventDateMillis) &&
             (grant.venueName.isBlank() || venueOf(g).equals(grant.venueName.trim(), ignoreCase = true))
-
-    /** Active grants, one per date and venue; an "every venue" grant absorbs the venue ones of its date. */
-    fun effective(grants: List<GuestListGrant>, now: Long, offsetHours: Int): List<GuestListGrant> =
-        grants.filter { it.isActive(now, offsetHours) }
-            .groupBy { day(it.eventDateMillis) }
-            .flatMap { (_, sameDay) ->
-                val all = sameDay.firstOrNull { it.venueName.isBlank() }
-                all?.let { listOf(it) } ?: sameDay.distinctBy { it.venueName.trim().lowercase() }
-            }
-            .sortedWith(compareBy({ it.eventDateMillis }, { it.venueName.lowercase() }))
-
-    fun build(
-        grants: List<GuestListGrant>,
-        guests: List<Guest>,
-        accesses: List<VenueAccess>,
-        associationName: String,
-        now: Long,
-        offsetHours: Int,
-        reviewForms: List<GuestForm> = emptyList(),
-        holderNames: Map<String, String> = emptyMap(),
-        reviewsEnabled: Boolean = false,
-        orgId: String = "",
-    ): PortalProjection? {
-        val active = effective(grants, now, offsetHours)
-        if (active.isEmpty()) return null
-        val label = PortalProjectionBuilder.MAX_LABEL
-        val accessNames = accesses.associate { it.id to it.name }
-        val payload = buildJsonObject {
-            put("association", associationName.trim().take(label))
-            put("grants", JsonArray(active.map { grant ->
-                val members = sortedMembers(guests.filter { covers(grant, it) })
-                buildJsonObject {
-                    put("grantId", grant.id)
-                    put("eventDate", grant.eventDateMillis)
-                    put("venueName", grant.venueName.trim())
-                    put("visibleUntil", TemporaryGuestPortalProjectionBuilder.visibleUntil(grant.eventDateMillis, offsetHours))
-                    put("lists", listsJson(members))
-                    put("accesses", JsonArray(
-                        accesses.filter { grant.venueName.isBlank() || it.venueName.trim().equals(grant.venueName.trim(), ignoreCase = true) }
-                            .map { a -> buildJsonObject { put("id", a.id); put("name", a.name); put("venueName", a.venueName) } },
-                    ))
-                    put("guests", guestsJson(members, accessNames))
-                    if (reviewsEnabled) {
-                        put("reviews", JsonArray(GuestListReviews.covered(grant, reviewForms, orgId).map {
-                            GuestListReviews.toJson(it, reviewForms, guests, holderNames)
-                        }))
-                    }
-                }
-            }))
-        }.toString()
-        return PortalProjection(
-            payload = payload,
-            contentHash = PortalProjectionBuilder.sha256(payload),
-            schema = LEGACY_SCHEMA,
-            extraFields = mapOf(
-                "expiresAtMillis" to active.maxOf { TemporaryGuestPortalProjectionBuilder.visibleUntil(it.eventDateMillis, offsetHours) },
-                "grantDates" to active.map { it.eventDateMillis },
-            ),
-        )
-    }
 
     fun buildSummary(
         coverage: GuestListCoverage,
