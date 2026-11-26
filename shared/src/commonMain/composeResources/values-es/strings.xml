@@ -2972,4 +2972,9 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="sales_sort_price_desc">Precio descendente</string>
     <string name="sales_sort_recent">Modificados recientemente</string>
     <string name="sales_sort_active_first">Activos primero</string>
+    <string name="job_type_guest_list_title">Gestiona la lista de invitados temporal</string>
+    <string name="job_type_guest_list_none">No</string>
+    <string name="job_type_guest_list_shift_day">El día del turno</string>
+    <string name="job_type_guest_list_days">Durante %1$d días desde el turno</string>
+    <string name="job_type_guest_list_days_field">Número de días</string>
 </resources>

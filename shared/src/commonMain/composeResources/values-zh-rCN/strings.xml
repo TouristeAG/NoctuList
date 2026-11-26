@@ -2972,4 +2972,9 @@
     <string name="sales_sort_price_desc">价格从高到低</string>
     <string name="sales_sort_recent">最近修改</string>
     <string name="sales_sort_active_first">已启用优先</string>
+    <string name="job_type_guest_list_title">管理临时嘉宾名单</string>
+    <string name="job_type_guest_list_none">否</string>
+    <string name="job_type_guest_list_shift_day">班次当天</string>
+    <string name="job_type_guest_list_days">从班次起 %1$d 天</string>
+    <string name="job_type_guest_list_days_field">天数</string>
 </resources>

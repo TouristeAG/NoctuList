@@ -2964,4 +2964,9 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="sales_sort_price_desc">Prix décroissant</string>
     <string name="sales_sort_recent">Modifiés récemment</string>
     <string name="sales_sort_active_first">Activés en premier</string>
+    <string name="job_type_guest_list_title">Gère la guestlist temporaire</string>
+    <string name="job_type_guest_list_none">Non</string>
+    <string name="job_type_guest_list_shift_day">Le jour du shift</string>
+    <string name="job_type_guest_list_days">Pendant %1$d jours à partir du shift</string>
+    <string name="job_type_guest_list_days_field">Nombre de jours</string>
 </resources>

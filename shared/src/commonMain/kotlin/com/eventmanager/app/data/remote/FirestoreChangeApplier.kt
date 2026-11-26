@@ -358,6 +358,7 @@ object FirestoreChangeApplier {
             description = stringOf(data["description"]) ?: existing?.description.orEmpty(),
             lastModified = remoteLm,
             firebaseOrgId = orgId,
+            guestListAccessDays = guestListAccessDaysFrom(data, existing),
         )
         if (existing == null) repository.insertJobTypeConfig(remote) else repository.updateJobTypeConfig(remote)
     }
@@ -669,6 +670,9 @@ object FirestoreChangeApplier {
         is String -> value.toLongOrNull()
         else -> null
     }
+
+    internal fun guestListAccessDaysFrom(data: Map<String, Any?>, existing: JobTypeConfig?): Int =
+        intOf(data["guestListAccessDays"]) ?: existing?.guestListAccessDays ?: 0
 
     private fun intOf(value: Any?): Int? = when (value) {
         null -> null

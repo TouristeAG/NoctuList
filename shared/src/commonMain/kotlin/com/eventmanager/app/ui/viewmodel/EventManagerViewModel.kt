@@ -5447,8 +5447,9 @@ class EventManagerViewModel(
                 
                 // Clear local job types and replace with sheets data
                 repository.clearAllJobTypeConfigs()
+                val localJobTypesByName = localJobTypeConfigs.associateBy { it.name }
                 for (config in remoteJobTypeConfigs) {
-                    repository.insertJobTypeConfig(config)
+                    repository.insertJobTypeConfig(config.keepingLocalOnlyFields(localJobTypesByName[config.name]))
                 }
                 
                 // Refresh job type data
@@ -6412,7 +6413,7 @@ class EventManagerViewModel(
             } else {
                 // Always use remote version (sheets priority)
                 try {
-                    repository.updateJobTypeConfig(remoteJobType.copy(id = localJobType.id))
+                    repository.updateJobTypeConfig(remoteJobType.keepingLocalOnlyFields(localJobType).copy(id = localJobType.id))
                     jobTypesUpdated++
                     println("Updated job type from sheets: ${remoteJobType.name}")
                 } catch (e: Exception) {
@@ -6504,7 +6505,7 @@ class EventManagerViewModel(
             } else if (remoteJobType.lastModified > localJobType.lastModified) {
                 // Remote version is newer
                 try {
-                    repository.updateJobTypeConfig(remoteJobType.copy(id = localJobType.id))
+                    repository.updateJobTypeConfig(remoteJobType.keepingLocalOnlyFields(localJobType).copy(id = localJobType.id))
                     jobTypesUpdated++
                     println("Updated job type: ${remoteJobType.name}")
                 } catch (e: Exception) {

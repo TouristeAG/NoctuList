@@ -719,6 +719,7 @@ class GitLiveFirestoreGateway(
         "benefitSystemType" to config.benefitSystemType.name,
         "manualRewards" to com.eventmanager.app.data.models.Converters().fromManualRewards(config.manualRewards),
         "accountCreditChf" to config.accountCreditChf,
+        "guestListAccessDays" to config.guestListAccessDays,
         "description" to config.description,
         "lastModified" to config.lastModified,
     )

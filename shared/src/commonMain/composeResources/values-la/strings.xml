@@ -2977,4 +2977,9 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="sales_sort_price_desc">Pretium, maximum primum</string>
     <string name="sales_sort_recent">Nuper mutata</string>
     <string name="sales_sort_active_first">Activa prima</string>
+    <string name="job_type_guest_list_title">Indicem hospitum temporalem regit</string>
+    <string name="job_type_guest_list_none">Non</string>
+    <string name="job_type_guest_list_shift_day">Die vicis</string>
+    <string name="job_type_guest_list_days">Per %1$d dies a vice</string>
+    <string name="job_type_guest_list_days_field">Numerus dierum</string>
 </resources>

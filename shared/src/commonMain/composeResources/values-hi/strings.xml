@@ -2977,4 +2977,9 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="sales_sort_price_desc">कीमत, ज़्यादा से कम</string>
     <string name="sales_sort_recent">हाल में बदले गए</string>
     <string name="sales_sort_active_first">सक्रिय पहले</string>
+    <string name="job_type_guest_list_title">अस्थायी गेस्ट लिस्ट संभालता है</string>
+    <string name="job_type_guest_list_none">नहीं</string>
+    <string name="job_type_guest_list_shift_day">शिफ्ट वाले दिन</string>
+    <string name="job_type_guest_list_days">शिफ्ट से %1$d दिनों तक</string>
+    <string name="job_type_guest_list_days_field">दिनों की संख्या</string>
 </resources>

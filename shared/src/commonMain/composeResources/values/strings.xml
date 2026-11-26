@@ -2967,4 +2967,9 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="sales_sort_price_desc">Price, highest first</string>
     <string name="sales_sort_recent">Recently changed</string>
     <string name="sales_sort_active_first">Active first</string>
+    <string name="job_type_guest_list_title">Manages the temporary guest list</string>
+    <string name="job_type_guest_list_none">No</string>
+    <string name="job_type_guest_list_shift_day">On the day of the shift</string>
+    <string name="job_type_guest_list_days">For %1$d days from the shift</string>
+    <string name="job_type_guest_list_days_field">Number of days</string>
 </resources>
