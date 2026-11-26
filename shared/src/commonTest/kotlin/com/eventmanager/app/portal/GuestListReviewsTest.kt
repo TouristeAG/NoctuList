@@ -60,6 +60,18 @@ class GuestListReviewsTest {
     }
 
     @Test
+    fun coveredOnDayKeyAndVenues() {
+        val key = GuestListDays.key(event)
+        val forms = listOf(
+            form("a", venue = "Groove"), form("b", venue = "Terreau"), form("c", venue = "BOTH"),
+            form("d", venue = "Club"), form("e", venue = "groove", date = event + day),
+        )
+        val cover = DayCover(setOf("Groove", "Club"), "G1")
+        assertEquals(listOf("a", "c", "d"), GuestListReviews.coveredOn(key, cover, forms, "").map { it.formId }.sorted())
+        assertEquals(listOf("a", "b", "c", "d"), GuestListReviews.coveredOn(key, DayCover(emptySet(), "G1"), forms, "").map { it.formId }.sorted())
+    }
+
+    @Test
     fun onlyPendingReview() {
         val forms = GuestFormStatus.values().map { form(it.name, status = it) }
         assertEquals(listOf("PENDING_REVIEW"), GuestListReviews.covered(grant, forms, "").map { it.formId })

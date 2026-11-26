@@ -1,0 +1,88 @@
+package com.eventmanager.app.portal
+
+import com.eventmanager.app.data.models.Guest
+
+/** The venues an account may manage on one day, and the grant that gives it. */
+data class DayCover(
+    /** Empty: every venue. Compared without case; the first spelling seen is kept. */
+    val venueNames: Set<String>,
+    val grantId: String,
+) {
+    fun allows(venue: String): Boolean =
+        venueNames.isEmpty() || venueNames.any { it.equals(venue.trim(), ignoreCase = true) }
+
+    /** Venue names sorted without case, for a stable payload. */
+    fun sortedVenueNames(): List<String> = venueNames.sortedWith(compareBy({ it.lowercase() }, { it }))
+
+    internal fun sameVenues(other: DayCover): Boolean =
+        venueNames.map { it.lowercase() }.toSet() == other.venueNames.map { it.lowercase() }.toSet()
+}
+
+/**
+ * The days an account covers (spec 2026-11-26 guest list periods §5.4), used by the publisher and
+ * by the edit processor alike. Past days are never included.
+ */
+data class GuestListCoverage(
+    /** Finite covered days still visible, by day key. */
+    val days: Map<String, DayCover>,
+    /** Set while an unlimited grant is active: every day from [todayKey] on is covered. */
+    val unlimited: DayCover?,
+    val todayKey: String,
+    /** Grant ids in cover order (event date, then id), to pick the grant of a merged day. */
+    private val grantOrder: List<String> = emptyList(),
+) {
+    val isEmpty: Boolean get() = days.isEmpty() && unlimited == null
+
+    fun lastFiniteKey(): String? = days.keys.maxOrNull()
+
+    /** The cover of [key]: the finite day and the unlimited cover joined; "every venue" wins. */
+    fun on(key: String): DayCover? {
+        val finite = days[key]
+        val open = unlimited?.takeIf { key >= todayKey }
+        if (finite == null || open == null) return finite ?: open
+        val first = listOf(finite.grantId, open.grantId).minByOrNull { grantOrder.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } }!!
+        return DayCover(joinVenues(listOf(finite, open)), first)
+    }
+
+    companion object {
+        fun of(grants: List<GuestListGrant>, now: Long, offsetHours: Int): GuestListCoverage {
+            val today = GuestListDays.todayKey(now, offsetHours)
+            val active = grants.filter { it.isActive(now, offsetHours) }
+                .sortedWith(compareBy({ it.eventDateMillis }, { it.id }))
+            val perDay = linkedMapOf<String, MutableList<GuestListGrant>>()
+            active.filterNot { it.unlimited }.forEach { grant ->
+                val last = grant.lastDayKey() ?: return@forEach
+                var key = maxOf(GuestListDays.key(grant.eventDateMillis), today)
+                while (key <= last) {
+                    perDay.getOrPut(key) { mutableListOf() }.add(grant)
+                    val next = GuestListDays.plusDays(key, 1)
+                    if (next <= key) break
+                    key = next
+                }
+            }
+            val days = perDay.toSortedMap().mapValues { (_, list) -> coverOf(list) }
+            val unlimited = active.filter { it.unlimited }.takeIf { it.isNotEmpty() }?.let { coverOf(it) }
+            return GuestListCoverage(days, unlimited, today, active.map { it.id })
+        }
+
+        /** Whether [g] is a temporary guest of [key] in a venue [cover] allows. */
+        fun coversGuest(key: String, cover: DayCover, g: Guest): Boolean {
+            val date = g.temporaryEventDate ?: return false
+            return g.isTemporaryGuest && GuestListDays.key(date) == key &&
+                cover.allows(GuestListPortalProjectionBuilder.venueOf(g))
+        }
+
+        private fun coverOf(sorted: List<GuestListGrant>): DayCover =
+            DayCover(joinVenues(sorted.map { DayCover(setOfNotBlank(it.venueName), it.id) }), sorted.first().id)
+
+        private fun setOfNotBlank(venue: String): Set<String> = venue.trim().takeIf { it.isNotEmpty() }?.let { setOf(it) }.orEmpty()
+
+        /** Union of venues without case, first spelling kept; any "every venue" cover gives an empty set. */
+        internal fun joinVenues(covers: List<DayCover>): Set<String> {
+            if (covers.any { it.venueNames.isEmpty() }) return emptySet()
+            val byLower = linkedMapOf<String, String>()
+            covers.flatMap { it.venueNames }.forEach { byLower.getOrPut(it.trim().lowercase()) { it.trim() } }
+            return byLower.values.toSet()
+        }
+    }
+}

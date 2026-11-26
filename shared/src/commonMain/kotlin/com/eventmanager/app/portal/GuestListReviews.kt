@@ -9,7 +9,6 @@ import com.eventmanager.app.data.models.isPortalInvite
 import com.eventmanager.app.data.models.listVenueLabel
 import com.eventmanager.app.data.models.removeGuestKeyList
 import com.eventmanager.app.data.models.requestKindValue
-import com.eventmanager.app.data.utils.DateTimeUtils
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -21,17 +20,24 @@ import kotlinx.serialization.json.put
  * Never a formId: a request is named by [reviewKey].
  */
 object GuestListReviews {
-    private fun day(millis: Long) = DateTimeUtils.getStartOfDayWithOffset(millis, 0)
-
     fun reviewKey(form: GuestForm): String = PortalProjectionBuilder.sha256(form.formId).take(16)
 
     /** Pending requests [grant] covers; an empty [orgId] applies no organization filter. */
     fun covered(grant: GuestListGrant, forms: List<GuestForm>, orgId: String): List<GuestForm> =
+        coveredOn(
+            GuestListDays.key(grant.eventDateMillis),
+            DayCover(grant.venueName.trim().takeIf { it.isNotEmpty() }?.let { setOf(it) }.orEmpty(), grant.id),
+            forms,
+            orgId,
+        )
+
+    /** Pending requests of [key] in a venue [cover] allows (a request without venue always is). */
+    fun coveredOn(key: String, cover: DayCover, forms: List<GuestForm>, orgId: String): List<GuestForm> =
         forms.filter { form ->
             form.awaitsReview &&
                 (orgId.isEmpty() || form.firebaseOrgId.isBlank() || form.firebaseOrgId == orgId) &&
-                day(form.eventDateMillis) == day(grant.eventDateMillis) &&
-                (grant.venueName.isBlank() || listVenueLabel(form.venueName).let { it.isEmpty() || it.equals(grant.venueName.trim(), ignoreCase = true) })
+                GuestListDays.key(form.eventDateMillis) == key &&
+                listVenueLabel(form.venueName).let { it.isEmpty() || cover.allows(it) }
         }.sortedBy { it.submittedAt }
 
     fun toJson(form: GuestForm, forms: List<GuestForm>, guests: List<Guest>, holderNames: Map<String, String>): JsonObject {
