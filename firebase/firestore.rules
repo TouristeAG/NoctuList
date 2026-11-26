@@ -1,5 +1,5 @@
 rules_version = '2';
-// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 21
+// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 22
 // Republish this exact file in Firebase Console → Firestore → Rules after every app update,
 // otherwise members that already exist cannot re-join their organization.
 service cloud.firestore {
@@ -619,11 +619,20 @@ service cloud.firestore {
         && request.time.toMillis() < asMillis(resource.data.get('expiresAtMillis', 0));
     }
 
+    // One page per covered day (spec guest list periods §7). Readable by the account it names only.
+    match /orgs/{orgId}/guestListPortalDays/{dayId} {
+      allow get: if tempGuestPortalOn(orgId)
+        && resource.data.uid is string
+        && guestListSessionOk(orgId, resource.data.uid)
+        && dayId.matches('^' + resource.data.uid + '_[0-9]{8}$')
+        && request.time.toMillis() < asMillis(resource.data.get('expiresAtMillis', 0));
+    }
+
     function validGuestListEdit(orgId) {
       let d = request.resource.data;
       return d.keys().hasOnly(['uid', 'email', 'grantId', 'eventDateMillis', 'action', 'guestKey', 'firstName',
                                'lastName', 'listName', 'venueName', 'accessIds', 'phone', 'contactEmail', 'notes',
-                               'status', 'createdAt', 'reviewKey', 'people'])
+                               'status', 'createdAt', 'reviewKey', 'people', 'dayKey'])
         && d.uid is string
         && guestListSessionOk(orgId, d.uid)
         && d.email == request.auth.token.get('email', '')
@@ -631,8 +640,11 @@ service cloud.firestore {
         && d.createdAt == request.time
         && d.action in ['ADD', 'UPDATE', 'DELETE', 'ACCEPT', 'REJECT']
         && d.grantId is string && d.grantId.size() <= 64
-        && d.eventDateMillis is number
-        && d.eventDateMillis in get(/databases/$(database)/documents/orgs/$(orgId)/guestListPortal/$(d.uid)).data.grantDates
+        // The covered day, inside the envelope the device published on the summary page.
+        && d.dayKey is string && d.dayKey.matches('^[0-9]{8}$')
+        && d.dayKey >= get(/databases/$(database)/documents/orgs/$(orgId)/guestListPortal/$(d.uid)).data.coverFromKey
+        && (get(/databases/$(database)/documents/orgs/$(orgId)/guestListPortal/$(d.uid)).data.coverUnlimited == true
+            || d.dayKey <= get(/databases/$(database)/documents/orgs/$(orgId)/guestListPortal/$(d.uid)).data.coverUntilKey)
         && (!(d.action in ['UPDATE', 'DELETE']) || (d.guestKey is string && d.guestKey.matches('^[0-9a-f]{16}$')))
         // ACCEPT / REJECT: decision on a guest request; each person is rechecked by the device.
         && (!(d.action in ['ACCEPT', 'REJECT']) || (d.reviewKey is string && d.reviewKey.matches('^[0-9a-f]{16}$')))

@@ -26,7 +26,7 @@ async function setSetting(key, value) {
 }
 
 const edit = (uid, over = {}) => ({
-  uid, email: `${uid}@mail.example`, grantId: "G1", eventDateMillis: DATE, action: "UPDATE",
+  uid, email: `${uid}@mail.example`, grantId: "G1", dayKey: "20261205", action: "UPDATE",
   guestKey: "0123456789abcdef", firstName: "Ann", lastName: "", listName: "", venueName: "", accessIds: ["bs"],
   status: "PENDING", createdAt: serverTimestamp(), ...over,
 });
@@ -43,8 +43,18 @@ beforeEach(async () => {
   await env.clearFirestore();
   await seed(async (db) => {
     await setDoc(doc(db, path("metadata/config")), { createdAt: Date.now() });
-    await setDoc(doc(db, path("guestListPortal/v1")), { payload: "{}", grantDates: [DATE], expiresAtMillis: Date.now() + HOUR });
-    await setDoc(doc(db, path("guestListPortal/old")), { payload: "{}", grantDates: [DATE], expiresAtMillis: Date.now() - HOUR });
+    await setDoc(doc(db, path("guestListPortal/v1")), {
+      payload: "{}", coverFromKey: "20261201", coverUntilKey: "20261210", coverUnlimited: false, expiresAtMillis: Date.now() + HOUR,
+    });
+    await setDoc(doc(db, path("guestListPortal/old")), {
+      payload: "{}", coverFromKey: "20261201", coverUntilKey: "20261210", coverUnlimited: false, expiresAtMillis: Date.now() - HOUR,
+    });
+    await setDoc(doc(db, path("guestListPortal/u1")), {
+      payload: "{}", coverFromKey: "20261201", coverUntilKey: "", coverUnlimited: true, expiresAtMillis: Date.now() + HOUR,
+    });
+    await setDoc(doc(db, path("guestListPortalDays/v1_20261205")), { uid: "v1", payload: "{}", expiresAtMillis: Date.now() + HOUR });
+    await setDoc(doc(db, path("guestListPortalDays/v1_20261206")), { uid: "v1", payload: "{}", expiresAtMillis: Date.now() - HOUR });
+    await setDoc(doc(db, path("guestListPortalDays/v2_20261205")), { uid: "v1", payload: "{}", expiresAtMillis: Date.now() + HOUR });
     await setDoc(doc(db, path("portalGoogleAccounts/gg1")), {
       volunteerUid: "v1", email: "gg1@asso.example", linkedBy: "LINK_CODE", linkedAt: Date.now(),
     });
@@ -80,6 +90,27 @@ describe("guestListPortal", () => {
   });
 });
 
+describe("guestListPortalDays", () => {
+  test("only the owning account reads its day page", async () => {
+    await assertSucceeds(getDoc(doc(portal("v1").firestore(), path("guestListPortalDays/v1_20261205"))));
+    await assertFails(getDoc(doc(portal("v2").firestore(), path("guestListPortalDays/v1_20261205"))));
+    await assertFails(getDoc(doc(anon().firestore(), path("guestListPortalDays/v1_20261205"))));
+    await assertFails(getDocs(collection(portal("v1").firestore(), path("guestListPortalDays"))));
+  });
+
+  test("an expired page or a page whose id does not start with its uid is refused", async () => {
+    await assertFails(getDoc(doc(portal("v1").firestore(), path("guestListPortalDays/v1_20261206"))));
+    await assertFails(getDoc(doc(portal("v1").firestore(), path("guestListPortalDays/v2_20261205"))));
+  });
+
+  test("the web never writes a day page", async () => {
+    const db = portal("v1").firestore();
+    await assertFails(setDoc(doc(db, path("guestListPortalDays/v1_20261207")), { uid: "v1", payload: "x", expiresAtMillis: Date.now() + HOUR }));
+    await assertFails(setDoc(doc(db, path("guestListPortalDays/v1_20261205")), { payload: "x" }));
+    await assertFails(deleteDoc(doc(db, path("guestListPortalDays/v1_20261205"))));
+  });
+});
+
 describe("guestListEdits", () => {
   test("the account sends an edit for a granted date and reads it back", async () => {
     const db = portal("v1").firestore();
@@ -93,7 +124,7 @@ describe("guestListEdits", () => {
 
   test("another date, account, key, action or field is refused", async () => {
     const db = portal("v1").firestore();
-    await assertFails(setDoc(doc(db, path("guestListEdits/x1")), edit("v1", { eventDateMillis: DATE + 86_400_000 })));
+    await assertFails(setDoc(doc(db, path("guestListEdits/x1")), edit("v1", { dayKey: "20261211" })));
     await assertFails(setDoc(doc(db, path("guestListEdits/x2")), edit("v2")));
     await assertFails(setDoc(doc(db, path("guestListEdits/x3")), edit("v1", { guestKey: "nanoid-raw-value" })));
     await assertFails(setDoc(doc(db, path("guestListEdits/x4")), edit("v1", { action: "WIPE" })));
@@ -102,6 +133,24 @@ describe("guestListEdits", () => {
     await assertFails(setDoc(doc(db, path("guestListEdits/x7")), edit("v1", { firstName: "<b>" })));
     await assertFails(setDoc(doc(portal("v1", false).firestore(), path("guestListEdits/x8")), edit("v1")));
     await assertFails(setDoc(doc(anon().firestore(), path("guestListEdits/x9")), edit("v1")));
+  });
+
+  test("the day key must sit inside the covered envelope", async () => {
+    const db = portal("v1").firestore();
+    await assertSucceeds(setDoc(doc(db, path("guestListEdits/k1")), edit("v1", { dayKey: "20261201" })));
+    await assertSucceeds(setDoc(doc(db, path("guestListEdits/k2")), edit("v1", { dayKey: "20261210" })));
+    await assertFails(setDoc(doc(db, path("guestListEdits/k3")), edit("v1", { dayKey: "20261130" })));
+    await assertFails(setDoc(doc(db, path("guestListEdits/k4")), edit("v1", { dayKey: "20261211" })));
+    await assertFails(setDoc(doc(db, path("guestListEdits/k5")), edit("v1", { dayKey: "2026125" })));
+    await assertFails(setDoc(doc(db, path("guestListEdits/k6")), edit("v1", { dayKey: 20261205 })));
+    await assertFails(setDoc(doc(db, path("guestListEdits/k7")), (({ dayKey, ...rest }) => rest)(edit("v1"))));
+    await assertSucceeds(setDoc(doc(db, path("guestListEdits/k8")), edit("v1", { eventDateMillis: 0 })));
+  });
+
+  test("an unlimited page accepts any later day", async () => {
+    const db = portal("u1").firestore();
+    await assertSucceeds(setDoc(doc(db, path("guestListEdits/n1")), edit("u1", { dayKey: "20301231" })));
+    await assertFails(setDoc(doc(db, path("guestListEdits/n2")), edit("u1", { dayKey: "20261130" })));
   });
 
   test("an ADD may carry an optional phone, contact address and notes", async () => {
@@ -126,7 +175,7 @@ describe("guestListEdits", () => {
     await assertSucceeds(setDoc(doc(db, path("guestListEdits/d2")), clean(decide({ action: "REJECT", people: [] }))));
     await assertFails(setDoc(doc(db, path("guestListEdits/d3")), clean(decide({ reviewKey: undefined }))));
     await assertFails(setDoc(doc(db, path("guestListEdits/d4")), clean(decide({ reviewKey: "NOT-HEX" }))));
-    await assertFails(setDoc(doc(db, path("guestListEdits/d5")), clean(decide({ eventDateMillis: DATE + 86_400_000 }))));
+    await assertFails(setDoc(doc(db, path("guestListEdits/d5")), clean(decide({ dayKey: "20261211" }))));
     await assertFails(setDoc(doc(db, path("guestListEdits/d6")), clean(decide({ people: Array.from({ length: 101 }, () => ({ name: "A", accessIds: [] })) }))));
     await assertFails(setDoc(doc(db, path("guestListEdits/d7")), clean(decide({ people: "Ann" }))));
     await assertFails(setDoc(doc(portal("v2").firestore(), path("guestListEdits/d8")), clean(decide({}))));
