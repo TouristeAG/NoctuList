@@ -88,4 +88,16 @@ class ShiftGuestListGrantsTest {
         assertEquals("Bar", ShiftGuestListGrants.typeNameOf(g, jobs))
         assertNull(ShiftGuestListGrants.typeNameOf(g.copy(jobNanoId = "zz"), jobs))
     }
+
+    @Test
+    fun orgScopeKeepsOwnAndUntaggedRows() {
+        val jobs = listOf(
+            job("a", "20261205").copy(firebaseOrgId = "org1"),
+            job("b", "20261205").copy(firebaseOrgId = "org2"),
+            job("c", "20261205"),
+        )
+        val configs = listOf(config(days = 1).copy(firebaseOrgId = "org2"), config(days = 3).copy(firebaseOrgId = "org1"))
+        assertEquals(listOf("a", "c"), GuestListHolderGrants.jobsOfOrg("org1", jobs).map { it.jobNanoId })
+        assertEquals(listOf(3), GuestListHolderGrants.configsOfOrg("org1", configs).map { it.guestListAccessDays })
+    }
 }

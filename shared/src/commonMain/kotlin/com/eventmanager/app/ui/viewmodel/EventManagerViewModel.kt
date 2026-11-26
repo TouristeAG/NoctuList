@@ -1670,15 +1670,23 @@ class EventManagerViewModel(
         return saveGuestListGrants(holder) { com.eventmanager.app.portal.GuestListGrants.add(it, grant) }
     }
 
+    /** Jobs and shift types of the volunteer's org (the active org when the row has none). */
+    private fun shiftScopeOf(volunteer: Volunteer): Pair<List<Job>, List<JobTypeConfig>> {
+        val orgId = volunteer.firebaseOrgId.ifBlank { resolveActiveFirebaseOrgIdForWrites() }
+        val jobs = com.eventmanager.app.portal.GuestListHolderGrants.jobsOfOrg(orgId, _jobs.value)
+            .filter { it.volunteerId == volunteer.id }
+        return jobs to com.eventmanager.app.portal.GuestListHolderGrants.configsOfOrg(orgId, _jobTypeConfigs.value)
+    }
+
     /** Active shift grants of a volunteer, each with the name of its shift type. */
     fun shiftGuestListGrantsOf(holder: PortalHolder): List<Pair<com.eventmanager.app.portal.GuestListGrant, String>> {
         if (holder.kind != PortalHolderKind.VOLUNTEER) return emptyList()
         val volunteer = volunteers.value.firstOrNull { it.id == holder.id } ?: return emptyList()
-        val jobs = _jobs.value.filter { it.volunteerId == volunteer.id }
+        val (jobs, configs) = shiftScopeOf(volunteer)
         val offset = dateChangeOffsetHours()
         val now = System.currentTimeMillis()
         return com.eventmanager.app.portal.ShiftGuestListGrants
-            .of(jobs, _jobTypeConfigs.value, volunteer.guestListGrantsJson, offset)
+            .of(jobs, configs, volunteer.guestListGrantsJson, offset)
             .filter { it.isActive(now, offset) }
             .sortedBy { it.eventDateMillis }
             .mapNotNull { g ->
@@ -1686,15 +1694,23 @@ class EventManagerViewModel(
             }
     }
 
-    /** Shift grants of a volunteer that were removed, still tied to an existing job. */
+    /**
+     * Shift grants of a volunteer that were removed, still tied to an existing job. The period is
+     * recomputed from the job and its type; the stored day is the fallback.
+     */
     fun revokedShiftGuestListGrantsOf(holder: PortalHolder): List<Pair<com.eventmanager.app.portal.GuestListGrant, String>> {
         if (holder.kind != PortalHolderKind.VOLUNTEER) return emptyList()
         val volunteer = volunteers.value.firstOrNull { it.id == holder.id } ?: return emptyList()
-        val jobs = _jobs.value.filter { it.volunteerId == volunteer.id }
+        val (jobs, configs) = shiftScopeOf(volunteer)
+        // An empty list of revocations gives every shift grant, revoked or not.
+        val computed = com.eventmanager.app.portal.ShiftGuestListGrants
+            .of(jobs, configs, "", dateChangeOffsetHours()).associateBy { it.id }
         return com.eventmanager.app.portal.GuestListGrants.decode(volunteer.guestListGrantsJson)
             .filter { it.id.startsWith(com.eventmanager.app.portal.SHIFT_GRANT_PREFIX) && it.revokedAt != 0L }
             .mapNotNull { g ->
-                com.eventmanager.app.portal.ShiftGuestListGrants.typeNameOf(g, jobs)?.let { g to it }
+                val name = com.eventmanager.app.portal.ShiftGuestListGrants.typeNameOf(g, jobs) ?: return@mapNotNull null
+                val full = computed[g.id]?.copy(revokedAt = g.revokedAt, revokedBy = g.revokedBy, grantedAt = g.grantedAt, grantedBy = g.grantedBy) ?: g
+                full to name
             }
     }
 

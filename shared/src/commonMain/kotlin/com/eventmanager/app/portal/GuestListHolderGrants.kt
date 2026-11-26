@@ -15,6 +15,14 @@ object GuestListHolderGrants {
     /** One portal profile row, the name it goes by and the grants it carries. */
     data class Holder(val uid: String, val name: String, val grants: List<GuestListGrant>)
 
+    /** Jobs of [orgId] (rows without an org are kept). */
+    fun jobsOfOrg(orgId: String, jobs: List<Job>): List<Job> =
+        jobs.filter { it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId }
+
+    /** Shift types of [orgId] (rows without an org are kept); types are matched by name only, so scope first. */
+    fun configsOfOrg(orgId: String, configs: List<JobTypeConfig>): List<JobTypeConfig> =
+        configs.filter { it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId }
+
     fun holders(
         orgId: String,
         volunteers: List<Volunteer>,
@@ -23,9 +31,9 @@ object GuestListHolderGrants {
         configs: List<JobTypeConfig>,
         offsetHours: Int,
     ): List<Holder> {
-        val orgConfigs = configs.filter { it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId }
+        val orgConfigs = configsOfOrg(orgId, configs)
         // Volunteer.id is the QR secret: used here to find the jobs, never written anywhere.
-        val jobsByVolunteer = jobs.filter { it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId }.groupBy { it.volunteerId }
+        val jobsByVolunteer = jobsOfOrg(orgId, jobs).groupBy { it.volunteerId }
         return volunteers.filter { it.portalEnabled && it.portalUid.isNotBlank() }.map { v ->
             Holder(
                 v.portalUid,
