@@ -65,6 +65,22 @@ data class GuestListCoverage(
             return GuestListCoverage(days, unlimited, today, active.map { it.id })
         }
 
+        /**
+         * Id of the first active grant (event date, then id) that covers [key] and [venue], for the
+         * journal; a null [venue] takes any venue. Never used to allow or refuse an edit.
+         */
+        fun grantIdFor(grants: List<GuestListGrant>, key: String, venue: String?, now: Long, offsetHours: Int): String? {
+            val today = GuestListDays.todayKey(now, offsetHours)
+            if (key < today) return null
+            return grants.filter { it.isActive(now, offsetHours) }
+                .sortedWith(compareBy({ it.eventDateMillis }, { it.id }))
+                .firstOrNull { grant ->
+                    val onDay = grant.unlimited ||
+                        (key >= GuestListDays.key(grant.eventDateMillis) && key <= (grant.lastDayKey() ?: key))
+                    onDay && (venue == null || DayCover(setOfNotBlank(grant.venueName), grant.id).allows(venue))
+                }?.id
+        }
+
         /** Whether [g] is a temporary guest of [key] in a venue [cover] allows. */
         fun coversGuest(key: String, cover: DayCover, g: Guest): Boolean {
             val date = g.temporaryEventDate ?: return false

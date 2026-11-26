@@ -105,6 +105,12 @@ interface VolunteerPortalHost {
     /** Every guest form on this device, for decisions sent from the guest list page. */
     suspend fun guestForms(): List<GuestForm> = emptyList()
 
+    /** Every shift on this device, read for each guest list edit (grants given by shift types). */
+    suspend fun jobs(): List<Job> = emptyList()
+
+    /** Every shift type on this device, read for each guest list edit. */
+    suspend fun jobTypeConfigs(): List<JobTypeConfig> = emptyList()
+
     /**
      * Accepts a pending added request with the people, contact and notes sent from the portal.
      * Returns once everything is saved.
@@ -785,6 +791,9 @@ class VolunteerPortalService(
                 host.volunteers().filter { it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId },
                 orgGuests(),
                 host.guestForms().filter { it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId },
+                // Same inputs as the publisher, so both see the same covered days.
+                host.jobs(),
+                host.jobTypeConfigs(),
             )
         }
         gateway.setPlainDocument(

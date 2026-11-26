@@ -22,16 +22,10 @@ import kotlinx.serialization.json.put
 object GuestListReviews {
     fun reviewKey(form: GuestForm): String = PortalProjectionBuilder.sha256(form.formId).take(16)
 
-    /** Pending requests [grant] covers; an empty [orgId] applies no organization filter. */
-    fun covered(grant: GuestListGrant, forms: List<GuestForm>, orgId: String): List<GuestForm> =
-        coveredOn(
-            GuestListDays.key(grant.eventDateMillis),
-            DayCover(grant.venueName.trim().takeIf { it.isNotEmpty() }?.let { setOf(it) }.orEmpty(), grant.id),
-            forms,
-            orgId,
-        )
-
-    /** Pending requests of [key] in a venue [cover] allows (a request without venue always is). */
+    /**
+     * Pending requests of [key] in a venue [cover] allows (a request without venue always is);
+     * an empty [orgId] applies no organization filter.
+     */
     fun coveredOn(key: String, cover: DayCover, forms: List<GuestForm>, orgId: String): List<GuestForm> =
         forms.filter { form ->
             form.awaitsReview &&

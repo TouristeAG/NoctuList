@@ -20,6 +20,15 @@ class GuestListReviewsTest {
     private val event = 1_800_000_000_000L
     private val grant = GuestListGrant(id = "G1", eventDateMillis = event)
 
+    /** The requests of [g]'s day and venue. */
+    private fun covered(g: GuestListGrant, forms: List<GuestForm>, orgId: String) =
+        GuestListReviews.coveredOn(
+            GuestListDays.key(g.eventDateMillis),
+            DayCover(g.venueName.trim().takeIf { it.isNotEmpty() }?.let { setOf(it) }.orEmpty(), g.id),
+            forms,
+            orgId,
+        )
+
     private fun submission(email: String = "a@b.ch", phone: String = "+41 79 1", notes: String = "n") = GuestFormSubmissionCodec.encode(
         GuestFormSubmission(
             contactEmail = email, emergencyPhone = phone, notes = notes,
@@ -47,7 +56,7 @@ class GuestListReviewsTest {
 
     @Test
     fun coversSameDayOnly() {
-        val out = GuestListReviews.covered(grant, listOf(form("a"), form("b", date = event + 2 * day)), "")
+        val out = covered(grant, listOf(form("a"), form("b", date = event + 2 * day)), "")
         assertEquals(listOf("a"), out.map { it.formId })
     }
 
@@ -55,8 +64,8 @@ class GuestListReviewsTest {
     fun venueGrantHidesOtherVenue() {
         val g = grant.copy(venueName = "Groove")
         val forms = listOf(form("a", venue = "Groove"), form("b", venue = "Terreau"), form("c", venue = "BOTH"), form("d", venue = ""))
-        assertEquals(listOf("a", "c", "d"), GuestListReviews.covered(g, forms, "").map { it.formId }.sorted())
-        assertEquals(listOf("a", "b", "c", "d"), GuestListReviews.covered(grant, forms, "").map { it.formId }.sorted())
+        assertEquals(listOf("a", "c", "d"), covered(g, forms, "").map { it.formId }.sorted())
+        assertEquals(listOf("a", "b", "c", "d"), covered(grant, forms, "").map { it.formId }.sorted())
     }
 
     @Test
@@ -74,20 +83,20 @@ class GuestListReviewsTest {
     @Test
     fun onlyPendingReview() {
         val forms = GuestFormStatus.values().map { form(it.name, status = it) }
-        assertEquals(listOf("PENDING_REVIEW"), GuestListReviews.covered(grant, forms, "").map { it.formId })
+        assertEquals(listOf("PENDING_REVIEW"), covered(grant, forms, "").map { it.formId })
     }
 
     @Test
     fun orgFilter() {
         val forms = listOf(form("a", org = "o1"), form("b", org = "o2"), form("c", org = ""))
-        assertEquals(listOf("a", "c"), GuestListReviews.covered(grant, forms, "o1").map { it.formId }.sorted())
-        assertEquals(3, GuestListReviews.covered(grant, forms, "").size)
+        assertEquals(listOf("a", "c"), covered(grant, forms, "o1").map { it.formId }.sorted())
+        assertEquals(3, covered(grant, forms, "").size)
     }
 
     @Test
     fun sortedBySubmittedAt() {
         val forms = listOf(form("late", submittedAt = 30L), form("early", submittedAt = 5L))
-        assertEquals(listOf("early", "late"), GuestListReviews.covered(grant, forms, "").map { it.formId })
+        assertEquals(listOf("early", "late"), covered(grant, forms, "").map { it.formId })
     }
 
     @Test

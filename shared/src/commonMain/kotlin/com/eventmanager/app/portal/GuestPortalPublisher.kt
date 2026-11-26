@@ -112,19 +112,7 @@ internal class GuestPortalPublisher(
         if (host.temporaryGuestPortalEnabled()) {
             val offset = host.dateOffsetHours()
             val listVolunteers = volunteers.filter { (it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId) && it.portalEnabled && it.portalUid.isNotBlank() }
-            // Volunteer.id is the QR secret: used here to find the jobs, never written anywhere.
-            val jobsByVolunteer = jobs.groupBy { it.volunteerId }
-            val grantsByUid = (
-                listVolunteers.map { v ->
-                    v.portalUid to GuestListGrants.decode(v.guestListGrantsJson) +
-                        ShiftGuestListGrants.of(jobsByVolunteer[v.id].orEmpty(), jobTypeConfigs, v.guestListGrantsJson, offset)
-                } +
-                    inOrg.filter { it.portalEnabled && it.portalUid.isNotBlank() && it.guestListGrantsJson.isNotBlank() }
-                        .map { it.portalUid to GuestListGrants.decode(it.guestListGrantsJson) }
-                )
-                .groupBy({ it.first }, { it.second })
-                .mapValues { (_, lists) -> lists.flatten() }
-                .filterValues { it.isNotEmpty() }
+            val grantsByUid = GuestListHolderGrants.byUid(listVolunteers, inOrg, jobs, jobTypeConfigs, offset)
             val reviewsEnabled = host.portalValidateEnabled()
             val holderNames = (
                 volunteers.filter { (it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId) && it.portalUid.isNotBlank() }

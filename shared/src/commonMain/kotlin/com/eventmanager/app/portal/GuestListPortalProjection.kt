@@ -5,7 +5,6 @@ import com.eventmanager.app.data.models.GuestForm
 import com.eventmanager.app.data.models.VenueAccess
 import com.eventmanager.app.data.models.listVenueLabel
 import com.eventmanager.app.data.models.temporaryEntryValidated
-import com.eventmanager.app.data.utils.DateTimeUtils
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -27,14 +26,7 @@ object GuestListPortalProjectionBuilder {
 
     fun dayDocId(uid: String, key: String) = "${uid}_$key"
 
-    private fun day(millis: Long) = DateTimeUtils.getStartOfDayWithOffset(millis, 0)
-
     internal fun venueOf(g: Guest): String = g.temporaryVenueName.ifBlank { g.venueName }.trim()
-
-    /** Whether [g] is on the list [grant] covers. */
-    fun covers(grant: GuestListGrant, g: Guest): Boolean =
-        g.isTemporaryGuest && g.temporaryEventDate != null && day(g.temporaryEventDate!!) == day(grant.eventDateMillis) &&
-            (grant.venueName.isBlank() || venueOf(g).equals(grant.venueName.trim(), ignoreCase = true))
 
     fun buildSummary(
         coverage: GuestListCoverage,

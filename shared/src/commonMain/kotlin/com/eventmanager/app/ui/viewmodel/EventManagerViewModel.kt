@@ -3632,6 +3632,8 @@ class EventManagerViewModel(
             }
         }
         override suspend fun guestForms(): List<GuestForm> = _guestForms.value
+        override suspend fun jobs(): List<Job> = repository.getAllJobs().first()
+        override suspend fun jobTypeConfigs(): List<JobTypeConfig> = repository.getAllJobTypeConfigs().first()
 
         /** The request as stored now, or null when it is gone or no longer awaits review. */
         private suspend fun pendingGuestForm(form: GuestForm): GuestForm? =
