@@ -3,6 +3,7 @@ package com.eventmanager.app.portal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GuestListGrantsTest {
@@ -59,5 +60,45 @@ class GuestListGrantsTest {
         assertEquals(emptyList(), GuestListGrants.decode(""))
         assertEquals(emptyList(), GuestListGrants.decode("not json"))
         assertEquals(emptyList(), GuestListGrants.decode("""[{"id":"","eventDateMillis":5}]"""))
+    }
+
+    private fun geneva(y: Int, m: Int, d: Int, h: Int = 0): Long =
+        com.eventmanager.app.data.utils.DateTimeUtils.createGenevaCalendar(y, m - 1, d, h, 0).timeInMillis
+
+    @Test
+    fun periodGrantActiveUntilLastDay() {
+        val g = GuestListGrant(id = "P", eventDateMillis = geneva(2026, 12, 1), untilDateMillis = geneva(2026, 12, 10))
+        assertTrue(g.isActive(geneva(2026, 12, 10, 23), OFFSET))
+        assertFalse(g.isActive(TemporaryGuestPortalProjectionBuilder.visibleUntil(geneva(2026, 12, 10), OFFSET), OFFSET))
+        assertEquals("20261210", g.lastDayKey())
+    }
+
+    @Test
+    fun unlimitedGrantAlwaysActiveUntilRevoked() {
+        val g = GuestListGrant(id = "U", eventDateMillis = geneva(2026, 12, 1), unlimited = true)
+        assertTrue(g.isActive(geneva(2040, 1, 1), OFFSET))
+        assertNull(g.lastDayKey())
+        assertFalse(g.copy(revokedAt = 5L).isActive(geneva(2026, 12, 2), OFFSET))
+    }
+
+    @Test
+    fun oldSingleDayJsonStillDecodes() {
+        val raw = """[{"id":"A","eventDateMillis":$event,"venueName":"","grantedBy":"Admin","grantedAt":1,"revokedAt":0,"revokedBy":""}]"""
+        val g = GuestListGrants.decode(raw).single()
+        assertEquals(0L, g.untilDateMillis)
+        assertFalse(g.unlimited)
+        assertEquals(GuestListDays.key(event), g.lastDayKey())
+    }
+
+    @Test
+    fun revokeShiftIsIdempotent() {
+        val day = geneva(2026, 12, 5)
+        var raw = GuestListGrants.revokeShift("", "job1", day, "Admin", 10L)
+        raw = GuestListGrants.revokeShift(raw, "job1", day, "Other", 20L)
+        val list = GuestListGrants.decode(raw)
+        assertEquals(1, list.size)
+        assertEquals("shift:job1", list.single().id)
+        assertEquals(10L, list.single().revokedAt)
+        assertEquals(setOf("job1"), GuestListGrants.revokedShiftJobs(raw))
     }
 }
