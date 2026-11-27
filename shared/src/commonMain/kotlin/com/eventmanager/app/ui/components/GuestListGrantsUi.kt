@@ -88,7 +88,7 @@ fun GuestListGrantsDialog(viewModel: EventManagerViewModel, holder: PortalHolder
     val history = remember(raw) {
         GuestListGrants.history(raw, now, offset).filterNot { it.id.startsWith(SHIFT_GRANT_PREFIX) }
     }
-    val shiftHistory = remember(volunteers, jobs, holder) { viewModel.revokedShiftGuestListGrantsOf(holder) }
+    val shiftHistory = remember(volunteers, jobs, configs, holder) { viewModel.revokedShiftGuestListGrantsOf(holder) }
     var adding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -192,6 +192,13 @@ private fun GrantText(grant: GuestListGrant, modifier: Modifier, past: Boolean =
 
 private enum class GrantKind { DATE, PERIOD, UNLIMITED }
 
+/**
+ * Start of a new grant. A grant without end has no start date in the dialog (spec §5.1): it
+ * starts on the Geneva day it is given. A dated grant needs the picked date.
+ */
+internal fun addGrantStart(unlimited: Boolean, picked: Long?, now: Long): Long? =
+    if (unlimited) GuestListDays.start(GuestListDays.key(now)) else picked
+
 @Composable
 private fun AddGrantDialog(viewModel: EventManagerViewModel, onDismiss: () -> Unit, onAdd: (Long, Long?, Boolean, String) -> Unit) {
     var kind by remember { mutableStateOf(GrantKind.DATE) }
@@ -200,7 +207,7 @@ private fun AddGrantDialog(viewModel: EventManagerViewModel, onDismiss: () -> Un
     var venue by remember { mutableStateOf("") }
     val venues by viewModel.venues.collectAsState()
     val endBeforeStart = kind == GrantKind.PERIOD && from != null && until != null && until!! < from!!
-    val canAdd = from != null && (kind != GrantKind.PERIOD || (until != null && !endBeforeStart))
+    val canAdd = kind == GrantKind.UNLIMITED || (from != null && (kind != GrantKind.PERIOD || (until != null && !endBeforeStart)))
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.guest_list_access_add)) },
@@ -227,7 +234,7 @@ private fun AddGrantDialog(viewModel: EventManagerViewModel, onDismiss: () -> Un
                         onDateSelected = { until = it },
                         label = stringResource(Res.string.guest_list_access_until),
                     )
-                } else {
+                } else if (kind == GrantKind.DATE) {
                     EventDatePickerField(selectedDateMillis = from, onDateSelected = { from = it })
                 }
                 Text(stringResource(Res.string.portal_invites_venue), style = MaterialTheme.typography.labelMedium)
@@ -246,7 +253,7 @@ private fun AddGrantDialog(viewModel: EventManagerViewModel, onDismiss: () -> Un
         confirmButton = {
             Button(
                 onClick = {
-                    val start = from ?: return@Button
+                    val start = addGrantStart(kind == GrantKind.UNLIMITED, from, System.currentTimeMillis()) ?: return@Button
                     when (kind) {
                         GrantKind.DATE -> onAdd(start, null, false, venue)
                         GrantKind.PERIOD -> until?.let { onAdd(start, it, false, venue) }
