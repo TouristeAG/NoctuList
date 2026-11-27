@@ -18,6 +18,7 @@ import com.eventmanager.app.data.models.statusValue
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobType
 import com.eventmanager.app.data.models.JobTypeConfig
+import com.eventmanager.app.data.models.MAX_GUEST_LIST_ACCESS_DAYS
 import com.eventmanager.app.data.models.SalesSheetItem
 import com.eventmanager.app.data.models.ShiftTime
 import com.eventmanager.app.data.models.VenueEntity
@@ -672,7 +673,8 @@ object FirestoreChangeApplier {
     }
 
     internal fun guestListAccessDaysFrom(data: Map<String, Any?>, existing: JobTypeConfig?): Int =
-        intOf(data["guestListAccessDays"]) ?: existing?.guestListAccessDays ?: 0
+        (longOf(data["guestListAccessDays"])?.coerceIn(0L, MAX_GUEST_LIST_ACCESS_DAYS.toLong())?.toInt()
+            ?: existing?.guestListAccessDays ?: 0)
 
     private fun intOf(value: Any?): Int? = when (value) {
         null -> null

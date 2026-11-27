@@ -789,6 +789,7 @@ private fun GuestListAccessDaysCard(
     daysText: String,
     onDaysTextChange: (String) -> Unit
 ) {
+    // N = 1 is stored as the shift day, so the label says so instead of "1 days".
     val shownDays = (daysText.toIntOrNull() ?: 2).coerceIn(1, MAX_GUEST_LIST_ACCESS_DAYS)
     Card(
         colors = CardDefaults.cardColors(
@@ -805,7 +806,11 @@ private fun GuestListAccessDaysCard(
             val options = listOf(
                 0 to stringResource(Res.string.job_type_guest_list_none),
                 1 to stringResource(Res.string.job_type_guest_list_shift_day),
-                2 to stringResource(Res.string.job_type_guest_list_days, shownDays)
+                2 to if (shownDays >= 2) {
+                    stringResource(Res.string.job_type_guest_list_days, shownDays)
+                } else {
+                    stringResource(Res.string.job_type_guest_list_shift_day)
+                }
             )
             options.forEach { (value, label) ->
                 Row(

@@ -4865,7 +4865,7 @@ class EventManagerViewModel(
         viewModelScope.launch {
             try {
                 if (rejectIfCrudSoftLocked("updating shift types")) return@launch
-                val tagged = config.copy(firebaseOrgId = tagEntityOrgId(config.firebaseOrgId))
+                val tagged = config.stampedForEdit().copy(firebaseOrgId = tagEntityOrgId(config.firebaseOrgId))
                 repository.updateJobTypeConfig(tagged)
                 syncCoordinator?.afterJobTypeSaved(tagged) ?: twoWaySyncService?.backupJobTypesToSheets()
                 

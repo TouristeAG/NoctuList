@@ -359,6 +359,10 @@ const val MAX_GUEST_LIST_ACCESS_DAYS = 3660
 fun JobTypeConfig.keepingLocalOnlyFields(local: JobTypeConfig?): JobTypeConfig =
     if (local == null) this else copy(guestListAccessDays = local.guestListAccessDays)
 
+/** An edited config must carry a newer stamp than the stored one, or other devices skip the change. */
+fun JobTypeConfig.stampedForEdit(now: Long = System.currentTimeMillis()): JobTypeConfig =
+    copy(lastModified = maxOf(now, lastModified + 1))
+
 @Entity(
     tableName = "venues",
     indices = [
