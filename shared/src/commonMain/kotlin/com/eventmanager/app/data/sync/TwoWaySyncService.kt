@@ -127,8 +127,11 @@ class TwoWaySyncService(
             val delTransfer = deletionTracker.getDeletedBusinessKeys("transfer")
 
             // Merge each entity type
+            val localJobTypesByName = jobTypeConfigs.associateBy { it.name }
             val mergedJobTypeConfigs = mergeLocalWithRemote(
-                jobTypeConfigs, remoteJobTypeConfigs, { it.name }, { it.lastModified }, delJobType
+                jobTypeConfigs,
+                remoteJobTypeConfigs.map { it.keepingLocalOnlyFields(localJobTypesByName[it.name]) },
+                { it.name }, { it.lastModified }, delJobType
             )
 
             val localRegularGuests = guests.filter { !it.isVolunteerBenefit && !it.isTemporaryGuest }
@@ -296,9 +299,12 @@ class TwoWaySyncService(
             // OPTIMIZATION: Use batch database operations instead of individual inserts
             
             // Merge job type configs (batch insert)
+            val localJobTypesByName = repository.getAllJobTypeConfigs().first().associateBy { it.name }
             repository.clearAllJobTypeConfigs()
             if (remoteJobTypeConfigs.isNotEmpty()) {
-                repository.insertJobTypeConfigsAll(remoteJobTypeConfigs)
+                repository.insertJobTypeConfigsAll(
+                    remoteJobTypeConfigs.map { it.keepingLocalOnlyFields(localJobTypesByName[it.name]) }
+                )
             }
             
             // Merge venues (batch insert)
@@ -1003,9 +1009,10 @@ class TwoWaySyncService(
         sheetsOpMutex.withLock {
         try {
             val remoteJobTypeConfigs = googleSheetsService.syncJobTypeConfigsFromSheets()
+            val localJobTypesByName = repository.getAllJobTypeConfigs().first().associateBy { it.name }
             repository.clearAllJobTypeConfigs()
             for (config in remoteJobTypeConfigs) {
-                repository.insertJobTypeConfig(config)
+                repository.insertJobTypeConfig(config.keepingLocalOnlyFields(localJobTypesByName[config.name]))
             }
             println("Synced ${remoteJobTypeConfigs.size} job types")
             updateLastSyncTime()

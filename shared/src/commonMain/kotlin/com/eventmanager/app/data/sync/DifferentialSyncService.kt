@@ -248,7 +248,7 @@ class DifferentialSyncService(
                 if (mainConfig == null) {
                     new.add(tempConfig)
                 } else if (hasJobTypeConfigChanged(mainConfig, tempConfig)) {
-                    modified.add(tempConfig)
+                    modified.add(tempConfig.keepingLocalOnlyFields(mainConfig))
                 } else {
                     unchanged.add(tempConfig)
                 }

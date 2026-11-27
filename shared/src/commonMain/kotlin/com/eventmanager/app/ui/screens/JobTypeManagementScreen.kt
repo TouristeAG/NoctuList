@@ -30,6 +30,7 @@ import com.eventmanager.app.data.models.JobTypeConfig
 import com.eventmanager.app.data.models.BenefitSystemType
 import com.eventmanager.app.data.models.ManualRewards
 import com.eventmanager.app.data.models.NovaJobType
+import com.eventmanager.app.data.models.MAX_GUEST_LIST_ACCESS_DAYS
 import com.eventmanager.app.ui.components.BenefitsSystemHelpDialog
 import com.eventmanager.app.ui.components.SearchBarWithFilter
 import com.eventmanager.app.ui.utils.*
@@ -472,6 +473,8 @@ fun AddJobTypeConfigDialog(
     var novaJobType by remember { mutableStateOf(NovaJobType.DEFAULT_SHIFT) }
     var benefitSystemType by remember { mutableStateOf(BenefitSystemType.STELLAR) }
     var manualRewards by remember { mutableStateOf(ManualRewards()) }
+    var guestListMode by remember { mutableStateOf(0) }
+    var guestListDaysText by remember { mutableStateOf("2") }
 
     val isCompact = isCompactScreen()
     val scrollState = rememberScrollState()
@@ -541,6 +544,10 @@ fun AddJobTypeConfigDialog(
                         },
                         manualRewards = manualRewards,
                         onManualRewardsChange = { manualRewards = it },
+                        guestListMode = guestListMode,
+                        onGuestListModeChange = { guestListMode = it },
+                        guestListDaysText = guestListDaysText,
+                        onGuestListDaysTextChange = { guestListDaysText = it.filter { c -> c.isDigit() }.take(4) },
                         isCompact = isCompact
                     )
                 }
@@ -563,7 +570,8 @@ fun AddJobTypeConfigDialog(
                                     requiresShiftTime = if (novaJobType == NovaJobType.DEFAULT_SHIFT) requiresShiftTime else false,
                                     novaJobType = if (isShiftJob) novaJobType else NovaJobType.DEFAULT_SHIFT,
                                     benefitSystemType = benefitSystemType,
-                                    manualRewards = if (benefitSystemType == BenefitSystemType.MANUAL) manualRewards else null
+                                    manualRewards = if (benefitSystemType == BenefitSystemType.MANUAL) manualRewards else null,
+                                    guestListAccessDays = guestListAccessDaysToStore(guestListMode, guestListDaysText)
                                 )
                             )
                         },
@@ -594,6 +602,10 @@ fun EditJobTypeConfigDialog(
     var novaJobType by remember { mutableStateOf(config.novaJobType) }
     var benefitSystemType by remember { mutableStateOf(config.benefitSystemType) }
     var manualRewards by remember { mutableStateOf(config.manualRewards ?: ManualRewards()) }
+    var guestListMode by remember { mutableStateOf(config.guestListAccessDays.coerceIn(0, 2)) }
+    var guestListDaysText by remember {
+        mutableStateOf(if (config.guestListAccessDays >= 2) config.guestListAccessDays.toString() else "2")
+    }
 
     val isCompact = isCompactScreen()
     val scrollState = rememberScrollState()
@@ -663,6 +675,10 @@ fun EditJobTypeConfigDialog(
                         },
                         manualRewards = manualRewards,
                         onManualRewardsChange = { manualRewards = it },
+                        guestListMode = guestListMode,
+                        onGuestListModeChange = { guestListMode = it },
+                        guestListDaysText = guestListDaysText,
+                        onGuestListDaysTextChange = { guestListDaysText = it.filter { c -> c.isDigit() }.take(4) },
                         isCompact = isCompact
                     )
                 }
@@ -685,7 +701,8 @@ fun EditJobTypeConfigDialog(
                                     requiresShiftTime = if (novaJobType == NovaJobType.DEFAULT_SHIFT) requiresShiftTime else false,
                                     novaJobType = if (isShiftJob) novaJobType else NovaJobType.DEFAULT_SHIFT,
                                     benefitSystemType = benefitSystemType,
-                                    manualRewards = if (benefitSystemType == BenefitSystemType.MANUAL) manualRewards else null
+                                    manualRewards = if (benefitSystemType == BenefitSystemType.MANUAL) manualRewards else null,
+                                    guestListAccessDays = guestListAccessDaysToStore(guestListMode, guestListDaysText)
                                 )
                             )
                         },
@@ -758,6 +775,69 @@ private fun JobTypeDialogHeader(
     }
 }
 
+/** Mode 0 = none, 1 = shift day, 2 = N days from the shift day (stored as 1 when N < 2). */
+private fun guestListAccessDaysToStore(mode: Int, daysText: String): Int = when (mode) {
+    0 -> 0
+    1 -> 1
+    else -> (daysText.toIntOrNull() ?: 1).coerceIn(1, MAX_GUEST_LIST_ACCESS_DAYS)
+}
+
+@Composable
+private fun GuestListAccessDaysCard(
+    mode: Int,
+    onModeChange: (Int) -> Unit,
+    daysText: String,
+    onDaysTextChange: (String) -> Unit
+) {
+    // N = 1 is stored as the shift day, so the label says so instead of "1 days".
+    val shownDays = (daysText.toIntOrNull() ?: 2).coerceIn(1, MAX_GUEST_LIST_ACCESS_DAYS)
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(Res.string.job_type_guest_list_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            val options = listOf(
+                0 to stringResource(Res.string.job_type_guest_list_none),
+                1 to stringResource(Res.string.job_type_guest_list_shift_day),
+                2 to if (shownDays >= 2) {
+                    stringResource(Res.string.job_type_guest_list_days, shownDays)
+                } else {
+                    stringResource(Res.string.job_type_guest_list_shift_day)
+                }
+            )
+            options.forEach { (value, label) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onModeChange(value) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = mode == value, onClick = { onModeChange(value) })
+                    Text(text = label, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (mode == 2) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = daysText,
+                    onValueChange = onDaysTextChange,
+                    label = { Text(stringResource(Res.string.job_type_guest_list_days_field)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun JobTypeDialogFields(
     name: String,
@@ -776,6 +856,10 @@ private fun JobTypeDialogFields(
     onNovaJobTypeChange: (NovaJobType) -> Unit = {},
     manualRewards: ManualRewards,
     onManualRewardsChange: (ManualRewards) -> Unit,
+    guestListMode: Int,
+    onGuestListModeChange: (Int) -> Unit,
+    guestListDaysText: String,
+    onGuestListDaysTextChange: (String) -> Unit,
     @Suppress("UNUSED_PARAMETER") isCompact: Boolean
 ) {
     var showStellarInfoDialog by remember { mutableStateOf(false) }
@@ -850,6 +934,13 @@ private fun JobTypeDialogFields(
             }
         }
     }
+
+    GuestListAccessDaysCard(
+        mode = guestListMode,
+        onModeChange = onGuestListModeChange,
+        daysText = guestListDaysText,
+        onDaysTextChange = onGuestListDaysTextChange
+    )
 
     // Configuration card
     Card(

@@ -1647,16 +1647,79 @@ class EventManagerViewModel(
     private fun guestListActor(): String =
         com.eventmanager.app.data.remote.FirebaseAuthBridge.currentUserEmail().orEmpty().trim()
 
-    /** Gives [holder] the whole temporary guest list of a date; [venueName] empty = every venue. */
-    suspend fun grantGuestListAccess(holder: PortalHolder, eventDateMillis: Long, venueName: String): Boolean {
-        val grant = com.eventmanager.app.portal.GuestListGrant(
+    /**
+     * Gives [holder] the whole temporary guest list of one date ([untilMillis] null), a period, or
+     * without end; [venueName] empty = every venue. False when the period ends before it starts.
+     */
+    suspend fun grantGuestListAccess(
+        holder: PortalHolder,
+        fromMillis: Long,
+        untilMillis: Long?,
+        unlimited: Boolean,
+        venueName: String,
+    ): Boolean {
+        val grant = com.eventmanager.app.portal.GuestListGrants.newGrant(
             id = NanoIdGenerator.generateGuestFormId(),
-            eventDateMillis = eventDateMillis,
-            venueName = venueName.trim(),
-            grantedBy = guestListActor(),
-            grantedAt = System.currentTimeMillis(),
-        )
+            fromMillis = fromMillis,
+            untilMillis = untilMillis,
+            unlimited = unlimited,
+            venueName = venueName,
+            by = guestListActor(),
+            at = System.currentTimeMillis(),
+        ) ?: return false
         return saveGuestListGrants(holder) { com.eventmanager.app.portal.GuestListGrants.add(it, grant) }
+    }
+
+    /** Jobs and shift types of the volunteer's org (the active org when the row has none). */
+    private fun shiftScopeOf(volunteer: Volunteer): Pair<List<Job>, List<JobTypeConfig>> {
+        val orgId = volunteer.firebaseOrgId.ifBlank { resolveActiveFirebaseOrgIdForWrites() }
+        val jobs = com.eventmanager.app.portal.GuestListHolderGrants.jobsOfOrg(orgId, _jobs.value)
+            .filter { it.volunteerId == volunteer.id }
+        return jobs to com.eventmanager.app.portal.GuestListHolderGrants.configsOfOrg(orgId, _jobTypeConfigs.value)
+    }
+
+    /** Active shift grants of a volunteer, each with the name of its shift type. */
+    fun shiftGuestListGrantsOf(holder: PortalHolder): List<Pair<com.eventmanager.app.portal.GuestListGrant, String>> {
+        if (holder.kind != PortalHolderKind.VOLUNTEER) return emptyList()
+        val volunteer = volunteers.value.firstOrNull { it.id == holder.id } ?: return emptyList()
+        val (jobs, configs) = shiftScopeOf(volunteer)
+        val offset = dateChangeOffsetHours()
+        val now = System.currentTimeMillis()
+        return com.eventmanager.app.portal.ShiftGuestListGrants
+            .of(jobs, configs, volunteer.guestListGrantsJson)
+            .filter { it.isActive(now, offset) }
+            .sortedBy { it.eventDateMillis }
+            .mapNotNull { g ->
+                com.eventmanager.app.portal.ShiftGuestListGrants.typeNameOf(g, jobs)?.let { g to it }
+            }
+    }
+
+    /**
+     * Shift grants of a volunteer that were removed, still tied to an existing job. The period is
+     * recomputed from the job and its type; the stored day is the fallback.
+     */
+    fun revokedShiftGuestListGrantsOf(holder: PortalHolder): List<Pair<com.eventmanager.app.portal.GuestListGrant, String>> {
+        if (holder.kind != PortalHolderKind.VOLUNTEER) return emptyList()
+        val volunteer = volunteers.value.firstOrNull { it.id == holder.id } ?: return emptyList()
+        val (jobs, configs) = shiftScopeOf(volunteer)
+        // An empty list of revocations gives every shift grant, revoked or not.
+        val computed = com.eventmanager.app.portal.ShiftGuestListGrants
+            .of(jobs, configs, "").associateBy { it.id }
+        return com.eventmanager.app.portal.GuestListGrants.decode(volunteer.guestListGrantsJson)
+            .filter { it.id.startsWith(com.eventmanager.app.portal.SHIFT_GRANT_PREFIX) && it.revokedAt != 0L }
+            .mapNotNull { g ->
+                val name = com.eventmanager.app.portal.ShiftGuestListGrants.typeNameOf(g, jobs) ?: return@mapNotNull null
+                val full = computed[g.id]?.copy(revokedAt = g.revokedAt, revokedBy = g.revokedBy, grantedAt = g.grantedAt, grantedBy = g.grantedBy) ?: g
+                full to name
+            }
+    }
+
+    /** Removes the access a shift gives (a volunteer only); other shifts stay active. */
+    suspend fun revokeShiftGuestListAccess(holder: PortalHolder, jobNanoId: String, shiftDayMillis: Long): Boolean {
+        if (holder.kind != PortalHolderKind.VOLUNTEER) return false
+        return saveGuestListGrants(holder) {
+            com.eventmanager.app.portal.GuestListGrants.revokeShift(it, jobNanoId, shiftDayMillis, guestListActor(), System.currentTimeMillis())
+        }
     }
 
     suspend fun revokeGuestListAccess(holder: PortalHolder, grantId: String): Boolean =
@@ -3632,6 +3695,9 @@ class EventManagerViewModel(
             }
         }
         override suspend fun guestForms(): List<GuestForm> = _guestForms.value
+        // The same state the portal service publishes from (visible org, duplicates removed).
+        override suspend fun jobs(): List<Job> = _jobs.value
+        override suspend fun jobTypeConfigs(): List<JobTypeConfig> = _jobTypeConfigs.value
 
         /** The request as stored now, or null when it is gone or no longer awaits review. */
         private suspend fun pendingGuestForm(form: GuestForm): GuestForm? =
@@ -4799,7 +4865,7 @@ class EventManagerViewModel(
         viewModelScope.launch {
             try {
                 if (rejectIfCrudSoftLocked("updating shift types")) return@launch
-                val tagged = config.copy(firebaseOrgId = tagEntityOrgId(config.firebaseOrgId))
+                val tagged = config.stampedForEdit().copy(firebaseOrgId = tagEntityOrgId(config.firebaseOrgId))
                 repository.updateJobTypeConfig(tagged)
                 syncCoordinator?.afterJobTypeSaved(tagged) ?: twoWaySyncService?.backupJobTypesToSheets()
                 
@@ -5447,8 +5513,9 @@ class EventManagerViewModel(
                 
                 // Clear local job types and replace with sheets data
                 repository.clearAllJobTypeConfigs()
+                val localJobTypesByName = localJobTypeConfigs.associateBy { it.name }
                 for (config in remoteJobTypeConfigs) {
-                    repository.insertJobTypeConfig(config)
+                    repository.insertJobTypeConfig(config.keepingLocalOnlyFields(localJobTypesByName[config.name]))
                 }
                 
                 // Refresh job type data
@@ -5707,7 +5774,7 @@ class EventManagerViewModel(
             } else if (remoteConfig.lastModified > localConfig.lastModified) {
                 // Remote version is newer
                 try {
-                    repository.updateJobTypeConfig(remoteConfig.copy(id = localConfig.id))
+                    repository.updateJobTypeConfig(remoteConfig.keepingLocalOnlyFields(localConfig).copy(id = localConfig.id))
                     jobTypesUpdated++
                     println("Updated job type config: ${remoteConfig.name}")
         } catch (e: Exception) {
@@ -6412,7 +6479,7 @@ class EventManagerViewModel(
             } else {
                 // Always use remote version (sheets priority)
                 try {
-                    repository.updateJobTypeConfig(remoteJobType.copy(id = localJobType.id))
+                    repository.updateJobTypeConfig(remoteJobType.keepingLocalOnlyFields(localJobType).copy(id = localJobType.id))
                     jobTypesUpdated++
                     println("Updated job type from sheets: ${remoteJobType.name}")
                 } catch (e: Exception) {
@@ -6504,7 +6571,7 @@ class EventManagerViewModel(
             } else if (remoteJobType.lastModified > localJobType.lastModified) {
                 // Remote version is newer
                 try {
-                    repository.updateJobTypeConfig(remoteJobType.copy(id = localJobType.id))
+                    repository.updateJobTypeConfig(remoteJobType.keepingLocalOnlyFields(localJobType).copy(id = localJobType.id))
                     jobTypesUpdated++
                     println("Updated job type: ${remoteJobType.name}")
                 } catch (e: Exception) {

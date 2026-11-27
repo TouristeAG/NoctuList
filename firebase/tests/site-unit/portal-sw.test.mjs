@@ -32,7 +32,7 @@ test("collectsPortalJsImports", () => {
   assert.ok(urls.includes(`${CDN}/firebase-storage.js`));
   assert.ok(urls.includes(`${ORIGIN}/firebase-env.js?v=portal-2`));
   assert.ok(urls.includes(`${ORIGIN}/portal-qr.js?v=guest-8`));
-  assert.ok(urls.includes(`${ORIGIN}/portal-common.js?v=guest-8`));
+  assert.ok(urls.includes(`${ORIGIN}/portal-common.js?v=periods-1`));
 });
 
 test("collectsMinifiedAndRelativeImports", () => {

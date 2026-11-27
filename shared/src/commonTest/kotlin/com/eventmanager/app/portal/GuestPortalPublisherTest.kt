@@ -87,15 +87,21 @@ class GuestPortalPublisherTest {
         val guests: MutableStateFlow<List<Guest>>,
     )
 
-    private fun run(gateway: FakeGateway, host: FakeHost, retryMs: Long = 60_000L): Running {
+    private fun run(
+        gateway: FakeGateway,
+        host: FakeHost,
+        retryMs: Long = 60_000L,
+        jobs: List<Job> = emptyList(),
+        configs: List<JobTypeConfig> = emptyList(),
+    ): Running {
         val service = VolunteerPortalService(
             ORG, gateway, host, scope, authClientFactory = { FakeAuth(PortalAuthResult.Sent) },
             clock = { now }, publishDebounceMs = 0, retryIntervalMs = retryMs,
         )
         val volunteers = MutableStateFlow(host.volunteers.toList())
         val guests = MutableStateFlow(host.guests.toList())
-        service.start(volunteers, guests, MutableStateFlow(emptyList<Job>()),
-            MutableStateFlow(emptyList<AccountTransfer>()), MutableStateFlow(emptyList<JobTypeConfig>()))
+        service.start(volunteers, guests, MutableStateFlow(jobs),
+            MutableStateFlow(emptyList<AccountTransfer>()), MutableStateFlow(configs))
         return Running(service, volunteers, guests)
     }
 
@@ -222,23 +228,169 @@ class GuestPortalPublisherTest {
         assertNull(gateway.docs["temporaryGuestPortalQr/$TEMP_UID"])
     }
 
+    private val day1 = GuestListDays.key(start)
+    private val day2 = GuestListDays.plusDays(day1, 1)
+
+    /** A two-day period grant, as the admin gives it. */
+    private fun periodGrant(id: String = "G1") =
+        GuestListGrant(id = id, eventDateMillis = GuestListDays.start(day1)!!, untilDateMillis = GuestListDays.start(day2)!!)
+
+    private fun listHolder(vararg grants: GuestListGrant) = volunteer().copy(guestListGrantsJson = GuestListGrants.encode(grants.toList()))
+
+    /** A temporary guest whose list nobody manages from a temporary account. */
+    private fun listGuest(name: String, nanoId: String, eventDate: Long = start) =
+        temp(name, nanoId, eventDate).copy(portalUid = "", portalEnabled = false)
+
+    private fun summaryOf(gateway: FakeGateway) = gateway.docs["guestListPortal/$UID"]
+    private fun dayOf(gateway: FakeGateway, key: String) = gateway.docs["guestListPortalDays/${UID}_$key"]
+
     @Test
-    fun guestListPageFollowsGrants() = runBlocking {
+    fun publishesSummaryAndOnlyDaysWithGuests() = runBlocking {
         val gateway = FakeGateway()
-        val grant = GuestListGrant(id = "G1", eventDateMillis = start)
-        val host = FakeHost(listOf(volunteer().copy(guestListGrantsJson = GuestListGrants.encode(listOf(grant))))).apply {
+        val host = FakeHost(listOf(listHolder(periodGrant()))).apply {
             tempSpace = true
-            guests += temp("Ana", "TempNano00000000000001").copy(portalUid = "", portalEnabled = false)
+            guests += listGuest("Ana", "TempNano00000000000001")
+        }
+        run(gateway, host)
+        until("summary and day page") { summaryOf(gateway) != null && dayOf(gateway, day1) != null }
+        val summary = summaryOf(gateway)!!
+        assertEquals(GuestListPortalProjectionBuilder.SCHEMA, summary["schema"])
+        assertTrue(summary["payload"].toString().contains("\"daysWithContent\":[\"$day1\"]"), summary["payload"].toString())
+        assertFalse(summary["payload"].toString().contains("Ana"), "guests live on the day pages")
+        val page = dayOf(gateway, day1)!!
+        assertEquals(UID, page["uid"])
+        assertTrue(page["payload"].toString().contains("\"firstName\":\"Ana\""))
+        assertFalse(page["payload"].toString().contains("TempNano00000000000001"), "nanoId never on the page")
+        assertNull(dayOf(gateway, day2), "a covered day without guests has no page")
+        assertEquals(
+            setOf("guestListPortal/$UID", "guestListPortalDays/${UID}_$day1"),
+            gateway.docs.keys.filter { it.startsWith("guestListPortal") }.toSet(),
+        )
+        assertTrue("$ORG/$UID${GuestPortalPublisher.LIST_SUFFIX}" in host.loadPublishedHashes())
+        assertTrue("$ORG/$UID${GuestPortalPublisher.LIST_DAY_SUFFIX}$day1" in host.loadPublishedHashes())
+    }
+
+    @Test
+    fun shiftGrantPublishesWithoutStoredGrant() = runBlocking {
+        val gateway = FakeGateway()
+        val secretId = "VolunteerSecretQrId0001"
+        val host = FakeHost(listOf(volunteer().copy(id = secretId))).apply {
+            tempSpace = true
+            guests += listGuest("Ana", "TempNano00000000000001")
+        }
+        val job = Job(
+            jobNanoId = "JobNano00000000000001",
+            volunteerId = secretId,
+            jobType = com.eventmanager.app.data.models.JobType.BAR,
+            jobTypeName = "Bar",
+            venueName = "Club",
+            date = start,
+            shiftTime = com.eventmanager.app.data.models.ShiftTime.BEFORE_MIDNIGHT,
+        )
+        run(gateway, host, jobs = listOf(job), configs = listOf(JobTypeConfig(name = "Bar", guestListAccessDays = 1)))
+        until("summary from the shift") { summaryOf(gateway) != null && dayOf(gateway, day1) != null }
+        assertTrue(summaryOf(gateway)!!["payload"].toString().contains("shift:JobNano00000000000001"))
+        assertTrue(
+            gateway.docs.filterKeys { it.startsWith("guestListPortal") }.values.none { it.toString().contains(secretId) },
+            "Volunteer.id never on a guest list document",
+        )
+    }
+
+    @Test
+    fun shiftTypesOfAnotherOrganizationDoNotCount() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(listOf(volunteer())).apply {
+            tempSpace = true
+            guests += listGuest("Ana", "TempNano00000000000001")
+        }
+        val job = Job(
+            jobNanoId = "JobNano00000000000001",
+            volunteerId = "V1",
+            jobType = com.eventmanager.app.data.models.JobType.BAR,
+            jobTypeName = "Bar",
+            venueName = "Club",
+            date = start,
+            shiftTime = com.eventmanager.app.data.models.ShiftTime.BEFORE_MIDNIGHT,
+            firebaseOrgId = ORG,
+        )
+        // Same name in another organization, listed last: it must not lengthen this one's access.
+        val configs = listOf(
+            JobTypeConfig(name = "Bar", guestListAccessDays = 1, firebaseOrgId = ORG),
+            JobTypeConfig(name = "Bar", guestListAccessDays = 5, firebaseOrgId = "org-b"),
+        )
+        run(gateway, host, jobs = listOf(job), configs = configs)
+        until("summary from the shift") { summaryOf(gateway) != null }
+        val summary = summaryOf(gateway).toString()
+        assertTrue(summary.contains(day1), summary)
+        assertFalse(summary.contains(GuestListDays.plusDays(day1, 4)), "the other organization's 5 days are not used")
+        assertFalse(summary.contains(GuestListDays.plusDays(day1, 1)), "one day only")
+    }
+
+    @Test
+    fun removedGuestDeletesDayPage() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(listOf(listHolder(periodGrant()))).apply {
+            tempSpace = true
+            guests += listGuest("Ana", "TempNano00000000000001")
         }
         val running = run(gateway, host)
-        until("guest list page") { gateway.docs["guestListPortal/$UID"] != null }
-        val page = gateway.docs["guestListPortal/$UID"]!!
-        assertTrue(page["payload"].toString().contains("\"firstName\":\"Ana\""))
-        assertFalse(page["payload"].toString().contains("TempNano00000000000001"))
-        @Suppress("UNCHECKED_CAST")
-        assertEquals(listOf(start), page["grantDates"] as List<Long>)
+        until("day page") { dayOf(gateway, day1) != null }
+        running.guests.value = emptyList()
+        until("day page deleted") { dayOf(gateway, day1) == null }
+        running.service.republish()
+        assertNotNull(summaryOf(gateway), "the summary stays while the grant runs")
+        assertFalse(summaryOf(gateway)!!["payload"].toString().contains("\"daysWithContent\":[\"$day1\"]"))
+        assertTrue(host.loadPublishedHashes().keys.none { it.contains(GuestPortalPublisher.LIST_DAY_SUFFIX) })
+    }
+
+    @Test
+    fun revokedLastGrantDeletesEverything() = runBlocking {
+        val gateway = FakeGateway()
+        val grant = periodGrant()
+        val host = FakeHost(listOf(listHolder(grant))).apply {
+            tempSpace = true
+            guests += listGuest("Ana", "TempNano00000000000001")
+            guests += listGuest("Bob", "TempNano00000000000002", eventDate = start + DAY)
+        }
+        val running = run(gateway, host)
+        until("pages") { summaryOf(gateway) != null && dayOf(gateway, day1) != null && dayOf(gateway, day2) != null }
         running.volunteers.value = listOf(volunteer().copy(guestListGrantsJson = GuestListGrants.revoke(GuestListGrants.encode(listOf(grant)), "G1", "Admin", now)))
-        until("guest list page removed") { gateway.docs["guestListPortal/$UID"] == null }
+        until("everything removed") { gateway.docs.keys.none { it.startsWith("guestListPortal") } }
+        running.service.republish()
+        assertTrue(host.loadPublishedHashes().keys.none { it.contains("#guestList") })
+    }
+
+    @Test
+    fun unpublishAllRemovesDayPages() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(listOf(listHolder(periodGrant()))).apply {
+            tempSpace = true
+            guests += listGuest("Ana", "TempNano00000000000001")
+        }
+        val running = run(gateway, host)
+        until("pages") { summaryOf(gateway) != null && dayOf(gateway, day1) != null }
+        running.service.unpublishAll()
+        assertTrue(gateway.docs.keys.none { it.startsWith("guestListPortal") })
+        assertTrue(host.loadPublishedHashes().keys.none { it.contains("#guestList") })
+    }
+
+    @Test
+    fun nextExpiryIsFirstVisibleDayEnd() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList()).apply { tempSpace = true }
+        val publisher = GuestPortalPublisher(ORG, gateway, host)
+        // Began yesterday: the first day still visible is today, whatever the grant start.
+        val period = periodGrant().copy(eventDateMillis = GuestListDays.start(GuestListDays.plusDays(day1, -1))!!)
+        publisher.publish(
+            guests = listOf(listGuest("Ana", "TempNano00000000000001")),
+            volunteers = listOf(listHolder(period)),
+            transfers = emptyList(),
+            hashes = mutableMapOf(),
+            googleLinkAllowed = false,
+            now = now,
+        )
+        assertNotNull(gateway.docs["guestListPortal/$UID"])
+        assertEquals(TemporaryGuestPortalProjectionBuilder.visibleUntil(GuestListDays.start(day1)!!, 0), publisher.nextTemporaryExpiry)
     }
 
     @Test

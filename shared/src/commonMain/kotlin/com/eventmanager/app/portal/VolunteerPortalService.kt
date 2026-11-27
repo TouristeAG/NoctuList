@@ -105,6 +105,12 @@ interface VolunteerPortalHost {
     /** Every guest form on this device, for decisions sent from the guest list page. */
     suspend fun guestForms(): List<GuestForm> = emptyList()
 
+    /** The shifts the app shows, read for each guest list edit (grants given by shift types). */
+    suspend fun jobs(): List<Job> = emptyList()
+
+    /** The shift types the app shows, read for each guest list edit. */
+    suspend fun jobTypeConfigs(): List<JobTypeConfig> = emptyList()
+
     /**
      * Accepts a pending added request with the people, contact and notes sent from the portal.
      * Returns once everything is saved.
@@ -785,6 +791,11 @@ class VolunteerPortalService(
                 host.volunteers().filter { it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId },
                 orgGuests(),
                 host.guestForms().filter { it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId },
+                // The ViewModel's job and shift type state, as the publisher gets it; both are
+                // then scoped to this organization in GuestListHolderGrants.
+                host.jobs(),
+                host.jobTypeConfigs(),
+                orgId,
             )
         }
         gateway.setPlainDocument(
@@ -1560,7 +1571,10 @@ class VolunteerPortalService(
             deleteQrDocument(qrKey.removePrefix("$orgId/").removeSuffix(QR_SUFFIX), hashes)
         }
         // After the volunteers: a page they just took down may hand the shared photo to a guest.
-        guestPublisher.publish(snapshot.guests, snapshot.volunteers, snapshot.transfers, hashes, googleLinkAllowed, now, snapshot.guestForms)
+        guestPublisher.publish(
+            snapshot.guests, snapshot.volunteers, snapshot.transfers, hashes, googleLinkAllowed, now, snapshot.guestForms,
+            jobs = snapshot.jobs, jobTypeConfigs = snapshot.configs,
+        )
         host.savePublishedHashes(hashes)
         lastPublishDay = DateTimeUtils.getStartOfDayWithOffset(now, host.dateOffsetHours())
     }

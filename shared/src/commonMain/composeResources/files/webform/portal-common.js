@@ -366,9 +366,176 @@ export function guestListCounts(guests) {
   return { entered: list.filter((g) => g.entryUsed === true).length, total: list.length };
 }
 
-/** No profile page but a granted guest list still to come: the space shows that list alone. */
-export function guestListOnly(available, grants, now = Date.now()) {
-  return !(Array.isArray(available) ? available : []).length && visibleLists(grants, now).length > 0;
+// ---------- Days of the temporary guest list (spec 2026-11-26 guest list periods §5.4, §6.2) ----------
+// A day is a "yyyymmdd" key the devices compute in Geneva time. The portal never turns
+// milliseconds into a day: it only steps keys, always through Date.UTC and the UTC time zone.
+
+const DAY_KEY_RE = /^[0-9]{8}$/;
+/** Most days one range may expand to, so a malformed summary cannot hang the page. */
+const MAX_RANGE_DAYS = 800;
+/** Chips are offered for 2 to 5 days, all within the next 14 days (today + 13). */
+const MAX_CHIP_DAYS = 5;
+const CHIP_HORIZON_DAYS = 13;
+
+function dayKeyParts(key) {
+  if (!DAY_KEY_RE.test(String(key || ""))) return null;
+  const y = Number(key.slice(0, 4));
+  const m = Number(key.slice(4, 6));
+  const d = Number(key.slice(6, 8));
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
+  return date;
+}
+
+function keyOfUtc(date) {
+  const pad = (n, w) => String(n).padStart(w, "0");
+  return `${pad(date.getUTCFullYear(), 4)}${pad(date.getUTCMonth() + 1, 2)}${pad(date.getUTCDate(), 2)}`;
+}
+
+/** The key [n] days after [key] (before for a negative [n]); "" for an invalid key. */
+export function plusDayKey(key, n) {
+  const date = dayKeyParts(key);
+  if (!date) return "";
+  return keyOfUtc(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + Number(n || 0))));
+}
+
+/** "samedi 5 décembre" for "20261205" in [lang]; [opts] are Intl options. "" for an invalid key. */
+export function dayKeyLabel(key, lang, opts = { weekday: "long", day: "numeric", month: "long" }) {
+  const date = dayKeyParts(key);
+  if (!date) return "";
+  return new Intl.DateTimeFormat(lang, { ...opts, timeZone: "UTC" }).format(date);
+}
+
+/** "2026-12-05" (a date input's value) to "20261205"; "" when it is not a real date. */
+export function dayKeyFromIso(iso) {
+  const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(String(iso || ""));
+  const key = m ? `${m[1]}${m[2]}${m[3]}` : "";
+  return dayKeyParts(key) ? key : "";
+}
+
+/** "20261205" to "2026-12-05"; "" for an invalid key. */
+export function isoFromDayKey(key) {
+  return dayKeyParts(key) ? `${key.slice(0, 4)}-${key.slice(4, 6)}-${key.slice(6, 8)}` : "";
+}
+
+/**
+ * The month of [key] ("yyyymmdd" or "yyyymm") as weeks from Monday, "" outside the month, with
+ * the "yyyymm" of the months before and after. Null for an invalid month.
+ */
+export function dayKeyMonthGrid(key) {
+  const first = dayKeyParts(`${String(key || "").slice(0, 6)}01`);
+  if (!first) return null;
+  const y = first.getUTCFullYear();
+  const m = first.getUTCMonth();
+  const length = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const cells = Array.from({ length: (first.getUTCDay() + 6) % 7 }, () => "");
+  for (let d = 1; d <= length; d += 1) cells.push(keyOfUtc(new Date(Date.UTC(y, m, d))));
+  while (cells.length % 7) cells.push("");
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  const month = (n) => keyOfUtc(new Date(Date.UTC(y, m + n, 1))).slice(0, 6);
+  return { weeks, prev: month(-1), next: month(1) };
+}
+
+const todayKeyOf = (summary) => (DAY_KEY_RE.test(String(summary?.todayKey || "")) ? summary.todayKey : "");
+const rangesOf = (summary) => (Array.isArray(summary?.ranges) ? summary.ranges : []);
+const unlimitedOf = (summary) => (summary?.unlimited && typeof summary.unlimited === "object" ? summary.unlimited : null);
+
+/** The finite covered days from [summary]'s ranges, from its todayKey on, sorted and distinct. */
+export function coveredDayKeys(summary) {
+  const today = todayKeyOf(summary);
+  const keys = new Set();
+  rangesOf(summary).forEach((r) => {
+    const until = String(r?.untilKey || "");
+    if (!dayKeyParts(r?.fromKey) || !dayKeyParts(until)) return;
+    let key = r.fromKey < today ? today : r.fromKey;
+    for (let i = 0; key && key <= until && i < MAX_RANGE_DAYS; i += 1) {
+      keys.add(key);
+      key = plusDayKey(key, 1);
+    }
+  });
+  return [...keys].sort();
+}
+
+/** How the day is chosen: "none", "single", "chips", "picker" or "calendar" (unlimited). */
+export function guestListDayMode(summary) {
+  if (!summary) return "none";
+  if (unlimitedOf(summary)) return "calendar";
+  const keys = coveredDayKeys(summary);
+  if (!keys.length) return "none";
+  if (keys.length === 1) return "single";
+  const horizon = plusDayKey(todayKeyOf(summary), CHIP_HORIZON_DAYS);
+  return keys.length <= MAX_CHIP_DAYS && horizon && keys.every((k) => k <= horizon) ? "chips" : "picker";
+}
+
+/**
+ * The venues [summary] covers on [key] ([] = every venue) and the grant for the journal, or null:
+ * the finite ranges and the unlimited cover joined, "every venue" wins (Kotlin GuestListCoverage.on).
+ */
+export function coverOn(summary, key) {
+  const today = todayKeyOf(summary);
+  if (!dayKeyParts(key) || !today || key < today) return null;
+  const covers = rangesOf(summary).filter((r) => r && r.fromKey <= key && key <= r.untilKey);
+  const open = unlimitedOf(summary);
+  if (open) covers.push(open);
+  if (!covers.length) return null;
+  const lists = covers.map((c) => (Array.isArray(c.venueNames) ? c.venueNames : []));
+  let venueNames = [];
+  if (!lists.some((l) => !l.length)) {
+    const byLower = new Map();
+    lists.flat().forEach((v) => {
+      const name = String(v || "").trim();
+      if (name && !byLower.has(name.toLowerCase())) byLower.set(name.toLowerCase(), name);
+    });
+    venueNames = [...byLower.values()].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()) || a.localeCompare(b));
+  }
+  return { venueNames, grantId: String(covers[0].grantId || "") };
+}
+
+/** The day shown first: today with an unlimited access, else the first covered day, else today. */
+export function firstGuestListDay(summary) {
+  if (unlimitedOf(summary)) return todayKeyOf(summary);
+  return coveredDayKeys(summary)[0] || todayKeyOf(summary);
+}
+
+/** Whether [key] may be picked: any day from today on when unlimited, else a covered day only. */
+export function guestListDayChoosable(summary, key) {
+  if (!dayKeyParts(key)) return false;
+  if (unlimitedOf(summary)) return key >= todayKeyOf(summary);
+  return coveredDayKeys(summary).includes(key);
+}
+
+/** Whether [key] has a day page: only the days in the summary's daysWithContent are read. */
+export function guestListDayListed(summary, key) {
+  const days = Array.isArray(summary?.daysWithContent) ? summary.daysWithContent : [];
+  return days.some((d) => String(d) === key);
+}
+
+/**
+ * What to do with the day shown: "read" opens a watch on its page, "empty" shows it empty
+ * without a read, "keep" leaves the running watch. [changed]: another day is shown now,
+ * [watching]: a watch runs, [failed]: its read was refused (tried again).
+ */
+export function guestListDayNext(listed, { changed, watching, failed }) {
+  if (!listed) return "empty";
+  return changed || !watching || failed ? "read" : "keep";
+}
+
+/** The covered day before ([dir] -1) or after ([dir] 1) [key], or null when there is none. */
+export function stepGuestListDay(summary, key, dir) {
+  if (!dayKeyParts(key)) return null;
+  if (unlimitedOf(summary)) {
+    const next = plusDayKey(key, dir < 0 ? -1 : 1);
+    return next >= todayKeyOf(summary) ? next : null;
+  }
+  const keys = coveredDayKeys(summary);
+  const found = dir < 0 ? keys.filter((k) => k < key).pop() : keys.find((k) => k > key);
+  return found || null;
+}
+
+/** No profile page but a covered day still to come: the space shows the guest list alone. */
+export function guestListOnly(available, summary) {
+  return !(Array.isArray(available) ? available : []).length && guestListDayMode(summary) !== "none";
 }
 
 export const MAX_GUEST_NOTES = 500;

@@ -53,7 +53,7 @@ private fun SQLiteConnection.query(sql: String): MigrationCursor =
         PendingRemoteWrite::class,
         GuestForm::class,
     ],
-    version = 57,
+    version = 58,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -1734,6 +1734,20 @@ abstract class EventManagerDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_57_58 = object : Migration(57, 58) {
+            override fun migrate(connection: SQLiteConnection) {
+                try {
+                    println("Starting migration 57→58: shift type guest list access days")
+                    connection.execSQL("ALTER TABLE job_type_configs ADD COLUMN guestListAccessDays INTEGER NOT NULL DEFAULT 0")
+                    println("Migration 57→58 completed successfully")
+                } catch (e: Exception) {
+                    println("Migration 57→58 failed: ${e.message}")
+                    e.printStackTrace()
+                    throw e
+                }
+            }
+        }
+
         private val MIGRATION_56_57 = object : Migration(56, 57) {
             override fun migrate(connection: SQLiteConnection) {
                 try {
@@ -1873,7 +1887,8 @@ abstract class EventManagerDatabase : RoomDatabase() {
             MIGRATION_53_54,
             MIGRATION_54_55,
             MIGRATION_55_56,
-            MIGRATION_56_57
+            MIGRATION_56_57,
+            MIGRATION_57_58
         )
     }
 }

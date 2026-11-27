@@ -6,7 +6,7 @@ import java.util.Calendar
 
 object DateTimeUtils {
 
-    private val GENEVA_TIMEZONE: TimeZone = AppTimeZone.java
+    internal val GENEVA_TIMEZONE: TimeZone = AppTimeZone.java
     
     /**
      * Gets the current date and time in Geneva timezone

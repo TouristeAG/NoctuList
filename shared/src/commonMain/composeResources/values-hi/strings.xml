@@ -2953,6 +2953,14 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="guest_list_access_revoke">हटाएँ</string>
     <string name="guest_list_access_given_by">%1$s द्वारा %2$s को दिया गया</string>
     <string name="guest_list_access_revoked_on">%1$s को हटाया गया</string>
+    <string name="guest_list_access_kind_date">एक तारीख</string>
+    <string name="guest_list_access_kind_period">एक अवधि</string>
+    <string name="guest_list_access_kind_unlimited">कोई अंत नहीं</string>
+    <string name="guest_list_access_from">से</string>
+    <string name="guest_list_access_until">तक</string>
+    <string name="guest_list_access_period">%1$s से %2$s तक</string>
+    <string name="guest_list_access_unlimited">कोई अंत नहीं</string>
+    <string name="guest_list_access_via_shift">%1$s शिफ्ट के ज़रिए</string>
     <string name="guest_free_entry_venues">निःशुल्क प्रवेश यहाँ</string>
     <string name="sales_filter_status_label">स्थिति</string>
     <string name="sales_filter_status_all">सभी</string>
@@ -2977,4 +2985,9 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="sales_sort_price_desc">कीमत, ज़्यादा से कम</string>
     <string name="sales_sort_recent">हाल में बदले गए</string>
     <string name="sales_sort_active_first">सक्रिय पहले</string>
+    <string name="job_type_guest_list_title">अस्थायी गेस्ट लिस्ट संभालता है</string>
+    <string name="job_type_guest_list_none">नहीं</string>
+    <string name="job_type_guest_list_shift_day">शिफ्ट वाले दिन</string>
+    <string name="job_type_guest_list_days">शिफ्ट से %1$d दिनों तक</string>
+    <string name="job_type_guest_list_days_field">दिनों की संख्या</string>
 </resources>

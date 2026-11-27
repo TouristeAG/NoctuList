@@ -66,6 +66,11 @@ export async function seed() {
   const managerUid = await createAuthUser("manager.demo@example.org", "Demo-Passw0rd!", false);
   // A volunteer whose page only has an initial for the last name: the certificate asks for it in full.
   const paulUid = await createAuthUser("paul.demo@example.org", "Demo-Passw0rd!", true);
+  // Temporary guest list accounts, one per way of choosing the day (spec guest list periods §6.2):
+  // three near days (day buttons), 1 to 10 December (date picker), unlimited (calendar).
+  const glDaysUid = await createAuthUser("gl3days.demo@example.org", "Demo-Passw0rd!", true);
+  const glDecUid = await createAuthUser("gldecember.demo@example.org", "Demo-Passw0rd!", true);
+  const glOpenUid = await createAuthUser("glunlimited.demo@example.org", "Demo-Passw0rd!", true);
 
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
@@ -356,11 +361,37 @@ export async function seed() {
       guestKey: key, firstName, lastName, listName, venueName: "Groove", accessIds: [], accessNames: [],
       entryUsed: false, emergencyPhone: "+41 79 222 33 44", ...extra,
     });
-    const glPayload = { association: "Association Démo", grants: [{
-      grantId: "demoGrant0001", eventDate: now, venueName: "", visibleUntil: visibleUntil(now),
+    // Schema 3: a summary of the covered days and one page per day with content. Keys are the
+    // Geneva day ("yyyymmdd"); start and end of a day are approximate (Geneva winter time), demo only.
+    const genevaKey = (millis) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" })
+      .format(new Date(millis)).replaceAll("-", "");
+    const keyPlus = (key, n) => new Date(Date.UTC(+key.slice(0, 4), +key.slice(4, 6) - 1, +key.slice(6, 8) + n)).toISOString().slice(0, 10).replaceAll("-", "");
+    const keyStart = (key) => Date.UTC(+key.slice(0, 4), +key.slice(4, 6) - 1, +key.slice(6, 8)) - 60 * 60 * 1000;
+    const keyVisibleUntil = (key) => keyStart(key) + 32 * 60 * 60 * 1000;
+    const todayKey = genevaKey(now);
+    const glAccesses = [{ id: "acc-bs", name: "Backstage", venueName: "Groove" }, { id: "acc-vip", name: "VIP", venueName: "Groove" },
+      { id: "acc-loge", name: "Loges", venueName: "Le Terreau" }];
+    const publishGuestList = async (uid, { unlimited = null, ranges = [], days = {} }) => {
+      const lastKey = ranges.map((r) => r.untilKey).sort().at(-1) || "";
+      const firstKey = [...(unlimited ? [todayKey] : []), ...ranges.map((r) => r.fromKey)].sort()[0];
+      const summary = { association: "Association Démo", todayKey, unlimited, ranges, accesses: glAccesses, daysWithContent: Object.keys(days).sort() };
+      await setDoc(org(`guestListPortal/${uid}`), {
+        schema: 3, payload: JSON.stringify(summary), contentHash: "demo", updatedAt: now - 60 * 1000,
+        expiresAtMillis: unlimited ? now + 400 * DAY : keyVisibleUntil(lastKey),
+        coverFromKey: firstKey, coverUntilKey: unlimited ? "" : lastKey, coverUnlimited: Boolean(unlimited),
+      });
+      for (const [key, day] of Object.entries(days)) {
+        const payload = { dayKey: key, date: keyStart(key), visibleUntil: keyVisibleUntil(key), venueNames: [], grantId: "", lists: [], guests: [], ...day };
+        await setDoc(org(`guestListPortalDays/${uid}_${key}`), {
+          uid, schema: 3, payload: JSON.stringify(payload), contentHash: "demo", updatedAt: now - 60 * 1000, expiresAtMillis: payload.visibleUntil,
+        });
+      }
+    };
+    const glRange = (fromKey, untilKey, grantId, venueNames = []) => ({ fromKey, untilKey, venueNames, grantId });
+    // Léa (volunteer) runs tonight only: a single day, every venue, with requests to review.
+    await publishGuestList(portalUid, { ranges: [glRange(todayKey, todayKey, "demoGrant0001")], days: { [todayKey]: {
+      grantId: "demoGrant0001",
       lists: [{ name: "Collège Rousseau", venueName: "Groove" }, { name: "Les Amis", venueName: "Groove" }, { name: "Marco", venueName: "" }],
-      accesses: [{ id: "acc-bs", name: "Backstage", venueName: "Groove" }, { id: "acc-vip", name: "VIP", venueName: "Groove" },
-        { id: "acc-loge", name: "Loges", venueName: "Le Terreau" }],
       guests: [
         glGuest("a1b2c3d4e5f60005", "Ada", "LEROY", "Collège Rousseau", { entryUsed: true, accessIds: ["acc-bs"], accessNames: ["Backstage"] }),
         glGuest("a1b2c3d4e5f60002", "Bruno", "MEIER", "Collège Rousseau", { accessIds: ["acc-bs"], accessNames: ["Backstage"] }),
@@ -368,7 +399,6 @@ export async function seed() {
         glGuest("a1b2c3d4e5f60007", "Hugo", "LEMAIRE", "Les Amis", { accessIds: ["acc-vip"], accessNames: ["VIP"] }),
         glGuest("a1b2c3d4e5f60008", "Ines", "ROCHAT", "Marco", { venueName: "" }),
       ],
-      // "The portal approves" is on: one form request and one portal removal wait for a decision.
       reviews: [
         { reviewKey: "de30f0a3add00001", source: "FORM", kind: "ADD", listName: "Groove Collective", venueName: "Groove",
           eventDate: now, submittedAt: now - 3 * 60 * 60 * 1000, contactEmail: "groove.demo@example.org",
@@ -379,11 +409,27 @@ export async function seed() {
           eventDate: now, submittedAt: now - 30 * 60 * 1000, contactEmail: "", emergencyPhone: "", notes: "",
           requestedBy: "Marie Dupont", removeGuests: [{ guestKey: "a1b2c3d4e5f60007", name: "Hugo L" }] },
       ],
-    }] };
-    await setDoc(org(`guestListPortal/${portalUid}`), {
-      schema: 2, payload: JSON.stringify(glPayload), contentHash: "demo", updatedAt: now - 60 * 1000,
-      expiresAtMillis: visibleUntil(now), grantDates: [now],
-    });
+    } } });
+    // Three near days from tomorrow, Groove only: day buttons, guests on the second day.
+    const near = keyPlus(todayKey, 1);
+    await publishGuestList(glDaysUid, { ranges: [glRange(near, keyPlus(near, 2), "demoGrant0003", ["Groove"])], days: { [keyPlus(near, 1)]: {
+      grantId: "demoGrant0003", venueNames: ["Groove"], lists: [{ name: "Les Amis", venueName: "Groove" }],
+      guests: [glGuest("a1b2c3d4e5f60009", "Jade", "MOREL", "Les Amis", { accessIds: ["acc-vip"], accessNames: ["VIP"] })],
+    } } });
+    // 1 to 10 December of the next December still to come: date picker, guests on the 5th and the 8th.
+    const decYear = Number(todayKey.slice(0, 4)) + (todayKey.slice(4) >= "1201" ? 1 : 0);
+    const dec = (d) => `${decYear}12${String(d).padStart(2, "0")}`;
+    await publishGuestList(glDecUid, { ranges: [glRange(dec(1), dec(10), "demoGrant0010")], days: {
+      [dec(5)]: { grantId: "demoGrant0010", lists: [{ name: "Nuit Mist", venueName: "Le Terreau" }],
+        guests: [glGuest("a1b2c3d4e5f60010", "Karim", "SALAH", "Nuit Mist", { venueName: "Le Terreau", accessIds: ["acc-loge"], accessNames: ["Loges"] })] },
+      [dec(8)]: { grantId: "demoGrant0010", lists: [{ name: "Les Amis", venueName: "Groove" }],
+        guests: [glGuest("a1b2c3d4e5f60011", "Lina", "WEBER", "Les Amis")] },
+    } });
+    // Unlimited, every venue: calendar from today, one page in five days.
+    await publishGuestList(glOpenUid, { unlimited: { venueNames: [], grantId: "demoGrantOpen" }, days: { [keyPlus(todayKey, 5)]: {
+      grantId: "demoGrantOpen", lists: [{ name: "Collège Rousseau", venueName: "Groove" }],
+      guests: [glGuest("a1b2c3d4e5f60012", "Marc", "DUBOIS", "Collège Rousseau")],
+    } } });
     // The invite template of tonight's list, bound to both demo accounts' lists for the add dialog.
     for (const [id, uid] of [["demoInviteTpl0001", managerUid], ["demoInviteTpl0002", portalUid]]) {
       await setDoc(org(`guestForms/${id}`), {
@@ -395,7 +441,7 @@ export async function seed() {
     }
   });
   await env.cleanup();
-  return { portalUid, jeanUid, ninaUid, managerUid };
+  return { portalUid, jeanUid, ninaUid, managerUid, glDaysUid, glDecUid, glOpenUid };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -410,6 +456,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       console.log("Guest signup http://127.0.0.1:5002/s/demo-org/demoGuestSignup0001");
       console.log("Guest spaces: nina.demo@example.org (permanent guest), manager.demo@example.org (two groups,");
       console.log("unverified address); Léa has three profiles. Same password.");
+      console.log("Temporary guest list only: gl3days.demo@example.org (three days), gldecember.demo@example.org");
+      console.log("(1 to 10 December), glunlimited.demo@example.org (unlimited). Same password.");
       console.log("Portal       http://127.0.0.1:5002/v/demo-org");
     })
     .catch((error) => {

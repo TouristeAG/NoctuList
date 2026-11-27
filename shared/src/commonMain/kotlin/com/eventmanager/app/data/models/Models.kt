@@ -349,7 +349,19 @@ data class JobTypeConfig(
     val description: String = "",
     val lastModified: Long = System.currentTimeMillis(),
     val firebaseOrgId: String = "",
+    /** Temporary guest list access for holders of this shift type: 0 none, 1 shift day, N days from the shift day. Not stored in Google Sheets. */
+    val guestListAccessDays: Int = 0,
 )
+
+const val MAX_GUEST_LIST_ACCESS_DAYS = 3660
+
+/** Fields that Google Sheets does not carry: a config parsed from Sheets keeps the local values. */
+fun JobTypeConfig.keepingLocalOnlyFields(local: JobTypeConfig?): JobTypeConfig =
+    if (local == null) this else copy(guestListAccessDays = local.guestListAccessDays)
+
+/** An edited config must carry a newer stamp than the stored one, or other devices skip the change. */
+fun JobTypeConfig.stampedForEdit(now: Long = System.currentTimeMillis()): JobTypeConfig =
+    copy(lastModified = maxOf(now, lastModified + 1))
 
 @Entity(
     tableName = "venues",

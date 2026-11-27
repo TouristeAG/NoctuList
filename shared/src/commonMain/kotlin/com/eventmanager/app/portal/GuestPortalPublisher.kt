@@ -5,6 +5,8 @@ import com.eventmanager.app.data.models.AccountTransfer
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.GuestForm
 import com.eventmanager.app.data.models.isPortalInvite
+import com.eventmanager.app.data.models.Job
+import com.eventmanager.app.data.models.JobTypeConfig
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.remote.FirestoreGateway
 import kotlin.coroutines.cancellation.CancellationException
@@ -13,7 +15,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * Publishes the guest spaces: one page and QR document per permanent guest account, one manager
  * page and QR document per temporary guest account. Runs inside [VolunteerPortalService.publishAll],
  * after the volunteers, with the same per-device content hashes:
- *  - `"$orgId/$uid#guest"`, `#guestQr`, `#temp`, `#tempQr`;
+ *  - `"$orgId/$uid#guest"`, `#guestQr`, `#temp`, `#tempQr`, `#guestList` (guest list summary) and
+ *    `#guestListDay@yyyymmdd` (one guest list day page);
  *  - the shared `"$orgId/$uid#photo"` key for the account photo when the guest owns it (§6.3: a
  *    linked volunteer with a photo comes first, otherwise the permanent guest's photo).
  * A space turned off, an access closed or a temporary group ended removes the documents.
@@ -58,6 +61,8 @@ internal class GuestPortalPublisher(
         googleLinkAllowed: Boolean,
         now: Long,
         inviteForms: List<GuestForm> = emptyList(),
+        jobs: List<Job> = emptyList(),
+        jobTypeConfigs: List<JobTypeConfig> = emptyList(),
     ) {
         val inOrg = inOrg(guests)
         val volunteerPhotoUids = volunteerPhotoUids(volunteers)
@@ -100,36 +105,48 @@ internal class GuestPortalPublisher(
                 publishTemporary(uid, members, guestTransfers, hashes, now, forms, deviceCreated)
             }
         }
-        // Guest list access (spec guest list access §5.2): one page per account holding a grant.
+        // Guest list access (spec 2026-11-26 guest list periods §5.3 to §5.6): a summary per account
+        // covering a day, and one page per covered day that has guests or requests to review.
         val keptLists = mutableSetOf<String>()
+        val keptDays = mutableSetOf<String>()
         if (host.temporaryGuestPortalEnabled()) {
-            val grantsByUid = (
-                volunteers.filter { (it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId) && it.portalEnabled && it.portalUid.isNotBlank() }
-                    .map { it.portalUid to it.guestListGrantsJson } +
-                    inOrg.filter { it.portalEnabled && it.portalUid.isNotBlank() }.map { it.portalUid to it.guestListGrantsJson }
-                )
-                .filter { it.second.isNotBlank() }
-                .groupBy({ it.first }, { it.second })
+            val offset = host.dateOffsetHours()
+            val listVolunteers = volunteers.filter { (it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId) && it.portalEnabled && it.portalUid.isNotBlank() }
+            val grantsByUid = GuestListHolderGrants.byUid(orgId, listVolunteers, inOrg, jobs, jobTypeConfigs)
             val reviewsEnabled = host.portalValidateEnabled()
             val holderNames = (
                 volunteers.filter { (it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId) && it.portalUid.isNotBlank() }
                     .map { it.portalUid to "${it.name} ${it.lastNameAbbreviation}".trim() } +
                     inOrg.filter { it.portalUid.isNotBlank() }.map { it.portalUid to "${it.name} ${it.lastNameAbbreviation}".trim() }
                 ).toMap()
-            for ((uid, raws) in grantsByUid) {
-                val grants = raws.flatMap { GuestListGrants.decode(it) }
-                val projection = GuestListPortalProjectionBuilder.build(grants, inOrg, host.venueAccessCatalog(), host.associationName(), now, host.dateOffsetHours(),
+            val accesses = host.venueAccessCatalog()
+            for ((uid, grants) in grantsByUid) {
+                val coverage = GuestListCoverage.of(grants, now, offset)
+                if (coverage.isEmpty) continue
+                val days = GuestListPortalProjectionBuilder.buildDays(uid, coverage, inOrg, accesses, now, offset,
                     reviewForms = inviteForms, holderNames = holderNames, reviewsEnabled = reviewsEnabled, orgId = orgId)
+                // Day pages first: the summary only lists days that have one.
+                for ((dayKey, page) in days) {
+                    val hashKey = key(uid, LIST_DAY_SUFFIX + dayKey)
+                    keptDays += hashKey
+                    writePage(GuestListPortalProjectionBuilder.DAYS_COLLECTION, GuestListPortalProjectionBuilder.dayDocId(uid, dayKey), hashKey, page, hashes, now)
+                }
+                val summary = GuestListPortalProjectionBuilder.buildSummary(coverage, days.keys.toList(), accesses, host.associationName(), now, offset)
                     ?: continue
                 keptLists += uid
-                writePage(GuestListPortalProjectionBuilder.COLLECTION, uid, LIST_SUFFIX, projection, hashes, now)
-                GuestListPortalProjectionBuilder.effective(grants, now, host.dateOffsetHours())
-                    .minOfOrNull { TemporaryGuestPortalProjectionBuilder.visibleUntil(it.eventDateMillis, host.dateOffsetHours()) }
+                writePage(GuestListPortalProjectionBuilder.COLLECTION, uid, key(uid, LIST_SUFFIX), summary, hashes, now)
+                // Republish when the first visible day ends: the summary and the day pages move on.
+                GuestListDays.start(coverage.todayKey)
+                    ?.let { TemporaryGuestPortalProjectionBuilder.visibleUntil(it, offset) }
                     ?.let { until -> nextExpiry = minOf(nextExpiry ?: until, until) }
             }
         }
         for (uid in uidsWith(hashes, LIST_SUFFIX) - keptLists) {
             removePage(GuestListPortalProjectionBuilder.COLLECTION, uid, LIST_SUFFIX, hashes)
+        }
+        for ((hashKey, uid, dayKey) in listDayKeys(hashes)) {
+            if (hashKey in keptDays) continue
+            removeDoc(GuestListPortalProjectionBuilder.DAYS_COLLECTION, GuestListPortalProjectionBuilder.dayDocId(uid, dayKey), hashKey, hashes)
         }
         nextTemporaryExpiry = nextExpiry
         for (uid in uidsWith(hashes, TEMP_SUFFIX) - keptTemps) {
@@ -154,6 +171,10 @@ internal class GuestPortalPublisher(
         for (uid in uidsWith(hashes, LIST_SUFFIX)) {
             runCatching { gateway.deleteDocument(orgId, GuestListPortalProjectionBuilder.COLLECTION, uid) }
             hashes.remove(key(uid, LIST_SUFFIX))
+        }
+        for ((hashKey, uid, dayKey) in listDayKeys(hashes)) {
+            runCatching { gateway.deleteDocument(orgId, GuestListPortalProjectionBuilder.DAYS_COLLECTION, GuestListPortalProjectionBuilder.dayDocId(uid, dayKey)) }
+            hashes.remove(hashKey)
         }
         for (uid in uidsWith(hashes, GUEST_QR_SUFFIX)) deleteQr(GuestPortalQrDocument.COLLECTION, uid, GUEST_QR_SUFFIX, hashes)
         for (uid in uidsWith(hashes, TEMP_QR_SUFFIX)) deleteQr(TemporaryGuestPortalQrDocument.COLLECTION, uid, TEMP_QR_SUFFIX, hashes)
@@ -205,7 +226,7 @@ internal class GuestPortalPublisher(
                 googleLinkAllowed = googleLinkAllowed,
             ),
         )
-        writePage(GuestPortalProjectionBuilder.COLLECTION, uid, GUEST_SUFFIX, projection, hashes, now)
+        writePage(GuestPortalProjectionBuilder.COLLECTION, uid, key(uid, GUEST_SUFFIX), projection, hashes, now)
         publishQr(GuestPortalQrDocument.COLLECTION, uid, GUEST_QR_SUFFIX, GuestPortalQrDocument.build(guest, host.portalQrEnabled()), hashes)
     }
 
@@ -245,7 +266,7 @@ internal class GuestPortalPublisher(
                 }
             }
         } else {
-            writePage(TemporaryGuestPortalProjectionBuilder.COLLECTION, uid, TEMP_SUFFIX, projection, hashes, now)
+            writePage(TemporaryGuestPortalProjectionBuilder.COLLECTION, uid, key(uid, TEMP_SUFFIX), projection, hashes, now)
         }
         publishQr(
             TemporaryGuestPortalQrDocument.COLLECTION, uid, TEMP_QR_SUFFIX,
@@ -255,16 +276,15 @@ internal class GuestPortalPublisher(
 
     private suspend fun writePage(
         collection: String,
-        uid: String,
-        suffix: String,
+        docId: String,
+        pageKey: String,
         projection: PortalProjection,
         hashes: MutableMap<String, String>,
         now: Long,
     ) {
-        val pageKey = key(uid, suffix)
         if (hashes[pageKey] == projection.contentHash) return
         try {
-            gateway.setPlainDocument(orgId, collection, uid, projection.toFirestoreMap(now), merge = false)
+            gateway.setPlainDocument(orgId, collection, docId, projection.toFirestoreMap(now), merge = false)
             hashes[pageKey] = projection.contentHash
         } catch (e: CancellationException) {
             throw e
@@ -319,11 +339,14 @@ internal class GuestPortalPublisher(
         }
     }
 
-    private suspend fun removePage(collection: String, uid: String, suffix: String, hashes: MutableMap<String, String>) {
-        val pageKey = key(uid, suffix)
+    private suspend fun removePage(collection: String, uid: String, suffix: String, hashes: MutableMap<String, String>) =
+        removeDoc(collection, uid, key(uid, suffix), hashes)
+
+    /** Deletes [docId] and drops [pageKey]; a failed delete keeps the key, so the next publish retries. */
+    private suspend fun removeDoc(collection: String, docId: String, pageKey: String, hashes: MutableMap<String, String>) {
         if (hashes[pageKey] != VolunteerPortalService.QR_TOMBSTONE) {
             try {
-                gateway.deleteDocument(orgId, collection, uid)
+                gateway.deleteDocument(orgId, collection, docId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -378,12 +401,22 @@ internal class GuestPortalPublisher(
         hashes.keys.filter { it.startsWith("$orgId/") && it.endsWith(suffix) }
             .mapTo(mutableSetOf()) { it.removePrefix("$orgId/").removeSuffix(suffix) }
 
+    /** Guest list day pages this device wrote, as (hash key, uid, day key), from `"$orgId/$uid#guestListDay@$key"`. */
+    private fun listDayKeys(hashes: Map<String, String>): List<Triple<String, String, String>> =
+        hashes.keys.filter { it.startsWith("$orgId/") && it.contains(LIST_DAY_SUFFIX) }.mapNotNull { hashKey ->
+            val rest = hashKey.removePrefix("$orgId/")
+            val uid = rest.substringBefore(LIST_DAY_SUFFIX)
+            val dayKey = rest.substringAfter(LIST_DAY_SUFFIX)
+            if (uid.isBlank() || dayKey.isBlank()) null else Triple(hashKey, uid, dayKey)
+        }
+
     companion object {
         const val GUEST_SUFFIX = "#guest"
         const val GUEST_QR_SUFFIX = "#guestQr"
         const val TEMP_SUFFIX = "#temp"
         const val TEMP_QR_SUFFIX = "#tempQr"
         const val LIST_SUFFIX = "#guestList"
+        const val LIST_DAY_SUFFIX = "#guestListDay@"
         private const val PHOTO_SUFFIX = "#photo"
     }
 }

@@ -40,7 +40,7 @@ import {
   uploadBytes,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 import { EMULATOR_PORTS, isLocalDev, loadConfig, parseOrgPath } from "./firebase-env.js?v=portal-2";
-import { applyStaticI18n, bindLanguageSelect, currentLang, locale, t } from "./portal-i18n.js?v=entries-1";
+import { applyStaticI18n, bindLanguageSelect, currentLang, locale, t } from "./portal-i18n.js?v=periods-1";
 import {
   canSend,
   certificateNotice,
@@ -64,6 +64,16 @@ import {
   guestListAddEdits,
   guestListOnly,
   guestListReviewEdit,
+  coverOn,
+  coveredDayKeys,
+  dayKeyLabel,
+  dayKeyMonthGrid,
+  firstGuestListDay,
+  guestListDayChoosable,
+  guestListDayListed,
+  guestListDayNext,
+  guestListDayMode,
+  stepGuestListDay,
   MAX_REVIEW_PEOPLE,
   reviewSummary,
   splitShifts,
@@ -89,7 +99,7 @@ import {
   profileStoreKey,
   profilesSettled,
   toJpeg,
-} from "./portal-common.js?v=guest-8";
+} from "./portal-common.js?v=periods-1";
 
 const $ = (id) => document.getElementById(id);
 const VIEWS = ["view-loading", "view-disabled", "view-signin", "view-reset", "view-verify", "view-pending", "view-google", "view-dash", "view-offline"];
@@ -961,7 +971,7 @@ function showNoProfile() {
   if (!user) return;
   closeQrDialog();
   // No profile page, but a guest list granted for a date still to come: show that alone.
-  if (guestListOnly([], guestListPage?.grants, Date.now())) {
+  if (guestListOnly([], guestListPage)) {
     activeKind = "guestList";
     render();
     showView("view-dash");
@@ -1792,21 +1802,42 @@ function confirmRemove(g, group) {
   });
 }
 
-// ---------- Full guest list of a date (spec 2026-11-21 guest list access §6.2) ----------
+// ---------- Temporary guest list, one day at a time (spec 2026-11-26 guest list periods §6.2) ----------
 
-/** Page of the dates this account manages, or null. */
+/** Summary page of the days this account manages, or null. */
 let guestListPage = null;
-/** Edits sent from this page and not answered yet, by edit id: { guestKey, reviewKey, grantId }. */
+/** Account whose day pages are read. */
+let guestListUid = "";
+/** Day shown ("yyyymmdd"), its page (null: no page, an empty day) and whether it was read. */
+let guestListDay = "";
+let guestListDayPage = null;
+let guestListDayRead = false;
+/** Stops the watch of the day shown; set while one runs. */
+let guestListDayStop = null;
+/** The read of a listed day was refused: an error is shown, and it is read again when the summary changes. */
+let guestListDayFailed = false;
+/** Edits sent from this page and not answered yet, by edit id: { guestKey, reviewKey, dayKey, action }. */
 let guestListPending = {};
-/** Last refusal per grant, shown under its section. */
+/** Last refusal per day, shown under its list. */
 let guestListErrors = {};
-/** Search text per grant, kept across renders. */
+/** Search text per day, kept across renders. */
 let guestListQuery = {};
+
+function stopGuestListDay() {
+  if (guestListDayStop) guestListDayStop();
+  guestListDayStop = null;
+}
 
 function watchGuestList(uidAtStart) {
   guestListPage = null;
   guestListPending = {};
   guestListErrors = {};
+  guestListUid = uidAtStart;
+  stopGuestListDay();
+  guestListDay = "";
+  guestListDayPage = null;
+  guestListDayRead = false;
+  unsubscribers.push(stopGuestListDay);
   const ref = doc(db, "orgs", path.orgId, "guestListPortal", uidAtStart);
   unsubscribers.push(onSnapshot(ref, (snap) => {
     try {
@@ -1814,16 +1845,82 @@ function watchGuestList(uidAtStart) {
     } catch {
       guestListPage = null;
     }
+    keepGuestListDay();
     guestListChanged();
   }, () => {
     guestListPage = null;
+    keepGuestListDay();
     guestListChanged();
   }));
 }
 
+/** Keeps the day shown while the summary still covers it, else shows the first covered day. */
+function keepGuestListDay() {
+  if (guestListDayMode(guestListPage) === "none") {
+    stopGuestListDay();
+    guestListDay = "";
+    guestListDayPage = null;
+    guestListDayRead = false;
+    return;
+  }
+  const key = guestListDayChoosable(guestListPage, guestListDay) ? guestListDay : firstGuestListDay(guestListPage);
+  const next = guestListDayNext(guestListDayListed(guestListPage, key), {
+    changed: key !== guestListDay, watching: Boolean(guestListDayStop), failed: guestListDayFailed,
+  });
+  if (next !== "keep") watchGuestListDay(key);
+}
+
+/**
+ * Follows the page of [key]. Only a day listed in the summary's daysWithContent has a page: any
+ * other covered day is shown empty without a read. A refused read of a listed day is an error.
+ */
+function watchGuestListDay(key) {
+  stopGuestListDay();
+  if (key !== guestListDay) {
+    guestListDay = key;
+    guestListDayPage = null;
+    guestListDayRead = false;
+  }
+  guestListDayFailed = false;
+  if (!guestListDayListed(guestListPage, key)) {
+    guestListDayPage = null;
+    guestListDayRead = true;
+    return;
+  }
+  const ref = doc(db, "orgs", path.orgId, "guestListPortalDays", `${guestListUid}_${key}`);
+  const show = (page) => {
+    if (guestListDay !== key) return;
+    guestListDayPage = page;
+    guestListDayRead = true;
+    render();
+  };
+  guestListDayStop = onSnapshot(ref, (snap) => {
+    let page = null;
+    try {
+      page = snap.exists() ? JSON.parse(snap.data().payload || "{}") : null;
+    } catch {
+      page = null;
+    }
+    show(page);
+  }, () => {
+    if (guestListDay !== key) return;
+    guestListDayStop = null;
+    guestListDayFailed = true;
+    show(null);
+  });
+}
+
+/** Shows the list of [key], then puts the focus back on [focusSelector] in the new section. */
+function selectGuestListDay(key, focusSelector = "") {
+  if (key === guestListDay || !guestListDayChoosable(guestListPage, key)) return;
+  watchGuestListDay(key);
+  render();
+  if (focusSelector) (document.querySelector(focusSelector) || document.querySelector(".gl-day-pick"))?.focus();
+}
+
 /** The list may be all this account has: enter or leave the lists-only view, else just redraw. */
 function guestListChanged() {
-  const listsOnly = guestListOnly([], guestListPage?.grants, Date.now());
+  const listsOnly = guestListOnly([], guestListPage);
   if (activeKind === "guestList" && !listsOnly) {
     activeKind = null;
     return showProfiles();
@@ -1847,14 +1944,15 @@ const GUEST_LIST_REASONS = {
   NOT_PENDING: "guestListNotPending", OVER_LIMIT: "guestListOverLimit", DISABLED: "guestListDisabled", INVALID: "guestListFailed",
 };
 
-/** Sends one edit and follows its answer until a device applied or refused it. */
-async function sendGuestListEdit(grant, fields) {
+/** Sends one edit for the day of [view] and follows its answer until a device applied or refused it. */
+async function sendGuestListEdit(view, fields) {
   const ref = doc(collection(db, "orgs", path.orgId, "guestListEdits"));
+  const dayKey = String(view.dayKey || "");
   await setDoc(ref, {
     uid: portalUid,
     email: user.email,
-    grantId: String(grant.grantId || ""),
-    eventDateMillis: Number(grant.eventDate),
+    grantId: String(view.grantId || ""),
+    dayKey,
     guestKey: "",
     firstName: "",
     lastName: "",
@@ -1865,27 +1963,146 @@ async function sendGuestListEdit(grant, fields) {
     createdAt: serverTimestamp(),
     ...fields,
   });
-  guestListPending[ref.id] = { guestKey: String(fields.guestKey || ""), reviewKey: String(fields.reviewKey || ""), grantId: String(grant.grantId || "") };
+  guestListPending[ref.id] = { guestKey: String(fields.guestKey || ""), reviewKey: String(fields.reviewKey || ""), dayKey, action: String(fields.action || "") };
   render();
   const stop = onSnapshot(ref, (snap) => {
     const d = snap.data();
     if (!d || (d.status !== "DONE" && d.status !== "REJECTED")) return;
     stop();
     delete guestListPending[ref.id];
-    if (d.status === "REJECTED") guestListErrors[String(grant.grantId || "")] = GUEST_LIST_REASONS[d.reason] || "guestListFailed";
+    if (d.status === "REJECTED") guestListErrors[dayKey] = GUEST_LIST_REASONS[d.reason] || "guestListFailed";
+    // An addition on a day whose read was refused: try it again now.
+    if (d.status === "DONE" && guestListDay === dayKey && guestListDayFailed) watchGuestListDay(dayKey);
     render();
   }, () => {});
   unsubscribers.push(stop);
 }
 
-function grantTitle(grant) {
-  const date = fmtDate(Number(grant.eventDate), { weekday: "long", day: "numeric", month: "long" });
-  return t("guestListTitle", { date }) + (grant.venueName ? ` · ${venueText(grant.venueName)}` : "");
+/** " · venue" when the day covers one venue only. */
+function venueSuffix(view) {
+  return view.venueName ? ` · ${venueText(view.venueName)}` : "";
+}
+
+/** "Guest list of Saturday 5 December", from the day key, never from milliseconds. */
+function dayTitle(view) {
+  return t("guestListTitle", { date: dayKeyLabel(view.dayKey, locale()) }) + venueSuffix(view);
+}
+
+/**
+ * What the section shows for the day chosen: the summary's cover of that day joined with the
+ * day's page. It takes the place of the old per-date grant in every guest list window.
+ */
+function guestListView() {
+  const key = guestListDay;
+  const cover = coverOn(guestListPage, key);
+  if (!cover) return null;
+  const day = guestListDayPage && String(guestListDayPage.dayKey || key) === key ? guestListDayPage : null;
+  const venueNames = (Array.isArray(day?.venueNames) ? day.venueNames : cover.venueNames).map(String);
+  const lower = venueNames.map((v) => v.trim().toLowerCase());
+  const accesses = (Array.isArray(guestListPage.accesses) ? guestListPage.accesses : [])
+    .filter((a) => !lower.length || lower.includes(String(a.venueName || "").trim().toLowerCase()));
+  return {
+    grantId: String(day?.grantId || cover.grantId || ""),
+    dayKey: key,
+    venueName: venueNames.length === 1 ? venueNames[0] : "",
+    venueNames,
+    accesses,
+    lists: Array.isArray(day?.lists) ? day.lists : [],
+    guests: Array.isArray(day?.guests) ? day.guests : [],
+    reviews: Array.isArray(day?.reviews) ? day.reviews : [],
+    read: guestListDayRead,
+    failed: guestListDayFailed,
+  };
+}
+
+/** The days that have guests or requests, for the dots. */
+function daysWithContent() {
+  return new Set((Array.isArray(guestListPage?.daysWithContent) ? guestListPage.daysWithContent : []).map(String));
+}
+
+function contentDot(key, withContent) {
+  return withContent.has(key) ? el("span", { class: "day-dot", "aria-hidden": "true" }) : null;
+}
+
+/** The day choice above the list: a button per day for a few near days, else previous, date, next. */
+function guestListDayChoice(mode) {
+  const withContent = daysWithContent();
+  const lang = locale();
+  if (mode === "chips") {
+    return el("div", { class: "choice-row gl-days", role: "radiogroup", "aria-label": t("chooseDate") },
+      ...coveredDayKeys(guestListPage).map((key) => {
+        const on = key === guestListDay;
+        return el("button", {
+          type: "button", class: `choice${on ? " on" : ""}`, role: "radio", "aria-checked": String(on),
+          "aria-label": dayKeyLabel(key, lang), "data-key": key,
+          onclick: () => selectGuestListDay(key, `.gl-days [data-key="${key}"]`),
+        }, el("span", { text: dayKeyLabel(key, lang, { weekday: "short", day: "numeric" }) }), contentDot(key, withContent));
+      }));
+  }
+  const step = (dir, labelKey, text) => {
+    const key = stepGuestListDay(guestListPage, guestListDay, dir);
+    return el("button", {
+      type: "button", class: "icon-btn gl-day-step", "aria-label": t(labelKey), title: t(labelKey), disabled: !key, "data-dir": String(dir), text,
+      onclick: () => key && selectGuestListDay(key, `.gl-day-step[data-dir="${dir}"]:not([disabled])`),
+    });
+  };
+  const label = dayKeyLabel(guestListDay, lang);
+  return el("div", { class: "gl-day-nav" },
+    step(-1, "previousDay", "‹"),
+    el("button", { type: "button", class: "gl-day-pick", "aria-label": `${t("chooseDate")}, ${label}`, onclick: openGuestListCalendar },
+      icon("calendar", 16), el("span", { text: label }), contentDot(guestListDay, withContent)),
+    step(1, "nextDay", "›"));
+}
+
+/** A month calendar: only the days that may be chosen are buttons, days with guests carry a dot. */
+function openGuestListCalendar() {
+  const summary = guestListPage;
+  const lang = locale();
+  const withContent = daysWithContent();
+  const today = String(summary?.todayKey || "");
+  const keys = coveredDayKeys(summary);
+  const unlimited = guestListDayMode(summary) === "calendar";
+  const firstMonth = (unlimited ? today : keys[0] || today).slice(0, 6);
+  const lastMonth = unlimited ? "" : (keys.at(-1) || today).slice(0, 6);
+  // A week from Monday, for the weekday letters.
+  const weekdays = dayKeyMonthGrid("20261201").weeks[1].map((k) => dayKeyLabel(k, lang, { weekday: "narrow" }));
+  let month = guestListDay.slice(0, 6);
+  let close = () => {};
+  const body = el("div", { class: "gl-calendar" });
+  const paint = (focusSelector = "") => {
+    clear(body);
+    const grid = dayKeyMonthGrid(month);
+    const monthName = (m) => dayKeyLabel(`${m}01`, lang, { month: "long", year: "numeric" });
+    const go = (target, dir) => el("button", {
+      type: "button", class: "icon-btn", "aria-label": monthName(target), title: monthName(target), "data-dir": dir,
+      disabled: dir === "-1" ? month <= firstMonth : Boolean(lastMonth) && month >= lastMonth,
+      text: dir === "-1" ? "‹" : "›",
+      onclick: () => { month = target; paint(`.gl-cal-head [data-dir="${dir}"]:not([disabled])`); },
+    });
+    body.append(
+      el("div", { class: "gl-cal-head" }, go(grid.prev, "-1"), el("span", { class: "gl-cal-month", text: monthName(month) }), go(grid.next, "1")),
+      el("div", { class: "gl-cal-grid" },
+        ...weekdays.map((w) => el("span", { class: "gl-cal-weekday", "aria-hidden": "true", text: w })),
+        ...grid.weeks.flat().map((key) => {
+          if (!key) return el("span", { class: "gl-cal-day blank" });
+          const number = String(Number(key.slice(6, 8)));
+          if (!guestListDayChoosable(summary, key)) return el("span", { class: "gl-cal-day off", text: number });
+          const on = key === guestListDay;
+          return el("button", {
+            type: "button", class: `gl-cal-day${on ? " on" : ""}${key === today ? " today" : ""}`,
+            "aria-label": dayKeyLabel(key, lang), "aria-pressed": String(on),
+            onclick: () => { close(); selectGuestListDay(key, ".gl-day-pick"); },
+          }, el("span", { text: number }), contentDot(key, withContent));
+        })));
+    if (focusSelector) body.querySelector(focusSelector)?.focus();
+  };
+  paint();
+  close = openSheet(t("chooseDate"), body);
 }
 
 function guestListRow(g, grant) {
   const name = guestName(g);
-  const busy = Object.values(guestListPending).some((p) => p.guestKey && p.guestKey === g.guestKey);
+  const busy = Object.values(guestListPending).some((p) => p.dayKey === grant.dayKey && p.guestKey && p.guestKey === g.guestKey);
   const accessNames = Array.isArray(g.accessNames) ? g.accessNames : [];
   const phone = String(g.emergencyPhone || "").trim();
   const actions = !g.entryUsed && !busy ? el("div", { class: "row-actions" },
@@ -1899,30 +2116,37 @@ function guestListRow(g, grant) {
     actions);
 }
 
-function guestListSection(grant) {
-  const id = String(grant.grantId || "");
-  const guests = Array.isArray(grant.guests) ? grant.guests : [];
+function guestListSection(view, mode) {
+  const id = view.dayKey;
+  const guests = view.guests;
   const counts = guestListCounts(guests);
-  const card = tile("guest-list", grantTitle(grant), "list");
+  const card = tile("guest-list", mode === "single" ? dayTitle(view) : t("guestListTemporary") + venueSuffix(view), "list");
   const search = el("input", { type: "search", class: "gl-search", value: guestListQuery[id] || "", placeholder: t("searchGuests"), "aria-label": t("searchGuests") });
   const body = el("div", { class: "gl-body" });
   const fill = () => {
     clear(body);
+    if (view.failed) return body.append(el("p", { class: "error", text: t("guestListDayFailed") }));
+    if (!view.read) return body.append(el("p", { class: "empty", text: t("loading") }));
+    if (!guests.length) return body.append(el("p", { class: "empty", text: t("noGuestsThatDay") }));
     const groups = guestListGroups(guests, search.value);
     if (!groups.length) body.append(el("p", { class: "empty", text: t("noGuestsYet") }));
     groups.forEach((grp) => body.append(
-      el("h3", { class: "gl-list", text: [grp.listName || "-", grant.venueName ? "" : venueText(grp.venueName)].filter(Boolean).join(" · ") }),
-      el("ul", { class: "gl-rows" }, ...grp.guests.map((g) => guestListRow(g, grant)))));
+      el("h3", { class: "gl-list", text: [grp.listName || "-", view.venueName ? "" : venueText(grp.venueName)].filter(Boolean).join(" · ") }),
+      el("ul", { class: "gl-rows" }, ...grp.guests.map((g) => guestListRow(g, view)))));
   };
   search.addEventListener("input", () => {
     guestListQuery[id] = search.value;
     fill();
   });
+  // Additions have no row until a device applied them: say they are on their way.
+  const adding = Object.values(guestListPending).some((p) => p.dayKey === id && p.action === "ADD");
   card.append(...[
-    el("p", { class: "group-meta", text: t("guestListCount", { entered: counts.entered, total: counts.total }) }),
-    guestListReviews(grant),
+    mode === "single" ? null : guestListDayChoice(mode),
+    guests.length ? el("p", { class: "group-meta", text: t("guestListCount", { entered: counts.entered, total: counts.total }) }) : null,
+    guestListReviews(view),
     el("div", { class: "gl-tools" }, search,
-      el("button", { type: "button", class: "tonal", onclick: () => openGuestListAdd(grant) }, icon("plus", 16), el("span", { text: t("addGuests") }))),
+      el("button", { type: "button", class: "tonal", onclick: () => openGuestListAdd(view) }, icon("plus", 16), el("span", { text: t("addGuests") }))),
+    adding ? el("p", { class: "gl-adding" }, badge(t("inProgress"), "wait")) : null,
     guestListErrors[id] ? el("p", { class: "error", text: t(guestListErrors[id]) }) : null,
     body,
   ].filter(Boolean));
@@ -1946,7 +2170,7 @@ function guestListReviews(grant) {
   const reviews = Array.isArray(grant.reviews) ? grant.reviews : [];
   if (!reviews.length) return null;
   const rows = reviews.map((review) => {
-    const busy = Object.values(guestListPending).some((p) => p.reviewKey && p.reviewKey === review.reviewKey);
+    const busy = Object.values(guestListPending).some((p) => p.dayKey === grant.dayKey && p.reviewKey && p.reviewKey === review.reviewKey);
     return el("li", {},
       el("button", { type: "button", class: "gl-review", disabled: busy, onclick: () => openGuestListReview(review, grant) },
         el("span", { class: "grow" },
@@ -2027,7 +2251,7 @@ function openGuestListReview(review, grant) {
       el("ul", { class: "gl-rows" }, ...names.map((g) => el("li", { class: "gl-row" }, el("div", { class: "gl-name", text: String(g.name || "-") }))))));
   }
   const form = el("form", { novalidate: true, class: "gl-add" },
-    el("p", { class: "gl-sheet-date" }, icon("calendar", 16), el("span", { text: grantTitle(grant) })),
+    el("p", { class: "gl-sheet-date" }, icon("calendar", 16), el("span", { text: dayTitle(grant) })),
     details, ...blocks, msg,
     el("div", { class: "btn-row" }, refuse, accept));
   const close = openSheet(title || t("guestsLabel"), form);
@@ -2080,11 +2304,12 @@ function openGuestListReview(review, grant) {
   });
 }
 
-/** One section per granted date, under everything else. */
+/** The temporary guest list, under everything else: one day at a time. */
 function appendGuestLists(dash) {
-  const grants = visibleLists(guestListPage?.grants, Date.now());
-  if (!grants.length) return;
-  dash.append(el("section", { class: "managed full" }, ...grants.map((g) => guestListSection(g))));
+  const mode = guestListDayMode(guestListPage);
+  const view = mode === "none" ? null : guestListView();
+  if (!view) return;
+  dash.append(el("section", { class: "managed full" }, guestListSection(view, mode)));
 }
 
 /** Access boxes of [venue], ticked for [selected]. */
@@ -2132,10 +2357,12 @@ function fieldWithMine(labelKey, input, mine) {
 function openGuestListAdd(grant) {
   const lists = Array.isArray(grant.lists) ? grant.lists : [];
   const accesses = Array.isArray(grant.accesses) ? grant.accesses : [];
-  const venues = grant.venueName ? [] : [...new Set(accesses.map((a) => a.venueName).filter(Boolean))];
+  // The venues of the day when it covers some only, else every venue and those of the accesses.
+  const allVenues = !(Array.isArray(grant.venueNames) && grant.venueNames.length);
+  const venues = grant.venueName ? [] : allVenues ? [...new Set(accesses.map((a) => a.venueName).filter(Boolean))] : grant.venueNames;
   const NEW = "__new__";
   let choice = lists.length ? "0" : NEW;
-  let newVenue = "";
+  let newVenue = allVenues ? "" : venues[0] || "";
   const target = () => {
     if (choice === NEW) return { name: newName.value, venue: grant.venueName || newVenue, isNew: true };
     const l = lists[Number(choice)];
@@ -2146,7 +2373,7 @@ function openGuestListAdd(grant) {
   const newName = el("input", { maxlength: "80", autocomplete: "off", placeholder: t("listNameHint") });
   const venuePick = venues.length
     ? el("div", {}, el("span", { class: "sub-label", text: t("venueLabel") }),
-      choiceRow([{ value: "", label: t("allVenues") }, ...venues.map((v) => ({ value: v, label: v }))], "", (v) => { newVenue = v; refresh(); }))
+      choiceRow([...(allVenues ? [{ value: "", label: t("allVenues") }] : []), ...venues.map((v) => ({ value: v, label: v }))], newVenue, (v) => { newVenue = v; refresh(); }))
     : null;
   const newBox = el("div", { class: "gl-new" },
     el("label", {}, el("span", { text: t("listNameLabel") }), newName), venuePick);
@@ -2213,7 +2440,7 @@ function openGuestListAdd(grant) {
     Array.from(people.children).forEach(paintAccess);
   };
   const form = el("form", { novalidate: true, class: "gl-add" },
-    el("p", { class: "gl-sheet-date" }, icon("calendar", 16), el("span", { text: grantTitle(grant) })),
+    el("p", { class: "gl-sheet-date" }, icon("calendar", 16), el("span", { text: dayTitle(grant) })),
     el("div", { class: "dialog-block" }, el("h3", { class: "block-title", text: t("listLabel") }), listPick, newBox),
     el("div", { class: "dialog-block" }, el("h3", { class: "block-title", text: t("guestsLabel") }), people, more),
     contactBox,

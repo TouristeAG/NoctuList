@@ -2953,6 +2953,14 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="guest_list_access_revoke">Removere</string>
     <string name="guest_list_access_given_by">Datus a %1$s die %2$s</string>
     <string name="guest_list_access_revoked_on">Remotus die %1$s</string>
+    <string name="guest_list_access_kind_date">Una dies</string>
+    <string name="guest_list_access_kind_period">Tempus</string>
+    <string name="guest_list_access_kind_unlimited">Sine fine</string>
+    <string name="guest_list_access_from">Ab</string>
+    <string name="guest_list_access_until">Ad</string>
+    <string name="guest_list_access_period">ab %1$s ad %2$s</string>
+    <string name="guest_list_access_unlimited">Sine fine</string>
+    <string name="guest_list_access_via_shift">Per vicem %1$s</string>
     <string name="guest_free_entry_venues">Introitus gratuitus in</string>
     <string name="sales_filter_status_label">Status</string>
     <string name="sales_filter_status_all">Omnia</string>
@@ -2977,4 +2985,9 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="sales_sort_price_desc">Pretium, maximum primum</string>
     <string name="sales_sort_recent">Nuper mutata</string>
     <string name="sales_sort_active_first">Activa prima</string>
+    <string name="job_type_guest_list_title">Indicem hospitum temporalem regit</string>
+    <string name="job_type_guest_list_none">Non</string>
+    <string name="job_type_guest_list_shift_day">Die vicis</string>
+    <string name="job_type_guest_list_days">Per %1$d dies a vice</string>
+    <string name="job_type_guest_list_days_field">Numerus dierum</string>
 </resources>
