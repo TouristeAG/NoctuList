@@ -142,7 +142,7 @@ class GuestListEditProcessor(
         val review = edit.action == GuestListEdit.ACCEPT || edit.action == GuestListEdit.REJECT
         if (review && !host.portalValidateEnabled()) return REJECTED to "DISABLED"
         // Each profile of the account with its manual and shift grants, and the name it goes by.
-        val holders = GuestListHolderGrants.holders(orgId, volunteers, guests, jobs, configs, offset).filter { it.uid == edit.uid }
+        val holders = GuestListHolderGrants.holders(orgId, volunteers, guests, jobs, configs).filter { it.uid == edit.uid }
         val grants = holders.flatMap { it.grants }
         val key = edit.dayKey.ifEmpty { GuestListDays.key(edit.eventDateMillis) }
         val cover = GuestListCoverage.of(grants, now, offset).on(key) ?: return REJECTED to "NO_GRANT"

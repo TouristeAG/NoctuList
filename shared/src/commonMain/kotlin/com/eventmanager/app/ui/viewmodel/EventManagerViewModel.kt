@@ -1686,7 +1686,7 @@ class EventManagerViewModel(
         val offset = dateChangeOffsetHours()
         val now = System.currentTimeMillis()
         return com.eventmanager.app.portal.ShiftGuestListGrants
-            .of(jobs, configs, volunteer.guestListGrantsJson, offset)
+            .of(jobs, configs, volunteer.guestListGrantsJson)
             .filter { it.isActive(now, offset) }
             .sortedBy { it.eventDateMillis }
             .mapNotNull { g ->
@@ -1704,7 +1704,7 @@ class EventManagerViewModel(
         val (jobs, configs) = shiftScopeOf(volunteer)
         // An empty list of revocations gives every shift grant, revoked or not.
         val computed = com.eventmanager.app.portal.ShiftGuestListGrants
-            .of(jobs, configs, "", dateChangeOffsetHours()).associateBy { it.id }
+            .of(jobs, configs, "").associateBy { it.id }
         return com.eventmanager.app.portal.GuestListGrants.decode(volunteer.guestListGrantsJson)
             .filter { it.id.startsWith(com.eventmanager.app.portal.SHIFT_GRANT_PREFIX) && it.revokedAt != 0L }
             .mapNotNull { g ->

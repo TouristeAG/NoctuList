@@ -27,7 +27,7 @@ class ShiftGuestListGrantsTest {
 
     @Test
     fun shiftDayOnly() {
-        val grants = ShiftGuestListGrants.of(listOf(job("j1", "20261205")), listOf(config(days = 1)), "", 0)
+        val grants = ShiftGuestListGrants.of(listOf(job("j1", "20261205")), listOf(config(days = 1)), "")
         assertEquals(1, grants.size)
         val g = grants.single()
         assertEquals("shift:j1", g.id)
@@ -40,26 +40,26 @@ class ShiftGuestListGrantsTest {
 
     @Test
     fun mandate365Days() {
-        val g = ShiftGuestListGrants.of(listOf(job("j1", "20261203")), listOf(config(days = 365)), "", 0).single()
+        val g = ShiftGuestListGrants.of(listOf(job("j1", "20261203")), listOf(config(days = 365)), "").single()
         assertEquals("20271202", GuestListDays.key(g.untilDateMillis))
     }
 
     @Test
     fun inactiveOrMissingTypeGivesNothing() {
         val jobs = listOf(job("j1", "20261205"))
-        assertTrue(ShiftGuestListGrants.of(jobs, listOf(config(days = 1, active = false)), "", 0).isEmpty())
-        assertTrue(ShiftGuestListGrants.of(jobs, listOf(config(name = "Other", days = 1)), "", 0).isEmpty())
-        assertTrue(ShiftGuestListGrants.of(jobs, emptyList(), "", 0).isEmpty())
+        assertTrue(ShiftGuestListGrants.of(jobs, listOf(config(days = 1, active = false)), "").isEmpty())
+        assertTrue(ShiftGuestListGrants.of(jobs, listOf(config(name = "Other", days = 1)), "").isEmpty())
+        assertTrue(ShiftGuestListGrants.of(jobs, emptyList(), "").isEmpty())
     }
 
     @Test
     fun zeroDaysGivesNothing() {
-        assertTrue(ShiftGuestListGrants.of(listOf(job("j1", "20261205")), listOf(config(days = 0)), "", 0).isEmpty())
+        assertTrue(ShiftGuestListGrants.of(listOf(job("j1", "20261205")), listOf(config(days = 0)), "").isEmpty())
     }
 
     @Test
     fun typeMatchIgnoresCaseAndSpaces() {
-        val grants = ShiftGuestListGrants.of(listOf(job("j1", "20261205", " bar ")), listOf(config(name = "BAR", days = 2)), "", 0)
+        val grants = ShiftGuestListGrants.of(listOf(job("j1", "20261205", " bar ")), listOf(config(name = "BAR", days = 2)), "")
         assertEquals(1, grants.size)
     }
 
@@ -70,7 +70,6 @@ class ShiftGuestListGrantsTest {
             listOf(job("j1", "20261205"), job("j2", "20261206")),
             listOf(config(days = 1)),
             raw,
-            0,
         )
         assertEquals(listOf("shift:j2"), grants.map { it.id })
     }
@@ -78,13 +77,13 @@ class ShiftGuestListGrantsTest {
     @Test
     fun revocationSurvivesJobDateChange() {
         val raw = GuestListGrants.revokeShift("", "j1", day("20261205"), "admin", 1L)
-        assertTrue(ShiftGuestListGrants.of(listOf(job("j1", "20261220")), listOf(config(days = 1)), raw, 0).isEmpty())
+        assertTrue(ShiftGuestListGrants.of(listOf(job("j1", "20261220")), listOf(config(days = 1)), raw).isEmpty())
     }
 
     @Test
     fun typeNameOfFindsTheJob() {
         val jobs = listOf(job("j1", "20261205", "Bar"))
-        val g = ShiftGuestListGrants.of(jobs, listOf(config(days = 1)), "", 0).single()
+        val g = ShiftGuestListGrants.of(jobs, listOf(config(days = 1)), "").single()
         assertEquals("Bar", ShiftGuestListGrants.typeNameOf(g, jobs))
         assertNull(ShiftGuestListGrants.typeNameOf(g.copy(jobNanoId = "zz"), jobs))
     }

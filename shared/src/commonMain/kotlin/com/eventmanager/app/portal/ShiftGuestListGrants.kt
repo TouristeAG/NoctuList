@@ -12,8 +12,7 @@ object ShiftGuestListGrants {
      * One grant per job whose type is active and has `guestListAccessDays > 0`, unless that job was revoked.
      * Past grants are kept: [GuestListGrant.isActive] decides what is still visible.
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun of(jobs: List<Job>, configs: List<JobTypeConfig>, grantsJson: String, offsetHours: Int): List<GuestListGrant> {
+    fun of(jobs: List<Job>, configs: List<JobTypeConfig>, grantsJson: String): List<GuestListGrant> {
         val daysByType = configs.filter { it.isActive && it.guestListAccessDays > 0 }
             .associate { it.name.trim().lowercase() to it.guestListAccessDays }
         if (daysByType.isEmpty()) return emptyList()

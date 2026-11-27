@@ -29,7 +29,6 @@ object GuestListHolderGrants {
         guests: List<Guest>,
         jobs: List<Job>,
         configs: List<JobTypeConfig>,
-        offsetHours: Int,
     ): List<Holder> {
         val orgConfigs = configsOfOrg(orgId, configs)
         // Volunteer.id is the QR secret: used here to find the jobs, never written anywhere.
@@ -39,7 +38,7 @@ object GuestListHolderGrants {
                 v.portalUid,
                 "${v.name} ${v.lastNameAbbreviation}".trim(),
                 GuestListGrants.decode(v.guestListGrantsJson) +
-                    ShiftGuestListGrants.of(jobsByVolunteer[v.id].orEmpty(), orgConfigs, v.guestListGrantsJson, offsetHours),
+                    ShiftGuestListGrants.of(jobsByVolunteer[v.id].orEmpty(), orgConfigs, v.guestListGrantsJson),
             )
         } + guests.filter { it.portalEnabled && it.portalUid.isNotBlank() }.map { g ->
             Holder(g.portalUid, "${g.name} ${g.lastNameAbbreviation}".trim(), GuestListGrants.decode(g.guestListGrantsJson))
@@ -53,9 +52,8 @@ object GuestListHolderGrants {
         guests: List<Guest>,
         jobs: List<Job>,
         configs: List<JobTypeConfig>,
-        offsetHours: Int,
     ): Map<String, List<GuestListGrant>> =
-        holders(orgId, volunteers, guests, jobs, configs, offsetHours)
+        holders(orgId, volunteers, guests, jobs, configs)
             .groupBy({ it.uid }, { it.grants })
             .mapValues { (_, lists) -> lists.flatten() }
             .filterValues { it.isNotEmpty() }
