@@ -70,6 +70,8 @@ import {
   dayKeyMonthGrid,
   firstGuestListDay,
   guestListDayChoosable,
+  guestListDayListed,
+  guestListDayNext,
   guestListDayMode,
   stepGuestListDay,
   MAX_REVIEW_PEOPLE,
@@ -1812,7 +1814,7 @@ let guestListDayPage = null;
 let guestListDayRead = false;
 /** Stops the watch of the day shown; set while one runs. */
 let guestListDayStop = null;
-/** The day's watch was refused (no page yet): watched again when the summary changes. */
+/** The read of a listed day was refused: an error is shown, and it is read again when the summary changes. */
 let guestListDayFailed = false;
 /** Edits sent from this page and not answered yet, by edit id: { guestKey, reviewKey, dayKey, action }. */
 let guestListPending = {};
@@ -1862,11 +1864,16 @@ function keepGuestListDay() {
     return;
   }
   const key = guestListDayChoosable(guestListPage, guestListDay) ? guestListDay : firstGuestListDay(guestListPage);
-  // A day without a page cannot be read; its page may exist once the summary changed.
-  if (key !== guestListDay || !guestListDayStop || guestListDayFailed) watchGuestListDay(key);
+  const next = guestListDayNext(guestListDayListed(guestListPage, key), {
+    changed: key !== guestListDay, watching: Boolean(guestListDayStop), failed: guestListDayFailed,
+  });
+  if (next !== "keep") watchGuestListDay(key);
 }
 
-/** Follows the page of [key]. A missing or unreadable page is an empty day, not an error. */
+/**
+ * Follows the page of [key]. Only a day listed in the summary's daysWithContent has a page: any
+ * other covered day is shown empty without a read. A refused read of a listed day is an error.
+ */
 function watchGuestListDay(key) {
   stopGuestListDay();
   if (key !== guestListDay) {
@@ -1875,6 +1882,11 @@ function watchGuestListDay(key) {
     guestListDayRead = false;
   }
   guestListDayFailed = false;
+  if (!guestListDayListed(guestListPage, key)) {
+    guestListDayPage = null;
+    guestListDayRead = true;
+    return;
+  }
   const ref = doc(db, "orgs", path.orgId, "guestListPortalDays", `${guestListUid}_${key}`);
   const show = (page) => {
     if (guestListDay !== key) return;
@@ -1891,7 +1903,9 @@ function watchGuestListDay(key) {
     }
     show(page);
   }, () => {
-    if (guestListDay === key) guestListDayFailed = true;
+    if (guestListDay !== key) return;
+    guestListDayStop = null;
+    guestListDayFailed = true;
     show(null);
   });
 }
@@ -1957,7 +1971,7 @@ async function sendGuestListEdit(view, fields) {
     stop();
     delete guestListPending[ref.id];
     if (d.status === "REJECTED") guestListErrors[dayKey] = GUEST_LIST_REASONS[d.reason] || "guestListFailed";
-    // An addition on an empty day: its page may exist now.
+    // An addition on a day whose read was refused: try it again now.
     if (d.status === "DONE" && guestListDay === dayKey && guestListDayFailed) watchGuestListDay(dayKey);
     render();
   }, () => {});
@@ -1997,6 +2011,7 @@ function guestListView() {
     guests: Array.isArray(day?.guests) ? day.guests : [],
     reviews: Array.isArray(day?.reviews) ? day.reviews : [],
     read: guestListDayRead,
+    failed: guestListDayFailed,
   };
 }
 
@@ -2110,6 +2125,7 @@ function guestListSection(view, mode) {
   const body = el("div", { class: "gl-body" });
   const fill = () => {
     clear(body);
+    if (view.failed) return body.append(el("p", { class: "error", text: t("guestListDayFailed") }));
     if (!view.read) return body.append(el("p", { class: "empty", text: t("loading") }));
     if (!guests.length) return body.append(el("p", { class: "empty", text: t("noGuestsThatDay") }));
     const groups = guestListGroups(guests, search.value);

@@ -203,3 +203,25 @@ test("guestListReviewEdit: invalid name or nobody left gives null", () => {
   assert.equal(guestListReviewEdit({ review: addReview, accept: true, people: [{ name: "Ann" }], contactEmail: "nope" }), null);
   assert.equal(guestListReviewEdit({ review: addReview, accept: true, people: [{ name: "Ann" }], notes: "x".repeat(501) }), null);
 });
+
+const { guestListDayListed, guestListDayNext } = await import("../site/portal-common.js");
+
+test("guestListDayListed: only the days of daysWithContent have a page to read", () => {
+  const s = summary({ daysWithContent: ["20261205", 20261207] });
+  assert.equal(guestListDayListed(s, "20261205"), true);
+  assert.equal(guestListDayListed(s, "20261207"), true);
+  assert.equal(guestListDayListed(s, "20261206"), false);
+  assert.equal(guestListDayListed(summary(), "20261205"), false);
+  assert.equal(guestListDayListed({ daysWithContent: "20261205" }, "20261205"), false);
+  assert.equal(guestListDayListed(null, "20261205"), false);
+});
+
+test("guestListDayNext: read a listed day, show an unlisted one empty, re-arm a failed read", () => {
+  const idle = { changed: false, watching: true, failed: false };
+  assert.equal(guestListDayNext(false, idle), "empty");
+  assert.equal(guestListDayNext(false, { changed: true, watching: false, failed: false }), "empty");
+  assert.equal(guestListDayNext(true, idle), "keep");
+  assert.equal(guestListDayNext(true, { ...idle, changed: true }), "read");
+  assert.equal(guestListDayNext(true, { ...idle, watching: false }), "read");
+  assert.equal(guestListDayNext(true, { ...idle, failed: true }), "read");
+});

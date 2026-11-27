@@ -40,7 +40,7 @@ import {
   passwordProblem,
   passwordStrength,
   toJpeg,
-} from "./portal-common.js?v=guest-8";
+} from "./portal-common.js?v=periods-1";
 
 const $ = (id) => document.getElementById(id);
 const states = ["state-loading", "state-closed", "state-done", "form"].map($);

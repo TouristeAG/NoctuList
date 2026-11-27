@@ -505,6 +505,22 @@ export function guestListDayChoosable(summary, key) {
   return coveredDayKeys(summary).includes(key);
 }
 
+/** Whether [key] has a day page: only the days in the summary's daysWithContent are read. */
+export function guestListDayListed(summary, key) {
+  const days = Array.isArray(summary?.daysWithContent) ? summary.daysWithContent : [];
+  return days.some((d) => String(d) === key);
+}
+
+/**
+ * What to do with the day shown: "read" opens a watch on its page, "empty" shows it empty
+ * without a read, "keep" leaves the running watch. [changed]: another day is shown now,
+ * [watching]: a watch runs, [failed]: its read was refused (tried again).
+ */
+export function guestListDayNext(listed, { changed, watching, failed }) {
+  if (!listed) return "empty";
+  return changed || !watching || failed ? "read" : "keep";
+}
+
 /** The covered day before ([dir] -1) or after ([dir] 1) [key], or null when there is none. */
 export function stepGuestListDay(summary, key, dir) {
   if (!dayKeyParts(key)) return null;
