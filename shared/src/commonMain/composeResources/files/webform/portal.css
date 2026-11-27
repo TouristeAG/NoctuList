@@ -694,6 +694,39 @@ dialog.qr-dialog .primary { margin-top: 14px; min-width: 160px; }
 .gl-access { margin-top: 12px; }
 .gl-new { display: flex; flex-direction: column; gap: 4px; }
 
+/* Day choice of the temporary guest list: day buttons, or previous / date / next and a month calendar */
+.gl-days { margin-bottom: 14px; }
+.day-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); flex: none; }
+.gl-days .choice.on .day-dot { background: currentColor; }
+.gl-day-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.gl-day-step { font-size: 1.2rem; flex: none; }
+.gl-day-step:disabled { opacity: 0.35; cursor: default; }
+.gl-day-pick {
+  flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 8px 14px; border-radius: var(--radius-pill); border: 1px solid var(--line-strong);
+  background: var(--container); color: var(--on); font: inherit; font-size: 0.92rem; font-weight: 700; cursor: pointer;
+}
+.gl-day-pick:hover { border-color: var(--primary); }
+.gl-day-pick .ico { width: auto; height: auto; background: none; color: inherit; border-radius: 0; }
+.gl-adding { margin: 0 0 10px; }
+.gl-calendar { min-width: min(320px, 80vw); }
+.gl-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.gl-cal-head .icon-btn { font-size: 1.2rem; }
+.gl-cal-head .icon-btn:disabled { opacity: 0.35; cursor: default; }
+.gl-cal-month { font-weight: 800; text-transform: capitalize; }
+.gl-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.gl-cal-weekday { text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--muted); padding: 4px 0; text-transform: uppercase; }
+.gl-cal-day {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  height: 40px; border-radius: 12px; font: inherit; font-size: 0.9rem; font-weight: 700;
+}
+button.gl-cal-day { border: 1px solid var(--line-strong); background: var(--container); color: var(--on); cursor: pointer; }
+button.gl-cal-day:hover { border-color: var(--primary); }
+.gl-cal-day.today { border-color: var(--primary); }
+.gl-cal-day.on { background: var(--primary-container); border-color: var(--primary); color: var(--on-primary-container); }
+.gl-cal-day.off { color: var(--muted); opacity: 0.45; }
+.gl-cal-day .day-dot { width: 5px; height: 5px; }
+
 /* Guest requests to review, above the tools of a guest list */
 .gl-reviews { margin: 4px 0 14px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line-strong); }
 .gl-reviews-title { margin: 0 0 6px; font-size: 0.95rem; font-weight: 800; }
