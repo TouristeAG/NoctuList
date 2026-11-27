@@ -8,7 +8,6 @@ import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, deleteDoc } 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const ORG = "org-a";
 const HOUR = 60 * 60 * 1000;
-const DATE = 1_800_000_000_000;
 
 let env;
 const portal = (uid, verified = true) =>
@@ -52,7 +51,12 @@ beforeEach(async () => {
     await setDoc(doc(db, path("guestListPortal/u1")), {
       payload: "{}", coverFromKey: "20261201", coverUntilKey: "", coverUnlimited: true, expiresAtMillis: Date.now() + HOUR,
     });
+    await setDoc(doc(db, path("guestListPortal/e1")), {
+      payload: "{}", coverFromKey: "20261201", coverUntilKey: "", coverUnlimited: false, expiresAtMillis: Date.now() + HOUR,
+    });
     await setDoc(doc(db, path("guestListPortalDays/v1_20261205")), { uid: "v1", payload: "{}", expiresAtMillis: Date.now() + HOUR });
+    await setDoc(doc(db, path("guestListPortalDays/v1_20261207")), { payload: "{}", expiresAtMillis: Date.now() + HOUR });
+    await setDoc(doc(db, path("guestListPortalDays/v1_20261208")), { uid: "v2", payload: "{}", expiresAtMillis: Date.now() + HOUR });
     await setDoc(doc(db, path("guestListPortalDays/v1_20261206")), { uid: "v1", payload: "{}", expiresAtMillis: Date.now() - HOUR });
     await setDoc(doc(db, path("guestListPortalDays/v2_20261205")), { uid: "v1", payload: "{}", expiresAtMillis: Date.now() + HOUR });
     await setDoc(doc(db, path("portalGoogleAccounts/gg1")), {
@@ -103,16 +107,23 @@ describe("guestListPortalDays", () => {
     await assertFails(getDoc(doc(portal("v1").firestore(), path("guestListPortalDays/v2_20261205"))));
   });
 
+  test("a missing page, a page without uid or a page of another uid is refused", async () => {
+    const db = portal("v1").firestore();
+    await assertFails(getDoc(doc(db, path("guestListPortalDays/v1_20261209"))));
+    await assertFails(getDoc(doc(db, path("guestListPortalDays/v1_20261207"))));
+    await assertFails(getDoc(doc(db, path("guestListPortalDays/v1_20261208"))));
+  });
+
   test("the web never writes a day page", async () => {
     const db = portal("v1").firestore();
-    await assertFails(setDoc(doc(db, path("guestListPortalDays/v1_20261207")), { uid: "v1", payload: "x", expiresAtMillis: Date.now() + HOUR }));
+    await assertFails(setDoc(doc(db, path("guestListPortalDays/v1_20261209")), { uid: "v1", payload: "x", expiresAtMillis: Date.now() + HOUR }));
     await assertFails(setDoc(doc(db, path("guestListPortalDays/v1_20261205")), { payload: "x" }));
     await assertFails(deleteDoc(doc(db, path("guestListPortalDays/v1_20261205"))));
   });
 });
 
 describe("guestListEdits", () => {
-  test("the account sends an edit for a granted date and reads it back", async () => {
+  test("the account sends an edit for a covered day and reads it back", async () => {
     const db = portal("v1").firestore();
     await assertSucceeds(setDoc(doc(db, path("guestListEdits/e1")), edit("v1")));
     await assertSucceeds(getDoc(doc(db, path("guestListEdits/e1"))));
@@ -147,6 +158,14 @@ describe("guestListEdits", () => {
     await assertSucceeds(setDoc(doc(db, path("guestListEdits/k8")), edit("v1", { eventDateMillis: 0 })));
   });
 
+  test("without a summary page, or with an empty end that is not unlimited, every day is refused", async () => {
+    await assertFails(setDoc(doc(portal("ns").firestore(), path("guestListEdits/s1")), edit("ns")));
+    const db = portal("e1").firestore();
+    await assertFails(setDoc(doc(db, path("guestListEdits/s2")), edit("e1", { dayKey: "20261201" })));
+    await assertFails(setDoc(doc(db, path("guestListEdits/s3")), edit("e1", { dayKey: "20261205" })));
+    await assertFails(setDoc(doc(db, path("guestListEdits/s4")), edit("e1", { dayKey: "20301231" })));
+  });
+
   test("an unlimited page accepts any later day", async () => {
     const db = portal("u1").firestore();
     await assertSucceeds(setDoc(doc(db, path("guestListEdits/n1")), edit("u1", { dayKey: "20301231" })));
@@ -164,7 +183,7 @@ describe("guestListEdits", () => {
     await assertFails(setDoc(doc(db, path("guestListEdits/c6")), add({ notes: 5 })));
   });
 
-  test("a decision on a guest request needs a granted date and the review key", async () => {
+  test("a decision on a guest request needs a covered day and the review key", async () => {
     const db = portal("v1").firestore();
     const decide = (over) => edit("v1", {
       action: "ACCEPT", guestKey: undefined, reviewKey: "fedcba9876543210", firstName: "", accessIds: undefined,
