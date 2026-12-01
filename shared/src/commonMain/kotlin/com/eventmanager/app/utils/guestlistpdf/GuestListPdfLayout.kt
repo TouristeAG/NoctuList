@@ -192,17 +192,16 @@ object GuestListPdfLayout {
         val total = pageOps.size
         return pageOps.mapIndexed { i, content ->
             val all = ArrayList<PdfOp>(content.size + 1)
-            if (options.topography) all += topographyBackgroundOps(i, palette, options)
+            if (options.topography) all += topographyBackgroundOps(i, palette)
             all += content
             all += PdfOp.Text(RIGHT_EDGE, FOOTER_BASELINE, "${i + 1} / $total", PdfWeight.REGULAR, FOOTER_SIZE, palette.subtle, alignRight = true)
             PdfPage(palette.background, all)
         }
     }
 
-    /** Hook for Task 3: contour lines drawn behind the content, prepended to every page. */
-    @Suppress("UNUSED_PARAMETER")
-    private fun topographyBackgroundOps(pageIndex: Int, palette: GuestListPdfPalette, options: GuestListPdfOptions): List<PdfOp> =
-        emptyList()
+    /** Contour lines drawn behind the content; each page gets its own pattern. */
+    private fun topographyBackgroundOps(pageIndex: Int, palette: GuestListPdfPalette): List<PdfOp> =
+        GuestListPdfTopo.contours(11 + 18 * pageIndex, PAGE_WIDTH, PAGE_HEIGHT, palette)
 
     private class Columns(checkboxes: Boolean) {
         val checkX: Float? = if (checkboxes) MARGIN_SIDE else null

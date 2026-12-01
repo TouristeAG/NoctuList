@@ -8,6 +8,7 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class GuestListPdfLayoutTest {
@@ -227,5 +228,22 @@ class GuestListPdfLayoutTest {
                 }
             }
         }
+    }
+
+    @Test fun layoutPutsContoursBeforeAnyTextWhenEnabledAndNoneWhenDisabled() {
+        val on = layout(many(3))
+        on.forEach { p ->
+            val firstOther = p.ops.indexOfFirst { it !is PdfOp.Polyline }
+            assertTrue(firstOther > 0)
+            assertTrue(p.ops.take(firstOther).all { it is PdfOp.Polyline })
+            assertTrue(p.ops.drop(firstOther).none { it is PdfOp.Polyline })
+        }
+        val off = layout(many(3), options().copy(topography = false))
+        assertTrue(off.flatMap { it.ops }.none { it is PdfOp.Polyline })
+        val pages = layout(many(80))
+        assertTrue(pages.size >= 2)
+        val first = pages[0].ops.filterIsInstance<PdfOp.Polyline>()
+        val second = pages[1].ops.filterIsInstance<PdfOp.Polyline>()
+        assertFalse(first.size == second.size && first.indices.all { first[it].points.contentEquals(second[it].points) })
     }
 }
