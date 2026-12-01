@@ -1,0 +1,132 @@
+package com.eventmanager.app.utils.guestlistpdf
+
+import com.eventmanager.app.data.guestlist.GuestListEntry
+import com.eventmanager.app.data.guestlist.GuestListEntryKind
+import com.eventmanager.app.data.guestlist.GuestListTotals
+import com.eventmanager.app.data.guestlist.GuestListValidity
+import com.lowagie.text.pdf.PdfReader
+import java.io.File
+import java.time.LocalDate
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class GuestListPdfEngineDesktopTest {
+    private fun font(name: String): ByteArray =
+        File("src/commonMain/composeResources/font/$name").readBytes()
+
+    private val engine = GuestListPdfEngine(
+        GuestListPdfFonts(
+            regular = font("nunito_regular.ttf"),
+            semibold = font("nunito_semibold.ttf"),
+            bold = font("nunito_bold.ttf"),
+            extrabold = font("nunito_extrabold.ttf"),
+        ),
+    )
+
+    private val labels = GuestListPdfLabels(
+        heading = "Guestlist", colName = "Nom", colType = "Type", colPlusOnes = "+1",
+        colValidity = "Validité", colRemarks = "Remarques", volunteer = "Bénévole", guest = "Invité",
+        listPrefix = "Liste · %s", onlyDay = "Seulement %s", untilDay = "Jusqu'au %s", fromDay = "Dès le %s",
+        entriesLeftOne = "1 entrée restante", entriesLeftMany = "%d entrées restantes",
+        people = "%d personnes", plusOnes = "%d +1", volunteers = "%d bénévoles", guests = "%d invités",
+        generatedOn = "Générée le %s", periodRange = "Du %s au %s",
+        sectionVolunteers = "Bénévoles", sectionPermanent = "Invités permanents",
+        sectionTemporary = "Listes temporaires", sectionExternal = "Hors NoctuList",
+    )
+
+    private fun options(
+        dark: Boolean = false,
+        topography: Boolean = true,
+        checkboxes: Boolean = false,
+        grouping: GuestListGrouping = GuestListGrouping.ALPHABETICAL,
+    ) = GuestListPdfOptions(
+        title = "Week-end d'hiver", venueLabel = "Grande salle",
+        startDay = LocalDate.of(2026, 12, 11), endDay = LocalDate.of(2026, 12, 13),
+        generatedAtMillis = 1_800_000_000_000L, grouping = grouping, checkboxes = checkboxes,
+        topography = topography, dark = dark, locale = Locale.FRENCH,
+    )
+
+    private val firstNames = listOf(
+        "Élise", "Noé", "Zoé", "Léa", "Hugo", "Inès", "Côme", "Maëlle", "Théo", "Amélie",
+        "Jérémie", "Chloé", "Lucas", "Anaïs", "Gaëtan",
+    )
+
+    private fun sampleEntries(): List<GuestListEntry> {
+        val days = GuestListValidity.Days(listOf(LocalDate.of(2026, 12, 12)))
+        return (0 until 45).map { i ->
+            val name = "${firstNames[i % firstNames.size]} ${('A' + i % 26)}."
+            val id = "id:$i"
+            when (i % 5) {
+                0 -> GuestListEntry(id, name, GuestListEntryKind.VOLUNTEER, "", 0, GuestListValidity.Full, "", true)
+                1 -> GuestListEntry(id, name, GuestListEntryKind.PERMANENT_GUEST, "", i % 3, GuestListValidity.Full, "Ami de la maison", false)
+                2 -> GuestListEntry(id, name, GuestListEntryKind.TEMPORARY_GUEST, "Équipe son", 1, days, "", false)
+                3 -> GuestListEntry(
+                    id, name, GuestListEntryKind.TEMPORARY_GUEST, "Presse", 0,
+                    GuestListValidity.UniqueEntries(if (i % 2 == 0) 1 else 2), "Accréditation à vérifier", false,
+                )
+                else -> GuestListEntry(id, name, GuestListEntryKind.EXTERNAL, "Artiste", i % 2, GuestListValidity.Full, "", false)
+            }
+        }
+    }
+
+    private fun pages(o: GuestListPdfOptions = options(), entries: List<GuestListEntry> = sampleEntries()) =
+        GuestListPdfLayout.layout(entries, GuestListTotals(entries.size, 10, 9, 36), o, labels, engine)
+
+    private fun outDir(name: String) = File("build/guestlist-pdf-test/$name").apply { mkdirs() }
+
+    @Test fun rendersOnePdfPagePerLayoutPage() {
+        val p = pages(entries = sampleEntries() + sampleEntries() + sampleEntries())
+        assertTrue(p.size >= 2)
+        val file = engine.render(p, outDir("pages"), "pages.pdf")
+        assertEquals(p.size, PdfReader(file.absolutePath).numberOfPages)
+    }
+
+    @Test fun rendersLightAndDarkWithAndWithoutTopography() {
+        val dir = outDir("variants")
+        for (dark in listOf(false, true)) for (topo in listOf(false, true)) {
+            val f = engine.render(pages(options(dark = dark, topography = topo)), dir, "d$dark-t$topo.pdf")
+            assertTrue(f.exists() && f.length() > 0)
+        }
+    }
+
+    @Test fun embedsNunito() {
+        val f = engine.render(pages(), outDir("fonts"), "fonts.pdf")
+        val reader = PdfReader(f.absolutePath)
+        val names = mutableSetOf<String>()
+        val resources = reader.getPageN(1).getAsDict(com.lowagie.text.pdf.PdfName.RESOURCES)
+        val fonts = resources.getAsDict(com.lowagie.text.pdf.PdfName.FONT)
+        for (key in fonts.keys) {
+            val d = fonts.getAsDict(key)
+            names += d.getAsName(com.lowagie.text.pdf.PdfName.BASEFONT)?.toString().orEmpty()
+        }
+        assertTrue(names.any { it.contains("Nunito") }, "fonts: $names")
+    }
+
+    @Test fun widthGrowsWithTextAndSize() {
+        val a = engine.width("Élise", PdfWeight.REGULAR, 10f)
+        assertTrue(a > 0f)
+        assertTrue(engine.width("Élise Martin", PdfWeight.REGULAR, 10f) > a)
+        assertTrue(engine.width("Élise", PdfWeight.REGULAR, 20f) > a)
+        assertTrue(engine.width("Élise", PdfWeight.EXTRABOLD, 10f) > a)
+    }
+
+    @Test fun canDisplayLatinButNotDevanagariOrChinese() {
+        assertTrue(engine.canDisplay("Élise"))
+        assertFalse(engine.canDisplay("नमस्ते"))
+        assertFalse(engine.canDisplay("名单"))
+    }
+
+    @Test fun writesSamplePdfsForVisualCheck() {
+        val dir = File("build/guestlist-pdf-samples").apply { mkdirs() }
+        val files = listOf(
+            engine.render(pages(options()), dir, "light.pdf"),
+            engine.render(pages(options(dark = true)), dir, "dark.pdf"),
+            engine.render(pages(options(checkboxes = true, grouping = GuestListGrouping.BY_TYPE)), dir, "light-checkboxes-bytype.pdf"),
+            engine.render(pages(options(topography = false)), dir, "light-notopo.pdf"),
+        )
+        files.forEach { assertTrue(it.exists() && it.length() > 0, it.name) }
+    }
+}
