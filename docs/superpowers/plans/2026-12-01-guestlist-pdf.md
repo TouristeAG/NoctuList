@@ -120,7 +120,7 @@ object GuestListPdfBuilder {
 Règles à coder, au-delà du § 6 de la spec :
 - Si `endDay < startDay`, les échanger.
 - Heure d'évaluation d'un jour : `getEndOfDayWithOffset(midi de ce jour dans zone, offsetHours).timeInMillis`. Tous les shifts sont passés au calcul, futurs compris.
-- Avantages d'accès d'un jour : `(status.activeBenefits + status.benefits)` filtrés par `guestListAccess && isActive && (validUntil == null || heure <= validUntil)`.
+- Avantages d'accès d'un jour : `status.activeBenefits` (pas l'agrégat `benefits`, dont le rang est nul) filtrés par `guestListAccess && isActive && (validUntil == null || heure <= validUntil)`.
 - Rang d'un avantage : `benefit.rank`, `ETOILE` et `null` comptés comme `NOVA`. Seuls les jours dont un avantage a un rang coché comptent.
 - Entrées uniques : aucun jour d'accès retenu, et `max(futureEventEntriesRemaining)` sur `activeBenefits + benefits` évalué à `nowMillis` > 0. Le filtre de rang ne s'applique pas à ces lignes.
 - +1 bénévole : maximum de `friendInvitesFromBenefit` sur ses jours d'accès ; 0 pour une ligne « entrées uniques ».
