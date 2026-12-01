@@ -1,0 +1,62 @@
+package com.eventmanager.app.ui.components.guestlistpdf
+
+import androidx.compose.runtime.Composable
+import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.guest_list_pdf_label_col_name
+import com.eventmanager.app.resources.guest_list_pdf_label_col_plus_ones
+import com.eventmanager.app.resources.guest_list_pdf_label_col_remarks
+import com.eventmanager.app.resources.guest_list_pdf_label_col_type
+import com.eventmanager.app.resources.guest_list_pdf_label_col_validity
+import com.eventmanager.app.resources.guest_list_pdf_label_entries_left_many
+import com.eventmanager.app.resources.guest_list_pdf_label_entries_left_one
+import com.eventmanager.app.resources.guest_list_pdf_label_from_day
+import com.eventmanager.app.resources.guest_list_pdf_label_generated_on
+import com.eventmanager.app.resources.guest_list_pdf_label_guest
+import com.eventmanager.app.resources.guest_list_pdf_label_guests
+import com.eventmanager.app.resources.guest_list_pdf_label_heading
+import com.eventmanager.app.resources.guest_list_pdf_label_list_prefix
+import com.eventmanager.app.resources.guest_list_pdf_label_only_day
+import com.eventmanager.app.resources.guest_list_pdf_label_people
+import com.eventmanager.app.resources.guest_list_pdf_label_period_range
+import com.eventmanager.app.resources.guest_list_pdf_label_plus_ones
+import com.eventmanager.app.resources.guest_list_pdf_label_section_external
+import com.eventmanager.app.resources.guest_list_pdf_label_section_permanent
+import com.eventmanager.app.resources.guest_list_pdf_label_section_temporary
+import com.eventmanager.app.resources.guest_list_pdf_label_section_volunteers
+import com.eventmanager.app.resources.guest_list_pdf_label_until_day
+import com.eventmanager.app.resources.guest_list_pdf_label_volunteer
+import com.eventmanager.app.resources.guest_list_pdf_label_volunteers
+import com.eventmanager.app.utils.guestlistpdf.GuestListPdfLabels
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * PDF label templates in the app language, read without arguments so `%s` / `%d` stay for the
+ * layout. The English fallback lives in GuestListPdfSetup (GuestListPdfEnglishLabels).
+ */
+@Composable
+fun rememberGuestListPdfLabels(): GuestListPdfLabels = GuestListPdfLabels(
+    heading = stringResource(Res.string.guest_list_pdf_label_heading),
+    colName = stringResource(Res.string.guest_list_pdf_label_col_name),
+    colType = stringResource(Res.string.guest_list_pdf_label_col_type),
+    colPlusOnes = stringResource(Res.string.guest_list_pdf_label_col_plus_ones),
+    colValidity = stringResource(Res.string.guest_list_pdf_label_col_validity),
+    colRemarks = stringResource(Res.string.guest_list_pdf_label_col_remarks),
+    volunteer = stringResource(Res.string.guest_list_pdf_label_volunteer),
+    guest = stringResource(Res.string.guest_list_pdf_label_guest),
+    listPrefix = stringResource(Res.string.guest_list_pdf_label_list_prefix),
+    onlyDay = stringResource(Res.string.guest_list_pdf_label_only_day),
+    untilDay = stringResource(Res.string.guest_list_pdf_label_until_day),
+    fromDay = stringResource(Res.string.guest_list_pdf_label_from_day),
+    entriesLeftOne = stringResource(Res.string.guest_list_pdf_label_entries_left_one),
+    entriesLeftMany = stringResource(Res.string.guest_list_pdf_label_entries_left_many),
+    people = stringResource(Res.string.guest_list_pdf_label_people),
+    plusOnes = stringResource(Res.string.guest_list_pdf_label_plus_ones),
+    volunteers = stringResource(Res.string.guest_list_pdf_label_volunteers),
+    guests = stringResource(Res.string.guest_list_pdf_label_guests),
+    generatedOn = stringResource(Res.string.guest_list_pdf_label_generated_on),
+    periodRange = stringResource(Res.string.guest_list_pdf_label_period_range),
+    sectionVolunteers = stringResource(Res.string.guest_list_pdf_label_section_volunteers),
+    sectionPermanent = stringResource(Res.string.guest_list_pdf_label_section_permanent),
+    sectionTemporary = stringResource(Res.string.guest_list_pdf_label_section_temporary),
+    sectionExternal = stringResource(Res.string.guest_list_pdf_label_section_external),
+)

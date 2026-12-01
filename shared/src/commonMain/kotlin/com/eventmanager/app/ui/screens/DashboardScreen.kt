@@ -40,6 +40,7 @@ fun DashboardScreen(
     isPhone: Boolean = false,
     onLogout: () -> Unit = {},
     onOpenPosReport: () -> Unit = {},
+    onOpenGuestListPdf: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val platformContext = LocalPlatformContext.current
@@ -175,6 +176,12 @@ fun DashboardScreen(
         Spacer(Modifier.height(if (isPhone) 16.dp else 24.dp))
         PosAccountingReportEntryCard(
             onClick = onOpenPosReport,
+            isPhone = isPhone,
+        )
+
+        Spacer(Modifier.height(if (isPhone) 16.dp else 24.dp))
+        GuestListPdfEntryCard(
+            onClick = onOpenGuestListPdf,
             isPhone = isPhone,
         )
 
