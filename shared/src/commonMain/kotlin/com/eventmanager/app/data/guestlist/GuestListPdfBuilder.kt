@@ -19,7 +19,10 @@ import java.time.ZoneId
 /** Pure selection rules of the guest list PDF (spec section 6). Read only. */
 object GuestListPdfBuilder {
 
-    /** Sorted by name, ignoring accents and case. `applyExclusions = false` for the on-screen list. */
+    /**
+     * Sorted by name, ignoring accents and case. `applyExclusions = false` for the on-screen list.
+     * [checkCancelled] runs once per volunteer; it may throw to stop a computation that is no longer wanted.
+     */
     fun build(
         guests: List<Guest>,
         volunteers: List<Volunteer>,
@@ -31,6 +34,7 @@ object GuestListPdfBuilder {
         offsetHours: Int,
         applyExclusions: Boolean = true,
         zone: ZoneId = ZoneId.of("Europe/Zurich"),
+        checkCancelled: () -> Unit = {},
     ): List<GuestListEntry> {
         val first = minOf(selection.startDay, selection.endDay)
         val last = maxOf(selection.startDay, selection.endDay)
@@ -46,7 +50,7 @@ object GuestListPdfBuilder {
         }
         if (selection.includeVolunteers) {
             entries += volunteerEntries(
-                volunteers, jobs, jobTypeConfigs, selection, days, nowMillis, offsetHours, zone,
+                volunteers, jobs, jobTypeConfigs, selection, days, nowMillis, offsetHours, zone, checkCancelled,
             )
         }
         entries += externalEntries(selection.externals)
@@ -138,30 +142,32 @@ object GuestListPdfBuilder {
         nowMillis: Long,
         offsetHours: Int,
         zone: ZoneId,
+        checkCancelled: () -> Unit,
     ): List<GuestListEntry> {
         val jobsByVolunteer = jobs.groupBy { it.volunteerId }
-        val dayContexts = days.map { day ->
-            val evaluationTime = DateTimeUtils.getEndOfDayWithOffset(
-                day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(),
-                offsetHours,
-            ).timeInMillis
-            day to BenefitCalculator.CalculationContext(jobTypeConfigs, evaluationTime, offsetHours)
-        }
+        val dayContexts = days.map { day -> day to eveningContexts(day, jobTypeConfigs, offsetHours, zone) }
         val nowContext by lazy { BenefitCalculator.CalculationContext(jobTypeConfigs, nowMillis, offsetHours) }
         val ranks = selection.ranks.map(::effectiveRank).toSet()
 
-        return volunteers.filter { it.isActive }.mapNotNull { volunteer ->
+        // The stored Volunteer.isActive flag is not read: the door does not read it either.
+        return volunteers.mapNotNull { volunteer ->
+            checkCancelled()
             val volunteerJobs = jobsByVolunteer[volunteer.id] ?: return@mapNotNull null
 
+            var hasAnyAccessDay = false
             val accessDays = mutableListOf<LocalDate>()
             var plusOnes = 0
-            for ((day, ctx) in dayContexts) {
-                val status = BenefitCalculator.calculateWithContext(volunteer, volunteerJobs, ctx)
-                val qualifying = status.activeBenefits.filter { benefit ->
-                    benefit.guestListAccess && benefit.isActive &&
-                        (benefit.validUntil == null || ctx.currentTime <= benefit.validUntil) &&
-                        effectiveRank(benefit.rank) in ranks
+            for ((day, contexts) in dayContexts) {
+                val withAccess = contexts.flatMap { ctx ->
+                    val status = BenefitCalculator.calculateWithContext(volunteer, volunteerJobs, ctx)
+                    status.activeBenefits.filter { benefit ->
+                        benefit.guestListAccess && benefit.isActive &&
+                            (benefit.validUntil == null || ctx.currentTime <= benefit.validUntil)
+                    }
                 }
+                if (withAccess.isEmpty()) continue
+                hasAnyAccessDay = true
+                val qualifying = withAccess.filter { effectiveRank(it.rank) in ranks }
                 if (qualifying.isEmpty()) continue
                 accessDays += day
                 plusOnes = maxOf(plusOnes, qualifying.maxOf(::friendInvites))
@@ -171,7 +177,8 @@ object GuestListPdfBuilder {
             if (accessDays.isNotEmpty()) {
                 validity = if (accessDays.size == days.size) GuestListValidity.Full else GuestListValidity.Days(accessDays)
             } else {
-                if (!selection.includeUniqueEntries) return@mapNotNull null
+                // Unique entries only for volunteers with no access day at all, not for those the rank filter removed.
+                if (hasAnyAccessDay || !selection.includeUniqueEntries) return@mapNotNull null
                 val status = BenefitCalculator.calculateWithContext(volunteer, volunteerJobs, nowContext)
                 val remaining = (status.activeBenefits + status.benefits)
                     .maxOfOrNull { it.futureEventEntriesRemaining ?: 0 } ?: 0
@@ -190,6 +197,28 @@ object GuestListPdfBuilder {
                 remark = "",
                 countsAsVolunteer = true,
             )
+        }
+    }
+
+    /**
+     * Two sample instants per evening: 23:59:59 of the calendar day, as the door sees the evening,
+     * and the end of the venue day (offset included), so a shift of that evening is counted. The
+     * end of the venue day alone falls in the next month on the last evening of a month and loses
+     * the Galaxie access the door still grants that evening.
+     */
+    private fun eveningContexts(
+        day: LocalDate,
+        jobTypeConfigs: List<JobTypeConfig>,
+        offsetHours: Int,
+        zone: ZoneId,
+    ): List<BenefitCalculator.CalculationContext> {
+        val lateEvening = day.atTime(23, 59, 59).atZone(zone).toInstant().toEpochMilli()
+        val endOfVenueDay = DateTimeUtils.getEndOfDayWithOffset(
+            day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(),
+            offsetHours,
+        ).timeInMillis
+        return listOf(lateEvening, endOfVenueDay).distinct().map { time ->
+            BenefitCalculator.CalculationContext(jobTypeConfigs, time, offsetHours)
         }
     }
 

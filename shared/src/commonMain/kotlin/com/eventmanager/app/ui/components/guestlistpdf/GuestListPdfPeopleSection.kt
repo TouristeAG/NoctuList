@@ -52,10 +52,12 @@ import java.text.Normalizer
  *
  * @param entries result of `build(applyExclusions = false)`; its EXTERNAL rows are ignored here,
  *   the people added by hand are listed from [externals] so unticked ones stay visible.
+ * @param isComputing true while [entries] is being computed; the empty message waits for the result.
  */
 @Composable
 fun GuestListPdfPeopleSection(
     entries: List<GuestListEntry>,
+    isComputing: Boolean,
     externals: List<GuestListExternalPerson>,
     excludedIds: Set<String>,
     onEntryIncludedChange: (id: String, included: Boolean) -> Unit,
@@ -89,7 +91,7 @@ fun GuestListPdfPeopleSection(
             placeholder = { Text(stringResource(Res.string.guest_list_pdf_search)) },
         )
 
-        if (rows.isEmpty() && externalRows.isEmpty()) {
+        if (!isComputing && rows.isEmpty() && externalRows.isEmpty()) {
             Text(
                 stringResource(Res.string.guest_list_pdf_empty),
                 style = MaterialTheme.typography.bodyMedium,

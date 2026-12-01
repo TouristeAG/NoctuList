@@ -131,6 +131,8 @@ import java.time.ZoneOffset
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -201,9 +203,11 @@ fun GuestListPdfScreen(
     LaunchedEffect(guests, volunteers, jobs, jobTypeConfigs, venueAccesses, liveSelection) {
         isComputing = true
         entries = withContext(Dispatchers.Default) {
+            val job = coroutineContext.job
             GuestListPdfBuilder.build(
                 guests, volunteers, jobs, jobTypeConfigs, venueAccesses, liveSelection,
                 nowMillis = System.currentTimeMillis(), offsetHours = offsetHours, applyExclusions = false,
+                checkCancelled = { job.ensureActive() },
             )
         }
         isComputing = false
@@ -371,6 +375,7 @@ fun GuestListPdfScreen(
             SectionCard(stringResource(Res.string.guest_list_pdf_section_people)) {
                 GuestListPdfPeopleSection(
                     entries = entries,
+                    isComputing = isComputing,
                     externals = prefs.externals,
                     excludedIds = excludedIds,
                     onEntryIncludedChange = { id, included ->

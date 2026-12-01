@@ -81,12 +81,16 @@ période. Lieu : `temporaryVenueName`, vide = tous les lieux. Type : « Liste ·
 « Seulement {jour} ». Remarques : noms des accès (`temporaryAccessIdSet()` résolus via
 `VenueAccessCatalog`).
 
-**Bénévoles** (`isActive`). Les droits sont évalués **soirée par soirée** : pour chaque jour de
-la période, `BenefitCalculator` est appelé avec l'heure de cette soirée (fin du jour de soirée,
-décalage compris) et tous les shifts déjà saisis, futurs compris. C'est nécessaire : l'accès Nova
-d'un shift n'existe que le jour du shift (`calculateNovaBenefit`), donc un calcul « à l'heure de
-génération » oublierait les bénévoles du soir même sur une liste préparée la veille.
-(Choix de l'auteur du document, à confirmer par le propriétaire.)
+**Bénévoles**. Le champ `isActive` enregistré n'est pas lu, car le contrôle à l'entrée ne le lit
+pas non plus. Les droits sont évalués **soirée par soirée** : pour chaque jour de
+la période, `BenefitCalculator` est appelé à deux heures de cette soirée, 23:59:59 du jour civil
+et la fin du jour de soirée (décalage compris), avec tous les shifts déjà saisis, futurs compris.
+Le calcul par soirée est nécessaire : l'accès Nova d'un shift n'existe que le jour du shift
+(`calculateNovaBenefit`), donc un calcul « à l'heure de génération » oublierait les bénévoles du
+soir même sur une liste préparée la veille. Les deux heures : un jour compte si l'une des deux
+donne l'accès, et le +1 est le plus haut des deux. La fin du jour de soirée seule tombe dans le
+mois suivant le dernier soir du mois et perdrait l'accès Galaxie que l'entrée accorde encore ce
+soir-là. (Choix de l'auteur du document, à confirmer par le propriétaire.)
 - Un jour compte si `GuestListOccupancy.hasGuestListAccess` est vrai avec un avantage actif
   (`isActive`), en lisant `activeBenefits` et pas seulement `benefits`.
 - Tous les jours de la période : toute la période, validité vide.
@@ -94,7 +98,7 @@ génération » oublierait les bénévoles du soir même sur une liste préparé
   {jour} » ou « Dès le {jour} » pour une suite au bord de la période, sinon la liste des jours
   (« 11.12, 13.12 »).
 - Aucun jour : absent, sauf entrées uniques ci-dessous.
-- Entrées uniques : bénévole sans aucun jour d'accès dans la période et avec
+- Entrées uniques : bénévole sans aucun jour d'accès dans la période (avant le filtre de rang) et avec
   `futureEventEntriesRemaining > 0` (évalué à l'heure de génération). Présent seulement si le
   réglage est activé. Validité : « {n} entrées restantes », ou rien si l'affichage est désactivé.
   Non concerné par le réglage des accès partiels. (Choix de l'auteur.)
