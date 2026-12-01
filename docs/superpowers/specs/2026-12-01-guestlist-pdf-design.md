@@ -1,0 +1,205 @@
+# Créateur de PDF Guestlist
+
+Date : 2026-12-01 · Statut : en attente d'approbation.
+Maquette validée : https://claude.ai/artifact/7ujbTcvAX1cL1qki1MwRLU (source :
+`webform/theme.css` pour les couleurs).
+
+## 1. Objectif
+
+Depuis Admin, Dashboard, sous la carte « Décompte POS », l'admin génère une guestlist en PDF pour
+une soirée ou une période : qui a le droit d'entrer, avec combien de +1, et jusqu'à quand. Le PDF
+sert à la porte, imprimé ou à l'écran. Il doit être sobre, lisible, et dans le style du site.
+
+## 2. Décisions validées
+
+| Sujet | Décision |
+|---|---|
+| Emplacement | Nouvelle carte sous `PosAccountingReportEntryCard` dans `DashboardScreen`, qui ouvre un écran de réglages comme le décompte POS. |
+| Plateformes | Desktop et Android. |
+| Types de profils | Invités temporaires, invités permanents, bénévoles : trois cases indépendantes. |
+| Rangs | Visible si « bénévoles » est coché. Filtre par rang : Nova, Galaxie, Orion, Vétéran, Spécial. |
+| Bénévoles listés | Seulement celles et ceux qui ont le droit guestlist, pas tout le rang. |
+| Entrées uniques | Réglage « Inclure les bénévoles avec des entrées uniques ». Si activé, second réglage « Afficher le nombre d'entrées restantes ». |
+| Lieu | Tous les lieux ou un seul. |
+| Date | Une soirée ou une période. Par défaut une seule liste pour toute la période. |
+| Accès partiels | Réglage « Inclure les accès sur une partie de la période », activé par défaut. Désactivé : seules les personnes autorisées sur toute la période restent. |
+| +1 | On affiche ce qu'il y a dans NoctuList, sans plafond. |
+| Hors NoctuList | Ajout manuel de personnes, enregistrées sur l'appareil. Type : invité, bénévole, ou type personnalisé (texte libre). |
+| Retirer, remettre | L'admin peut décocher des personnes de la liste avant de générer. |
+| Colonne Type | « Bénévole » sans le rang. Invité permanent : « Invité ». Invité temporaire : « Liste · {nom de la liste} ». Hors NoctuList : le type saisi. |
+| Cases à cocher | Réglage, désactivé par défaut. Sans cases, les +1 s'écrivent « +1 », « +2 ». |
+| Fond topographie | Réglage, activé par défaut. |
+| PDF sombre | Réglage, désactivé par défaut. |
+| Couleurs | Thème Sunset Mist du site, clair et sombre. Police Nunito. |
+| Mentions | Aucune mention de marque. Pied de page : numéro de page seulement. |
+
+## 3. Non-objectifs
+
+- Pas de synchronisation des personnes hors NoctuList ni des réglages entre appareils.
+- Pas d'écriture dans Firebase, Google Sheets ou Room : la fonction ne fait que lire.
+- Pas de téléphone ni d'e-mail dans le PDF.
+- Pas de QR ni de validation d'entrée.
+- Pas de prévision au-delà des données connues : un droit qui dépend de shifts pas encore saisis
+  (un Galaxie du mois suivant, par exemple) n'apparaît pas.
+
+## 4. Anti-objectifs
+
+- Une personne absente de la liste alors qu'elle entre aujourd'hui avec l'app, ou l'inverse.
+- Un PDF chargé : cartes, pastilles, bandeaux, légendes. La maquette allégée fait foi.
+- Des textes à tournure artificielle ou avec tirets cadratins dans l'interface et le PDF.
+
+## 5. Approches
+
+1. **Modèle de mise en page partagé, deux peintres fins (retenue).** Le code commun construit la
+   liste, la pagine et produit des pages faites de primitives (texte, trait, rectangle, polyligne)
+   en points PDF. Desktop les dessine avec OpenPDF (`PdfContentByte`), Android avec
+   `android.graphics.pdf.PdfDocument` (`Canvas`). Chaque plateforme fournit seulement la mesure du
+   texte et le dessin. Avantage : même rendu des deux côtés, règles et pagination testables sans
+   PDF. Coût : un petit jeu de primitives à écrire.
+2. **Deux moteurs indépendants, comme le décompte POS.** Simple à démarrer, mais la mise en page
+   (fond, colonnes, pagination, mode sombre) serait écrite deux fois et divergerait.
+3. **HTML converti en PDF.** Proche de la maquette, mais aucun moteur HTML commun fiable sur les
+   deux plateformes.
+
+Choix de l'auteur du document, pas du propriétaire : approche 1.
+
+## 6. Règles de la liste
+
+Tout se calcule dans un objet pur en `commonMain` (proposé : `data/guestlist/GuestListPdfBuilder`),
+à partir de `guests`, `volunteers`, `jobs`, `jobTypeConfigs`, des réglages et de l'heure de
+génération. Fuseau Europe/Zurich, décalage de jour `SettingsManager.getDateChangeOffsetHours()`,
+comme `GuestListOccupancy`.
+
+**Période.** `[début, fin]` en jours de soirée. Une soirée seule : début = fin.
+
+**Invités permanents** (`!isTemporaryGuest && !isVolunteerBenefit`). Toujours valables sur toute la
+période. Lieu : `venueName` ; la valeur technique « BOTH » vaut tous les lieux. +1 : `invitations`.
+
+**Invités temporaires** (`isTemporaryGuest`). Présents si `temporaryEventDate` tombe dans la
+période. Lieu : `temporaryVenueName`, vide = tous les lieux. Type : « Liste · `temporaryArtistName` ».
++1 : `invitations`. Sur une période de plusieurs jours, leur accès est partiel : validité
+« Seulement {jour} ». Remarques : noms des accès (`temporaryAccessIdSet()` résolus via
+`VenueAccessCatalog`).
+
+**Bénévoles** (`isActive`). Les droits sont évalués **soirée par soirée** : pour chaque jour de
+la période, `BenefitCalculator` est appelé avec l'heure de cette soirée (fin du jour de soirée,
+décalage compris) et tous les shifts déjà saisis, futurs compris. C'est nécessaire : l'accès Nova
+d'un shift n'existe que le jour du shift (`calculateNovaBenefit`), donc un calcul « à l'heure de
+génération » oublierait les bénévoles du soir même sur une liste préparée la veille.
+(Choix de l'auteur du document, à confirmer par le propriétaire.)
+- Un jour compte si `GuestListOccupancy.hasGuestListAccess` est vrai avec un avantage actif
+  (`isActive`), en lisant `activeBenefits` et pas seulement `benefits`.
+- Tous les jours de la période : toute la période, validité vide.
+- Une partie des jours : accès partiel. Validité : « Seulement {jour} » pour un jour, « Jusqu'au
+  {jour} » ou « Dès le {jour} » pour une suite au bord de la période, sinon la liste des jours
+  (« 11.12, 13.12 »).
+- Aucun jour : absent, sauf entrées uniques ci-dessous.
+- Entrées uniques : bénévole sans aucun jour d'accès dans la période et avec
+  `futureEventEntriesRemaining > 0` (évalué à l'heure de génération). Présent seulement si le
+  réglage est activé. Validité : « {n} entrées restantes », ou rien si l'affichage est désactivé.
+  Non concerné par le réglage des accès partiels. (Choix de l'auteur.)
+- Filtre de rang : rang de l'avantage qui donne l'accès ce jour-là. Étoile (ancien rang) est rangé
+  avec Nova. Un bénévole passe le filtre si au moins un de ses jours d'accès vient d'un rang coché.
+- +1 : `GuestListOccupancy.friendInvitesFromBenefit`, valeur la plus haute parmi ses jours d'accès.
+- Lieu : tous les lieux.
+
+**Entrées miroir.** Les `Guest.isVolunteerBenefit` sont ignorés : le bénévole est déjà listé.
+
+**Hors NoctuList.** Nom, +1, remarque, type. Présents si leur case est cochée. Toute la période.
+
+**Filtre de lieu.** Avec un seul lieu choisi, restent les personnes de ce lieu et celles valables
+partout (« BOTH », lieu vide, bénévoles, hors NoctuList). (Choix de l'auteur.)
+
+**Entrée déjà validée.** Un invité temporaire dont l'entrée a déjà servi reste listé. (Choix de
+l'auteur.)
+
+**Accès partiels désactivés.** Toute ligne dont la validité est partielle est retirée.
+
+**Exclusions manuelles.** Appliquées en dernier, par identifiant stable (id bénévole, `nanoId`
+invité, id local pour les ajouts).
+
+**Nom et tri.** Libellé = `"$name $lastNameAbbreviation".trim()` pour tous. Les profils stockent un prénom et une initiale (`name` + `lastNameAbbreviation`,
+« Camille A. »). Le PDF affiche ce libellé et trie dessus, sans tenir compte des accents ni de la
+casse. Il n'y a pas de nom de famille complet à mettre en gras : le libellé entier est en gras.
+
+**Totaux.** Personnes, +1, bénévoles, invités (tout ce qui n'est pas bénévole), calculés sur la
+liste finale.
+
+## 7. Écran de réglages
+
+Même structure que `PosAccountingReportScreen` : réglages, résumé en direct (nombre de personnes
+et de +1), bouton « Générer », puis un dialogue pour ouvrir, partager, enregistrer. `PosReportPreviewDialog` prend un
+`PosAccountingReport` et ne se réutilise pas tel quel : en faire un jumeau ou le généraliser.
+`PosReportExportBridge` ne dépend que d'un fichier et se réutilise.
+
+La carte du Dashboard a la même visibilité que la carte « Décompte POS ».
+
+Sections :
+1. **Soirée** : titre libre, lieu, mode « Soirée » ou « Période », dates.
+2. **Qui** : trois cases de types, rangs, entrées uniques et leur affichage, accès partiels.
+3. **Personnes** : liste complète issue des règles, avec recherche et case par ligne pour retirer
+   ou remettre. Bouton « Ajouter une personne » (nom, +1, type, remarque). Les types déjà saisis
+   sont proposés.
+4. **Mise en page** : regroupement (A-Z avec lettres de séparation, ou par type), densité (aérée,
+   compacte), cases à cocher, lignes vides en fin de liste (0, 5, 10, 20), fond topographie, PDF
+   sombre avec une ligne d'aide : « Prévu pour l'écran, consomme beaucoup d'encre à l'impression. »
+
+**Mémorisation locale** (clé d'appareil via `SettingsManager`, JSON, jamais synchronisé) : tous les
+réglages sauf le titre, les dates et les exclusions ; les personnes hors NoctuList avec leur case.
+
+**Textes.** `shared/src/commonMain/composeResources/values*` pour les 7 langues. Le PDF est écrit
+dans la langue de l'app.
+
+## 8. Document PDF
+
+A4 portrait. Marges 46 pt côtés, 44 pt haut, 40 pt bas. Nunito depuis
+`composeResources/font` (400, 600, 700, 800), embarquée dans le PDF. C'est nouveau dans le dépôt : les moteurs POS
+utilisent Helvetica et `SANS_SERIF` sans police embarquée.
+
+- **Page 1** : « Guestlist » (34 pt, 800), titre de la soirée dessous, à droite le lieu, la
+  période, « Générée le … ». Une ligne de totaux : « 41 personnes · 24 +1 · 19 bénévoles · 22 invités ».
+- **Pages suivantes** : rappel court « Guestlist · {titre} » et lieu, période.
+- **Colonnes** : [case], Nom, Type, +1, Validité, Remarques. En-têtes en petites capitales grises,
+  trait plein dessous. Lignes séparées par un trait fin. Pas de fond alterné.
+- **Type** : « Bénévole » en couleur primaire, 700. Les autres en gris.
+- **Séparateurs** : lettre (A-Z) ou nom de section avec le nombre de personnes (par type), en
+  couleur primaire, jamais seuls en bas de page.
+- **Fin** : lignes vides selon le réglage. Pied de page « 1 / 2 » à droite.
+- **Hauteur de ligne** : 26 px aérée, 21 px compacte, à l'échelle de la maquette (794 px de large).
+- **Texte trop long** : coupé avec points de suspension, une ligne par personne.
+
+Couleurs (reprises de `webform/theme.css`) :
+
+| Rôle | Clair | Sombre |
+|---|---|---|
+| Fond | `#ffffff` | `#0a1018` |
+| Texte | `#151b23` | `#dce7f3` |
+| Texte secondaire | `#3d4a57` | `#b9c9d9` |
+| Texte discret | `#667788` | `#8799ab` |
+| Trait fin | `rgba(102,119,136,.24)` | `rgba(135,153,171,.22)` |
+| Trait fort | `#becbd8` | `#334353` |
+| Primaire | `#e84a2a` | `#ffb59f` |
+
+**Fond topographie.** Lignes de niveau vectorielles tracées derrière le contenu : champ de bruit
+(`SimplexNoise3D`, déjà en `commonMain`) découpé en 11 niveaux, contours extraits par marching
+squares, couleur selon le niveau parmi `--topo-0` à `--topo-3` du thème, opacité propre à chaque couleur
+multipliée par 0,75 en clair et 0,6 en sombre (plus discret que le site, pour la lisibilité).
+`TopographicBackgroundCpu` ne fait pas d'extraction de contours : c'est du code nouveau. Graine différente par page, fixe pour un rendu reproductible.
+
+## 9. Laissé au constructeur
+
+- Noms exacts des fichiers, classes et clés de réglages.
+- Forme précise des primitives de dessin et de l'interface de mesure du texte.
+- Pas de la grille du bruit et épaisseur des lignes, à régler à l'œil contre la maquette.
+- Largeurs de colonnes en points, à partir de la maquette.
+- Généraliser `PosReportExportBridge` ou en créer un jumeau.
+
+## 10. Tests
+
+- Règles de la liste : chaque cas du § 6 (accès complet, partiel, hors période, shift du soir même
+  sur une liste générée la veille, entrées uniques,
+  filtre de rang, lieu, miroirs ignorés, exclusions, accès partiels désactivés, totaux).
+- Pagination : séparateur jamais orphelin, lignes vides, changement de densité.
+- Rendu : un PDF est produit sur desktop avec et sans fond, clair et sombre, et contient le bon
+  nombre de pages.
+- Vérification manuelle par le propriétaire en session de test desktop, puis sur Android.
