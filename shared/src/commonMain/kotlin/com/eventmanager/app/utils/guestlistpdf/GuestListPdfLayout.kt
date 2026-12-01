@@ -130,6 +130,7 @@ object GuestListPdfLayout {
     private const val FOOTER_BASELINE = PAGE_HEIGHT - MARGIN_BOTTOM
     private const val CONTENT_BOTTOM = FOOTER_BASELINE - 12f
     private const val HEADER_ROW_HEIGHT = 14f
+    private const val HEADER_GAP = 12f
 
     private val ZONE = ZoneId.of("Europe/Zurich")
     private const val SEP = " · "
@@ -166,9 +167,9 @@ object GuestListPdfLayout {
             rowsOnPage = 0
             val first = pageOps.size == 1
             y = if (first) {
-                firstPageHeader(ops, totals, options, labels, palette)
+                firstPageHeader(ops, totals, options, labels, palette, measurer)
             } else {
-                continuationHeader(ops, options, labels, palette)
+                continuationHeader(ops, options, labels, palette, measurer)
             }
             y = columnHeader(ops, y, columns, labels, palette, options.locale)
         }
@@ -262,22 +263,36 @@ object GuestListPdfLayout {
         options: GuestListPdfOptions,
         labels: GuestListPdfLabels,
         palette: GuestListPdfPalette,
+        m: PdfTextMeasurer,
     ): Float {
+        // Right block first: it gets at most 45% of the width, the left block takes the rest.
+        val venueSize = INFO_SIZE + 0.4f
+        val rightMax = CONTENT_WIDTH * 0.45f
+        val venue = ellipsize(options.venueLabel, rightMax, PdfWeight.SEMIBOLD, venueSize, m)
+        val period = ellipsize(periodText(options, labels), rightMax, PdfWeight.REGULAR, INFO_SIZE, m)
+        val generated = ellipsize(fill(labels.generatedOn, generatedText(options)), rightMax, PdfWeight.REGULAR, INFO_SIZE, m)
+        val rightWidth = maxOf(
+            if (venue.isNotBlank()) m.width(venue, PdfWeight.SEMIBOLD, venueSize) else 0f,
+            m.width(period, PdfWeight.REGULAR, INFO_SIZE),
+            m.width(generated, PdfWeight.REGULAR, INFO_SIZE),
+        )
+        val leftMax = CONTENT_WIDTH - rightWidth - HEADER_GAP
+
         var y = MARGIN_TOP + TITLE_SIZE * 0.78f
-        ops += PdfOp.Text(MARGIN_SIDE, y, labels.heading, PdfWeight.EXTRABOLD, TITLE_SIZE, palette.text)
+        ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(labels.heading, leftMax, PdfWeight.EXTRABOLD, TITLE_SIZE, m), PdfWeight.EXTRABOLD, TITLE_SIZE, palette.text)
 
         var infoY = MARGIN_TOP + INFO_SIZE
-        if (options.venueLabel.isNotBlank()) {
-            ops += PdfOp.Text(RIGHT_EDGE, infoY, options.venueLabel, PdfWeight.SEMIBOLD, INFO_SIZE + 0.4f, palette.text, alignRight = true)
+        if (venue.isNotBlank()) {
+            ops += PdfOp.Text(RIGHT_EDGE, infoY, venue, PdfWeight.SEMIBOLD, venueSize, palette.text, alignRight = true)
             infoY += 12f
         }
-        ops += PdfOp.Text(RIGHT_EDGE, infoY, periodText(options, labels), PdfWeight.REGULAR, INFO_SIZE, palette.muted, alignRight = true)
+        ops += PdfOp.Text(RIGHT_EDGE, infoY, period, PdfWeight.REGULAR, INFO_SIZE, palette.muted, alignRight = true)
         infoY += 12f
-        ops += PdfOp.Text(RIGHT_EDGE, infoY, fill(labels.generatedOn, generatedText(options)), PdfWeight.REGULAR, INFO_SIZE, palette.subtle, alignRight = true)
+        ops += PdfOp.Text(RIGHT_EDGE, infoY, generated, PdfWeight.REGULAR, INFO_SIZE, palette.subtle, alignRight = true)
 
         if (options.title.isNotBlank()) {
             y += 18f
-            ops += PdfOp.Text(MARGIN_SIDE, y, options.title, PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, palette.muted)
+            ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(options.title, leftMax, PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, m), PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, palette.muted)
         }
         y += 17f
         val totalsLine = listOf(
@@ -286,7 +301,7 @@ object GuestListPdfLayout {
             fill(labels.volunteers, totals.volunteers),
             fill(labels.guests, totals.guests),
         ).joinToString(SEP)
-        ops += PdfOp.Text(MARGIN_SIDE, y, totalsLine, PdfWeight.REGULAR, TOTALS_SIZE, palette.muted)
+        ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(totalsLine, CONTENT_WIDTH, PdfWeight.REGULAR, TOTALS_SIZE, m), PdfWeight.REGULAR, TOTALS_SIZE, palette.muted)
         return maxOf(y, infoY) + 16f
     }
 
@@ -295,10 +310,13 @@ object GuestListPdfLayout {
         options: GuestListPdfOptions,
         labels: GuestListPdfLabels,
         palette: GuestListPdfPalette,
+        m: PdfTextMeasurer,
     ): Float {
         val y = MARGIN_TOP + VENUE_TITLE_SIZE
-        ops += PdfOp.Text(MARGIN_SIDE, y, joinNonBlank(labels.heading, options.title), PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, palette.text)
-        val right = joinNonBlank(options.venueLabel, periodText(options, labels))
+        val right = ellipsize(joinNonBlank(options.venueLabel, periodText(options, labels)), CONTENT_WIDTH * 0.45f, PdfWeight.REGULAR, INFO_SIZE, m)
+        val rightWidth = m.width(right, PdfWeight.REGULAR, INFO_SIZE)
+        val left = ellipsize(joinNonBlank(labels.heading, options.title), CONTENT_WIDTH - rightWidth - HEADER_GAP, PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, m)
+        ops += PdfOp.Text(MARGIN_SIDE, y, left, PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, palette.text)
         ops += PdfOp.Text(RIGHT_EDGE, y, right, PdfWeight.REGULAR, INFO_SIZE, palette.muted, alignRight = true)
         return y + 14f
     }

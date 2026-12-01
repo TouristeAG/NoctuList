@@ -88,12 +88,43 @@ class GuestListPdfLayoutTest {
 
     @Test fun separatorIsNeverLastRowOfAPage() {
         val primary = GuestListPdfPalette.Light.primary
-        val pages = layout(many(150))
-        assertTrue(pages.size >= 2)
-        for (p in pages) {
-            val content = p.ops.filterIsInstance<PdfOp.Text>().dropLast(1)
-            val last = content.last()
-            assertTrue(!(last.argb == primary && last.size == GuestListPdfLayout.SECTION_SIZE), "separator last: ${last.text}")
+        // N rows under "A" then a second letter group: sweeping N moves the second separator over every page boundary.
+        for (compact in listOf(false, true)) {
+            for (n in 1..60) {
+                val e = (0 until n).map { entry("A%03d".format(it)) } + entry("B000") + entry("B001")
+                val pages = layout(e, options(compact = compact))
+                for (p in pages) {
+                    val last = p.ops.filterIsInstance<PdfOp.Text>().dropLast(1).last()
+                    assertTrue(
+                        !(last.argb == primary && last.size == GuestListPdfLayout.SECTION_SIZE),
+                        "separator last (n=$n, compact=$compact): ${last.text}",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test fun longTitleAndVenueStayInsidePageAndDoNotOverlap() {
+        val long = "x".repeat(300)
+        val w = GuestListPdfLayout.PAGE_WIDTH
+        for (pages in listOf(layout(many(120), options(title = long, venue = long)))) {
+            assertTrue(pages.size >= 2)
+            for (p in listOf(pages.first(), pages[1])) {
+                val header = p.ops.filterIsInstance<PdfOp.Text>().filter { it.baseline < 110f && it.weight != PdfWeight.BOLD }
+                val boxes = header.map {
+                    val tw = measurer.width(it.text, it.weight, it.size)
+                    val x0 = if (it.alignRight) it.x - tw else it.x
+                    it to (x0..(x0 + tw))
+                }
+                boxes.forEach { (t, r) -> assertTrue(r.start >= 0f && r.endInclusive <= w, "outside: ${t.text}") }
+                val left = boxes.filter { !it.first.alignRight && it.first.baseline < 100f }
+                val right = boxes.filter { it.first.alignRight }
+                for ((lt, lr) in left) for ((rt, rr) in right) {
+                    if (kotlin.math.abs(lt.baseline - rt.baseline) < 10f) {
+                        assertTrue(lr.endInclusive < rr.start, "overlap: ${lt.text} / ${rt.text}")
+                    }
+                }
+            }
         }
     }
 
