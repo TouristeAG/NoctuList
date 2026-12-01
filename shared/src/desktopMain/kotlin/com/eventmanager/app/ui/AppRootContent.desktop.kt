@@ -152,6 +152,7 @@ actual fun AppRootContent(
         var showSalesSheetItemManagement by nav::showSalesSheetItemManagement
         var showGuestFormManagement by nav::showGuestFormManagement
         var showPosAccountingReport by nav::showPosAccountingReport
+        var showGuestListPdf by nav::showGuestListPdf
         var showQRScanner by nav::showQRScanner
         // Keeps the settings screen's section and scroll position while a management screen is
         // open on top of it, so closing that screen lands back where the user was.
@@ -407,6 +408,7 @@ actual fun AppRootContent(
                     showSalesSheetItemManagement = false
                     showGuestFormManagement = false
                     showPosAccountingReport = false
+                    showGuestListPdf = false
                 }
                 BindAdminSessionWatchdog(
                     adminSurfaceActive = adminSurfaceActive,
@@ -465,6 +467,7 @@ actual fun AppRootContent(
                             showSalesSheetItemManagement = false
                             showGuestFormManagement = false
                             showPosAccountingReport = false
+                            showGuestListPdf = false
                             if (showQRScanner) showQRScanner = false
                             if (showSyncErrorDialog) viewModel.dismissSyncErrorDialog()
                             showVolunteerBenefits = null
@@ -594,6 +597,7 @@ actual fun AppRootContent(
                             showSalesSheetItemManagement = false
                             showGuestFormManagement = false
                             showPosAccountingReport = false
+                            showGuestListPdf = false
                         },
                         viewModel = viewModel,
                         onAdminRequireReauth = { showAdminAuth = true },
@@ -630,6 +634,26 @@ actual fun AppRootContent(
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }
+                                showGuestListPdf -> {
+                                    val guests by viewModel.guests.collectAsState()
+                                    val volunteers by viewModel.volunteers.collectAsState()
+                                    val jobs by viewModel.jobs.collectAsState()
+                                    val jobTypeConfigs by viewModel.jobTypeConfigs.collectAsState()
+                                    val venues by viewModel.venues.collectAsState()
+                                    val venueAccesses by viewModel.temporaryGuestVenueAccesses.collectAsState()
+                                    GuestListPdfScreen(
+                                        guests = guests,
+                                        volunteers = volunteers,
+                                        jobs = jobs,
+                                        jobTypeConfigs = jobTypeConfigs,
+                                        venues = venues,
+                                        venueAccesses = venueAccesses,
+                                        settingsManager = settingsManager,
+                                        onBack = { showGuestListPdf = false },
+                                        isPhone = false,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                                 else -> when (AdminTab.fromIndex(selectedTab)) {
                                     AdminTab.Dashboard -> DashboardScreen(
                                         guests = guests,
@@ -645,6 +669,7 @@ actual fun AppRootContent(
                                             selectedTab = AdminTab.Dashboard.index
                                         },
                                         onOpenPosReport = { showPosAccountingReport = true },
+                                        onOpenGuestListPdf = { showGuestListPdf = true },
                                         modifier = Modifier.fillMaxSize()
                                     )
                                     AdminTab.Guests -> DesktopGuestListWithViewModel(viewModel, searchFocusTick)
@@ -708,6 +733,7 @@ actual fun AppRootContent(
                                                 showSalesSheetItemManagement = false
                                                 showGuestFormManagement = false
                                                 showPosAccountingReport = false
+                                                showGuestListPdf = false
                                                 showQRScanner = false
                                                 showAdminAuth = false
                                                 showTicketCheck = false

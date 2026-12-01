@@ -8,6 +8,7 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ### Features
 
+- **Guest list PDF.** A new card on the dashboard opens a creator that builds a printable guest list for tonight or for a period. It covers NoctuList guests, volunteers and people added by hand, with choices for grouping, density, checkboxes, a dark page and a background. The PDF is saved or shared from the device, and the settings and added people stay on that device.
 - **Guest list access for a period.** "Manage guest list access" now gives access for one date, for a period between two dates, or without end. A shift type can also give it: in the shift type editor, "Manages the temporary guest list" gives access on the day of the shift or for a number of days from it, to every volunteer of a shift of that type. Such an access is shown in the volunteer's dialog and can be removed there for one shift. In the portal, the person picks the day to show from a calendar of the days they cover.
 
 ### Fixes
