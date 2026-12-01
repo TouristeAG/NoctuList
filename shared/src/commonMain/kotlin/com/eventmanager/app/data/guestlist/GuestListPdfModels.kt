@@ -30,6 +30,7 @@ data class GuestListEntry(
     val countsAsVolunteer: Boolean,
 )
 
+@Serializable
 enum class GuestListExternalType { GUEST, VOLUNTEER, CUSTOM }
 
 @Serializable

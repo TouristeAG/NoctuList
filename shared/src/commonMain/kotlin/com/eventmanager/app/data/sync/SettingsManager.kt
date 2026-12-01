@@ -230,6 +230,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_VOLUNTEER_PORTAL_GOOGLE_AUTO = "volunteer_portal_google_auto"
         private const val KEY_VOLUNTEER_PORTAL_GOOGLE_TEMPLATE = "volunteer_portal_google_template"
         private const val KEY_PENDING_SIGNUP_FORMS = "volunteer_portal_pending_signup_forms"
+        private const val KEY_GUEST_LIST_PDF_PREFS = "guest_list_pdf_prefs"
         private const val KEY_PORTAL_PUBLISHED_HASHES = "volunteer_portal_published_hashes"
         private const val KEY_GUEST_FORMS_BILLETERIE_VALIDATE_ENABLED =
             "guest_forms_billeterie_validate_enabled"
@@ -601,6 +602,13 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun savePendingSignupFormsJson(json: String) {
         storage.putString(KEY_PENDING_SIGNUP_FORMS, json)
+    }
+
+    /** Device-local: guest list PDF creator settings and manually added people (JSON object). */
+    fun getGuestListPdfPrefsJson(): String = storage.getString(KEY_GUEST_LIST_PDF_PREFS, "") ?: ""
+
+    fun saveGuestListPdfPrefsJson(json: String) {
+        storage.putString(KEY_GUEST_LIST_PDF_PREFS, json)
     }
 
     /** Device-local: `orgId/uid -> content hash` of the portal projections this device published. */
