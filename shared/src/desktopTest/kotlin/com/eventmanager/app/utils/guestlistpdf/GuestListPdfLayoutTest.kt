@@ -21,7 +21,8 @@ class GuestListPdfLayoutTest {
         colValidity = "Validité", colRemarks = "Remarques", volunteer = "Bénévole", guest = "Invité",
         listPrefix = "Liste · %s", onlyDay = "Seulement %s", untilDay = "Jusqu'au %s", fromDay = "Dès le %s",
         entriesLeftOne = "1 entrée restante", entriesLeftMany = "%d entrées restantes",
-        people = "%d personnes", plusOnes = "%d +1", volunteers = "%d bénévoles", guests = "%d invités",
+        people = "%d personnes", peopleOne = "1 personne", plusOnes = "%d +1",
+        volunteers = "%d bénévoles", volunteersOne = "1 bénévole", guests = "%d invités", guestsOne = "1 invité",
         generatedOn = "Générée le %s", periodRange = "%s au %s",
         sectionVolunteers = "Bénévoles", sectionPermanent = "Permanents",
         sectionTemporary = "Temporaires", sectionExternal = "Externes",
@@ -71,6 +72,17 @@ class GuestListPdfLayoutTest {
         val t = texts(pages).map { it.text }
         assertTrue("Guestlist" in t)
         assertTrue("0 personnes · 0 +1 · 0 bénévoles · 0 invités" in t)
+    }
+
+    @Test fun totalsUseSingularForOne() {
+        val one = GuestListPdfLayout.layout(
+            emptyList(), GuestListTotals(1, 1, 1, 1), options(), labels, measurer,
+        )
+        assertTrue("1 personne · 1 +1 · 1 bénévole · 1 invité" in texts(one).map { it.text })
+        val two = GuestListPdfLayout.layout(
+            emptyList(), GuestListTotals(2, 0, 2, 2), options(), labels, measurer,
+        )
+        assertTrue("2 personnes · 0 +1 · 2 bénévoles · 2 invités" in texts(two).map { it.text })
     }
 
     @Test fun footerIsPageOverTotalAndNothingElse() {

@@ -3009,6 +3009,7 @@
     <string name="guest_list_pdf_add_person">新增人員</string>
     <string name="guest_list_pdf_empty">目前設定下沒有人員</string>
     <string name="guest_list_pdf_summary">%1$d 人 · %2$d +1</string>
+    <string name="guest_list_pdf_summary_one">1 人 · %1$d +1</string>
     <string name="guest_list_pdf_name">姓名</string>
     <string name="guest_list_pdf_plus_ones">+1</string>
     <string name="guest_list_pdf_type">類型</string>
@@ -3048,9 +3049,12 @@
     <string name="guest_list_pdf_label_entries_left_one">剩餘 1 次</string>
     <string name="guest_list_pdf_label_entries_left_many">剩餘 %d 次</string>
     <string name="guest_list_pdf_label_people">%d 人</string>
+    <string name="guest_list_pdf_label_people_one">1 人</string>
     <string name="guest_list_pdf_label_plus_ones">%d +1</string>
     <string name="guest_list_pdf_label_volunteers">%d 名志工</string>
+    <string name="guest_list_pdf_label_volunteers_one">1 名志工</string>
     <string name="guest_list_pdf_label_guests">%d 名賓客</string>
+    <string name="guest_list_pdf_label_guests_one">1 名賓客</string>
     <string name="guest_list_pdf_label_generated_on">產生於 %s</string>
     <string name="guest_list_pdf_label_period_range">%s 至 %s</string>
     <string name="guest_list_pdf_label_section_volunteers">志工</string>

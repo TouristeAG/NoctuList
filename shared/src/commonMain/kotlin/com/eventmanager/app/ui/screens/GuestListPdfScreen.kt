@@ -103,6 +103,7 @@ import com.eventmanager.app.resources.guest_list_pdf_section_who
 import com.eventmanager.app.resources.guest_list_pdf_show_unique_count
 import com.eventmanager.app.resources.guest_list_pdf_start_date
 import com.eventmanager.app.resources.guest_list_pdf_summary
+import com.eventmanager.app.resources.guest_list_pdf_summary_one
 import com.eventmanager.app.resources.guest_list_pdf_temporary
 import com.eventmanager.app.resources.guest_list_pdf_title
 import com.eventmanager.app.resources.guest_list_pdf_topography
@@ -151,6 +152,11 @@ private class GuestListPdfEngineHolder {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun guestListPdfSummary(totals: GuestListTotals): String =
+    if (totals.people == 1) stringResource(Res.string.guest_list_pdf_summary_one, totals.plusOnes)
+    else stringResource(Res.string.guest_list_pdf_summary, totals.people, totals.plusOnes)
+
 @Composable
 fun GuestListPdfScreen(
     guests: List<Guest>,
@@ -269,7 +275,7 @@ fun GuestListPdfScreen(
     if (shownFile != null && shownTotals != null) {
         GuestListPdfReadyDialog(
             file = shownFile,
-            summary = stringResource(Res.string.guest_list_pdf_summary, shownTotals.people, shownTotals.plusOnes),
+            summary = guestListPdfSummary(shownTotals),
             onDismiss = { readyFile = null },
             onShare = { PosReportExportBridge.shareReport(platformContext, shownFile, pdfTitle) },
             onOpen = { PosReportExportBridge.openReport(platformContext, shownFile) },
@@ -542,7 +548,7 @@ private fun SummaryCard(totals: GuestListTotals, isComputing: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                stringResource(Res.string.guest_list_pdf_summary, totals.people, totals.plusOnes),
+                guestListPdfSummary(totals),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),

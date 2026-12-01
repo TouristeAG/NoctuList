@@ -34,19 +34,25 @@ actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : P
         val file = File(outputDirectory, fileName)
         val pageSize = Rectangle(GuestListPdfLayout.PAGE_WIDTH, GuestListPdfLayout.PAGE_HEIGHT)
         val document = Document(pageSize, 0f, 0f, 0f, 0f)
-        FileOutputStream(file).use { out ->
-            val writer = PdfWriter.getInstance(document, out)
-            document.open()
-            pages.forEachIndexed { index, page ->
-                if (index > 0) document.newPage()
-                drawPage(writer.directContent, page)
+        try {
+            FileOutputStream(file).use { out ->
+                val writer = PdfWriter.getInstance(document, out)
+                document.open()
+                pages.forEachIndexed { index, page ->
+                    if (index > 0) document.newPage()
+                    drawPage(writer.directContent, page)
+                }
+                if (pages.isEmpty()) {
+                    // A PDF needs at least one page.
+                    writer.directContent.rectangle(0f, 0f, 1f, 1f)
+                    writer.directContent.newPath()
+                }
+                document.close()
             }
-            if (pages.isEmpty()) {
-                // A PDF needs at least one page.
-                writer.directContent.rectangle(0f, 0f, 1f, 1f)
-                writer.directContent.newPath()
-            }
-            document.close()
+        } catch (e: Throwable) {
+            runCatching { if (document.isOpen) document.close() }
+            file.delete()
+            throw e
         }
         return file
     }

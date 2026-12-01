@@ -81,9 +81,12 @@ data class GuestListPdfLabels(
     val entriesLeftOne: String,
     val entriesLeftMany: String,
     val people: String,
+    val peopleOne: String,
     val plusOnes: String,
     val volunteers: String,
+    val volunteersOne: String,
     val guests: String,
+    val guestsOne: String,
     val generatedOn: String,
     val periodRange: String,
     val sectionVolunteers: String,
@@ -295,10 +298,10 @@ object GuestListPdfLayout {
         }
         y += 17f
         val totalsLine = listOf(
-            fill(labels.people, totals.people),
+            if (totals.people == 1) labels.peopleOne else fill(labels.people, totals.people),
             fill(labels.plusOnes, totals.plusOnes),
-            fill(labels.volunteers, totals.volunteers),
-            fill(labels.guests, totals.guests),
+            if (totals.volunteers == 1) labels.volunteersOne else fill(labels.volunteers, totals.volunteers),
+            if (totals.guests == 1) labels.guestsOne else fill(labels.guests, totals.guests),
         ).joinToString(SEP)
         ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(totalsLine, CONTENT_WIDTH, PdfWeight.REGULAR, TOTALS_SIZE, m), PdfWeight.REGULAR, TOTALS_SIZE, palette.muted)
         return maxOf(y, infoY) + 16f

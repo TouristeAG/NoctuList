@@ -10,6 +10,7 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -31,7 +32,8 @@ class GuestListPdfEngineDesktopTest {
         colValidity = "Validité", colRemarks = "Remarques", volunteer = "Bénévole", guest = "Invité",
         listPrefix = "Liste · %s", onlyDay = "Seulement %s", untilDay = "Jusqu'au %s", fromDay = "Dès le %s",
         entriesLeftOne = "1 entrée restante", entriesLeftMany = "%d entrées restantes",
-        people = "%d personnes", plusOnes = "%d +1", volunteers = "%d bénévoles", guests = "%d invités",
+        people = "%d personnes", peopleOne = "1 personne", plusOnes = "%d +1",
+        volunteers = "%d bénévoles", volunteersOne = "1 bénévole", guests = "%d invités", guestsOne = "1 invité",
         generatedOn = "Générée le %s", periodRange = "Du %s au %s",
         sectionVolunteers = "Bénévoles", sectionPermanent = "Invités permanents",
         sectionTemporary = "Listes temporaires", sectionExternal = "Hors NoctuList",
@@ -103,6 +105,18 @@ class GuestListPdfEngineDesktopTest {
             names += d.getAsName(com.lowagie.text.pdf.PdfName.BASEFONT)?.toString().orEmpty()
         }
         assertTrue(names.any { it.contains("Nunito") }, "fonts: $names")
+    }
+
+    @Test fun leavesNoFileWhenDrawingFails() {
+        val dir = outDir("failure").apply { listFiles()?.forEach { it.delete() } }
+        // A font size of zero makes OpenPDF throw while drawing the text.
+        val broken = PdfPage(
+            background = 0xFFFFFFFF.toInt(),
+            ops = listOf(PdfOp.Text(10f, 20f, "x", PdfWeight.REGULAR, 0f, 0xFF000000.toInt())),
+        )
+        assertFailsWith<IllegalArgumentException> { engine.render(listOf(broken), dir, "broken.pdf") }
+        assertFalse(File(dir, "broken.pdf").exists())
+        assertEquals(emptyList(), dir.listFiles()?.toList().orEmpty())
     }
 
     @Test fun widthGrowsWithTextAndSize() {

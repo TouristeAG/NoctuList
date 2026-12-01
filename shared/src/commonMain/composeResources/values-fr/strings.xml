@@ -3001,6 +3001,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="guest_list_pdf_add_person">Ajouter une personne</string>
     <string name="guest_list_pdf_empty">Personne avec ces réglages</string>
     <string name="guest_list_pdf_summary">%1$d personnes · %2$d +1</string>
+    <string name="guest_list_pdf_summary_one">1 personne · %1$d +1</string>
     <string name="guest_list_pdf_name">Nom</string>
     <string name="guest_list_pdf_plus_ones">+1</string>
     <string name="guest_list_pdf_type">Type</string>
@@ -3040,9 +3041,12 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="guest_list_pdf_label_entries_left_one">1 entrée restante</string>
     <string name="guest_list_pdf_label_entries_left_many">%d entrées restantes</string>
     <string name="guest_list_pdf_label_people">%d personnes</string>
+    <string name="guest_list_pdf_label_people_one">1 personne</string>
     <string name="guest_list_pdf_label_plus_ones">%d +1</string>
     <string name="guest_list_pdf_label_volunteers">%d bénévoles</string>
+    <string name="guest_list_pdf_label_volunteers_one">1 bénévole</string>
     <string name="guest_list_pdf_label_guests">%d invités</string>
+    <string name="guest_list_pdf_label_guests_one">1 invité</string>
     <string name="guest_list_pdf_label_generated_on">Générée le %s</string>
     <string name="guest_list_pdf_label_period_range">Du %s au %s</string>
     <string name="guest_list_pdf_label_section_volunteers">Bénévoles</string>

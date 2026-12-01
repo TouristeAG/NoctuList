@@ -3014,6 +3014,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="guest_list_pdf_add_person">व्यक्ति जोड़ें</string>
     <string name="guest_list_pdf_empty">इन सेटिंग्स में कोई नहीं</string>
     <string name="guest_list_pdf_summary">%1$d लोग · %2$d +1</string>
+    <string name="guest_list_pdf_summary_one">1 व्यक्ति · %1$d +1</string>
     <string name="guest_list_pdf_name">नाम</string>
     <string name="guest_list_pdf_plus_ones">+1</string>
     <string name="guest_list_pdf_type">प्रकार</string>
@@ -3053,9 +3054,12 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="guest_list_pdf_label_entries_left_one">1 प्रवेश शेष</string>
     <string name="guest_list_pdf_label_entries_left_many">%d प्रवेश शेष</string>
     <string name="guest_list_pdf_label_people">%d लोग</string>
+    <string name="guest_list_pdf_label_people_one">1 व्यक्ति</string>
     <string name="guest_list_pdf_label_plus_ones">%d +1</string>
     <string name="guest_list_pdf_label_volunteers">%d स्वयंसेवक</string>
+    <string name="guest_list_pdf_label_volunteers_one">1 स्वयंसेवक</string>
     <string name="guest_list_pdf_label_guests">%d मेहमान</string>
+    <string name="guest_list_pdf_label_guests_one">1 मेहमान</string>
     <string name="guest_list_pdf_label_generated_on">%s को बनाई गई</string>
     <string name="guest_list_pdf_label_period_range">%s से %s तक</string>
     <string name="guest_list_pdf_label_section_volunteers">स्वयंसेवक</string>

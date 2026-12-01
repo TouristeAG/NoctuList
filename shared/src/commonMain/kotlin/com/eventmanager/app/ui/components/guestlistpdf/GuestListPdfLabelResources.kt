@@ -13,10 +13,12 @@ import com.eventmanager.app.resources.guest_list_pdf_label_from_day
 import com.eventmanager.app.resources.guest_list_pdf_label_generated_on
 import com.eventmanager.app.resources.guest_list_pdf_label_guest
 import com.eventmanager.app.resources.guest_list_pdf_label_guests
+import com.eventmanager.app.resources.guest_list_pdf_label_guests_one
 import com.eventmanager.app.resources.guest_list_pdf_label_heading
 import com.eventmanager.app.resources.guest_list_pdf_label_list_prefix
 import com.eventmanager.app.resources.guest_list_pdf_label_only_day
 import com.eventmanager.app.resources.guest_list_pdf_label_people
+import com.eventmanager.app.resources.guest_list_pdf_label_people_one
 import com.eventmanager.app.resources.guest_list_pdf_label_period_range
 import com.eventmanager.app.resources.guest_list_pdf_label_plus_ones
 import com.eventmanager.app.resources.guest_list_pdf_label_section_external
@@ -26,6 +28,7 @@ import com.eventmanager.app.resources.guest_list_pdf_label_section_volunteers
 import com.eventmanager.app.resources.guest_list_pdf_label_until_day
 import com.eventmanager.app.resources.guest_list_pdf_label_volunteer
 import com.eventmanager.app.resources.guest_list_pdf_label_volunteers
+import com.eventmanager.app.resources.guest_list_pdf_label_volunteers_one
 import com.eventmanager.app.utils.guestlistpdf.GuestListPdfLabels
 import org.jetbrains.compose.resources.stringResource
 
@@ -50,9 +53,12 @@ fun rememberGuestListPdfLabels(): GuestListPdfLabels = GuestListPdfLabels(
     entriesLeftOne = stringResource(Res.string.guest_list_pdf_label_entries_left_one),
     entriesLeftMany = stringResource(Res.string.guest_list_pdf_label_entries_left_many),
     people = stringResource(Res.string.guest_list_pdf_label_people),
+    peopleOne = stringResource(Res.string.guest_list_pdf_label_people_one),
     plusOnes = stringResource(Res.string.guest_list_pdf_label_plus_ones),
     volunteers = stringResource(Res.string.guest_list_pdf_label_volunteers),
+    volunteersOne = stringResource(Res.string.guest_list_pdf_label_volunteers_one),
     guests = stringResource(Res.string.guest_list_pdf_label_guests),
+    guestsOne = stringResource(Res.string.guest_list_pdf_label_guests_one),
     generatedOn = stringResource(Res.string.guest_list_pdf_label_generated_on),
     periodRange = stringResource(Res.string.guest_list_pdf_label_period_range),
     sectionVolunteers = stringResource(Res.string.guest_list_pdf_label_section_volunteers),

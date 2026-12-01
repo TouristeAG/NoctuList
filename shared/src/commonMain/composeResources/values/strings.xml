@@ -3004,6 +3004,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_add_person">Add a person</string>
     <string name="guest_list_pdf_empty">Nobody with these settings</string>
     <string name="guest_list_pdf_summary">%1$d people · %2$d +1</string>
+    <string name="guest_list_pdf_summary_one">1 person · %1$d +1</string>
     <string name="guest_list_pdf_name">Name</string>
     <string name="guest_list_pdf_plus_ones">+1</string>
     <string name="guest_list_pdf_type">Type</string>
@@ -3043,9 +3044,12 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_label_entries_left_one">1 entry left</string>
     <string name="guest_list_pdf_label_entries_left_many">%d entries left</string>
     <string name="guest_list_pdf_label_people">%d people</string>
+    <string name="guest_list_pdf_label_people_one">1 person</string>
     <string name="guest_list_pdf_label_plus_ones">%d +1</string>
     <string name="guest_list_pdf_label_volunteers">%d volunteers</string>
+    <string name="guest_list_pdf_label_volunteers_one">1 volunteer</string>
     <string name="guest_list_pdf_label_guests">%d guests</string>
+    <string name="guest_list_pdf_label_guests_one">1 guest</string>
     <string name="guest_list_pdf_label_generated_on">Generated on %s</string>
     <string name="guest_list_pdf_label_period_range">From %s to %s</string>
     <string name="guest_list_pdf_label_section_volunteers">Volunteers</string>
