@@ -1,0 +1,454 @@
+package com.eventmanager.app.utils.guestlistpdf
+
+import com.eventmanager.app.data.guestlist.GuestListEntry
+import com.eventmanager.app.data.guestlist.GuestListEntryKind
+import com.eventmanager.app.data.guestlist.GuestListTotals
+import com.eventmanager.app.data.guestlist.GuestListValidity
+import java.text.Normalizer
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+data class GuestListPdfPalette(
+    val background: Int,
+    val text: Int,
+    val muted: Int,
+    val subtle: Int,
+    val line: Int,
+    val lineStrong: Int,
+    val primary: Int,
+    /** Topography colours (--topo-0..3), alpha already multiplied (0.75 light, 0.6 dark). */
+    val topo: List<Int>,
+) {
+    companion object {
+        val Light = GuestListPdfPalette(
+            background = 0xFFFFFFFF.toInt(),
+            text = 0xFF151B23.toInt(),
+            muted = 0xFF3D4A57.toInt(),
+            subtle = 0xFF667788.toInt(),
+            line = 0x3D667788,
+            lineStrong = 0xFFBECBD8.toInt(),
+            primary = 0xFFE84A2A.toInt(),
+            topo = listOf(0x39E84A2A, 0x414F7FA8, 0x2AB35D4A, 0x5078AAD6),
+        )
+        val Dark = GuestListPdfPalette(
+            background = 0xFF0A1018.toInt(),
+            text = 0xFFDCE7F3.toInt(),
+            muted = 0xFFB9C9D9.toInt(),
+            subtle = 0xFF8799AB.toInt(),
+            line = 0x388799AB,
+            lineStrong = 0xFF334353.toInt(),
+            primary = 0xFFFFB59F.toInt(),
+            topo = listOf(0x54FFB59F, 0x4DA8D2F3, 0x3DE1B1A7, 0x6B1E658F),
+        )
+    }
+}
+
+enum class GuestListGrouping { ALPHABETICAL, BY_TYPE }
+
+data class GuestListPdfOptions(
+    val title: String,
+    val venueLabel: String,
+    val startDay: LocalDate,
+    val endDay: LocalDate,
+    val generatedAtMillis: Long,
+    val grouping: GuestListGrouping = GuestListGrouping.ALPHABETICAL,
+    val compact: Boolean = false,
+    val checkboxes: Boolean = false,
+    val blankLines: Int = 5,
+    val topography: Boolean = true,
+    val dark: Boolean = false,
+    val showUniqueCount: Boolean = true,
+    val locale: Locale,
+)
+
+/** Already translated templates; `%s` / `%d` are filled in by the layout. */
+data class GuestListPdfLabels(
+    val heading: String,
+    val colName: String,
+    val colType: String,
+    val colPlusOnes: String,
+    val colValidity: String,
+    val colRemarks: String,
+    val volunteer: String,
+    val guest: String,
+    val listPrefix: String,
+    val onlyDay: String,
+    val untilDay: String,
+    val fromDay: String,
+    val entriesLeftOne: String,
+    val entriesLeftMany: String,
+    val people: String,
+    val plusOnes: String,
+    val volunteers: String,
+    val guests: String,
+    val generatedOn: String,
+    val periodRange: String,
+    val sectionVolunteers: String,
+    val sectionPermanent: String,
+    val sectionTemporary: String,
+    val sectionExternal: String,
+)
+
+object GuestListPdfLayout {
+    const val PAGE_WIDTH = 595f
+    const val PAGE_HEIGHT = 842f
+
+    const val SECTION_SIZE = 8.6f
+
+    private const val MARGIN_SIDE = 46f
+    private const val MARGIN_TOP = 44f
+    private const val MARGIN_BOTTOM = 40f
+    private const val ROW_HEIGHT = 19.5f
+    private const val ROW_HEIGHT_COMPACT = 15.75f
+    private const val SEPARATOR_HEIGHT = 18f
+
+    private const val COL_CHECK = 22.5f
+    private const val COL_TYPE = 112.5f
+    private const val COL_PLUS = 46.5f
+    private const val COL_VALIDITY = 99f
+    private const val COL_REMARKS = 112.5f
+    private const val CELL_PADDING = 6f
+
+    private const val TITLE_SIZE = 25.5f
+    private const val VENUE_TITLE_SIZE = 11.25f
+    private const val TOTALS_SIZE = 8.6f
+    private const val HEADER_SIZE = 6.75f
+    private const val ROW_SIZE = 9f
+    private const val TYPE_SIZE = 8.25f
+    private const val SMALL_SIZE = 7.9f
+    private const val FOOTER_SIZE = 7.1f
+    private const val INFO_SIZE = 8.6f
+    private const val CHECK_SIZE = 8.25f
+    private const val CHECK_GAP = 3f
+    private const val MAX_PLUS_BOXES = 4
+
+    private const val CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN_SIDE
+    private const val RIGHT_EDGE = PAGE_WIDTH - MARGIN_SIDE
+    private const val FOOTER_BASELINE = PAGE_HEIGHT - MARGIN_BOTTOM
+    private const val CONTENT_BOTTOM = FOOTER_BASELINE - 12f
+    private const val HEADER_ROW_HEIGHT = 14f
+
+    private val ZONE = ZoneId.of("Europe/Zurich")
+    private const val SEP = " · "
+
+    fun nameColumnWidth(checkboxes: Boolean): Float =
+        CONTENT_WIDTH - COL_TYPE - COL_PLUS - COL_VALIDITY - COL_REMARKS - (if (checkboxes) COL_CHECK else 0f)
+
+    private sealed interface Item {
+        data class Separator(val label: String) : Item
+        data class Row(val entry: GuestListEntry) : Item
+        data object Blank : Item
+    }
+
+    fun layout(
+        entries: List<GuestListEntry>,
+        totals: GuestListTotals,
+        options: GuestListPdfOptions,
+        labels: GuestListPdfLabels,
+        measurer: PdfTextMeasurer,
+    ): List<PdfPage> {
+        val palette = if (options.dark) GuestListPdfPalette.Dark else GuestListPdfPalette.Light
+        val rowH = if (options.compact) ROW_HEIGHT_COMPACT else ROW_HEIGHT
+        val items = buildItems(entries, options, labels)
+        val columns = Columns(options.checkboxes)
+
+        val pageOps = mutableListOf<MutableList<PdfOp>>()
+        var ops = mutableListOf<PdfOp>()
+        var y = 0f
+        var rowsOnPage = 0
+
+        fun startPage() {
+            ops = mutableListOf()
+            pageOps += ops
+            rowsOnPage = 0
+            val first = pageOps.size == 1
+            y = if (first) {
+                firstPageHeader(ops, totals, options, labels, palette)
+            } else {
+                continuationHeader(ops, options, labels, palette)
+            }
+            y = columnHeader(ops, y, columns, labels, palette, options.locale)
+        }
+        startPage()
+
+        items.forEachIndexed { index, item ->
+            val height = if (item is Item.Separator) SEPARATOR_HEIGHT else rowH
+            // A separator must be followed by at least one row on the same page.
+            val needed = if (item is Item.Separator) height + rowH else height
+            if (y + needed > CONTENT_BOTTOM && rowsOnPage > 0) startPage()
+            when (item) {
+                is Item.Separator -> drawSeparator(ops, item.label, y, palette)
+                is Item.Row -> drawRow(ops, item.entry, y, rowH, columns, options, labels, palette, measurer)
+                Item.Blank -> drawBlank(ops, y, rowH, palette)
+            }
+            y += height
+            rowsOnPage++
+        }
+
+        val total = pageOps.size
+        return pageOps.mapIndexed { i, content ->
+            val all = ArrayList<PdfOp>(content.size + 1)
+            if (options.topography) all += topographyBackgroundOps(i, palette, options)
+            all += content
+            all += PdfOp.Text(RIGHT_EDGE, FOOTER_BASELINE, "${i + 1} / $total", PdfWeight.REGULAR, FOOTER_SIZE, palette.subtle, alignRight = true)
+            PdfPage(palette.background, all)
+        }
+    }
+
+    /** Hook for Task 3: contour lines drawn behind the content, prepended to every page. */
+    @Suppress("UNUSED_PARAMETER")
+    private fun topographyBackgroundOps(pageIndex: Int, palette: GuestListPdfPalette, options: GuestListPdfOptions): List<PdfOp> =
+        emptyList()
+
+    private class Columns(checkboxes: Boolean) {
+        val checkX: Float? = if (checkboxes) MARGIN_SIDE else null
+        val nameX = MARGIN_SIDE + (if (checkboxes) COL_CHECK else 0f)
+        val nameW = nameColumnWidth(checkboxes)
+        val typeX = nameX + nameW
+        val plusX = typeX + COL_TYPE
+        val validityX = plusX + COL_PLUS
+        val remarksX = validityX + COL_VALIDITY
+    }
+
+    // ---- items ----
+
+    private fun buildItems(entries: List<GuestListEntry>, options: GuestListPdfOptions, labels: GuestListPdfLabels): List<Item> {
+        val sorted = entries.sortedBy { sortKey(it.name) }
+        val items = mutableListOf<Item>()
+        when (options.grouping) {
+            GuestListGrouping.ALPHABETICAL -> {
+                sorted.groupBy { letterOf(it.name) }.forEach { (letter, group) ->
+                    items += Item.Separator(letter)
+                    group.forEach { items += Item.Row(it) }
+                }
+            }
+            GuestListGrouping.BY_TYPE -> {
+                val sections = listOf(
+                    GuestListEntryKind.VOLUNTEER to labels.sectionVolunteers,
+                    GuestListEntryKind.PERMANENT_GUEST to labels.sectionPermanent,
+                    GuestListEntryKind.TEMPORARY_GUEST to labels.sectionTemporary,
+                    GuestListEntryKind.EXTERNAL to labels.sectionExternal,
+                )
+                for ((kind, name) in sections) {
+                    val group = sorted.filter { it.kind == kind }
+                    if (group.isEmpty()) continue
+                    items += Item.Separator("$name$SEP${group.size}")
+                    group.forEach { items += Item.Row(it) }
+                }
+            }
+        }
+        repeat(options.blankLines.coerceAtLeast(0)) { items += Item.Blank }
+        return items
+    }
+
+    private fun sortKey(name: String): String = stripAccents(name).lowercase()
+
+    private fun letterOf(name: String): String {
+        val c = stripAccents(name.trim()).firstOrNull() ?: return "#"
+        return if (c.isLetter()) c.uppercaseChar().toString() else "#"
+    }
+
+    private fun stripAccents(s: String): String =
+        Normalizer.normalize(s, Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
+
+    // ---- headers ----
+
+    private fun firstPageHeader(
+        ops: MutableList<PdfOp>,
+        totals: GuestListTotals,
+        options: GuestListPdfOptions,
+        labels: GuestListPdfLabels,
+        palette: GuestListPdfPalette,
+    ): Float {
+        var y = MARGIN_TOP + TITLE_SIZE * 0.78f
+        ops += PdfOp.Text(MARGIN_SIDE, y, labels.heading, PdfWeight.EXTRABOLD, TITLE_SIZE, palette.text)
+
+        var infoY = MARGIN_TOP + INFO_SIZE
+        if (options.venueLabel.isNotBlank()) {
+            ops += PdfOp.Text(RIGHT_EDGE, infoY, options.venueLabel, PdfWeight.SEMIBOLD, INFO_SIZE + 0.4f, palette.text, alignRight = true)
+            infoY += 12f
+        }
+        ops += PdfOp.Text(RIGHT_EDGE, infoY, periodText(options, labels), PdfWeight.REGULAR, INFO_SIZE, palette.muted, alignRight = true)
+        infoY += 12f
+        ops += PdfOp.Text(RIGHT_EDGE, infoY, fill(labels.generatedOn, generatedText(options)), PdfWeight.REGULAR, INFO_SIZE, palette.subtle, alignRight = true)
+
+        if (options.title.isNotBlank()) {
+            y += 18f
+            ops += PdfOp.Text(MARGIN_SIDE, y, options.title, PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, palette.muted)
+        }
+        y += 17f
+        val totalsLine = listOf(
+            fill(labels.people, totals.people),
+            fill(labels.plusOnes, totals.plusOnes),
+            fill(labels.volunteers, totals.volunteers),
+            fill(labels.guests, totals.guests),
+        ).joinToString(SEP)
+        ops += PdfOp.Text(MARGIN_SIDE, y, totalsLine, PdfWeight.REGULAR, TOTALS_SIZE, palette.muted)
+        return maxOf(y, infoY) + 16f
+    }
+
+    private fun continuationHeader(
+        ops: MutableList<PdfOp>,
+        options: GuestListPdfOptions,
+        labels: GuestListPdfLabels,
+        palette: GuestListPdfPalette,
+    ): Float {
+        val y = MARGIN_TOP + VENUE_TITLE_SIZE
+        ops += PdfOp.Text(MARGIN_SIDE, y, joinNonBlank(labels.heading, options.title), PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, palette.text)
+        val right = joinNonBlank(options.venueLabel, periodText(options, labels))
+        ops += PdfOp.Text(RIGHT_EDGE, y, right, PdfWeight.REGULAR, INFO_SIZE, palette.muted, alignRight = true)
+        return y + 14f
+    }
+
+    private fun columnHeader(
+        ops: MutableList<PdfOp>,
+        top: Float,
+        c: Columns,
+        labels: GuestListPdfLabels,
+        palette: GuestListPdfPalette,
+        locale: Locale,
+    ): Float {
+        val baseline = top + 8f
+        fun head(x: Float, s: String) {
+            ops += PdfOp.Text(x, baseline, s.uppercase(locale), PdfWeight.BOLD, HEADER_SIZE, palette.subtle)
+        }
+        head(c.nameX, labels.colName)
+        head(c.typeX, labels.colType)
+        head(c.plusX, labels.colPlusOnes)
+        head(c.validityX, labels.colValidity)
+        head(c.remarksX, labels.colRemarks)
+        val lineY = top + HEADER_ROW_HEIGHT - 2f
+        ops += PdfOp.Line(MARGIN_SIDE, lineY, RIGHT_EDGE, lineY, 0.9f, palette.lineStrong)
+        return top + HEADER_ROW_HEIGHT
+    }
+
+    // ---- rows ----
+
+    private fun drawSeparator(ops: MutableList<PdfOp>, label: String, top: Float, palette: GuestListPdfPalette) {
+        ops += PdfOp.Text(MARGIN_SIDE, top + SEPARATOR_HEIGHT - 5f, label, PdfWeight.BOLD, SECTION_SIZE, palette.primary)
+    }
+
+    private fun drawBlank(ops: MutableList<PdfOp>, top: Float, rowH: Float, palette: GuestListPdfPalette) {
+        val y = top + rowH
+        ops += PdfOp.Line(MARGIN_SIDE, y, RIGHT_EDGE, y, 0.5f, palette.line)
+    }
+
+    private fun drawRow(
+        ops: MutableList<PdfOp>,
+        e: GuestListEntry,
+        top: Float,
+        rowH: Float,
+        c: Columns,
+        options: GuestListPdfOptions,
+        labels: GuestListPdfLabels,
+        palette: GuestListPdfPalette,
+        measurer: PdfTextMeasurer,
+    ) {
+        fun baseline(size: Float) = top + rowH / 2f + size * 0.35f
+
+        fun cell(x: Float, width: Float, text: String, weight: PdfWeight, size: Float, color: Int) {
+            if (text.isEmpty()) return
+            val fitted = ellipsize(text, width - CELL_PADDING, weight, size, measurer)
+            ops += PdfOp.Text(x, baseline(size), fitted, weight, size, color)
+        }
+
+        c.checkX?.let { drawBox(ops, it, top, rowH, 9f, palette) }
+        cell(c.nameX, c.nameW, e.name, PdfWeight.BOLD, ROW_SIZE, palette.text)
+
+        val isVolunteer = typeIsVolunteer(e)
+        cell(
+            c.typeX, COL_TYPE, typeText(e, labels),
+            if (isVolunteer) PdfWeight.BOLD else PdfWeight.REGULAR, TYPE_SIZE,
+            if (isVolunteer) palette.primary else palette.muted,
+        )
+
+        if (e.plusOnes > 0) {
+            if (options.checkboxes && e.plusOnes <= MAX_PLUS_BOXES) {
+                for (i in 0 until e.plusOnes) {
+                    drawBox(ops, c.plusX + i * (CHECK_SIZE + CHECK_GAP), top, rowH, CHECK_SIZE, palette)
+                }
+            } else {
+                // Without checkboxes, or when more than fit in the column, show the count as text.
+                cell(c.plusX, COL_PLUS, "+${e.plusOnes}", PdfWeight.REGULAR, TYPE_SIZE, palette.muted)
+            }
+        }
+
+        cell(c.validityX, COL_VALIDITY, validityText(e.validity, options, labels), PdfWeight.REGULAR, SMALL_SIZE, palette.muted)
+        cell(c.remarksX, COL_REMARKS, e.remark, PdfWeight.REGULAR, SMALL_SIZE, palette.subtle)
+
+        val lineY = top + rowH
+        ops += PdfOp.Line(MARGIN_SIDE, lineY, RIGHT_EDGE, lineY, 0.5f, palette.line)
+    }
+
+    private fun drawBox(ops: MutableList<PdfOp>, x: Float, top: Float, rowH: Float, size: Float, palette: GuestListPdfPalette) {
+        ops += PdfOp.Rect(x, top + (rowH - size) / 2f, size, size, 1.5f, 0.75f, palette.lineStrong)
+    }
+
+    // ---- texts ----
+
+    private fun typeIsVolunteer(e: GuestListEntry): Boolean = when {
+        e.kind == GuestListEntryKind.TEMPORARY_GUEST -> false
+        e.kind == GuestListEntryKind.EXTERNAL && e.typeLabel.isNotBlank() -> false
+        else -> e.countsAsVolunteer
+    }
+
+    private fun typeText(e: GuestListEntry, labels: GuestListPdfLabels): String = when {
+        e.kind == GuestListEntryKind.TEMPORARY_GUEST ->
+            if (e.typeLabel.isBlank()) labels.guest else fill(labels.listPrefix, e.typeLabel)
+        e.kind == GuestListEntryKind.EXTERNAL && e.typeLabel.isNotBlank() -> e.typeLabel
+        e.countsAsVolunteer -> labels.volunteer
+        else -> labels.guest
+    }
+
+    private fun validityText(v: GuestListValidity, options: GuestListPdfOptions, labels: GuestListPdfLabels): String = when (v) {
+        GuestListValidity.Full -> ""
+        is GuestListValidity.UniqueEntries -> when {
+            !options.showUniqueCount -> ""
+            v.remaining == 1 -> labels.entriesLeftOne
+            else -> fill(labels.entriesLeftMany, v.remaining)
+        }
+        is GuestListValidity.Days -> daysText(v.days, options, labels)
+    }
+
+    private fun daysText(days: List<LocalDate>, options: GuestListPdfOptions, labels: GuestListPdfLabels): String {
+        if (days.isEmpty()) return ""
+        val fmt = DateTimeFormatter.ofPattern("EEE dd.MM", options.locale)
+        fun d(day: LocalDate) = fmt.format(day)
+        if (days.size == 1) return fill(labels.onlyDay, d(days[0]))
+        val contiguous = days.zipWithNext().all { (a, b) -> a.plusDays(1) == b }
+        return when {
+            contiguous && days.first() == options.startDay -> fill(labels.untilDay, d(days.last()))
+            contiguous && days.last() == options.endDay -> fill(labels.fromDay, d(days.first()))
+            else -> days.joinToString(", ") { d(it) }
+        }
+    }
+
+    private fun periodText(options: GuestListPdfOptions, labels: GuestListPdfLabels): String {
+        val fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy", options.locale)
+        return if (options.startDay == options.endDay) fmt.format(options.startDay)
+        else fill(labels.periodRange, fmt.format(options.startDay), fmt.format(options.endDay))
+    }
+
+    private fun generatedText(options: GuestListPdfOptions): String =
+        DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", options.locale)
+            .format(Instant.ofEpochMilli(options.generatedAtMillis).atZone(ZONE))
+
+    private fun joinNonBlank(vararg parts: String): String = parts.filter { it.isNotBlank() }.joinToString(SEP)
+
+    private val placeholder = Regex("%(\\d+\\$)?[sd]")
+
+    private fun fill(template: String, vararg args: Any): String {
+        var i = 0
+        return placeholder.replace(template) { args.getOrNull(i++)?.toString() ?: "" }
+    }
+
+    private fun ellipsize(text: String, maxWidth: Float, weight: PdfWeight, size: Float, m: PdfTextMeasurer): String {
+        if (m.width(text, weight, size) <= maxWidth) return text
+        var n = text.length
+        while (n > 0 && m.width(text.substring(0, n).trimEnd() + "…", weight, size) > maxWidth) n--
+        return if (n == 0) "" else text.substring(0, n).trimEnd() + "…"
+    }
+}

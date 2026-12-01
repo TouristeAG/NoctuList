@@ -1,0 +1,200 @@
+package com.eventmanager.app.utils.guestlistpdf
+
+import com.eventmanager.app.data.guestlist.GuestListEntry
+import com.eventmanager.app.data.guestlist.GuestListEntryKind
+import com.eventmanager.app.data.guestlist.GuestListTotals
+import com.eventmanager.app.data.guestlist.GuestListValidity
+import java.time.LocalDate
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class GuestListPdfLayoutTest {
+    private val measurer = PdfTextMeasurer { t, _, s -> t.length * s * 0.5f }
+    private val start = LocalDate.of(2026, 12, 4)
+    private val end = LocalDate.of(2026, 12, 6)
+
+    private val labels = GuestListPdfLabels(
+        heading = "Guestlist", colName = "Nom", colType = "Type", colPlusOnes = "+1",
+        colValidity = "Validité", colRemarks = "Remarques", volunteer = "Bénévole", guest = "Invité",
+        listPrefix = "Liste · %s", onlyDay = "Seulement %s", untilDay = "Jusqu'au %s", fromDay = "Dès le %s",
+        entriesLeftOne = "1 entrée restante", entriesLeftMany = "%d entrées restantes",
+        people = "%d personnes", plusOnes = "%d +1", volunteers = "%d bénévoles", guests = "%d invités",
+        generatedOn = "Générée le %s", periodRange = "%s au %s",
+        sectionVolunteers = "Bénévoles", sectionPermanent = "Permanents",
+        sectionTemporary = "Temporaires", sectionExternal = "Externes",
+    )
+
+    private fun options(
+        title: String = "Soirée test",
+        venue: String = "Cave",
+        compact: Boolean = false,
+        checkboxes: Boolean = false,
+        blankLines: Int = 0,
+        grouping: GuestListGrouping = GuestListGrouping.ALPHABETICAL,
+        dark: Boolean = false,
+        showUnique: Boolean = true,
+    ) = GuestListPdfOptions(
+        title = title, venueLabel = venue, startDay = start, endDay = end, generatedAtMillis = 1_800_000_000_000L,
+        grouping = grouping, compact = compact, checkboxes = checkboxes, blankLines = blankLines,
+        dark = dark, showUniqueCount = showUnique, locale = Locale.FRENCH,
+    )
+
+    private fun entry(
+        name: String,
+        kind: GuestListEntryKind = GuestListEntryKind.PERMANENT_GUEST,
+        typeLabel: String = "",
+        plusOnes: Int = 0,
+        validity: GuestListValidity = GuestListValidity.Full,
+        remark: String = "",
+        volunteer: Boolean = kind == GuestListEntryKind.VOLUNTEER,
+    ) = GuestListEntry("id:$name", name, kind, typeLabel, plusOnes, validity, remark, volunteer)
+
+    private val totals = GuestListTotals(3, 2, 1, 2)
+
+    private fun layout(entries: List<GuestListEntry>, o: GuestListPdfOptions = options()) =
+        GuestListPdfLayout.layout(entries, totals, o, labels, measurer)
+
+    private fun texts(pages: List<PdfPage>) = pages.flatMap { it.ops }.filterIsInstance<PdfOp.Text>()
+    private fun lines(pages: List<PdfPage>) = pages.flatMap { it.ops }.filterIsInstance<PdfOp.Line>()
+    private fun rects(pages: List<PdfPage>) = pages.flatMap { it.ops }.filterIsInstance<PdfOp.Rect>()
+
+    private fun many(n: Int) = (0 until n).map { entry("${('A' + it % 26)}name$it") }
+
+    @Test fun emptyListGivesOnePageWithHeadingAndZeroTotals() {
+        val pages = GuestListPdfLayout.layout(
+            emptyList(), GuestListTotals(0, 0, 0, 0), options(), labels, measurer,
+        )
+        assertEquals(1, pages.size)
+        val t = texts(pages).map { it.text }
+        assertTrue("Guestlist" in t)
+        assertTrue("0 personnes · 0 +1 · 0 bénévoles · 0 invités" in t)
+    }
+
+    @Test fun footerIsPageOverTotalAndNothingElse() {
+        val pages = layout(many(120))
+        assertTrue(pages.size >= 2)
+        pages.forEachIndexed { i, p ->
+            val last = p.ops.last() as PdfOp.Text
+            assertEquals("${i + 1} / ${pages.size}", last.text)
+            assertTrue(last.alignRight)
+        }
+    }
+
+    @Test fun noBrandTextAnywhere() {
+        assertTrue(texts(layout(many(60))).none { it.text.contains("NoctuList") })
+    }
+
+    @Test fun separatorIsNeverLastRowOfAPage() {
+        val primary = GuestListPdfPalette.Light.primary
+        val pages = layout(many(150))
+        assertTrue(pages.size >= 2)
+        for (p in pages) {
+            val content = p.ops.filterIsInstance<PdfOp.Text>().dropLast(1)
+            val last = content.last()
+            assertTrue(!(last.argb == primary && last.size == GuestListPdfLayout.SECTION_SIZE), "separator last: ${last.text}")
+        }
+    }
+
+    @Test fun compactFitsMoreRowsPerPage() {
+        val e = many(160)
+        assertTrue(layout(e, options(compact = true)).size < layout(e, options(compact = false)).size)
+    }
+
+    @Test fun blankLinesAreAppendedAfterTheList() {
+        val e = many(3)
+        val base = lines(layout(e, options(blankLines = 0))).size
+        assertEquals(base + 10, lines(layout(e, options(blankLines = 10))).size)
+    }
+
+    @Test fun checkboxesOffDrawsNoRectAndPlusOnesAsText() {
+        val pages = layout(listOf(entry("Ana", plusOnes = 2)))
+        assertTrue(texts(pages).any { it.text == "+2" })
+        assertTrue(rects(pages).isEmpty())
+    }
+
+    @Test fun checkboxesOnDrawsOneRectPerRowPlusOnePerPlusOne() {
+        val pages = layout(listOf(entry("Ana", plusOnes = 2), entry("Bob"), entry("Cleo", plusOnes = 1)), options(checkboxes = true))
+        assertEquals(3 + 3, rects(pages).size)
+        assertTrue(texts(pages).none { it.text == "+2" })
+    }
+
+    @Test fun longNameIsEllipsizedWithinNameColumn() {
+        val long = "Prénom-très-long-qui-déborde-largement-de-la-colonne"
+        val t = texts(layout(listOf(entry(long)))).first { it.text.endsWith("…") }
+        assertTrue(t.text.startsWith("Prénom"))
+        assertTrue(measurer.width(t.text, t.weight, t.size) <= GuestListPdfLayout.nameColumnWidth(false))
+    }
+
+    @Test fun validityTexts() {
+        val d = { n: Int -> start.plusDays(n.toLong()) }
+        val e = listOf(
+            entry("A1", validity = GuestListValidity.Days(listOf(d(1)))),
+            entry("A2", validity = GuestListValidity.Days(listOf(d(0), d(1)))),
+            entry("A3", validity = GuestListValidity.Days(listOf(d(1), d(2)))),
+            entry("A4", validity = GuestListValidity.Days(listOf(d(0), d(2)))),
+            entry("A5", validity = GuestListValidity.UniqueEntries(1)),
+            entry("A6", validity = GuestListValidity.UniqueEntries(3)),
+            entry("A7", kind = GuestListEntryKind.TEMPORARY_GUEST, typeLabel = "Staff"),
+        )
+        val t = texts(layout(e)).map { it.text }
+        fun day(n: Int) = java.time.format.DateTimeFormatter.ofPattern("EEE dd.MM", Locale.FRENCH).format(d(n))
+        assertTrue("Seulement ${day(1)}" in t)
+        assertTrue("Jusqu'au ${day(1)}" in t)
+        assertTrue("Dès le ${day(1)}" in t)
+        assertTrue("${day(0)}, ${day(2)}" in t)
+        assertTrue("1 entrée restante" in t)
+        assertTrue("3 entrées restantes" in t)
+        assertTrue("Liste · Staff" in t)
+    }
+
+    @Test fun uniqueCountHiddenWhenOptionOff() {
+        val e = listOf(entry("A", validity = GuestListValidity.UniqueEntries(3)))
+        assertTrue(texts(layout(e, options(showUnique = false))).none { it.text.contains("entrée") })
+    }
+
+    @Test fun byTypeGroupsHaveSectionRowsWithCounts() {
+        val e = listOf(
+            entry("Zed", GuestListEntryKind.VOLUNTEER), entry("Amy", GuestListEntryKind.VOLUNTEER),
+            entry("Bo", GuestListEntryKind.EXTERNAL, typeLabel = "Presse"),
+        )
+        val t = texts(layout(e, options(grouping = GuestListGrouping.BY_TYPE))).map { it.text }
+        assertTrue("Bénévoles · 2" in t)
+        assertTrue("Externes · 1" in t)
+        assertTrue(t.indexOf("Amy") < t.indexOf("Zed"))
+        assertTrue(t.indexOf("Bénévoles · 2") < t.indexOf("Externes · 1"))
+        assertTrue("Presse" in t)
+    }
+
+    @Test fun darkPageUsesDarkPalette() {
+        assertEquals(GuestListPdfPalette.Dark.background, layout(many(3), options(dark = true)).first().background)
+        assertEquals(GuestListPdfPalette.Light.background, layout(many(3)).first().background)
+    }
+
+    @Test fun emptyTitleOrVenueLeavesNoStraySeparator() {
+        val t = texts(layout(many(120), options(title = "", venue = ""))).map { it.text }
+        assertTrue(t.none { it.endsWith("· ") || it.startsWith(" ·") || it.endsWith("·") })
+        assertTrue("Guestlist" in t)
+    }
+
+    @Test fun allOpsStayInsidePage() {
+        val e = many(100).map { it.copy(remark = "remarque assez longue pour déborder de la colonne", plusOnes = 2) }
+        val w = GuestListPdfLayout.PAGE_WIDTH
+        val h = GuestListPdfLayout.PAGE_HEIGHT
+        for (o in listOf(options(), options(checkboxes = true, blankLines = 8))) {
+            for (op in layout(e, o).flatMap { it.ops }) {
+                when (op) {
+                    is PdfOp.Text -> {
+                        val tw = measurer.width(op.text, op.weight, op.size)
+                        val x0 = if (op.alignRight) op.x - tw else op.x
+                        assertTrue(x0 >= 0f && x0 + tw <= w && op.baseline in 0f..h, "text ${op.text}")
+                    }
+                    is PdfOp.Line -> assertTrue(op.x1 in 0f..w && op.x2 in 0f..w && op.y1 in 0f..h && op.y2 in 0f..h)
+                    is PdfOp.Rect -> assertTrue(op.x >= 0 && op.y >= 0 && op.x + op.w <= w && op.y + op.h <= h)
+                    is PdfOp.Polyline -> assertTrue(op.points.indices.all { i -> op.points[i] in 0f..(if (i % 2 == 0) w else h) })
+                }
+            }
+        }
+    }
+}
