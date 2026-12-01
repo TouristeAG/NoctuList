@@ -217,7 +217,7 @@ fun VolunteerFutureEntriesSection(
 }
 
 @Composable
-private fun formatFutureEntryGroupLabel(group: FutureEntryGroup): String {
+internal fun formatFutureEntryGroupLabel(group: FutureEntryGroup): String {
     val rem = group.totalRemaining
     val inv = group.invites
     return if (inv > 0) {

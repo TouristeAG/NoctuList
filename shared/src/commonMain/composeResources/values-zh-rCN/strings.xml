@@ -1633,6 +1633,10 @@
     <string name="billeterie_scanner_tap_to_pause">点击暂停</string>
     <string name="billeterie_scanner_entry_approved">准许入场</string>
     <string name="billeterie_scanner_entry_validated">入场已验证！</string>
+    <string name="billeterie_scanner_friend_entry_button">为 +1 使用单次入场</string>
+    <string name="billeterie_scanner_friend_entry_description_one">使用该志愿者的一次单次入场，让另外 1 人入场。</string>
+    <string name="billeterie_scanner_friend_entry_description_many">使用该志愿者的一次单次入场，让另外 %1$d 人入场。</string>
+    <string name="billeterie_scanner_friend_entry_validated">已为 +1 验证单次入场</string>
     <string name="billeterie_scanner_scan_next">扫描下一位</string>
     <string name="billeterie_scanner_no_entry">无法入场</string>
     <string name="billeterie_scanner_no_benefits">此人没有入场权益</string>

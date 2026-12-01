@@ -215,6 +215,8 @@ actual fun BilleterieScannerScreen(
             onCloseToMenu = onBack,
             viewModel = viewModel,
             onValidateTemporaryGuest = { guest -> viewModel?.validateTemporaryGuestEntry(guest) },
+            liveJobs = jobs,
+            onConfirmFriendEntry = { job, invites -> onConfirmEntry(job, invites) },
         )
     } else {
         DesktopBilleterieScanningScreen(

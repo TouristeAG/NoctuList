@@ -1633,6 +1633,10 @@
     <string name="billeterie_scanner_tap_to_pause">點擊暫停</string>
     <string name="billeterie_scanner_entry_approved">准許入場</string>
     <string name="billeterie_scanner_entry_validated">入場已驗證！</string>
+    <string name="billeterie_scanner_friend_entry_button">為 +1 使用單次入場</string>
+    <string name="billeterie_scanner_friend_entry_description_one">使用該志工的一次單次入場，讓另外 1 人入場。</string>
+    <string name="billeterie_scanner_friend_entry_description_many">使用該志工的一次單次入場，讓另外 %1$d 人入場。</string>
+    <string name="billeterie_scanner_friend_entry_validated">已為 +1 驗證單次入場</string>
     <string name="billeterie_scanner_scan_next">掃描下一位</string>
     <string name="billeterie_scanner_no_entry">無法入場</string>
     <string name="billeterie_scanner_no_benefits">此人沒有入場權益</string>

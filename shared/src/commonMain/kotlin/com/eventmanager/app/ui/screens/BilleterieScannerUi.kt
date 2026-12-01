@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,10 @@ import com.eventmanager.app.ui.components.OrgColorDot
 import com.eventmanager.app.ui.components.ScannerMatch
 import com.eventmanager.app.ui.components.ScannerIdentityCard
 import com.eventmanager.app.ui.components.EntryConfirmControl
+import com.eventmanager.app.ui.components.ScannerFriendEntryPanel
+import com.eventmanager.app.ui.components.ScannerFriendEntryStacked
+import com.eventmanager.app.ui.components.ScannerFriendEntryToggle
+import com.eventmanager.app.ui.components.rememberScannerFriendEntryState
 import com.eventmanager.app.ui.components.VolunteerFutureEntriesSection
 import com.eventmanager.app.ui.components.temporaryEntryValidatedLabel
 import kotlinx.coroutines.delay
@@ -437,6 +442,8 @@ fun BilleterieScanResultOverlay(
     onCloseToMenu: () -> Unit,
     viewModel: EventManagerViewModel? = null,
     onValidateTemporaryGuest: (Guest) -> Unit = {},
+    liveJobs: List<Job> = emptyList(),
+    onConfirmFriendEntry: (Job, Int) -> Unit = { _, _ -> },
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         when (result) {
@@ -444,6 +451,10 @@ fun BilleterieScanResultOverlay(
                 volunteer = result.volunteer,
                 benefitStatus = result.benefitStatus,
                 perkTexts = result.perkTexts,
+                volunteerJobs = liveJobs.filter { it.volunteerId == result.volunteer.id },
+                jobTypeConfigs = jobTypeConfigs,
+                offsetHours = offsetHours,
+                onConfirmFriendEntry = onConfirmFriendEntry,
                 viewModel = viewModel,
                 onScanNext = onScanNext,
             )
@@ -507,6 +518,10 @@ private fun BilleterieFreeEntryContent(
     volunteer: Volunteer,
     benefitStatus: VolunteerBenefitStatus,
     perkTexts: List<String>,
+    volunteerJobs: List<Job>,
+    jobTypeConfigs: List<JobTypeConfig>,
+    offsetHours: Int,
+    onConfirmFriendEntry: (Job, Int) -> Unit,
     viewModel: EventManagerViewModel? = null,
     onScanNext: () -> Unit,
 ) {
@@ -525,94 +540,131 @@ private fun BilleterieFreeEntryContent(
         )
     }
 
-    Column(
+    val friendEntry = rememberScannerFriendEntryState(volunteerJobs, jobTypeConfigs, offsetHours)
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(SuccessGreen)
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .background(SuccessGreen),
     ) {
-        Icon(
-            Icons.Default.CheckCircle,
-            contentDescription = null,
+        // Tablets have room to open the extra entry beside the verdict instead of below the fold.
+        val wide = maxWidth >= 840.dp
+        Row(
             modifier = Modifier
-                .size(100.dp)
-                .scale(checkScale.value),
-            tint = Color.White,
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = stringResource(Res.string.billeterie_scanner_entry_approved),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        ScannerIdentityCard(
-            name = volunteer.name,
-            photoUrl = volunteer.profilePhotoUrl,
-            photoPath = volunteer.resolvedProfilePhotoPath(),
-            orgLabel = {
-                BilleterieScannerScannedOrgLabel(
-                    viewModel = viewModel,
-                    orgId = volunteer.firebaseOrgId,
-                    lightOnColoredBackground = true,
-                )
-            },
-            extraLines = listOfNotNull(benefitStatus.rank?.let { billeterieScannerRankName(it) }),
-            lightOnDark = true,
-        )
-
-        if (displayPerkTexts.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(24.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White.copy(alpha = 0.15f),
-                ),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = if (wide) Modifier.widthIn(max = 520.dp) else Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.benefit_details),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                    )
-                    displayPerkTexts.forEach { perk ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Icon(
+                    Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(100.dp)
+                        .scale(checkScale.value),
+                    tint = Color.White,
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = stringResource(Res.string.billeterie_scanner_entry_approved),
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                ScannerIdentityCard(
+                    name = volunteer.name,
+                    photoUrl = volunteer.profilePhotoUrl,
+                    photoPath = volunteer.resolvedProfilePhotoPath(),
+                    orgLabel = {
+                        BilleterieScannerScannedOrgLabel(
+                            viewModel = viewModel,
+                            orgId = volunteer.firebaseOrgId,
+                            lightOnColoredBackground = true,
+                        )
+                    },
+                    extraLines = listOfNotNull(benefitStatus.rank?.let { billeterieScannerRankName(it) }),
+                    lightOnDark = true,
+                )
+
+                if (displayPerkTexts.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White.copy(alpha = 0.15f),
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = Color(0xFF81C784),
-                            )
                             Text(
-                                text = perk,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.9f),
+                                text = stringResource(Res.string.benefit_details),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
                             )
+                            displayPerkTexts.forEach { perk ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = Color(0xFF81C784),
+                                    )
+                                    Text(
+                                        text = perk,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White.copy(alpha = 0.9f),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                if (wide) {
+                    ScannerFriendEntryToggle(friendEntry)
+                } else {
+                    ScannerFriendEntryStacked(
+                        state = friendEntry,
+                        onConfirmEntry = onConfirmFriendEntry,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                BilleterieScanNextButton(onScanNext)
+            }
+            if (wide) {
+                AnimatedVisibility(visible = friendEntry.panelVisible) {
+                    ScannerFriendEntryPanel(
+                        state = friendEntry,
+                        onConfirmEntry = onConfirmFriendEntry,
+                        modifier = Modifier.width(400.dp),
+                    )
+                }
             }
         }
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        BilleterieScanNextButton(onScanNext)
     }
 }
 

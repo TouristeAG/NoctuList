@@ -448,6 +448,11 @@ actual fun BilleterieScannerScreen(
             },
             onCloseToMenu = onBack,
             viewModel = viewModel,
+            liveJobs = jobs,
+            onConfirmFriendEntry = { job, invites ->
+                onConfirmEntry(job, invites)
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            },
         )
     } else {
         BilleterieScannerScanningScreen(

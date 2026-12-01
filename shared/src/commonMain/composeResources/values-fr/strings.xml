@@ -1766,6 +1766,10 @@
     <string name="billeterie_scanner_tap_to_pause">Appuyer pour suspendre</string>
     <string name="billeterie_scanner_entry_approved">Entrée Approuvée</string>
     <string name="billeterie_scanner_entry_validated">Entrée Validée !</string>
+    <string name="billeterie_scanner_friend_entry_button">Entrée unique pour un·e +1</string>
+    <string name="billeterie_scanner_friend_entry_description_one">Utilise une entrée unique de ce bénévole pour faire entrer une personne en plus.</string>
+    <string name="billeterie_scanner_friend_entry_description_many">Utilise une entrée unique de ce bénévole pour faire entrer %1$d personnes en plus.</string>
+    <string name="billeterie_scanner_friend_entry_validated">Entrée unique validée pour un·e +1</string>
     <string name="billeterie_scanner_scan_next">Scanner Suivant</string>
     <string name="billeterie_scanner_no_entry">Pas d'Entrée</string>
     <string name="billeterie_scanner_no_benefits">Cette personne n'a pas d'avantages d'entrée</string>

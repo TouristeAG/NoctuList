@@ -1771,6 +1771,10 @@
     <string name="billeterie_scanner_tap_to_pause">रोकने के लिए टैप करें</string>
     <string name="billeterie_scanner_entry_approved">प्रवेश स्वीकृत</string>
     <string name="billeterie_scanner_entry_validated">प्रवेश मान्य!</string>
+    <string name="billeterie_scanner_friend_entry_button">+1 के लिए एकल प्रवेश</string>
+    <string name="billeterie_scanner_friend_entry_description_one">एक और व्यक्ति को प्रवेश देने के लिए इस स्वयंसेवक की एक एकल प्रविष्टि का उपयोग करता है।</string>
+    <string name="billeterie_scanner_friend_entry_description_many">%1$d और लोगों को प्रवेश देने के लिए इस स्वयंसेवक की एक एकल प्रविष्टि का उपयोग करता है।</string>
+    <string name="billeterie_scanner_friend_entry_validated">+1 के लिए एकल प्रवेश मान्य</string>
     <string name="billeterie_scanner_scan_next">अगला स्कैन करें</string>
     <string name="billeterie_scanner_no_entry">कोई प्रवेश नहीं</string>
     <string name="billeterie_scanner_no_benefits">इस व्यक्ति को प्रवेश लाभ नहीं है</string>

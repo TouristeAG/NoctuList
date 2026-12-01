@@ -2,6 +2,7 @@ package com.eventmanager.app.ui.screens
 
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -42,6 +43,10 @@ import com.eventmanager.app.ui.components.EntryConfirmControl
 import com.eventmanager.app.ui.components.VolunteerFutureEntriesSection
 import com.eventmanager.app.ui.components.FirebaseOrgSwitcher
 import com.eventmanager.app.ui.components.FirebaseOrgSwitcherPlacement
+import com.eventmanager.app.ui.components.ScannerFriendEntryPanel
+import com.eventmanager.app.ui.components.ScannerFriendEntryStacked
+import com.eventmanager.app.ui.components.ScannerFriendEntryToggle
+import com.eventmanager.app.ui.components.rememberScannerFriendEntryState
 import com.eventmanager.app.ui.components.ScannerIdentityCard
 import com.eventmanager.app.ui.components.temporaryEntryValidatedLabel
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -415,6 +420,8 @@ fun DesktopBilleterieResultScreen(
     onCloseToMenu: () -> Unit,
     viewModel: com.eventmanager.app.ui.viewmodel.EventManagerViewModel? = null,
     onValidateTemporaryGuest: (Guest) -> Unit = {},
+    liveJobs: List<Job> = emptyList(),
+    onConfirmFriendEntry: (Job, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -509,6 +516,10 @@ fun DesktopBilleterieResultScreen(
                         temporaryGuestValidated = true
                         onValidateTemporaryGuest(guest)
                     },
+                    liveJobs = liveJobs,
+                    jobTypeConfigs = jobTypeConfigs,
+                    offsetHours = offsetHours,
+                    onConfirmFriendEntry = onConfirmFriendEntry,
                     modifier = Modifier.fillMaxSize(),
                 )
                 DesktopBilleterieResultActionBar(
@@ -554,6 +565,10 @@ private fun DesktopBilleterieFullScreenVerdict(
     temporaryGuestValidated: Boolean = false,
     viewModel: com.eventmanager.app.ui.viewmodel.EventManagerViewModel? = null,
     onValidateTemporaryGuest: (Guest) -> Unit = {},
+    liveJobs: List<Job> = emptyList(),
+    jobTypeConfigs: List<JobTypeConfig> = emptyList(),
+    offsetHours: Int = 0,
+    onConfirmFriendEntry: (Job, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val alreadyUsedAtScan = result is BilleterieScanResult.TemporaryGuestFound &&
@@ -584,176 +599,212 @@ private fun DesktopBilleterieFullScreenVerdict(
         )
     }
 
-    Box(
+    val friendJobs = remember(result, liveJobs) {
+        if (result is BilleterieScanResult.FreeEntry) {
+            liveJobs.filter { it.volunteerId == result.volunteer.id }
+        } else {
+            emptyList()
+        }
+    }
+    val friendEntry = rememberScannerFriendEntryState(friendJobs, jobTypeConfigs, offsetHours)
+
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
+        // With room to spare, the extra entry opens beside the verdict instead of below the fold.
+        val wide = maxWidth >= 900.dp
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 48.dp, vertical = 40.dp)
                 .padding(bottom = 88.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (alreadyUsedAtScan) {
-                Icon(
-                    Icons.Default.History,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(160.dp)
-                        .scale(checkScale.value),
-                    tint = Color.White,
-                )
-            } else if (isSuccess) {
-                Icon(
-                    Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(160.dp)
-                        .scale(checkScale.value),
-                    tint = Color.White,
-                )
-            } else {
-                Icon(
-                    Icons.Default.Cancel,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(160.dp)
-                        .scale(checkScale.value),
-                    tint = Color.White,
-                )
-            }
+            Column(
+                modifier = Modifier.weight(1f, fill = false),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                if (alreadyUsedAtScan) {
+                    Icon(
+                        Icons.Default.History,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(160.dp)
+                            .scale(checkScale.value),
+                        tint = Color.White,
+                    )
+                } else if (isSuccess) {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(160.dp)
+                            .scale(checkScale.value),
+                        tint = Color.White,
+                    )
+                } else {
+                    Icon(
+                        Icons.Default.Cancel,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(160.dp)
+                            .scale(checkScale.value),
+                        tint = Color.White,
+                    )
+                }
 
-            Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(28.dp))
 
-            Text(
-                text = desktopBilleterieStatusTitle(
-                    result = result,
-                    ticketConfirmed = ticketConfirmed,
-                    justValidatedTemporary = justValidatedTemporary,
-                ),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-            )
+                Text(
+                    text = desktopBilleterieStatusTitle(
+                        result = result,
+                        ticketConfirmed = ticketConfirmed,
+                        justValidatedTemporary = justValidatedTemporary,
+                    ),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                )
 
-            desktopBilleteriePersonName(result)?.let { name ->
-                Spacer(Modifier.height(16.dp))
-                ScannerIdentityCard(
-                    name = name,
-                    photoUrl = desktopBilleteriePhotoUrl(result),
-                    photoPath = desktopBilleteriePhotoPath(result),
-                    orgLabel = {
-                        result.scannedFirebaseOrgId()?.let { orgId ->
-                            BilleterieScannerScannedOrgLabel(
-                                viewModel = viewModel,
-                                orgId = orgId,
-                                lightOnColoredBackground = true,
+                desktopBilleteriePersonName(result)?.let { name ->
+                    Spacer(Modifier.height(16.dp))
+                    ScannerIdentityCard(
+                        name = name,
+                        photoUrl = desktopBilleteriePhotoUrl(result),
+                        photoPath = desktopBilleteriePhotoPath(result),
+                        orgLabel = {
+                            result.scannedFirebaseOrgId()?.let { orgId ->
+                                BilleterieScannerScannedOrgLabel(
+                                    viewModel = viewModel,
+                                    orgId = orgId,
+                                    lightOnColoredBackground = true,
+                                )
+                            }
+                        },
+                        extraLines = desktopBilleterieIdentityExtras(result),
+                        lightOnDark = true,
+                        largeName = true,
+                        modifier = Modifier.widthIn(max = 720.dp),
+                    )
+                }
+
+                if (result is BilleterieScanResult.NoEntry) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = stringResource(Res.string.billeterie_scanner_no_benefits),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White.copy(alpha = 0.8f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                if (result is BilleterieScanResult.ScanError) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = result.message,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                when (result) {
+                    is BilleterieScanResult.FreeEntry -> {
+                        val perkTexts = result.perkTexts.ifEmpty {
+                            buildBilleterieScannerPerkTexts(result.benefitStatus.benefits, excludeFreeEntry = true)
+                        }
+                        if (perkTexts.isNotEmpty()) {
+                            Spacer(Modifier.height(32.dp))
+                            DesktopBilleterieVerdictPerksCard(perkTexts, muted = false)
+                        }
+                        Spacer(Modifier.height(28.dp))
+                        if (wide) {
+                            ScannerFriendEntryToggle(friendEntry)
+                        } else {
+                            ScannerFriendEntryStacked(
+                                state = friendEntry,
+                                onConfirmEntry = onConfirmFriendEntry,
+                                modifier = Modifier.widthIn(max = 520.dp),
                             )
                         }
-                    },
-                    extraLines = desktopBilleterieIdentityExtras(result),
-                    lightOnDark = true,
-                    largeName = true,
-                    modifier = Modifier.widthIn(max = 720.dp),
-                )
-            }
-
-            if (result is BilleterieScanResult.NoEntry) {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = stringResource(Res.string.billeterie_scanner_no_benefits),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White.copy(alpha = 0.8f),
-                    textAlign = TextAlign.Center,
-                )
-            }
-
-            if (result is BilleterieScanResult.ScanError) {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = result.message,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White.copy(alpha = 0.85f),
-                    textAlign = TextAlign.Center,
-                )
-            }
-
-            when (result) {
-                is BilleterieScanResult.FreeEntry -> {
-                    val perkTexts = result.perkTexts.ifEmpty {
-                        buildBilleterieScannerPerkTexts(result.benefitStatus.benefits, excludeFreeEntry = true)
                     }
-                    if (perkTexts.isNotEmpty()) {
-                        Spacer(Modifier.height(32.dp))
-                        DesktopBilleterieVerdictPerksCard(perkTexts, muted = false)
+                    is BilleterieScanResult.NoEntry -> {
+                        val perkTexts = result.perkTexts.ifEmpty {
+                            buildBilleterieScannerPerkTexts(result.benefitStatus.benefits, excludeFreeEntry = false)
+                        }
+                        if (perkTexts.isNotEmpty()) {
+                            Spacer(Modifier.height(28.dp))
+                            DesktopBilleterieVerdictPerksCard(perkTexts, muted = true)
+                        }
                     }
-                }
-                is BilleterieScanResult.NoEntry -> {
-                    val perkTexts = result.perkTexts.ifEmpty {
-                        buildBilleterieScannerPerkTexts(result.benefitStatus.benefits, excludeFreeEntry = false)
+                    is BilleterieScanResult.GuestFound -> {
+                        if (result.guest.invitations > 0) {
+                            Spacer(Modifier.height(24.dp))
+                            DesktopBilleterieVerdictDetailChip(
+                                icon = Icons.Default.People,
+                                label = stringResource(
+                                    Res.string.billeterie_scanner_with_invites,
+                                    result.guest.invitations,
+                                ),
+                            )
+                        }
                     }
-                    if (perkTexts.isNotEmpty()) {
-                        Spacer(Modifier.height(28.dp))
-                        DesktopBilleterieVerdictPerksCard(perkTexts, muted = true)
-                    }
-                }
-                is BilleterieScanResult.GuestFound -> {
-                    if (result.guest.invitations > 0) {
+                    is BilleterieScanResult.TemporaryGuestFound -> {
+                        val barDiscount = result.guest.barDiscountPercent.coerceIn(0, 100)
+                        val hasNonAccessBenefits = barDiscount > 0
+                        val perkTexts = buildList {
+                            addAll(result.accesses.map { it.name })
+                            if (barDiscount > 0) {
+                                add(stringResource(Res.string.bar_discount, barDiscount))
+                            }
+                        }
+                        if (perkTexts.isNotEmpty()) {
+                            Spacer(Modifier.height(28.dp))
+                            DesktopBilleterieVerdictPerksCard(
+                                perkTexts = perkTexts,
+                                muted = result.alreadyValidated,
+                                title = stringResource(
+                                    if (hasNonAccessBenefits) Res.string.benefit_details
+                                    else Res.string.access_details,
+                                ),
+                            )
+                        }
                         Spacer(Modifier.height(24.dp))
-                        DesktopBilleterieVerdictDetailChip(
-                            icon = Icons.Default.People,
-                            label = stringResource(
-                                Res.string.billeterie_scanner_with_invites,
-                                result.guest.invitations,
-                            ),
-                        )
-                    }
-                }
-                is BilleterieScanResult.TemporaryGuestFound -> {
-                    val barDiscount = result.guest.barDiscountPercent.coerceIn(0, 100)
-                    val hasNonAccessBenefits = barDiscount > 0
-                    val perkTexts = buildList {
-                        addAll(result.accesses.map { it.name })
-                        if (barDiscount > 0) {
-                            add(stringResource(Res.string.bar_discount, barDiscount))
-                        }
-                    }
-                    if (perkTexts.isNotEmpty()) {
-                        Spacer(Modifier.height(28.dp))
-                        DesktopBilleterieVerdictPerksCard(
-                            perkTexts = perkTexts,
-                            muted = result.alreadyValidated,
-                            title = stringResource(
-                                if (hasNonAccessBenefits) Res.string.benefit_details
-                                else Res.string.access_details,
-                            ),
-                        )
-                    }
-                    Spacer(Modifier.height(24.dp))
-                    if (result.alreadyValidated) {
-                        Text(
-                            text = temporaryEntryValidatedLabel(result.guest)?.let {
-                                stringResource(Res.string.temp_guest_scan_already_used, it)
-                            } ?: stringResource(Res.string.temp_guest_entry_validated_short),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                        )
-                    } else if (!temporaryGuestValidated) {
-                        Box(modifier = Modifier.widthIn(max = 480.dp)) {
-                            EntryConfirmControl(
-                                onConfirm = {
-                                    onValidateTemporaryGuest(result.guest)
-                                },
+                        if (result.alreadyValidated) {
+                            Text(
+                                text = temporaryEntryValidatedLabel(result.guest)?.let {
+                                    stringResource(Res.string.temp_guest_scan_already_used, it)
+                                } ?: stringResource(Res.string.temp_guest_entry_validated_short),
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
                             )
+                        } else if (!temporaryGuestValidated) {
+                            Box(modifier = Modifier.widthIn(max = 480.dp)) {
+                                EntryConfirmControl(
+                                    onConfirm = {
+                                        onValidateTemporaryGuest(result.guest)
+                                    },
+                                )
+                            }
                         }
                     }
+                    else -> Unit
                 }
-                else -> Unit
+            }
+            if (wide) {
+                AnimatedVisibility(visible = friendEntry.panelVisible) {
+                    ScannerFriendEntryPanel(
+                        state = friendEntry,
+                        onConfirmEntry = onConfirmFriendEntry,
+                        modifier = Modifier.width(420.dp),
+                    )
+                }
             }
         }
     }

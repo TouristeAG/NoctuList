@@ -1771,6 +1771,10 @@
     <string name="billeterie_scanner_tap_to_pause">Appuyer pro suspendre</string>
     <string name="billeterie_scanner_entry_approved">Probatus Entry</string>
     <string name="billeterie_scanner_entry_validated">Ingressus Validated!</string>
+    <string name="billeterie_scanner_friend_entry_button">Introitus unicus pro +1</string>
+    <string name="billeterie_scanner_friend_entry_description_one">Uno introitu unico huius voluntarii utitur ut una persona amplius intret.</string>
+    <string name="billeterie_scanner_friend_entry_description_many">Uno introitu unico huius voluntarii utitur ut %1$d personae amplius intrent.</string>
+    <string name="billeterie_scanner_friend_entry_validated">Introitus unicus pro +1 confirmatus</string>
     <string name="billeterie_scanner_scan_next">Scanner Suivant</string>
     <string name="billeterie_scanner_no_entry">Pasde Introitus</string>
     <string name="billeterie_scanner_no_benefits">Haec personususne n'a pasde commodade introitus</string>
