@@ -1,5 +1,7 @@
 package com.eventmanager.app.utils.guestlistpdf
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -55,6 +57,8 @@ actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : P
         return true
     }
 
+    actual fun imageSize(png: ByteArray): PdfImageSize? = readPdfImageSize(png)
+
     actual fun render(pages: List<PdfPage>, outputDirectory: File, fileName: String): File {
         outputDirectory.mkdirs()
         val file = File(outputDirectory, fileName)
@@ -108,6 +112,7 @@ actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : P
                     }
                 }
                 is PdfOp.Polyline -> drawPolyline(canvas, op)
+                is PdfOp.Image -> drawImage(canvas, op)
             }
         }
     }
@@ -126,10 +131,38 @@ actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : P
         canvas.drawPath(path, strokePaint(op.argb, op.width))
     }
 
+    private fun drawImage(canvas: Canvas, op: PdfOp.Image) {
+        val bitmap = decodeLogoBitmap(op.png) ?: return
+        try {
+            canvas.drawBitmap(bitmap, null, RectF(op.x, op.y, op.x + op.w, op.y + op.h), Paint(Paint.FILTER_BITMAP_FLAG))
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     private fun strokePaint(argb: Int, width: Float): Paint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = width
             color = argb
         }
+}
+
+actual fun readPdfImageSize(png: ByteArray): PdfImageSize? {
+    if (png.isEmpty()) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    runCatching { BitmapFactory.decodeByteArray(png, 0, png.size, bounds) }
+    return if (bounds.outWidth > 0 && bounds.outHeight > 0) PdfImageSize(bounds.outWidth, bounds.outHeight) else null
+}
+
+/** Largest side kept when decoding a logo: enough for print, small enough for memory. */
+private const val LOGO_DECODE_MAX_SIDE = 1024
+
+/** Decodes a logo, sampled down so a huge image does not exhaust memory. Null when unreadable. */
+internal fun decodeLogoBitmap(png: ByteArray): Bitmap? {
+    val size = readPdfImageSize(png) ?: return null
+    var sample = 1
+    while (maxOf(size.width, size.height) / (sample * 2) >= LOGO_DECODE_MAX_SIDE) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return runCatching { BitmapFactory.decodeByteArray(png, 0, png.size, options) }.getOrNull()
 }

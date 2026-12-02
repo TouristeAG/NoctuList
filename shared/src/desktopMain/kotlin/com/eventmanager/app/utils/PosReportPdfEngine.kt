@@ -4,10 +4,12 @@ import com.eventmanager.app.data.models.AccountTransferType
 import com.eventmanager.app.data.reports.PosAccountingReport
 import com.eventmanager.app.data.reports.PosAccountingReportBuilder
 import com.eventmanager.app.data.reports.PosSaleDetail
+import com.eventmanager.app.utils.guestlistpdf.readPdfImageSize
 import com.lowagie.text.Document
 import com.lowagie.text.Element
 import com.lowagie.text.Font
 import com.lowagie.text.FontFactory
+import com.lowagie.text.Image
 import com.lowagie.text.PageSize
 import com.lowagie.text.Paragraph
 import com.lowagie.text.Phrase
@@ -33,13 +35,14 @@ internal object PosReportPdfEngine {
     private val smallFont = FontFactory.getFont(FontFactory.HELVETICA, 9f)
     private val headerTableFont = Font(Font.HELVETICA, 9f, Font.BOLD, Color.WHITE)
 
-    fun render(report: PosAccountingReport, outputDirectory: File): File {
+    fun render(report: PosAccountingReport, outputDirectory: File, logoPng: ByteArray? = null): File {
         outputDirectory.mkdirs()
         val file = File(outputDirectory, "pos_decompte_${fileFmt.format(report.generatedAtMs)}.pdf")
         val document = Document(PageSize.A4, 36f, 36f, 48f, 48f)
         PdfWriter.getInstance(document, FileOutputStream(file))
         document.open()
 
+        addLogo(document, logoPng)
         addCover(document, report)
         addSummarySection(document, report)
         addTypeSummarySection(document, report)
@@ -52,6 +55,18 @@ internal object PosReportPdfEngine {
 
         document.close()
         return file
+    }
+
+    /** Top left of the first page, above the title. An unreadable logo is left out. */
+    private fun addLogo(document: Document, logoPng: ByteArray?) {
+        if (logoPng == null) return
+        val size = readPdfImageSize(logoPng) ?: return
+        val (w, h) = posReportLogoBox(size.width, size.height) ?: return
+        val image = runCatching { Image.getInstance(logoPng) }.getOrNull() ?: return
+        image.scaleAbsolute(w, h)
+        image.alignment = Image.ALIGN_LEFT
+        image.spacingAfter = 10f
+        document.add(image)
     }
 
     private fun addCover(document: Document, report: PosAccountingReport) {

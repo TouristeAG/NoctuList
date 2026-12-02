@@ -7,8 +7,10 @@ import com.lowagie.text.pdf.PdfContentByte
 import com.lowagie.text.pdf.PdfGState
 import com.lowagie.text.pdf.PdfWriter
 import java.awt.Color
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import javax.imageio.ImageIO
 
 actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : PdfTextMeasurer {
     private val baseFonts: Map<PdfWeight, BaseFont> = mapOf(
@@ -28,6 +30,8 @@ actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : P
         val font = baseFonts.getValue(PdfWeight.REGULAR)
         return text.codePoints().allMatch { font.charExists(it) }
     }
+
+    actual fun imageSize(png: ByteArray): PdfImageSize? = readPdfImageSize(png)
 
     actual fun render(pages: List<PdfPage>, outputDirectory: File, fileName: String): File {
         outputDirectory.mkdirs()
@@ -107,9 +111,16 @@ actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : P
                         cb.stroke()
                     }
                 }
+                is PdfOp.Image -> drawImage(cb, op, height)
             }
             cb.restoreState()
         }
+    }
+
+    private fun drawImage(cb: PdfContentByte, op: PdfOp.Image, pageHeight: Float) {
+        if (readPdfImageSize(op.png) == null) return
+        val image = runCatching { com.lowagie.text.Image.getInstance(op.png) }.getOrNull() ?: return
+        cb.addImage(image, op.w, 0f, 0f, op.h, op.x, pageHeight - op.y - op.h)
     }
 
     private fun color(argb: Int) = Color((argb shr 16) and 0xFF, (argb shr 8) and 0xFF, argb and 0xFF)
@@ -125,4 +136,19 @@ actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : P
         cb.setColorStroke(color(argb))
         cb.setGState(PdfGState().apply { setStrokeOpacity(alpha(argb)) })
     }
+}
+
+actual fun readPdfImageSize(png: ByteArray): PdfImageSize? {
+    if (png.isEmpty()) return null
+    return runCatching {
+        ImageIO.createImageInputStream(ByteArrayInputStream(png)).use { input ->
+            val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
+            try {
+                reader.input = input
+                PdfImageSize(reader.getWidth(0), reader.getHeight(0))
+            } finally {
+                reader.dispose()
+            }
+        }
+    }.getOrNull()?.takeIf { it.width > 0 && it.height > 0 }
 }

@@ -27,4 +27,10 @@ expect class GuestListPdfEngine(fonts: GuestListPdfFonts) : PdfTextMeasurer {
     fun canDisplay(text: String): Boolean
 
     fun render(pages: List<PdfPage>, outputDirectory: File, fileName: String): File
+
+    /** Null when the image is unreadable. */
+    fun imageSize(png: ByteArray): PdfImageSize?
 }
+
+/** Pixel size read from the image header, or null when it is not a readable image. Needs no fonts. */
+expect fun readPdfImageSize(png: ByteArray): PdfImageSize?

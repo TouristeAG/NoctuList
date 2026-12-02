@@ -62,7 +62,16 @@ data class GuestListPdfOptions(
     val dark: Boolean = false,
     val showUniqueCount: Boolean = true,
     val locale: Locale,
+    /** 0, 1 or 2 logos, in display order, drawn left of the title on page 1. */
+    val logos: List<PdfLogo> = emptyList(),
 )
+
+/** A readable PNG and its pixel size. */
+data class PdfLogo(val png: ByteArray, val size: PdfImageSize) {
+    override fun equals(other: Any?): Boolean = other is PdfLogo && size == other.size && png.contentEquals(other.png)
+
+    override fun hashCode(): Int = size.hashCode() * 31 + png.contentHashCode()
+}
 
 /** Already translated templates; `%s` / `%d` are filled in by the layout. */
 data class GuestListPdfLabels(
@@ -146,6 +155,13 @@ object GuestListPdfLayout {
     private const val CONTENT_BOTTOM = FOOTER_BASELINE - 12f
     private const val HEADER_ROW_HEIGHT = 14f
     private const val HEADER_GAP = 12f
+
+    private const val LOGO_HEIGHT = 40f
+    private const val LOGO_MAX_WIDTH = 90f
+    private const val LOGO_GAP = 8f
+    private const val LOGO_TITLE_GAP = 10f
+    /** Space between the bottom of the logos and the top of the first totals line. */
+    private const val LOGO_TOTALS_GAP = 6f
 
     private val ZONE = ZoneId.of("Europe/Zurich")
     private const val SEP = " · "
@@ -312,8 +328,21 @@ object GuestListPdfLayout {
         )
         val leftMax = CONTENT_WIDTH - rightWidth - HEADER_GAP
 
+        // Logos first, top aligned with the title block; the title block moves right by their width.
+        var logoX = MARGIN_SIDE
+        var logoBottom = 0f
+        for (logo in options.logos) {
+            val (w, h) = logoBox(logo.size) ?: continue
+            if (logoX > MARGIN_SIDE) logoX += LOGO_GAP
+            ops += PdfOp.Image(logoX, MARGIN_TOP, w, h, logo.png)
+            logoX += w
+            logoBottom = maxOf(logoBottom, MARGIN_TOP + h)
+        }
+        val titleX = if (logoX > MARGIN_SIDE) logoX + LOGO_TITLE_GAP else MARGIN_SIDE
+        val titleMax = leftMax - (titleX - MARGIN_SIDE)
+
         var y = MARGIN_TOP + TITLE_SIZE * 0.78f
-        ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(labels.heading, leftMax, PdfWeight.EXTRABOLD, TITLE_SIZE, m), PdfWeight.EXTRABOLD, TITLE_SIZE, palette.text)
+        ops += PdfOp.Text(titleX, y, ellipsize(labels.heading, titleMax, PdfWeight.EXTRABOLD, TITLE_SIZE, m), PdfWeight.EXTRABOLD, TITLE_SIZE, palette.text)
 
         var infoY = MARGIN_TOP + INFO_SIZE
         if (venue.isNotBlank()) {
@@ -326,14 +355,27 @@ object GuestListPdfLayout {
 
         if (options.title.isNotBlank()) {
             y += 18f
-            ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(options.title, leftMax, PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, m), PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, palette.muted)
+            ops += PdfOp.Text(titleX, y, ellipsize(options.title, titleMax, PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, m), PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, palette.muted)
         }
         y += 17f
+        // Logos can be taller than the title block: the totals start below them.
+        if (logoBottom > 0f) y = maxOf(y, logoBottom + LOGO_TOTALS_GAP + TOTALS_SIZE)
+        // A totals line level with the right block (no event title) must stop before it.
+        val rightBlockBottom = infoY + INFO_SIZE * 0.3f
         totalsLines(totals, labels).forEachIndexed { i, line ->
             if (i > 0) y += TOTALS_LINE_GAP
-            ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(line, CONTENT_WIDTH, PdfWeight.REGULAR, TOTALS_SIZE, m), PdfWeight.REGULAR, TOTALS_SIZE, palette.muted)
+            val maxWidth = if (y - TOTALS_SIZE < rightBlockBottom) leftMax else CONTENT_WIDTH
+            ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(line, maxWidth, PdfWeight.REGULAR, TOTALS_SIZE, m), PdfWeight.REGULAR, TOTALS_SIZE, palette.muted)
         }
         return maxOf(y, infoY) + 16f
+    }
+
+    /** 40 pt high, width from the ratio; past 90 pt wide the width is capped and the height follows. */
+    private fun logoBox(size: PdfImageSize): Pair<Float, Float>? {
+        if (size.width <= 0 || size.height <= 0) return null
+        val width = LOGO_HEIGHT * size.width / size.height
+        return if (width <= LOGO_MAX_WIDTH) width to LOGO_HEIGHT
+        else LOGO_MAX_WIDTH to LOGO_HEIGHT * LOGO_MAX_WIDTH / width
     }
 
     private fun continuationHeader(

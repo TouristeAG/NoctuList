@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GuestListPdfEngineDesktopTest {
@@ -48,11 +49,12 @@ class GuestListPdfEngineDesktopTest {
         topography: Boolean = true,
         checkboxes: Boolean = false,
         grouping: GuestListGrouping = GuestListGrouping.ALPHABETICAL,
+        logos: List<PdfLogo> = emptyList(),
     ) = GuestListPdfOptions(
         title = "Week-end d'hiver", venueLabel = "Grande salle",
         startDay = LocalDate.of(2026, 12, 11), endDay = LocalDate.of(2026, 12, 13),
         generatedAtMillis = 1_800_000_000_000L, grouping = grouping, checkboxes = checkboxes,
-        topography = topography, dark = dark, locale = Locale.FRENCH,
+        topography = topography, dark = dark, locale = Locale.FRENCH, logos = logos,
     )
 
     private val firstNames = listOf(
@@ -144,7 +146,61 @@ class GuestListPdfEngineDesktopTest {
             engine.render(pages(options(dark = true)), dir, "dark.pdf"),
             engine.render(pages(options(checkboxes = true, grouping = GuestListGrouping.BY_TYPE)), dir, "light-checkboxes-bytype.pdf"),
             engine.render(pages(options(topography = false)), dir, "light-notopo.pdf"),
+            engine.render(pages(options(logos = listOf(logo(pngBytes(160, 160)), logo(pngBytes(300, 120))))), dir, "light-logos.pdf"),
         )
         files.forEach { assertTrue(it.exists() && it.length() > 0, it.name) }
     }
+
+    // ---- logos ----
+
+    private fun logo(png: ByteArray) = PdfLogo(png, engine.imageSize(png)!!)
+
+    private fun imageCount(file: File, page: Int = 1): Int {
+        val reader = PdfReader(file.absolutePath)
+        val resources = reader.getPageN(page).getAsDict(com.lowagie.text.pdf.PdfName.RESOURCES)
+        val xObjects = resources.getAsDict(com.lowagie.text.pdf.PdfName.XOBJECT) ?: return 0
+        return xObjects.keys.count { key ->
+            xObjects.getAsStream(key)?.getAsName(com.lowagie.text.pdf.PdfName.SUBTYPE) == com.lowagie.text.pdf.PdfName.IMAGE
+        }
+    }
+
+    @Test fun imageSizeReadsPngAndReturnsNullForGarbage() {
+        assertEquals(PdfImageSize(120, 48), engine.imageSize(pngBytes(120, 48)))
+        assertNull(engine.imageSize(byteArrayOf(1, 2, 3, 4, 5)))
+        assertNull(engine.imageSize(ByteArray(0)))
+    }
+
+    @Test fun rendersPageWithLogo() {
+        val f = engine.render(pages(options(logos = listOf(logo(pngBytes(200, 100))))), outDir("logo"), "logo.pdf")
+        assertEquals(1, imageCount(f))
+        val without = engine.render(pages(), outDir("logo"), "no-logo.pdf")
+        assertEquals(0, imageCount(without))
+    }
+
+    @Test fun corruptLogoDoesNotFailRender() {
+        val truncated = pngBytes(200, 100).let { it.copyOf(it.size / 2) }
+        for ((name, png) in listOf("garbage" to byteArrayOf(9, 8, 7, 6, 5, 4), "truncated" to truncated)) {
+            val bad = PdfLogo(png, PdfImageSize(200, 100))
+            val f = engine.render(pages(options(logos = listOf(bad))), outDir("corrupt-logo"), "$name.pdf")
+            assertTrue(f.exists() && f.length() > 0)
+            assertEquals(pages().size, PdfReader(f.absolutePath).numberOfPages)
+        }
+    }
+
+    @Test fun hugeLogoRenders() {
+        val f = engine.render(pages(options(logos = listOf(logo(pngBytes(4000, 4000))))), outDir("huge-logo"), "huge.pdf")
+        assertEquals(1, imageCount(f))
+    }
+}
+
+/** A PNG with a coloured disc on a transparent background. */
+internal fun pngBytes(width: Int, height: Int): ByteArray {
+    val image = java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+    val g = image.createGraphics()
+    g.color = java.awt.Color(0xE8, 0x4A, 0x2A)
+    g.fillOval(0, 0, width, height)
+    g.dispose()
+    val out = java.io.ByteArrayOutputStream()
+    javax.imageio.ImageIO.write(image, "png", out)
+    return out.toByteArray()
 }

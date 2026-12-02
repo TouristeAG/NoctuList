@@ -25,6 +25,10 @@ data class GuestListPdfPrefs(
     val blankLines: Int = 5,
     val topography: Boolean = true,
     val dark: Boolean = false,
+    /** Association logo on the guest list and on the POS report, when the association has one. */
+    val showLogo: Boolean = true,
+    /** Second logo (partner association), guest list only; the image itself is a file on the device. */
+    val showPartnerLogo: Boolean = false,
     val externals: List<GuestListExternalPerson> = emptyList(),
 )
 

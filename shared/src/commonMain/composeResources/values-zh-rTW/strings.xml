@@ -3027,6 +3027,11 @@
     <string name="guest_list_pdf_topography">地形背景</string>
     <string name="guest_list_pdf_dark">深色 PDF</string>
     <string name="guest_list_pdf_dark_help">適合在螢幕上檢視，列印時非常耗墨。</string>
+    <string name="guest_list_pdf_partner_logo">第二個標誌</string>
+    <string name="guest_list_pdf_choose_image">選擇圖片</string>
+    <string name="guest_list_pdf_replace_image">替換</string>
+    <string name="guest_list_pdf_remove_image">移除</string>
+    <string name="guest_list_pdf_image_unreadable">此檔案不是可讀取的圖片</string>
     <string name="guest_list_pdf_generate">產生 PDF</string>
     <string name="guest_list_pdf_generating">正在產生 PDF…</string>
     <string name="guest_list_pdf_error">無法產生 PDF。</string>

@@ -3032,6 +3032,11 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="guest_list_pdf_topography">Fundus topographicus</string>
     <string name="guest_list_pdf_dark">PDF obscurum</string>
     <string name="guest_list_pdf_dark_help">Ad visorium factum, multum atramenti in impressione consumit.</string>
+    <string name="guest_list_pdf_partner_logo">Signum alterum</string>
+    <string name="guest_list_pdf_choose_image">Imaginem elige</string>
+    <string name="guest_list_pdf_replace_image">Substitue</string>
+    <string name="guest_list_pdf_remove_image">Remove</string>
+    <string name="guest_list_pdf_image_unreadable">Hic fasciculus imago legibilis non est</string>
     <string name="guest_list_pdf_generate">Genera PDF</string>
     <string name="guest_list_pdf_generating">PDF generatur…</string>
     <string name="guest_list_pdf_error">PDF creari non potuit.</string>

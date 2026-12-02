@@ -67,4 +67,15 @@ class GuestListPdfPrefsTest {
         assertEquals("ALPHABETICAL", decoded.grouping)
         assertEquals(0, decoded.externals.single().plusOnes)
     }
+
+    @Test
+    fun showLogoDefaultsToTrueAndPartnerLogoToFalseAndBothRoundTrip() {
+        val d = GuestListPdfPrefs()
+        assertTrue(d.showLogo)
+        assertTrue(!d.showPartnerLogo)
+        val changed = GuestListPdfPrefs(showLogo = false, showPartnerLogo = true)
+        assertEquals(changed, GuestListPdfPrefsCodec.decode(GuestListPdfPrefsCodec.encode(changed)))
+        // Settings saved before the logo options existed keep the defaults.
+        assertEquals(GuestListPdfPrefs(dark = true), GuestListPdfPrefsCodec.decode("""{"dark":true}"""))
+    }
 }

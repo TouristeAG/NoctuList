@@ -3027,6 +3027,11 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="guest_list_pdf_topography">Fondo topográfico</string>
     <string name="guest_list_pdf_dark">PDF oscuro</string>
     <string name="guest_list_pdf_dark_help">Pensado para la pantalla, gasta mucha tinta al imprimir.</string>
+    <string name="guest_list_pdf_partner_logo">Segundo logotipo</string>
+    <string name="guest_list_pdf_choose_image">Elegir una imagen</string>
+    <string name="guest_list_pdf_replace_image">Reemplazar</string>
+    <string name="guest_list_pdf_remove_image">Quitar</string>
+    <string name="guest_list_pdf_image_unreadable">Este archivo no es una imagen legible</string>
     <string name="guest_list_pdf_generate">Generar PDF</string>
     <string name="guest_list_pdf_generating">Generando PDF…</string>
     <string name="guest_list_pdf_error">No se pudo crear el PDF.</string>

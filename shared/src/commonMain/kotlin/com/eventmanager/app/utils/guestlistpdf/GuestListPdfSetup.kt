@@ -106,6 +106,7 @@ object GuestListPdfSetup {
         endDay: LocalDate,
         nowMillis: Long,
         locale: Locale,
+        logos: List<PdfLogo> = emptyList(),
     ): GuestListPdfOptions {
         val (first, last) = days(prefs, startDay, endDay)
         return GuestListPdfOptions(
@@ -122,7 +123,18 @@ object GuestListPdfSetup {
             dark = prefs.dark,
             showUniqueCount = prefs.showUniqueCount,
             locale = locale,
+            logos = logos,
         )
+    }
+
+    /** Association logo then second logo, each only when its setting is on and the image is readable. */
+    fun logos(prefs: GuestListPdfPrefs, association: PdfLogo?, partner: PdfLogo?): List<PdfLogo> =
+        listOfNotNull(association.takeIf { prefs.showLogo }, partner.takeIf { prefs.showPartnerLogo })
+
+    /** A logo the PDF can draw, or null when the bytes are missing or not a readable image. */
+    fun readableLogo(png: ByteArray?, imageSize: (ByteArray) -> PdfImageSize?): PdfLogo? {
+        if (png == null || png.isEmpty()) return null
+        return imageSize(png)?.let { PdfLogo(png, it) }
     }
 
     fun grouping(prefs: GuestListPdfPrefs): GuestListGrouping =

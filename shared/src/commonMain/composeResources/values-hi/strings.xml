@@ -3032,6 +3032,11 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="guest_list_pdf_topography">टोपोग्राफ़िक पृष्ठभूमि</string>
     <string name="guest_list_pdf_dark">डार्क PDF</string>
     <string name="guest_list_pdf_dark_help">स्क्रीन के लिए बना है, छापने पर बहुत स्याही लगती है।</string>
+    <string name="guest_list_pdf_partner_logo">दूसरा लोगो</string>
+    <string name="guest_list_pdf_choose_image">छवि चुनें</string>
+    <string name="guest_list_pdf_replace_image">बदलें</string>
+    <string name="guest_list_pdf_remove_image">हटाएँ</string>
+    <string name="guest_list_pdf_image_unreadable">यह फ़ाइल पढ़ी जा सकने वाली छवि नहीं है</string>
     <string name="guest_list_pdf_generate">PDF बनाएँ</string>
     <string name="guest_list_pdf_generating">PDF बन रहा है…</string>
     <string name="guest_list_pdf_error">PDF नहीं बन सका।</string>

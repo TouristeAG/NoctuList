@@ -70,6 +70,7 @@ fun installInstitutionLogoBridge(platformContext: PlatformContext, settingsManag
         PlatformFileManager(platformContext).readEmailLogoBytes()
     }
     installCertificateTemplateBridge(platformContext)
+    com.eventmanager.app.data.guestlist.installGuestListPartnerLogoBridge(platformContext)
     // Drop any oversized base64 that an older build may have left in Preferences — reading is
     // fine, but the next write would crash the desktop JVM (Preferences max value ~8 KiB).
     settingsManager.migrateInstitutionLogoOffPreferences()

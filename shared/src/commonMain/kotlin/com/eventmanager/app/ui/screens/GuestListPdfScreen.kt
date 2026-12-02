@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.eventmanager.app.data.guestlist.GuestListEntry
+import com.eventmanager.app.data.guestlist.GuestListPartnerLogoStore
 import com.eventmanager.app.data.guestlist.GuestListPdfBuilder
 import com.eventmanager.app.data.guestlist.GuestListPdfPrefs
 import com.eventmanager.app.data.guestlist.GuestListPdfPrefsCodec
@@ -67,6 +68,7 @@ import com.eventmanager.app.data.models.JobTypeConfig
 import com.eventmanager.app.data.models.VenueAccess
 import com.eventmanager.app.data.models.VenueEntity
 import com.eventmanager.app.data.models.Volunteer
+import com.eventmanager.app.data.sync.InstitutionLogoStore
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.data.utils.DateTimeUtils
 import com.eventmanager.app.platform.LocalPlatformContext
@@ -112,6 +114,7 @@ import com.eventmanager.app.resources.ok
 import com.eventmanager.app.resources.select_date
 import com.eventmanager.app.ui.components.GuestListPdfReadyDialog
 import com.eventmanager.app.ui.components.PosReportExportBridge
+import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfLogoSection
 import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfPeopleSection
 import com.eventmanager.app.ui.components.guestlistpdf.rememberGuestListPdfLabels
 import com.eventmanager.app.ui.platform.LocalAppLocale
@@ -120,7 +123,9 @@ import com.eventmanager.app.utils.guestlistpdf.GuestListPdfEngine
 import com.eventmanager.app.utils.guestlistpdf.GuestListPdfLabels
 import com.eventmanager.app.utils.guestlistpdf.GuestListPdfLayout
 import com.eventmanager.app.utils.guestlistpdf.GuestListPdfSetup
+import com.eventmanager.app.utils.guestlistpdf.PdfLogo
 import com.eventmanager.app.utils.guestlistpdf.loadGuestListPdfFonts
+import com.eventmanager.app.utils.guestlistpdf.readPdfImageSize
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -185,6 +190,19 @@ fun GuestListPdfScreen(
         settingsManager.saveGuestListPdfPrefsJson(GuestListPdfPrefsCodec.encode(next))
     }
 
+    // Association logo (synced setting) and second logo (file on this device), read once per opening.
+    var associationLogo by remember { mutableStateOf<PdfLogo?>(null) }
+    var partnerLogo by remember { mutableStateOf<PdfLogo?>(null) }
+    LaunchedEffect(Unit) {
+        val (association, partner) = withContext(Dispatchers.IO) {
+            val institution = InstitutionLogoStore.decode(settingsManager.getInstitutionLogoPng())
+            GuestListPdfSetup.readableLogo(institution, ::readPdfImageSize) to
+                GuestListPdfSetup.readableLogo(GuestListPartnerLogoStore.read(), ::readPdfImageSize)
+        }
+        associationLogo = association
+        partnerLogo = partner
+    }
+
     val today = remember { GuestListPdfSetup.effectiveDay(System.currentTimeMillis(), offsetHours) }
     var title by remember { mutableStateOf("") }
     var startDay by remember { mutableStateOf(today) }
@@ -232,6 +250,7 @@ fun GuestListPdfScreen(
         val request = GenerationRequest(
             prefs = prefs, title = title, startDay = startDay, endDay = endDay, excludedIds = excludedIds,
             labels = localizedLabels, locale = appLocale,
+            logos = GuestListPdfSetup.logos(prefs, associationLogo, partnerLogo),
         )
         scope.launch {
             try {
@@ -248,7 +267,7 @@ fun GuestListPdfScreen(
                         val (labels, locale) = GuestListPdfSetup.resolveLabels(request.labels, request.locale, engine::canDisplay)
                         val options = GuestListPdfSetup.options(
                             request.prefs, request.title, request.prefs.venueName.trim(),
-                            request.startDay, request.endDay, now, locale,
+                            request.startDay, request.endDay, now, locale, request.logos,
                         )
                         val pages = GuestListPdfLayout.layout(list, listTotals, options, labels, engine)
                         engine.render(pages, outputDirectory, GuestListPdfSetup.fileName(now))
@@ -429,6 +448,15 @@ fun GuestListPdfScreen(
                     checked = prefs.dark,
                     helper = stringResource(Res.string.guest_list_pdf_dark_help),
                 ) { v -> updatePrefs { it.copy(dark = v) } }
+                GuestListPdfLogoSection(
+                    hasAssociationLogo = associationLogo != null,
+                    showLogo = prefs.showLogo,
+                    onShowLogoChange = { v -> updatePrefs { it.copy(showLogo = v) } },
+                    showPartnerLogo = prefs.showPartnerLogo,
+                    onShowPartnerLogoChange = { v -> updatePrefs { it.copy(showPartnerLogo = v) } },
+                    partnerLogoPng = partnerLogo?.png,
+                    onPartnerLogoChange = { png -> partnerLogo = GuestListPdfSetup.readableLogo(png, ::readPdfImageSize) },
+                )
             }
 
             SummaryCard(totals = totals, isComputing = isComputing)
@@ -468,6 +496,7 @@ private data class GenerationRequest(
     val excludedIds: Set<String>,
     val labels: GuestListPdfLabels,
     val locale: Locale,
+    val logos: List<PdfLogo>,
 )
 
 @Composable

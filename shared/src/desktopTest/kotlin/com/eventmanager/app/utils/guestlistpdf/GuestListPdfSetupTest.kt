@@ -142,4 +142,22 @@ class GuestListPdfSetupTest {
         }
         assertEquals(fromXml, GuestListPdfSetup.allTexts(GuestListPdfEnglishLabels))
     }
+
+    @Test
+    fun logosFollowSettingsAndSkipUnreadable() {
+        val size: (ByteArray) -> PdfImageSize? = { if (it[0] == 1.toByte()) PdfImageSize(10, 10) else null }
+        val association = GuestListPdfSetup.readableLogo(byteArrayOf(1), size)
+        val partner = GuestListPdfSetup.readableLogo(byteArrayOf(1, 2), size)
+        assertNull(GuestListPdfSetup.readableLogo(byteArrayOf(0), size))
+        assertNull(GuestListPdfSetup.readableLogo(ByteArray(0), size))
+        assertNull(GuestListPdfSetup.readableLogo(null, size))
+
+        fun logos(showLogo: Boolean, showPartner: Boolean, a: PdfLogo? = association, p: PdfLogo? = partner) =
+            GuestListPdfSetup.logos(GuestListPdfPrefs(showLogo = showLogo, showPartnerLogo = showPartner), a, p)
+        assertEquals(listOf(association!!), logos(showLogo = true, showPartner = false))
+        assertEquals(listOf(association, partner!!), logos(showLogo = true, showPartner = true))
+        assertEquals(listOf(partner), logos(showLogo = false, showPartner = true))
+        assertEquals(listOf(partner), logos(showLogo = true, showPartner = true, a = null))
+        assertEquals(emptyList(), logos(showLogo = false, showPartner = false))
+    }
 }

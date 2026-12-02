@@ -3022,6 +3022,11 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_topography">Topographic background</string>
     <string name="guest_list_pdf_dark">Dark PDF</string>
     <string name="guest_list_pdf_dark_help">Made for screens, uses a lot of ink when printed.</string>
+    <string name="guest_list_pdf_partner_logo">Second logo</string>
+    <string name="guest_list_pdf_choose_image">Choose an image</string>
+    <string name="guest_list_pdf_replace_image">Replace</string>
+    <string name="guest_list_pdf_remove_image">Remove</string>
+    <string name="guest_list_pdf_image_unreadable">This file is not a readable image</string>
     <string name="guest_list_pdf_generate">Generate PDF</string>
     <string name="guest_list_pdf_generating">Generating PDF…</string>
     <string name="guest_list_pdf_error">The PDF could not be created.</string>

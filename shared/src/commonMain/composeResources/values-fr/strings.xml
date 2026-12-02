@@ -3019,6 +3019,11 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="guest_list_pdf_topography">Fond topographie</string>
     <string name="guest_list_pdf_dark">PDF sombre</string>
     <string name="guest_list_pdf_dark_help">Prévu pour l'écran, consomme beaucoup d'encre à l'impression.</string>
+    <string name="guest_list_pdf_partner_logo">Second logo</string>
+    <string name="guest_list_pdf_choose_image">Choisir une image</string>
+    <string name="guest_list_pdf_replace_image">Remplacer</string>
+    <string name="guest_list_pdf_remove_image">Retirer</string>
+    <string name="guest_list_pdf_image_unreadable">Ce fichier n'est pas une image lisible</string>
     <string name="guest_list_pdf_generate">Générer le PDF</string>
     <string name="guest_list_pdf_generating">Génération du PDF…</string>
     <string name="guest_list_pdf_error">Le PDF n'a pas pu être créé.</string>

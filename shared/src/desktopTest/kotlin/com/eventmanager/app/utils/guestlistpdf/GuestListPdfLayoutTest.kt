@@ -41,10 +41,11 @@ class GuestListPdfLayoutTest {
         grouping: GuestListGrouping = GuestListGrouping.ALPHABETICAL,
         dark: Boolean = false,
         showUnique: Boolean = true,
+        logos: List<PdfLogo> = emptyList(),
     ) = GuestListPdfOptions(
         title = title, venueLabel = venue, startDay = start, endDay = end, generatedAtMillis = 1_800_000_000_000L,
         grouping = grouping, compact = compact, checkboxes = checkboxes, blankLines = blankLines,
-        dark = dark, showUniqueCount = showUnique, locale = Locale.FRENCH,
+        dark = dark, showUniqueCount = showUnique, locale = Locale.FRENCH, logos = logos,
     )
 
     private fun entry(
@@ -327,6 +328,7 @@ class GuestListPdfLayoutTest {
                     is PdfOp.Line -> assertTrue(op.x1 in 0f..w && op.x2 in 0f..w && op.y1 in 0f..h && op.y2 in 0f..h)
                     is PdfOp.Rect -> assertTrue(op.x >= 0 && op.y >= 0 && op.x + op.w <= w && op.y + op.h <= h)
                     is PdfOp.Polyline -> assertTrue(op.points.indices.all { i -> op.points[i] in 0f..(if (i % 2 == 0) w else h) })
+                    is PdfOp.Image -> assertTrue(op.x >= 0 && op.y >= 0 && op.x + op.w <= w && op.y + op.h <= h)
                 }
             }
         }
@@ -347,5 +349,83 @@ class GuestListPdfLayoutTest {
         val first = pages[0].ops.filterIsInstance<PdfOp.Polyline>()
         val second = pages[1].ops.filterIsInstance<PdfOp.Polyline>()
         assertFalse(first.size == second.size && first.indices.all { first[it].points.contentEquals(second[it].points) })
+    }
+
+    // ---- logos ----
+
+    private val squareLogo = PdfLogo(byteArrayOf(1, 2, 3), PdfImageSize(100, 100))
+    private val partnerLogo = PdfLogo(byteArrayOf(4, 5, 6), PdfImageSize(200, 100))
+
+    private fun images(page: PdfPage) = page.ops.filterIsInstance<PdfOp.Image>()
+
+    @Test fun logoIsDrawnLeftOfTitleOnFirstPageOnly() {
+        val pages = layout(many(120), options(logos = listOf(squareLogo)))
+        assertTrue(pages.size >= 2)
+        val logo = images(pages.first()).single()
+        assertEquals(46f, logo.x)
+        assertEquals(44f, logo.y)
+        assertEquals(40f, logo.w)
+        assertEquals(40f, logo.h)
+        assertTrue(logo.png.contentEquals(squareLogo.png))
+        val heading = texts(listOf(pages.first())).first { it.text == "Guestlist" }
+        assertTrue(heading.x >= logo.x + logo.w)
+        assertTrue(pages.drop(1).all { images(it).isEmpty() })
+    }
+
+    @Test fun twoLogosSitSideBySideWithEightPointGap() {
+        val (first, second) = images(layout(many(3), options(logos = listOf(squareLogo, partnerLogo))).first())
+        assertTrue(first.png.contentEquals(squareLogo.png))
+        assertTrue(second.png.contentEquals(partnerLogo.png))
+        assertEquals(first.x + first.w + 8f, second.x)
+        assertEquals(first.y, second.y)
+        assertEquals(80f, second.w)
+        assertEquals(40f, second.h)
+    }
+
+    @Test fun partnerLogoAloneStartsAtTheMargin() {
+        val logo = images(layout(many(3), options(logos = listOf(partnerLogo))).first()).single()
+        assertEquals(46f, logo.x)
+        assertTrue(logo.png.contentEquals(partnerLogo.png))
+    }
+
+    @Test fun wideLogoIsCappedAtNinetyPointsKeepingRatio() {
+        val wide = PdfLogo(byteArrayOf(7), PdfImageSize(400, 100))
+        val logo = images(layout(many(3), options(logos = listOf(wide))).first()).single()
+        assertEquals(90f, logo.w)
+        assertEquals(22.5f, logo.h)
+    }
+
+    @Test fun titleShiftsRightByTotalLogoWidthPlusGap() {
+        val page = layout(many(3), options(logos = listOf(squareLogo, partnerLogo))).first()
+        val t = texts(listOf(page))
+        // 40 + 8 + 80 = 128 of logos, then 10 pt.
+        assertEquals(46f + 128f + 10f, t.first { it.text == "Guestlist" }.x)
+        assertEquals(46f + 128f + 10f, t.first { it.text == "Soirée test" }.x)
+    }
+
+    @Test fun noLogoOpWithoutLogos() {
+        assertTrue(layout(many(120)).all { images(it).isEmpty() })
+    }
+
+    @Test fun tableStartsBelowLogoWhenThereIsNoTitle() {
+        val page = layout(many(3), options(title = "", logos = listOf(squareLogo))).first()
+        val logo = images(page).single()
+        val logoBottom = logo.y + logo.h
+        val t = texts(listOf(page))
+        val totalsTexts = t.filter { it.text.contains("sur la liste") || it.text.contains("accompagnant") }
+        assertEquals(2, totalsTexts.size)
+        assertTrue(totalsTexts.all { it.baseline - it.size > logoBottom }, "totals under the logo")
+        val header = t.first { it.text == "NOM" }
+        assertTrue(header.baseline - header.size > totalsTexts.maxOf { it.baseline })
+    }
+
+    @Test fun totalsLineDoesNotRunUnderRightBlockWithoutTitle() {
+        val long = labels.copy(onListBreakdown = "x".repeat(400) + " %1\$s %2\$s %3\$s")
+        val page = GuestListPdfLayout.layout(emptyList(), totals, options(title = ""), long, measurer).first()
+        val t = page.ops.filterIsInstance<PdfOp.Text>()
+        val line = t.first { it.text.startsWith("xxx") }
+        val rightStart = t.filter { it.alignRight && it.baseline < 100f }
+            .minOf { it.x - measurer.width(it.text, it.weight, it.size) }
+        assertTrue(line.x + measurer.width(line.text, line.weight, line.size) < rightStart)
     }
 }

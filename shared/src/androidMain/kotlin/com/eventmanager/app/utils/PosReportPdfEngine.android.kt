@@ -2,6 +2,7 @@ package com.eventmanager.app.utils
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import com.eventmanager.app.data.models.AccountTransfer
@@ -9,6 +10,7 @@ import com.eventmanager.app.data.models.AccountTransferType
 import com.eventmanager.app.data.reports.PosAccountingReport
 import com.eventmanager.app.data.reports.PosAccountingReportBuilder
 import com.eventmanager.app.data.reports.PosSaleDetail
+import com.eventmanager.app.utils.guestlistpdf.decodeLogoBitmap
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -30,11 +32,12 @@ internal object PosReportPdfEngine {
     private const val HEADER_FILL = 0xFF374785.toInt()
     private const val HEADER_TEXT = 0xFFFFFFFF.toInt()
 
-    fun render(report: PosAccountingReport, outputDirectory: File): File {
+    fun render(report: PosAccountingReport, outputDirectory: File, logoPng: ByteArray? = null): File {
         outputDirectory.mkdirs()
         val file = File(outputDirectory, "pos_decompte_${fileFmt.format(report.generatedAtMs)}.pdf")
         val layout = PdfLayout()
         try {
+            logoPng?.let { layout.drawLogo(it) }
             addCover(layout, report)
             addSummarySection(layout, report)
             addTypeSummarySection(layout, report)
@@ -266,6 +269,20 @@ internal object PosReportPdfEngine {
             page?.let { document.finishPage(it) }
             page = null
             canvas = null
+        }
+
+        /** Top left of the first page, above the title; the content starts below it. Unreadable: nothing. */
+        fun drawLogo(png: ByteArray) {
+            val bitmap = decodeLogoBitmap(png) ?: return
+            try {
+                val (w, h) = posReportLogoBox(bitmap.width, bitmap.height) ?: return
+                // y is a baseline: the logo top sits where the title top would have been.
+                val top = y + titlePaint.fontMetrics.ascent
+                canvas?.drawBitmap(bitmap, null, RectF(MARGIN_LEFT, top, MARGIN_LEFT + w, top + h), Paint(Paint.FILTER_BITMAP_FLAG))
+                y += h + 10f
+            } finally {
+                bitmap.recycle()
+            }
         }
 
         fun drawTitle(text: String) {
