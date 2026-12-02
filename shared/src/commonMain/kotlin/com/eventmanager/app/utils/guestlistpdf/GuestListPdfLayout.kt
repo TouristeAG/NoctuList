@@ -5,6 +5,7 @@ import com.eventmanager.app.data.guestlist.GuestListEntryKind
 import com.eventmanager.app.data.guestlist.GuestListTotals
 import com.eventmanager.app.data.guestlist.GuestListValidity
 import java.text.Normalizer
+import kotlin.math.PI
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -200,6 +201,7 @@ object GuestListPdfLayout {
     private const val SMALL_BOX_GAP = 4f
     private const val SYMBOL_COLUMN = 9f
     private const val LEGEND_SIZE = 7.5f
+    private const val LEGEND_GAP = 14f
     private const val RIGHT_TEXT_GAP = 6f
 
     private val ZONE = ZoneId.of("Europe/Zurich")
@@ -338,6 +340,10 @@ object GuestListPdfLayout {
 
         class Page(val ops: MutableList<PdfOp>, val top: Float) {
             var lastColumn = 0
+            /** Bottom of the last item drawn in each column. */
+            val columnEnds = FloatArray(columns)
+            /** A column the flow has left is full: its gutter line runs to the content bottom. */
+            val full = BooleanArray(columns)
         }
 
         val pages = mutableListOf<Page>()
@@ -361,6 +367,7 @@ object GuestListPdfLayout {
         }
 
         fun nextColumn() {
+            page.full[column] = true
             if (column + 1 < columns) {
                 column++
                 y = page.top
@@ -391,13 +398,16 @@ object GuestListPdfLayout {
             y += height
             itemsInColumn++
             page.lastColumn = column
+            page.columnEnds[column] = y
         }
 
-        // A thin line in the middle of each gutter, beside every column that has content.
+        // A thin line in the middle of each gutter, beside every column that has content, down to
+        // the bottom of the shorter of its two columns (a full column counts as reaching the bottom).
         return pages.map { p ->
+            fun bottom(c: Int) = if (p.full[c]) CONTENT_BOTTOM else p.columnEnds[c]
             for (c in 1..p.lastColumn) {
                 val gx = MARGIN_SIDE + c * (colW + GUTTER) - GUTTER / 2f
-                p.ops += PdfOp.Line(gx, p.top, gx, CONTENT_BOTTOM, 0.5f, palette.line)
+                p.ops += PdfOp.Line(gx, p.top, gx, minOf(bottom(c - 1), bottom(c)), 0.5f, palette.line)
             }
             p.ops
         }
@@ -738,7 +748,7 @@ object GuestListPdfLayout {
         var nameX = x
         if (options.checkboxes) {
             ops += PdfOp.Rect(x, top + (ROW3_HEIGHT - SMALL_BOX) / 2f, SMALL_BOX, SMALL_BOX, 1.2f, 0.75f, palette.lineStrong)
-            nameX += SMALL_BOX + SMALL_BOX_GAP - 1f
+            nameX += SMALL_BOX + SMALL_BOX_GAP
         }
         if (options.showType) {
             symbolOf(e)?.let { ops += symbolOp(it, nameX + 3f, baseline - 2.9f, palette) }
@@ -798,15 +808,15 @@ object GuestListPdfLayout {
     /** About 5 pt wide, centred on ([cx], [cy]). */
     private fun symbolOp(symbol: TypeSymbol, cx: Float, cy: Float, palette: GuestListPdfPalette): PdfOp.Polygon = when (symbol) {
         TypeSymbol.VOLUNTEER -> PdfOp.Polygon(regularPoints(cx, cy, 12, 2.5f, 2.5f, 0.0), palette.primary)
-        TypeSymbol.TEMPORARY -> PdfOp.Polygon(regularPoints(cx, cy, 4, 2.9f, 2.9f, -Math.PI / 2), palette.muted)
-        TypeSymbol.EXTERNAL -> PdfOp.Polygon(regularPoints(cx, cy, 10, 3.1f, 1.3f, -Math.PI / 2), palette.muted)
+        TypeSymbol.TEMPORARY -> PdfOp.Polygon(regularPoints(cx, cy, 4, 2.9f, 2.9f, -PI / 2), palette.muted)
+        TypeSymbol.EXTERNAL -> PdfOp.Polygon(regularPoints(cx, cy, 10, 3.1f, 1.3f, -PI / 2), palette.muted)
     }
 
     /** [n] points alternating between radius [r1] and [r2], starting at angle [start]. */
     private fun regularPoints(cx: Float, cy: Float, n: Int, r1: Float, r2: Float, start: Double): FloatArray {
         val points = FloatArray(n * 2)
         for (i in 0 until n) {
-            val angle = start + 2 * Math.PI * i / n
+            val angle = start + 2 * PI * i / n
             val r = if (i % 2 == 0) r1 else r2
             points[2 * i] = cx + (r * kotlin.math.cos(angle)).toFloat()
             points[2 * i + 1] = cy + (r * kotlin.math.sin(angle)).toFloat()
@@ -814,6 +824,10 @@ object GuestListPdfLayout {
         return points
     }
 
+    /**
+     * Every used symbol is kept: when the line is too narrow the labels are shortened with "…",
+     * each leaving room for the symbols still to come.
+     */
     private fun drawLegend(
         ops: MutableList<PdfOp>,
         symbols: List<TypeSymbol>,
@@ -823,18 +837,21 @@ object GuestListPdfLayout {
         palette: GuestListPdfPalette,
         m: PdfTextMeasurer,
     ) {
+        val minLabel = m.width("…", PdfWeight.REGULAR, LEGEND_SIZE)
         var x = MARGIN_SIDE
-        for (symbol in symbols) {
+        symbols.forEachIndexed { index, symbol ->
             val word = when (symbol) {
                 TypeSymbol.VOLUNTEER -> labels.legendVolunteer
                 TypeSymbol.TEMPORARY -> labels.legendTemporary
                 TypeSymbol.EXTERNAL -> labels.legendExternal
             }
-            val width = m.width(word, PdfWeight.REGULAR, LEGEND_SIZE)
-            if (x + SYMBOL_COLUMN + width > right) break
+            val reserve = (symbols.size - index - 1) * (LEGEND_GAP + SYMBOL_COLUMN + minLabel)
+            val label = ellipsize(word, right - x - SYMBOL_COLUMN - reserve, PdfWeight.REGULAR, LEGEND_SIZE, m)
             ops += symbolOp(symbol, x + 3f, baseline - 2.6f, palette)
-            ops += PdfOp.Text(x + SYMBOL_COLUMN, baseline, word, PdfWeight.REGULAR, LEGEND_SIZE, palette.muted)
-            x += SYMBOL_COLUMN + width + 14f
+            if (label.isNotEmpty()) {
+                ops += PdfOp.Text(x + SYMBOL_COLUMN, baseline, label, PdfWeight.REGULAR, LEGEND_SIZE, palette.muted)
+            }
+            x += SYMBOL_COLUMN + maxOf(m.width(label, PdfWeight.REGULAR, LEGEND_SIZE), minLabel) + LEGEND_GAP
         }
     }
 

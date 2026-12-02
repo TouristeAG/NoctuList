@@ -215,6 +215,12 @@ object GuestListPdfSetup {
         )
     }
 
+    /** "Densité" only changes the 1-column table: shown only then; the saved value is kept. */
+    fun showsDensity(prefs: GuestListPdfPrefs): Boolean = prefs.columns == 1
+
+    /** "Par type" would show the type through the section titles: shown only with the type. */
+    fun showsGrouping(prefs: GuestListPdfPrefs): Boolean = prefs.showType
+
     /** The preview page to show: [current] kept within the pages, 0 when there are none. */
     fun previewPageIndex(current: Int, pageCount: Int): Int =
         if (pageCount <= 0) 0 else current.coerceIn(0, pageCount - 1)

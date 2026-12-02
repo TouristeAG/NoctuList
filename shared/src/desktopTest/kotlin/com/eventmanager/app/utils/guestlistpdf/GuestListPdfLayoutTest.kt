@@ -767,4 +767,54 @@ class GuestListPdfLayoutTest {
             assertTrue(v.all { it.y1 < firstText })
         }
     }
+
+    @Test fun gutterLineStopsAtTheLastRowOnTheLastPage() {
+        var checked = 0
+        for (cols in listOf(2, 3)) for (n in 100..220 step 7) {
+            val pages = layout(many(n).mapIndexed { i, it -> if (i % 3 == 0) it.copy(remark = "note") else it }, options(columns = cols))
+            pages.dropLast(1).forEach { p -> assertTrue(verticalLines(p).all { it.y2 == contentBottom }, "full columns: line to the bottom") }
+            val last = pages.last()
+            val gutters = verticalLines(last).sortedBy { it.x1 }
+            if (gutters.isEmpty()) continue
+            val rules = last.ops.filterIsInstance<PdfOp.Line>().filter { it.y1 == it.y2 }
+            fun columnBottom(c: Int) = rules.filter { columnOf(cols, it.x1) == c }.maxOf { it.y1 }
+            val lastColumn = gutters.size
+            gutters.forEachIndexed { i, g ->
+                val right = i + 1
+                if (right == lastColumn) {
+                    // The shorter (last) column ends at its last row; the line stops there.
+                    assertEquals(columnBottom(right), g.y2, 0.01f, "cols=$cols n=$n")
+                    assertTrue(g.y2 < contentBottom)
+                } else {
+                    assertEquals(contentBottom, g.y2)
+                }
+            }
+            checked++
+        }
+        assertTrue(checked >= 5, "cases with a gutter on the last page: $checked")
+    }
+
+    @Test fun legendKeepsEveryUsedSymbol() {
+        val long = labels.copy(
+            legendVolunteer = "Bénévole " + "x".repeat(120),
+            legendTemporary = "Liste temporaire " + "y".repeat(120),
+            legendExternal = "Ajouté à la main " + "z".repeat(120),
+        )
+        for (title in listOf("Soirée test", "")) {
+            val page = GuestListPdfLayout.layout(kinds, totals, options(columns = 3, title = title), long, measurer).first()
+            val t = page.ops.filterIsInstance<PdfOp.Text>()
+            val firstName = t.filter { it.text in setOf("Vol", "Tem", "Ext", "Per") }.minOf { it.baseline }
+            val legendSymbols = page.ops.filterIsInstance<PdfOp.Polygon>().filter { p -> p.points.indices.filter { it % 2 == 1 }.all { p.points[it] < firstName - 10f } }
+            assertEquals(3, legendSymbols.size, "title=$title")
+            val legendTexts = t.filter { it.text.startsWith("Bénévole") || it.text.startsWith("Liste") || it.text.startsWith("Ajouté") || it.text == "…" }
+            assertTrue(legendTexts.isNotEmpty())
+            for (op in legendTexts) {
+                assertTrue(op.x + measurer.width(op.text, op.weight, op.size) <= GuestListPdfLayout.PAGE_WIDTH - 46f, "inside: ${op.text}")
+            }
+            // Symbols do not overlap the text before them.
+            val xs = legendSymbols.map { p -> p.points.filterIndexed { i, _ -> i % 2 == 0 }.min() }.sorted()
+            assertTrue(xs.zipWithNext().all { (a, b) -> b > a + 6f })
+            assertTrue(xs.last() < GuestListPdfLayout.PAGE_WIDTH - 46f)
+        }
+    }
 }

@@ -445,7 +445,7 @@ fun GuestListPdfScreen(
                     updatePrefs { it.copy(showType = v) }
                 }
                 // Grouping by type would show the type through the section titles: A-Z only when it is hidden.
-                if (prefs.showType) {
+                if (GuestListPdfSetup.showsGrouping(prefs)) {
                     ChoiceRow(
                         label = stringResource(Res.string.guest_list_pdf_grouping),
                         choices = listOf(
@@ -456,15 +456,18 @@ fun GuestListPdfScreen(
                         onSelected = { g -> updatePrefs { it.copy(grouping = g) } },
                     )
                 }
-                ChoiceRow(
-                    label = stringResource(Res.string.guest_list_pdf_density),
-                    choices = listOf(
-                        false to stringResource(Res.string.guest_list_pdf_density_comfortable),
-                        true to stringResource(Res.string.guest_list_pdf_density_compact),
-                    ),
-                    selected = prefs.compact,
-                    onSelected = { c -> updatePrefs { it.copy(compact = c) } },
-                )
+                // Row heights are fixed in 2 and 3 columns: density only for 1 column, the saved value is kept.
+                if (GuestListPdfSetup.showsDensity(prefs)) {
+                    ChoiceRow(
+                        label = stringResource(Res.string.guest_list_pdf_density),
+                        choices = listOf(
+                            false to stringResource(Res.string.guest_list_pdf_density_comfortable),
+                            true to stringResource(Res.string.guest_list_pdf_density_compact),
+                        ),
+                        selected = prefs.compact,
+                        onSelected = { c -> updatePrefs { it.copy(compact = c) } },
+                    )
+                }
                 ChoiceRow(
                     label = stringResource(Res.string.guest_list_pdf_blank_lines),
                     choices = BLANK_LINE_CHOICES.map { it to it.toString() },

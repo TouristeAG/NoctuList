@@ -209,6 +209,18 @@ class GuestListPdfSetupTest {
     }
 
     @Test
+    fun densityShownOnlyForOneColumnAndGroupingOnlyWithType() {
+        assertTrue(GuestListPdfSetup.showsDensity(GuestListPdfPrefs(columns = 1)))
+        assertFalse(GuestListPdfSetup.showsDensity(GuestListPdfPrefs(columns = 2)))
+        assertFalse(GuestListPdfSetup.showsDensity(GuestListPdfPrefs(columns = 3)))
+        assertTrue(GuestListPdfSetup.showsGrouping(GuestListPdfPrefs(showType = true)))
+        assertFalse(GuestListPdfSetup.showsGrouping(GuestListPdfPrefs(showType = false)))
+        // The stored density is kept and still reaches the options.
+        val prefs = GuestListPdfPrefs(columns = 3, compact = true)
+        assertTrue(GuestListPdfSetup.options(prefs, "", "", dec1, dec1, 0L, Locale.FRENCH).compact)
+    }
+
+    @Test
     fun previewPageIndexIsClamped() {
         assertEquals(0, GuestListPdfSetup.previewPageIndex(current = 0, pageCount = 0))
         assertEquals(0, GuestListPdfSetup.previewPageIndex(current = 4, pageCount = 0))

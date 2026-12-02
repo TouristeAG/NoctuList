@@ -144,11 +144,12 @@ actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : P
             }
             close()
         }
-        canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = op.argb
-        })
+        fillPaint.color = op.argb
+        canvas.drawPath(path, fillPaint)
     }
+
+    /** Shared by every polygon; the engine draws one job at a time. */
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
     private fun drawImage(canvas: Canvas, op: PdfOp.Image) {
         val bitmap = decodeLogoBitmap(op.png) ?: return
