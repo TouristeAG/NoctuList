@@ -307,6 +307,14 @@ describe("portalRequests", () => {
     await assertSucceeds(setDoc(doc(db, path("portalRequests/vol1_PROFILE")), profile("vol1", { photo: true })));
   });
 
+  test("profile may change the gender to one of the app's values", async () => {
+    const db = portal("vol1").firestore();
+    await assertFails(setDoc(doc(db, path("portalRequests/vol1_PROFILE")), profile("vol1", { gender: "female" })));
+    await assertFails(setDoc(doc(db, path("portalRequests/vol1_PROFILE")), profile("vol1", { gender: "" })));
+    await assertFails(setDoc(doc(db, path("portalRequests/vol1_QR_EMAIL")), request("vol1", "QR_EMAIL", { gender: "MALE" })));
+    await assertSucceeds(setDoc(doc(db, path("portalRequests/vol1_PROFILE")), profile("vol1", { gender: "NON_BINARY" })));
+  });
+
   test("renewals are throttled and blocked while processing", async () => {
     const db = portal("vol1").firestore();
     await assertSucceeds(setDoc(doc(db, path("portalRequests/vol1_QR_EMAIL")), request("vol1", "QR_EMAIL")));
@@ -527,6 +535,7 @@ describe("guest requests and guest registration", () => {
     await assertSucceeds(setDoc(doc(db, path("portalRequests/vol1_GUEST_PROFILE")), guestProfile("vol1", { photo: true })));
     await assertFails(setDoc(doc(db, path("portalRequests/vol1_GUEST_PROFILE")), guestProfile("vol1", { photo: false })));
     await assertFails(setDoc(doc(db, path("portalRequests/vol1_GUEST_PROFILE")), guestProfile("vol1", { dateOfBirth: "2000-01-01" })));
+    await assertFails(setDoc(doc(db, path("portalRequests/vol1_GUEST_PROFILE")), guestProfile("vol1", { gender: "FEMALE" })));
     await assertFails(setDoc(doc(db, path("portalRequests/vol1_GUEST_PROFILE")), guestProfile("vol1", { firstName: "<b>" })));
     await assertFails(setDoc(doc(db, path("portalRequests/vol1_GUEST_QR_EMAIL")),
       request("vol1", "GUEST_QR_EMAIL", { photo: true })));

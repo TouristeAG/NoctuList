@@ -32,6 +32,7 @@ object GuestFormSiteBundle {
         "fonts/nunito-600.ttf",
         "fonts/nunito-700.ttf",
         "fonts/nunito-800.ttf",
+        "fonts/nunito-300-italic.ttf",
         "fonts/OFL.txt",
         "icons/icon-192.png",
         "icons/icon-512.png",

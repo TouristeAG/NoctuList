@@ -1575,6 +1575,85 @@
  {
   "fn": "parseRequest",
   "input": {
+   "requestId": "Abc123XyZ9_PROFILE",
+   "data": {
+    "uid": "Abc123XyZ9",
+    "type": "PROFILE",
+    "status": "PENDING",
+    "email": "Anna@Example.com",
+    "firstName": "Anna",
+    "lastName": "Rossi",
+    "phone": "079 123 45 67",
+    "gender": "NON_BINARY"
+   }
+  },
+  "expect": {
+   "requestId": "Abc123XyZ9_PROFILE",
+   "uid": "Abc123XyZ9",
+   "type": "PROFILE",
+   "status": "PENDING",
+   "email": "anna@example.com",
+   "firstName": "Anna",
+   "lastName": "Rossi",
+   "phone": "079 123 45 67",
+   "photo": false,
+   "gender": "NON_BINARY"
+  }
+ },
+ {
+  "fn": "parseRequest",
+  "input": {
+   "requestId": "Abc123XyZ9_PROFILE",
+   "data": {
+    "uid": "Abc123XyZ9",
+    "type": "PROFILE",
+    "status": "PENDING",
+    "email": "Anna@Example.com",
+    "firstName": "Anna",
+    "lastName": "Rossi",
+    "phone": "079 123 45 67",
+    "gender": "female"
+   }
+  },
+  "expect": null
+ },
+ {
+  "fn": "parseRequest",
+  "input": {
+   "requestId": "Abc123XyZ9_PROFILE",
+   "data": {
+    "uid": "Abc123XyZ9",
+    "type": "PROFILE",
+    "status": "PENDING",
+    "email": "Anna@Example.com",
+    "firstName": "Anna",
+    "lastName": "Rossi",
+    "phone": "079 123 45 67",
+    "gender": 1
+   }
+  },
+  "expect": null
+ },
+ {
+  "fn": "parseRequest",
+  "input": {
+   "requestId": "Abc123XyZ9_GUEST_PROFILE",
+   "data": {
+    "uid": "Abc123XyZ9",
+    "type": "GUEST_PROFILE",
+    "status": "PENDING",
+    "email": "Anna@Example.com",
+    "firstName": "Anna",
+    "lastName": "Rossi",
+    "phone": "079 123 45 67",
+    "gender": "FEMALE"
+   }
+  },
+  "expect": null
+ },
+ {
+  "fn": "parseRequest",
+  "input": {
    "requestId": "Abc123XyZ9_TEMP_GUEST_NAME",
    "data": {
     "uid": "Abc123XyZ9",

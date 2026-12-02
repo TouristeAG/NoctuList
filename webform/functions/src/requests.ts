@@ -342,8 +342,8 @@ async function volunteerHasPhoto(db: Firestore, orgId: string, uid: string): Pro
 }
 
 /**
- * Name, last name, phone and, when the request says so, the photo waiting in
- * `portalPhotoUploads/{uid}.jpg`. Admin rights and NFC cards are never touched. The published
+ * Name, last name, phone, the gender when the request carries one and, when the request says so,
+ * the photo waiting in `portalPhotoUploads/{uid}.jpg`. Admin rights and NFC cards are never touched. The published
  * page gets the same fields in the same transaction. The upload is always removed afterwards.
  */
 async function updateProfile(
@@ -407,11 +407,13 @@ async function saveProfile(
         name: request.firstName,
         lastNameAbbreviation: lastName,
         phone: request.phone,
+        ...(request.gender !== undefined ? { gender: request.gender } : {}),
         ...(photo !== null ? { profilePhotoPath: photo.path, profilePhotoUrl: photo.url } : {}),
         lastModified: Math.max(now, (millisOf(owner.get("lastModified")) ?? 0) + 1),
         sourceDeviceId: SERVER_SOURCE,
       });
       const fields: Data = { firstName: request.firstName, lastName, phone: request.phone };
+      if (request.gender !== undefined) fields.gender = request.gender;
       if (photo !== null && photo.account) Object.assign(fields, { hasPhoto: true, photoVersion: photo.version });
       const patch = patchedProjection(projection.data(), fields, now);
       if (patch !== null) tx.update(projectionRef, patch);

@@ -124,6 +124,8 @@ data class PortalRequest(
     val phone: String = "",
     /** PROFILE and GUEST_PROFILE only: a new photo waits in `portalPhotoUploads/{uid}.jpg`. */
     val photo: Boolean = false,
+    /** PROFILE only, when the portal sends one: the new gender. Null keeps the current one. */
+    val gender: Gender? = null,
     /** GOOGLE_LINK only: SHA-256 hex of the one-time link code. */
     val codeHash: String = "",
     /** TEMP_GUEST_NAME only: the guest's key on the account's temporary page, never its id. */
@@ -240,6 +242,12 @@ object PortalInputValidator {
                 lastName = cleanName(data["lastName"]) ?: return null,
                 phone = cleanPhone(data["phone"]) ?: return null,
                 photo = data["photo"] == true,
+                gender = when (val raw = data["gender"]) {
+                    null -> null
+                    // Guests have no gender; a volunteer's must be one of the app's values.
+                    else -> if (type != PortalRequestType.PROFILE || raw !is String) return null
+                    else Gender.entries.firstOrNull { it.name == raw } ?: return null
+                },
             )
             PortalRequestType.TEMP_GUEST_NAME -> {
                 // One of the two may be left empty; a non-empty one must be a valid name.

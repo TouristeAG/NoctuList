@@ -82,16 +82,33 @@ fieldset.step { border: 0; margin: 0; padding: 0; min-width: 0; }
   right: 6px;
   top: calc(50% + 3px);
   transform: translateY(-50%);
-  width: 34px;
-  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
   background: transparent;
+  color: var(--subtle);
   cursor: pointer;
-  opacity: 0.55;
-  font-size: 1rem;
+  transition: color 0.15s ease, background 0.15s ease;
 }
-.pw-toggle.on { opacity: 1; }
+.pw-toggle:hover { color: var(--primary); background: var(--container); }
+.pw-toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+.pw-toggle svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pw-toggle .eye-hide, .pw-toggle.on .eye-show { display: none; }
+.pw-toggle.on .eye-hide { display: block; }
+.pw-toggle.on { color: var(--primary); }
 
 .meter {
   height: 6px;
@@ -123,12 +140,35 @@ label.check {
   cursor: pointer;
 }
 label.check input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-content: center;
   width: 20px;
   height: 20px;
-  margin: 1px 0 0;
+  margin: 0;
+  padding: 0;
   flex: 0 0 auto;
-  accent-color: var(--primary);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--field);
+  cursor: pointer;
+  /* Centred on the first line of the text next to it. */
+  transform: translateY(calc((1.45em - 20px) / 2));
 }
+label.check input::after {
+  content: "";
+  width: 11px;
+  height: 11px;
+  background: var(--on-primary);
+  clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 26%, 86% 12%, 37% 72%);
+  transform: scale(0);
+  transition: transform 0.12s ease;
+}
+label.check input:checked { background: var(--primary); border-color: var(--primary); }
+label.check input:checked::after { transform: scale(1); }
+label.check input:hover { border-color: var(--primary); }
+label.check input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
 
 .nav-row { display: flex; gap: 12px; }
 .nav-row .ghost { flex: 0 0 34%; }
@@ -138,8 +178,28 @@ label.check input {
 /* ---------- Volunteer space ---------- */
 body.portal { --page-max: 1500px; }
 body.portal .auth-page { max-width: 460px; margin: 0 auto; }
+/* Sign-in and other account pages sit in the middle of the screen, under the top bar. */
+body.portal main.page:has(> .auth-page:not(.hidden)) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100dvh - var(--topbar-h, 72px));
+  box-sizing: border-box;
+}
+body.portal main.page:has(> .auth-page:not(.hidden)) > .auth-page { width: 100%; box-sizing: border-box; }
 
+/* NoctuSpace title on the sign-in card, drawn like the NoctuList title of the desktop app. */
+@font-face { font-family: "Nunito"; font-weight: 300; font-style: italic; font-display: swap; src: url("/fonts/nunito-300-italic.ttf") format("truetype"); }
 .auth-head { text-align: center; margin-bottom: 4px; }
+.brand-title {
+  margin: 0;
+  font-size: clamp(2.2rem, 9vw, 2.7rem);
+  line-height: 1.15;
+  color: var(--on);
+}
+.brand-lead { font-weight: 800; letter-spacing: 0.014em; }
+.brand-trail { font-weight: 300; font-style: italic; color: var(--primary); letter-spacing: 0.04em; }
+.brand-title + h1 { margin: 2px 0 10px; font-size: 1.2rem; font-weight: 700; color: var(--muted); }
 .auth-logo {
   width: 72px;
   height: 72px;
@@ -149,7 +209,7 @@ body.portal .auth-page { max-width: 460px; margin: 0 auto; }
   display: block;
 }
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.remember { margin-top: 14px; }
+.remember { margin-top: 14px; font-size: 0.9rem; }
 
 .dash-head {
   display: flex;

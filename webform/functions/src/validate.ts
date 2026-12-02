@@ -44,6 +44,8 @@ export interface PortalRequest {
   phone: string;
   /** PROFILE and GUEST_PROFILE only: a new photo waits in `portalPhotoUploads/{uid}.jpg`. */
   photo: boolean;
+  /** PROFILE only, when the portal sends one: the new gender (absent keeps the current one). */
+  gender?: string;
   /** GOOGLE_LINK only: SHA-256 hex of the one-time link code. */
   codeHash?: string;
   /** TEMP_GUEST_NAME only: the guest's key on the account's temporary page (never its id). */
@@ -176,7 +178,11 @@ export function parseRequest(requestId: string, data: Record<string, unknown>): 
     const lastName = cleanName(data.lastName);
     const phone = cleanPhone(data.phone);
     if (firstName === null || lastName === null || phone === null) return null;
-    return { requestId, uid, type, status, email, firstName, lastName, phone, photo: data.photo === true };
+    const base = { requestId, uid, type, status, email, firstName, lastName, phone, photo: data.photo === true };
+    if (data.gender === undefined || data.gender === null) return base;
+    // Guests have no gender; a volunteer's must be one of the app's values.
+    if (type !== "PROFILE" || typeof data.gender !== "string" || !GENDERS.has(data.gender)) return null;
+    return { ...base, gender: data.gender };
   }
   if (type === "TEMP_GUEST_NAME") {
     const guestKey = str(data.guestKey);

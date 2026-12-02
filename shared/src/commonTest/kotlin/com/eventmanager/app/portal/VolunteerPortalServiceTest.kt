@@ -414,6 +414,28 @@ class VolunteerPortalServiceTest {
     }
 
     @Test
+    fun profileRequestChangesGenderOnlyWhenSent() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(listOf(volunteer("V1", "lea@example.org", enabled = true, uid = UID).copy(gender = Gender.FEMALE)))
+        startedService(gateway, host)
+        val key = "portalRequests/${UID}_PROFILE"
+        gateway.docs[key] = mapOf(
+            "uid" to UID, "type" to "PROFILE", "status" to "PENDING", "email" to "lea@example.org",
+            "firstName" to "Léa", "lastName" to "Martin", "phone" to "+41 79 999 99 99",
+        )
+        gateway.push("portalRequests")
+        assertEquals(Gender.FEMALE, host.volunteers.single().gender, "no gender in the request: unchanged")
+
+        gateway.docs[key] = mapOf(
+            "uid" to UID, "type" to "PROFILE", "status" to "PENDING", "email" to "lea@example.org",
+            "firstName" to "Léa", "lastName" to "Martin", "phone" to "+41 79 999 99 99", "gender" to "NON_BINARY",
+        )
+        gateway.push("portalRequests")
+        assertEquals(Gender.NON_BINARY, host.volunteers.single().gender)
+        assertEquals("DONE", gateway.docs[key]!!["status"])
+    }
+
+    @Test
     fun qrRequestsAreRefusedForAdminsAndWaitForADeviceThatCanMail() = runBlocking {
         val gateway = FakeGateway()
         val host = FakeHost(listOf(volunteer("V1", "lea@example.org", enabled = true, uid = UID, admin = true)))

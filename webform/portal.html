@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <script src="/theme.js?v=portal-2"></script>
   <link rel="stylesheet" href="/theme.css?v=root-1" />
-  <link rel="stylesheet" href="/portal.css?v=periods-1" />
+  <link rel="stylesheet" href="/portal.css?v=brand-2" />
 </head>
 <body class="portal">
   <canvas id="topo" aria-hidden="true"></canvas>
@@ -51,8 +51,8 @@
     <form class="card auth-page hidden" id="view-signin" novalidate>
       <div class="auth-head">
         <img class="auth-logo hidden" id="signin-logo" alt="" />
+        <p class="brand-title" translate="no"><span class="brand-lead">Noctu</span><span class="brand-trail">Space</span></p>
         <h1 data-i18n="signInTitle">Sign in</h1>
-        <p class="lead" data-i18n="signInLead"></p>
       </div>
       <p class="notice hidden" id="signin-notice"></p>
       <label>
@@ -63,7 +63,7 @@
         <span data-i18n="password">Password</span>
         <span class="pw-wrap">
           <input id="signin-password" type="password" autocomplete="current-password" maxlength="128" required />
-          <button type="button" class="pw-toggle" data-target="signin-password" aria-label="Show password">👁</button>
+          <button type="button" class="pw-toggle" data-target="signin-password" aria-label="Show password"><svg class="eye-show" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-hide" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.8 17.8 0 0 1-2.6 3.5M6.6 6.6A17.6 17.6 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></svg></button>
         </span>
       </label>
       <label class="check remember">
@@ -164,6 +164,6 @@
     <button type="button" class="primary" id="qr-close" data-i18n="close">Close</button>
   </dialog>
   <script type="module" src="/topo.js?v=topo-perf-1"></script>
-  <script type="module" src="/portal.js?v=pwa-1"></script>
+  <script type="module" src="/portal.js?v=brand-1"></script>
 </body>
 </html>

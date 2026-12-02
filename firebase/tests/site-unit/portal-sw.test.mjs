@@ -63,7 +63,7 @@ test("siteFilesNetworkFirstPinnedSdkCacheFirst", () => {
 });
 
 test("cacheNameBumped", () => {
-  assert.equal(vm.runInContext("CACHE", sw), "portal-v15");
+  assert.equal(vm.runInContext("CACHE", sw), "portal-v17");
 });
 
 test("i18nImportedWithOneSpecifier", () => {

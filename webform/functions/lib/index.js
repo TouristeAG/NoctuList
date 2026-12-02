@@ -125,7 +125,10 @@ function parseRequest(requestId, data) {
     const lastName = cleanName(data.lastName);
     const phone = cleanPhone(data.phone);
     if (firstName === null || lastName === null || phone === null) return null;
-    return { requestId, uid, type, status, email, firstName, lastName, phone, photo: data.photo === true };
+    const base = { requestId, uid, type, status, email, firstName, lastName, phone, photo: data.photo === true };
+    if (data.gender === void 0 || data.gender === null) return base;
+    if (type !== "PROFILE" || typeof data.gender !== "string" || !GENDERS.has(data.gender)) return null;
+    return { ...base, gender: data.gender };
   }
   if (type === "TEMP_GUEST_NAME") {
     const guestKey = str(data.guestKey);
@@ -1607,11 +1610,13 @@ async function saveProfile(db, bucket, orgId, requestId, request, kind) {
         name: request.firstName,
         lastNameAbbreviation: lastName,
         phone: request.phone,
+        ...request.gender !== void 0 ? { gender: request.gender } : {},
         ...photo !== null ? { profilePhotoPath: photo.path, profilePhotoUrl: photo.url } : {},
         lastModified: Math.max(now, (millisOf(owner.get("lastModified")) ?? 0) + 1),
         sourceDeviceId: SERVER_SOURCE
       });
       const fields = { firstName: request.firstName, lastName, phone: request.phone };
+      if (request.gender !== void 0) fields.gender = request.gender;
       if (photo !== null && photo.account) Object.assign(fields, { hasPhoto: true, photoVersion: photo.version });
       const patch = patchedProjection(projection.data(), fields, now);
       if (patch !== null) tx.update(projectionRef, patch);

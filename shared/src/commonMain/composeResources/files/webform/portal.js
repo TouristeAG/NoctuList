@@ -57,6 +57,7 @@ import {
 import { cachedQrEntries, clearQr, closeQrDialog, isStaleFor, missingIsFinal, openQrDialog, readCachedQr, storeQr } from "./portal-qr.js?v=guest-8";
 import {
   EMAIL_RE,
+  GENDERS,
   authErrorKey,
   chooseProfile,
   guestListCounts,
@@ -2665,6 +2666,11 @@ function profileForm(onDone) {
   const first = el("input", { value: p.firstName || "", maxlength: "60", autocomplete: "given-name" });
   const last = el("input", { value: p.lastName || "", maxlength: "60", autocomplete: "family-name" });
   const phone = el("input", { type: "tel", value: p.phone || "", maxlength: "32", autocomplete: "tel" });
+  // Guests have no gender. A page without one starts on "Choose…" and must pick before saving.
+  const gender = activeKind === "guest" ? null : el("select", { class: "field" },
+    el("option", { value: "", text: t("genderChoose") }),
+    ...GENDERS.map((g) => el("option", { value: g, text: t(`gender${g}`) })));
+  if (gender) gender.value = GENDERS.includes(p.gender) ? p.gender : "";
   const msg = el("p", { class: "hidden", role: "status" });
   const save = el("button", { type: "submit", class: "primary", text: t("save") });
   const say = (cls, key) => {
@@ -2679,7 +2685,11 @@ function profileForm(onDone) {
     el("div", { class: "row-2" },
       el("label", {}, el("span", { text: t("firstName") }), first),
       el("label", {}, el("span", { text: t("lastName") }), last)),
-    el("label", {}, el("span", { text: t("phone") }), phone),
+    gender
+      ? el("div", { class: "row-2" },
+        el("label", {}, el("span", { text: t("phone") }), phone),
+        el("label", {}, el("span", { text: t("gender") }), gender))
+      : el("label", {}, el("span", { text: t("phone") }), phone),
     msg,
     save);
   form.addEventListener("submit", async (event) => {
@@ -2696,6 +2706,7 @@ function profileForm(onDone) {
     if (!firstName) return fail("errName", first);
     if (!lastName) return fail("errName", last);
     if (!phoneValue) return fail("errPhone", phone);
+    if (gender && !GENDERS.includes(gender.value)) return fail("errGender", gender);
     const type = requestType("PROFILE");
     if (isWaiting(requests[type])) return fail("profilePending", first);
     if (requestCooldownMinutes(type) > 0) return fail("profileWait", first);
@@ -2713,7 +2724,13 @@ function profileForm(onDone) {
       }
     }
     try {
-      await sendRequest(type, { firstName, lastName, phone: phoneValue, ...(blob ? { photo: true } : {}) });
+      await sendRequest(type, {
+        firstName,
+        lastName,
+        phone: phoneValue,
+        ...(gender ? { gender: gender.value } : {}),
+        ...(blob ? { photo: true } : {}),
+      });
       say("success", "profileSent");
       onDone?.();
     } catch (error) {

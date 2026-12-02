@@ -270,6 +270,22 @@ describe("onPortalRequestWritten: PROFILE", () => {
     assert.ok(!projection.payload.includes(existing.id));
   });
 
+  test("profileGenderUpdatesVolunteerAndProjection", async () => {
+    const org = await newOrg();
+    const uid = newUid("profileGender");
+    const existing = await addVolunteer(org, { portalUid: uid, gender: "FEMALE" });
+    const payload = JSON.stringify({ firstName: "Léa", lastName: "MARTIN", phone: "079 000 00 00", gender: "FEMALE", shifts: [] });
+    await db.doc(`orgs/${org}/volunteerPortal/${uid}`).set({ schema: 2, payload, contentHash: sha256(payload), updatedAt: 1 });
+
+    const ref = await sendRequest(org, uid, "PROFILE", {
+      firstName: "Léa", lastName: "Martin", phone: "079 000 00 00", gender: "NON_BINARY",
+    });
+    assertResult(await waitResult(ref), "DONE", "");
+    assert.equal((await volunteer(org, existing.id)).gender, "NON_BINARY");
+    const patched = JSON.parse((await db.doc(`orgs/${org}/volunteerPortal/${uid}`).get()).data().payload);
+    assert.equal(patched.gender, "NON_BINARY");
+  });
+
   test("profilePhotoReplacesPhotoWithNewVersion", async () => {
     const org = await newOrg();
     await db.doc(`orgs/${org}/institutionSettings/profile_photos_enabled`).set({ value: "true", lastModified: 1 });

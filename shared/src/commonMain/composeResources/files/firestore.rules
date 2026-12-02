@@ -1,5 +1,5 @@
 rules_version = '2';
-// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 22
+// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 23
 // Republish this exact file in Firebase Console → Firestore → Rules after every app update,
 // otherwise members that already exist cannot re-join their organization.
 service cloud.firestore {
@@ -698,9 +698,13 @@ service cloud.firestore {
         && d.email == request.auth.token.get('email', '')
         && (
           (d.type in ['PROFILE', 'GUEST_PROFILE']
-            && d.keys().hasOnly(['uid', 'type', 'status', 'requestedAt', 'email', 'firstName', 'lastName', 'phone', 'photo'])
+            && d.keys().hasOnly(['uid', 'type', 'status', 'requestedAt', 'email', 'firstName', 'lastName', 'phone', 'photo', 'gender'])
             // photo: a new picture waits in portalPhotoUploads/{uid}.jpg.
             && d.get('photo', true) == true
+            // gender: volunteers only, left unchanged when absent (guests have none).
+            && (!('gender' in d)
+                || (d.type == 'PROFILE'
+                    && d.gender in ['FEMALE', 'MALE', 'NON_BINARY', 'OTHER', 'PREFER_NOT_TO_DISCLOSE']))
             && validPersonName(d.firstName)
             && validPersonName(d.lastName)
             && validPhone(d.phone))

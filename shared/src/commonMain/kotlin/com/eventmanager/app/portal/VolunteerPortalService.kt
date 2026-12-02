@@ -612,8 +612,8 @@ class VolunteerPortalService(
     }
 
     /**
-     * Name, last name, phone and, when the request says so, the photo waiting in
-     * `portalPhotoUploads/{uid}.jpg`. Same answers as updateProfile in the Cloud Functions.
+     * Name, last name, phone, the gender when the request carries one and, when the request says
+     * so, the photo waiting in `portalPhotoUploads/{uid}.jpg`. Same answers as updateProfile in the Cloud Functions.
      */
     private suspend fun updateProfile(request: PortalRequest, owner: Volunteer?, uploadPath: String, now: Long) {
         val requestId = request.requestId
@@ -630,6 +630,7 @@ class VolunteerPortalService(
             name = request.firstName,
             lastNameAbbreviation = request.lastName.uppercase(),
             phoneNumber = request.phone,
+            gender = request.gender ?: owner.gender,
             lastModified = maxOf(now, owner.lastModified + 1),
         )
         val ok = (updated == owner || host.saveVolunteer(updated)) &&
