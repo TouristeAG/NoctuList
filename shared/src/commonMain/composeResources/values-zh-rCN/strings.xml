@@ -3008,8 +3008,6 @@
     <string name="guest_list_pdf_search">搜索</string>
     <string name="guest_list_pdf_add_person">添加人员</string>
     <string name="guest_list_pdf_empty">当前设置下没有人员</string>
-    <string name="guest_list_pdf_summary">%1$d 人 · %2$d +1</string>
-    <string name="guest_list_pdf_summary_one">1 人 · %1$d +1</string>
     <string name="guest_list_pdf_name">姓名</string>
     <string name="guest_list_pdf_plus_ones">+1</string>
     <string name="guest_list_pdf_type">类型</string>
@@ -3048,9 +3046,15 @@
     <string name="guest_list_pdf_label_from_day">%s 起</string>
     <string name="guest_list_pdf_label_entries_left_one">剩余 1 次</string>
     <string name="guest_list_pdf_label_entries_left_many">剩余 %d 次</string>
+    <string name="guest_list_pdf_label_nobody_on_list">名单上没有人</string>
+    <string name="guest_list_pdf_label_on_list">名单上共 %s</string>
+    <string name="guest_list_pdf_label_on_list_breakdown">名单上共 %1$s：%2$s和%3$s</string>
     <string name="guest_list_pdf_label_people">%d 人</string>
     <string name="guest_list_pdf_label_people_one">1 人</string>
-    <string name="guest_list_pdf_label_plus_ones">%d +1</string>
+    <string name="guest_list_pdf_label_companions_one">可带 1 位同行者</string>
+    <string name="guest_list_pdf_label_companions_many">可带 %d 位同行者</string>
+    <string name="guest_list_pdf_label_max_entries">%1$s，最多 %2$d 人入场</string>
+    <string name="guest_list_pdf_label_plus_ones_inline">(+%d)</string>
     <string name="guest_list_pdf_label_volunteers">%d 名志愿者</string>
     <string name="guest_list_pdf_label_volunteers_one">1 名志愿者</string>
     <string name="guest_list_pdf_label_guests">%d 名宾客</string>

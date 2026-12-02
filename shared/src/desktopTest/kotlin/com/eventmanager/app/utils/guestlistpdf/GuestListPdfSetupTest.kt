@@ -131,7 +131,8 @@ class GuestListPdfSetupTest {
         val keys = listOf(
             "heading", "col_name", "col_type", "col_plus_ones", "col_validity", "col_remarks", "volunteer", "guest",
             "list_prefix", "only_day", "until_day", "from_day", "entries_left_one", "entries_left_many",
-            "people", "people_one", "plus_ones", "volunteers", "volunteers_one", "guests", "guests_one", "generated_on", "period_range",
+            "nobody_on_list", "on_list", "on_list_breakdown", "people", "people_one", "companions_one", "companions_many",
+            "max_entries", "plus_ones_inline", "volunteers", "volunteers_one", "guests", "guests_one", "generated_on", "period_range",
             "section_volunteers", "section_permanent", "section_temporary", "section_external",
         )
         val xml = File("src/commonMain/composeResources/values/strings.xml").readText()

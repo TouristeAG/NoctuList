@@ -32,9 +32,15 @@ val GuestListPdfEnglishLabels = GuestListPdfLabels(
     fromDay = "From %s",
     entriesLeftOne = "1 entry left",
     entriesLeftMany = "%d entries left",
+    nobodyOnList = "Nobody on the list",
+    onList = "%s on the list",
+    onListBreakdown = "%1${'$'}s on the list: %2${'$'}s and %3${'$'}s",
     people = "%d people",
     peopleOne = "1 person",
-    plusOnes = "%d +1",
+    companionsOne = "1 possible companion",
+    companionsMany = "%d possible companions",
+    maxEntries = "%1${'$'}s, so %2${'$'}d entries at most",
+    plusOnesInline = "(+%d)",
     volunteers = "%d volunteers",
     volunteersOne = "1 volunteer",
     guests = "%d guests",
@@ -152,7 +158,8 @@ object GuestListPdfSetup {
         listOf(
             heading, colName, colType, colPlusOnes, colValidity, colRemarks, volunteer, guest,
             listPrefix, onlyDay, untilDay, fromDay, entriesLeftOne, entriesLeftMany,
-            people, peopleOne, plusOnes, volunteers, volunteersOne, guests, guestsOne, generatedOn, periodRange,
+            nobodyOnList, onList, onListBreakdown, people, peopleOne, companionsOne, companionsMany,
+            maxEntries, plusOnesInline, volunteers, volunteersOne, guests, guestsOne, generatedOn, periodRange,
             sectionVolunteers, sectionPermanent, sectionTemporary, sectionExternal,
         )
     }

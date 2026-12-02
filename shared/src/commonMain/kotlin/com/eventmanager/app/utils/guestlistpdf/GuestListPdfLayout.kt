@@ -80,9 +80,20 @@ data class GuestListPdfLabels(
     val fromDay: String,
     val entriesLeftOne: String,
     val entriesLeftMany: String,
+    /** "Personne sur la liste" */
+    val nobodyOnList: String,
+    /** "%s sur la liste", %s = "3 bénévoles" */
+    val onList: String,
+    /** "%1$s sur la liste : %2$s et %3$s" */
+    val onListBreakdown: String,
     val people: String,
     val peopleOne: String,
-    val plusOnes: String,
+    val companionsOne: String,
+    val companionsMany: String,
+    /** "%1$s, soit %2$d entrées au maximum" */
+    val maxEntries: String,
+    /** "(+%d)", written after the name when there are no checkboxes. */
+    val plusOnesInline: String,
     val volunteers: String,
     val volunteersOne: String,
     val guests: String,
@@ -118,6 +129,7 @@ object GuestListPdfLayout {
     private const val TITLE_SIZE = 25.5f
     private const val VENUE_TITLE_SIZE = 11.25f
     private const val TOTALS_SIZE = 8.6f
+    private const val TOTALS_LINE_GAP = 12f
     private const val HEADER_SIZE = 6.75f
     private const val ROW_SIZE = 9f
     private const val TYPE_SIZE = 8.25f
@@ -138,8 +150,25 @@ object GuestListPdfLayout {
     private val ZONE = ZoneId.of("Europe/Zurich")
     private const val SEP = " · "
 
+    /** Name column width: the +1 column only exists with checkboxes (without it the width goes to the name). */
     fun nameColumnWidth(checkboxes: Boolean): Float =
-        CONTENT_WIDTH - COL_TYPE - COL_PLUS - COL_VALIDITY - COL_REMARKS - (if (checkboxes) COL_CHECK else 0f)
+        CONTENT_WIDTH - COL_TYPE - COL_VALIDITY - COL_REMARKS - (if (checkboxes) COL_CHECK + COL_PLUS else 0f)
+
+    /** One line, or two when there are +1: who is on the list, then how many entries at most. */
+    fun totalsLines(totals: GuestListTotals, labels: GuestListPdfLabels): List<String> {
+        fun people(n: Int) = if (n == 1) labels.peopleOne else fill(labels.people, n)
+        fun volunteers(n: Int) = if (n == 1) labels.volunteersOne else fill(labels.volunteers, n)
+        fun guests(n: Int) = if (n == 1) labels.guestsOne else fill(labels.guests, n)
+        if (totals.people <= 0) return listOf(labels.nobodyOnList)
+        val first = when {
+            totals.guests == 0 -> fill(labels.onList, volunteers(totals.volunteers))
+            totals.volunteers == 0 -> fill(labels.onList, guests(totals.guests))
+            else -> fill(labels.onListBreakdown, people(totals.people), volunteers(totals.volunteers), guests(totals.guests))
+        }
+        if (totals.plusOnes <= 0) return listOf(first)
+        val companions = if (totals.plusOnes == 1) labels.companionsOne else fill(labels.companionsMany, totals.plusOnes)
+        return listOf(first, fill(labels.maxEntries, companions, totals.people + totals.plusOnes))
+    }
 
     private sealed interface Item {
         data class Separator(val label: String) : Item
@@ -157,7 +186,8 @@ object GuestListPdfLayout {
         val palette = if (options.dark) GuestListPdfPalette.Dark else GuestListPdfPalette.Light
         val rowH = if (options.compact) ROW_HEIGHT_COMPACT else ROW_HEIGHT
         val items = buildItems(entries, options, labels)
-        val columns = Columns(options.checkboxes)
+        val showValidity = entries.any { validityText(it.validity, options, labels).isNotEmpty() }
+        val columns = Columns(options.checkboxes, showValidity)
 
         val pageOps = mutableListOf<MutableList<PdfOp>>()
         var ops = mutableListOf<PdfOp>()
@@ -206,14 +236,16 @@ object GuestListPdfLayout {
     private fun topographyBackgroundOps(pageIndex: Int, palette: GuestListPdfPalette): List<PdfOp> =
         GuestListPdfTopo.contours(11 + 18 * pageIndex, PAGE_WIDTH, PAGE_HEIGHT, palette)
 
-    private class Columns(checkboxes: Boolean) {
+    /** A dropped validity column gives its width to the remarks column. */
+    private class Columns(checkboxes: Boolean, showValidity: Boolean) {
         val checkX: Float? = if (checkboxes) MARGIN_SIDE else null
         val nameX = MARGIN_SIDE + (if (checkboxes) COL_CHECK else 0f)
         val nameW = nameColumnWidth(checkboxes)
-        val typeX = nameX + nameW
-        val plusX = typeX + COL_TYPE
-        val validityX = plusX + COL_PLUS
-        val remarksX = validityX + COL_VALIDITY
+        val plusX: Float? = if (checkboxes) nameX + nameW else null
+        val typeX = nameX + nameW + (if (checkboxes) COL_PLUS else 0f)
+        val validityX: Float? = if (showValidity) typeX + COL_TYPE else null
+        val remarksX = typeX + COL_TYPE + (if (showValidity) COL_VALIDITY else 0f)
+        val remarksW = RIGHT_EDGE - remarksX
     }
 
     // ---- items ----
@@ -297,13 +329,10 @@ object GuestListPdfLayout {
             ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(options.title, leftMax, PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, m), PdfWeight.SEMIBOLD, VENUE_TITLE_SIZE, palette.muted)
         }
         y += 17f
-        val totalsLine = listOf(
-            if (totals.people == 1) labels.peopleOne else fill(labels.people, totals.people),
-            fill(labels.plusOnes, totals.plusOnes),
-            if (totals.volunteers == 1) labels.volunteersOne else fill(labels.volunteers, totals.volunteers),
-            if (totals.guests == 1) labels.guestsOne else fill(labels.guests, totals.guests),
-        ).joinToString(SEP)
-        ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(totalsLine, CONTENT_WIDTH, PdfWeight.REGULAR, TOTALS_SIZE, m), PdfWeight.REGULAR, TOTALS_SIZE, palette.muted)
+        totalsLines(totals, labels).forEachIndexed { i, line ->
+            if (i > 0) y += TOTALS_LINE_GAP
+            ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(line, CONTENT_WIDTH, PdfWeight.REGULAR, TOTALS_SIZE, m), PdfWeight.REGULAR, TOTALS_SIZE, palette.muted)
+        }
         return maxOf(y, infoY) + 16f
     }
 
@@ -336,9 +365,9 @@ object GuestListPdfLayout {
             ops += PdfOp.Text(x, baseline, s.uppercase(locale), PdfWeight.BOLD, HEADER_SIZE, palette.subtle)
         }
         head(c.nameX, labels.colName)
+        c.plusX?.let { head(it, labels.colPlusOnes) }
         head(c.typeX, labels.colType)
-        head(c.plusX, labels.colPlusOnes)
-        head(c.validityX, labels.colValidity)
+        c.validityX?.let { head(it, labels.colValidity) }
         head(c.remarksX, labels.colRemarks)
         val lineY = top + HEADER_ROW_HEIGHT - 2f
         ops += PdfOp.Line(MARGIN_SIDE, lineY, RIGHT_EDGE, lineY, 0.9f, palette.lineStrong)
@@ -376,7 +405,11 @@ object GuestListPdfLayout {
         }
 
         c.checkX?.let { drawBox(ops, it, top, rowH, 9f, palette) }
-        cell(c.nameX, c.nameW, e.name, PdfWeight.BOLD, ROW_SIZE, palette.text)
+        if (e.plusOnes > 0 && c.plusX == null) {
+            nameWithInlinePlusOnes(ops, e, c, labels, palette, measurer, baseline(ROW_SIZE))
+        } else {
+            cell(c.nameX, c.nameW, e.name, PdfWeight.BOLD, ROW_SIZE, palette.text)
+        }
 
         val isVolunteer = typeIsVolunteer(e)
         cell(
@@ -385,22 +418,46 @@ object GuestListPdfLayout {
             if (isVolunteer) palette.primary else palette.muted,
         )
 
-        if (e.plusOnes > 0) {
-            if (options.checkboxes && e.plusOnes <= MAX_PLUS_BOXES) {
+        if (e.plusOnes > 0 && c.plusX != null) {
+            if (e.plusOnes <= MAX_PLUS_BOXES) {
                 for (i in 0 until e.plusOnes) {
                     drawBox(ops, c.plusX + i * (CHECK_SIZE + CHECK_GAP), top, rowH, CHECK_SIZE, palette)
                 }
             } else {
-                // Without checkboxes, or when more than fit in the column, show the count as text.
+                // More than fit in the column: show the count as text.
                 cell(c.plusX, COL_PLUS, "+${e.plusOnes}", PdfWeight.REGULAR, TYPE_SIZE, palette.muted)
             }
         }
 
-        cell(c.validityX, COL_VALIDITY, validityText(e.validity, options, labels), PdfWeight.REGULAR, SMALL_SIZE, palette.muted)
-        cell(c.remarksX, COL_REMARKS, e.remark, PdfWeight.REGULAR, SMALL_SIZE, palette.subtle)
+        c.validityX?.let {
+            cell(it, COL_VALIDITY, validityText(e.validity, options, labels), PdfWeight.REGULAR, SMALL_SIZE, palette.muted)
+        }
+        cell(c.remarksX, c.remarksW, e.remark, PdfWeight.REGULAR, SMALL_SIZE, palette.subtle)
 
         val lineY = top + rowH
         ops += PdfOp.Line(MARGIN_SIDE, lineY, RIGHT_EDGE, lineY, 0.5f, palette.line)
+    }
+
+    /** "Name (+n)": the name is shortened first so the parenthesis always stays whole inside the column. */
+    private fun nameWithInlinePlusOnes(
+        ops: MutableList<PdfOp>,
+        e: GuestListEntry,
+        c: Columns,
+        labels: GuestListPdfLabels,
+        palette: GuestListPdfPalette,
+        m: PdfTextMeasurer,
+        baseline: Float,
+    ) {
+        val plus = fill(labels.plusOnesInline, e.plusOnes)
+        val plusWidth = m.width(plus, PdfWeight.REGULAR, ROW_SIZE)
+        val gap = m.width(" ", PdfWeight.REGULAR, ROW_SIZE)
+        val name = ellipsize(e.name, c.nameW - CELL_PADDING - plusWidth - gap, PdfWeight.BOLD, ROW_SIZE, m)
+        var x = c.nameX
+        if (name.isNotEmpty()) {
+            ops += PdfOp.Text(x, baseline, name, PdfWeight.BOLD, ROW_SIZE, palette.text)
+            x += m.width(name, PdfWeight.BOLD, ROW_SIZE) + gap
+        }
+        ops += PdfOp.Text(x, baseline, plus, PdfWeight.REGULAR, ROW_SIZE, palette.muted)
     }
 
     private fun drawBox(ops: MutableList<PdfOp>, x: Float, top: Float, rowH: Float, size: Float, palette: GuestListPdfPalette) {
@@ -460,9 +517,13 @@ object GuestListPdfLayout {
 
     private val placeholder = Regex("%(\\d+\\$)?[sd]")
 
-    private fun fill(template: String, vararg args: Any): String {
-        var i = 0
-        return placeholder.replace(template) { args.getOrNull(i++)?.toString() ?: "" }
+    /** Fills `%s` / `%d` in order, or `%2$s` style placeholders by position. */
+    internal fun fill(template: String, vararg args: Any): String {
+        var next = 0
+        return placeholder.replace(template) { match ->
+            val index = match.groupValues[1].removeSuffix("$").toIntOrNull()?.minus(1) ?: next++
+            args.getOrNull(index)?.toString() ?: ""
+        }
     }
 
     private fun ellipsize(text: String, maxWidth: Float, weight: PdfWeight, size: Float, m: PdfTextMeasurer): String {

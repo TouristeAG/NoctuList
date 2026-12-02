@@ -102,8 +102,6 @@ import com.eventmanager.app.resources.guest_list_pdf_section_people
 import com.eventmanager.app.resources.guest_list_pdf_section_who
 import com.eventmanager.app.resources.guest_list_pdf_show_unique_count
 import com.eventmanager.app.resources.guest_list_pdf_start_date
-import com.eventmanager.app.resources.guest_list_pdf_summary
-import com.eventmanager.app.resources.guest_list_pdf_summary_one
 import com.eventmanager.app.resources.guest_list_pdf_temporary
 import com.eventmanager.app.resources.guest_list_pdf_title
 import com.eventmanager.app.resources.guest_list_pdf_topography
@@ -155,9 +153,10 @@ private class GuestListPdfEngineHolder {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun guestListPdfSummary(totals: GuestListTotals): String =
-    if (totals.people == 1) stringResource(Res.string.guest_list_pdf_summary_one, totals.plusOnes)
-    else stringResource(Res.string.guest_list_pdf_summary, totals.people, totals.plusOnes)
+private fun guestListPdfSummary(totals: GuestListTotals): String {
+    val labels = rememberGuestListPdfLabels()
+    return GuestListPdfLayout.totalsLines(totals, labels).joinToString("\n")
+}
 
 @Composable
 fun GuestListPdfScreen(

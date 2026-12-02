@@ -3013,8 +3013,6 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="guest_list_pdf_search">Quaere</string>
     <string name="guest_list_pdf_add_person">Personam adde</string>
     <string name="guest_list_pdf_empty">Nemo his optionibus</string>
-    <string name="guest_list_pdf_summary">%1$d personae · %2$d +1</string>
-    <string name="guest_list_pdf_summary_one">1 persona · %1$d +1</string>
     <string name="guest_list_pdf_name">Nomen</string>
     <string name="guest_list_pdf_plus_ones">+1</string>
     <string name="guest_list_pdf_type">Genus</string>
@@ -3053,9 +3051,15 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="guest_list_pdf_label_from_day">Ab %s</string>
     <string name="guest_list_pdf_label_entries_left_one">1 introitus reliquus</string>
     <string name="guest_list_pdf_label_entries_left_many">%d introitus reliqui</string>
+    <string name="guest_list_pdf_label_nobody_on_list">Nemo in indice</string>
+    <string name="guest_list_pdf_label_on_list">%s in indice</string>
+    <string name="guest_list_pdf_label_on_list_breakdown">%1$s in indice: %2$s et %3$s</string>
     <string name="guest_list_pdf_label_people">%d personae</string>
     <string name="guest_list_pdf_label_people_one">1 persona</string>
-    <string name="guest_list_pdf_label_plus_ones">%d +1</string>
+    <string name="guest_list_pdf_label_companions_one">1 comes possibilis</string>
+    <string name="guest_list_pdf_label_companions_many">%d comites possibiles</string>
+    <string name="guest_list_pdf_label_max_entries">%1$s, id est %2$d aditus ad summum</string>
+    <string name="guest_list_pdf_label_plus_ones_inline">(+%d)</string>
     <string name="guest_list_pdf_label_volunteers">%d voluntarii</string>
     <string name="guest_list_pdf_label_volunteers_one">1 voluntarius</string>
     <string name="guest_list_pdf_label_guests">%d hospites</string>

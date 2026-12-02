@@ -3003,8 +3003,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_search">Search</string>
     <string name="guest_list_pdf_add_person">Add a person</string>
     <string name="guest_list_pdf_empty">Nobody with these settings</string>
-    <string name="guest_list_pdf_summary">%1$d people · %2$d +1</string>
-    <string name="guest_list_pdf_summary_one">1 person · %1$d +1</string>
     <string name="guest_list_pdf_name">Name</string>
     <string name="guest_list_pdf_plus_ones">+1</string>
     <string name="guest_list_pdf_type">Type</string>
@@ -3043,9 +3041,15 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_label_from_day">From %s</string>
     <string name="guest_list_pdf_label_entries_left_one">1 entry left</string>
     <string name="guest_list_pdf_label_entries_left_many">%d entries left</string>
+    <string name="guest_list_pdf_label_nobody_on_list">Nobody on the list</string>
+    <string name="guest_list_pdf_label_on_list">%s on the list</string>
+    <string name="guest_list_pdf_label_on_list_breakdown">%1$s on the list: %2$s and %3$s</string>
     <string name="guest_list_pdf_label_people">%d people</string>
     <string name="guest_list_pdf_label_people_one">1 person</string>
-    <string name="guest_list_pdf_label_plus_ones">%d +1</string>
+    <string name="guest_list_pdf_label_companions_one">1 possible companion</string>
+    <string name="guest_list_pdf_label_companions_many">%d possible companions</string>
+    <string name="guest_list_pdf_label_max_entries">%1$s, so %2$d entries at most</string>
+    <string name="guest_list_pdf_label_plus_ones_inline">(+%d)</string>
     <string name="guest_list_pdf_label_volunteers">%d volunteers</string>
     <string name="guest_list_pdf_label_volunteers_one">1 volunteer</string>
     <string name="guest_list_pdf_label_guests">%d guests</string>
