@@ -230,6 +230,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_VOLUNTEER_PORTAL_GOOGLE_AUTO = "volunteer_portal_google_auto"
         private const val KEY_VOLUNTEER_PORTAL_GOOGLE_TEMPLATE = "volunteer_portal_google_template"
         private const val KEY_PENDING_SIGNUP_FORMS = "volunteer_portal_pending_signup_forms"
+        private const val KEY_GUEST_LIST_PDF_PREFS = "guest_list_pdf_prefs"
         private const val KEY_PORTAL_PUBLISHED_HASHES = "volunteer_portal_published_hashes"
         private const val KEY_GUEST_FORMS_BILLETERIE_VALIDATE_ENABLED =
             "guest_forms_billeterie_validate_enabled"
@@ -601,6 +602,29 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun savePendingSignupFormsJson(json: String) {
         storage.putString(KEY_PENDING_SIGNUP_FORMS, json)
+    }
+
+    /**
+     * Device-local: guest list PDF creator settings and manually added people (JSON object).
+     * The JSON lives in a file: desktop Preferences rejects values over ~8 KiB. A value left in
+     * Preferences by an older build is moved to the file on first read.
+     */
+    fun getGuestListPdfPrefsJson(): String {
+        com.eventmanager.app.data.guestlist.GuestListPdfPrefsStore.read()?.let { return it }
+        val legacy = runCatching { storage.getString(KEY_GUEST_LIST_PDF_PREFS, "") }.getOrNull().orEmpty()
+        if (legacy.isNotEmpty() && com.eventmanager.app.data.guestlist.GuestListPdfPrefsStore.save(legacy)) {
+            runCatching { storage.remove(KEY_GUEST_LIST_PDF_PREFS) }
+        }
+        return legacy
+    }
+
+    /** Called on every click and keystroke of the creator: never throws, a failed write is only logged. */
+    fun saveGuestListPdfPrefsJson(json: String) {
+        if (com.eventmanager.app.data.guestlist.GuestListPdfPrefsStore.save(json)) {
+            runCatching { if (storage.contains(KEY_GUEST_LIST_PDF_PREFS)) storage.remove(KEY_GUEST_LIST_PDF_PREFS) }
+        } else {
+            runCatching { AppLogger.w("SettingsManager", "Guest list PDF settings could not be written to disk") }
+        }
     }
 
     /** Device-local: `orgId/uid -> content hash` of the portal projections this device published. */

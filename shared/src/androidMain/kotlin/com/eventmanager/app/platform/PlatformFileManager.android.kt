@@ -81,6 +81,38 @@ actual class PlatformFileManager actual constructor(private val context: Platfor
     actual fun readCertificateTemplateJson(): String? =
         runCatching { certificateTemplatePath().takeIf { it.exists() }?.readText() }.getOrNull()
 
+    private fun guestListPartnerLogoPath(): File = File(context.androidContext.filesDir, "guestlist_partner_logo.png")
+
+    actual fun saveGuestListPartnerLogoBytes(bytes: ByteArray?): Boolean {
+        val destination = guestListPartnerLogoPath()
+        if (bytes == null) {
+            return runCatching { !destination.exists() || destination.delete() }.getOrDefault(false)
+        }
+        return runCatching {
+            destination.parentFile?.mkdirs()
+            destination.writeBytes(bytes)
+        }.isSuccess
+    }
+
+    actual fun readGuestListPartnerLogoBytes(): ByteArray? =
+        runCatching { guestListPartnerLogoPath().takeIf { it.exists() }?.readBytes() }.getOrNull()
+
+    private fun guestListPdfPrefsPath(): File = File(context.androidContext.filesDir, "guestlist_pdf_prefs.json")
+
+    actual fun saveGuestListPdfPrefsJson(json: String?): Boolean {
+        val destination = guestListPdfPrefsPath()
+        if (json == null) {
+            return runCatching { !destination.exists() || destination.delete() }.getOrDefault(false)
+        }
+        return runCatching {
+            destination.parentFile?.mkdirs()
+            destination.writeText(json)
+        }.isSuccess
+    }
+
+    actual fun readGuestListPdfPrefsJson(): String? =
+        runCatching { guestListPdfPrefsPath().takeIf { it.exists() }?.readText() }.getOrNull()
+
     private fun walletPassCertificatePath(): File =
         File(context.androidContext.filesDir, "wallet_pass_certificate.p12")
 

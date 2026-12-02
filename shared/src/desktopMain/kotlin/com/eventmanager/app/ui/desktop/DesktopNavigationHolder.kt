@@ -28,6 +28,7 @@ class DesktopNavigationHolder(
     var showSalesSheetItemManagement by mutableStateOf(false)
     var showGuestFormManagement by mutableStateOf(false)
     var showPosAccountingReport by mutableStateOf(false)
+    var showGuestListPdf by mutableStateOf(false)
     var showQRScanner by mutableStateOf(false)
     var showAdminSetup by mutableStateOf(false)
     var adminCheckDone by mutableStateOf(false)
@@ -55,6 +56,7 @@ class DesktopNavigationHolder(
                     it.billeterieSection,
                     it.showBilleterieSettings,
                     it.showGuestFormManagement,
+                    it.showGuestListPdf,
                 )
             },
             restore = {
@@ -76,6 +78,7 @@ class DesktopNavigationHolder(
                     billeterieSection = it[14] as String
                     showBilleterieSettings = it[15] as Boolean
                     showGuestFormManagement = (it.getOrNull(16) as? Boolean) ?: false
+                    showGuestListPdf = (it.getOrNull(17) as? Boolean) ?: false
                 }
             }
         )

@@ -58,6 +58,7 @@ import com.eventmanager.app.ui.components.ScannerMatch
 import com.eventmanager.app.ui.components.VolunteerBenefitsPanel
 import com.eventmanager.app.ui.components.GuestDetailPanel
 import com.eventmanager.app.ui.components.PeopleCounter
+import com.eventmanager.app.ui.components.GuestListPdfEntryCard
 import com.eventmanager.app.ui.components.PosAccountingReportEntryCard
 import com.eventmanager.app.ui.components.SendAnnouncementButton
 import com.eventmanager.app.ui.components.SendAnnouncementDialog
@@ -139,6 +140,7 @@ import com.eventmanager.app.ui.screens.AdminType
 import com.eventmanager.app.ui.screens.BilleterieHomeScreen
 import com.eventmanager.app.ui.screens.BilleterieScannerScreen
 import com.eventmanager.app.ui.screens.BilleterieSettingsScreen
+import com.eventmanager.app.ui.screens.GuestListPdfScreen
 import com.eventmanager.app.ui.screens.PosAccountingReportScreen
 import com.eventmanager.app.ui.screens.PosFlow
 import com.eventmanager.app.ui.screens.WideBilleterieHomeScreen
@@ -247,6 +249,7 @@ actual fun AppRootContent(
     var showSalesSheetItemManagement by rememberSaveable { mutableStateOf(false) }
     var showGuestFormManagement by rememberSaveable { mutableStateOf(false) }
     var showPosAccountingReport by rememberSaveable { mutableStateOf(false) }
+    var showGuestListPdf by rememberSaveable { mutableStateOf(false) }
     var showQRScanner by rememberSaveable { mutableStateOf(false) }
     // Keeps the settings screen's scroll position while a management screen is open on top of
     // it, so closing that screen lands back where the user was. Leaving the tab starts fresh.
@@ -555,6 +558,7 @@ actual fun AppRootContent(
             showSalesSheetItemManagement = false
             showGuestFormManagement = false
             showPosAccountingReport = false
+            showGuestListPdf = false
         }
         BindAdminSessionWatchdog(
             adminSurfaceActive = adminSurfaceActive,
@@ -1003,6 +1007,7 @@ actual fun AppRootContent(
                                                 showSalesSheetItemManagement = false
                                                 showGuestFormManagement = false
                                                 showPosAccountingReport = false
+                                                showGuestListPdf = false
                                                 // Very subtle haptic feedback for page change
                                                 performSubtleHaptic(vibrator)
                                             }
@@ -1086,6 +1091,7 @@ actual fun AppRootContent(
                                             showSalesSheetItemManagement = false
                                             showGuestFormManagement = false
                                             showPosAccountingReport = false
+                                            showGuestListPdf = false
                                             // Very subtle haptic feedback for page change
                                             performSubtleHaptic(vibrator)
                                         }
@@ -1141,6 +1147,7 @@ actual fun AppRootContent(
                         showSalesSheetItemManagement = false
                         showGuestFormManagement = false
                         showPosAccountingReport = false
+                        showGuestListPdf = false
                     }
                     // Animated background
                     AppBackgroundAnimation(
@@ -1228,6 +1235,7 @@ actual fun AppRootContent(
                                                 showSalesSheetItemManagement = false
                                                 showGuestFormManagement = false
                                                 showPosAccountingReport = false
+                                                showGuestListPdf = false
                                                 // Very subtle haptic feedback for page change
                                                 performSubtleHaptic(capturedVibrator)
                                                 previousTab = selectedTab
@@ -1244,6 +1252,7 @@ actual fun AppRootContent(
                                                 showSalesSheetItemManagement = false
                                                 showGuestFormManagement = false
                                                 showPosAccountingReport = false
+                                                showGuestListPdf = false
                                                 // Very subtle haptic feedback for page change
                                                 performSubtleHaptic(capturedVibrator)
                                                 previousTab = selectedTab
@@ -1269,6 +1278,7 @@ actual fun AppRootContent(
                     showSalesSheetItemManagement -> "management:sales-items"
                     showGuestFormManagement -> "management:guest-forms"
                     showPosAccountingReport -> "management:pos-report"
+                    showGuestListPdf -> "management:guest-list-pdf"
                     else -> "tab:$selectedTab"
                 }
                 
@@ -1361,6 +1371,14 @@ if (pageAnimationsEnabled) {
                                     onBack = { showPosAccountingReport = false },
                                 )
                             }
+                            screenState == "management:guest-list-pdf" -> key("guest_list_pdf") {
+                                GuestListPdfScreenWithViewModel(
+                                    viewModel = viewModel,
+                                    settingsManager = settingsManager,
+                                    isPhone = !isTablet(),
+                                    onBack = { showGuestListPdf = false },
+                                )
+                            }
                             screenState == "tab:0" -> key("dashboard") {
                                 DashboardScreenWithViewModel(
                                     viewModel = viewModel,
@@ -1373,6 +1391,7 @@ if (pageAnimationsEnabled) {
                                         selectedTab = 0
                                     },
                                     onOpenPosReport = { showPosAccountingReport = true },
+                                    onOpenGuestListPdf = { showGuestListPdf = true },
                                 )
                             }
                             screenState == "tab:1" -> key("guest_list") { GuestListScreenWithViewModel(viewModel) }
@@ -1408,6 +1427,7 @@ if (pageAnimationsEnabled) {
                                             showSalesSheetItemManagement = false
                                             showGuestFormManagement = false
                                             showPosAccountingReport = false
+                                            showGuestListPdf = false
                                             showWelcome = false
                                             showAdminAuth = false
                                             showTicketCheck = false
@@ -1459,6 +1479,14 @@ if (pageAnimationsEnabled) {
                                 onBack = { showPosAccountingReport = false },
                             )
                         }
+                        showGuestListPdf -> key("guest_list_pdf") {
+                            GuestListPdfScreenWithViewModel(
+                                viewModel = viewModel,
+                                settingsManager = settingsManager,
+                                isPhone = !isTablet(),
+                                onBack = { showGuestListPdf = false },
+                            )
+                        }
                         selectedTab == 0 -> key("dashboard") {
                             DashboardScreenWithViewModel(
                                 viewModel = viewModel,
@@ -1471,6 +1499,7 @@ if (pageAnimationsEnabled) {
                                     selectedTab = 0
                                 },
                                 onOpenPosReport = { showPosAccountingReport = true },
+                                onOpenGuestListPdf = { showGuestListPdf = true },
                             )
                         }
                         selectedTab == 1 -> key("guest_list") { GuestListScreenWithViewModel(viewModel) }
@@ -1506,6 +1535,7 @@ if (pageAnimationsEnabled) {
                                         showSalesSheetItemManagement = false
                                         showGuestFormManagement = false
                                         showPosAccountingReport = false
+                                        showGuestListPdf = false
                                         showWelcome = false
                                         showAdminAuth = false
                                         showTicketCheck = false
@@ -1957,10 +1987,37 @@ fun QRScannerButton(
 
 // Dashboard Screen
 @Composable
+private fun GuestListPdfScreenWithViewModel(
+    viewModel: EventManagerViewModel,
+    settingsManager: SettingsManager,
+    isPhone: Boolean,
+    onBack: () -> Unit,
+) {
+    val guests by viewModel.guests.collectAsState()
+    val volunteers by viewModel.volunteers.collectAsState()
+    val jobs by viewModel.jobs.collectAsState()
+    val jobTypeConfigs by viewModel.jobTypeConfigs.collectAsState()
+    val venues by viewModel.venues.collectAsState()
+    val venueAccesses by viewModel.temporaryGuestVenueAccesses.collectAsState()
+    GuestListPdfScreen(
+        guests = guests,
+        volunteers = volunteers,
+        jobs = jobs,
+        jobTypeConfigs = jobTypeConfigs,
+        venues = venues,
+        venueAccesses = venueAccesses,
+        settingsManager = settingsManager,
+        onBack = onBack,
+        isPhone = isPhone,
+    )
+}
+
+@Composable
 fun DashboardScreenWithViewModel(
     viewModel: EventManagerViewModel,
     onLogout: () -> Unit = {},
     onOpenPosReport: () -> Unit = {},
+    onOpenGuestListPdf: () -> Unit = {},
     onAdminRequireReauth: (() -> Unit)? = null,
 ) {
     val guests by viewModel.guests.collectAsState()
@@ -1989,6 +2046,7 @@ fun DashboardScreenWithViewModel(
         viewModel = viewModel,
         onLogout = onLogout,
         onOpenPosReport = onOpenPosReport,
+        onOpenGuestListPdf = onOpenGuestListPdf,
         onAdminRequireReauth = onAdminRequireReauth,
     )
 }
@@ -2006,6 +2064,7 @@ fun DashboardScreen(
     viewModel: com.eventmanager.app.ui.viewmodel.EventManagerViewModel? = null,
     onLogout: () -> Unit = {},
     onOpenPosReport: () -> Unit = {},
+    onOpenGuestListPdf: () -> Unit = {},
     onAdminRequireReauth: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -2330,6 +2389,12 @@ fun DashboardScreen(
         Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
         PosAccountingReportEntryCard(
             onClick = onOpenPosReport,
+            isPhone = isPhone,
+        )
+
+        Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
+        GuestListPdfEntryCard(
+            onClick = onOpenGuestListPdf,
             isPhone = isPhone,
         )
         

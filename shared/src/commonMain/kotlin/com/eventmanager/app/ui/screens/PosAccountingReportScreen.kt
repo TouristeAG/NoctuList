@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DropdownMenuItem
@@ -58,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.eventmanager.app.data.guestlist.GuestListPdfPrefsCodec
 import com.eventmanager.app.data.models.AccountTransfer
 import com.eventmanager.app.data.models.SalesSheetItem
 import com.eventmanager.app.data.models.VenueEntity
@@ -66,6 +68,7 @@ import com.eventmanager.app.data.reports.PosAccountingReportBuilder
 import com.eventmanager.app.data.reports.PosReportPeriod
 import com.eventmanager.app.data.reports.PosReportPeriodMode
 import com.eventmanager.app.data.reports.PosReportVenueScope
+import com.eventmanager.app.data.sync.InstitutionLogoStore
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.data.utils.DateTimeUtils
 import com.eventmanager.app.platform.LocalPlatformContext
@@ -73,6 +76,7 @@ import com.eventmanager.app.platform.PlatformBackHandler
 import com.eventmanager.app.platform.PlatformFileManager
 import com.eventmanager.app.platform.isDesktop
 import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.association_logo_title
 import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.ok
 import com.eventmanager.app.resources.pos_report_closure_override
@@ -100,6 +104,7 @@ import com.eventmanager.app.ui.components.PosReportExportBridge
 import com.eventmanager.app.ui.components.PosReportPreviewDialog
 import com.eventmanager.app.ui.utils.isTablet
 import com.eventmanager.app.utils.PosReportPdfRenderer
+import com.eventmanager.app.utils.guestlistpdf.readPdfImageSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -139,6 +144,23 @@ fun PosAccountingReportScreen(
 
     var venueFilterKey by remember { mutableStateOf(VENUE_FILTER_ALL) }
     val activeVenues = remember(venues) { venues.filter { it.isActive } }
+
+    // Same "association logo" setting as the guest list PDF, saved with its device-local settings.
+    var showLogo by remember {
+        mutableStateOf(GuestListPdfPrefsCodec.decode(settingsManager.getGuestListPdfPrefsJson()).showLogo)
+    }
+    var associationLogoPng by remember { mutableStateOf<ByteArray?>(null) }
+    LaunchedEffect(Unit) {
+        associationLogoPng = withContext(Dispatchers.IO) {
+            InstitutionLogoStore.decode(settingsManager.getInstitutionLogoPng())
+                ?.takeIf { readPdfImageSize(it) != null }
+        }
+    }
+    fun saveShowLogo(value: Boolean) {
+        showLogo = value
+        val stored = GuestListPdfPrefsCodec.decode(settingsManager.getGuestListPdfPrefsJson())
+        settingsManager.saveGuestListPdfPrefsJson(GuestListPdfPrefsCodec.encode(stored.copy(showLogo = value)))
+    }
 
     var isGenerating by remember { mutableStateOf(false) }
     var previewFile by remember { mutableStateOf<File?>(null) }
@@ -308,6 +330,16 @@ fun PosAccountingReportScreen(
                 currency = currencyCode,
             )
 
+            if (associationLogoPng != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = showLogo, onCheckedChange = { saveShowLogo(it) })
+                    Text(stringResource(Res.string.association_logo_title), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+
             OutlinedButton(
                 onClick = {
                     if (isGenerating) return@OutlinedButton
@@ -315,9 +347,10 @@ fun PosAccountingReportScreen(
                     scope.launch {
                         try {
                             val report = liveReport
+                            val logo = associationLogoPng.takeIf { showLogo }
                             val file = withContext(Dispatchers.IO) {
                                 val cache = PlatformFileManager(platformContext).getCacheDirectory()
-                                PosReportPdfRenderer.render(report, cache)
+                                PosReportPdfRenderer.render(report, cache, logo)
                             }
                             previewReport = report
                             previewFile = file
