@@ -125,6 +125,11 @@
     <string name="update_available_message">इस ऐप का एक नया संस्करण उपलब्ध है। क्या आप अभी अपडेट करना चाहेंगे?</string>
     <string name="update_now">अभी अपडेट करें</string>
     <string name="later">बाद में</string>
+    <string name="update_dialog_title">नया अपडेट</string>
+    <string name="update_dialog_installed_version">आपके पास संस्करण %1$s है। तब से ये बदलाव हुए हैं।</string>
+    <string name="update_dialog_version">संस्करण %1$s</string>
+    <string name="update_dialog_mandatory">अनिवार्य</string>
+    <string name="update_dialog_required_notice">जारी रखने के लिए यह अपडेट आवश्यक है।</string>
     <string name="up_to_date_title">आप अप टू डेट हैं</string>
     <string name="up_to_date_message">आपके पास पहले से ही नवीनतम संस्करण स्थापित है.</string>
     <string name="update_error_title">अद्यतन जांच विफल रही</string>

@@ -125,6 +125,11 @@
     <string name="update_available_message">Nova versio huius applicationis praesto est. Visne nunc renovare?</string>
     <string name="update_now">Mettre ad dies</string>
     <string name="later">Plus tard</string>
+    <string name="update_dialog_title">Nova renovatio</string>
+    <string name="update_dialog_installed_version">Versionem %1$s habes. Haec ex eo mutata sunt.</string>
+    <string name="update_dialog_version">Versio %1$s</string>
+    <string name="update_dialog_mandatory">Necessaria</string>
+    <string name="update_dialog_required_notice">Haec renovatio necessaria est ut pergas.</string>
     <string name="up_to_date_title">Applicatio ad dies</string>
     <string name="up_to_date_message">Iam habes novam versionem installed.</string>
     <string name="update_error_title">Non reprehendo pro updates</string>

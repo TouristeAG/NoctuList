@@ -170,57 +170,25 @@ fun AppUpdateFlowDialog(
                     )
                 }
                 else -> {
-                    AlertDialog(
-                        onDismissRequest = if (isRequired) { {} } else onDismiss,
-                        properties = if (isRequired) {
-                            DialogProperties(
-                                dismissOnBackPress = false,
-                                dismissOnClickOutside = false,
-                            )
-                        } else {
-                            DialogProperties()
-                        },
-                        title = {
-                            Text(stringResource(Res.string.update_available_title, manifest.latestVersionName))
-                        },
-                        text = {
-                            Text(
-                                manifest.changelogShort
-                                    ?: if (isRequired) {
-                                        stringResource(Res.string.update_required_message)
-                                    } else {
-                                        stringResource(Res.string.update_available_message)
-                                    },
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                val downloadUrl = manifest.resolveDownloadUrl(forDesktop)
-                                if (downloadUrl != null) {
-                                    onDownload(downloadUrl)
-                                } else {
-                                    openUrl(
-                                        resolveUpdateFallbackUrl(
-                                            storeUrl = manifest.storeUrl,
-                                            settingsStoreUrl = fallbackStoreUrl,
-                                            forDesktop = forDesktop,
-                                        ),
-                                    )
-                                    onDismiss()
-                                }
-                            }) {
-                                Text(stringResource(Res.string.update_now))
+                    UpdateAvailableDialog(
+                        manifest = manifest,
+                        isRequired = isRequired,
+                        onUpdate = {
+                            val downloadUrl = manifest.resolveDownloadUrl(forDesktop)
+                            if (downloadUrl != null) {
+                                onDownload(downloadUrl)
+                            } else {
+                                openUrl(
+                                    resolveUpdateFallbackUrl(
+                                        storeUrl = manifest.storeUrl,
+                                        settingsStoreUrl = fallbackStoreUrl,
+                                        forDesktop = forDesktop,
+                                    ),
+                                )
+                                onDismiss()
                             }
                         },
-                        dismissButton = if (!isRequired) {
-                            {
-                                TextButton(onClick = onDismiss) {
-                                    Text(stringResource(Res.string.later))
-                                }
-                            }
-                        } else {
-                            null
-                        },
+                        onLater = onDismiss,
                     )
                 }
             }

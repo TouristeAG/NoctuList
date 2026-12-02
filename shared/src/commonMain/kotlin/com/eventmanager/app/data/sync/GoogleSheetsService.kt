@@ -936,6 +936,14 @@ class GoogleSheetsService(private val platformContext: PlatformContext) {
             
             sheetsService = Sheets.Builder(httpTransport, jsonFactory, requestInitializer)
                 .setApplicationName("Event Manager App")
+                // Reads stay allowed; any write is refused while a mandatory update is pending.
+                .setGoogleClientRequestInitializer { request ->
+                    if (com.eventmanager.app.data.update.RequiredUpdateLock.isEngaged &&
+                        !request.requestMethod.equals("GET", ignoreCase = true)
+                    ) {
+                        throw IOException("Mandatory update required: Google Sheets writes are paused")
+                    }
+                }
                 .build()
             
             println("Google Sheets service initialized successfully")

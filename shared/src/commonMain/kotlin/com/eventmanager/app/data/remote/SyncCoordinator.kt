@@ -37,6 +37,8 @@ class SyncCoordinator(
         }
 
     fun startBackgroundRemoteSync(scope: CoroutineScope) {
+        // An outdated version waiting for its mandatory update syncs nothing.
+        if (com.eventmanager.app.data.update.RequiredUpdateLock.isEngaged) return
         activeBackend().startBackgroundRemoteSync(scope)
     }
 

@@ -124,6 +124,11 @@
     <string name="update_available_message">Hay una versión más reciente de esta aplicación disponible. ¿Quieres actualizar ahora?</string>
     <string name="update_now">Actualizar ahora</string>
     <string name="later">Más tarde</string>
+    <string name="update_dialog_title">Nueva actualización</string>
+    <string name="update_dialog_installed_version">Tienes la versión %1$s. Esto es lo que ha cambiado desde entonces.</string>
+    <string name="update_dialog_version">Versión %1$s</string>
+    <string name="update_dialog_mandatory">Obligatoria</string>
+    <string name="update_dialog_required_notice">Esta actualización es obligatoria para continuar.</string>
     <string name="up_to_date_title">Estás actualizado</string>
     <string name="up_to_date_message">Ya tienes la última versión instalada.</string>
     <string name="update_error_title">Error al buscar actualizaciones</string>

@@ -5028,47 +5028,22 @@ private fun UpdateResultDialog(
                     )
                 }
                 else -> {
-                    // Show update available dialog
-                    AlertDialog(
-                        onDismissRequest = if (isRequired) { {} } else { { onDismiss() } },
-                        title = {
-                            Text(text = context.getString(R.string.update_available_title, manifest.latestVersionName))
-                        },
-                        text = {
-                            Text(
-                                text = manifest.changelogShort
-                                    ?: if (isRequired) {
-                                        context.getString(R.string.update_required_message)
-                                    } else {
-                                        context.getString(R.string.update_available_message)
-                                    }
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                // Start download instead of opening browser
-                                val downloadUrl = manifest.downloadUrl
-                                if (downloadUrl != null) {
-                                    viewModel.downloadUpdate(downloadUrl)
-                                } else {
-                                    // Fallback to browser if no download URL
-                                    val targetUrl = manifest.storeUrl
-                                        ?: settingsManager.getUpdateStoreUrl()
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
-                                    context.startActivity(intent)
-                                    onDismiss()
-                                }
-                            }) {
-                                Text(context.getString(R.string.update_now))
+                    com.eventmanager.app.ui.components.UpdateAvailableDialog(
+                        manifest = manifest,
+                        isRequired = isRequired,
+                        onUpdate = {
+                            val downloadUrl = manifest.downloadUrl
+                            if (downloadUrl != null) {
+                                viewModel.downloadUpdate(downloadUrl)
+                            } else {
+                                val targetUrl = manifest.storeUrl
+                                    ?: settingsManager.getUpdateStoreUrl()
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
+                                context.startActivity(intent)
+                                onDismiss()
                             }
                         },
-                        dismissButton = {
-                            if (!isRequired) {
-                                TextButton(onClick = { onDismiss() }) {
-                                    Text(context.getString(R.string.later))
-                                }
-                            }
-                        }
+                        onLater = { onDismiss() },
                     )
                 }
             }

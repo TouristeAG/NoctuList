@@ -1,5 +1,6 @@
 package com.eventmanager.app.data.remote
 
+import com.eventmanager.app.data.update.RequiredUpdateLock
 import com.eventmanager.app.data.models.AccountTransfer
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.GuestForm
@@ -147,6 +148,7 @@ class GitLiveFirestoreGateway(
     }
 
     override suspend fun upsertDocument(orgId: String, collection: String, docId: String, data: Map<String, Any?>) {
+        RequiredUpdateLock.checkWritable()
         val firestore = db() ?: throw IllegalStateException("Firestore is not initialized")
         if (orgId.isBlank() || docId.isBlank()) return
         val ref = firestore.collection("orgs").document(orgId).collection(collection).document(docId)
@@ -206,6 +208,7 @@ class GitLiveFirestoreGateway(
     }
 
     override suspend fun deleteDocument(orgId: String, collection: String, docId: String) {
+        RequiredUpdateLock.checkWritable()
         val firestore = db() ?: return
         if (orgId.isBlank() || docId.isBlank()) return
         firestore.collection("orgs").document(orgId).collection(collection).document(docId).delete()
@@ -231,6 +234,7 @@ class GitLiveFirestoreGateway(
         data: Map<String, Any?>,
         merge: Boolean,
     ) {
+        RequiredUpdateLock.checkWritable()
         val firestore = db() ?: throw IllegalStateException("Firestore is not initialized")
         if (orgId.isBlank() || collection.isBlank() || docId.isBlank()) return
         firestore.collection("orgs").document(orgId).collection(collection).document(docId)
@@ -274,6 +278,7 @@ class GitLiveFirestoreGateway(
         claimable: (Map<String, Any?>) -> Boolean,
         claimFields: Map<String, Any?>,
     ): Map<String, Any?>? {
+        if (RequiredUpdateLock.isEngaged) return null
         val firestore = db() ?: return null
         if (orgId.isBlank() || collection.isBlank() || docId.isBlank()) return null
         val ref = firestore.collection("orgs").document(orgId).collection(collection).document(docId)
@@ -516,6 +521,7 @@ class GitLiveFirestoreGateway(
         writerAccountEmail: String,
         lastModified: Long,
     ) {
+        RequiredUpdateLock.checkWritable()
         val firestore = db() ?: return
         if (orgId.isBlank() || venueName.isBlank()) return
         val writeAt = if (lastModified > 0L) lastModified else System.currentTimeMillis()
@@ -563,6 +569,7 @@ class GitLiveFirestoreGateway(
         newBalance: Double,
         buffer: Double,
     ): LedgerCommitResult {
+        if (RequiredUpdateLock.isEngaged) return LedgerCommitResult.Unknown
         val firestore = db() ?: return LedgerCommitResult.Unknown
         if (orgId.isBlank()) return LedgerCommitResult.Unknown
         return try {

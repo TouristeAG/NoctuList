@@ -125,6 +125,11 @@
     <string name="update_available_message">A newer version of this app is available. Would you like to update now?</string>
     <string name="update_now">Update now</string>
     <string name="later">Later</string>
+    <string name="update_dialog_title">New update</string>
+    <string name="update_dialog_installed_version">You have version %1$s. Here is what changed since.</string>
+    <string name="update_dialog_version">Version %1$s</string>
+    <string name="update_dialog_mandatory">Required</string>
+    <string name="update_dialog_required_notice">This update is required to continue.</string>
     <string name="up_to_date_title">You’re up to date</string>
     <string name="up_to_date_message">You already have the latest version installed.</string>
     <string name="update_error_title">Update check failed</string>

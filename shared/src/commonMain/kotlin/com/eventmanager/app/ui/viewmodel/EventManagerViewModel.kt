@@ -92,6 +92,7 @@ import com.eventmanager.app.data.utils.jobTypeSupportsTrackedFutureEntries
 import com.eventmanager.app.data.utils.withInitialBenefitFutureEntries
 import com.eventmanager.app.data.utils.withOrionMandateChangeApplied
 import com.eventmanager.app.data.update.UpdateChecker
+import com.eventmanager.app.data.update.RequiredUpdateLock
 import com.eventmanager.app.data.update.UpdateCheckResult
 import com.eventmanager.app.data.update.UpdateDownloader
 import com.eventmanager.app.data.update.DownloadState
@@ -148,6 +149,7 @@ class EventManagerViewModel(
         const val VM_LOG_TAG = "EventManagerVM"
         const val PHOTO_REQUEST_BACKGROUND_POLL_MS = 20_000L
         const val VOLUNTEER_PORTAL_CHECK_MS = 30_000L
+        const val UPDATE_RECHECK_MS = 30 * 60_000L
         const val SHIFT_CREDIT_EVALUATION_MS = 15L * 60L * 1000L
         /** Reuse an open link only if it stays valid for at least this long. */
         const val PHOTO_REQUEST_REUSE_MARGIN_MS = 24L * 60 * 60 * 1000
@@ -2014,6 +2016,7 @@ class EventManagerViewModel(
     fun restartSheetsMirrorSchedule() {
         sheetsMirrorJob?.cancel()
         sheetsMirrorJob = null
+        if (RequiredUpdateLock.isEngaged) return
         sheetsMirrorJob = sheetsMirrorExporterOrNull()?.startScheduled(viewModelScope)
     }
 
@@ -2036,6 +2039,8 @@ class EventManagerViewModel(
     val updateCheckState: StateFlow<UpdateCheckResult?> = _updateCheckState.asStateFlow()
 
     private val updateChecker: UpdateChecker? = platformContext?.let { UpdateChecker(it) }
+    /** Declared before init, which starts the checks. */
+    private var updateCheckLoopJob: kotlinx.coroutines.Job? = null
     
     // Update download state
     private val _updateDownloadState = MutableStateFlow<DownloadState>(DownloadState.Idle)
@@ -2044,6 +2049,8 @@ class EventManagerViewModel(
     private val updateDownloader: UpdateDownloader? = platformContext?.let { UpdateDownloader(it) }
 
     init {
+        // Before any sync: an outdated version must learn of a mandatory update as early as possible.
+        startUpdateChecks()
         loadData()
         startBackgroundSync()
         loadLastSyncTime()
@@ -2060,7 +2067,7 @@ class EventManagerViewModel(
             // Repeats so shifts reaching their day, and shifts removed through sync, are settled
             // without waiting for the next app start.
             while (isActive) {
-                runCatching { evaluatePendingShiftCreditsIfNeeded() }
+                if (!RequiredUpdateLock.isEngaged) runCatching { evaluatePendingShiftCreditsIfNeeded() }
                     .onFailure { println("Shift credit evaluation failed: ${it.message}") }
                 delay(SHIFT_CREDIT_EVALUATION_MS)
             }
@@ -2094,10 +2101,55 @@ class EventManagerViewModel(
     fun checkForAppUpdates() {
         val checker = updateChecker ?: return
         viewModelScope.launch {
-            _updateCheckState.value = null // reset previous result
+            // A mandatory update stays on screen: a manual check must not clear it.
+            if (!RequiredUpdateLock.isEngaged) _updateCheckState.value = null
             val result = checker.checkForUpdates()
+            if (RequiredUpdateLock.isEngaged && !isRequiredUpdate(result)) return@launch
             _updateCheckState.value = result
+            if (isRequiredUpdate(result)) pauseForRequiredUpdate()
         }
+    }
+
+    /**
+     * First check at once, then every [UPDATE_RECHECK_MS] while the app stays open, so a device
+     * left on any screen learns about a mandatory release. A later optional update is not shown
+     * again by itself (only at the next launch or from Settings); a mandatory one always is.
+     */
+    fun startUpdateChecks() {
+        if (updateCheckLoopJob?.isActive == true) return
+        val checker = updateChecker ?: return
+        updateCheckLoopJob = viewModelScope.launch {
+            checkForAppUpdates()
+            while (isActive) {
+                delay(UPDATE_RECHECK_MS)
+                if (RequiredUpdateLock.isEngaged) continue
+                val result = runCatching { checker.checkForUpdates() }.getOrNull() ?: continue
+                if (isRequiredUpdate(result)) {
+                    _updateCheckState.value = result
+                    pauseForRequiredUpdate()
+                }
+            }
+        }
+    }
+
+    private fun isRequiredUpdate(result: UpdateCheckResult?): Boolean =
+        result is UpdateCheckResult.UpdateAvailable && result.isRequired
+
+    /**
+     * An outdated version must not change anything (shared data, portal pages, Sheets): stops every
+     * background writer and engages [RequiredUpdateLock], which refuses the remaining writes.
+     */
+    private fun pauseForRequiredUpdate() {
+        RequiredUpdateLock.engage()
+        syncCoordinator?.stopBackgroundRemoteSync()
+        backgroundSyncJob?.cancel()
+        backgroundSyncJob = null
+        sheetsMirrorJob?.cancel()
+        sheetsMirrorJob = null
+        photoRequestLoopJob?.cancel()
+        volunteerPortalService?.stop()
+        volunteerPortalService = null
+        volunteerPortalServiceOrg = ""
     }
     
     /**
@@ -2113,6 +2165,11 @@ class EventManagerViewModel(
         }
     }
     
+    /** After a failed download, back to the update offer so it can be tried again. */
+    fun resetUpdateDownload() {
+        if (_updateDownloadState.value is DownloadState.Error) _updateDownloadState.value = DownloadState.Idle
+    }
+
     /**
      * Install a downloaded APK file.
      */
@@ -3067,6 +3124,7 @@ class EventManagerViewModel(
 
     /** Finishes requests in the background, so the dialog does not have to stay open. */
     private fun ensurePhotoRequestLoop() {
+        if (RequiredUpdateLock.isEngaged) return
         if (photoRequestLoopJob?.isActive == true) return
         if (pendingPhotoRequests().isEmpty()) return
         photoRequestLoopJob = viewModelScope.launch {
@@ -3358,6 +3416,12 @@ class EventManagerViewModel(
         isVolunteerPortalFeatureEnabled() && guestFormSiteOrigin().isNotBlank()
 
     private fun ensureVolunteerPortalService() {
+        if (RequiredUpdateLock.isEngaged) {
+            volunteerPortalService?.stop()
+            volunteerPortalService = null
+            volunteerPortalServiceOrg = ""
+            return
+        }
         publishVolunteerPortalSettings()
         val org = resolveActiveFirebaseOrgIdForWrites().trim()
         if (!isVolunteerPortalFeatureEnabled() || org.isBlank()) {

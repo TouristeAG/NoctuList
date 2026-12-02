@@ -10,5 +10,172 @@
   "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.3/NoctuList-3.3.3.exe",
   "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.3/NoctuList-3.3.3.deb",
   "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.3/NoctuList-3.3.3.AppImage",
-  "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app"
+  "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
+  "changelogHistory": [
+    {
+      "versionCode": 51,
+      "versionName": "3.3.3",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "Plusieurs shifts d'un coup",
+          "text": "Dans la fenêtre « Ajouter un shift », le bouton « Ajouter un bénévole » ajoute une carte par bénévole, avec son type de shift, son horaire et ses notes. Le lieu et la date peuvent être communs. Un seul clic enregistre tous les shifts."
+        }
+      ]
+    },
+    {
+      "versionCode": 50,
+      "versionName": "3.3.2",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "Genre dans le profil du portail",
+          "text": "Les bénévoles choisissent leur genre en modifiant leur profil dans leur espace."
+        },
+        {
+          "title": "Espace bénévole",
+          "text": "Retouches de l'apparence."
+        }
+      ]
+    },
+    {
+      "versionCode": 49,
+      "versionName": "3.3.1",
+      "mandatory": true,
+      "items": [
+        {
+          "title": "Guestlist en PDF",
+          "text": "Une nouvelle carte du tableau de bord crée une guestlist à imprimer pour ce soir ou pour une période, avec aperçu en direct, thèmes de couleurs, logo de l'association et logo partenaire."
+        },
+        {
+          "title": "Accès à la guestlist sur une période",
+          "text": "Pour une date, entre deux dates ou sans fin. Un type de shift peut aussi donner cet accès."
+        },
+        {
+          "title": "Réunions hors mandat Orion",
+          "text": "Un interrupteur sur la réunion d'un membre Orion lui donne ses avantages habituels."
+        },
+        {
+          "title": "Détail des avantages",
+          "text": "Visible dans le profil d'un bénévole."
+        },
+        {
+          "title": "POS",
+          "text": "La photo de profil du bénévole apparaît dans la fiche client."
+        },
+        {
+          "title": "Scanner",
+          "text": "Un accompagnant utilise une seule entrée quand l'entrée du titulaire est déjà validée."
+        },
+        {
+          "title": "Corrections",
+          "text": "Noctuspace installée depuis Safari, statistiques admin, types de shift modifiés sur les autres appareils."
+        }
+      ]
+    },
+    {
+      "versionCode": 47,
+      "versionName": "3.2.1",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "Entrées uniques et entrée gratuite",
+          "text": "Les entrées uniques s'affichent sous l'entrée gratuite, comme une réserve pour plus tard."
+        },
+        {
+          "title": "Noctuspace",
+          "text": "Le portail installé comme app web sur un téléphone s'appelle maintenant Noctuspace."
+        }
+      ]
+    },
+    {
+      "versionCode": 46,
+      "versionName": "3.2.0",
+      "mandatory": true,
+      "items": [
+        {
+          "title": "Espace invités sur le portail",
+          "text": "Les invités permanents ont leur propre espace, et les groupes d'invités temporaires un espace commun."
+        },
+        {
+          "title": "Un compte par adresse",
+          "text": "Bénévole, invité permanent et contact de listes d'invités avec la même adresse partagent un seul compte."
+        },
+        {
+          "title": "Listes d'invités sur le portail",
+          "text": "Une carte par invité, accès complet à la liste d'une date, invitations et validation des demandes depuis le portail."
+        },
+        {
+          "title": "Attestation de bénévolat",
+          "text": "Demandée depuis le portail et reçue en PDF par e-mail après validation, ou générée par un admin."
+        },
+        {
+          "title": "Organisations Firebase",
+          "text": "Un nom affiché par organisation, et une invitation pour la rejoindre sur tous les appareils."
+        },
+        {
+          "title": "Articles de vente",
+          "text": "Filtres, recherche et tri."
+        },
+        {
+          "title": "Écran toujours allumé",
+          "text": "Dans le POS, la billetterie, la guestlist et le scanner."
+        }
+      ]
+    },
+    {
+      "versionCode": 45,
+      "versionName": "3.1.0",
+      "mandatory": true,
+      "items": [
+        {
+          "title": "Comptes Google remplis automatiquement",
+          "text": "Une règle comme {prénom}.{nom}@asso.ch construit l'adresse de chaque nouvel accès."
+        },
+        {
+          "title": "Accès automatique à l'espace bénévole",
+          "text": "Un réglage ouvre l'accès pour chaque bénévole ajouté."
+        },
+        {
+          "title": "Assistant Firebase plus fiable",
+          "text": "Chaque étape est vérifiée et les erreurs expliquent quoi faire."
+        },
+        {
+          "title": "Une seule fenêtre NoctuList",
+          "text": "Un second lancement ramène l'app déjà ouverte."
+        },
+        {
+          "title": "Crédits de shift",
+          "text": "Recalculés à chaque ajout, modification ou suppression de shift."
+        }
+      ]
+    },
+    {
+      "versionCode": 44,
+      "versionName": "3.0.0",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "Espace bénévole",
+          "text": "Chaque bénévole voit son profil, ses shifts, ses avantages, son solde et son QR code, et modifie ses informations."
+        },
+        {
+          "title": "Liens d'inscription",
+          "text": "Un formulaire d'inscription à usage unique, par lien ou QR code."
+        },
+        {
+          "title": "Connexion Google",
+          "text": "Avec un compte Google Workspace de l'association, en option."
+        },
+        {
+          "title": "Thème Sunset Mist",
+          "text": "Sur toutes les pages publiques."
+        },
+        {
+          "title": "Réglages de synchronisation",
+          "text": "Répartis en quatre pages."
+        }
+      ]
+    }
+  ]
 }

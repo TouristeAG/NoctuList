@@ -1,5 +1,6 @@
 package com.eventmanager.app.data.remote
 
+import com.eventmanager.app.data.update.RequiredUpdateLock
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.platform.PlatformContext
 
@@ -34,6 +35,7 @@ class GitLiveProfilePhotoStorageGateway(
         entityId: String,
         jpegBytes: ByteArray,
     ): ProfilePhotoUploadResult? {
+        if (RequiredUpdateLock.isEngaged) return null
         if (orgId.isBlank() || entityId.isBlank() || jpegBytes.isEmpty()) {
             println("Profile photo upload skipped: missing org, id, or image bytes")
             return null
@@ -65,6 +67,7 @@ class GitLiveProfilePhotoStorageGateway(
     }
 
     override suspend fun uploadJpegToPath(path: String, jpegBytes: ByteArray): Boolean {
+        if (RequiredUpdateLock.isEngaged) return false
         if (path.isBlank() || jpegBytes.isEmpty()) return false
         for (bucket in bucketCandidates()) {
             val url = runCatching { firebaseStoragePutJpeg(bucket, path, jpegBytes, platformContext) }
@@ -76,6 +79,7 @@ class GitLiveProfilePhotoStorageGateway(
     }
 
     override suspend fun delete(path: String): Boolean {
+        if (RequiredUpdateLock.isEngaged) return false
         if (path.isBlank()) return false
         val buckets = bucketCandidates()
         if (buckets.isEmpty()) return false

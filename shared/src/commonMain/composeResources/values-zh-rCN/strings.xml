@@ -124,6 +124,11 @@
     <string name="update_available_message">有可用的新版本应用程序。您想立即更新吗？</string>
     <string name="update_now">立即更新</string>
     <string name="later">稍后</string>
+    <string name="update_dialog_title">新版本更新</string>
+    <string name="update_dialog_installed_version">你当前的版本是 %1$s。以下是此后的更新内容。</string>
+    <string name="update_dialog_version">版本 %1$s</string>
+    <string name="update_dialog_mandatory">必需</string>
+    <string name="update_dialog_required_notice">必须安装此更新才能继续。</string>
     <string name="up_to_date_title">您已使用最新版本</string>
     <string name="up_to_date_message">您已安装最新版本。</string>
     <string name="update_error_title">更新检查失败</string>

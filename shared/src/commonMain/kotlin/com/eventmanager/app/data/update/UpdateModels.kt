@@ -20,7 +20,19 @@ data class UpdateManifest(
     val desktopDownloadUrlDeb: String? = null,
     val desktopDownloadUrlAppImage: String? = null,
     val storeUrl: String? = null,
+    /** One entry per released version, newest first. Older apps ignore this field. */
+    val changelogHistory: List<ChangelogEntry>? = null,
 ) {
+    /**
+     * Versions released after [installedVersionCode], up to the offered one, newest first.
+     * Empty when the manifest has no history for them (the dialog then falls back to [changelogShort]).
+     */
+    fun changesSince(installedVersionCode: Int): List<ChangelogEntry> =
+        changelogHistory.orEmpty()
+            .filter { it.versionCode in (installedVersionCode + 1)..latestVersionCode }
+            .filter { entry -> entry.items.orEmpty().any { !it.text.isNullOrBlank() || !it.title.isNullOrBlank() } }
+            .sortedByDescending { it.versionCode }
+
     fun resolveDownloadUrl(preferDesktopArtifact: Boolean = false): String? {
         if (!preferDesktopArtifact) {
             return downloadUrl?.takeIf { it.isNotBlank() }
@@ -54,6 +66,20 @@ data class UpdateManifest(
         return desktopDownloadUrl?.takeIf { it.isNotBlank() }
     }
 }
+
+/** What changed in one released version, shown in the update dialog. */
+data class ChangelogEntry(
+    val versionCode: Int = 0,
+    val versionName: String = "",
+    val mandatory: Boolean = false,
+    val items: List<ChangelogItem>? = null,
+)
+
+/** One change: an optional short title shown in bold, then the text. */
+data class ChangelogItem(
+    val title: String? = null,
+    val text: String? = null,
+)
 
 /**
  * Returns true when running on Apple Silicon (arm64 / aarch64).

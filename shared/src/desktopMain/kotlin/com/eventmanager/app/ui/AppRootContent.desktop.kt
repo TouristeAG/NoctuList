@@ -293,6 +293,17 @@ actual fun AppRootContent(
 
         val followScope = rememberCoroutineScope()
 
+        // Update check from the first screen on (main menu included), then again while the app
+        // stays open. A mandatory update cannot be dismissed and pauses every write until installed.
+        val updateCheckResult by viewModel.updateCheckState.collectAsState()
+        val updateDownloadState by viewModel.updateDownloadState.collectAsState()
+        var showUpdateDialog by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { viewModel.startUpdateChecks() }
+        LaunchedEffect(updateCheckResult) {
+            if (updateCheckResult is UpdateCheckResult.UpdateAvailable) showUpdateDialog = true
+        }
+        val updateRequired = (updateCheckResult as? UpdateCheckResult.UpdateAvailable)?.isRequired == true
+
         Box(Modifier.fillMaxSize()) {
         when {
             showAdminSetup -> {
@@ -390,11 +401,8 @@ actual fun AppRootContent(
                 val pendingAnnouncements by viewModel.pendingAnnouncements.collectAsState()
                 val showSendAnnouncementDialog by viewModel.showSendAnnouncementDialog.collectAsState()
                 val isAnnouncementSending by viewModel.isAnnouncementSending.collectAsState()
-                val updateCheckResult by viewModel.updateCheckState.collectAsState()
 
                 var showDeviceTimeErrorDialog by remember { mutableStateOf(false) }
-                var showUpdateDialog by remember { mutableStateOf(false) }
-                var hasCheckedUpdate by remember { mutableStateOf(false) }
 
                 val adminSurfaceActive = !showWelcome && !showAdminAuth && !showTicketCheck && !showPos
                 val endAdminSession by rememberUpdatedState {
@@ -431,15 +439,6 @@ actual fun AppRootContent(
                     }
                 }
 
-                LaunchedEffect(Unit) {
-                    if (!hasCheckedUpdate) {
-                        hasCheckedUpdate = true
-                        viewModel.checkForAppUpdates()
-                    }
-                }
-                LaunchedEffect(updateCheckResult) {
-                    if (updateCheckResult is UpdateCheckResult.UpdateAvailable) showUpdateDialog = true
-                }
                 LaunchedEffect(syncError) {
                     if (syncError != null && isDeviceTimeError(syncError)) {
                         showDeviceTimeErrorDialog = true
@@ -879,20 +878,6 @@ actual fun AppRootContent(
                 // Join an org an admin added for every device of this org.
                 com.eventmanager.app.ui.components.FirebaseOrgInvitationHost(viewModel)
 
-                val downloadState by viewModel.updateDownloadState.collectAsState()
-
-                AppUpdateFlowDialog(
-                    visible = showUpdateDialog && updateCheckResult is UpdateCheckResult.UpdateAvailable,
-                    updateResult = updateCheckResult,
-                    downloadState = downloadState,
-                    fallbackStoreUrl = settingsManager.getUpdateStoreUrl(),
-                    onDismiss = { showUpdateDialog = false },
-                    onDownload = { url -> viewModel.downloadUpdate(url) },
-                    onInstall = { path ->
-                        viewModel.installUpdate(path)
-                        showUpdateDialog = false
-                    },
-                )
             }
         }
 
@@ -912,6 +897,22 @@ actual fun AppRootContent(
                 onDismiss = { showAdminOrgPicker = false },
             )
         }
+
+        AppUpdateFlowDialog(
+            visible = (showUpdateDialog || updateRequired) && updateCheckResult is UpdateCheckResult.UpdateAvailable,
+            updateResult = updateCheckResult,
+            downloadState = updateDownloadState,
+            fallbackStoreUrl = settingsManager.getUpdateStoreUrl(),
+            onDismiss = {
+                showUpdateDialog = false
+                viewModel.resetUpdateDownload()
+            },
+            onDownload = { url -> viewModel.downloadUpdate(url) },
+            onInstall = { path ->
+                viewModel.installUpdate(path)
+                showUpdateDialog = false
+            },
+        )
 
         com.eventmanager.app.ui.components.BackendMigrationUiHost(
             viewModel = viewModel,
