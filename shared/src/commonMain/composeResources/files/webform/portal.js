@@ -3222,6 +3222,10 @@ async function main() {
     return showView("view-disabled");
   }
   localStorage.setItem(LAST_ORG_KEY, path.orgId);
+  // An installed app (Safari "Add to Home Screen" / "Add to Dock") starts with empty storage, so
+  // the manifest itself must point at this organisation: served under /v/<org>/, its relative
+  // start_url resolves to /v/<org>/.
+  document.querySelector('link[rel="manifest"]')?.setAttribute("href", `/v/${encodeURIComponent(path.orgId)}/manifest.webmanifest`);
   if (!navigator.onLine && readCachedQr(path.orgId)) return showOfflineUntilOnline();
   let app;
   try {

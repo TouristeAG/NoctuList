@@ -17,7 +17,7 @@ test("collectsHtmlAssetsWithTheirQuery", () => {
   const html = readFileSync(new URL("../site/portal.html", import.meta.url), "utf8");
   const urls = plain(sw.collectUrls(html, "html", `${ORIGIN}/portal.html`));
   assert.ok(urls.some((u) => /^https:\/\/portal\.example\.org\/portal\.js\?v=[\w-]+$/.test(u)), urls.join("\n"));
-  assert.ok(urls.includes(`${ORIGIN}/theme.css?v=perf-1`));
+  assert.ok(urls.includes(`${ORIGIN}/theme.css?v=root-1`));
   assert.ok(urls.includes(`${ORIGIN}/manifest.webmanifest`));
   assert.ok(urls.includes(`${ORIGIN}/icons/apple-touch-icon.png`));
   assert.ok(urls.every((u) => u.startsWith(`${ORIGIN}/`)));
@@ -45,7 +45,7 @@ test("collectsMinifiedAndRelativeImports", () => {
 
 test("collectsCssFonts", () => {
   const css = '@font-face { src: url("/fonts/nunito-400.ttf") format("truetype"); } a { background: url(data:image/png;base64,AA) }';
-  assert.deepEqual(plain(sw.collectUrls(css, "css", `${ORIGIN}/theme.css?v=perf-1`)), [`${ORIGIN}/fonts/nunito-400.ttf`]);
+  assert.deepEqual(plain(sw.collectUrls(css, "css", `${ORIGIN}/theme.css?v=root-1`)), [`${ORIGIN}/fonts/nunito-400.ttf`]);
 });
 
 test("routesNavigationUnderVOnly", () => {
@@ -63,7 +63,7 @@ test("siteFilesNetworkFirstPinnedSdkCacheFirst", () => {
 });
 
 test("cacheNameBumped", () => {
-  assert.equal(vm.runInContext("CACHE", sw), "portal-v13");
+  assert.equal(vm.runInContext("CACHE", sw), "portal-v14");
 });
 
 test("i18nImportedWithOneSpecifier", () => {
@@ -93,6 +93,6 @@ test("leavesFirebaseServicesAndWritesAlone", () => {
 test("assetKindByExtension", () => {
   assert.equal(sw.assetKind(`${ORIGIN}/portal.html`), "html");
   assert.equal(sw.assetKind(`${ORIGIN}/portal.js?v=qr-2`), "js");
-  assert.equal(sw.assetKind(`${ORIGIN}/theme.css?v=perf-1`), "css");
+  assert.equal(sw.assetKind(`${ORIGIN}/theme.css?v=root-1`), "css");
   assert.equal(sw.assetKind(`${ORIGIN}/icons/icon-192.png`), null);
 });

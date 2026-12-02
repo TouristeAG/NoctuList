@@ -51,6 +51,7 @@ object GuestFormSiteBundle {
         "portal-sw.js",
         "vendor/qrcode.js",
         "manifest.webmanifest",
+        "portal-org.webmanifest",
         // Cloud Functions (portal server): sources are prebuilt into lib/index.js.
         "functions/package.json",
         "functions/package-lock.json",

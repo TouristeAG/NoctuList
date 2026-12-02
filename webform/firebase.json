@@ -21,6 +21,10 @@
         "destination": "/signup.html"
       },
       {
+        "source": "/v/*/manifest.webmanifest",
+        "destination": "/portal-org.webmanifest"
+      },
+      {
         "source": "/v/**",
         "destination": "/portal.html"
       }
