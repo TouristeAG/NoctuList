@@ -224,3 +224,54 @@ Demandes du propriétaire, puis choix de l'auteur pour ce qu'elles laissent ouve
 | Thèmes de couleurs | Sous la mise en page : thèmes « Clair » et « Sombre » fournis (rendu actuel, non modifiables), plus des thèmes personnels créés par copie, nommés, modifiables et supprimables, enregistrés sur l'appareil. Six couleurs par thème : Fond, Titre, Texte, Accent, Lignes, Topographie. Le réglage « PDF sombre » disparaît au profit du choix du thème ; un ancien réglage sombre devient le thème « Sombre ». La ligne d'aide sur l'encre s'affiche pour tout thème à fond foncé. |
 
 Dérivation d'un thème personnel vers la palette : si ses six couleurs sont exactement celles de « Clair » ou de « Sombre » (copie non modifiée), on utilise la palette de ce thème fourni, à l'identique. Sinon : texte secondaire = Texte mélangé à 18 % vers le Fond ; texte discret = 38 % ; trait fort = Lignes ; trait fin = Lignes à 45 % d'opacité ; topographie = [Accent 30 %, Topographie 34 %, Accent 22 %, Topographie 42 %], puis × 0,75 si le fond est clair, × 0,6 s'il est foncé (luminance < 0,4). Les thèmes fournis gardent exactement leurs palettes actuelles ; « Titre » y vaut la couleur du texte.
+
+## 12. Avenant du 2026-12-02 : colonnes et type affiché
+
+Demandes du propriétaire : mettre plusieurs colonnes de personnes pour éviter les longues listes
+(150 personnes = 5 pages en 1 colonne) ; et un réglage on/off pour afficher ou non le type de chaque
+personne, valable pour toutes les dispositions, car toutes les structures ne veulent pas le montrer.
+Essais validés par le propriétaire sur une maquette (150 personnes : 3 pages en 2 colonnes, 2 en 3).
+
+| Réglage | Décision |
+|---|---|
+| Colonnes | 1, 2 ou 3. Par défaut 2. Mémorisé sur l'appareil. |
+| Afficher le type | Activé par défaut. Mémorisé sur l'appareil. |
+
+**1 colonne** : le tableau actuel (§ 8 et § 11), inchangé.
+
+**2 colonnes** : pas d'en-têtes de colonnes. Fiche par personne :
+- ligne 1 : [case] nom et « (+n) » à gauche ; type à droite, taille 7,5 (« Bénévole » en couleur
+  primaire, gras ; les autres en texte secondaire) ;
+- ligne 2, seulement s'il y a une validité ou une remarque : « validité · remarque » en petit
+  (7,2), couleur discrète, retrait de 8 pt, coupé avec « … » à la largeur de la colonne ;
+- hauteur 15 pt sur une ligne, 23 pt sur deux ; séparateur de lettre 16 pt.
+
+**3 colonnes** : pas d'en-têtes. Une ligne de 14 pt par personne :
+- [case], puis un symbole de type, puis le nom en gras 8,5 suivi de « +n » ;
+- symboles : ● bénévole (couleur primaire), ◆ liste temporaire, ★ ajouté à la main, aucun pour un
+  invité permanent ; une légende d'une ligne sous les totaux, en page 1 ;
+- validité partielle abrégée à droite en couleur primaire, gras 7 : un jour « sam. » (jour court),
+  une suite jusqu'à un jour « → 12.12 », depuis un jour « 12.12 → », plusieurs jours « 11.12, 13.12 »
+  coupé si besoin, entrées uniques « 2 entr. » ;
+- remarques et noms des listes temporaires non affichés ; séparateur de lettre 15 pt.
+
+**Règles communes aux colonnes**
+- Largeur : contenu de la page divisé en n colonnes, 18 pt d'écart, trait vertical fin au milieu
+  de chaque écart.
+- Ordre : de haut en bas dans une colonne, puis la suivante (lecture comme un annuaire).
+- Une personne n'est jamais coupée entre deux colonnes ; un séparateur n'est jamais le dernier
+  élément d'une colonne.
+- Regroupement par type : titres de section dans la colonne, comme les lettres.
+- Cases à cocher : petite case devant chaque personne ; les +1 restent en texte (« +2 »).
+- Lignes vides : à la suite, en fin de liste, de la hauteur d'une ligne simple.
+- L'aperçu suit le réglage (même mise en page).
+
+**Type masqué (toutes dispositions)**
+- 1 colonne : pas de colonne Type ; sa largeur va aux Remarques.
+- 2 colonnes : pas de type à droite.
+- 3 colonnes : pas de symboles ni de légende.
+- Totaux : seulement les personnes, sans répartition (« 150 personnes sur la liste »), et la ligne
+  des accompagnants inchangée.
+- Regroupement « Par type » indisponible : le choix est masqué dans l'écran et la liste est en A-Z.
+  (Choix de l'auteur : les titres de section révéleraient le type.)
+- Les validités, remarques et +1 restent affichés.
