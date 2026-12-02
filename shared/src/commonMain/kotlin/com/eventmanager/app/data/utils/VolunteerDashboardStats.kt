@@ -106,39 +106,39 @@ object VolunteerDashboardStats {
         now: Long = endTime,
         offsetHours: Int = 0,
     ): VolunteerDashboardSnapshot {
-        if (aggregationMs <= 0L) return VolunteerDashboardSnapshot.EMPTY
+        val buckets = StatsBuckets.build(startTime, endTime, aggregationMs, offsetHours)
+        if (buckets.isEmpty()) return VolunteerDashboardSnapshot.EMPTY
 
+        // The period is made of whole venue days, today included. Shifts planned for a later
+        // day have not happened yet and stay out of every figure.
+        val periodStart = buckets.first().start
+        val periodEnd = buckets.last().end - 1L
         val configsByName = jobTypeConfigs.associateBy { it.name }
-        val jobsByVolunteer = jobs.groupBy { it.volunteerId }.mapValues { (_, volunteerJobs) ->
-            volunteerJobs.sortedBy { it.date }
-        }
+        val jobsByVolunteer = sortedJobsByVolunteer(jobs.filter { it.date <= periodEnd })
 
         val rankPie = rankPie(volunteers, jobsByVolunteer, jobTypeConfigs, now, offsetHours)
         val (nova, galaxie, orion) = rankSeries(
             volunteers = volunteers,
             jobsByVolunteer = jobsByVolunteer,
             jobTypeConfigs = jobTypeConfigs,
-            startTime = startTime,
-            endTime = endTime,
-            aggregationMs = aggregationMs,
+            buckets = buckets,
+            now = now,
             offsetHours = offsetHours,
         )
         val shiftsByJobType = shiftsByJobType(
             jobs = jobs,
             jobTypeConfigs = jobTypeConfigs,
-            startTime = startTime,
-            endTime = endTime,
-            aggregationMs = aggregationMs,
+            buckets = buckets,
         )
         val recencyHistogram = recencyHistogram(volunteers, jobsByVolunteer, now)
         val relevantJobs = jobs.filter { isShiftTimeRelevant(it, configsByName, jobTypeConfigs) }
-        val shiftTimePie = shiftTimePie(relevantJobs, startTime, endTime)
-        val shiftTimeProfited = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+        val shiftTimePie = shiftTimePie(relevantJobs, periodStart, periodEnd)
+        val shiftTimeProfited = bucketSeries(buckets) { bucketStart, bucketEnd ->
             relevantJobs.count {
                 it.date in bucketStart until bucketEnd && it.shiftTime == ShiftTime.BEFORE_MIDNIGHT
             }.toDouble()
         }
-        val shiftTimeNonProfited = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+        val shiftTimeNonProfited = bucketSeries(buckets) { bucketStart, bucketEnd ->
             relevantJobs.count {
                 it.date in bucketStart until bucketEnd && it.shiftTime == ShiftTime.AFTER_MIDNIGHT
             }.toDouble()
@@ -209,48 +209,99 @@ object VolunteerDashboardStats {
         volunteers: List<Volunteer>,
         jobsByVolunteer: Map<String, List<Job>>,
         jobTypeConfigs: List<JobTypeConfig>,
-        startTime: Long,
-        endTime: Long,
-        aggregationMs: Long,
+        buckets: List<StatsBucket>,
+        now: Long,
         offsetHours: Int,
     ): Triple<List<PosSeriesPoint>, List<PosSeriesPoint>, List<PosSeriesPoint>> {
         val nova = ArrayList<PosSeriesPoint>()
         val galaxie = ArrayList<PosSeriesPoint>()
         val orion = ArrayList<PosSeriesPoint>()
-        var current = startTime
-        var guard = 0
-        while (current <= endTime && guard < 10_000) {
-            val bucketEnd = current + aggregationMs
-            val ctx = BenefitCalculator.CalculationContext(jobTypeConfigs, bucketEnd, offsetHours)
+        for (bucket in buckets) {
+            // Ranks as they stood at the end of the bucket; the running bucket reads them now,
+            // which is what the rank pie shows.
+            val ctx = BenefitCalculator.CalculationContext(jobTypeConfigs, bucket.sampleTime(now), offsetHours)
             var novaCount = 0
             var galaxieCount = 0
             var orionCount = 0
             for (volunteer in volunteers) {
-                val volunteerJobs = jobsOnOrBefore(jobsByVolunteer[volunteer.id].orEmpty(), bucketEnd)
+                val volunteerJobs = jobsOnOrBefore(jobsByVolunteer[volunteer.id].orEmpty(), bucket.end - 1L)
                 when (rankKey(BenefitCalculator.calculateWithContext(volunteer, volunteerJobs, ctx).rank)) {
                     RANK_NOVA -> novaCount++
                     RANK_GALAXIE -> galaxieCount++
                     RANK_ORION -> orionCount++
                 }
             }
-            nova.add(PosSeriesPoint(current, novaCount.toDouble()))
-            galaxie.add(PosSeriesPoint(current, galaxieCount.toDouble()))
-            orion.add(PosSeriesPoint(current, orionCount.toDouble()))
-            current += aggregationMs
-            guard++
+            nova.add(PosSeriesPoint(bucket.start, novaCount.toDouble()))
+            galaxie.add(PosSeriesPoint(bucket.start, galaxieCount.toDouble()))
+            orion.add(PosSeriesPoint(bucket.start, orionCount.toDouble()))
         }
         return Triple(nova, galaxie, orion)
     }
 
+    /**
+     * Volunteers with a shift in the year before each bucket's end.
+     */
+    fun activeVolunteersSeries(
+        volunteers: List<Volunteer>,
+        jobs: List<Job>,
+        buckets: List<StatsBucket>,
+    ): List<PosSeriesPoint> {
+        val jobsByVolunteer = sortedJobsByVolunteer(jobs)
+        return buckets.map { bucket ->
+            val limit = bucket.end - 1L
+            val oneYearBefore = limit - 365L * DAY_MS
+            val active = volunteers.count { volunteer ->
+                val lastShift = jobsOnOrBefore(jobsByVolunteer[volunteer.id].orEmpty(), limit).lastOrNull()?.date
+                lastShift != null && lastShift >= oneYearBefore
+            }
+            PosSeriesPoint(bucket.start, active.toDouble())
+        }
+    }
+
+    /** Shifts per bucket, for one venue or for all of them when [venueName] is null. */
+    fun shiftCountSeries(
+        jobs: List<Job>,
+        buckets: List<StatsBucket>,
+        venueName: String? = null,
+    ): List<PosSeriesPoint> {
+        val relevant = if (venueName == null) jobs else jobs.filter { it.venueName.equals(venueName, ignoreCase = true) }
+        return bucketSeries(buckets) { bucketStart, bucketEnd ->
+            relevant.count { it.date in bucketStart until bucketEnd }.toDouble()
+        }
+    }
+
+    /** Free drinks the volunteers could claim at the end of each bucket (now, for the running one). */
+    fun freeDrinksSeries(
+        volunteers: List<Volunteer>,
+        jobs: List<Job>,
+        jobTypeConfigs: List<JobTypeConfig>,
+        buckets: List<StatsBucket>,
+        now: Long,
+        offsetHours: Int,
+    ): List<PosSeriesPoint> {
+        val jobsByVolunteer = sortedJobsByVolunteer(jobs)
+        return buckets.map { bucket ->
+            val ctx = BenefitCalculator.CalculationContext(jobTypeConfigs, bucket.sampleTime(now), offsetHours)
+            var drinks = 0
+            for (volunteer in volunteers) {
+                val volunteerJobs = jobsOnOrBefore(jobsByVolunteer[volunteer.id].orEmpty(), bucket.end - 1L)
+                val benefits = BenefitCalculator.calculateWithContext(volunteer, volunteerJobs, ctx).benefits
+                if (benefits.isActive) drinks += benefits.drinkTokens
+            }
+            PosSeriesPoint(bucket.start, drinks.toDouble())
+        }
+    }
+
+    private fun sortedJobsByVolunteer(jobs: List<Job>): Map<String, List<Job>> =
+        jobs.groupBy { it.volunteerId }.mapValues { (_, volunteerJobs) -> volunteerJobs.sortedBy { it.date } }
+
     private fun shiftsByJobType(
         jobs: List<Job>,
         jobTypeConfigs: List<JobTypeConfig>,
-        startTime: Long,
-        endTime: Long,
-        aggregationMs: Long,
+        buckets: List<StatsBucket>,
     ): List<VolunteerNamedSeries> {
         val activeNames = jobTypeConfigs.filter { it.isActive }.map { it.name }.toSet()
-        val inRange = jobs.filter { it.date in startTime..endTime }
+        val inRange = jobs.filter { it.date >= buckets.first().start && it.date < buckets.last().end }
         if (inRange.isEmpty()) return emptyList()
 
         val totals = linkedMapOf<String, Int>()
@@ -272,7 +323,7 @@ object VolunteerDashboardStats {
         val namedSeries = seriesKeys.map { key ->
             VolunteerNamedSeries(
                 key = key,
-                points = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+                points = bucketSeries(buckets) { bucketStart, bucketEnd ->
                     inRange.count { job ->
                         job.date in bucketStart until bucketEnd &&
                             collapsedJobTypeKey(job.jobTypeName, activeNames, topKeys) == key
@@ -282,7 +333,7 @@ object VolunteerDashboardStats {
         }
         val total = VolunteerNamedSeries(
             key = TOTAL_KEY,
-            points = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+            points = bucketSeries(buckets) { bucketStart, bucketEnd ->
                 inRange.count { it.date in bucketStart until bucketEnd }.toDouble()
             },
         )
@@ -416,19 +467,8 @@ object VolunteerDashboardStats {
     }
 
     private fun bucketSeries(
-        startTime: Long,
-        endTime: Long,
-        aggregationMs: Long,
+        buckets: List<StatsBucket>,
         valueAt: (bucketStart: Long, bucketEnd: Long) -> Double,
-    ): List<PosSeriesPoint> {
-        val points = ArrayList<PosSeriesPoint>()
-        var current = startTime
-        var guard = 0
-        while (current <= endTime && guard < 10_000) {
-            points.add(PosSeriesPoint(current, valueAt(current, current + aggregationMs)))
-            current += aggregationMs
-            guard++
-        }
-        return points
-    }
+    ): List<PosSeriesPoint> =
+        buckets.map { bucket -> PosSeriesPoint(bucket.start, valueAt(bucket.start, bucket.end)) }
 }

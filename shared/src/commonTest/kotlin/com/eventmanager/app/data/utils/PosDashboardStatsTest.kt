@@ -78,7 +78,7 @@ class PosDashboardStatsTest {
         assertEquals(2.0, stats.salesCount.sumOf { it.value })
         assertEquals(30.0, stats.creditUsedChf.sumOf { it.value })
         assertEquals(5.0, stats.cashPersonnelChf.sumOf { it.value })
-        val firstBucket = stats.salesCount.first { it.timestamp == start + dayMs }
+        val firstBucket = stats.salesCount.first { it.timestamp == atZurichHour(t1, 0) }
         assertEquals(1.0, firstBucket.value)
     }
 
@@ -362,6 +362,57 @@ class PosDashboardStatsTest {
             listOf(confirmed, rejected),
         )
         assertEquals(-10.0, balance)
+    }
+
+    @Test
+    fun saleMadeTodayIsCountedOnTodaysPoint() {
+        val transfers = listOf(
+            transfer(type = AccountTransferType.POS_SALE, createdAt = now - 60_000, credit = 5.0),
+        )
+        val stats = PosDashboardStats.build(transfers, emptyList(), start, now, aggregation)
+        val today = stats.salesCount.last()
+        assertEquals(atZurichHour(now, 0), today.timestamp)
+        assertEquals(1.0, today.value)
+    }
+
+    @Test
+    fun depositReturnsAreNotCountedAsSoldArticles() {
+        val glass = SalesSheetItem(id = 7, name = "Glass", price = 2.0, categories = "BAR")
+        val transfers = listOf(
+            transfer(
+                type = AccountTransferType.POS_SALE,
+                createdAt = now - 60_000,
+                credit = 7.0,
+                posItemsJson = "1:Beer:5.0:1|7:Glass:2.0:1",
+            ),
+            transfer(
+                type = AccountTransferType.POS_SALE,
+                createdAt = now - 30_000,
+                amount = 2.0,
+                posItemsJson = "-7:Return Glass:-2.0:1",
+                sourceReference = "return",
+            ),
+        )
+        val stats = PosDashboardStats.build(transfers, listOf(beer, glass), start, now, aggregation)
+        val bar = stats.productsByCategory.single()
+        assertEquals(setOf("Beer", "Glass"), bar.products.map { it.key }.toSet())
+        assertEquals(2, bar.products.sumOf { it.quantity })
+        val revenue = stats.revenueByCategory.single()
+        assertEquals(5.0, revenue.value, 1e-9)
+        assertEquals(2, revenue.quantity)
+    }
+
+    @Test
+    fun balanceBucketsIgnoreFloatingPointDust() {
+        val transfers = listOf(
+            transfer(type = AccountTransferType.SHIFT_CREDIT, createdAt = now - 3_000, holderId = "v-zero", amount = 0.1),
+            transfer(type = AccountTransferType.SHIFT_CREDIT, createdAt = now - 2_000, holderId = "v-zero", amount = 0.2),
+            transfer(type = AccountTransferType.POS_SALE, createdAt = now - 1_000, holderId = "v-zero", amount = -0.3),
+        )
+        val stats = PosDashboardStats.build(transfers, emptyList(), start, now, aggregation)
+        val volunteers = stats.volunteerBalanceBuckets.associate { it.key to it.quantity }
+        assertEquals(1, volunteers[PosDashboardStats.BALANCE_LE_ZERO])
+        assertEquals(0, volunteers[PosDashboardStats.BALANCE_D0_10])
     }
 
     private fun atZurichHour(around: Long, hour: Int): Long {

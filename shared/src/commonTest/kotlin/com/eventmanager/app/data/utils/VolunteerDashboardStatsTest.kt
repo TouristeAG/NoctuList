@@ -261,4 +261,49 @@ class VolunteerDashboardStatsTest {
         assertEquals(2, snapshot.temporaryGuestsByEvent.last().count)
         assertEquals(2, snapshot.temporaryGuestsByEvent.first { it.artistName == "Artist1" }.count)
     }
+
+    @Test
+    fun recencyIgnoresShiftsPlannedInTheFuture() {
+        val planned = volunteer("planned")
+        val jobs = listOf(
+            job(planned.id, now - 200 * dayMs),
+            job(planned.id, now + 5 * dayMs),
+        )
+        val snapshot = stats(volunteers = listOf(planned), jobs = jobs)
+        val byKey = snapshot.recencyHistogram.associate { it.key to it.quantity }
+        assertEquals(0, byKey[VolunteerDashboardStats.RECENCY_D0_30])
+        assertEquals(1, byKey[VolunteerDashboardStats.RECENCY_D90_365])
+    }
+
+    @Test
+    fun rankSeriesShowsEachDayAsItWasThatDay() {
+        val nova = volunteer("nova")
+        // now is 14.11.2023 23:13 in Zurich; the shift is on 12.11 at noon.
+        val shift = zurichTime(2023, 11, 12, 12)
+        val snapshot = stats(volunteers = listOf(nova), jobs = listOf(job(nova.id, shift)))
+        val byDay = snapshot.rankNovaOverTime.associate { it.timestamp to it.value }
+        assertEquals(0.0, byDay[zurichTime(2023, 11, 11, 0)])
+        assertEquals(1.0, byDay[zurichTime(2023, 11, 12, 0)])
+        assertEquals(zurichTime(2023, 11, 14, 0), snapshot.rankNovaOverTime.last().timestamp)
+        // The last point reads the ranks now, like the pie does.
+        val pieNova = snapshot.rankPie.firstOrNull { it.key == VolunteerDashboardStats.RANK_NOVA }?.quantity ?: 0
+        assertEquals(pieNova.toDouble(), snapshot.rankNovaOverTime.last().value)
+    }
+
+    @Test
+    fun shiftSeriesCountsTodaysShiftsOnToday() {
+        val volunteer = volunteer("v1")
+        val jobs = listOf(job(volunteer.id, now - 2 * 60 * 60 * 1000))
+        val snapshot = stats(volunteers = listOf(volunteer), jobs = jobs)
+        val total = snapshot.shiftsByJobType.last().points
+        assertEquals(zurichTime(2023, 11, 14, 0), total.last().timestamp)
+        assertEquals(1.0, total.last().value)
+    }
+
+    private fun zurichTime(year: Int, month: Int, day: Int, hour: Int): Long {
+        val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Europe/Zurich"))
+        calendar.clear()
+        calendar.set(year, month - 1, day, hour, 0, 0)
+        return calendar.timeInMillis
+    }
 }

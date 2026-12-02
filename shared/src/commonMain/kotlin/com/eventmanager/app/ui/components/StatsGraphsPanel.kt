@@ -275,6 +275,7 @@ fun StatsGraphsPanel(
             salesSheetItems,
             selectedPeriod,
             statsNow,
+            offsetHours,
         ) {
             value = withContext(Dispatchers.Default) {
                 val earliest = accountTransfers.minOfOrNull { it.createdAt }
@@ -291,6 +292,7 @@ fun StatsGraphsPanel(
                         startTime = start,
                         endTime = statsNow,
                         aggregationMs = com.eventmanager.app.data.utils.PosDashboardStats.aggregationPeriodMs(selectedPeriod.days),
+                        offsetHours = offsetHours,
                     ),
                 )
             }
@@ -548,6 +550,7 @@ fun StatsGraphsPanel(
                         DeferredGraph(delayMs = 0L, isPhone = isPhone) {
                             GenderParityGraph(
                                 volunteers = volunteers,
+                                jobs = jobs,
                                 isPhone = isPhone
                             )
                         }
@@ -560,6 +563,7 @@ fun StatsGraphsPanel(
                         DeferredGraph(delayMs = 48L, isPhone = isPhone) {
                             AgeDistributionGraph(
                                 volunteers = volunteers,
+                                jobs = jobs,
                                 isPhone = isPhone
                             )
                         }
@@ -731,14 +735,17 @@ private fun ActiveVolunteersGraph(
 ) {
     val platformContext = LocalPlatformContext.current
     val graphTitle = stringResource(Res.string.active_volunteers)
+    val settingsManager = remember { com.eventmanager.app.data.sync.settingsManagerFor(platformContext) }
+    val offsetHours = remember { settingsManager.getDateChangeOffsetHours() }
     val load by produceState(
         initialValue = AsyncGraphData(true, emptyList<DataPoint>()),
         volunteers,
         jobs,
-        timePeriod
+        timePeriod,
+        offsetHours
     ) {
         value = withContext(Dispatchers.Default) {
-            AsyncGraphData(false, calculateActiveVolunteersData(volunteers, jobs, timePeriod))
+            AsyncGraphData(false, calculateActiveVolunteersData(volunteers, jobs, timePeriod, offsetHours))
         }
     }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -1004,6 +1011,8 @@ private fun ShiftStatisticsGraph(
     isPhone: Boolean = true
 ) {
     val platformContext = LocalPlatformContext.current
+    val settingsManager = remember { com.eventmanager.app.data.sync.settingsManagerFor(platformContext) }
+    val offsetHours = remember { settingsManager.getDateChangeOffsetHours() }
     
     // Memoize active venues to avoid filtering on every recomposition
     val activeVenues = remember(venues) {
@@ -1017,14 +1026,15 @@ private fun ShiftStatisticsGraph(
         ),
         jobs,
         activeVenues,
-        timePeriod
+        timePeriod,
+        offsetHours
     ) {
         value = withContext(Dispatchers.Default) {
             AsyncGraphData(
                 false,
                 activeVenues.map { venue ->
-                    venue.name to calculateVenueShiftData(jobs, venue.name, timePeriod)
-                } to calculateTotalShiftData(jobs, timePeriod),
+                    venue.name to calculateVenueShiftData(jobs, venue.name, timePeriod, offsetHours)
+                } to calculateTotalShiftData(jobs, timePeriod, offsetHours),
             )
         }
     }
@@ -1167,6 +1177,7 @@ private fun GuestListStatisticsGraph(
 @Composable
 private fun GenderParityGraph(
     volunteers: List<Volunteer>,
+    jobs: List<Job>,
     isPhone: Boolean = true
 ) {
     val platformContext = LocalPlatformContext.current
@@ -1176,9 +1187,10 @@ private fun GenderParityGraph(
     val genderLoad by produceState(
         initialValue = AsyncGraphData(true, GenderDistribution(emptyList(), 0)),
         volunteers,
+        jobs,
     ) {
         value = withContext(Dispatchers.Default) {
-            val activeVolunteers = volunteers.filter { it.isActive }
+            val activeVolunteers = activeVolunteers(volunteers, jobs)
             AsyncGraphData(false, calculateGenderDistribution(activeVolunteers))
         }
     }
@@ -1463,6 +1475,17 @@ data class GenderDistribution(
     val totalCount: Int
 )
 
+/** Active means a shift in the last year, read from the shifts and not from the stored flag. */
+private fun activeVolunteers(volunteers: List<Volunteer>, jobs: List<Job>): List<Volunteer> {
+    val jobsByVolunteer = jobs.groupBy { it.volunteerId }
+    return volunteers.filter { volunteer ->
+        com.eventmanager.app.data.utils.VolunteerActivityManager.isVolunteerActive(
+            volunteer,
+            jobsByVolunteer[volunteer.id],
+        )
+    }
+}
+
 private fun calculateGenderDistribution(volunteers: List<Volunteer>): GenderDistribution {
     val totalCount = volunteers.size
     if (totalCount == 0) {
@@ -1503,6 +1526,7 @@ private fun calculateGenderDistribution(volunteers: List<Volunteer>): GenderDist
 @Composable
 private fun AgeDistributionGraph(
     volunteers: List<Volunteer>,
+    jobs: List<Job>,
     isPhone: Boolean = true
 ) {
     val platformContext = LocalPlatformContext.current
@@ -1512,9 +1536,10 @@ private fun AgeDistributionGraph(
     val ageLoad by produceState(
         initialValue = AsyncGraphData(true, AgeDistribution(emptyList(), 0)),
         volunteers,
+        jobs,
     ) {
         value = withContext(Dispatchers.Default) {
-            val activeVolunteers = volunteers.filter { it.isActive }
+            val activeVolunteers = activeVolunteers(volunteers, jobs)
             AsyncGraphData(false, calculateAgeDistribution(activeVolunteers))
         }
     }
@@ -1795,7 +1820,7 @@ enum class AgeRange {
     AGE_21_23,     // 21-23
     AGE_24_26,     // 24-26
     AGE_27_30,     // 27-30
-    OVER_31,       // > 31
+    OVER_31,       // 31 and over
     UNKNOWN        // No date of birth or invalid
 }
 
@@ -1823,8 +1848,10 @@ private fun calculateAge(dateOfBirth: String): Int? {
         
         var age = today.get(Calendar.YEAR) - birthCalendar.get(Calendar.YEAR)
         
-        // Check if birthday hasn't occurred this year
-        if (today.get(Calendar.DAY_OF_YEAR) < birthCalendar.get(Calendar.DAY_OF_YEAR)) {
+        // Check if birthday hasn't occurred this year (day of year shifts by one in leap years)
+        val todayMonthDay = today.get(Calendar.MONTH) * 100 + today.get(Calendar.DAY_OF_MONTH)
+        val birthMonthDay = birthCalendar.get(Calendar.MONTH) * 100 + birthCalendar.get(Calendar.DAY_OF_MONTH)
+        if (todayMonthDay < birthMonthDay) {
             age--
         }
         
@@ -3137,59 +3164,37 @@ private fun getAggregationPeriodMs(timePeriod: TimePeriod): Long {
     }
 }
 
-private fun calculateActiveVolunteersData(
-    volunteers: List<Volunteer>,
+/** Whole venue days covering [timePeriod], today included; shared by every job based graph. */
+private fun graphBuckets(
     jobs: List<Job>,
-    timePeriod: TimePeriod
-): List<DataPoint> {
-    val now = System.currentTimeMillis()
+    timePeriod: TimePeriod,
+    now: Long,
+    offsetHours: Int,
+): List<com.eventmanager.app.data.utils.StatsBucket> {
     val startTime = if (timePeriod == TimePeriod.MAX) {
         jobs.minOfOrNull { it.date } ?: (now - 365L * 24 * 60 * 60 * 1000)
     } else {
         now - timePeriod.days * 24L * 60 * 60 * 1000
     }
-
-    val dateFormat = formatGraphDateLabel(timePeriod, startTime, now)
-    val oneYearInMs = 365L * 24 * 60 * 60 * 1000
-    val aggregationMs = getAggregationPeriodMs(timePeriod)
-    val sortedJobDatesByVolunteer = jobs
-        .groupBy { it.volunteerId }
-        .mapValues { (_, volunteerJobs) -> volunteerJobs.map { it.date }.sorted() }
-
-    val dataPoints = mutableListOf<DataPoint>()
-    var currentDate = startTime
-    while (currentDate <= now) {
-        val oneYearBeforeThisDate = currentDate - oneYearInMs
-        var activeCount = 0
-        for (volunteer in volunteers) {
-            val dates = sortedJobDatesByVolunteer[volunteer.id] ?: continue
-            val mostRecentJobDate = mostRecentOnOrBefore(dates, currentDate) ?: continue
-            if (mostRecentJobDate >= oneYearBeforeThisDate) {
-                activeCount++
-            }
-        }
-        dataPoints.add(DataPoint(dateFormat(currentDate), activeCount.toFloat(), currentDate))
-        currentDate += aggregationMs
-    }
-
-    return dataPoints
+    return com.eventmanager.app.data.utils.StatsBuckets.build(
+        startTime = startTime,
+        endTime = now,
+        aggregationMs = getAggregationPeriodMs(timePeriod),
+        offsetHours = offsetHours,
+    )
 }
 
-private fun mostRecentOnOrBefore(sortedDates: List<Long>, limit: Long): Long? {
-    var lo = 0
-    var hi = sortedDates.lastIndex
-    var found: Long? = null
-    while (lo <= hi) {
-        val mid = (lo + hi) ushr 1
-        val value = sortedDates[mid]
-        if (value <= limit) {
-            found = value
-            lo = mid + 1
-        } else {
-            hi = mid - 1
-        }
-    }
-    return found
+private fun calculateActiveVolunteersData(
+    volunteers: List<Volunteer>,
+    jobs: List<Job>,
+    timePeriod: TimePeriod,
+    offsetHours: Int = 0
+): List<DataPoint> {
+    val now = System.currentTimeMillis()
+    val buckets = graphBuckets(jobs, timePeriod, now, offsetHours)
+    return com.eventmanager.app.data.utils.VolunteerDashboardStats
+        .activeVolunteersSeries(volunteers, jobs, buckets)
+        .toGraphPoints(timePeriod, now)
 }
 
 private fun calculateFreeDrinksData(
@@ -3200,115 +3205,36 @@ private fun calculateFreeDrinksData(
     offsetHours: Int = 0
 ): List<DataPoint> {
     val now = System.currentTimeMillis()
-    val startTime = if (timePeriod == TimePeriod.MAX) {
-        jobs.minOfOrNull { it.date } ?: (now - 365L * 24 * 60 * 60 * 1000)
-    } else {
-        now - timePeriod.days * 24L * 60 * 60 * 1000
-    }
-
-        val dateFormat = formatGraphDateLabel(timePeriod, startTime, now)
-    val aggregationMs = getAggregationPeriodMs(timePeriod)
-
+    val buckets = graphBuckets(jobs, timePeriod, now, offsetHours)
     // Same source of truth as volunteer benefits: Nova subtypes, Galaxie bonus drink, manual rewards, etc.
-    val dataPoints = mutableListOf<DataPoint>()
-    var currentDate = startTime
-
-    while (currentDate <= now) {
-        var totalDrinks = 0
-        for (volunteer in volunteers) {
-            val jobsUpToThisDate = jobs.filter { job ->
-                job.volunteerId == volunteer.id && job.date <= currentDate
-            }
-            val benefitStatus = com.eventmanager.app.data.models.BenefitCalculator.calculateVolunteerBenefitStatus(
-                volunteer = volunteer,
-                jobs = jobsUpToThisDate,
-                jobTypeConfigs = jobTypeConfigs,
-                currentTime = currentDate,
-                offsetHours = offsetHours
-            )
-            if (benefitStatus.benefits.isActive) {
-                totalDrinks += benefitStatus.benefits.drinkTokens
-            }
-        }
-
-        val label = dateFormat(currentDate)
-        dataPoints.add(DataPoint(label, totalDrinks.toFloat(), currentDate))
-
-        currentDate += aggregationMs
-    }
-
-    return dataPoints.ifEmpty { emptyList() }
+    return com.eventmanager.app.data.utils.VolunteerDashboardStats
+        .freeDrinksSeries(volunteers, jobs, jobTypeConfigs, buckets, now, offsetHours)
+        .toGraphPoints(timePeriod, now)
 }
 
 private fun calculateVenueShiftData(
     jobs: List<Job>,
     venueName: String,
-    timePeriod: TimePeriod
+    timePeriod: TimePeriod,
+    offsetHours: Int = 0
 ): List<DataPoint> {
     val now = System.currentTimeMillis()
-    val startTime = if (timePeriod == TimePeriod.MAX) {
-        jobs.minOfOrNull { it.date } ?: (now - 365L * 24 * 60 * 60 * 1000)
-    } else {
-        now - timePeriod.days * 24L * 60 * 60 * 1000
-    }
-
-        val dateFormat = formatGraphDateLabel(timePeriod, startTime, now)
-    val aggregationMs = getAggregationPeriodMs(timePeriod)
-    
-    // Generate data points using the aggregation period
-    val dataPoints = mutableListOf<DataPoint>()
-    var currentDate = startTime
-    
-    while (currentDate <= now) {
-        // Count shifts for this venue in this aggregation period
-        val periodEnd = currentDate + aggregationMs
-        val shiftCount = jobs.count { job ->
-            job.date >= currentDate && 
-            job.date < periodEnd && 
-            job.venueName.equals(venueName, ignoreCase = true)
-        }
-        
-        val label = dateFormat(currentDate)
-        dataPoints.add(DataPoint(label, shiftCount.toFloat(), currentDate))
-        
-        currentDate += aggregationMs
-    }
-
-    return dataPoints.ifEmpty { emptyList() }
+    val buckets = graphBuckets(jobs, timePeriod, now, offsetHours)
+    return com.eventmanager.app.data.utils.VolunteerDashboardStats
+        .shiftCountSeries(jobs, buckets, venueName)
+        .toGraphPoints(timePeriod, now)
 }
 
 private fun calculateTotalShiftData(
     jobs: List<Job>,
-    timePeriod: TimePeriod
+    timePeriod: TimePeriod,
+    offsetHours: Int = 0
 ): List<DataPoint> {
     val now = System.currentTimeMillis()
-    val startTime = if (timePeriod == TimePeriod.MAX) {
-        jobs.minOfOrNull { it.date } ?: (now - 365L * 24 * 60 * 60 * 1000)
-    } else {
-        now - timePeriod.days * 24L * 60 * 60 * 1000
-    }
-
-        val dateFormat = formatGraphDateLabel(timePeriod, startTime, now)
-    val aggregationMs = getAggregationPeriodMs(timePeriod)
-    
-    // Generate data points using the aggregation period
-    val dataPoints = mutableListOf<DataPoint>()
-    var currentDate = startTime
-    
-    while (currentDate <= now) {
-        // Count all shifts in this aggregation period
-        val periodEnd = currentDate + aggregationMs
-        val shiftCount = jobs.count { job ->
-            job.date >= currentDate && job.date < periodEnd
-        }
-        
-        val label = dateFormat(currentDate)
-        dataPoints.add(DataPoint(label, shiftCount.toFloat(), currentDate))
-        
-        currentDate += aggregationMs
-    }
-
-    return dataPoints.ifEmpty { emptyList() }
+    val buckets = graphBuckets(jobs, timePeriod, now, offsetHours)
+    return com.eventmanager.app.data.utils.VolunteerDashboardStats
+        .shiftCountSeries(jobs, buckets)
+        .toGraphPoints(timePeriod, now)
 }
 
 private data class GuestListGraphSeries(

@@ -5,10 +5,12 @@ import com.eventmanager.app.data.models.AccountHolderType
 import com.eventmanager.app.data.models.AccountTransfer
 import com.eventmanager.app.data.models.AccountTransferType
 import com.eventmanager.app.data.models.affectsAccountLedger
+import com.eventmanager.app.data.models.PosDeposit
 import com.eventmanager.app.data.models.PosVenueScope
 import com.eventmanager.app.data.models.SalesCategory
 import com.eventmanager.app.data.models.SalesSheetItem
 import com.eventmanager.app.data.reports.PosItemParser
+import com.eventmanager.app.data.reports.PosReportLineItem
 import com.eventmanager.app.data.reports.PosSaleDetail
 import java.util.Calendar
 import java.util.TimeZone
@@ -149,10 +151,14 @@ object PosDashboardStats {
         startTime: Long,
         endTime: Long,
         aggregationMs: Long,
+        offsetHours: Int = 0,
     ): PosDashboardSnapshot {
-        if (aggregationMs <= 0L) return PosDashboardSnapshot.EMPTY
+        val buckets = StatsBuckets.build(startTime, endTime, aggregationMs, offsetHours)
+        if (buckets.isEmpty()) return PosDashboardSnapshot.EMPTY
 
-        val inRange = transfers.filter { it.createdAt in startTime..endTime && it.affectsAccountLedger() }
+        // The period is made of whole venue days so pies and totals match the graphs' points.
+        val periodStart = buckets.first().start
+        val inRange = transfers.filter { it.createdAt in periodStart..endTime && it.affectsAccountLedger() }
         val (byId, byName) = PosItemParser.categoryLookups(salesItems)
         val posSales = inRange
             .filter { it.type == AccountTransferType.POS_SALE }
@@ -161,34 +167,34 @@ object PosDashboardStats {
         val manualGrants = inRange.filter { it.type == AccountTransferType.MANUAL_ADJUSTMENT && it.amount > 0.0 }
         val shiftReversals = inRange.filter { it.type == AccountTransferType.SHIFT_REVERSAL }
 
-        val salesCount = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+        val salesCount = bucketSeries(buckets) { bucketStart, bucketEnd ->
             posSales.count { it.transfer.createdAt in bucketStart until bucketEnd }.toDouble()
         }
-        val creditsFromShifts = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+        val creditsFromShifts = bucketSeries(buckets) { bucketStart, bucketEnd ->
             shiftCredits.count { it.createdAt in bucketStart until bucketEnd }.toDouble()
         }
-        val creditsManual = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+        val creditsManual = bucketSeries(buckets) { bucketStart, bucketEnd ->
             manualGrants.count { it.createdAt in bucketStart until bucketEnd }.toDouble()
         }
         val creditsGrantedTotal = creditsFromShifts.zip(creditsManual) { shift, manual ->
             PosSeriesPoint(shift.timestamp, shift.value + manual.value)
         }
-        val creditUsedChf = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+        val creditUsedChf = bucketSeries(buckets) { bucketStart, bucketEnd ->
             posSales.filter { it.transfer.createdAt in bucketStart until bucketEnd }.sumOf { it.creditPaid }
         }
-        val cashPersonnelChf = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+        val cashPersonnelChf = bucketSeries(buckets) { bucketStart, bucketEnd ->
             posSales.filter { it.transfer.createdAt in bucketStart until bucketEnd }.sumOf { it.cashPaid }
         }
-        val shiftCreditChf = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+        val shiftCreditChf = bucketSeries(buckets) { bucketStart, bucketEnd ->
             shiftCredits.filter { it.createdAt in bucketStart until bucketEnd }.sumOf { it.amount }
         }
-        val manualCreditChf = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+        val manualCreditChf = bucketSeries(buckets) { bucketStart, bucketEnd ->
             manualGrants.filter { it.createdAt in bucketStart until bucketEnd }.sumOf { it.amount }
         }
-        val shiftReversalChf = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+        val shiftReversalChf = bucketSeries(buckets) { bucketStart, bucketEnd ->
             shiftReversals.filter { it.createdAt in bucketStart until bucketEnd }.sumOf { abs(it.amount) }
         }
-        val barDiscountSavings = bucketSeries(startTime, endTime, aggregationMs) { bucketStart, bucketEnd ->
+        val barDiscountSavings = bucketSeries(buckets) { bucketStart, bucketEnd ->
             posSales.filter { it.transfer.createdAt in bucketStart until bucketEnd }.sumOf { saleDiscountSavings(it) }
         }
         val balances = AccountBalanceService.computeAllBalances(transfers)
@@ -235,11 +241,15 @@ object PosDashboardStats {
         else -> REPEAT_ONE
     }
 
-    internal fun balanceBucketKey(balance: Double): String = when {
-        balance <= 0.0 -> BALANCE_LE_ZERO
-        balance <= 10.0 -> BALANCE_D0_10
-        balance <= 50.0 -> BALANCE_D10_50
-        else -> BALANCE_D50_PLUS
+    internal fun balanceBucketKey(balance: Double): String {
+        // Balances are sums of cents: round away the floating point dust before comparing.
+        val cents = Math.round(balance * 100.0)
+        return when {
+            cents <= 0L -> BALANCE_LE_ZERO
+            cents <= 1_000L -> BALANCE_D0_10
+            cents <= 5_000L -> BALANCE_D10_50
+            else -> BALANCE_D50_PLUS
+        }
     }
 
     private fun toSaleDetail(
@@ -261,28 +271,17 @@ object PosDashboardStats {
     }
 
     private fun bucketSeries(
-        startTime: Long,
-        endTime: Long,
-        aggregationMs: Long,
+        buckets: List<StatsBucket>,
         valueAt: (bucketStart: Long, bucketEnd: Long) -> Double,
-    ): List<PosSeriesPoint> {
-        val points = ArrayList<PosSeriesPoint>()
-        var current = startTime
-        var guard = 0
-        while (current <= endTime && guard < 10_000) {
-            points.add(PosSeriesPoint(current, valueAt(current, current + aggregationMs)))
-            current += aggregationMs
-            guard++
-        }
-        return points
-    }
+    ): List<PosSeriesPoint> =
+        buckets.map { bucket -> PosSeriesPoint(bucket.start, valueAt(bucket.start, bucket.end)) }
 
     private fun revenueByCategory(posSales: List<PosSaleDetail>): List<PosNamedAmount> {
         val map = linkedMapOf<SalesCategory, Pair<Int, Double>>()
         posSales.forEach { sale ->
             sale.lineItems.forEach { line ->
                 val current = map.getOrPut(line.category) { 0 to 0.0 }
-                map[line.category] = (current.first + line.quantity) to (current.second + line.lineTotal)
+                map[line.category] = (current.first + soldQuantity(line)) to (current.second + line.lineTotal)
             }
         }
         return map.entries
@@ -291,10 +290,15 @@ object PosDashboardStats {
             .sortedByDescending { it.value }
     }
 
+    private fun soldQuantity(line: PosReportLineItem): Int =
+        if (PosDeposit.isReturnId(line.itemId)) 0 else line.quantity
+
     private fun productsByCategory(posSales: List<PosSaleDetail>): List<PosCategoryProductBreakdown> {
         val byCategory = linkedMapOf<SalesCategory, MutableMap<String, Pair<Int, Double>>>()
         posSales.forEach { sale ->
             sale.lineItems.forEach { line ->
+                // A deposit handed back is not a sold article; its refund stays in the revenue above.
+                if (PosDeposit.isReturnId(line.itemId)) return@forEach
                 val products = byCategory.getOrPut(line.category) { linkedMapOf() }
                 val current = products.getOrPut(line.name) { 0 to 0.0 }
                 products[line.name] = (current.first + line.quantity) to (current.second + line.lineTotal)
@@ -405,7 +409,7 @@ object PosDashboardStats {
             REPEAT_SIX_TO_NINE to 0,
             REPEAT_TEN_PLUS to 0,
         )
-        val byHolder = posSales.groupingBy { it.transfer.holderId }.eachCount()
+        val byHolder = posSales.groupingBy { it.transfer.holderType to it.transfer.holderId }.eachCount()
         var returning = 0
         byHolder.values.forEach { purchaseCount ->
             val key = repeatBucketKey(purchaseCount)

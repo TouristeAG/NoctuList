@@ -1096,7 +1096,8 @@ internal fun List<PosNamedAmount>.toPieSlices(
 }
 
 private fun PosCategoryProductBreakdown.toProductSlices(otherLabel: String): List<PieSlice> {
-    return products.toPieSlices(
+    // The card counts articles, so the shares follow the quantities and not the revenue.
+    return products.map { it.copy(value = it.quantity.toDouble()) }.toPieSlices(
         colorFor = { item, index ->
             if (item.key == PosDashboardStats.OTHER_PRODUCT_KEY) SlicePalette.last()
             else SlicePalette[index % (SlicePalette.size - 1)]
