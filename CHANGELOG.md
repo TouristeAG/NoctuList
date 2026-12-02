@@ -4,6 +4,22 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 3.3.4 — 2026-12-02
+
+Mandatory update: devices on 3.3.3 or older must update before they can be used.
+
+### Features
+
+- **Guest list PDF in columns.** The guest list PDF can use 1, 2 or 3 columns (2 by default). In 2 columns each person takes one line, or two when there is a validity or a remark; in 3 columns one line, with a symbol for the type and a legend. 150 people go from 5 pages to 3 or 2.
+- **Show the type or not.** A new "Show the type" setting hides whether a person is a volunteer, a guest or on a list, everywhere in the PDF; the totals then only give the number of people and the list is sorted A-Z.
+- **Update dialog.** It lists every change since the installed version and shows everywhere in the app, main menu included.
+
+### Changes
+
+- When a mandatory update is available, an outdated app stops changing any data (sync, portal, Google Sheets, photos, shift credits) until it is updated.
+
+---
+
 ## 3.3.3 — 2026-12-02
 
 Optional update; devices on 3.3.1 and 3.3.2 keep working.

@@ -1,17 +1,40 @@
 {
-  "latestVersionCode": 51,
-  "latestVersionName": "3.3.3",
-  "minSupportedVersionCode": "49",
-  "changelogShort": "Petite mise à jour. Dans la fenêtre Ajouter un shift, le bouton Ajouter un bénévole permet d'ajouter des shifts à plusieurs bénévoles d'un coup.",
-  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.3/app-release-3.3.3.apk",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.3/NoctuList-3.3.3-arm64.dmg",
-  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.3/NoctuList-3.3.3-x86_64.dmg",
-  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.3/NoctuList-3.3.3.msi",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.3/NoctuList-3.3.3.exe",
-  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.3/NoctuList-3.3.3.deb",
-  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.3/NoctuList-3.3.3.AppImage",
+  "latestVersionCode": 52,
+  "latestVersionName": "3.3.4",
+  "minSupportedVersionCode": "52",
+  "changelogShort": "Mise à jour obligatoire. La guestlist en PDF peut se faire sur 2 ou 3 colonnes, avec ou sans le type de chaque personne, et la fenêtre de mise à jour montre tout ce qui a changé depuis votre version.",
+  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/app-release-3.3.4.apk",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4-arm64.dmg",
+  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4-x86_64.dmg",
+  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4.msi",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4.exe",
+  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4.deb",
+  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4.AppImage",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
   "changelogHistory": [
+    {
+      "versionCode": 52,
+      "versionName": "3.3.4",
+      "mandatory": true,
+      "items": [
+        {
+          "title": "Guestlist en colonnes",
+          "text": "Le créateur de guestlist en PDF peut mettre la liste sur 1, 2 ou 3 colonnes. En 2 colonnes, chaque personne tient sur une ou deux lignes ; en 3 colonnes, sur une seule, avec un symbole pour le type et une légende. Une liste de 150 personnes passe de 5 pages à 3 ou 2."
+        },
+        {
+          "title": "Type affiché ou non",
+          "text": "Un nouveau réglage « Afficher le type » permet de ne pas montrer si une personne est bénévole, invitée ou sur une liste. Les totaux ne donnent alors que le nombre de personnes."
+        },
+        {
+          "title": "Fenêtre de mise à jour",
+          "text": "Elle liste maintenant tout ce qui a changé depuis votre version, et s'affiche partout dans l'app, menu principal compris."
+        },
+        {
+          "title": "Protection des données",
+          "text": "Quand une mise à jour obligatoire est disponible, une version trop ancienne ne modifie plus aucune donnée tant qu'elle n'est pas mise à jour."
+        }
+      ]
+    },
     {
       "versionCode": 51,
       "versionName": "3.3.3",
