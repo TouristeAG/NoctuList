@@ -4,7 +4,7 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
-## 3.3.0 — 2026-12-02
+## 3.3.1 — 2026-12-02
 
 Mandatory update: devices on 3.2.1 or older must update before they can be used.
 
