@@ -118,6 +118,22 @@ actual class PlatformFileManager actual constructor(private val context: Platfor
     actual fun readGuestListPartnerLogoBytes(): ByteArray? =
         runCatching { guestListPartnerLogoPath().takeIf { it.exists() }?.readBytes() }.getOrNull()
 
+    private fun guestListPdfPrefsPath(): File = File(context.appDataDir, "guestlist_pdf_prefs.json")
+
+    actual fun saveGuestListPdfPrefsJson(json: String?): Boolean {
+        val destination = guestListPdfPrefsPath()
+        if (json == null) {
+            return runCatching { !destination.exists() || destination.delete() }.getOrDefault(false)
+        }
+        return runCatching {
+            destination.parentFile?.mkdirs()
+            destination.writeText(json)
+        }.isSuccess
+    }
+
+    actual fun readGuestListPdfPrefsJson(): String? =
+        runCatching { guestListPdfPrefsPath().takeIf { it.exists() }?.readText() }.getOrNull()
+
     private fun walletPassCertificatePath(): File = File(context.appDataDir, "wallet_pass_certificate.p12")
 
     actual fun getWalletPassCertificateFile(): File? = walletPassCertificatePath().takeIf { it.exists() }

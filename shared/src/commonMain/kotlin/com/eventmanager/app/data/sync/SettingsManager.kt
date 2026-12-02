@@ -604,11 +604,27 @@ class SettingsManager(private val storage: AppStorage) {
         storage.putString(KEY_PENDING_SIGNUP_FORMS, json)
     }
 
-    /** Device-local: guest list PDF creator settings and manually added people (JSON object). */
-    fun getGuestListPdfPrefsJson(): String = storage.getString(KEY_GUEST_LIST_PDF_PREFS, "") ?: ""
+    /**
+     * Device-local: guest list PDF creator settings and manually added people (JSON object).
+     * The JSON lives in a file: desktop Preferences rejects values over ~8 KiB. A value left in
+     * Preferences by an older build is moved to the file on first read.
+     */
+    fun getGuestListPdfPrefsJson(): String {
+        com.eventmanager.app.data.guestlist.GuestListPdfPrefsStore.read()?.let { return it }
+        val legacy = runCatching { storage.getString(KEY_GUEST_LIST_PDF_PREFS, "") }.getOrNull().orEmpty()
+        if (legacy.isNotEmpty() && com.eventmanager.app.data.guestlist.GuestListPdfPrefsStore.save(legacy)) {
+            runCatching { storage.remove(KEY_GUEST_LIST_PDF_PREFS) }
+        }
+        return legacy
+    }
 
+    /** Called on every click and keystroke of the creator: never throws, a failed write is only logged. */
     fun saveGuestListPdfPrefsJson(json: String) {
-        storage.putString(KEY_GUEST_LIST_PDF_PREFS, json)
+        if (com.eventmanager.app.data.guestlist.GuestListPdfPrefsStore.save(json)) {
+            runCatching { if (storage.contains(KEY_GUEST_LIST_PDF_PREFS)) storage.remove(KEY_GUEST_LIST_PDF_PREFS) }
+        } else {
+            runCatching { AppLogger.w("SettingsManager", "Guest list PDF settings could not be written to disk") }
+        }
     }
 
     /** Device-local: `orgId/uid -> content hash` of the portal projections this device published. */

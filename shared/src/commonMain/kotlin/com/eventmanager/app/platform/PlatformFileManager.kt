@@ -43,6 +43,15 @@ expect class PlatformFileManager(context: PlatformContext) {
 
     /** The stored guest list PDF second logo, or null when none is stored. */
     fun readGuestListPartnerLogoBytes(): ByteArray?
+
+    /**
+     * Writes the guest list PDF creator settings (`guestlist_pdf_prefs.json`), or deletes it when null.
+     * False when the file could not be written or deleted.
+     */
+    fun saveGuestListPdfPrefsJson(json: String?): Boolean
+
+    /** The stored guest list PDF creator settings JSON, or null when none is stored. */
+    fun readGuestListPdfPrefsJson(): String?
     fun getWalletPassCertificateFile(): File?
     fun saveWalletPassCertificate(bytes: ByteArray): Boolean
     suspend fun pickWalletPassCertificateFile(): ByteArray?
