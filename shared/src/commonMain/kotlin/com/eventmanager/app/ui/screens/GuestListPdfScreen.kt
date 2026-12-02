@@ -79,8 +79,6 @@ import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.guest_list_pdf_all_venues
 import com.eventmanager.app.resources.guest_list_pdf_blank_lines
 import com.eventmanager.app.resources.guest_list_pdf_checkboxes
-import com.eventmanager.app.resources.guest_list_pdf_dark
-import com.eventmanager.app.resources.guest_list_pdf_dark_help
 import com.eventmanager.app.resources.guest_list_pdf_date
 import com.eventmanager.app.resources.guest_list_pdf_density
 import com.eventmanager.app.resources.guest_list_pdf_density_comfortable
@@ -99,6 +97,7 @@ import com.eventmanager.app.resources.guest_list_pdf_partial
 import com.eventmanager.app.resources.guest_list_pdf_permanent
 import com.eventmanager.app.resources.guest_list_pdf_ranks
 import com.eventmanager.app.resources.guest_list_pdf_section_evening
+import com.eventmanager.app.resources.guest_list_pdf_section_colours
 import com.eventmanager.app.resources.guest_list_pdf_section_layout
 import com.eventmanager.app.resources.guest_list_pdf_section_people
 import com.eventmanager.app.resources.guest_list_pdf_section_who
@@ -116,6 +115,7 @@ import com.eventmanager.app.ui.components.GuestListPdfReadyDialog
 import com.eventmanager.app.ui.components.PosReportExportBridge
 import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfLogoSection
 import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfPeopleSection
+import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfThemeSection
 import com.eventmanager.app.ui.components.guestlistpdf.rememberGuestListPdfLabels
 import com.eventmanager.app.ui.platform.LocalAppLocale
 import com.eventmanager.app.utils.guestlistpdf.GuestListGrouping
@@ -132,6 +132,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -443,11 +444,6 @@ fun GuestListPdfScreen(
                 SwitchRow(stringResource(Res.string.guest_list_pdf_topography), prefs.topography) { v ->
                     updatePrefs { it.copy(topography = v) }
                 }
-                SwitchRow(
-                    label = stringResource(Res.string.guest_list_pdf_dark),
-                    checked = prefs.dark,
-                    helper = stringResource(Res.string.guest_list_pdf_dark_help),
-                ) { v -> updatePrefs { it.copy(dark = v) } }
                 GuestListPdfLogoSection(
                     hasAssociationLogo = associationLogo != null,
                     showLogo = prefs.showLogo,
@@ -456,6 +452,17 @@ fun GuestListPdfScreen(
                     onShowPartnerLogoChange = { v -> updatePrefs { it.copy(showPartnerLogo = v) } },
                     partnerLogoPng = partnerLogo?.png,
                     onPartnerLogoChange = { png -> partnerLogo = GuestListPdfSetup.readableLogo(png, ::readPdfImageSize) },
+                )
+            }
+
+            SectionCard(stringResource(Res.string.guest_list_pdf_section_colours)) {
+                GuestListPdfThemeSection(
+                    selected = GuestListPdfSetup.selectedTheme(prefs),
+                    customThemes = prefs.customThemes,
+                    onSelect = { id -> updatePrefs { it.copy(themeId = id) } },
+                    onNewTheme = { name -> updatePrefs { GuestListPdfSetup.addTheme(it, UUID.randomUUID().toString(), name) } },
+                    onThemeChange = { theme -> updatePrefs { GuestListPdfSetup.updateTheme(it, theme) } },
+                    onDeleteTheme = { id -> updatePrefs { GuestListPdfSetup.deleteTheme(it, id) } },
                 )
             }
 
@@ -510,18 +517,13 @@ private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Un
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, helper: String? = null, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            if (helper != null) {
-                Text(helper, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }

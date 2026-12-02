@@ -120,7 +120,7 @@ object GuestListPdfSetup {
             checkboxes = prefs.checkboxes,
             blankLines = prefs.blankLines,
             topography = prefs.topography,
-            dark = prefs.dark,
+            palette = GuestListPdfThemes.palette(prefs.themeId, prefs.customThemes),
             showUniqueCount = prefs.showUniqueCount,
             locale = locale,
             logos = logos,
@@ -135,6 +135,34 @@ object GuestListPdfSetup {
     fun readableLogo(png: ByteArray?, imageSize: (ByteArray) -> PdfImageSize?): PdfLogo? {
         if (png == null || png.isEmpty()) return null
         return imageSize(png)?.let { PdfLogo(png, it) }
+    }
+
+    /** The selected theme: a built-in base, a custom theme, or the light base when the id is unknown. */
+    fun selectedTheme(prefs: GuestListPdfPrefs): GuestListPdfTheme = when (prefs.themeId) {
+        GuestListPdfThemes.DARK_ID -> GuestListPdfThemes.darkBase
+        GuestListPdfThemes.LIGHT_ID -> GuestListPdfThemes.lightBase
+        else -> prefs.customThemes.firstOrNull { it.id == prefs.themeId } ?: GuestListPdfThemes.lightBase
+    }
+
+    /** Copies the selected theme under [name] and selects the copy; unchanged once 20 custom themes exist. */
+    fun addTheme(prefs: GuestListPdfPrefs, newId: String, name: String): GuestListPdfPrefs {
+        if (prefs.customThemes.size >= GuestListPdfThemes.MAX_CUSTOM_THEMES) return prefs
+        if (GuestListPdfThemes.isBuiltIn(newId) || prefs.customThemes.any { it.id == newId }) return prefs
+        val copy = GuestListPdfThemes.copyOf(selectedTheme(prefs), newId, name)
+        return prefs.copy(themeId = newId, customThemes = prefs.customThemes + copy)
+    }
+
+    /** Replaces the custom theme with the same id; built-in themes are not editable. */
+    fun updateTheme(prefs: GuestListPdfPrefs, theme: GuestListPdfTheme): GuestListPdfPrefs =
+        prefs.copy(customThemes = prefs.customThemes.map { if (it.id == theme.id) theme else it })
+
+    /** Removes a custom theme; when it was selected the light theme is selected again. */
+    fun deleteTheme(prefs: GuestListPdfPrefs, themeId: String): GuestListPdfPrefs {
+        if (prefs.customThemes.none { it.id == themeId }) return prefs
+        return prefs.copy(
+            themeId = if (prefs.themeId == themeId) GuestListPdfThemes.LIGHT_ID else prefs.themeId,
+            customThemes = prefs.customThemes.filter { it.id != themeId },
+        )
     }
 
     fun grouping(prefs: GuestListPdfPrefs): GuestListGrouping =

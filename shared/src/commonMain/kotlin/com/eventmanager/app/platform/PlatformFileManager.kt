@@ -35,8 +35,11 @@ expect class PlatformFileManager(context: PlatformContext) {
     /** The local certificate template JSON, or null when none is stored. */
     fun readCertificateTemplateJson(): String?
 
-    /** Writes the guest list PDF second logo (`guestlist_partner_logo.png`), or deletes it when null. */
-    fun saveGuestListPartnerLogoBytes(bytes: ByteArray?)
+    /**
+     * Writes the guest list PDF second logo (`guestlist_partner_logo.png`), or deletes it when null.
+     * False when the file could not be written or deleted.
+     */
+    fun saveGuestListPartnerLogoBytes(bytes: ByteArray?): Boolean
 
     /** The stored guest list PDF second logo, or null when none is stored. */
     fun readGuestListPartnerLogoBytes(): ByteArray?

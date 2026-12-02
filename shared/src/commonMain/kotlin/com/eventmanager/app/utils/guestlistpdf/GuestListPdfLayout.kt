@@ -13,6 +13,8 @@ import java.util.Locale
 
 data class GuestListPdfPalette(
     val background: Int,
+    /** The large "Guestlist" heading on page 1. */
+    val title: Int,
     val text: Int,
     val muted: Int,
     val subtle: Int,
@@ -25,6 +27,7 @@ data class GuestListPdfPalette(
     companion object {
         val Light = GuestListPdfPalette(
             background = 0xFFFFFFFF.toInt(),
+            title = 0xFF151B23.toInt(),
             text = 0xFF151B23.toInt(),
             muted = 0xFF3D4A57.toInt(),
             subtle = 0xFF667788.toInt(),
@@ -35,6 +38,7 @@ data class GuestListPdfPalette(
         )
         val Dark = GuestListPdfPalette(
             background = 0xFF0A1018.toInt(),
+            title = 0xFFDCE7F3.toInt(),
             text = 0xFFDCE7F3.toInt(),
             muted = 0xFFB9C9D9.toInt(),
             subtle = 0xFF8799AB.toInt(),
@@ -59,7 +63,7 @@ data class GuestListPdfOptions(
     val checkboxes: Boolean = false,
     val blankLines: Int = 5,
     val topography: Boolean = true,
-    val dark: Boolean = false,
+    val palette: GuestListPdfPalette = GuestListPdfPalette.Light,
     val showUniqueCount: Boolean = true,
     val locale: Locale,
     /** 0, 1 or 2 logos, in display order, drawn left of the title on page 1. */
@@ -199,7 +203,7 @@ object GuestListPdfLayout {
         labels: GuestListPdfLabels,
         measurer: PdfTextMeasurer,
     ): List<PdfPage> {
-        val palette = if (options.dark) GuestListPdfPalette.Dark else GuestListPdfPalette.Light
+        val palette = options.palette
         val rowH = if (options.compact) ROW_HEIGHT_COMPACT else ROW_HEIGHT
         val items = buildItems(entries, options, labels)
         val showValidity = entries.any { validityText(it.validity, options, labels).isNotEmpty() }
@@ -342,7 +346,7 @@ object GuestListPdfLayout {
         val titleMax = leftMax - (titleX - MARGIN_SIDE)
 
         var y = MARGIN_TOP + TITLE_SIZE * 0.78f
-        ops += PdfOp.Text(titleX, y, ellipsize(labels.heading, titleMax, PdfWeight.EXTRABOLD, TITLE_SIZE, m), PdfWeight.EXTRABOLD, TITLE_SIZE, palette.text)
+        ops += PdfOp.Text(titleX, y, ellipsize(labels.heading, titleMax, PdfWeight.EXTRABOLD, TITLE_SIZE, m), PdfWeight.EXTRABOLD, TITLE_SIZE, palette.title)
 
         var infoY = MARGIN_TOP + INFO_SIZE
         if (venue.isNotBlank()) {

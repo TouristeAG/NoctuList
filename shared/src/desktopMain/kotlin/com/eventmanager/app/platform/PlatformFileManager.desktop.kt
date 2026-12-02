@@ -104,16 +104,15 @@ actual class PlatformFileManager actual constructor(private val context: Platfor
 
     private fun guestListPartnerLogoPath(): File = File(context.appDataDir, "guestlist_partner_logo.png")
 
-    actual fun saveGuestListPartnerLogoBytes(bytes: ByteArray?) {
+    actual fun saveGuestListPartnerLogoBytes(bytes: ByteArray?): Boolean {
         val destination = guestListPartnerLogoPath()
         if (bytes == null) {
-            runCatching { destination.delete() }
-            return
+            return runCatching { !destination.exists() || destination.delete() }.getOrDefault(false)
         }
-        runCatching {
+        return runCatching {
             destination.parentFile?.mkdirs()
             destination.writeBytes(bytes)
-        }
+        }.isSuccess
     }
 
     actual fun readGuestListPartnerLogoBytes(): ByteArray? =

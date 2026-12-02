@@ -39,13 +39,13 @@ class GuestListPdfLayoutTest {
         checkboxes: Boolean = false,
         blankLines: Int = 0,
         grouping: GuestListGrouping = GuestListGrouping.ALPHABETICAL,
-        dark: Boolean = false,
+        palette: GuestListPdfPalette = GuestListPdfPalette.Light,
         showUnique: Boolean = true,
         logos: List<PdfLogo> = emptyList(),
     ) = GuestListPdfOptions(
         title = title, venueLabel = venue, startDay = start, endDay = end, generatedAtMillis = 1_800_000_000_000L,
         grouping = grouping, compact = compact, checkboxes = checkboxes, blankLines = blankLines,
-        dark = dark, showUniqueCount = showUnique, locale = Locale.FRENCH, logos = logos,
+        palette = palette, showUniqueCount = showUnique, locale = Locale.FRENCH, logos = logos,
     )
 
     private fun entry(
@@ -303,8 +303,16 @@ class GuestListPdfLayoutTest {
     }
 
     @Test fun darkPageUsesDarkPalette() {
-        assertEquals(GuestListPdfPalette.Dark.background, layout(many(3), options(dark = true)).first().background)
+        assertEquals(GuestListPdfPalette.Dark.background, layout(many(3), options(palette = GuestListPdfPalette.Dark)).first().background)
         assertEquals(GuestListPdfPalette.Light.background, layout(many(3)).first().background)
+    }
+
+    @Test fun titleUsesPaletteTitleColour() {
+        val palette = GuestListPdfPalette.Light.copy(title = 0xFF00AA00.toInt())
+        val t = texts(layout(many(3), options(palette = palette)))
+        assertEquals(0xFF00AA00.toInt(), t.single { it.text == "Guestlist" }.argb)
+        assertEquals(GuestListPdfPalette.Light.text, t.first { it.text == "Cave" }.argb)
+        assertTrue(t.none { it.text != "Guestlist" && it.argb == 0xFF00AA00.toInt() })
     }
 
     @Test fun emptyTitleOrVenueLeavesNoStraySeparator() {

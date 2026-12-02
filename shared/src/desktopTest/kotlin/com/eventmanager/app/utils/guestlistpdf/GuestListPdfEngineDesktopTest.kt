@@ -45,7 +45,7 @@ class GuestListPdfEngineDesktopTest {
     )
 
     private fun options(
-        dark: Boolean = false,
+        palette: GuestListPdfPalette = GuestListPdfPalette.Light,
         topography: Boolean = true,
         checkboxes: Boolean = false,
         grouping: GuestListGrouping = GuestListGrouping.ALPHABETICAL,
@@ -54,7 +54,7 @@ class GuestListPdfEngineDesktopTest {
         title = "Week-end d'hiver", venueLabel = "Grande salle",
         startDay = LocalDate.of(2026, 12, 11), endDay = LocalDate.of(2026, 12, 13),
         generatedAtMillis = 1_800_000_000_000L, grouping = grouping, checkboxes = checkboxes,
-        topography = topography, dark = dark, locale = Locale.FRENCH, logos = logos,
+        topography = topography, palette = palette, locale = Locale.FRENCH, logos = logos,
     )
 
     private val firstNames = listOf(
@@ -95,7 +95,8 @@ class GuestListPdfEngineDesktopTest {
     @Test fun rendersLightAndDarkWithAndWithoutTopography() {
         val dir = outDir("variants")
         for (dark in listOf(false, true)) for (topo in listOf(false, true)) {
-            val f = engine.render(pages(options(dark = dark, topography = topo)), dir, "d$dark-t$topo.pdf")
+            val palette = if (dark) GuestListPdfPalette.Dark else GuestListPdfPalette.Light
+            val f = engine.render(pages(options(palette = palette, topography = topo)), dir, "d$dark-t$topo.pdf")
             assertTrue(f.exists() && f.length() > 0)
         }
     }
@@ -139,14 +140,20 @@ class GuestListPdfEngineDesktopTest {
         assertFalse(engine.canDisplay("名单"))
     }
 
+    private val sampleTheme = GuestListPdfTheme(
+        id = "sample", name = "Soirée partenaire", background = "#F4F1EA", title = "#1E658F",
+        text = "#151B23", accent = "#E84A2A", lines = "#BECBD8", topo = "#4F7FA8",
+    )
+
     @Test fun writesSamplePdfsForVisualCheck() {
         val dir = File("build/guestlist-pdf-samples").apply { mkdirs() }
         val files = listOf(
             engine.render(pages(options()), dir, "light.pdf"),
-            engine.render(pages(options(dark = true)), dir, "dark.pdf"),
+            engine.render(pages(options(palette = GuestListPdfPalette.Dark)), dir, "dark.pdf"),
             engine.render(pages(options(checkboxes = true, grouping = GuestListGrouping.BY_TYPE)), dir, "light-checkboxes-bytype.pdf"),
             engine.render(pages(options(topography = false)), dir, "light-notopo.pdf"),
             engine.render(pages(options(logos = listOf(logo(pngBytes(160, 160)), logo(pngBytes(300, 120))))), dir, "light-logos.pdf"),
+            engine.render(pages(options(palette = GuestListPdfThemes.derive(sampleTheme))), dir, "custom-theme.pdf"),
         )
         files.forEach { assertTrue(it.exists() && it.length() > 0, it.name) }
     }

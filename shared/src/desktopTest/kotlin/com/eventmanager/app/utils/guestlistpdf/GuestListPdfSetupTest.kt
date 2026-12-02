@@ -73,7 +73,7 @@ class GuestListPdfSetupTest {
     fun optionsFollowTheLayoutSettings() {
         val prefs = GuestListPdfPrefs(
             grouping = "BY_TYPE", compact = true, checkboxes = true, blankLines = 20,
-            topography = false, dark = true, showUniqueCount = false,
+            topography = false, themeId = "dark", showUniqueCount = false,
         )
         val options = GuestListPdfSetup.options(prefs, "", "Cave", dec1, dec1, 42L, Locale.FRENCH)
         assertEquals(GuestListGrouping.BY_TYPE, options.grouping)
@@ -81,7 +81,7 @@ class GuestListPdfSetupTest {
         assertEquals(true, options.checkboxes)
         assertEquals(20, options.blankLines)
         assertFalse(options.topography)
-        assertEquals(true, options.dark)
+        assertSame(GuestListPdfPalette.Dark, options.palette)
         assertFalse(options.showUniqueCount)
         assertEquals("Cave", options.venueLabel)
         assertEquals(42L, options.generatedAtMillis)
@@ -159,5 +159,37 @@ class GuestListPdfSetupTest {
         assertEquals(listOf(partner), logos(showLogo = false, showPartner = true))
         assertEquals(listOf(partner), logos(showLogo = true, showPartner = true, a = null))
         assertEquals(emptyList(), logos(showLogo = false, showPartner = false))
+    }
+
+    private fun theme(id: String) = GuestListPdfThemes.copyOf(GuestListPdfThemes.lightBase, id, "Thème $id")
+
+    @Test
+    fun deletedSelectedThemeFallsBackToLight() {
+        val prefs = GuestListPdfPrefs(themeId = "c2", customThemes = listOf(theme("c1"), theme("c2")))
+        val deleted = GuestListPdfSetup.deleteTheme(prefs, "c2")
+        assertEquals("light", deleted.themeId)
+        assertEquals(listOf("c1"), deleted.customThemes.map { it.id })
+        // Deleting another theme keeps the selection; built-in themes cannot be deleted.
+        assertEquals("c2", GuestListPdfSetup.deleteTheme(prefs, "c1").themeId)
+        assertEquals(prefs, GuestListPdfSetup.deleteTheme(prefs, "light"))
+        val dark = prefs.copy(themeId = "dark")
+        assertEquals(dark, GuestListPdfSetup.deleteTheme(dark, "dark"))
+    }
+
+    @Test
+    fun newThemeCopiesTheSelectedThemeAndSelectsIt() {
+        val fromDark = GuestListPdfSetup.addTheme(GuestListPdfPrefs(themeId = "dark"), "c1", "Mon thème")
+        assertEquals("c1", fromDark.themeId)
+        assertEquals(GuestListPdfThemes.copyOf(GuestListPdfThemes.darkBase, "c1", "Mon thème"), fromDark.customThemes.single())
+        assertEquals(fromDark.customThemes.single(), GuestListPdfSetup.selectedTheme(fromDark))
+
+        val edited = GuestListPdfSetup.updateTheme(fromDark, fromDark.customThemes.single().copy(accent = "#00AA00"))
+        val second = GuestListPdfSetup.addTheme(edited, "c2", "Mon thème")
+        assertEquals("#00AA00", second.customThemes.last().accent)
+        assertEquals("c2", second.themeId)
+
+        val full = GuestListPdfPrefs(customThemes = (1..20).map { theme("c$it") })
+        assertEquals(full, GuestListPdfSetup.addTheme(full, "c21", "Mon thème"))
+        assertEquals(GuestListPdfThemes.lightBase, GuestListPdfSetup.selectedTheme(GuestListPdfPrefs(themeId = "gone")))
     }
 }

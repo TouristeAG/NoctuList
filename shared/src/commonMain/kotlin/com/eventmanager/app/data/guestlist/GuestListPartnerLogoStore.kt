@@ -11,10 +11,11 @@ import com.eventmanager.app.platform.PlatformFileManager
  */
 object GuestListPartnerLogoStore {
 
-    private var diskWriter: ((ByteArray?) -> Unit)? = null
+    private var diskWriter: ((ByteArray?) -> Boolean)? = null
     private var diskReader: (() -> ByteArray?)? = null
 
-    fun installDiskWriter(writer: (ByteArray?) -> Unit) {
+    /** [writer] returns false when the file could not be written. */
+    fun installDiskWriter(writer: (ByteArray?) -> Boolean) {
         diskWriter = writer
     }
 
@@ -25,10 +26,10 @@ object GuestListPartnerLogoStore {
     /** The stored PNG, or null before the reader is installed or when none is stored. */
     fun read(): ByteArray? = diskReader?.let { runCatching { it() }.getOrNull() }?.takeIf { it.isNotEmpty() }
 
-    /** No-op before the writer is installed. */
-    fun save(png: ByteArray) {
-        val writer = diskWriter ?: return
-        runCatching { writer(png) }
+    /** True once the PNG is on disk; false when writing failed or before the writer is installed. */
+    fun save(png: ByteArray): Boolean {
+        val writer = diskWriter ?: return false
+        return runCatching { writer(png) }.getOrDefault(false)
     }
 
     fun clear() {

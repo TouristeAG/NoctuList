@@ -27,6 +27,7 @@ import com.eventmanager.app.data.guestlist.GuestListPartnerLogoStore
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.association_logo_title
 import com.eventmanager.app.resources.guest_list_pdf_choose_image
+import com.eventmanager.app.resources.guest_list_pdf_image_save_failed
 import com.eventmanager.app.resources.guest_list_pdf_image_unreadable
 import com.eventmanager.app.resources.guest_list_pdf_partner_logo
 import com.eventmanager.app.resources.guest_list_pdf_remove_image
@@ -62,18 +63,20 @@ fun GuestListPdfLogoSection(
 ) {
     val scope = rememberCoroutineScope()
     var unreadable by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
     val pick = rememberProfilePhotoPicker { bytes ->
         scope.launch {
             val png = withContext(Dispatchers.Default) {
                 resizeSignatureToPng(bytes, PARTNER_LOGO_MAX_SIDE, PARTNER_LOGO_MAX_SIDE)
                     ?.takeIf { readPdfImageSize(it) != null }
             }
-            if (png == null) {
-                unreadable = true
+            unreadable = png == null
+            saveFailed = false
+            if (png == null) return@launch
+            if (!withContext(Dispatchers.IO) { GuestListPartnerLogoStore.save(png) }) {
+                saveFailed = true
                 return@launch
             }
-            withContext(Dispatchers.IO) { GuestListPartnerLogoStore.save(png) }
-            unreadable = false
             onPartnerLogoChange(png)
         }
     }
@@ -100,6 +103,7 @@ fun GuestListPdfLogoSection(
                     OutlinedButton(onClick = pick) { Text(stringResource(Res.string.guest_list_pdf_replace_image)) }
                     TextButton(onClick = {
                         unreadable = false
+                        saveFailed = false
                         scope.launch {
                             withContext(Dispatchers.IO) { GuestListPartnerLogoStore.clear() }
                             onPartnerLogoChange(null)
@@ -107,9 +111,14 @@ fun GuestListPdfLogoSection(
                     }) { Text(stringResource(Res.string.guest_list_pdf_remove_image)) }
                 }
             }
-            if (unreadable) {
+            val error = when {
+                unreadable -> Res.string.guest_list_pdf_image_unreadable
+                saveFailed -> Res.string.guest_list_pdf_image_save_failed
+                else -> null
+            }
+            if (error != null) {
                 Text(
-                    stringResource(Res.string.guest_list_pdf_image_unreadable),
+                    stringResource(error),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
