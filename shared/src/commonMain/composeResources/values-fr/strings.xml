@@ -2262,6 +2262,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="drive_import_confirm">Importer %1$d shift(s)</string>
     <string name="add_shift_add_volunteer">Ajouter un bénévole</string>
     <string name="add_shift_confirm_count">Ajouter %1$d shifts</string>
+    <string name="add_shift_batch_failed">Certains shifts sont peut-être déjà enregistrés. Vérifie la liste des shifts avant de les ajouter à nouveau.</string>
     <string name="drive_import_remove_row">Supprimer cette ligne</string>
     <string name="drive_import_apply_datetime_to_all">Appliquer cette date et heure à tout le monde</string>
     <string name="drive_import_match_confirmed">Certain</string>

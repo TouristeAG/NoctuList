@@ -2268,6 +2268,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="drive_import_confirm">%1$d शिफ्ट आयात करें</string>
     <string name="add_shift_add_volunteer">स्वयंसेवक जोड़ें</string>
     <string name="add_shift_confirm_count">%1$d शिफ्ट जोड़ें</string>
+    <string name="add_shift_batch_failed">कुछ शिफ्ट पहले से सहेजी जा चुकी हो सकती हैं। दोबारा जोड़ने से पहले शिफ्ट सूची जांचें।</string>
     <string name="drive_import_remove_row">यह पंक्ति हटाएँ</string>
     <string name="drive_import_apply_datetime_to_all">यह दिनांक और समय सभी पर लागू करें</string>
     <string name="drive_import_match_confirmed">निश्चित</string>

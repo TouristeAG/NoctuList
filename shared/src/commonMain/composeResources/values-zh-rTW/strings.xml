@@ -2263,6 +2263,7 @@
     <string name="drive_import_confirm">匯入 %1$d 個班次</string>
     <string name="add_shift_add_volunteer">新增志工</string>
     <string name="add_shift_confirm_count">新增 %1$d 個班次</string>
+    <string name="add_shift_batch_failed">部分班次可能已儲存。請先檢查班次清單再重新新增。</string>
     <string name="drive_import_remove_row">刪除此列</string>
     <string name="drive_import_apply_datetime_to_all">將此日期與時間套用至所有人</string>
     <string name="drive_import_match_confirmed">確定</string>

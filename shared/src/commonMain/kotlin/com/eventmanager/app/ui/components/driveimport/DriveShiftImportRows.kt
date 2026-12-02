@@ -94,6 +94,10 @@ object DriveImportRowFactory {
     }
 }
 
+/** What the volunteer search matches: name, abbreviation, e-mail and badge UID (badge readers type it). */
+internal fun volunteerSearchText(volunteer: Volunteer): String =
+    "${volunteer.name} ${volunteer.lastNameAbbreviation} ${volunteer.email} ${volunteer.nfcCardUid}".trim()
+
 /** Drives the colour and wording of the badge next to each matched volunteer. */
 fun MatchConfidence.isActionRequired(): Boolean =
     this == MatchConfidence.AMBIGUOUS || this == MatchConfidence.UNMATCHED

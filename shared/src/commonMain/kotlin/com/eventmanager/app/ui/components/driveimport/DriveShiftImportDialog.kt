@@ -432,7 +432,7 @@ internal fun DriveImportProfileCard(
                         selectedItem = row.volunteer,
                         onItemSelected = onVolunteerChanged,
                         itemText = { volunteer -> volunteerDisplayName(volunteer) },
-                        searchText = { "${it.name} ${it.lastNameAbbreviation} ${it.email}".trim() },
+                        searchText = ::volunteerSearchText,
                         label = stringResource(
                             if (match != null) Res.string.drive_import_noctulist_profile else Res.string.volunteer,
                         ),

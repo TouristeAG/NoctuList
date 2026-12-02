@@ -719,6 +719,8 @@ fun AddJobDialog(
     }
     var showVenueDropdown by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    // Set once a save is sent, never reset: a failed batch may already be partly saved, so it must not be resent.
+    var submitted by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
 
     val activeJobTypeConfigs = remember(jobTypeConfigs) { jobTypeConfigs.filter { it.isActive } }
@@ -745,7 +747,7 @@ fun AddJobDialog(
     val isTabletDevice = isTablet()
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         properties = DialogProperties(
             usePlatformDefaultWidth = !isTabletDevice
         )
@@ -783,7 +785,7 @@ fun AddJobDialog(
                             style = if (isTabletDevice) getTabletConstrainedTitleTypography() else getResponsiveTypography(),
                             fontWeight = FontWeight.Bold
                         )
-                        IconButton(onClick = onDismiss) {
+                        IconButton(onClick = onDismiss, enabled = !saving) {
                             Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
                         }
                     }
@@ -816,7 +818,11 @@ fun AddJobDialog(
                             onVenueSelected = { selectedVenueName = it },
                             venues = venues,
                             useSharedDateTime = useSharedDateTime,
-                            onUseSharedDateTimeChange = { useSharedDateTime = it },
+                            onUseSharedDateTimeChange = { shared ->
+                                // Each card starts from the date already picked, not the moment the dialog opened.
+                                if (!shared) rows = rows.map { it.copy(dateTime = sharedDateTime) }
+                                useSharedDateTime = shared
+                            },
                             sharedDateTime = sharedDateTime,
                             onSharedDateTimeChanged = { sharedDateTime = it },
                         )
@@ -837,7 +843,7 @@ fun AddJobDialog(
                                     onOutsideOrionMandateChanged = { outside ->
                                         update(row.key) { it.copy(outsideOrionMandate = outside) }
                                     },
-                                    onRemove = { rows = rows.filterNot { it.key == row.key } },
+                                    onRemove = { if (!saving) rows = rows.filterNot { it.key == row.key } },
                                     isDuplicateVolunteer = row.volunteer?.id in duplicateVolunteerIds,
                                     canRemove = rows.size > 1,
                                 )
@@ -872,7 +878,11 @@ fun AddJobDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         saveError?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                text = it + "\n" + stringResource(Res.string.add_shift_batch_failed),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
@@ -885,11 +895,13 @@ fun AddJobDialog(
 
                             Button(
                                 onClick = {
+                                    if (saving || submitted) return@Button
                                     val shared = sharedDateTime.takeIf { useSharedDateTime }
                                     val newJobs = rows.mapNotNull { row ->
                                         row.toJob(selectedVenueName, shared, orionMandateChoice(row))
                                     }
                                     if (newJobs.size != rows.size) return@Button
+                                    submitted = true
                                     if (newJobs.size == 1) {
                                         onConfirm(newJobs.first())
                                     } else {
@@ -903,7 +915,7 @@ fun AddJobDialog(
                                         }
                                     }
                                 },
-                                enabled = !saving && rows.isNotEmpty() && rows.all { it.isReady },
+                                enabled = !saving && !submitted && rows.isNotEmpty() && rows.all { it.isReady },
                                 modifier = Modifier.weight(1f)
                             ) {
                                 if (saving) {

@@ -2265,6 +2265,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="drive_import_confirm">Import %1$d shift(s)</string>
     <string name="add_shift_add_volunteer">Add a volunteer</string>
     <string name="add_shift_confirm_count">Add %1$d shifts</string>
+    <string name="add_shift_batch_failed">Some shifts may already be saved. Check the shift list before adding them again.</string>
     <string name="drive_import_remove_row">Remove this line</string>
     <string name="drive_import_apply_datetime_to_all">Apply this date and time to everyone</string>
     <string name="drive_import_match_confirmed">Certain</string>

@@ -2263,6 +2263,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="drive_import_confirm">Importar %1$d turno(s)</string>
     <string name="add_shift_add_volunteer">Agregar un voluntario</string>
     <string name="add_shift_confirm_count">Agregar %1$d turnos</string>
+    <string name="add_shift_batch_failed">Es posible que algunos turnos ya estén guardados. Revisa la lista de turnos antes de agregarlos de nuevo.</string>
     <string name="drive_import_remove_row">Eliminar esta línea</string>
     <string name="drive_import_apply_datetime_to_all">Aplicar esta fecha y hora a todos</string>
     <string name="drive_import_match_confirmed">Seguro</string>

@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ManualShiftRowsTest {
 
@@ -57,5 +58,13 @@ class ManualShiftRowsTest {
         assertEquals("GROOVE", job.venueName)
         assertEquals("Bar", job.jobTypeName)
         assertEquals("v1", job.volunteerId)
+    }
+
+    @Test
+    fun volunteerSearchFindsBadgeUid() {
+        val text = volunteerSearchText(volunteer.copy(nfcCardUid = "04A1B2C3"))
+        assertTrue("04A1B2C3" in text)
+        assertTrue("Ada" in text)
+        assertTrue("ada@example.com" in text)
     }
 }
