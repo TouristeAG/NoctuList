@@ -78,6 +78,7 @@ import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.guest_list_pdf_all_venues
 import com.eventmanager.app.resources.guest_list_pdf_blank_lines
 import com.eventmanager.app.resources.guest_list_pdf_checkboxes
+import com.eventmanager.app.resources.guest_list_pdf_columns
 import com.eventmanager.app.resources.guest_list_pdf_date
 import com.eventmanager.app.resources.guest_list_pdf_density
 import com.eventmanager.app.resources.guest_list_pdf_density_comfortable
@@ -101,6 +102,7 @@ import com.eventmanager.app.resources.guest_list_pdf_section_colours
 import com.eventmanager.app.resources.guest_list_pdf_section_layout
 import com.eventmanager.app.resources.guest_list_pdf_section_people
 import com.eventmanager.app.resources.guest_list_pdf_section_who
+import com.eventmanager.app.resources.guest_list_pdf_show_type
 import com.eventmanager.app.resources.guest_list_pdf_show_unique_count
 import com.eventmanager.app.resources.guest_list_pdf_start_date
 import com.eventmanager.app.resources.guest_list_pdf_temporary
@@ -147,6 +149,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private val ZURICH: ZoneId = ZoneId.of("Europe/Zurich")
 private val BLANK_LINE_CHOICES = listOf(0, 5, 10, 20)
+private val COLUMN_CHOICES = listOf(1, 2, 3)
 
 /** The engine is not thread safe: one instance, used by one job at a time. */
 private class GuestListPdfEngineHolder {
@@ -161,9 +164,9 @@ private class GuestListPdfEngineHolder {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun guestListPdfSummary(totals: GuestListTotals): String {
+private fun guestListPdfSummary(totals: GuestListTotals, showType: Boolean): String {
     val labels = rememberGuestListPdfLabels()
-    return GuestListPdfLayout.totalsLines(totals, labels).joinToString("\n")
+    return GuestListPdfLayout.totalsLines(totals, labels, showType).joinToString("\n")
 }
 
 @Composable
@@ -318,7 +321,7 @@ fun GuestListPdfScreen(
     if (shownFile != null && shownTotals != null) {
         GuestListPdfReadyDialog(
             file = shownFile,
-            summary = guestListPdfSummary(shownTotals),
+            summary = guestListPdfSummary(shownTotals, prefs.showType),
             onDismiss = { readyFile = null },
             onShare = { PosReportExportBridge.shareReport(platformContext, shownFile, pdfTitle) },
             onOpen = { PosReportExportBridge.openReport(platformContext, shownFile) },
@@ -433,14 +436,26 @@ fun GuestListPdfScreen(
 
             SectionCard(stringResource(Res.string.guest_list_pdf_section_layout)) {
                 ChoiceRow(
-                    label = stringResource(Res.string.guest_list_pdf_grouping),
-                    choices = listOf(
-                        GuestListGrouping.ALPHABETICAL.name to stringResource(Res.string.guest_list_pdf_grouping_alpha),
-                        GuestListGrouping.BY_TYPE.name to stringResource(Res.string.guest_list_pdf_grouping_type),
-                    ),
-                    selected = GuestListPdfSetup.grouping(prefs).name,
-                    onSelected = { g -> updatePrefs { it.copy(grouping = g) } },
+                    label = stringResource(Res.string.guest_list_pdf_columns),
+                    choices = COLUMN_CHOICES.map { it to it.toString() },
+                    selected = prefs.columns,
+                    onSelected = { n -> updatePrefs { it.copy(columns = n) } },
                 )
+                SwitchRow(stringResource(Res.string.guest_list_pdf_show_type), prefs.showType) { v ->
+                    updatePrefs { it.copy(showType = v) }
+                }
+                // Grouping by type would show the type through the section titles: A-Z only when it is hidden.
+                if (prefs.showType) {
+                    ChoiceRow(
+                        label = stringResource(Res.string.guest_list_pdf_grouping),
+                        choices = listOf(
+                            GuestListGrouping.ALPHABETICAL.name to stringResource(Res.string.guest_list_pdf_grouping_alpha),
+                            GuestListGrouping.BY_TYPE.name to stringResource(Res.string.guest_list_pdf_grouping_type),
+                        ),
+                        selected = GuestListPdfSetup.grouping(prefs).name,
+                        onSelected = { g -> updatePrefs { it.copy(grouping = g) } },
+                    )
+                }
                 ChoiceRow(
                     label = stringResource(Res.string.guest_list_pdf_density),
                     choices = listOf(
@@ -484,7 +499,7 @@ fun GuestListPdfScreen(
                 )
             }
 
-            SummaryCard(totals = totals, isComputing = isComputing)
+            SummaryCard(totals = totals, showType = prefs.showType, isComputing = isComputing)
 
             if (openPreview != null) {
                 OutlinedButton(onClick = openPreview, modifier = Modifier.fillMaxWidth().height(52.dp)) {
@@ -584,7 +599,7 @@ private fun RankChips(prefs: GuestListPdfPrefs, onToggle: (rankName: String, sel
 }
 
 @Composable
-private fun SummaryCard(totals: GuestListTotals, isComputing: Boolean) {
+private fun SummaryCard(totals: GuestListTotals, showType: Boolean, isComputing: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -597,7 +612,7 @@ private fun SummaryCard(totals: GuestListTotals, isComputing: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                guestListPdfSummary(totals),
+                guestListPdfSummary(totals, showType),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
