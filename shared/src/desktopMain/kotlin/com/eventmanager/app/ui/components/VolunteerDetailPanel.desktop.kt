@@ -175,6 +175,12 @@ actual fun VolunteerDetailPanel(
                 )
             }
 
+            DesktopBenefitDetailsCard(
+                volunteerBenefitStatus = benefitStatus,
+                volunteerJobs = volunteerJobs,
+                jobTypeConfigs = jobTypeConfigs,
+            )
+
             VolunteerFutureEntriesSection(
                 volunteerJobs = volunteerJobs,
                 jobTypeConfigs = jobTypeConfigs,

@@ -52,14 +52,8 @@ private fun perkBenefitForDisplay(
     offsetHours: Int,
     currentTime: Long = System.currentTimeMillis(),
 ): Benefit {
-    val excluded = BenefitCalculator.isVolunteerOrionActive(volunteerJobs, jobTypeConfigs, currentTime, offsetHours)
-    val b = status.benefits
-    if (!excluded) return b
-    val leak = status.activeBenefits
-        .asSequence()
-        .filter { it.isNovaMeetingOnlyStylePerk() }
-        .sumOf { it.drinkTokens }
-    return if (leak <= 0) b else b.copy(drinkTokens = (b.drinkTokens - leak).coerceAtLeast(0))
+    // The calculator already leaves out meetings that belong to an Orion mandate, shift by shift.
+    return status.benefits
 }
 
 private data class BenefitsDashboardAggregates(

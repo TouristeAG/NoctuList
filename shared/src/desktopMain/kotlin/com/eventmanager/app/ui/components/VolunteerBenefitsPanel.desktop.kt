@@ -31,48 +31,25 @@ import org.jetbrains.compose.resources.stringResource
 
 private data class BenefitShiftEntry(val job: Job, val rankLabel: String, val remaining: Int, val invites: Int)
 
+/** The "Benefit details" card: active perks, then the future entries left for each ticket type. */
 @Composable
-actual fun VolunteerBenefitsPanel(
-    volunteer: Volunteer,
+internal fun DesktopBenefitDetailsCard(
     volunteerBenefitStatus: VolunteerBenefitStatus,
     volunteerJobs: List<Job>,
-    venues: List<VenueEntity>,
     jobTypeConfigs: List<JobTypeConfig>,
-    onClose: () -> Unit,
-    modifier: Modifier,
-    onConfirmEntry: ((Job, Int) -> Unit)?,
-    onAssignNfcUid: ((Volunteer, String) -> Unit)?,
-    readOnly: Boolean,
-    accountBalance: Double,
-    currencyCode: String,
-    recentTransfers: List<AccountTransfer>,
-    onManualAccountAdjust: ((Double, String) -> Unit)?,
-    viewModel: EventManagerViewModel?
+    /** False (e.g. Billeterie) hides the per-shift breakdown. */
+    showShiftBreakdown: Boolean = true,
 ) {
-    val volunteer = rememberLiveVolunteer(volunteer, viewModel)
     val platformContext = LocalPlatformContext.current
     val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
-    var showNfcDialog by remember { mutableStateOf(false) }
-    var showQrDialog by remember { mutableStateOf(false) }
-    var showEmailConfirm by remember { mutableStateOf(false) }
-    var showNoEmailDialog by remember { mutableStateOf(false) }
-
-    val benefit = volunteerBenefitStatus.benefits
     val configsByName = remember(jobTypeConfigs) { jobTypeConfigs.associateBy { it.name } }
     val offsetHours = remember { settingsManager.getDateChangeOffsetHours() }
     val meetingExcluded = remember(volunteerJobs, jobTypeConfigs, offsetHours) {
         BenefitCalculator.isVolunteerOrionActive(volunteerJobs, jobTypeConfigs, offsetHours = offsetHours)
     }
     val benefitForPerks = remember(volunteerBenefitStatus, meetingExcluded) {
-        val b = volunteerBenefitStatus.benefits
-        if (!meetingExcluded) b
-        else {
-            val leak = volunteerBenefitStatus.activeBenefits
-                .asSequence()
-                .filter { it.isNovaMeetingOnlyStylePerk() }
-                .sumOf { it.drinkTokens }
-            if (leak <= 0) b else b.copy(drinkTokens = (b.drinkTokens - leak).coerceAtLeast(0))
-        }
+        // The calculator already leaves out meetings that belong to an Orion mandate, shift by shift.
+        volunteerBenefitStatus.benefits
     }
     val jobsVersion = remember(volunteerJobs) {
         volunteerJobs.fold(0L) { acc, j -> acc + j.lastModified + (j.benefitFutureEntriesRemaining ?: 0) }
@@ -103,7 +80,103 @@ actual fun VolunteerBenefitsPanel(
                 it.freeEntry || it.friendInvitation || it.inviteCount > 0 ||
                     it.drinkTokens > 0 || it.barDiscount > 0 || it.extraordinaryBenefits
             }
-            .filterNot { meetingExcluded && it.isNovaMeetingOnlyStylePerk() }
+    }
+
+    DesktopSectionCard(stringResource(Res.string.benefit_details), Icons.AutoMirrored.Filled.List) {
+        val perkLines = buildList {
+            entryPerkText(benefitForPerks)?.let { add(it) }
+            if (benefitForPerks.drinkTokens > 0) add(stringResource(Res.string.drink_tokens, benefitForPerks.drinkTokens))
+            if (benefitForPerks.barDiscount > 0) add(stringResource(Res.string.bar_discount, benefitForPerks.barDiscount))
+            if (benefitForPerks.extraordinaryBenefits) add(stringResource(Res.string.extraordinary_benefits))
+        }
+        if (activePerks.size > 1) {
+            Text(
+                stringResource(Res.string.active_benefits_multiple_ranks),
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            activePerks.forEach { active ->
+                Text(
+                    active.rank?.name ?: stringResource(Res.string.benefit_details),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        }
+        perkLines.forEach { line ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
+                Text(line)
+            }
+        }
+        Text(
+            if (benefitForPerks.isActive) stringResource(Res.string.active_benefits) else stringResource(Res.string.inactive),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (benefitForPerks.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+
+        if (futureGroups.isNotEmpty()) {
+            HorizontalDivider(Modifier.padding(vertical = 10.dp))
+            Text(stringResource(Res.string.future_entries_group_label_solo, futureGroups.sumOf { it.totalRemaining }), fontWeight = FontWeight.SemiBold)
+            futureGroups.forEach { group ->
+                val label = if (group.invites > 0) {
+                    stringResource(Res.string.future_entries_remaining_with_invites, group.totalRemaining, companionsText(group.invites))
+                } else {
+                    stringResource(Res.string.future_entries_solo, group.totalRemaining)
+                }
+                Text("• $label", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (showShiftBreakdown && futureEntriesByShift.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                futureEntriesByShift.forEach { entry ->
+                    val invLabel = if (entry.invites > 0) "(${companionsText(entry.invites)})" else "(solo)"
+                    val shiftTime = shiftTimeLabelIfRelevant(entry.job, jobTypeConfigs)
+                    val descriptor = if (shiftTime != null) "${entry.job.jobTypeName} • $shiftTime" else entry.job.jobTypeName
+                    Text(
+                        "$descriptor • ${entry.rankLabel}: ${entry.remaining} $invLabel",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+actual fun VolunteerBenefitsPanel(
+    volunteer: Volunteer,
+    volunteerBenefitStatus: VolunteerBenefitStatus,
+    volunteerJobs: List<Job>,
+    venues: List<VenueEntity>,
+    jobTypeConfigs: List<JobTypeConfig>,
+    onClose: () -> Unit,
+    modifier: Modifier,
+    onConfirmEntry: ((Job, Int) -> Unit)?,
+    onAssignNfcUid: ((Volunteer, String) -> Unit)?,
+    readOnly: Boolean,
+    accountBalance: Double,
+    currencyCode: String,
+    recentTransfers: List<AccountTransfer>,
+    onManualAccountAdjust: ((Double, String) -> Unit)?,
+    viewModel: EventManagerViewModel?
+) {
+    val volunteer = rememberLiveVolunteer(volunteer, viewModel)
+    val platformContext = LocalPlatformContext.current
+    val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
+    var showNfcDialog by remember { mutableStateOf(false) }
+    var showQrDialog by remember { mutableStateOf(false) }
+    var showEmailConfirm by remember { mutableStateOf(false) }
+    var showNoEmailDialog by remember { mutableStateOf(false) }
+
+    val benefit = volunteerBenefitStatus.benefits
+    val offsetHours = remember { settingsManager.getDateChangeOffsetHours() }
+    val meetingExcluded = remember(volunteerJobs, jobTypeConfigs, offsetHours) {
+        BenefitCalculator.isVolunteerOrionActive(volunteerJobs, jobTypeConfigs, offsetHours = offsetHours)
     }
 
     fun requestSendEmail() {
@@ -196,69 +269,12 @@ actual fun VolunteerBenefitsPanel(
                 NfcUidInfoRow(uid = volunteer.nfcCardUid, isPhone = false)
             }
 
-            DesktopSectionCard(stringResource(Res.string.benefit_details), Icons.AutoMirrored.Filled.List) {
-                val perkLines = buildList {
-                    entryPerkText(benefitForPerks)?.let { add(it) }
-                    if (benefitForPerks.drinkTokens > 0) add(stringResource(Res.string.drink_tokens, benefitForPerks.drinkTokens))
-                    if (benefitForPerks.barDiscount > 0) add(stringResource(Res.string.bar_discount, benefitForPerks.barDiscount))
-                    if (benefitForPerks.extraordinaryBenefits) add(stringResource(Res.string.extraordinary_benefits))
-                }
-                if (activePerks.size > 1) {
-                    Text(
-                        stringResource(Res.string.active_benefits_multiple_ranks),
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                    activePerks.forEach { active ->
-                        Text(
-                            active.rank?.name ?: stringResource(Res.string.benefit_details),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                }
-                perkLines.forEach { line ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(8.dp))
-                        Text(line)
-                    }
-                }
-                Text(
-                    if (benefit.isActive) stringResource(Res.string.active_benefits) else stringResource(Res.string.inactive),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (benefit.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-
-                if (futureGroups.isNotEmpty()) {
-                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                    Text(stringResource(Res.string.future_entries_group_label_solo, futureGroups.sumOf { it.totalRemaining }), fontWeight = FontWeight.SemiBold)
-                    futureGroups.forEach { group ->
-                        val label = if (group.invites > 0) {
-                            stringResource(Res.string.future_entries_remaining_with_invites, group.totalRemaining, companionsText(group.invites))
-                        } else {
-                            stringResource(Res.string.future_entries_solo, group.totalRemaining)
-                        }
-                        Text("• $label", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (!readOnly && futureEntriesByShift.isNotEmpty()) {
-                        Spacer(Modifier.height(6.dp))
-                        futureEntriesByShift.forEach { entry ->
-                            val invLabel = if (entry.invites > 0) "(${companionsText(entry.invites)})" else "(solo)"
-                            val shiftTime = shiftTimeLabelIfRelevant(entry.job, jobTypeConfigs)
-                            val descriptor = if (shiftTime != null) "${entry.job.jobTypeName} • $shiftTime" else entry.job.jobTypeName
-                            Text(
-                                "$descriptor • ${entry.rankLabel}: ${entry.remaining} $invLabel",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
+            DesktopBenefitDetailsCard(
+                volunteerBenefitStatus = volunteerBenefitStatus,
+                volunteerJobs = volunteerJobs,
+                jobTypeConfigs = jobTypeConfigs,
+                showShiftBreakdown = !readOnly,
+            )
 
             VolunteerFutureEntriesSection(
                 volunteerJobs = volunteerJobs,

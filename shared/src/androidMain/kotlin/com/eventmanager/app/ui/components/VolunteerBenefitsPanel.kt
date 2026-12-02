@@ -177,6 +177,252 @@ private fun FutureEntrySelectionBlock(
     }
 }
 
+/** The "Benefit details" card: active perks, then the future entries left for each ticket type. */
+@Composable
+internal fun VolunteerBenefitDetailsCard(
+    volunteerBenefitStatus: VolunteerBenefitStatus,
+    volunteerJobs: List<Job>,
+    jobTypeConfigs: List<JobTypeConfig>,
+    selectedFutureEntryGroupInvites: Int?,
+    onSelectFutureEntryGroup: (Int?) -> Unit,
+    isPhone: Boolean,
+    /** When true (e.g. Billeterie), the per-shift breakdown stays hidden. */
+    readOnly: Boolean = false,
+) {
+    val context = LocalContext.current
+    val configsByName = remember(jobTypeConfigs) { jobTypeConfigs.associateBy { it.name } }
+    val offsetHours = remember { settingsManagerFor(context).getDateChangeOffsetHours() }
+    val meetingNovaBenefitsExcludedForOrion = remember(volunteerJobs, jobTypeConfigs, offsetHours) {
+        val t = System.currentTimeMillis()
+        BenefitCalculator.isVolunteerOrionActive(volunteerJobs, jobTypeConfigs, t, offsetHours)
+    }
+    val benefitForPerkList = remember(
+        volunteerBenefitStatus.benefits,
+        volunteerBenefitStatus.activeBenefits,
+        meetingNovaBenefitsExcludedForOrion
+    ) {
+        // The calculator already leaves out meetings that belong to an Orion mandate, shift by shift.
+        volunteerBenefitStatus.benefits
+    }
+    // Scalar key that changes whenever any job's entry counter or timestamp is modified.
+    // Prevents stale remember caches inside Dialog compositions where list-equality
+    // checks on the volunteerJobs key may not propagate reliably.
+    val jobsVersion = remember(volunteerJobs) {
+        volunteerJobs.fold(0L) { acc, j -> acc + j.lastModified + (j.benefitFutureEntriesRemaining ?: 0) }
+    }
+    val futureEntriesByShiftAndRank = remember(
+        volunteerJobs, configsByName, offsetHours, jobsVersion, meetingNovaBenefitsExcludedForOrion
+    ) {
+        val evaluationTime = System.currentTimeMillis()
+        volunteerJobs
+            .asSequence()
+            .mapNotNull { job ->
+                val config = configsByName[job.jobTypeName]
+                if (!jobTypeSupportsTrackedFutureEntries(job, config)) return@mapNotNull null
+                val remaining = effectiveBenefitFutureEntriesRemaining(
+                    job, config, evaluationTime, offsetHours, meetingNovaBenefitsExcludedForOrion
+                ).coerceAtLeast(0)
+                if (remaining <= 0) return@mapNotNull null
+                val invites = com.eventmanager.app.data.utils.effectiveBenefitFutureEntryInvites(job, config)
+                val rankLabel = when (config?.benefitSystemType) {
+                    BenefitSystemType.MANUAL -> VolunteerRank.SPECIAL.name
+                    BenefitSystemType.STELLAR, null -> VolunteerRank.NOVA.name
+                }
+                ShiftEntryInfo(job, rankLabel, remaining, invites)
+            }
+            .sortedByDescending { it.job.date }
+            .toList()
+    }
+    val futureEntryGroupsByInvites = remember(
+        volunteerJobs, configsByName, offsetHours, jobsVersion, meetingNovaBenefitsExcludedForOrion
+    ) {
+        com.eventmanager.app.data.utils.groupFutureEntriesByInvites(
+            volunteerJobs,
+            configsByName,
+            System.currentTimeMillis(),
+            offsetHours,
+            meetingNovaBenefitsExcludedForOrion
+        )
+    }
+    val totalFutureEntriesRemaining = remember(futureEntriesByShiftAndRank) {
+        futureEntriesByShiftAndRank.sumOf { it.remaining }
+    }
+    LaunchedEffect(futureEntryGroupsByInvites) {
+        if (
+            selectedFutureEntryGroupInvites == null ||
+            futureEntryGroupsByInvites.none { it.invites == selectedFutureEntryGroupInvites }
+        ) {
+            onSelectFutureEntryGroup(futureEntryGroupsByInvites.firstOrNull()?.invites)
+        }
+    }
+    val activeBenefitsWithPerks = remember(
+        volunteerBenefitStatus.activeBenefits,
+        meetingNovaBenefitsExcludedForOrion
+    ) {
+        volunteerBenefitStatus.activeBenefits
+            .filter { activeBenefit ->
+                activeBenefit.freeEntry ||
+                    activeBenefit.friendInvitation ||
+                    activeBenefit.inviteCount > 0 ||
+                    activeBenefit.drinkTokens > 0 ||
+                    activeBenefit.barDiscount > 0 ||
+                    activeBenefit.extraordinaryBenefits
+            }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(if (isPhone) 12.dp else 16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.List,
+                    contentDescription = null,
+                    modifier = Modifier.size(if (isPhone) 20.dp else 24.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+
+                Text(
+                    text = context.getString(R.string.benefit_details),
+                    style = if (isPhone) getPhonePortraitTypography() else getResponsiveTitleTypography(),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 12.dp))
+
+            // Show all individual active benefits if there are multiple
+            if (activeBenefitsWithPerks.size > 1) {
+                Text(
+                    text = context.getString(R.string.active_benefits_multiple_ranks),
+                    style = if (isPhone) getPhonePortraitBodyTypography() else getResponsiveBodyTypography(),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                activeBenefitsWithPerks.forEachIndexed { index, activeBenefit ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = activeBenefit.rank?.name ?: "Benefit",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(if (isPhone) 4.dp else 6.dp),
+                            modifier = Modifier.padding(start = 8.dp, top = 4.dp)
+                        ) {
+                            listOfNotNull(
+                                entryPerkLine(context, activeBenefit),
+                                if (activeBenefit.drinkTokens > 0) context.getString(R.string.drink_tokens, activeBenefit.drinkTokens) else null,
+                                if (activeBenefit.barDiscount > 0) context.getString(R.string.bar_discount, activeBenefit.barDiscount) else null,
+                                if (activeBenefit.extraordinaryBenefits) context.getString(R.string.extraordinary_benefits) else null
+                            ).forEach { benefitText ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(vertical = if (isPhone) 1.dp else 2.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(if (isPhone) 14.dp else 16.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.width(if (isPhone) 6.dp else 8.dp))
+                                    Text(
+                                        text = benefitText,
+                                        style = if (isPhone) getPhonePortraitBodyTypography() else getResponsiveBodyTypography(),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (index < activeBenefitsWithPerks.size - 1) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    }
+                }
+
+                if (totalFutureEntriesRemaining > 0) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    FutureEntrySelectionBlock(
+                        isPhone = isPhone,
+                        context = context,
+                        futureEntryGroupsByInvites = futureEntryGroupsByInvites,
+                        futureEntriesByShiftAndRank = futureEntriesByShiftAndRank,
+                        jobTypeConfigs = jobTypeConfigs,
+                        selectedFutureEntryGroupInvites = selectedFutureEntryGroupInvites,
+                        onSelectGroup = { onSelectFutureEntryGroup(it) },
+                        showShiftBreakdown = !readOnly
+                    )
+                }
+            } else {
+                // Single benefit - show as before
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(if (isPhone) 4.dp else 8.dp)
+                ) {
+                    listOfNotNull(
+                        entryPerkLine(context, benefitForPerkList),
+                        if (benefitForPerkList.drinkTokens > 0) context.getString(R.string.drink_tokens, benefitForPerkList.drinkTokens) else null,
+                        if (benefitForPerkList.barDiscount > 0) context.getString(R.string.bar_discount, benefitForPerkList.barDiscount) else null,
+                        if (benefitForPerkList.extraordinaryBenefits) context.getString(R.string.extraordinary_benefits) else null
+                    ).forEach { benefitText ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(vertical = if (isPhone) 1.dp else 2.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(if (isPhone) 14.dp else 16.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(if (isPhone) 6.dp else 8.dp))
+                            Text(
+                                text = benefitText,
+                                style = if (isPhone) getPhonePortraitBodyTypography() else getResponsiveBodyTypography(),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                    if (totalFutureEntriesRemaining > 0) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        FutureEntrySelectionBlock(
+                            isPhone = isPhone,
+                            context = context,
+                            futureEntryGroupsByInvites = futureEntryGroupsByInvites,
+                            futureEntriesByShiftAndRank = futureEntriesByShiftAndRank,
+                            jobTypeConfigs = jobTypeConfigs,
+                            selectedFutureEntryGroupInvites = selectedFutureEntryGroupInvites,
+                            onSelectGroup = { onSelectFutureEntryGroup(it) },
+                            showShiftBreakdown = !readOnly
+                        )
+                    }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 actual fun VolunteerBenefitsPanel(
@@ -223,95 +469,12 @@ actual fun VolunteerBenefitsPanel(
     var showNfcDialog by remember { mutableStateOf(false) }
     
     val benefit = volunteerBenefitStatus.benefits
-    val configsByName = remember(jobTypeConfigs) { jobTypeConfigs.associateBy { it.name } }
     val offsetHours = remember { settingsManagerFor(context).getDateChangeOffsetHours() }
     val meetingNovaBenefitsExcludedForOrion = remember(volunteerJobs, jobTypeConfigs, offsetHours) {
         val t = System.currentTimeMillis()
         BenefitCalculator.isVolunteerOrionActive(volunteerJobs, jobTypeConfigs, t, offsetHours)
     }
-    val benefitForPerkList = remember(
-        volunteerBenefitStatus.benefits,
-        volunteerBenefitStatus.activeBenefits,
-        meetingNovaBenefitsExcludedForOrion
-    ) {
-        val b = volunteerBenefitStatus.benefits
-        if (!meetingNovaBenefitsExcludedForOrion) b
-        else {
-            val leak = volunteerBenefitStatus.activeBenefits
-                .asSequence()
-                .filter { it.isNovaMeetingOnlyStylePerk() }
-                .sumOf { it.drinkTokens }
-            if (leak <= 0) b
-            else b.copy(drinkTokens = (b.drinkTokens - leak).coerceAtLeast(0))
-        }
-    }
-    // Scalar key that changes whenever any job's entry counter or timestamp is modified.
-    // Prevents stale remember caches inside Dialog compositions where list-equality
-    // checks on the volunteerJobs key may not propagate reliably.
-    val jobsVersion = remember(volunteerJobs) {
-        volunteerJobs.fold(0L) { acc, j -> acc + j.lastModified + (j.benefitFutureEntriesRemaining ?: 0) }
-    }
-    val futureEntriesByShiftAndRank = remember(
-        volunteerJobs, configsByName, offsetHours, jobsVersion, meetingNovaBenefitsExcludedForOrion
-    ) {
-        val evaluationTime = System.currentTimeMillis()
-        volunteerJobs
-            .asSequence()
-            .mapNotNull { job ->
-                val config = configsByName[job.jobTypeName]
-                if (!jobTypeSupportsTrackedFutureEntries(job, config)) return@mapNotNull null
-                val remaining = effectiveBenefitFutureEntriesRemaining(
-                    job, config, evaluationTime, offsetHours, meetingNovaBenefitsExcludedForOrion
-                ).coerceAtLeast(0)
-                if (remaining <= 0) return@mapNotNull null
-                val invites = com.eventmanager.app.data.utils.effectiveBenefitFutureEntryInvites(job, config)
-                val rankLabel = when (config?.benefitSystemType) {
-                    BenefitSystemType.MANUAL -> VolunteerRank.SPECIAL.name
-                    BenefitSystemType.STELLAR, null -> VolunteerRank.NOVA.name
-                }
-                ShiftEntryInfo(job, rankLabel, remaining, invites)
-            }
-            .sortedByDescending { it.job.date }
-            .toList()
-    }
-    val futureEntryGroupsByInvites = remember(
-        volunteerJobs, configsByName, offsetHours, jobsVersion, meetingNovaBenefitsExcludedForOrion
-    ) {
-        com.eventmanager.app.data.utils.groupFutureEntriesByInvites(
-            volunteerJobs,
-            configsByName,
-            System.currentTimeMillis(),
-            offsetHours,
-            meetingNovaBenefitsExcludedForOrion
-        )
-    }
-    val totalFutureEntriesRemaining = remember(futureEntriesByShiftAndRank) {
-        futureEntriesByShiftAndRank.sumOf { it.remaining }
-    }
     var selectedFutureEntryGroupInvites by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(futureEntryGroupsByInvites) {
-        if (
-            selectedFutureEntryGroupInvites == null ||
-            futureEntryGroupsByInvites.none { it.invites == selectedFutureEntryGroupInvites }
-        ) {
-            selectedFutureEntryGroupInvites = futureEntryGroupsByInvites.firstOrNull()?.invites
-        }
-    }
-    val activeBenefitsWithPerks = remember(
-        volunteerBenefitStatus.activeBenefits,
-        meetingNovaBenefitsExcludedForOrion
-    ) {
-        volunteerBenefitStatus.activeBenefits
-            .filter { activeBenefit ->
-                activeBenefit.freeEntry ||
-                    activeBenefit.friendInvitation ||
-                    activeBenefit.inviteCount > 0 ||
-                    activeBenefit.drinkTokens > 0 ||
-                    activeBenefit.barDiscount > 0 ||
-                    activeBenefit.extraordinaryBenefits
-            }
-            .filterNot { meetingNovaBenefitsExcludedForOrion && it.isNovaMeetingOnlyStylePerk() }
-    }
     
     ProfileEasterEggHost(
         enabled = leonardoEasterEggEnabled,
@@ -636,157 +799,15 @@ actual fun VolunteerBenefitsPanel(
 
                     // Benefit details
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(if (isPhone) 12.dp else 16.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.List,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(if (isPhone) 20.dp else 24.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    
-                                    Text(
-                                        text = context.getString(R.string.benefit_details),
-                                        style = if (isPhone) getPhonePortraitTypography() else getResponsiveTitleTypography(),
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                
-                                Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 12.dp))
-                                
-                                // Show all individual active benefits if there are multiple
-                                if (activeBenefitsWithPerks.size > 1) {
-                                    Text(
-                                        text = context.getString(R.string.active_benefits_multiple_ranks),
-                                        style = if (isPhone) getPhonePortraitBodyTypography() else getResponsiveBodyTypography(),
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(bottom = 8.dp)
-                                    )
-                                    
-                                    activeBenefitsWithPerks.forEachIndexed { index, activeBenefit ->
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 8.dp)
-                                        ) {
-                                            Text(
-                                                text = activeBenefit.rank?.name ?: "Benefit",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                            
-                                            Column(
-                                                verticalArrangement = Arrangement.spacedBy(if (isPhone) 4.dp else 6.dp),
-                                                modifier = Modifier.padding(start = 8.dp, top = 4.dp)
-                                            ) {
-                                                listOfNotNull(
-                                                    entryPerkLine(context, activeBenefit),
-                                                    if (activeBenefit.drinkTokens > 0) context.getString(R.string.drink_tokens, activeBenefit.drinkTokens) else null,
-                                                    if (activeBenefit.barDiscount > 0) context.getString(R.string.bar_discount, activeBenefit.barDiscount) else null,
-                                                    if (activeBenefit.extraordinaryBenefits) context.getString(R.string.extraordinary_benefits) else null
-                                                ).forEach { benefitText ->
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        modifier = Modifier.padding(vertical = if (isPhone) 1.dp else 2.dp)
-                                                    ) {
-                                                        Icon(
-                                                            Icons.Default.CheckCircle,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(if (isPhone) 14.dp else 16.dp),
-                                                            tint = MaterialTheme.colorScheme.primary
-                                                        )
-                                                        Spacer(modifier = Modifier.width(if (isPhone) 6.dp else 8.dp))
-                                                        Text(
-                                                            text = benefitText,
-                                                            style = if (isPhone) getPhonePortraitBodyTypography() else getResponsiveBodyTypography(),
-                                                            color = MaterialTheme.colorScheme.onSurface
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        
-                                        if (index < activeBenefitsWithPerks.size - 1) {
-                                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                                        }
-                                    }
-
-                                    if (totalFutureEntriesRemaining > 0) {
-                                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                                        FutureEntrySelectionBlock(
-                                            isPhone = isPhone,
-                                            context = context,
-                                            futureEntryGroupsByInvites = futureEntryGroupsByInvites,
-                                            futureEntriesByShiftAndRank = futureEntriesByShiftAndRank,
-                                            jobTypeConfigs = jobTypeConfigs,
-                                            selectedFutureEntryGroupInvites = selectedFutureEntryGroupInvites,
-                                            onSelectGroup = { selectedFutureEntryGroupInvites = it },
-                                            showShiftBreakdown = !readOnly
-                                        )
-                                    }
-                                } else {
-                                    // Single benefit - show as before
-                                    Column(
-                                        verticalArrangement = Arrangement.spacedBy(if (isPhone) 4.dp else 8.dp)
-                                    ) {
-                                        listOfNotNull(
-                                            entryPerkLine(context, benefitForPerkList),
-                                            if (benefitForPerkList.drinkTokens > 0) context.getString(R.string.drink_tokens, benefitForPerkList.drinkTokens) else null,
-                                            if (benefitForPerkList.barDiscount > 0) context.getString(R.string.bar_discount, benefitForPerkList.barDiscount) else null,
-                                            if (benefitForPerkList.extraordinaryBenefits) context.getString(R.string.extraordinary_benefits) else null
-                                        ).forEach { benefitText ->
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.padding(vertical = if (isPhone) 1.dp else 2.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.CheckCircle,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(if (isPhone) 14.dp else 16.dp),
-                                                    tint = MaterialTheme.colorScheme.primary
-                                                )
-                                                Spacer(modifier = Modifier.width(if (isPhone) 6.dp else 8.dp))
-                                                Text(
-                                                    text = benefitText,
-                                                    style = if (isPhone) getPhonePortraitBodyTypography() else getResponsiveBodyTypography(),
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                        if (totalFutureEntriesRemaining > 0) {
-                                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                                            FutureEntrySelectionBlock(
-                                                isPhone = isPhone,
-                                                context = context,
-                                                futureEntryGroupsByInvites = futureEntryGroupsByInvites,
-                                                futureEntriesByShiftAndRank = futureEntriesByShiftAndRank,
-                                                jobTypeConfigs = jobTypeConfigs,
-                                                selectedFutureEntryGroupInvites = selectedFutureEntryGroupInvites,
-                                                onSelectGroup = { selectedFutureEntryGroupInvites = it },
-                                                showShiftBreakdown = !readOnly
-                                            )
-                                        }
-                                }
-                            }
-                        }
+                        VolunteerBenefitDetailsCard(
+                            volunteerBenefitStatus = volunteerBenefitStatus,
+                            volunteerJobs = volunteerJobs,
+                            jobTypeConfigs = jobTypeConfigs,
+                            selectedFutureEntryGroupInvites = selectedFutureEntryGroupInvites,
+                            onSelectFutureEntryGroup = { selectedFutureEntryGroupInvites = it },
+                            isPhone = isPhone,
+                            readOnly = readOnly,
+                        )
                     }
 
                     if (onConfirmEntry != null) {

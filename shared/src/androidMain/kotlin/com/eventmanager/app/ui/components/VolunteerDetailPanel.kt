@@ -159,6 +159,8 @@ actual fun VolunteerDetailPanel(
         BenefitCalculator.isVolunteerOrionActive(volunteerJobs, jobTypeConfigs, offsetHours = offsetHours)
     }
     val currentRank = volunteerBenefitStatus.rank
+    // Shared by the benefit details card (which picks the ticket type) and the future entries section below it.
+    var selectedFutureEntryGroupInvites by remember { mutableStateOf<Int?>(null) }
     
     ProfileEasterEggHost(
         enabled = leonardoEasterEggEnabled,
@@ -336,11 +338,26 @@ actual fun VolunteerDetailPanel(
                         }
                     }
 
+                    // Benefit details, as in the guest list profile
+                    item {
+                        VolunteerBenefitDetailsCard(
+                            volunteerBenefitStatus = volunteerBenefitStatus,
+                            volunteerJobs = volunteerJobs,
+                            jobTypeConfigs = jobTypeConfigs,
+                            selectedFutureEntryGroupInvites = selectedFutureEntryGroupInvites,
+                            onSelectFutureEntryGroup = { selectedFutureEntryGroupInvites = it },
+                            isPhone = isPhone,
+                        )
+                    }
+
                     item {
                         VolunteerFutureEntriesSection(
                             volunteerJobs = volunteerJobs,
                             jobTypeConfigs = jobTypeConfigs,
                             onConfirmEntry = onConfirmFutureEntry,
+                            externalSelectedGroupInvites = selectedFutureEntryGroupInvites,
+                            onExternalGroupInvitesChanged = { selectedFutureEntryGroupInvites = it },
+                            showGroupSelector = false,
                             hasActiveFreeEntryBenefit = volunteerBenefitStatus.benefits.freeEntry,
                             meetingNovaBenefitsExcludedForOrion = meetingNovaBenefitsExcludedForOrion
                         )
