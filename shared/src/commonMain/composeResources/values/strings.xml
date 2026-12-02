@@ -2263,6 +2263,8 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="drive_import_no_people">No people were mentioned in this document.</string>
     <string name="drive_import_unresolved_warning">%1$d line(s) still need a volunteer. Choose one or remove the line.</string>
     <string name="drive_import_confirm">Import %1$d shift(s)</string>
+    <string name="add_shift_add_volunteer">Add a volunteer</string>
+    <string name="add_shift_confirm_count">Add %1$d shifts</string>
     <string name="drive_import_remove_row">Remove this line</string>
     <string name="drive_import_apply_datetime_to_all">Apply this date and time to everyone</string>
     <string name="drive_import_match_confirmed">Certain</string>

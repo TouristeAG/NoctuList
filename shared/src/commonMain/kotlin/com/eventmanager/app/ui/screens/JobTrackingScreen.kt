@@ -38,6 +38,10 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import com.eventmanager.app.ui.components.driveimport.DriveShiftImportEntry
+import com.eventmanager.app.ui.components.driveimport.DriveImportProfileCard
+import com.eventmanager.app.ui.components.driveimport.DriveImportRow
+import com.eventmanager.app.ui.components.driveimport.DriveImportRowFactory
+import com.eventmanager.app.ui.components.driveimport.SharedImportSettingsCard
 import com.eventmanager.app.ui.components.OrionMandateToggleRow
 import com.eventmanager.app.data.utils.orionMandateChoiceApplies
 import java.text.Collator
@@ -703,32 +707,41 @@ fun AddJobDialog(
     jobs: List<Job> = emptyList(),
 ) {
     val platformContext = LocalPlatformContext.current
-    var selectedVolunteer by remember { mutableStateOf<Volunteer?>(null) }
-    var selectedJobTypeConfig by remember { mutableStateOf<JobTypeConfig?>(null) }
-    var selectedVenueName by remember { mutableStateOf<String?>(null) }
-    var selectedDateTime by remember { mutableStateOf(System.currentTimeMillis()) }
-    var selectedShiftTime by remember { mutableStateOf(ShiftTime.BEFORE_MIDNIGHT) }
-    var notes by remember { mutableStateOf("") }
-    var outsideOrionMandate by remember { mutableStateOf(true) }
     val offsetHours = remember(platformContext) { SettingsManager(platformContext).getDateChangeOffsetHours() }
-    val orionMandateChoice = remember(selectedVolunteer, selectedJobTypeConfig, selectedDateTime, jobs, jobTypeConfigs) {
-        orionMandateChoiceApplies(
-            selectedVolunteer?.id, selectedJobTypeConfig, selectedDateTime, jobs, jobTypeConfigs, offsetHours,
-        )
+    var nextRowKey by remember { mutableStateOf(1) }
+    var rows by remember {
+        mutableStateOf(listOf(DriveImportRowFactory.manualRow("manual_0", null, System.currentTimeMillis())))
     }
-    var showVolunteerDropdown by remember { mutableStateOf(false) }
-    var showJobTypeDropdown by remember { mutableStateOf(false) }
+    var useSharedDateTime by remember { mutableStateOf(true) }
+    var sharedDateTime by remember { mutableStateOf(rows.first().dateTime) }
+    var selectedVenueName by remember(venues) {
+        mutableStateOf(venues.firstOrNull { it.isActive }?.name ?: "GROOVE")
+    }
     var showVenueDropdown by remember { mutableStateOf(false) }
-    var showShiftTimeDropdown by remember { mutableStateOf(false) }
-    
-    // Filter active job type configs
-    val activeJobTypeConfigs = jobTypeConfigs.filter { it.isActive }
+    var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+
+    val activeJobTypeConfigs = remember(jobTypeConfigs) { jobTypeConfigs.filter { it.isActive } }
     val volunteersAlphabetical = remember(volunteers) { volunteersSortedAlphabetically(volunteers) }
+    val duplicateVolunteerIds = remember(rows) {
+        rows.mapNotNull { it.volunteer?.id }.groupingBy { it }.eachCount().filter { it.value > 1 }.keys
+    }
+
+    fun orionMandateChoice(row: DriveImportRow): Boolean = orionMandateChoiceApplies(
+        row.volunteer?.id,
+        row.jobTypeConfig,
+        if (useSharedDateTime) sharedDateTime else row.dateTime,
+        jobs,
+        jobTypeConfigs,
+        offsetHours,
+    )
+
+    fun update(key: String, transform: (DriveImportRow) -> DriveImportRow) {
+        rows = rows.map { if (it.key == key) transform(it) else it }
+    }
 
     val isCompact = isCompactScreen()
     val scrollState = rememberScrollState()
-    val jobTypeMenuScrollState = rememberScrollState()
-    val venueMenuScrollState = rememberScrollState()
     val isTabletDevice = isTablet()
 
     Dialog(
@@ -756,9 +769,7 @@ fun AddJobDialog(
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                ) {
+                Column(modifier = Modifier.fillMaxSize()) {
                     // Header
                     Row(
                         modifier = Modifier
@@ -767,274 +778,149 @@ fun AddJobDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-            Text(
-                text = if (isCompact) stringResource(Res.string.add_shift) else stringResource(Res.string.add_new_shift),
-                        style = if (isTabletDevice) getTabletConstrainedTitleTypography() else getResponsiveTypography(),
-                        fontWeight = FontWeight.Bold
-                    )
-                    
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
-                    }
-                }
-                
-                // Scrollable Content
-            Column(
-                modifier = Modifier
-                        .weight(1f)
-                    .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(if (isCompact) 12.dp else 16.dp)
-            ) {
-                // Bulk import from a Google Docs/Sheets planning document or meeting minutes.
-                if (driveImportAvailable) {
-                    DriveShiftImportEntry(
-                        volunteers = volunteersAlphabetical,
-                        jobTypeConfigs = jobTypeConfigs,
-                        venues = venues,
-                        defaultDateTime = selectedDateTime,
-                        jobs = jobs,
-                        onImport = onImportJobs,
-                        onImported = onDismiss,
-                    )
-                }
-
-                // Volunteer selection with search
-                SearchableDropdown(
-                    items = volunteersAlphabetical,
-                    selectedItem = selectedVolunteer,
-                    onItemSelected = { volunteer -> selectedVolunteer = volunteer },
-                    itemText = { volunteer -> 
-                        if (volunteer.lastNameAbbreviation.isNotEmpty()) {
-                            "${volunteer.name} (${volunteer.lastNameAbbreviation})"
-                        } else {
-                            volunteer.name
-                        }
-                    },
-                    searchText = { volunteer -> 
-                        "${volunteer.name} ${volunteer.lastNameAbbreviation} ${volunteer.nfcCardUid}".trim()
-                    },
-                    label = stringResource(Res.string.volunteer),
-                    placeholder = stringResource(Res.string.search_volunteers_shift_placeholder),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // Job type selection
-                ExposedDropdownMenuBox(
-                    expanded = showJobTypeDropdown,
-                    onExpandedChange = { showJobTypeDropdown = it }
-                ) {
-                    OutlinedTextField(
-                        value = selectedJobTypeConfig?.name ?: "",
-                        onValueChange = { },
-                        readOnly = true,
-                        label = { Text(stringResource(Res.string.shift_type)) },
-                        placeholder = { Text(stringResource(Res.string.select_shift_type)) },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = showJobTypeDropdown)
-                        },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    
-                    ExposedDropdownMenu(
-                        expanded = showJobTypeDropdown,
-                        onDismissRequest = { showJobTypeDropdown = false },
-                        modifier = Modifier.heightIn(max = 280.dp)
-                    ) {
-                        if (activeJobTypeConfigs.isEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.no_shift_types_available)) },
-                                onClick = { showJobTypeDropdown = false }
-                            )
-                        } else {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 280.dp)
-                                    .verticalScroll(jobTypeMenuScrollState)
-                            ) {
-                                activeJobTypeConfigs.forEach { config ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(config.name)
-                                                if (config.description.isNotEmpty()) {
-                                                    Text(
-                                                        text = config.description,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        onClick = {
-                                            selectedJobTypeConfig = config
-                                            showJobTypeDropdown = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Venue selection
-                ExposedDropdownMenuBox(
-                    expanded = showVenueDropdown,
-                    onExpandedChange = { showVenueDropdown = it }
-                ) {
-                    OutlinedTextField(
-                        value = selectedVenueName ?: stringResource(Res.string.venue),
-                        onValueChange = { },
-                        readOnly = true,
-                        label = { Text(stringResource(Res.string.venue)) },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = showVenueDropdown)
-                        },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    
-                    ExposedDropdownMenu(
-                        expanded = showVenueDropdown,
-                        onDismissRequest = { showVenueDropdown = false },
-                        modifier = Modifier.heightIn(max = 280.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 280.dp)
-                                .verticalScroll(venueMenuScrollState)
-                        ) {
-                            val allOptionText = stringResource(Res.string.venue_all)
-                            DropdownMenuItem(
-                                text = { Text(allOptionText) },
-                                onClick = {
-                                    selectedVenueName = "BOTH"
-                                    showVenueDropdown = false
-                                }
-                            )
-
-                            // Add individual venues (only active ones)
-                            venues.filter { it.isActive }.forEach { venue ->
-                                DropdownMenuItem(
-                                    text = { Text(venue.name) },
-                                    onClick = {
-                                        selectedVenueName = venue.name
-                                        showVenueDropdown = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Shift time selection (only show for DEFAULT_SHIFT that requires it)
-                val showShiftTimeForAdd = selectedJobTypeConfig?.let {
-                    it.requiresShiftTime && it.novaJobType == NovaJobType.DEFAULT_SHIFT
-                } ?: false
-                if (showShiftTimeForAdd) {
-                    ExposedDropdownMenuBox(
-                        expanded = showShiftTimeDropdown,
-                        onExpandedChange = { showShiftTimeDropdown = it }
-                    ) {
-                        OutlinedTextField(
-                            value = shiftTimeLabel(selectedShiftTime),
-                            onValueChange = { },
-                            readOnly = true,
-                            label = { Text(stringResource(Res.string.shift_time)) },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = showShiftTimeDropdown)
-                            },
-                            modifier = Modifier
-                                .menuAnchor()
-                                .fillMaxWidth()
+                        Text(
+                            text = if (isCompact) stringResource(Res.string.add_shift) else stringResource(Res.string.add_new_shift),
+                            style = if (isTabletDevice) getTabletConstrainedTitleTypography() else getResponsiveTypography(),
+                            fontWeight = FontWeight.Bold
                         )
-                        
-                        ExposedDropdownMenu(
-                            expanded = showShiftTimeDropdown,
-                            onDismissRequest = { showShiftTimeDropdown = false }
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
+                        }
+                    }
+
+                    // Scrollable content
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(scrollState)
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (isCompact) 12.dp else 16.dp)
+                    ) {
+                        // Bulk import from a Google Docs/Sheets planning document or meeting minutes.
+                        if (driveImportAvailable) {
+                            DriveShiftImportEntry(
+                                volunteers = volunteersAlphabetical,
+                                jobTypeConfigs = jobTypeConfigs,
+                                venues = venues,
+                                defaultDateTime = sharedDateTime,
+                                jobs = jobs,
+                                onImport = onImportJobs,
+                                onImported = onDismiss,
+                            )
+                        }
+
+                        SharedImportSettingsCard(
+                            selectedVenueName = selectedVenueName,
+                            showVenueDropdown = showVenueDropdown,
+                            onVenueDropdownChange = { showVenueDropdown = it },
+                            onVenueSelected = { selectedVenueName = it },
+                            venues = venues,
+                            useSharedDateTime = useSharedDateTime,
+                            onUseSharedDateTimeChange = { useSharedDateTime = it },
+                            sharedDateTime = sharedDateTime,
+                            onSharedDateTimeChanged = { sharedDateTime = it },
+                        )
+
+                        rows.forEach { row ->
+                            key(row.key) {
+                                DriveImportProfileCard(
+                                    row = row,
+                                    volunteers = volunteersAlphabetical,
+                                    activeConfigs = activeJobTypeConfigs,
+                                    showDateTime = !useSharedDateTime,
+                                    onVolunteerChanged = { volunteer -> update(row.key) { it.copy(volunteer = volunteer) } },
+                                    onJobTypeChanged = { config -> update(row.key) { it.copy(jobTypeConfig = config) } },
+                                    onShiftTimeChanged = { time -> update(row.key) { it.copy(shiftTime = time) } },
+                                    onDateTimeChanged = { millis -> update(row.key) { it.copy(dateTime = millis) } },
+                                    onNotesChanged = { text -> update(row.key) { it.copy(notes = text) } },
+                                    showOrionMandate = orionMandateChoice(row),
+                                    onOutsideOrionMandateChanged = { outside ->
+                                        update(row.key) { it.copy(outsideOrionMandate = outside) }
+                                    },
+                                    onRemove = { rows = rows.filterNot { it.key == row.key } },
+                                    isDuplicateVolunteer = row.volunteer?.id in duplicateVolunteerIds,
+                                    canRemove = rows.size > 1,
+                                )
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                val previous = rows.lastOrNull()
+                                rows = rows + DriveImportRowFactory.manualRow(
+                                    key = "manual_$nextRowKey",
+                                    previous = previous,
+                                    defaultDateTime = previous?.dateTime ?: sharedDateTime,
+                                )
+                                nextRowKey += 1
+                            },
+                            enabled = !saving,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            ShiftTime.values().forEach { shiftTime ->
-                                DropdownMenuItem(
-                                    text = { Text(shiftTimeLabel(shiftTime)) },
-                                    onClick = {
-                                        selectedShiftTime = shiftTime
-                                        showShiftTimeDropdown = false
+                            Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(Res.string.add_shift_add_volunteer))
+                        }
+                        Spacer(Modifier.height(4.dp))
+                    }
+
+                    // Action buttons
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        saveError?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = onDismiss,
+                                enabled = !saving,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(stringResource(Res.string.cancel))
+                            }
+
+                            Button(
+                                onClick = {
+                                    val shared = sharedDateTime.takeIf { useSharedDateTime }
+                                    val newJobs = rows.mapNotNull { row ->
+                                        row.toJob(selectedVenueName, shared, orionMandateChoice(row))
                                     }
+                                    if (newJobs.size != rows.size) return@Button
+                                    if (newJobs.size == 1) {
+                                        onConfirm(newJobs.first())
+                                    } else {
+                                        saving = true
+                                        saveError = null
+                                        onImportJobs(newJobs) { result ->
+                                            saving = false
+                                            result
+                                                .onSuccess { onDismiss() }
+                                                .onFailure { saveError = it.message ?: it.toString() }
+                                        }
+                                    }
+                                },
+                                enabled = !saving && rows.isNotEmpty() && rows.all { it.isReady },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (saving) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(
+                                    if (rows.size > 1) stringResource(Res.string.add_shift_confirm_count, rows.size)
+                                    else stringResource(Res.string.add_job)
                                 )
                             }
                         }
                     }
-                }
-
-                // Date and Time picker
-                DateTimePicker(
-                    selectedTimestamp = selectedDateTime,
-                    onTimestampChanged = { selectedDateTime = it },
-                    label = stringResource(Res.string.shift_date_time),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (orionMandateChoice) {
-                    OrionMandateToggleRow(
-                        outsideMandate = outsideOrionMandate,
-                        onOutsideMandateChange = { outsideOrionMandate = it },
-                    )
-                }
-
-                // Notes
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text(stringResource(Res.string.notes_optional)) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-                
-                // Action Buttons
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(stringResource(Res.string.cancel))
-                    }
-                    
-                    Button(
-                onClick = {
-                    selectedVolunteer?.let { volunteer ->
-                        selectedJobTypeConfig?.let { config ->
-                            val effectiveShiftTime = if (config.novaJobType == NovaJobType.DEFAULT_SHIFT && config.requiresShiftTime)
-                                selectedShiftTime else ShiftTime.BEFORE_MIDNIGHT
-                            val job = Job(
-                                volunteerId = volunteer.id,
-                                jobType = JobType.OTHER,
-                                jobTypeName = config.name,
-                                venueName = selectedVenueName ?: venues.firstOrNull { it.isActive }?.name ?: "GROOVE",
-                                date = selectedDateTime,
-                                shiftTime = effectiveShiftTime,
-                                outsideOrionMandate = outsideOrionMandate.takeIf { orionMandateChoice },
-                                notes = notes
-                            )
-                            onConfirm(job)
-                        }
-                    }
-                },
-                        enabled = selectedVolunteer != null && selectedJobTypeConfig != null,
-                        modifier = Modifier.weight(1f)
-            ) {
-                Text(stringResource(Res.string.add_job))
-            }
-                }
                 }
             }
         }

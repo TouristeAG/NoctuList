@@ -2261,6 +2261,8 @@
     <string name="drive_import_no_people">此文档中未提及任何人。</string>
     <string name="drive_import_unresolved_warning">仍有 %1$d 行需要指定志愿者。请选择一位或删除该行。</string>
     <string name="drive_import_confirm">导入 %1$d 个班次</string>
+    <string name="add_shift_add_volunteer">添加志愿者</string>
+    <string name="add_shift_confirm_count">添加 %1$d 个班次</string>
     <string name="drive_import_remove_row">删除此行</string>
     <string name="drive_import_apply_datetime_to_all">将此日期和时间应用于所有人</string>
     <string name="drive_import_match_confirmed">确定</string>

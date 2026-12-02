@@ -2266,6 +2266,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="drive_import_no_people">Nemo in hoc documento commemoratur.</string>
     <string name="drive_import_unresolved_warning">%1$d lineae adhuc voluntarium requirunt. Elige unum vel lineam dele.</string>
     <string name="drive_import_confirm">%1$d vices importare</string>
+    <string name="add_shift_add_volunteer">Voluntarium addere</string>
+    <string name="add_shift_confirm_count">%1$d vices addere</string>
     <string name="drive_import_remove_row">Hanc lineam delere</string>
     <string name="drive_import_apply_datetime_to_all">Hanc diem et horam omnibus applicare</string>
     <string name="drive_import_match_confirmed">Certum</string>

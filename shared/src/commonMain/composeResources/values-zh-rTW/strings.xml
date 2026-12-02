@@ -2261,6 +2261,8 @@
     <string name="drive_import_no_people">此文件中未提及任何人。</string>
     <string name="drive_import_unresolved_warning">仍有 %1$d 列需要指定志工。請選擇一位或刪除該列。</string>
     <string name="drive_import_confirm">匯入 %1$d 個班次</string>
+    <string name="add_shift_add_volunteer">新增志工</string>
+    <string name="add_shift_confirm_count">新增 %1$d 個班次</string>
     <string name="drive_import_remove_row">刪除此列</string>
     <string name="drive_import_apply_datetime_to_all">將此日期與時間套用至所有人</string>
     <string name="drive_import_match_confirmed">確定</string>
