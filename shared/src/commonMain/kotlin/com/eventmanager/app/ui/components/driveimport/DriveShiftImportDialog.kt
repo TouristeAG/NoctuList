@@ -237,7 +237,7 @@ private fun ReviewHeader(documentTitle: String, peopleCount: Int, onDismiss: () 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SharedImportSettingsCard(
+internal fun SharedImportSettingsCard(
     selectedVenueName: String,
     showVenueDropdown: Boolean,
     onVenueDropdownChange: (Boolean) -> Unit,
@@ -379,7 +379,7 @@ private fun SharedImportSettingsCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DriveImportProfileCard(
+internal fun DriveImportProfileCard(
     row: DriveImportRow,
     volunteers: List<Volunteer>,
     activeConfigs: List<JobTypeConfig>,
@@ -393,6 +393,7 @@ private fun DriveImportProfileCard(
     isDuplicateVolunteer: Boolean,
     showOrionMandate: Boolean = false,
     onOutsideOrionMandateChanged: (Boolean) -> Unit = {},
+    canRemove: Boolean = true,
 ) {
     var showJobTypeDropdown by remember { mutableStateOf(false) }
     var showShiftTimeDropdown by remember { mutableStateOf(false) }
@@ -432,18 +433,22 @@ private fun DriveImportProfileCard(
                         onItemSelected = onVolunteerChanged,
                         itemText = { volunteer -> volunteerDisplayName(volunteer) },
                         searchText = { "${it.name} ${it.lastNameAbbreviation} ${it.email}".trim() },
-                        label = stringResource(Res.string.drive_import_noctulist_profile),
+                        label = stringResource(
+                            if (match != null) Res.string.drive_import_noctulist_profile else Res.string.volunteer,
+                        ),
                         placeholder = stringResource(Res.string.search_volunteers_shift_placeholder),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (match != null) MatchConfidencePill(row, match)
                 }
-                IconButton(onClick = onRemove) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = stringResource(Res.string.drive_import_remove_row),
-                        tint = MaterialTheme.colorScheme.error,
-                    )
+                if (canRemove) {
+                    IconButton(onClick = onRemove) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = stringResource(Res.string.drive_import_remove_row),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
 
