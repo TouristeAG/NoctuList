@@ -40,7 +40,7 @@ import {
   uploadBytes,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 import { EMULATOR_PORTS, isLocalDev, loadConfig, parseOrgPath } from "./firebase-env.js?v=portal-2";
-import { applyStaticI18n, bindLanguageSelect, currentLang, locale, t } from "./portal-i18n.js?v=periods-1";
+import { applyStaticI18n, bindLanguageSelect, currentLang, locale, t } from "./portal-i18n.js?v=pwa-1";
 import {
   canSend,
   certificateNotice,
@@ -3219,6 +3219,10 @@ async function main() {
     // Opened from the home-screen icon (/v/): go back to the organisation last used here.
     const last = localStorage.getItem(LAST_ORG_KEY) || "";
     if (/^[A-Za-z0-9_-]{1,64}$/.test(last)) return location.replace(`/v/${encodeURIComponent(last)}`);
+    // An app installed before the per-organisation manifest opens on /v/ with empty storage: say
+    // how to fix it instead of claiming the space is closed.
+    document.querySelector('#view-disabled [data-i18n="disabledBody"]')?.setAttribute("data-i18n", "noOrgInLink");
+    applyStaticI18n();
     return showView("view-disabled");
   }
   localStorage.setItem(LAST_ORG_KEY, path.orgId);
