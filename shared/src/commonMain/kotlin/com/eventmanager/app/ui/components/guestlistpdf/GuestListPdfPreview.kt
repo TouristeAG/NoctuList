@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.guest_list_pdf_next_page
+import com.eventmanager.app.resources.guest_list_pdf_preview_unavailable
 import com.eventmanager.app.resources.guest_list_pdf_previous_page
 import com.eventmanager.app.resources.nunito_bold
 import com.eventmanager.app.resources.nunito_extrabold
@@ -74,11 +75,13 @@ private const val PDF_FONT_FEATURES = "'kern' 0, 'liga' 0"
 /**
  * Draws the pages the PDF engine would write, one at a time, with page navigation.
  * While [isComputing], the pages already shown stay on screen with a small indicator.
+ * When the last computation [failed], a short message replaces the pages until one succeeds.
  */
 @Composable
-fun GuestListPdfPreview(pages: List<PdfPage>, isComputing: Boolean, modifier: Modifier = Modifier) {
+fun GuestListPdfPreview(pages: List<PdfPage>, isComputing: Boolean, failed: Boolean, modifier: Modifier = Modifier) {
     var requestedIndex by remember { mutableStateOf(0) }
     val index = GuestListPdfSetup.previewPageIndex(requestedIndex, pages.size)
+    val showFailure = failed && !isComputing
 
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -86,7 +89,13 @@ fun GuestListPdfPreview(pages: List<PdfPage>, isComputing: Boolean, modifier: Mo
             contentAlignment = Alignment.Center,
         ) {
             val page = pages.getOrNull(index)
-            if (page == null) {
+            if (showFailure) {
+                Text(
+                    stringResource(Res.string.guest_list_pdf_preview_unavailable),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else if (page == null) {
                 CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
             } else {
                 PreviewPage(
@@ -104,7 +113,7 @@ fun GuestListPdfPreview(pages: List<PdfPage>, isComputing: Boolean, modifier: Mo
                 }
             }
         }
-        if (pages.isNotEmpty()) {
+        if (pages.isNotEmpty() && !showFailure) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick = { requestedIndex = index - 1 }, enabled = index > 0) {
                     Icon(

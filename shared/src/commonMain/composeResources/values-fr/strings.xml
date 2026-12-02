@@ -3041,6 +3041,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="guest_list_pdf_generate">Générer le PDF</string>
     <string name="guest_list_pdf_generating">Génération du PDF…</string>
     <string name="guest_list_pdf_preview">Aperçu</string>
+    <string name="guest_list_pdf_preview_unavailable">Aperçu indisponible</string>
     <string name="guest_list_pdf_previous_page">Page précédente</string>
     <string name="guest_list_pdf_next_page">Page suivante</string>
     <string name="guest_list_pdf_error">Le PDF n'a pas pu être créé.</string>

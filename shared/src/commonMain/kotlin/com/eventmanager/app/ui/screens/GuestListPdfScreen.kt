@@ -259,6 +259,7 @@ fun GuestListPdfScreen(
     // Live preview: recomputed 250 ms after the last change; the pages shown stay until new ones are ready.
     var previewPages by remember { mutableStateOf<List<PdfPage>>(emptyList()) }
     var isPreviewComputing by remember { mutableStateOf(true) }
+    var previewFailed by remember { mutableStateOf(false) }
     LaunchedEffect(request, source) {
         isPreviewComputing = true
         delay(250)
@@ -269,10 +270,12 @@ fun GuestListPdfScreen(
                     layoutGuestListPdf(request, source, engine, System.currentTimeMillis()) { job.ensureActive() }.pages
                 }
             }
+            previewFailed = false
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             println("GuestListPdfScreen: preview failed: ${e.message}")
+            previewFailed = true
         }
         isPreviewComputing = false
     }
@@ -341,6 +344,7 @@ fun GuestListPdfScreen(
         GuestListPdfPreviewLayout(
             pages = previewPages,
             isComputing = isPreviewComputing,
+            failed = previewFailed,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) { openPreview ->
             SectionCard(stringResource(Res.string.guest_list_pdf_section_evening)) {

@@ -3049,6 +3049,7 @@
     <string name="guest_list_pdf_generate">產生 PDF</string>
     <string name="guest_list_pdf_generating">正在產生 PDF…</string>
     <string name="guest_list_pdf_preview">預覽</string>
+    <string name="guest_list_pdf_preview_unavailable">預覽無法使用</string>
     <string name="guest_list_pdf_previous_page">上一頁</string>
     <string name="guest_list_pdf_next_page">下一頁</string>
     <string name="guest_list_pdf_error">無法產生 PDF。</string>

@@ -40,6 +40,7 @@ private val WIDE_MIN_WIDTH = 900.dp
 fun GuestListPdfPreviewLayout(
     pages: List<PdfPage>,
     isComputing: Boolean,
+    failed: Boolean,
     modifier: Modifier = Modifier,
     settings: @Composable ColumnScope.(openPreview: (() -> Unit)?) -> Unit,
 ) {
@@ -50,6 +51,7 @@ fun GuestListPdfPreviewLayout(
                 GuestListPdfPreview(
                     pages = pages,
                     isComputing = isComputing,
+                    failed = failed,
                     modifier = Modifier.weight(0.45f).fillMaxHeight().padding(end = 16.dp, top = 12.dp, bottom = 8.dp),
                 )
             }
@@ -57,7 +59,7 @@ fun GuestListPdfPreviewLayout(
             var showPreview by remember { mutableStateOf(false) }
             SettingsColumn(Modifier.fillMaxSize()) { settings { showPreview = true } }
             if (showPreview) {
-                PreviewDialog(pages = pages, isComputing = isComputing, onDismiss = { showPreview = false })
+                PreviewDialog(pages = pages, isComputing = isComputing, failed = failed, onDismiss = { showPreview = false })
             }
         }
     }
@@ -75,11 +77,11 @@ private fun SettingsColumn(modifier: Modifier, content: @Composable ColumnScope.
 }
 
 @Composable
-private fun PreviewDialog(pages: List<PdfPage>, isComputing: Boolean, onDismiss: () -> Unit) {
+private fun PreviewDialog(pages: List<PdfPage>, isComputing: Boolean, failed: Boolean, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-                GuestListPdfPreview(pages = pages, isComputing = isComputing, modifier = Modifier.weight(1f).fillMaxWidth())
+                GuestListPdfPreview(pages = pages, isComputing = isComputing, failed = failed, modifier = Modifier.weight(1f).fillMaxWidth())
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
                     Text(stringResource(Res.string.close))
                 }
