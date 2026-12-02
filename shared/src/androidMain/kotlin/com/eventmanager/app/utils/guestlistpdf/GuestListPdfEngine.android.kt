@@ -158,11 +158,18 @@ actual fun readPdfImageSize(png: ByteArray): PdfImageSize? {
 /** Largest side kept when decoding a logo: enough for print, small enough for memory. */
 private const val LOGO_DECODE_MAX_SIDE = 1024
 
-/** Decodes a logo, sampled down so a huge image does not exhaust memory. Null when unreadable. */
-internal fun decodeLogoBitmap(png: ByteArray): Bitmap? {
+/**
+ * Decodes an image, sampled down so its longest side is at most twice [maxSide] and a huge photo
+ * does not exhaust memory. Null when unreadable or when memory still runs out.
+ */
+internal fun decodeLogoBitmap(png: ByteArray, maxSide: Int = LOGO_DECODE_MAX_SIDE): Bitmap? {
     val size = readPdfImageSize(png) ?: return null
-    var sample = 1
-    while (maxOf(size.width, size.height) / (sample * 2) >= LOGO_DECODE_MAX_SIDE) sample *= 2
-    val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    return runCatching { BitmapFactory.decodeByteArray(png, 0, png.size, options) }.getOrNull()
+    val options = BitmapFactory.Options().apply { inSampleSize = decodeSampleSize(size.width, size.height, maxSide) }
+    return try {
+        BitmapFactory.decodeByteArray(png, 0, png.size, options)
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
+    }
 }
