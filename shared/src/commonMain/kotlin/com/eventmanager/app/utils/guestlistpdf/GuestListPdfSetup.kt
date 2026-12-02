@@ -204,6 +204,10 @@ object GuestListPdfSetup {
         )
     }
 
+    /** The preview page to show: [current] kept within the pages, 0 when there are none. */
+    fun previewPageIndex(current: Int, pageCount: Int): Int =
+        if (pageCount <= 0) 0 else current.coerceIn(0, pageCount - 1)
+
     /** One evening uses the start day only; a period is put in order. */
     private fun days(prefs: GuestListPdfPrefs, startDay: LocalDate, endDay: LocalDate): Pair<LocalDate, LocalDate> =
         if (!prefs.periodMode) startDay to startDay

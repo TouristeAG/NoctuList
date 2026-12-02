@@ -3048,6 +3048,9 @@
     <string name="guest_list_pdf_image_save_failed">无法保存图片</string>
     <string name="guest_list_pdf_generate">生成 PDF</string>
     <string name="guest_list_pdf_generating">正在生成 PDF…</string>
+    <string name="guest_list_pdf_preview">预览</string>
+    <string name="guest_list_pdf_previous_page">上一页</string>
+    <string name="guest_list_pdf_next_page">下一页</string>
     <string name="guest_list_pdf_error">无法生成 PDF。</string>
     <string name="guest_list_pdf_ready_title">PDF 已生成</string>
     <string name="guest_list_pdf_share">分享</string>

@@ -3053,6 +3053,9 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="guest_list_pdf_image_save_failed">Imago servari non potuit</string>
     <string name="guest_list_pdf_generate">Genera PDF</string>
     <string name="guest_list_pdf_generating">PDF generatur…</string>
+    <string name="guest_list_pdf_preview">Praevisio</string>
+    <string name="guest_list_pdf_previous_page">Pagina prior</string>
+    <string name="guest_list_pdf_next_page">Pagina sequens</string>
     <string name="guest_list_pdf_error">PDF creari non potuit.</string>
     <string name="guest_list_pdf_ready_title">PDF paratum</string>
     <string name="guest_list_pdf_share">Communica</string>

@@ -3043,6 +3043,9 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_image_save_failed">Could not save the image</string>
     <string name="guest_list_pdf_generate">Generate PDF</string>
     <string name="guest_list_pdf_generating">Generating PDF…</string>
+    <string name="guest_list_pdf_preview">Preview</string>
+    <string name="guest_list_pdf_previous_page">Previous page</string>
+    <string name="guest_list_pdf_next_page">Next page</string>
     <string name="guest_list_pdf_error">The PDF could not be created.</string>
     <string name="guest_list_pdf_ready_title">PDF ready</string>
     <string name="guest_list_pdf_share">Share</string>

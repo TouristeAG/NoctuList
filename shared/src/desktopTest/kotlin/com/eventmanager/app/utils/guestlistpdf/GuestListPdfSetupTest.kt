@@ -192,4 +192,15 @@ class GuestListPdfSetupTest {
         assertEquals(full, GuestListPdfSetup.addTheme(full, "c21", "Mon thème"))
         assertEquals(GuestListPdfThemes.lightBase, GuestListPdfSetup.selectedTheme(GuestListPdfPrefs(themeId = "gone")))
     }
+
+    @Test
+    fun previewPageIndexIsClamped() {
+        assertEquals(0, GuestListPdfSetup.previewPageIndex(current = 0, pageCount = 0))
+        assertEquals(0, GuestListPdfSetup.previewPageIndex(current = 4, pageCount = 0))
+        assertEquals(0, GuestListPdfSetup.previewPageIndex(current = -1, pageCount = 3))
+        assertEquals(1, GuestListPdfSetup.previewPageIndex(current = 1, pageCount = 3))
+        assertEquals(2, GuestListPdfSetup.previewPageIndex(current = 2, pageCount = 3))
+        // Fewer pages after a settings change: the last page is shown.
+        assertEquals(2, GuestListPdfSetup.previewPageIndex(current = 5, pageCount = 3))
+    }
 }

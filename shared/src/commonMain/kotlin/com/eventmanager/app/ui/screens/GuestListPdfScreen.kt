@@ -14,12 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -95,6 +94,7 @@ import com.eventmanager.app.resources.guest_list_pdf_mode_evening
 import com.eventmanager.app.resources.guest_list_pdf_mode_period
 import com.eventmanager.app.resources.guest_list_pdf_partial
 import com.eventmanager.app.resources.guest_list_pdf_permanent
+import com.eventmanager.app.resources.guest_list_pdf_preview
 import com.eventmanager.app.resources.guest_list_pdf_ranks
 import com.eventmanager.app.resources.guest_list_pdf_section_evening
 import com.eventmanager.app.resources.guest_list_pdf_section_colours
@@ -115,15 +115,16 @@ import com.eventmanager.app.ui.components.GuestListPdfReadyDialog
 import com.eventmanager.app.ui.components.PosReportExportBridge
 import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfLogoSection
 import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfPeopleSection
+import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfPreviewLayout
 import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfThemeSection
 import com.eventmanager.app.ui.components.guestlistpdf.rememberGuestListPdfLabels
 import com.eventmanager.app.ui.platform.LocalAppLocale
 import com.eventmanager.app.utils.guestlistpdf.GuestListGrouping
 import com.eventmanager.app.utils.guestlistpdf.GuestListPdfEngine
-import com.eventmanager.app.utils.guestlistpdf.GuestListPdfLabels
 import com.eventmanager.app.utils.guestlistpdf.GuestListPdfLayout
 import com.eventmanager.app.utils.guestlistpdf.GuestListPdfSetup
 import com.eventmanager.app.utils.guestlistpdf.PdfLogo
+import com.eventmanager.app.utils.guestlistpdf.PdfPage
 import com.eventmanager.app.utils.guestlistpdf.loadGuestListPdfFonts
 import com.eventmanager.app.utils.guestlistpdf.readPdfImageSize
 import java.io.File
@@ -135,6 +136,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -244,36 +246,51 @@ fun GuestListPdfScreen(
     var readyTotals by remember { mutableStateOf<GuestListTotals?>(null) }
     val pdfTitle = stringResource(Res.string.guest_list_pdf_title)
 
+    val source = remember(guests, volunteers, jobs, jobTypeConfigs, venueAccesses) {
+        GuestListPdfSource(guests, volunteers, jobs, jobTypeConfigs, venueAccesses, offsetHours)
+    }
+    // Same inputs for the preview and the file.
+    val request = GuestListPdfRequest(
+        prefs = prefs, title = title, startDay = startDay, endDay = endDay, excludedIds = excludedIds,
+        labels = localizedLabels, locale = appLocale,
+        logos = GuestListPdfSetup.logos(prefs, associationLogo, partnerLogo),
+    )
+
+    // Live preview: recomputed 250 ms after the last change; the pages shown stay until new ones are ready.
+    var previewPages by remember { mutableStateOf<List<PdfPage>>(emptyList()) }
+    var isPreviewComputing by remember { mutableStateOf(true) }
+    LaunchedEffect(request, source) {
+        isPreviewComputing = true
+        delay(250)
+        try {
+            previewPages = withContext(Dispatchers.Default) {
+                val job = coroutineContext.job
+                engineHolder.use { engine ->
+                    layoutGuestListPdf(request, source, engine, System.currentTimeMillis()) { job.ensureActive() }.pages
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("GuestListPdfScreen: preview failed: ${e.message}")
+        }
+        isPreviewComputing = false
+    }
+
     fun generate() {
         if (isGenerating) return
         isGenerating = true
         generationFailed = false
-        val request = GenerationRequest(
-            prefs = prefs, title = title, startDay = startDay, endDay = endDay, excludedIds = excludedIds,
-            labels = localizedLabels, locale = appLocale,
-            logos = GuestListPdfSetup.logos(prefs, associationLogo, partnerLogo),
-        )
+        val captured = request
         scope.launch {
             try {
                 val (file, fileTotals) = withContext(Dispatchers.Default) {
                     val now = System.currentTimeMillis()
-                    val selection = GuestListPdfSetup.selection(request.prefs, request.startDay, request.endDay, request.excludedIds)
-                    val list = GuestListPdfBuilder.build(
-                        guests, volunteers, jobs, jobTypeConfigs, venueAccesses, selection,
-                        nowMillis = now, offsetHours = offsetHours, applyExclusions = true,
-                    )
-                    val listTotals = GuestListPdfBuilder.totals(list)
                     val outputDirectory = PlatformFileManager(platformContext).getCacheDirectory()
-                    val written = engineHolder.use { engine ->
-                        val (labels, locale) = GuestListPdfSetup.resolveLabels(request.labels, request.locale, engine::canDisplay)
-                        val options = GuestListPdfSetup.options(
-                            request.prefs, request.title, request.prefs.venueName.trim(),
-                            request.startDay, request.endDay, now, locale, request.logos,
-                        )
-                        val pages = GuestListPdfLayout.layout(list, listTotals, options, labels, engine)
-                        engine.render(pages, outputDirectory, GuestListPdfSetup.fileName(now))
+                    engineHolder.use { engine ->
+                        val document = layoutGuestListPdf(captured, source, engine, now)
+                        engine.render(document.pages, outputDirectory, GuestListPdfSetup.fileName(now)) to document.totals
                     }
-                    written to listTotals
                 }
                 readyTotals = fileTotals
                 readyFile = file
@@ -321,14 +338,11 @@ fun GuestListPdfScreen(
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+        GuestListPdfPreviewLayout(
+            pages = previewPages,
+            isComputing = isPreviewComputing,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) { openPreview ->
             SectionCard(stringResource(Res.string.guest_list_pdf_section_evening)) {
                 OutlinedTextField(
                     value = title,
@@ -468,6 +482,14 @@ fun GuestListPdfScreen(
 
             SummaryCard(totals = totals, isComputing = isComputing)
 
+            if (openPreview != null) {
+                OutlinedButton(onClick = openPreview, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Icon(Icons.Default.Visibility, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.guest_list_pdf_preview))
+                }
+            }
+
             OutlinedButton(
                 onClick = { generate() },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -493,18 +515,6 @@ fun GuestListPdfScreen(
         }
     }
 }
-
-/** Screen state captured when "Generate" is pressed, so later edits do not change a running job. */
-private data class GenerationRequest(
-    val prefs: GuestListPdfPrefs,
-    val title: String,
-    val startDay: LocalDate,
-    val endDay: LocalDate,
-    val excludedIds: Set<String>,
-    val labels: GuestListPdfLabels,
-    val locale: Locale,
-    val logos: List<PdfLogo>,
-)
 
 @Composable
 private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
