@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class GuestListPdfSetupTest {
     private val zurich = ZoneId.of("Europe/Zurich")
@@ -73,7 +74,7 @@ class GuestListPdfSetupTest {
     fun optionsFollowTheLayoutSettings() {
         val prefs = GuestListPdfPrefs(
             grouping = "BY_TYPE", compact = true, checkboxes = true, blankLines = 20,
-            topography = false, themeId = "dark", showUniqueCount = false,
+            topography = false, themeId = "dark", showUniqueCount = false, columns = 3, showType = true,
         )
         val options = GuestListPdfSetup.options(prefs, "", "Cave", dec1, dec1, 42L, Locale.FRENCH)
         assertEquals(GuestListGrouping.BY_TYPE, options.grouping)
@@ -85,7 +86,20 @@ class GuestListPdfSetupTest {
         assertFalse(options.showUniqueCount)
         assertEquals("Cave", options.venueLabel)
         assertEquals(42L, options.generatedAtMillis)
+        assertEquals(3, options.columns)
+        assertTrue(options.showType)
         assertEquals(GuestListGrouping.ALPHABETICAL, GuestListPdfSetup.grouping(GuestListPdfPrefs(grouping = "??")))
+    }
+
+    @Test
+    fun typeHiddenForcesAlphabeticalButKeepsTheSavedGrouping() {
+        val prefs = GuestListPdfPrefs(grouping = "BY_TYPE", showType = false, columns = 1)
+        val options = GuestListPdfSetup.options(prefs, "", "Cave", dec1, dec1, 42L, Locale.FRENCH)
+        assertEquals(GuestListGrouping.ALPHABETICAL, options.grouping)
+        assertFalse(options.showType)
+        assertEquals(1, options.columns)
+        assertEquals("BY_TYPE", prefs.grouping)
+        assertEquals(GuestListGrouping.BY_TYPE, GuestListPdfSetup.options(prefs.copy(showType = true), "", "", dec1, dec1, 0L, Locale.FRENCH).grouping)
     }
 
     @Test
@@ -134,6 +148,7 @@ class GuestListPdfSetupTest {
             "nobody_on_list", "on_list", "on_list_breakdown", "people", "people_one", "companions_one", "companions_many",
             "max_entries", "plus_ones_inline", "volunteers", "volunteers_one", "guests", "guests_one", "generated_on", "period_range",
             "section_volunteers", "section_permanent", "section_temporary", "section_external",
+            "legend_volunteer", "legend_temporary", "legend_external", "entries_short", "short_until", "short_from",
         )
         val xml = File("src/commonMain/composeResources/values/strings.xml").readText()
         val fromXml = keys.map { key ->

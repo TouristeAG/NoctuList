@@ -38,6 +38,10 @@ data class GuestListPdfPrefs(
     /** Second logo (partner association), guest list only; the image itself is a file on the device. */
     val showPartnerLogo: Boolean = false,
     val externals: List<GuestListExternalPerson> = emptyList(),
+    /** 1, 2 or 3 columns of people in the PDF. */
+    val columns: Int = 2,
+    /** Shows each person's type (text, symbols, totals breakdown, grouping by type). */
+    val showType: Boolean = true,
 )
 
 object GuestListPdfPrefsCodec {
@@ -94,6 +98,7 @@ object GuestListPdfPrefsCodec {
             blankLines = if (prefs.blankLines in allowedBlankLines) prefs.blankLines else 5,
             ranks = prefs.ranks.filter { it in rankNames }.toSet(),
             grouping = if (prefs.grouping in allowedGroupings) prefs.grouping else "ALPHABETICAL",
+            columns = if (prefs.columns in 1..3) prefs.columns else 2,
             themeId = themeId ?: GuestListPdfThemes.LIGHT_ID,
             customThemes = themes,
             externals = prefs.externals.map { if (it.plusOnes < 0) it.copy(plusOnes = 0) else it },

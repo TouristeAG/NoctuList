@@ -3038,6 +3038,8 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="guest_list_pdf_density_comfortable">खुला</string>
     <string name="guest_list_pdf_density_compact">संक्षिप्त</string>
     <string name="guest_list_pdf_checkboxes">चेकबॉक्स</string>
+    <string name="guest_list_pdf_columns">कॉलम</string>
+    <string name="guest_list_pdf_show_type">प्रकार दिखाएँ</string>
     <string name="guest_list_pdf_blank_lines">अंत में खाली पंक्तियाँ</string>
     <string name="guest_list_pdf_topography">टोपोग्राफ़िक पृष्ठभूमि</string>
     <string name="guest_list_pdf_dark_help">स्क्रीन के लिए बना है, छापने पर बहुत स्याही लगती है।</string>
@@ -3103,4 +3105,10 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="guest_list_pdf_label_section_permanent">स्थायी मेहमान</string>
     <string name="guest_list_pdf_label_section_temporary">अस्थायी सूचियाँ</string>
     <string name="guest_list_pdf_label_section_external">हाथ से जोड़े गए</string>
+    <string name="guest_list_pdf_label_legend_volunteer">स्वयंसेवक</string>
+    <string name="guest_list_pdf_label_legend_temporary">अस्थायी सूची</string>
+    <string name="guest_list_pdf_label_legend_external">हाथ से जोड़ा गया</string>
+    <string name="guest_list_pdf_label_entries_short">%d प्रवेश</string>
+    <string name="guest_list_pdf_label_short_until">%s तक</string>
+    <string name="guest_list_pdf_label_short_from">%s से</string>
 </resources>

@@ -32,6 +32,12 @@ import com.eventmanager.app.resources.guest_list_pdf_label_section_permanent
 import com.eventmanager.app.resources.guest_list_pdf_label_section_temporary
 import com.eventmanager.app.resources.guest_list_pdf_label_section_volunteers
 import com.eventmanager.app.resources.guest_list_pdf_label_until_day
+import com.eventmanager.app.resources.guest_list_pdf_label_legend_volunteer
+import com.eventmanager.app.resources.guest_list_pdf_label_legend_temporary
+import com.eventmanager.app.resources.guest_list_pdf_label_legend_external
+import com.eventmanager.app.resources.guest_list_pdf_label_entries_short
+import com.eventmanager.app.resources.guest_list_pdf_label_short_until
+import com.eventmanager.app.resources.guest_list_pdf_label_short_from
 import com.eventmanager.app.resources.guest_list_pdf_label_volunteer
 import com.eventmanager.app.resources.guest_list_pdf_label_volunteers
 import com.eventmanager.app.resources.guest_list_pdf_label_volunteers_one
@@ -77,4 +83,10 @@ fun rememberGuestListPdfLabels(): GuestListPdfLabels = GuestListPdfLabels(
     sectionPermanent = stringResource(Res.string.guest_list_pdf_label_section_permanent),
     sectionTemporary = stringResource(Res.string.guest_list_pdf_label_section_temporary),
     sectionExternal = stringResource(Res.string.guest_list_pdf_label_section_external),
+    legendVolunteer = stringResource(Res.string.guest_list_pdf_label_legend_volunteer),
+    legendTemporary = stringResource(Res.string.guest_list_pdf_label_legend_temporary),
+    legendExternal = stringResource(Res.string.guest_list_pdf_label_legend_external),
+    entriesShort = stringResource(Res.string.guest_list_pdf_label_entries_short),
+    shortUntil = stringResource(Res.string.guest_list_pdf_label_short_until),
+    shortFrom = stringResource(Res.string.guest_list_pdf_label_short_from),
 )

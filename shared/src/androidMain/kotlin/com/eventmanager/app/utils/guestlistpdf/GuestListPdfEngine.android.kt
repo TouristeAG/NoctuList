@@ -113,6 +113,7 @@ actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : P
                 }
                 is PdfOp.Polyline -> drawPolyline(canvas, op)
                 is PdfOp.Image -> drawImage(canvas, op)
+                is PdfOp.Polygon -> drawPolygon(canvas, op)
             }
         }
     }
@@ -129,6 +130,24 @@ actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : P
             }
         }
         canvas.drawPath(path, strokePaint(op.argb, op.width))
+    }
+
+    private fun drawPolygon(canvas: Canvas, op: PdfOp.Polygon) {
+        val p = op.points
+        if (p.size < 6) return
+        val path = Path().apply {
+            moveTo(p[0], p[1])
+            var i = 2
+            while (i + 1 < p.size) {
+                lineTo(p[i], p[i + 1])
+                i += 2
+            }
+            close()
+        }
+        canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = op.argb
+        })
     }
 
     private fun drawImage(canvas: Canvas, op: PdfOp.Image) {

@@ -164,6 +164,7 @@ private fun PreviewPage(page: PdfPage, modifier: Modifier) {
                         style = Stroke(width = op.strokeWidth * scale, join = StrokeJoin.Miter),
                     )
                     is PdfOp.Polyline -> drawPdfPolyline(op, scale)
+                    is PdfOp.Polygon -> drawPdfPolygon(op, scale)
                     is PdfOp.Image -> images[op.png]?.let { bitmap ->
                         drawImage(
                             image = bitmap,
@@ -189,6 +190,21 @@ private fun DrawScope.drawPdfText(op: PdfOp.Text, scale: Float, measurer: TextMe
     val left = if (op.alignRight) op.x * scale - layout.getLineRight(0) else op.x * scale
     // Compose places text by its top; the op gives the baseline.
     drawText(layout, topLeft = Offset(left, op.baseline * scale - layout.firstBaseline))
+}
+
+private fun DrawScope.drawPdfPolygon(op: PdfOp.Polygon, scale: Float) {
+    val p = op.points
+    if (p.size < 6) return
+    val path = Path().apply {
+        moveTo(p[0] * scale, p[1] * scale)
+        var i = 2
+        while (i + 1 < p.size) {
+            lineTo(p[i] * scale, p[i + 1] * scale)
+            i += 2
+        }
+        close()
+    }
+    drawPath(path, Color(op.argb))
 }
 
 private fun DrawScope.drawPdfPolyline(op: PdfOp.Polyline, scale: Float) {

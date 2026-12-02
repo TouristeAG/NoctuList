@@ -112,6 +112,20 @@ actual class GuestListPdfEngine actual constructor(fonts: GuestListPdfFonts) : P
                     }
                 }
                 is PdfOp.Image -> drawImage(cb, op, height)
+                is PdfOp.Polygon -> {
+                    val p = op.points
+                    if (p.size >= 6) {
+                        applyFill(cb, op.argb)
+                        cb.moveTo(p[0], height - p[1])
+                        var i = 2
+                        while (i + 1 < p.size) {
+                            cb.lineTo(p[i], height - p[i + 1])
+                            i += 2
+                        }
+                        cb.closePath()
+                        cb.fill()
+                    }
+                }
             }
             cb.restoreState()
         }

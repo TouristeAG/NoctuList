@@ -68,6 +68,10 @@ data class GuestListPdfOptions(
     val locale: Locale,
     /** 0, 1 or 2 logos, in display order, drawn left of the title on page 1. */
     val logos: List<PdfLogo> = emptyList(),
+    /** 1, 2 or 3; other values are clamped. */
+    val columns: Int = 2,
+    /** Off: no type text, no symbols, no breakdown in the totals, A-Z only. */
+    val showType: Boolean = true,
 )
 
 /** A readable PNG and its pixel size. */
@@ -117,6 +121,16 @@ data class GuestListPdfLabels(
     val sectionPermanent: String,
     val sectionTemporary: String,
     val sectionExternal: String,
+    /** Legend words next to the 3-column symbols. */
+    val legendVolunteer: String,
+    val legendTemporary: String,
+    val legendExternal: String,
+    /** "%d entr.", unique entries in 3 columns. */
+    val entriesShort: String,
+    /** "au %s", days from the start of the period up to %s, in 3 columns (Nunito has no arrow). */
+    val shortUntil: String,
+    /** "dès %s", days from %s to the end of the period, in 3 columns. */
+    val shortFrom: String,
 )
 
 object GuestListPdfLayout {
@@ -167,6 +181,27 @@ object GuestListPdfLayout {
     /** Space between the bottom of the logos and the top of the first totals line. */
     private const val LOGO_TOTALS_GAP = 6f
 
+    // Columns (§ 12): 2 and 3 columns share the gutter; sizes per layout.
+    private const val GUTTER = 18f
+    private const val COLUMNS_TOP_GAP = 2f
+    private const val ROW2_HEIGHT = 15f
+    private const val ROW2_HEIGHT_TWO_LINES = 23f
+    private const val SEPARATOR2_HEIGHT = 16f
+    private const val NAME2_SIZE = 8.8f
+    private const val TYPE2_SIZE = 7.5f
+    private const val LINE2_SIZE = 7.2f
+    private const val LINE2_INDENT = 8f
+    private const val LINE2_OFFSET = 9f
+    private const val ROW3_HEIGHT = 14f
+    private const val SEPARATOR3_HEIGHT = 15f
+    private const val NAME3_SIZE = 8.5f
+    private const val VALIDITY3_SIZE = 7f
+    private const val SMALL_BOX = 7f
+    private const val SMALL_BOX_GAP = 4f
+    private const val SYMBOL_COLUMN = 9f
+    private const val LEGEND_SIZE = 7.5f
+    private const val RIGHT_TEXT_GAP = 6f
+
     private val ZONE = ZoneId.of("Europe/Zurich")
     private const val SEP = " · "
 
@@ -175,12 +210,13 @@ object GuestListPdfLayout {
         CONTENT_WIDTH - COL_TYPE - COL_VALIDITY - COL_REMARKS - (if (checkboxes) COL_CHECK + COL_PLUS else 0f)
 
     /** One line, or two when there are +1: who is on the list, then how many entries at most. */
-    fun totalsLines(totals: GuestListTotals, labels: GuestListPdfLabels): List<String> {
+    fun totalsLines(totals: GuestListTotals, labels: GuestListPdfLabels, showType: Boolean = true): List<String> {
         fun people(n: Int) = if (n == 1) labels.peopleOne else fill(labels.people, n)
         fun volunteers(n: Int) = if (n == 1) labels.volunteersOne else fill(labels.volunteers, n)
         fun guests(n: Int) = if (n == 1) labels.guestsOne else fill(labels.guests, n)
         if (totals.people <= 0) return listOf(labels.nobodyOnList)
         val first = when {
+            !showType -> fill(labels.onList, people(totals.people))
             totals.guests == 0 -> fill(labels.onList, volunteers(totals.volunteers))
             totals.volunteers == 0 -> fill(labels.onList, guests(totals.guests))
             else -> fill(labels.onListBreakdown, people(totals.people), volunteers(totals.volunteers), guests(totals.guests))
@@ -203,11 +239,36 @@ object GuestListPdfLayout {
         labels: GuestListPdfLabels,
         measurer: PdfTextMeasurer,
     ): List<PdfPage> {
+        // Section titles would show the type: without it the list is always A-Z.
+        val o = if (options.showType) options else options.copy(grouping = GuestListGrouping.ALPHABETICAL)
+        val columns = o.columns.coerceIn(1, 3)
+        val pageOps = if (columns == 1) tablePages(entries, totals, o, labels, measurer)
+        else columnPages(entries, totals, o, labels, measurer, columns)
+
+        val palette = o.palette
+        val total = pageOps.size
+        return pageOps.mapIndexed { i, content ->
+            val all = ArrayList<PdfOp>(content.size + 1)
+            if (o.topography) all += topographyBackgroundOps(i, palette)
+            all += content
+            all += PdfOp.Text(RIGHT_EDGE, FOOTER_BASELINE, "${i + 1} / $total", PdfWeight.REGULAR, FOOTER_SIZE, palette.subtle, alignRight = true)
+            PdfPage(palette.background, all)
+        }
+    }
+
+    /** One column: the table with headers (§ 8, § 11). */
+    private fun tablePages(
+        entries: List<GuestListEntry>,
+        totals: GuestListTotals,
+        options: GuestListPdfOptions,
+        labels: GuestListPdfLabels,
+        measurer: PdfTextMeasurer,
+    ): List<List<PdfOp>> {
         val palette = options.palette
         val rowH = if (options.compact) ROW_HEIGHT_COMPACT else ROW_HEIGHT
         val items = buildItems(entries, options, labels)
         val showValidity = entries.any { validityText(it.validity, options, labels).isNotEmpty() }
-        val columns = Columns(options.checkboxes, showValidity)
+        val columns = Columns(options.checkboxes, showValidity, options.showType)
 
         val pageOps = mutableListOf<MutableList<PdfOp>>()
         var ops = mutableListOf<PdfOp>()
@@ -241,30 +302,124 @@ object GuestListPdfLayout {
             y += height
             rowsOnPage++
         }
+        return pageOps
+    }
 
-        val total = pageOps.size
-        return pageOps.mapIndexed { i, content ->
-            val all = ArrayList<PdfOp>(content.size + 1)
-            if (options.topography) all += topographyBackgroundOps(i, palette)
-            all += content
-            all += PdfOp.Text(RIGHT_EDGE, FOOTER_BASELINE, "${i + 1} / $total", PdfWeight.REGULAR, FOOTER_SIZE, palette.subtle, alignRight = true)
-            PdfPage(palette.background, all)
+    /**
+     * 2 or 3 columns (§ 12): no column headers, filled top to bottom then left to right. An entry
+     * is never split and a separator is never the last item of a column.
+     */
+    private fun columnPages(
+        entries: List<GuestListEntry>,
+        totals: GuestListTotals,
+        options: GuestListPdfOptions,
+        labels: GuestListPdfLabels,
+        measurer: PdfTextMeasurer,
+        columns: Int,
+    ): List<List<PdfOp>> {
+        val palette = options.palette
+        val three = columns == 3
+        val colW = columnWidth(columns)
+        val items = buildItems(entries, options, labels)
+        val singleH = if (three) ROW3_HEIGHT else ROW2_HEIGHT
+        val separatorH = if (three) SEPARATOR3_HEIGHT else SEPARATOR2_HEIGHT
+
+        fun heightOf(item: Item): Float = when (item) {
+            is Item.Separator -> separatorH
+            is Item.Row -> if (!three && secondLine(item.entry, options, labels).isNotEmpty()) ROW2_HEIGHT_TWO_LINES else singleH
+            Item.Blank -> singleH
+        }
+
+        val legend = if (three && options.showType) {
+            TypeSymbol.entries.filter { s -> entries.any { symbolOf(it) == s } }
+        } else {
+            emptyList()
+        }
+
+        class Page(val ops: MutableList<PdfOp>, val top: Float) {
+            var lastColumn = 0
+        }
+
+        val pages = mutableListOf<Page>()
+        lateinit var page: Page
+        var column = 0
+        var y = 0f
+        var itemsInColumn = 0
+
+        fun startPage() {
+            val ops = mutableListOf<PdfOp>()
+            val headerBottom = if (pages.isEmpty()) {
+                firstPageHeader(ops, totals, options, labels, palette, measurer, legend)
+            } else {
+                continuationHeader(ops, options, labels, palette, measurer)
+            }
+            page = Page(ops, headerBottom + COLUMNS_TOP_GAP)
+            pages += page
+            column = 0
+            y = page.top
+            itemsInColumn = 0
+        }
+
+        fun nextColumn() {
+            if (column + 1 < columns) {
+                column++
+                y = page.top
+                itemsInColumn = 0
+            } else {
+                startPage()
+            }
+        }
+        startPage()
+
+        items.forEachIndexed { index, item ->
+            val height = heightOf(item)
+            // A separator needs the next item in the same column.
+            val needed = if (item is Item.Separator) height + (items.getOrNull(index + 1)?.let(::heightOf) ?: 0f) else height
+            if (y + needed > CONTENT_BOTTOM && itemsInColumn > 0) nextColumn()
+            val x = MARGIN_SIDE + column * (colW + GUTTER)
+            val ops = page.ops
+            when (item) {
+                is Item.Separator -> {
+                    val label = ellipsize(item.label, colW, PdfWeight.BOLD, SECTION_SIZE, measurer)
+                    ops += PdfOp.Text(x, y + height - 5f, label, PdfWeight.BOLD, SECTION_SIZE, palette.primary)
+                }
+                is Item.Row ->
+                    if (three) drawRow3(ops, item.entry, x, y, colW, options, labels, measurer)
+                    else drawRow2(ops, item.entry, x, y, height, colW, options, labels, measurer)
+                Item.Blank -> ops += PdfOp.Line(x, y + height, x + colW, y + height, 0.5f, palette.line)
+            }
+            y += height
+            itemsInColumn++
+            page.lastColumn = column
+        }
+
+        // A thin line in the middle of each gutter, beside every column that has content.
+        return pages.map { p ->
+            for (c in 1..p.lastColumn) {
+                val gx = MARGIN_SIDE + c * (colW + GUTTER) - GUTTER / 2f
+                p.ops += PdfOp.Line(gx, p.top, gx, CONTENT_BOTTOM, 0.5f, palette.line)
+            }
+            p.ops
         }
     }
+
+    private fun columnWidth(columns: Int): Float = (CONTENT_WIDTH - GUTTER * (columns - 1)) / columns
 
     /** Contour lines drawn behind the content; each page gets its own pattern. */
     private fun topographyBackgroundOps(pageIndex: Int, palette: GuestListPdfPalette): List<PdfOp> =
         GuestListPdfTopo.contours(11 + 18 * pageIndex, PAGE_WIDTH, PAGE_HEIGHT, palette)
 
-    /** A dropped validity column gives its width to the remarks column. */
-    private class Columns(checkboxes: Boolean, showValidity: Boolean) {
+    /** A dropped validity or type column gives its width to the remarks column. */
+    private class Columns(checkboxes: Boolean, showValidity: Boolean, showType: Boolean) {
         val checkX: Float? = if (checkboxes) MARGIN_SIDE else null
         val nameX = MARGIN_SIDE + (if (checkboxes) COL_CHECK else 0f)
         val nameW = nameColumnWidth(checkboxes)
         val plusX: Float? = if (checkboxes) nameX + nameW else null
-        val typeX = nameX + nameW + (if (checkboxes) COL_PLUS else 0f)
-        val validityX: Float? = if (showValidity) typeX + COL_TYPE else null
-        val remarksX = typeX + COL_TYPE + (if (showValidity) COL_VALIDITY else 0f)
+        private val afterName = nameX + nameW + (if (checkboxes) COL_PLUS else 0f)
+        val typeX: Float? = if (showType) afterName else null
+        private val afterType = afterName + (if (showType) COL_TYPE else 0f)
+        val validityX: Float? = if (showValidity) afterType else null
+        val remarksX = afterType + (if (showValidity) COL_VALIDITY else 0f)
         val remarksW = RIGHT_EDGE - remarksX
     }
 
@@ -318,6 +473,7 @@ object GuestListPdfLayout {
         labels: GuestListPdfLabels,
         palette: GuestListPdfPalette,
         m: PdfTextMeasurer,
+        legend: List<TypeSymbol> = emptyList(),
     ): Float {
         // Right block first: it gets at most 45% of the width, the left block takes the rest.
         val venueSize = INFO_SIZE + 0.4f
@@ -366,10 +522,15 @@ object GuestListPdfLayout {
         if (logoBottom > 0f) y = maxOf(y, logoBottom + LOGO_TOTALS_GAP + TOTALS_SIZE)
         // A totals line level with the right block (no event title) must stop before it.
         val rightBlockBottom = infoY + INFO_SIZE * 0.3f
-        totalsLines(totals, labels).forEachIndexed { i, line ->
+        totalsLines(totals, labels, options.showType).forEachIndexed { i, line ->
             if (i > 0) y += TOTALS_LINE_GAP
             val maxWidth = if (y - TOTALS_SIZE < rightBlockBottom) leftMax else CONTENT_WIDTH
             ops += PdfOp.Text(MARGIN_SIDE, y, ellipsize(line, maxWidth, PdfWeight.REGULAR, TOTALS_SIZE, m), PdfWeight.REGULAR, TOTALS_SIZE, palette.muted)
+        }
+        if (legend.isNotEmpty()) {
+            y += TOTALS_LINE_GAP
+            val maxWidth = if (y - LEGEND_SIZE < rightBlockBottom) leftMax else CONTENT_WIDTH
+            drawLegend(ops, legend, y, MARGIN_SIDE + maxWidth, labels, palette, m)
         }
         return maxOf(y, infoY) + 16f
     }
@@ -412,7 +573,7 @@ object GuestListPdfLayout {
         }
         head(c.nameX, labels.colName)
         c.plusX?.let { head(it, labels.colPlusOnes) }
-        head(c.typeX, labels.colType)
+        c.typeX?.let { head(it, labels.colType) }
         c.validityX?.let { head(it, labels.colValidity) }
         head(c.remarksX, labels.colRemarks)
         val lineY = top + HEADER_ROW_HEIGHT - 2f
@@ -457,12 +618,14 @@ object GuestListPdfLayout {
             cell(c.nameX, c.nameW, e.name, PdfWeight.BOLD, ROW_SIZE, palette.text)
         }
 
-        val isVolunteer = typeIsVolunteer(e)
-        cell(
-            c.typeX, COL_TYPE, typeText(e, labels),
-            if (isVolunteer) PdfWeight.BOLD else PdfWeight.REGULAR, TYPE_SIZE,
-            if (isVolunteer) palette.primary else palette.muted,
-        )
+        c.typeX?.let { typeX ->
+            val isVolunteer = typeIsVolunteer(e)
+            cell(
+                typeX, COL_TYPE, typeText(e, labels),
+                if (isVolunteer) PdfWeight.BOLD else PdfWeight.REGULAR, TYPE_SIZE,
+                if (isVolunteer) palette.primary else palette.muted,
+            )
+        }
 
         if (e.plusOnes > 0 && c.plusX != null) {
             if (e.plusOnes <= MAX_PLUS_BOXES) {
@@ -510,6 +673,171 @@ object GuestListPdfLayout {
         ops += PdfOp.Rect(x, top + (rowH - size) / 2f, size, size, 1.5f, 0.75f, palette.lineStrong)
     }
 
+    // ---- columns ----
+
+    /** "validity · remark" under the name in 2 columns, or "" when the entry has neither. */
+    private fun secondLine(e: GuestListEntry, options: GuestListPdfOptions, labels: GuestListPdfLabels): String =
+        joinNonBlank(validityText(e.validity, options, labels), e.remark.trim())
+
+    /** Box (when on) then the name and "(+n)"; the type on the right; validity and remark on a second line. */
+    private fun drawRow2(
+        ops: MutableList<PdfOp>,
+        e: GuestListEntry,
+        x: Float,
+        top: Float,
+        height: Float,
+        colW: Float,
+        options: GuestListPdfOptions,
+        labels: GuestListPdfLabels,
+        m: PdfTextMeasurer,
+    ) {
+        val palette = options.palette
+        val right = x + colW
+        val baseline = top + 10.5f
+        var nameX = x
+        if (options.checkboxes) {
+            ops += PdfOp.Rect(x, top + (ROW2_HEIGHT - SMALL_BOX) / 2f, SMALL_BOX, SMALL_BOX, 1.2f, 0.75f, palette.lineStrong)
+            nameX += SMALL_BOX + SMALL_BOX_GAP
+        }
+        var nameRight = right
+        if (options.showType) {
+            val isVolunteer = typeIsVolunteer(e)
+            val weight = if (isVolunteer) PdfWeight.BOLD else PdfWeight.REGULAR
+            val type = ellipsize(typeText(e, labels), colW * 0.4f, weight, TYPE2_SIZE, m)
+            if (type.isNotEmpty()) {
+                ops += PdfOp.Text(right, baseline, type, weight, TYPE2_SIZE, if (isVolunteer) palette.primary else palette.muted, alignRight = true)
+                nameRight = right - m.width(type, weight, TYPE2_SIZE) - RIGHT_TEXT_GAP
+            }
+        }
+        val plus = if (e.plusOnes > 0) fill(labels.plusOnesInline, e.plusOnes) else ""
+        drawNameAndPlus(ops, e.name, plus, nameX, nameRight, baseline, NAME2_SIZE, palette, m)
+
+        val second = secondLine(e, options, labels)
+        if (second.isNotEmpty()) {
+            val lineX = nameX + LINE2_INDENT
+            val text = ellipsize(second, right - lineX, PdfWeight.REGULAR, LINE2_SIZE, m)
+            if (text.isNotEmpty()) ops += PdfOp.Text(lineX, baseline + LINE2_OFFSET, text, PdfWeight.REGULAR, LINE2_SIZE, palette.subtle)
+        }
+        ops += PdfOp.Line(x, top + height, right, top + height, 0.5f, palette.line)
+    }
+
+    /** Box (when on), type symbol, bold name and "+n"; short validity on the right. No remark, no list name. */
+    private fun drawRow3(
+        ops: MutableList<PdfOp>,
+        e: GuestListEntry,
+        x: Float,
+        top: Float,
+        colW: Float,
+        options: GuestListPdfOptions,
+        labels: GuestListPdfLabels,
+        m: PdfTextMeasurer,
+    ) {
+        val palette = options.palette
+        val right = x + colW
+        val baseline = top + 10f
+        var nameX = x
+        if (options.checkboxes) {
+            ops += PdfOp.Rect(x, top + (ROW3_HEIGHT - SMALL_BOX) / 2f, SMALL_BOX, SMALL_BOX, 1.2f, 0.75f, palette.lineStrong)
+            nameX += SMALL_BOX + SMALL_BOX_GAP - 1f
+        }
+        if (options.showType) {
+            symbolOf(e)?.let { ops += symbolOp(it, nameX + 3f, baseline - 2.9f, palette) }
+            nameX += SYMBOL_COLUMN
+        }
+        var nameRight = right
+        val validity = shortValidityText(e.validity, options, labels)
+        if (validity.isNotEmpty()) {
+            val text = ellipsize(validity, colW * 0.45f, PdfWeight.BOLD, VALIDITY3_SIZE, m)
+            if (text.isNotEmpty()) {
+                ops += PdfOp.Text(right, baseline, text, PdfWeight.BOLD, VALIDITY3_SIZE, palette.primary, alignRight = true)
+                nameRight = right - m.width(text, PdfWeight.BOLD, VALIDITY3_SIZE) - RIGHT_TEXT_GAP
+            }
+        }
+        val plus = if (e.plusOnes > 0) "+${e.plusOnes}" else ""
+        drawNameAndPlus(ops, e.name, plus, nameX, nameRight, baseline, NAME3_SIZE, palette, m)
+        ops += PdfOp.Line(x, top + ROW3_HEIGHT, right, top + ROW3_HEIGHT, 0.5f, palette.line)
+    }
+
+    /** Bold name then the regular plus text; the name is shortened first so the plus text stays whole. */
+    private fun drawNameAndPlus(
+        ops: MutableList<PdfOp>,
+        name: String,
+        plus: String,
+        x: Float,
+        right: Float,
+        baseline: Float,
+        size: Float,
+        palette: GuestListPdfPalette,
+        m: PdfTextMeasurer,
+    ) {
+        val plusWidth = if (plus.isEmpty()) 0f else m.width(plus, PdfWeight.REGULAR, size)
+        val gap = if (plus.isEmpty()) 0f else m.width(" ", PdfWeight.REGULAR, size)
+        val fitted = ellipsize(name, right - x - plusWidth - gap, PdfWeight.BOLD, size, m)
+        var cx = x
+        if (fitted.isNotEmpty()) {
+            ops += PdfOp.Text(cx, baseline, fitted, PdfWeight.BOLD, size, palette.text)
+            cx += m.width(fitted, PdfWeight.BOLD, size) + gap
+        }
+        if (plus.isNotEmpty() && cx + plusWidth <= right) {
+            ops += PdfOp.Text(cx, baseline, plus, PdfWeight.REGULAR, size, palette.muted)
+        }
+    }
+
+    // ---- type symbols (vector: the font has no ◆ or ★) ----
+
+    internal enum class TypeSymbol { VOLUNTEER, TEMPORARY, EXTERNAL }
+
+    /** ● volunteer, ◆ temporary list, ★ added by hand, nothing for a permanent guest. */
+    private fun symbolOf(e: GuestListEntry): TypeSymbol? = when {
+        typeIsVolunteer(e) -> TypeSymbol.VOLUNTEER
+        e.kind == GuestListEntryKind.TEMPORARY_GUEST -> TypeSymbol.TEMPORARY
+        e.kind == GuestListEntryKind.EXTERNAL -> TypeSymbol.EXTERNAL
+        else -> null
+    }
+
+    /** About 5 pt wide, centred on ([cx], [cy]). */
+    private fun symbolOp(symbol: TypeSymbol, cx: Float, cy: Float, palette: GuestListPdfPalette): PdfOp.Polygon = when (symbol) {
+        TypeSymbol.VOLUNTEER -> PdfOp.Polygon(regularPoints(cx, cy, 12, 2.5f, 2.5f, 0.0), palette.primary)
+        TypeSymbol.TEMPORARY -> PdfOp.Polygon(regularPoints(cx, cy, 4, 2.9f, 2.9f, -Math.PI / 2), palette.muted)
+        TypeSymbol.EXTERNAL -> PdfOp.Polygon(regularPoints(cx, cy, 10, 3.1f, 1.3f, -Math.PI / 2), palette.muted)
+    }
+
+    /** [n] points alternating between radius [r1] and [r2], starting at angle [start]. */
+    private fun regularPoints(cx: Float, cy: Float, n: Int, r1: Float, r2: Float, start: Double): FloatArray {
+        val points = FloatArray(n * 2)
+        for (i in 0 until n) {
+            val angle = start + 2 * Math.PI * i / n
+            val r = if (i % 2 == 0) r1 else r2
+            points[2 * i] = cx + (r * kotlin.math.cos(angle)).toFloat()
+            points[2 * i + 1] = cy + (r * kotlin.math.sin(angle)).toFloat()
+        }
+        return points
+    }
+
+    private fun drawLegend(
+        ops: MutableList<PdfOp>,
+        symbols: List<TypeSymbol>,
+        baseline: Float,
+        right: Float,
+        labels: GuestListPdfLabels,
+        palette: GuestListPdfPalette,
+        m: PdfTextMeasurer,
+    ) {
+        var x = MARGIN_SIDE
+        for (symbol in symbols) {
+            val word = when (symbol) {
+                TypeSymbol.VOLUNTEER -> labels.legendVolunteer
+                TypeSymbol.TEMPORARY -> labels.legendTemporary
+                TypeSymbol.EXTERNAL -> labels.legendExternal
+            }
+            val width = m.width(word, PdfWeight.REGULAR, LEGEND_SIZE)
+            if (x + SYMBOL_COLUMN + width > right) break
+            ops += symbolOp(symbol, x + 3f, baseline - 2.6f, palette)
+            ops += PdfOp.Text(x + SYMBOL_COLUMN, baseline, word, PdfWeight.REGULAR, LEGEND_SIZE, palette.muted)
+            x += SYMBOL_COLUMN + width + 14f
+        }
+    }
+
     // ---- texts ----
 
     private fun typeIsVolunteer(e: GuestListEntry): Boolean = when {
@@ -534,6 +862,24 @@ object GuestListPdfLayout {
             else -> fill(labels.entriesLeftMany, v.remaining)
         }
         is GuestListValidity.Days -> daysText(v.days, options, labels)
+    }
+
+    /** 3 columns: "sam.", "au 12.12", "dès 12.12", "11.12, 13.12" or "2 entr.". */
+    private fun shortValidityText(v: GuestListValidity, options: GuestListPdfOptions, labels: GuestListPdfLabels): String = when (v) {
+        GuestListValidity.Full -> ""
+        is GuestListValidity.UniqueEntries -> if (options.showUniqueCount) fill(labels.entriesShort, v.remaining) else ""
+        is GuestListValidity.Days -> {
+            val days = v.days
+            val fmt = DateTimeFormatter.ofPattern("dd.MM", options.locale)
+            val contiguous = days.zipWithNext().all { (a, b) -> a.plusDays(1) == b }
+            when {
+                days.isEmpty() -> ""
+                days.size == 1 -> DateTimeFormatter.ofPattern("EEE", options.locale).format(days[0])
+                contiguous && days.first() == options.startDay -> fill(labels.shortUntil, fmt.format(days.last()))
+                contiguous && days.last() == options.endDay -> fill(labels.shortFrom, fmt.format(days.first()))
+                else -> days.joinToString(", ") { fmt.format(it) }
+            }
+        }
     }
 
     private fun daysText(days: List<LocalDate>, options: GuestListPdfOptions, labels: GuestListPdfLabels): String {

@@ -38,6 +38,13 @@ sealed interface PdfOp {
     /** Points are x0,y0,x1,y1,... */
     data class Polyline(val points: FloatArray, val width: Float, val argb: Int) : PdfOp
 
+    /** Filled closed shape; points are x0,y0,x1,y1,... Used for the type symbols, which the font cannot draw. */
+    data class Polygon(val points: FloatArray, val argb: Int) : PdfOp {
+        override fun equals(other: Any?): Boolean = other is Polygon && argb == other.argb && points.contentEquals(other.points)
+
+        override fun hashCode(): Int = points.contentHashCode() * 31 + argb
+    }
+
     /** A PNG drawn into the box; engines skip an image they cannot decode. */
     data class Image(val x: Float, val y: Float, val w: Float, val h: Float, val png: ByteArray) : PdfOp {
         override fun equals(other: Any?): Boolean =

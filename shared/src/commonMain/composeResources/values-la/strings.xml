@@ -3038,6 +3038,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="guest_list_pdf_density_comfortable">Laxa</string>
     <string name="guest_list_pdf_density_compact">Densa</string>
     <string name="guest_list_pdf_checkboxes">Capsulae notandae</string>
+    <string name="guest_list_pdf_columns">Columnae</string>
+    <string name="guest_list_pdf_show_type">Genus ostendere</string>
     <string name="guest_list_pdf_blank_lines">Lineae vacuae in fine</string>
     <string name="guest_list_pdf_topography">Fundus topographicus</string>
     <string name="guest_list_pdf_dark_help">Ad visorium factum, multum atramenti in impressione consumit.</string>
@@ -3103,4 +3105,10 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="guest_list_pdf_label_section_permanent">Hospites perpetui</string>
     <string name="guest_list_pdf_label_section_temporary">Indices temporarii</string>
     <string name="guest_list_pdf_label_section_external">Manu additi</string>
+    <string name="guest_list_pdf_label_legend_volunteer">Voluntarius</string>
+    <string name="guest_list_pdf_label_legend_temporary">Index temporarius</string>
+    <string name="guest_list_pdf_label_legend_external">Manu additus</string>
+    <string name="guest_list_pdf_label_entries_short">%d intr.</string>
+    <string name="guest_list_pdf_label_short_until">ad %s</string>
+    <string name="guest_list_pdf_label_short_from">ab %s</string>
 </resources>

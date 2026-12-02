@@ -3025,6 +3025,8 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="guest_list_pdf_density_comfortable">Aérée</string>
     <string name="guest_list_pdf_density_compact">Compacte</string>
     <string name="guest_list_pdf_checkboxes">Cases à cocher</string>
+    <string name="guest_list_pdf_columns">Colonnes</string>
+    <string name="guest_list_pdf_show_type">Afficher le type</string>
     <string name="guest_list_pdf_blank_lines">Lignes vides en fin de liste</string>
     <string name="guest_list_pdf_topography">Fond topographie</string>
     <string name="guest_list_pdf_dark_help">Prévu pour l'écran, consomme beaucoup d'encre à l'impression.</string>
@@ -3090,4 +3092,10 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="guest_list_pdf_label_section_permanent">Invités permanents</string>
     <string name="guest_list_pdf_label_section_temporary">Listes temporaires</string>
     <string name="guest_list_pdf_label_section_external">Ajoutés à la main</string>
+    <string name="guest_list_pdf_label_legend_volunteer">Bénévole</string>
+    <string name="guest_list_pdf_label_legend_temporary">Liste temporaire</string>
+    <string name="guest_list_pdf_label_legend_external">Ajouté à la main</string>
+    <string name="guest_list_pdf_label_entries_short">%d entr.</string>
+    <string name="guest_list_pdf_label_short_until">au %s</string>
+    <string name="guest_list_pdf_label_short_from">dès %s</string>
 </resources>

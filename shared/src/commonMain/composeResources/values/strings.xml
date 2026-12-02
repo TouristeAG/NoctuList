@@ -3028,6 +3028,8 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_density_comfortable">Spacious</string>
     <string name="guest_list_pdf_density_compact">Compact</string>
     <string name="guest_list_pdf_checkboxes">Checkboxes</string>
+    <string name="guest_list_pdf_columns">Columns</string>
+    <string name="guest_list_pdf_show_type">Show type</string>
     <string name="guest_list_pdf_blank_lines">Blank lines at the end</string>
     <string name="guest_list_pdf_topography">Topographic background</string>
     <string name="guest_list_pdf_dark_help">Made for screens, uses a lot of ink when printed.</string>
@@ -3093,4 +3095,10 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_label_section_permanent">Permanent guests</string>
     <string name="guest_list_pdf_label_section_temporary">Temporary lists</string>
     <string name="guest_list_pdf_label_section_external">Added by hand</string>
+    <string name="guest_list_pdf_label_legend_volunteer">Volunteer</string>
+    <string name="guest_list_pdf_label_legend_temporary">Temporary list</string>
+    <string name="guest_list_pdf_label_legend_external">Added by hand</string>
+    <string name="guest_list_pdf_label_entries_short">%d ent.</string>
+    <string name="guest_list_pdf_label_short_until">to %s</string>
+    <string name="guest_list_pdf_label_short_from">from %s</string>
 </resources>

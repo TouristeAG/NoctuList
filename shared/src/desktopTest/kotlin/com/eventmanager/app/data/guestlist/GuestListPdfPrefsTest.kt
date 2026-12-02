@@ -20,6 +20,7 @@ class GuestListPdfPrefsTest {
             includePartial = false, venueName = "Room 58", periodMode = true,
             grouping = "BY_TYPE", compact = true, checkboxes = true, blankLines = 20,
             topography = false, themeId = "c1", customThemes = listOf(theme("c1")), externals = listOf(person),
+            columns = 3, showType = false,
         )
         assertEquals(prefs, GuestListPdfPrefsCodec.decode(GuestListPdfPrefsCodec.encode(prefs)))
     }
@@ -58,6 +59,29 @@ class GuestListPdfPrefsTest {
         assertEquals(5, d.blankLines)
         assertEquals("ALPHABETICAL", d.grouping)
         assertTrue(!d.compact)
+        assertEquals(2, d.columns)
+        assertTrue(d.showType)
+    }
+
+    @Test
+    fun columnsAndShowTypeRoundTrip() {
+        for (columns in 1..3) for (showType in listOf(true, false)) {
+            val prefs = GuestListPdfPrefs(columns = columns, showType = showType)
+            assertEquals(prefs, GuestListPdfPrefsCodec.decode(GuestListPdfPrefsCodec.encode(prefs)))
+        }
+    }
+
+    @Test
+    fun columnsOutsideOneToThreeBecomeTwo() {
+        for (bad in listOf(0, 4, -1, 99)) {
+            assertEquals(2, GuestListPdfPrefsCodec.decode("""{"columns":$bad}""").columns, "columns=$bad")
+        }
+        assertEquals(1, GuestListPdfPrefsCodec.decode("""{"columns":1}""").columns)
+        assertEquals(3, GuestListPdfPrefsCodec.decode("""{"columns":3}""").columns)
+        // Settings saved before the option existed get the defaults.
+        val old = GuestListPdfPrefsCodec.decode("""{"grouping":"BY_TYPE","compact":true}""")
+        assertEquals(2, old.columns)
+        assertTrue(old.showType)
     }
 
     @Test

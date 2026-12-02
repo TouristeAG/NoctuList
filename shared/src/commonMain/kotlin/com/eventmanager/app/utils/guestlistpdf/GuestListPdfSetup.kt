@@ -51,6 +51,12 @@ val GuestListPdfEnglishLabels = GuestListPdfLabels(
     sectionPermanent = "Permanent guests",
     sectionTemporary = "Temporary lists",
     sectionExternal = "Added by hand",
+    legendVolunteer = "Volunteer",
+    legendTemporary = "Temporary list",
+    legendExternal = "Added by hand",
+    entriesShort = "%d ent.",
+    shortUntil = "to %s",
+    shortFrom = "from %s",
 )
 
 val GuestListPdfEnglishLocale: Locale = Locale("en", "GB")
@@ -124,6 +130,8 @@ object GuestListPdfSetup {
             showUniqueCount = prefs.showUniqueCount,
             locale = locale,
             logos = logos,
+            columns = prefs.columns.coerceIn(1, 3),
+            showType = prefs.showType,
         )
     }
 
@@ -165,8 +173,10 @@ object GuestListPdfSetup {
         )
     }
 
+    /** The saved grouping; A-Z when the type is hidden (section titles would show it), the saved value is kept. */
     fun grouping(prefs: GuestListPdfPrefs): GuestListGrouping =
-        GuestListGrouping.entries.firstOrNull { it.name == prefs.grouping } ?: GuestListGrouping.ALPHABETICAL
+        if (!prefs.showType) GuestListGrouping.ALPHABETICAL
+        else GuestListGrouping.entries.firstOrNull { it.name == prefs.grouping } ?: GuestListGrouping.ALPHABETICAL
 
     /** "guestlist_yyyyMMdd_HHmmss.pdf", Zurich time. */
     fun fileName(nowMillis: Long, zone: ZoneId = ZONE): String =
@@ -201,6 +211,7 @@ object GuestListPdfSetup {
             nobodyOnList, onList, onListBreakdown, people, peopleOne, companionsOne, companionsMany,
             maxEntries, plusOnesInline, volunteers, volunteersOne, guests, guestsOne, generatedOn, periodRange,
             sectionVolunteers, sectionPermanent, sectionTemporary, sectionExternal,
+            legendVolunteer, legendTemporary, legendExternal, entriesShort, shortUntil, shortFrom,
         )
     }
 

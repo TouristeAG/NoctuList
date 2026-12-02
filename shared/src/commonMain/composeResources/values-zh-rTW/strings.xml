@@ -3033,6 +3033,8 @@
     <string name="guest_list_pdf_density_comfortable">寬鬆</string>
     <string name="guest_list_pdf_density_compact">緊湊</string>
     <string name="guest_list_pdf_checkboxes">核取方塊</string>
+    <string name="guest_list_pdf_columns">欄數</string>
+    <string name="guest_list_pdf_show_type">顯示類型</string>
     <string name="guest_list_pdf_blank_lines">結尾空白行</string>
     <string name="guest_list_pdf_topography">地形背景</string>
     <string name="guest_list_pdf_dark_help">適合在螢幕上檢視，列印時非常耗墨。</string>
@@ -3098,4 +3100,10 @@
     <string name="guest_list_pdf_label_section_permanent">常駐賓客</string>
     <string name="guest_list_pdf_label_section_temporary">臨時名單</string>
     <string name="guest_list_pdf_label_section_external">手動新增</string>
+    <string name="guest_list_pdf_label_legend_volunteer">志工</string>
+    <string name="guest_list_pdf_label_legend_temporary">臨時名單</string>
+    <string name="guest_list_pdf_label_legend_external">手動新增</string>
+    <string name="guest_list_pdf_label_entries_short">%d 次</string>
+    <string name="guest_list_pdf_label_short_until">至 %s</string>
+    <string name="guest_list_pdf_label_short_from">%s 起</string>
 </resources>
