@@ -4,6 +4,25 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 3.3.2 — 2026-12-02
+
+Devices on 3.2.1 or older must update; devices on 3.3.1 may update. The in-app update message repeats the 3.3.1 content.
+
+### Features
+
+- **Gender in the portal profile.** Volunteers choose their gender when they edit their profile in the volunteer space; guests have none. The change is applied like the other profile fields.
+
+### Changes
+
+- Volunteer space styling updates.
+
+### Upgrade notes
+
+- **Firestore rules:** version 23 (publish again).
+- **Hosting and functions:** export the form site again and deploy hosting and functions, so the server keeps the gender sent by the portal.
+
+---
+
 ## 3.3.1 — 2026-12-02
 
 Mandatory update: devices on 3.2.1 or older must update before they can be used.
