@@ -15,7 +15,8 @@ import com.eventmanager.app.data.models.Volunteer
  */
 data class DriveImportRow(
     val key: String,
-    val match: MentionMatch,
+    /** The Google mention this row came from; null for a row added by hand in the add-shift dialog. */
+    val match: MentionMatch? = null,
     val volunteer: Volunteer?,
     val jobTypeConfig: JobTypeConfig?,
     val shiftTime: ShiftTime = ShiftTime.BEFORE_MIDNIGHT,
@@ -24,7 +25,7 @@ data class DriveImportRow(
     /** Only read for a meeting of a volunteer whose Orion mandate is running. */
     val outsideOrionMandate: Boolean = true,
 ) {
-    val label: String get() = match.mention.rawLabel
+    val label: String? get() = match?.mention?.rawLabel
 
     /** Profité/pas profité only exists for regular shifts, exactly as in the manual dialog. */
     val showsShiftTime: Boolean
@@ -62,6 +63,18 @@ object DriveImportRowFactory {
                 it.benefitSystemType == com.eventmanager.app.data.models.BenefitSystemType.STELLAR
         }
     }
+
+    /**
+     * A hand-entered row of the add-shift dialog. It reuses the previous card's shift type, since several
+     * volunteers added together usually did the same job, but never its volunteer or notes.
+     */
+    fun manualRow(key: String, previous: DriveImportRow?, defaultDateTime: Long): DriveImportRow =
+        DriveImportRow(
+            key = key,
+            volunteer = null,
+            jobTypeConfig = previous?.jobTypeConfig,
+            dateTime = defaultDateTime,
+        )
 
     fun build(
         matches: List<MentionMatch>,

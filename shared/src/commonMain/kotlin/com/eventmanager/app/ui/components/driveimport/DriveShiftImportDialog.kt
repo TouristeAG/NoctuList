@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.eventmanager.app.data.drive.MatchConfidence
+import com.eventmanager.app.data.drive.MentionMatch
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobTypeConfig
 import com.eventmanager.app.data.models.ShiftTime
@@ -411,14 +412,20 @@ private fun DriveImportProfileCard(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                MentionChip(label = row.label, modifier = Modifier.weight(0.34f))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = stringResource(Res.string.drive_import_maps_to),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 14.dp).size(22.dp),
-                )
-                Column(modifier = Modifier.weight(0.66f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val match = row.match
+                if (match != null) {
+                    MentionChip(label = match.mention.rawLabel, modifier = Modifier.weight(0.34f))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = stringResource(Res.string.drive_import_maps_to),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 14.dp).size(22.dp),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(if (match != null) 0.66f else 1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     SearchableDropdown(
                         items = volunteers,
                         selectedItem = row.volunteer,
@@ -429,7 +436,7 @@ private fun DriveImportProfileCard(
                         placeholder = stringResource(Res.string.search_volunteers_shift_placeholder),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    MatchConfidencePill(row)
+                    if (match != null) MatchConfidencePill(row, match)
                 }
                 IconButton(onClick = onRemove) {
                     Icon(
@@ -561,8 +568,8 @@ private fun MentionChip(label: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MatchConfidencePill(row: DriveImportRow) {
-    val style = confidenceStyle(row)
+private fun MatchConfidencePill(row: DriveImportRow, match: MentionMatch) {
+    val style = confidenceStyle(row, match)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -574,7 +581,7 @@ private fun MatchConfidencePill(row: DriveImportRow) {
             fontWeight = FontWeight.SemiBold,
             color = style.content,
         )
-        row.match.mention.email?.takeIf { it.isNotBlank() }?.let { email ->
+        match.mention.email?.takeIf { it.isNotBlank() }?.let { email ->
             Text(
                 text = "·  $email",
                 style = MaterialTheme.typography.labelSmall,
@@ -587,10 +594,10 @@ private fun MatchConfidencePill(row: DriveImportRow) {
 }
 
 @Composable
-private fun confidenceStyle(row: DriveImportRow): ConfidenceStyle {
+private fun confidenceStyle(row: DriveImportRow, match: MentionMatch): ConfidenceStyle {
     val scheme = MaterialTheme.colorScheme
     return when {
-        row.volunteer == null && row.match.confidence == MatchConfidence.UNMATCHED -> ConfidenceStyle(
+        row.volunteer == null && match.confidence == MatchConfidence.UNMATCHED -> ConfidenceStyle(
             label = stringResource(Res.string.drive_import_match_none),
             icon = Icons.Default.ErrorOutline,
             content = scheme.error,
@@ -600,17 +607,17 @@ private fun confidenceStyle(row: DriveImportRow): ConfidenceStyle {
             icon = Icons.Default.HelpOutline,
             content = scheme.error,
         )
-        row.volunteer?.id != row.match.selectedVolunteer?.id -> ConfidenceStyle(
+        row.volunteer?.id != match.selectedVolunteer?.id -> ConfidenceStyle(
             label = stringResource(Res.string.drive_import_match_manual),
             icon = Icons.Default.Person,
             content = scheme.primary,
         )
-        row.match.confidence == MatchConfidence.CONFIRMED -> ConfidenceStyle(
+        match.confidence == MatchConfidence.CONFIRMED -> ConfidenceStyle(
             label = stringResource(Res.string.drive_import_match_confirmed),
             icon = Icons.Default.CheckCircle,
             content = scheme.tertiary,
         )
-        row.match.confidence == MatchConfidence.LIKELY -> ConfidenceStyle(
+        match.confidence == MatchConfidence.LIKELY -> ConfidenceStyle(
             label = stringResource(Res.string.drive_import_match_likely),
             icon = Icons.Outlined.Verified,
             content = scheme.secondary,
