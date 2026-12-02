@@ -3026,7 +3026,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_replace_image">Replace</string>
     <string name="guest_list_pdf_remove_image">Remove</string>
     <string name="guest_list_pdf_image_unreadable">This file is not a readable image</string>
-    <string name="guest_list_pdf_section_colours">Colours</string>
+    <string name="guest_list_pdf_section_colours">Colors</string>
     <string name="guest_list_pdf_theme_light">Light</string>
     <string name="guest_list_pdf_theme_dark">Dark</string>
     <string name="guest_list_pdf_theme_new">New theme</string>
@@ -3039,7 +3039,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_colour_lines">Lines</string>
     <string name="guest_list_pdf_colour_topo">Topography</string>
     <string name="guest_list_pdf_theme_delete">Delete theme</string>
-    <string name="guest_list_pdf_colour_invalid">Invalid colour code</string>
+    <string name="guest_list_pdf_colour_invalid">Invalid color code</string>
     <string name="guest_list_pdf_image_save_failed">Could not save the image</string>
     <string name="guest_list_pdf_generate">Generate PDF</string>
     <string name="guest_list_pdf_generating">Generating PDF…</string>

@@ -76,9 +76,9 @@ class GuestListPdfThemeTest {
         assertEquals(0xFFFFFFFF.toInt(), p.background)
         assertEquals(0xFF102030.toInt(), p.title)
         assertEquals(0xFF000000.toInt(), p.text)
-        // Text mixed towards the background: 35 % (0.35 * 255 = 89.25) then 55 % (140.25).
-        assertEquals(0xFF595959.toInt(), p.muted)
-        assertEquals(0xFF8C8C8C.toInt(), p.subtle)
+        // Text mixed towards the background: 18 % (0.18 * 255 = 45.9) then 38 % (96.9).
+        assertEquals(0xFF2E2E2E.toInt(), p.muted)
+        assertEquals(0xFF616161.toInt(), p.subtle)
         assertEquals(0xFF0000FF.toInt(), p.lineStrong)
         // Thin line: the line colour at 45 % opacity (0.45 * 255 = 114.75).
         assertEquals(0x730000FF, p.line)
@@ -135,5 +135,42 @@ class GuestListPdfThemeTest {
         assertEquals(GuestListPdfThemes.darkBase.background, copy.background)
         assertEquals(GuestListPdfThemes.darkBase.topo, copy.topo)
         assertEquals(30, GuestListPdfThemes.copyOf(custom(), "c2", "x".repeat(50)).name.length)
+    }
+
+    @Test fun untouchedCopyOfClairRendersExactlyLikeClair() {
+        val copy = GuestListPdfThemes.copyOf(GuestListPdfThemes.lightBase, "c1", "Mon thème")
+        assertSame(GuestListPdfPalette.Light, GuestListPdfThemes.derive(copy))
+        assertSame(GuestListPdfPalette.Light, GuestListPdfThemes.palette("c1", listOf(copy)))
+        // Same colours written in lower case or without "#" are still the same colours.
+        assertSame(GuestListPdfPalette.Light, GuestListPdfThemes.derive(copy.copy(accent = "e84a2a")))
+    }
+
+    @Test fun untouchedCopyOfSombreRendersExactlyLikeSombre() {
+        val copy = GuestListPdfThemes.copyOf(GuestListPdfThemes.darkBase, "c2", "Mon thème")
+        assertSame(GuestListPdfPalette.Dark, GuestListPdfThemes.derive(copy))
+        assertSame(GuestListPdfPalette.Dark, GuestListPdfThemes.palette("c2", listOf(copy)))
+    }
+
+    @Test fun editedCopyUsesDerivation() {
+        val edited = GuestListPdfThemes.copyOf(GuestListPdfThemes.lightBase, "c1", "Mon thème").copy(title = "#1E658F")
+        val p = GuestListPdfThemes.derive(edited)
+        assertEquals(0xFF1E658F.toInt(), p.title)
+        // #151B23 moved 18 % and 38 % towards white.
+        assertEquals(0xFF3F444B.toInt(), p.muted)
+        assertEquals(0xFF6E7277.toInt(), p.subtle)
+        assertEquals(0x73BECBD8, p.line)
+    }
+
+    @Test fun baseThemesMatchBuiltInPalettes() {
+        for ((base, palette) in listOf(
+            GuestListPdfThemes.lightBase to GuestListPdfPalette.Light,
+            GuestListPdfThemes.darkBase to GuestListPdfPalette.Dark,
+        )) {
+            assertEquals(palette.background, GuestListPdfThemes.parseHex(base.background), base.id)
+            assertEquals(palette.title, GuestListPdfThemes.parseHex(base.title), base.id)
+            assertEquals(palette.text, GuestListPdfThemes.parseHex(base.text), base.id)
+            assertEquals(palette.primary, GuestListPdfThemes.parseHex(base.accent), base.id)
+            assertEquals(palette.lineStrong, GuestListPdfThemes.parseHex(base.lines), base.id)
+        }
     }
 }

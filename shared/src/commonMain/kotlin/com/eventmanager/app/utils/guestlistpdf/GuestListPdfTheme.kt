@@ -68,8 +68,14 @@ object GuestListPdfThemes {
         else -> custom.firstOrNull { it.id == themeId }?.let(::derive) ?: GuestListPdfPalette.Light
     }
 
-    /** Spec § 11: secondary and subtle text mixed towards the background, thin lines at 45 %, four topography colours. */
+    /**
+     * Spec § 11. A theme with exactly the six colours of Light or Dark (an untouched copy) renders
+     * with that built-in palette. Otherwise: secondary text 18 % and subtle text 38 % towards the
+     * background, thin lines at 45 %, four topography colours.
+     */
     fun derive(theme: GuestListPdfTheme): GuestListPdfPalette {
+        if (sameColours(theme, lightBase)) return GuestListPdfPalette.Light
+        if (sameColours(theme, darkBase)) return GuestListPdfPalette.Dark
         val background = colour(theme.background, lightBase.background)
         val text = colour(theme.text, lightBase.text)
         val accent = colour(theme.accent, lightBase.accent)
@@ -80,8 +86,8 @@ object GuestListPdfThemes {
             background = background,
             title = colour(theme.title, lightBase.title),
             text = text,
-            muted = mix(text, background, 0.35f),
-            subtle = mix(text, background, 0.55f),
+            muted = mix(text, background, 0.18f),
+            subtle = mix(text, background, 0.38f),
             line = withAlpha(lines, 0.45f),
             lineStrong = lines,
             primary = accent,
@@ -109,6 +115,12 @@ object GuestListPdfThemes {
         lines = toHex(colour(theme.lines, lightBase.lines)),
         topo = toHex(colour(theme.topo, lightBase.topo)),
     )
+
+    private fun sameColours(a: GuestListPdfTheme, b: GuestListPdfTheme): Boolean {
+        fun colours(t: GuestListPdfTheme) = listOf(t.background, t.title, t.text, t.accent, t.lines, t.topo).map(::parseHex)
+        val ca = colours(a)
+        return null !in ca && ca == colours(b)
+    }
 
     private fun colour(raw: String, fallback: String): Int = parseHex(raw) ?: parseHex(fallback)!!
 

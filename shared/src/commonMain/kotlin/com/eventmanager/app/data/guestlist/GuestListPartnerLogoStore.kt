@@ -32,6 +32,16 @@ object GuestListPartnerLogoStore {
         return runCatching { writer(png) }.getOrDefault(false)
     }
 
+    /** The installed reader and writer, so tests can put them back. */
+    internal class Hooks(val writer: ((ByteArray?) -> Boolean)?, val reader: (() -> ByteArray?)?)
+
+    internal fun hooks(): Hooks = Hooks(diskWriter, diskReader)
+
+    internal fun restoreHooks(hooks: Hooks) {
+        diskWriter = hooks.writer
+        diskReader = hooks.reader
+    }
+
     fun clear() {
         val writer = diskWriter ?: return
         runCatching { writer(null) }
