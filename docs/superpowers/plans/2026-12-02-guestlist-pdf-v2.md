@@ -23,7 +23,7 @@
 
 ## Review Focus
 
-1. **Logo invalide ou énorme.** PNG corrompu, ou image de plusieurs milliers de pixels. Attendu : le PDF se génère sans logo plutôt que d'échouer ; un grand logo est réduit, pas rogné. Tests en tâche 2.
+1. **Logo invalide ou énorme (association ou partenaire).** Fichier choisi qui n'est pas une image : message d'erreur, rien n'est enregistré. PNG corrompu, ou image de plusieurs milliers de pixels. Attendu : le PDF se génère sans logo plutôt que d'échouer ; un grand logo est réduit, pas rogné. Tests en tâche 2.
 2. **Couleur saisie invalide.** « #12 », « rouge », champ vide. Attendu : la valeur n'est pas enregistrée, le champ signale l'erreur, le thème garde sa dernière couleur valide. Tests en tâche 3.
 3. **Thème supprimé alors qu'il est sélectionné**, ou identifiant inconnu dans les réglages. Attendu : retour au thème « Clair ». Test en tâche 3.
 4. **Texte illisible.** Thème personnel avec texte et fond presque identiques. Attendu : rien ne plante ; l'aperçu montre le résultat tel quel (pas de correction silencieuse). Test en tâche 3 (la dérivation ne lève pas d'exception).
@@ -77,7 +77,7 @@ Mettre à jour les tests existants touchés (ligne « a · b · c · d », singu
 
 ---
 
-### Task 2 : Logo de l'association (guestlist et décompte POS)
+### Task 2 : Logos (association et partenaire) sur la guestlist, logo sur le décompte POS
 
 **Files:**
 - Modify: `.../utils/guestlistpdf/PdfOps.kt`, `GuestListPdfLayout.kt`, `GuestListPdfEngine.desktop.kt`, `GuestListPdfEngine.android.kt`, `.../data/guestlist/GuestListPdfPrefs.kt`, `GuestListPdfScreen.kt`, `strings.xml` × 7
@@ -92,32 +92,39 @@ Mettre à jour les tests existants touchés (ligne « a · b · c · d », singu
 data class Image(val x: Float, val y: Float, val w: Float, val h: Float, val png: ByteArray) : PdfOp   // equals/hashCode sur le contenu
 data class PdfImageSize(val width: Int, val height: Int)
 // GuestListPdfOptions
-val logoPng: ByteArray? = null, val logoSize: PdfImageSize? = null     // l'écran fournit les deux ou aucun
+val logos: List<PdfLogo> = emptyList()      // 0, 1 ou 2 logos, dans l'ordre d'affichage
+data class PdfLogo(val png: ByteArray, val size: PdfImageSize)
 // GuestListPdfEngine (expect + 2 actual)
 fun imageSize(png: ByteArray): PdfImageSize?       // null si l'image est illisible
 // GuestListPdfPrefs
-val showLogo: Boolean = true
+val showLogo: Boolean = true, val showPartnerLogo: Boolean = false
+// Stockage local du second logo (fichier sur l'appareil, jamais synchronisé)
+object GuestListPartnerLogoStore { fun read(): ByteArray?; fun save(png: ByteArray); fun clear() }
 // POS
 expect object PosReportPdfRenderer { fun render(report: PosAccountingReport, outputDirectory: File, logoPng: ByteArray? = null): File }
 ```
 
-Règles : logo à gauche du titre en page 1 seulement, haut du logo aligné au haut du bloc titre, hauteur 40 pt, largeur = 40 × rapport, plafonnée à 90 pt (la hauteur baisse alors en proportion) ; le bloc titre se décale de la largeur du logo + 10 pt et sa largeur disponible diminue d'autant. Image illisible : pas de logo, pas d'erreur (`imageSize` nul côté écran ; les moteurs ignorent une op Image qu'ils ne peuvent pas décoder). Écran : `InstitutionLogoStore.decode(settingsManager.getInstitutionLogoPng())` ; le réglage « Logo de l'association » n'apparaît que si un logo lisible existe. POS : logo en haut à gauche de la première page, au-dessus du titre, hauteur 48 pt au plus, largeur 140 pt au plus, proportions gardées ; logo illisible ou nul : rendu actuel inchangé.
+Règles : logos à gauche du titre en page 1 seulement, haut aligné au haut du bloc titre ; chaque logo a une hauteur de 40 pt, largeur = 40 × rapport, plafonnée à 90 pt (la hauteur baisse alors en proportion) ; 8 pt entre deux logos ; le bloc titre se décale de la largeur totale des logos + 10 pt et sa largeur disponible diminue d'autant. Second logo : réglage « Second logo » désactivé par défaut ; bouton « Choisir une image » (réutiliser le sélecteur d'image déjà employé pour le logo de l'association dans les réglages), puis « Remplacer » et « Retirer » ; l'image choisie est convertie en PNG, réduite à 1024 px au plus grand côté si elle est plus grande, et écrite par `GuestListPartnerLogoStore` dans le dossier de données persistant de l'app (suivre le mécanisme disque de `InstitutionLogoStore`) ; elle est relue à l'ouverture de l'écran. Désactiver le réglage ne supprime pas l'image. Le second logo ne va pas sur le décompte POS. Le décompte POS n'affiche le logo de l'association que si `showLogo` est vrai (même réglage mémorisé, avec une case « Logo de l'association » dans l'écran du décompte POS). Image illisible : pas de logo, pas d'erreur (`imageSize` nul côté écran ; les moteurs ignorent une op Image qu'ils ne peuvent pas décoder). Écran : `InstitutionLogoStore.decode(settingsManager.getInstitutionLogoPng())` ; le réglage « Logo de l'association » n'apparaît que si un logo lisible existe. POS : logo en haut à gauche de la première page, au-dessus du titre, hauteur 48 pt au plus, largeur 140 pt au plus, proportions gardées ; logo illisible ou nul : rendu actuel inchangé.
 
 - [ ] **Step 1 : tests qui échouent**
 
 ```kotlin
 // Layout
 @Test fun logoIsDrawnLeftOfTitleOnFirstPageOnly()
+@Test fun twoLogosSitSideBySideWithEightPointGap()
+@Test fun partnerLogoAloneStartsAtTheMargin()
 @Test fun wideLogoIsCappedAtNinetyPointsKeepingRatio()        // 400x100 → w 90, h 22.5
-@Test fun titleShiftsRightByLogoWidthPlusGap()
-@Test fun noLogoOpWithoutLogoOrSize()
+@Test fun titleShiftsRightByTotalLogoWidthPlusGap()
+@Test fun noLogoOpWithoutLogos()
 // Moteur desktop (PNG de test généré avec java.awt BufferedImage + ImageIO)
 @Test fun imageSizeReadsPngAndReturnsNullForGarbage()
 @Test fun rendersPageWithLogo()                               // le PDF contient une image
 @Test fun corruptLogoDoesNotFailRender()
 @Test fun hugeLogoRenders()                                   // 4000x4000
 // Prefs
-@Test fun showLogoDefaultsToTrueAndRoundTrips()
+@Test fun showLogoDefaultsToTrueAndPartnerLogoToFalseAndBothRoundTrip()
+// Store (dossier temporaire injecté)
+@Test fun partnerLogoStoreSavesReadsAndClears()
 // POS
 @Test fun posReportWithLogoContainsAnImageAndWithoutLogoDoesNot()
 @Test fun posReportWithCorruptLogoStillRenders()
