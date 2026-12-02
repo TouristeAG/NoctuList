@@ -4,6 +4,16 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 3.3.3 — 2026-12-02
+
+Optional update; devices on 3.3.1 and 3.3.2 keep working.
+
+### Features
+
+- **Add several shifts at once.** The manual "Add shift" window has an "Add a volunteer" button: each volunteer gets a card with their own shift type, shift time and notes, while venue and date can be shared by all. One click saves every shift.
+
+---
+
 ## 3.3.2 — 2026-12-02
 
 Devices on 3.2.1 or older must update; devices on 3.3.1 may update. The in-app update message repeats the 3.3.1 content.
