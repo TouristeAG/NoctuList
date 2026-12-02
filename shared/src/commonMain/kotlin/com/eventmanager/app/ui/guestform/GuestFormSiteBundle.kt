@@ -38,6 +38,7 @@ object GuestFormSiteBundle {
         "icons/icon-512.png",
         "icons/icon-maskable-512.png",
         "icons/apple-touch-icon.png",
+        "favicon.ico",
         // Volunteer portal: registration (/s/) and personal space (/v/).
         "signup.html",
         "signup.js",

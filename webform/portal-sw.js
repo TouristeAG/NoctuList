@@ -3,12 +3,12 @@
 // on every iOS version). Firestore, Auth and Storage requests are never touched.
 // The helpers below are plain functions so the unit tests can load this file in a Node vm.
 
-const CACHE = "portal-v19";
+const CACHE = "portal-v20";
 const SHELL = "/portal.html";
 const FIREBASE_CDN = "https://www.gstatic.com/firebasejs/";
 /** Pinned SDK version: its files never change, so they are served from the cache first. */
 const FIREBASE_SDK = "https://www.gstatic.com/firebasejs/10.14.1/";
-const FIXED = ["/manifest.webmanifest", "/icons/icon-192.png?v=ns-2", "/icons/icon-512.png?v=ns-2", "/icons/apple-touch-icon.png?v=ns-2"];
+const FIXED = ["/manifest.webmanifest", "/icons/icon-192.png?v=ns-3", "/icons/icon-512.png?v=ns-3", "/icons/apple-touch-icon.png?v=ns-3"];
 
 /** "html", "js" or "css" when the file is read for more URLs at install, else null. */
 function assetKind(url) {

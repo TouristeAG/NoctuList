@@ -19,7 +19,7 @@ test("collectsHtmlAssetsWithTheirQuery", () => {
   assert.ok(urls.some((u) => /^https:\/\/portal\.example\.org\/portal\.js\?v=[\w-]+$/.test(u)), urls.join("\n"));
   assert.ok(urls.includes(`${ORIGIN}/theme.css?v=root-1`));
   assert.ok(urls.includes(`${ORIGIN}/manifest.webmanifest`));
-  assert.ok(urls.includes(`${ORIGIN}/icons/apple-touch-icon.png?v=ns-2`));
+  assert.ok(urls.includes(`${ORIGIN}/icons/apple-touch-icon.png?v=ns-3`));
   assert.ok(urls.every((u) => u.startsWith(`${ORIGIN}/`)));
 });
 
@@ -63,7 +63,7 @@ test("siteFilesNetworkFirstPinnedSdkCacheFirst", () => {
 });
 
 test("cacheNameBumped", () => {
-  assert.equal(vm.runInContext("CACHE", sw), "portal-v19");
+  assert.equal(vm.runInContext("CACHE", sw), "portal-v20");
 });
 
 test("i18nImportedWithOneSpecifier", () => {
