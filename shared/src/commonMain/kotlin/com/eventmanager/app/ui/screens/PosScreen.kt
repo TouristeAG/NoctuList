@@ -69,6 +69,8 @@ import androidx.compose.ui.window.Dialog
 import com.eventmanager.app.data.models.*
 import com.eventmanager.app.data.remote.BackendType
 import com.eventmanager.app.data.remote.MultiOrgMerge
+import com.eventmanager.app.data.remote.isStoredProfilePhotoRef
+import com.eventmanager.app.data.remote.resolvedProfilePhotoPath
 import com.eventmanager.app.data.nfc.NfcUid
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.data.utils.DepositReturnPolicy
@@ -1727,8 +1729,33 @@ private fun PosCustomerProfileActions(
     }
 }
 
+/**
+ * Shows the customer's profile photo when profile photos are enabled in settings and the
+ * scanned person has one; otherwise the generic person circle.
+ */
 @Composable
-private fun PosCustomerAvatar(avatarScale: Float) {
+private fun PosCustomerAvatar(
+    viewModel: EventManagerViewModel,
+    customerVolunteer: Volunteer?,
+    customerGuest: Guest?,
+    avatarScale: Float,
+) {
+    val photosEnabled = rememberProfilePhotosUploadEnabled(viewModel)
+    val name = customerVolunteer?.name ?: customerGuest?.name.orEmpty()
+    val photoUrl = (customerVolunteer?.profilePhotoUrl ?: customerGuest?.profilePhotoUrl).orEmpty()
+        .takeIf { it.isStoredProfilePhotoRef() }.orEmpty()
+    val photoPath = (customerVolunteer?.resolvedProfilePhotoPath() ?: customerGuest?.resolvedProfilePhotoPath()).orEmpty()
+        .takeIf { it.isStoredProfilePhotoRef() }.orEmpty()
+    if (photosEnabled && (photoUrl.isNotBlank() || photoPath.isNotBlank())) {
+        ProfilePhotoAvatar(
+            name = name,
+            photoUrl = photoUrl,
+            photoPath = photoPath,
+            size = 52.dp,
+            modifier = Modifier.scale(avatarScale),
+        )
+        return
+    }
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
@@ -1770,7 +1797,12 @@ private fun PosCustomerProfileContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PosCustomerAvatar(avatarScale)
+                PosCustomerAvatar(
+                    viewModel = viewModel,
+                    customerVolunteer = customerVolunteer,
+                    customerGuest = customerGuest,
+                    avatarScale = avatarScale,
+                )
                 Row(
                     Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1808,7 +1840,12 @@ private fun PosCustomerProfileContent(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(1f),
                     ) {
-                        PosCustomerAvatar(avatarScale)
+                        PosCustomerAvatar(
+                    viewModel = viewModel,
+                    customerVolunteer = customerVolunteer,
+                    customerGuest = customerGuest,
+                    avatarScale = avatarScale,
+                )
                         PosCustomerNameAndChip(
                             viewModel = viewModel,
                             customerVolunteer = customerVolunteer,
