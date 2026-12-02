@@ -4,23 +4,34 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
-## Unreleased
+## 3.3.0 — 2026-12-02
+
+Mandatory update: devices on 3.2.1 or older must update before they can be used.
 
 ### Features
 
 - **Guest list PDF.** A new card on the dashboard opens a creator that builds a printable guest list for tonight or for a period. It covers NoctuList guests, volunteers and people added by hand, with choices for grouping, density, checkboxes and a background. A live preview next to the settings shows the pages as they will print; on a phone, the "Preview" button opens it full screen. Color themes set the page colors: Light, Dark, or a copy of either with your own colors. The association logo, and a second logo chosen on the device, can be printed at the top of the list; the association logo also appears on the POS report. The totals read as a sentence, for example "42 people on the list: 12 volunteers and 30 guests". The PDF is saved or shared from the device, and the settings, themes, second logo and added people stay on that device.
+- **Meetings outside the Orion mandate.** A meeting shift of an Orion member has a switch, "Not part of the Orion mandate". On, the meeting earns its usual benefits; off, it is already covered by the Orion benefits and gives no credit and no entry. Database migration 58 to 59.
+- **Benefit details in volunteer profiles.** The benefits panel of a volunteer shows where each benefit comes from.
+- **Profile photo in the POS customer card.** The volunteer's photo shows next to their name at checkout.
+- **Scanner: one entry for a companion.** When the holder's entry is already approved, a companion uses a single entry.
 - **Guest list access for a period.** "Manage guest list access" now gives access for one date, for a period between two dates, or without end. A shift type can also give it: in the shift type editor, "Manages the temporary guest list" gives access on the day of the shift or for a number of days from it, to every volunteer of a shift of that type. Such an access is shown in the volunteer's dialog and can be removed there for one shift. In the portal, the person picks the day to show from a calendar of the days they cover.
 
 ### Fixes
 
 - A change to a shift type now reaches the other devices. Before, they kept the old version.
+- Admin statistics: corrected volunteer and POS dashboard figures.
+- Noctuspace installed from Safari (Home Screen on iPhone, Dock on Mac) opened the "volunteer space unavailable" page because the installed app did not know the organisation. Each organisation now has its own app manifest. An app installed before this version shows how to fix it: open the link to the volunteer space once in Safari, then add the app again.
+- The page colour no longer stays in the previous theme below the content on Safari.
+- The over-31 age band reads "31 and over".
 
 ### Upgrade notes
 
 - **Firestore rules:** version 22 (publish again). Storage rules unchanged.
 - **Hosting:** export the form site again and deploy it at the same time as the rules.
 - **Update every device at the same time:** an older device rewrites the guest list pages in the old format, and the portal then hides the guest list.
-- **Database:** Room migration 57 to 58 (guest list access days on shift types).
+- **Database:** Room migrations 57 to 58 (guest list access days on shift types) and 58 to 59 (Orion mandate flag on meetings).
+- **Noctuspace:** people who installed the portal app before this version open their volunteer space link once in Safari and add the app again.
 
 ---
 
