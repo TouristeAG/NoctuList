@@ -6,7 +6,7 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ## 3.3.4 — 2026-12-02
 
-Mandatory update: devices on 3.3.3 or older must update before they can be used.
+Optional update: devices on 3.3.1, 3.3.2 and 3.3.3 keep working; it changes no shared data, rules or site.
 
 ### Features
 

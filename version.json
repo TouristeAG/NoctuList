@@ -1,8 +1,8 @@
 {
   "latestVersionCode": 52,
   "latestVersionName": "3.3.4",
-  "minSupportedVersionCode": "52",
-  "changelogShort": "Mise à jour obligatoire. La guestlist en PDF peut se faire sur 2 ou 3 colonnes, avec ou sans le type de chaque personne, et la fenêtre de mise à jour montre tout ce qui a changé depuis votre version.",
+  "minSupportedVersionCode": "49",
+  "changelogShort": "Mise à jour facultative. La guestlist en PDF peut se faire sur 2 ou 3 colonnes, avec ou sans le type de chaque personne, et la fenêtre de mise à jour montre tout ce qui a changé depuis votre version.",
   "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/app-release-3.3.4.apk",
   "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4-arm64.dmg",
   "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4-x86_64.dmg",
@@ -15,7 +15,7 @@
     {
       "versionCode": 52,
       "versionName": "3.3.4",
-      "mandatory": true,
+      "mandatory": false,
       "items": [
         {
           "title": "Guestlist en colonnes",
