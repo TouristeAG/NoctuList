@@ -1240,7 +1240,7 @@
     <string name="age_21_23">21-23 ans</string>
     <string name="age_24_26">24-26 ans</string>
     <string name="age_27_30">27-30 ans</string>
-    <string name="age_over_31">Plus de 31 ans</string>
+    <string name="age_over_31">31 ans et plus</string>
     <string name="age_unknown">Âge inconnu</string>
     <string name="no_age_data">Aucune donnée d'âge disponible pour les bénévoles actif·ve·s</string>
     <string name="not_enough_data">Pas assez de données</string>
@@ -2292,6 +2292,9 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="drive_import_analyzing_wait">Cela prend généralement quelques secondes.</string>
     <string name="drive_import_shared_settings">Réglages communs à tous les shifts</string>
     <string name="drive_import_shared_datetime_hint">Cette date et cette heure s'appliquent à chaque personne de la liste.</string>
+    <string name="orion_mandate_outside_label">Non inclus dans le mandat Orion</string>
+    <string name="orion_mandate_outside_hint_on">Cette réunion donne ses avantages habituels.</string>
+    <string name="orion_mandate_outside_hint_off">Déjà couverte par les avantages Orion : ni crédit, ni entrée.</string>
     <string name="drive_import_google_mention">Mention Google</string>
     <string name="drive_import_noctulist_profile">Profil NoctuList</string>
     <string name="drive_import_maps_to">correspond à</string>

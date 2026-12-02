@@ -322,6 +322,12 @@ object FirestoreChangeApplier {
             shiftTime = enumOrNull<ShiftTime>(stringOf(data["shiftTime"])) ?: ShiftTime.BEFORE_MIDNIGHT,
             benefitFutureEntriesRemaining = intOf(data["benefitFutureEntriesRemaining"]),
             benefitFutureEntryInvites = intOf(data["benefitFutureEntryInvites"]),
+            // A document written by an older app version has no such key: keep the local choice.
+            outsideOrionMandate = if (data.containsKey("outsideOrionMandate")) {
+                boolOf(data["outsideOrionMandate"])
+            } else {
+                existing?.outsideOrionMandate
+            },
             notes = stringOf(data["notes"]) ?: existing?.notes.orEmpty(),
             lastModified = remoteLm,
             firebaseOrgId = FirestoreApplyPolicy.orgIdToPersist(existing?.firebaseOrgId.orEmpty(), orgId),

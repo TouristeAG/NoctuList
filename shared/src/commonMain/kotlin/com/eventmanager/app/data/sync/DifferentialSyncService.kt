@@ -226,6 +226,7 @@ class DifferentialSyncService(
         old.shiftTime != new.shiftTime ||
         old.benefitFutureEntriesRemaining != new.benefitFutureEntriesRemaining ||
         old.benefitFutureEntryInvites != new.benefitFutureEntryInvites ||
+        old.outsideOrionMandate != new.outsideOrionMandate ||
         old.notes != new.notes
     
     // ========== JOB TYPE CONFIG COMPARISON ==========

@@ -89,6 +89,8 @@ import com.eventmanager.app.utils.ProfilePhotoCodec
 import com.eventmanager.app.utils.ProfilePhotoImageCache
 import com.eventmanager.app.data.utils.effectiveBenefitFutureEntryInvites
 import com.eventmanager.app.data.utils.jobTypeSupportsTrackedFutureEntries
+import com.eventmanager.app.data.utils.withInitialBenefitFutureEntries
+import com.eventmanager.app.data.utils.withOrionMandateChangeApplied
 import com.eventmanager.app.data.update.UpdateChecker
 import com.eventmanager.app.data.update.UpdateCheckResult
 import com.eventmanager.app.data.update.UpdateDownloader
@@ -4491,42 +4493,6 @@ class EventManagerViewModel(
         )
     }
 
-    private fun applyInitialBenefitFutureEntries(
-        job: Job,
-        configs: List<JobTypeConfig>,
-        meetingNovaBenefitsExcludedForOrion: Boolean
-    ): Job {
-        if (job.benefitFutureEntriesRemaining != null) return job
-        val config = configs.find { it.name == job.jobTypeName } ?: return job
-        if (config.benefitSystemType == BenefitSystemType.MANUAL) {
-            val n = config.manualRewards?.futureSingleUseEntries ?: 0
-            if (n > 0) {
-                val inv = config.manualRewards?.futureSingleUseEntryInvites ?: 1
-                return job.copy(benefitFutureEntriesRemaining = n, benefitFutureEntryInvites = inv)
-            }
-            return job
-        }
-        if (config.benefitSystemType == BenefitSystemType.STELLAR && config.isShiftJob) {
-            val entries: Int
-            val invites: Int
-            when (config.novaJobType) {
-                NovaJobType.DEFAULT_SHIFT -> {
-                    if (job.shiftTime != ShiftTime.AFTER_MIDNIGHT) return job
-                    entries = 1; invites = 1
-                }
-                NovaJobType.MEETING -> {
-                    if (meetingNovaBenefitsExcludedForOrion) return job
-                    entries = 1; invites = 1
-                }
-                NovaJobType.PHOTOGRAPHER_VIDEOGRAPHER -> { entries = 1; invites = 1 }
-                NovaJobType.GRAPHIC_DESIGNER_EVENT -> { entries = 1; invites = 1 }
-                NovaJobType.GRAPHIC_DESIGNER_ASSOCIATION -> { entries = 2; invites = 1 }
-            }
-            return job.copy(benefitFutureEntriesRemaining = entries, benefitFutureEntryInvites = invites)
-        }
-        return job
-    }
-
     private fun volunteerDisplayNameForSheetsJob(volunteerId: String): String {
         val v = _volunteers.value.find { it.id == volunteerId }
         return if (v != null) "${v.name} ${v.lastNameAbbreviation}".trim() else ""
@@ -4557,7 +4523,7 @@ class EventManagerViewModel(
                 val meetingNovaExcluded = BenefitCalculator.isVolunteerOrionActive(
                     volunteerJobsSame, _jobTypeConfigs.value
                 )
-                val jobWithBenefit = applyInitialBenefitFutureEntries(
+                val jobWithBenefit = withInitialBenefitFutureEntries(
                     job.copy(firebaseOrgId = tagEntityOrgId(job.firebaseOrgId)),
                     _jobTypeConfigs.value,
                     meetingNovaExcluded
@@ -4626,7 +4592,7 @@ class EventManagerViewModel(
                     )
                 }
                 val prepared = jobs.map { job ->
-                    applyInitialBenefitFutureEntries(
+                    withInitialBenefitFutureEntries(
                         job.copy(firebaseOrgId = tagEntityOrgId(job.firebaseOrgId)),
                         configs,
                         orionByVolunteer[job.volunteerId] == true,
@@ -4677,7 +4643,10 @@ class EventManagerViewModel(
         viewModelScope.launch {
             try {
                 if (rejectIfCrudSoftLocked("updating shifts")) return@launch
-                val previousVolunteerId = _jobs.value.firstOrNull { it.id == job.id }?.volunteerId
+                val previous = _jobs.value.firstOrNull { it.id == job.id }
+                val previousVolunteerId = previous?.volunteerId
+                @Suppress("NAME_SHADOWING")
+                val job = withOrionMandateChangeApplied(previous, job, _jobTypeConfigs.value)
                 repository.updateJob(job)
                 // Date, venue, time or type are part of the credit key: without this an edited
                 // shift kept its old credit and earned a second one.

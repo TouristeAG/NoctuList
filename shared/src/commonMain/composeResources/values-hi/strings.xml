@@ -1271,7 +1271,7 @@
     <string name="age_21_23">21-23 साल की</string>
     <string name="age_24_26">24-26 साल का</string>
     <string name="age_27_30">27-30 साल का</string>
-    <string name="age_over_31">31 वर्ष से अधिक उम्र</string>
+    <string name="age_over_31">31 वर्ष या उससे अधिक</string>
     <string name="age_unknown">अज्ञात उम्र</string>
     <string name="no_age_data">सक्रिय स्वयंसेवकों के लिए कोई आयु डेटा उपलब्ध नहीं है</string>
     <string name="not_enough_data">पर्याप्त डेटा नहीं</string>
@@ -2298,6 +2298,9 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="drive_import_analyzing_wait">इसमें आमतौर पर कुछ सेकंड लगते हैं।</string>
     <string name="drive_import_shared_settings">हर शिफ्ट के लिए साझा सेटिंग्स</string>
     <string name="drive_import_shared_datetime_hint">सूची के प्रत्येक व्यक्ति के लिए यही दिनांक और समय उपयोग होगा।</string>
+    <string name="orion_mandate_outside_label">Orion कार्यकाल में शामिल नहीं</string>
+    <string name="orion_mandate_outside_hint_on">इस बैठक पर सामान्य लाभ मिलते हैं।</string>
+    <string name="orion_mandate_outside_hint_off">Orion लाभों में पहले से शामिल: न क्रेडिट, न प्रवेश।</string>
     <string name="drive_import_google_mention">Google उल्लेख</string>
     <string name="drive_import_noctulist_profile">NoctuList स्वयंसेवक</string>
     <string name="drive_import_maps_to">मेल खाता है</string>

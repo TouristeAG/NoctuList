@@ -1133,7 +1133,7 @@
     <string name="age_21_23">21-23 años</string>
     <string name="age_24_26">24-26 años</string>
     <string name="age_27_30">27-30 años</string>
-    <string name="age_over_31">Mayor de 31 años</string>
+    <string name="age_over_31">31 años o más</string>
     <string name="age_unknown">Edad desconocida</string>
     <string name="no_age_data">No hay datos de edad disponibles para voluntarios activos</string>
     <string name="not_enough_data">No hay suficientes datos</string>
@@ -2293,6 +2293,9 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="drive_import_analyzing_wait">Suele tardar unos segundos.</string>
     <string name="drive_import_shared_settings">Ajustes comunes para todos los turnos</string>
     <string name="drive_import_shared_datetime_hint">Usa esta fecha y hora para cada persona de la lista.</string>
+    <string name="orion_mandate_outside_label">No incluida en el mandato Orion</string>
+    <string name="orion_mandate_outside_hint_on">Esta reunión da sus ventajas habituales.</string>
+    <string name="orion_mandate_outside_hint_off">Ya cubierta por las ventajas Orion: sin crédito ni entrada.</string>
     <string name="drive_import_google_mention">Mención de Google</string>
     <string name="drive_import_noctulist_profile">Voluntario NoctuList</string>
     <string name="drive_import_maps_to">corresponde a</string>

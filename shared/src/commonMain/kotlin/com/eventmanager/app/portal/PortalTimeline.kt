@@ -6,7 +6,6 @@ import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobTypeConfig
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.models.VolunteerRank
-import com.eventmanager.app.data.models.isNovaMeetingOnlyStylePerk
 import com.eventmanager.app.data.utils.DateTimeUtils
 import com.eventmanager.app.data.utils.VolunteerActivityManager
 
@@ -62,7 +61,6 @@ object PortalTimelineBuilder {
             )
             val benefits = status.activeBenefits
                 .filter { it.isActive || (it.futureEventEntriesRemaining ?: 0) > 0 }
-                .filterNot { status.rank == VolunteerRank.ORION && it.isNovaMeetingOnlyStylePerk() }
             return PortalTimelineStep(
                 from = point,
                 active = VolunteerActivityManager.isVolunteerActive(volunteer, visible),

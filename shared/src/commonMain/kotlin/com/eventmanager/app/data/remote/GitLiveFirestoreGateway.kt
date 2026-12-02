@@ -705,6 +705,7 @@ class GitLiveFirestoreGateway(
         "shiftTime" to job.shiftTime.name,
         "benefitFutureEntriesRemaining" to job.benefitFutureEntriesRemaining,
         "benefitFutureEntryInvites" to job.benefitFutureEntryInvites,
+        "outsideOrionMandate" to job.outsideOrionMandate,
         "notes" to job.notes,
         "lastModified" to job.lastModified,
     )

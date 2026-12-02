@@ -21,6 +21,8 @@ data class DriveImportRow(
     val shiftTime: ShiftTime = ShiftTime.BEFORE_MIDNIGHT,
     val dateTime: Long,
     val notes: String = "",
+    /** Only read for a meeting of a volunteer whose Orion mandate is running. */
+    val outsideOrionMandate: Boolean = true,
 ) {
     val label: String get() = match.mention.rawLabel
 
@@ -30,7 +32,7 @@ data class DriveImportRow(
 
     val isReady: Boolean get() = volunteer != null && jobTypeConfig != null
 
-    fun toJob(venueName: String, sharedDateTime: Long?): Job? {
+    fun toJob(venueName: String, sharedDateTime: Long?, orionMandateChoice: Boolean = false): Job? {
         val volunteer = volunteer ?: return null
         val config = jobTypeConfig ?: return null
         return Job(
@@ -40,6 +42,7 @@ data class DriveImportRow(
             venueName = venueName,
             date = sharedDateTime ?: dateTime,
             shiftTime = if (showsShiftTime) shiftTime else ShiftTime.BEFORE_MIDNIGHT,
+            outsideOrionMandate = outsideOrionMandate.takeIf { orionMandateChoice },
             notes = notes,
         )
     }

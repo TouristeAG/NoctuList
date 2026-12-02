@@ -53,7 +53,7 @@ private fun SQLiteConnection.query(sql: String): MigrationCursor =
         PendingRemoteWrite::class,
         GuestForm::class,
     ],
-    version = 58,
+    version = 59,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -1734,6 +1734,20 @@ abstract class EventManagerDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_58_59 = object : Migration(58, 59) {
+            override fun migrate(connection: SQLiteConnection) {
+                try {
+                    println("Starting migration 58→59: meeting outside Orion mandate flag on jobs")
+                    connection.execSQL("ALTER TABLE jobs ADD COLUMN outsideOrionMandate INTEGER DEFAULT NULL")
+                    println("Migration 58→59 completed successfully")
+                } catch (e: Exception) {
+                    println("Migration 58→59 failed: ${e.message}")
+                    e.printStackTrace()
+                    throw e
+                }
+            }
+        }
+
         private val MIGRATION_57_58 = object : Migration(57, 58) {
             override fun migrate(connection: SQLiteConnection) {
                 try {
@@ -1888,7 +1902,8 @@ abstract class EventManagerDatabase : RoomDatabase() {
             MIGRATION_54_55,
             MIGRATION_55_56,
             MIGRATION_56_57,
-            MIGRATION_57_58
+            MIGRATION_57_58,
+            MIGRATION_58_59
         )
     }
 }

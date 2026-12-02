@@ -1271,7 +1271,7 @@
     <string name="age_21_23">21-23 ans</string>
     <string name="age_24_26">24-26 ans</string>
     <string name="age_27_30">27-30 ans</string>
-    <string name="age_over_31">Plus 31 ans</string>
+    <string name="age_over_31">31 ans vel plus</string>
     <string name="age_unknown">Age ignota</string>
     <string name="no_age_data">Nulla aetas notitia available for active volunteers</string>
     <string name="not_enough_data">Non satis notitia</string>
@@ -2298,6 +2298,9 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="drive_import_analyzing_wait">Pauca momenta plerumque sufficiunt.</string>
     <string name="drive_import_shared_settings">Optiones omnibus vicibus communes</string>
     <string name="drive_import_shared_datetime_hint">Haec dies et hora unicuique personae in indice adhibetur.</string>
+    <string name="orion_mandate_outside_label">Extra mandatum Orion</string>
+    <string name="orion_mandate_outside_hint_on">Hic conventus commoda solita praebet.</string>
+    <string name="orion_mandate_outside_hint_off">Commodis Orion iam continetur: nec creditum nec aditus.</string>
     <string name="drive_import_google_mention">Commemoratio Google</string>
     <string name="drive_import_noctulist_profile">Voluntarius NoctuList</string>
     <string name="drive_import_maps_to">respondet</string>

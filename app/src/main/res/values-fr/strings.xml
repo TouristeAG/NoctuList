@@ -997,7 +997,7 @@
     <string name="age_21_23">21-23 ans</string>
     <string name="age_24_26">24-26 ans</string>
     <string name="age_27_30">27-30 ans</string>
-    <string name="age_over_31">Plus de 31 ans</string>
+    <string name="age_over_31">31 ans et plus</string>
     <string name="age_unknown">Âge inconnu</string>
     <string name="no_age_data">Aucune donnée d\'âge disponible pour les bénévoles actif·ve·s</string>
     <string name="not_enough_data">Pas assez de données</string>

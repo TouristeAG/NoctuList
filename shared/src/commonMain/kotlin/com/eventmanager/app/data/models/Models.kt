@@ -7,6 +7,7 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import com.eventmanager.app.data.utils.NanoIdGenerator
 import com.eventmanager.app.data.utils.effectiveBenefitFutureEntriesRemaining
+import com.eventmanager.app.data.utils.meetingPerksSuppressed
 
 @Entity(
     tableName = "guests",
@@ -227,6 +228,11 @@ data class Job(
     val benefitFutureEntriesRemaining: Int? = null,
     /** How many friends/invites accompany each future entry use. null = not tracking; 0 = solo entry; n = n guests with the holder. */
     val benefitFutureEntryInvites: Int? = null,
+    /**
+     * Meeting shifts of Orion members only. true = outside the mandate (rewarded like any meeting),
+     * false = part of the mandate (no credit, no perks), null = never chosen (historical rule).
+     */
+    val outsideOrionMandate: Boolean? = null,
     val notes: String = "",
     val lastModified: Long = System.currentTimeMillis(),
     val firebaseOrgId: String = "",
@@ -960,7 +966,7 @@ object BenefitCalculator {
             val config = ctx.jobTypeConfigsByName[job.jobTypeName] ?: continue
             val njt = config.novaJobType
 
-            if (isOrion && njt == NovaJobType.MEETING) continue
+            if (njt == NovaJobType.MEETING && job.meetingPerksSuppressed(isOrion)) continue
 
             val startOfEventDay = com.eventmanager.app.data.utils.DateTimeUtils
                 .getStartOfDayWithOffset(job.date, ctx.offsetHours)
@@ -1054,7 +1060,7 @@ object BenefitCalculator {
             job.date >= ctx.monthStart && job.date < ctx.monthEnd &&
                 ctx.currentTime >= jobDayStart &&
                 ctx.shiftJobTypeNames.contains(job.jobTypeName) &&
-                !(excludeMeetingsForOrion && ctx.meetingJobTypeNames.contains(job.jobTypeName))
+                !(ctx.meetingJobTypeNames.contains(job.jobTypeName) && job.meetingPerksSuppressed(excludeMeetingsForOrion))
         }
     }
 

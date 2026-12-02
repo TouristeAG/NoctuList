@@ -1016,7 +1016,7 @@
     <string name="age_21_23">21-23 साल की</string>
     <string name="age_24_26">24-26 साल का</string>
     <string name="age_27_30">27-30 साल का</string>
-    <string name="age_over_31">31 वर्ष से अधिक उम्र</string>
+    <string name="age_over_31">31 वर्ष या उससे अधिक</string>
     <string name="age_unknown">अज्ञात उम्र</string>
     <string name="no_age_data">सक्रिय स्वयंसेवकों के लिए कोई आयु डेटा उपलब्ध नहीं है</string>
     <string name="not_enough_data">पर्याप्त डेटा नहीं</string>

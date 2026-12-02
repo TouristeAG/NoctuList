@@ -1016,7 +1016,7 @@
     <string name="age_21_23">21-23 ans</string>
     <string name="age_24_26">24-26 ans</string>
     <string name="age_27_30">27-30 ans</string>
-    <string name="age_over_31">Plus 31 ans</string>
+    <string name="age_over_31">31 ans vel plus</string>
     <string name="age_unknown">Age ignota</string>
     <string name="no_age_data">Nulla notitia\'age available for active volunteers</string>
     <string name="not_enough_data">Non satis notitia</string>

@@ -1016,7 +1016,7 @@
     <string name="age_21_23">21–23 years old</string>
     <string name="age_24_26">24–26 years old</string>
     <string name="age_27_30">27–30 years old</string>
-    <string name="age_over_31">Over 31 years old</string>
+    <string name="age_over_31">31 years and over</string>
     <string name="age_unknown">Unknown age</string>
     <string name="no_age_data">No age data available for active volunteers</string>
     <string name="not_enough_data">Not enough data</string>

@@ -96,6 +96,10 @@ object ShiftCreditCalculator {
 
     private fun baseCreditForJob(job: Job, config: JobTypeConfig?): Double {
         if (config == null || !config.isActive) return 0.0
+        // A meeting that is part of an Orion mandate is already covered by the Orion package.
+        if (config.isShiftJob && effectiveNovaJobType(config) == NovaJobType.MEETING && job.meetingCreditSuppressed()) {
+            return 0.0
+        }
         config.accountCreditChf?.let { return maxOf(0.0, it) }
 
         if (config.benefitSystemType == BenefitSystemType.MANUAL) {

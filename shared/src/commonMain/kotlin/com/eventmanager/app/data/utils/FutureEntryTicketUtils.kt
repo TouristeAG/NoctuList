@@ -80,11 +80,7 @@ fun effectiveBenefitFutureEntriesRemaining(
     offsetHours: Int = 0,
     meetingNovaBenefitsExcludedForOrion: Boolean = false
 ): Int {
-    if (meetingNovaBenefitsExcludedForOrion &&
-        config?.benefitSystemType == BenefitSystemType.STELLAR &&
-        config.isShiftJob &&
-        config.novaJobType == NovaJobType.MEETING
-    ) {
+    if (isStellarMeetingConfig(config) && job.meetingPerksSuppressed(meetingNovaBenefitsExcludedForOrion)) {
         return 0
     }
     val jobDayStart = DateTimeUtils.getStartOfDayWithOffset(job.date, offsetHours)

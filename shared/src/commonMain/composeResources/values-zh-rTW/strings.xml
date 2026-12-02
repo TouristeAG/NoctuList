@@ -2293,6 +2293,9 @@
     <string name="drive_import_analyzing_wait">通常只需幾秒鐘。</string>
     <string name="drive_import_shared_settings">所有班次的共用設定</string>
     <string name="drive_import_shared_datetime_hint">清單中的每個人都使用此日期與時間。</string>
+    <string name="orion_mandate_outside_label">不屬於 Orion 任期</string>
+    <string name="orion_mandate_outside_hint_on">此次會議可獲得一般福利。</string>
+    <string name="orion_mandate_outside_hint_off">已包含在 Orion 福利中：無餘額，無入場券。</string>
     <string name="drive_import_google_mention">Google 提及</string>
     <string name="drive_import_noctulist_profile">NoctuList 志工</string>
     <string name="drive_import_maps_to">對應</string>

@@ -104,7 +104,7 @@ object ShiftCreditReconciler {
                 jobs, jobTypeConfigs, currentTime = minOf(now, monthEnd), offsetHours = offsetHours
             )
             val contributions = monthJobs.filterNot {
-                isOrion && ctx.meetingJobTypeNames.contains(it.jobTypeName)
+                ctx.meetingJobTypeNames.contains(it.jobTypeName) && it.meetingPerksSuppressed(isOrion)
             }
             val third = contributions.getOrNull(2) ?: return@mapNotNull null
             ShiftCreditEntry(
@@ -137,6 +137,11 @@ object ShiftCreditReconciler {
         val ledger = Ledger(transfers.filter { it.holderId == volunteerId })
         val currentJobKeys = volunteerJobs.map { jobReferenceKey(it) }.toSet()
         val ctx = BenefitCalculator.CalculationContext(jobTypeConfigs, now, offsetHours)
+        // Meetings marked as part of an Orion mandate: the shift still exists but earns no credit.
+        val mandateMeetingKeys = volunteerJobs
+            .filter { ctx.meetingJobTypeNames.contains(it.jobTypeName) && it.meetingCreditSuppressed() }
+            .map { jobReferenceKey(it) }
+            .toSet()
 
         val credits = mutableListOf<ShiftCreditEntry>()
         val reversals = mutableListOf<PlannedShiftReversal>()
@@ -191,7 +196,8 @@ object ShiftCreditReconciler {
                 val stillDeserved = when {
                     // A shift that still exists keeps its credit even if its job type was later
                     // switched off: only a cancelled or edited shift loses it.
-                    base.startsWith(SHIFT_PREFIX) -> credit.jobReferenceKey in currentJobKeys
+                    base.startsWith(SHIFT_PREFIX) ->
+                        credit.jobReferenceKey in currentJobKeys && credit.jobReferenceKey !in mandateMeetingKeys
                     // Without Orion job types loaded we cannot tell, so leave the wallet alone.
                     else -> ctx.orionJobTypeNames.isEmpty()
                 }

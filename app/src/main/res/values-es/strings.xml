@@ -978,7 +978,7 @@
     <string name="age_21_23">21-23 años</string>
     <string name="age_24_26">24-26 años</string>
     <string name="age_27_30">27-30 años</string>
-    <string name="age_over_31">Mayor de 31 años</string>
+    <string name="age_over_31">31 años o más</string>
     <string name="age_unknown">Edad desconocida</string>
     <string name="no_age_data">No hay datos de edad disponibles para voluntarios activos</string>
     <string name="not_enough_data">No hay suficientes datos</string>

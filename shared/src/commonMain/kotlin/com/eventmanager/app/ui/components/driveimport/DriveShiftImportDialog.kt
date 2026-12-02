@@ -38,6 +38,10 @@ import com.eventmanager.app.data.models.ShiftTime
 import com.eventmanager.app.data.models.VenueEntity
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.resources.Res
+import com.eventmanager.app.data.sync.SettingsManager
+import com.eventmanager.app.data.utils.orionMandateChoiceApplies
+import com.eventmanager.app.platform.LocalPlatformContext
+import com.eventmanager.app.ui.components.OrionMandateToggleRow
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.DateTimePicker
 import com.eventmanager.app.ui.components.SearchableDropdown
@@ -61,7 +65,10 @@ fun DriveShiftImportDialog(
     errorMessage: String?,
     onImport: (List<Job>) -> Unit,
     onDismiss: () -> Unit,
+    existingJobs: List<Job> = emptyList(),
 ) {
+    val platformContext = LocalPlatformContext.current
+    val offsetHours = remember(platformContext) { SettingsManager(platformContext).getDateChangeOffsetHours() }
     var rows by remember(initialRows) { mutableStateOf(initialRows) }
     var useSharedDateTime by remember { mutableStateOf(true) }
     var sharedDateTime by remember(initialRows) {
@@ -82,6 +89,15 @@ fun DriveShiftImportDialog(
             .filter { it.value > 1 }
             .keys
     }
+
+    fun orionMandateChoice(row: DriveImportRow): Boolean = orionMandateChoiceApplies(
+        row.volunteer?.id,
+        row.jobTypeConfig,
+        if (useSharedDateTime) sharedDateTime else row.dateTime,
+        existingJobs,
+        jobTypeConfigs,
+        offsetHours,
+    )
 
     fun update(key: String, transform: (DriveImportRow) -> DriveImportRow) {
         rows = rows.map { if (it.key == key) transform(it) else it }
@@ -144,6 +160,10 @@ fun DriveShiftImportDialog(
                                 onShiftTimeChanged = { time -> update(row.key) { it.copy(shiftTime = time) } },
                                 onDateTimeChanged = { millis -> update(row.key) { it.copy(dateTime = millis) } },
                                 onNotesChanged = { notes -> update(row.key) { it.copy(notes = notes) } },
+                                showOrionMandate = orionMandateChoice(row),
+                                onOutsideOrionMandateChanged = { outside ->
+                                    update(row.key) { it.copy(outsideOrionMandate = outside) }
+                                },
                                 onRemove = { rows = rows.filterNot { it.key == row.key } },
                                 isDuplicateVolunteer = row.volunteer?.id in duplicateVolunteerIds,
                             )
@@ -161,7 +181,7 @@ fun DriveShiftImportDialog(
                     onDismiss = onDismiss,
                     onImport = {
                         val shared = sharedDateTime.takeIf { useSharedDateTime }
-                        onImport(rows.mapNotNull { it.toJob(selectedVenueName, shared) })
+                        onImport(rows.mapNotNull { it.toJob(selectedVenueName, shared, orionMandateChoice(it)) })
                     },
                 )
             }
@@ -370,6 +390,8 @@ private fun DriveImportProfileCard(
     onNotesChanged: (String) -> Unit,
     onRemove: () -> Unit,
     isDuplicateVolunteer: Boolean,
+    showOrionMandate: Boolean = false,
+    onOutsideOrionMandateChanged: (Boolean) -> Unit = {},
 ) {
     var showJobTypeDropdown by remember { mutableStateOf(false) }
     var showShiftTimeDropdown by remember { mutableStateOf(false) }
@@ -498,6 +520,13 @@ private fun DriveImportProfileCard(
                     onTimestampChanged = onDateTimeChanged,
                     label = stringResource(Res.string.shift_date_time),
                     modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            if (showOrionMandate) {
+                OrionMandateToggleRow(
+                    outsideMandate = row.outsideOrionMandate,
+                    onOutsideMandateChange = onOutsideOrionMandateChanged,
                 )
             }
 

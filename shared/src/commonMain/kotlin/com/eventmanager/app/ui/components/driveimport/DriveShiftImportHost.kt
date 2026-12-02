@@ -40,6 +40,7 @@ fun DriveShiftImportEntry(
     onImport: (List<Job>, (Result<Int>) -> Unit) -> Unit,
     onImported: () -> Unit,
     modifier: Modifier = Modifier,
+    jobs: List<Job> = emptyList(),
 ) {
     val platformContext = LocalPlatformContext.current
     val scope = rememberCoroutineScope()
@@ -154,6 +155,7 @@ fun DriveShiftImportEntry(
             initialRows = rows,
             volunteers = volunteers,
             jobTypeConfigs = jobTypeConfigs,
+            existingJobs = jobs,
             venues = venues,
             importing = importing,
             errorMessage = importError,

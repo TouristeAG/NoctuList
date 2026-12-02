@@ -38,6 +38,8 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import com.eventmanager.app.ui.components.driveimport.DriveShiftImportEntry
+import com.eventmanager.app.ui.components.OrionMandateToggleRow
+import com.eventmanager.app.data.utils.orionMandateChoiceApplies
 import java.text.Collator
 import java.text.SimpleDateFormat
 import java.util.*
@@ -518,6 +520,7 @@ fun JobTrackingScreen(
     // Add Shift Dialog
     if (showAddDialog) {
         AddJobDialog(
+            jobs = jobs,
             volunteers = volunteers,
             jobTypeConfigs = jobTypeConfigs,
             venues = venues,
@@ -535,6 +538,7 @@ fun JobTrackingScreen(
     showEditDialog?.let { job ->
         EditJobDialog(
             job = job,
+            jobs = jobs,
             volunteers = volunteers,
             jobTypeConfigs = jobTypeConfigs,
             venues = venues,
@@ -696,6 +700,7 @@ fun AddJobDialog(
     onConfirm: (Job) -> Unit,
     driveImportAvailable: Boolean = false,
     onImportJobs: (List<Job>, (Result<Int>) -> Unit) -> Unit = { _, callback -> callback(Result.success(0)) },
+    jobs: List<Job> = emptyList(),
 ) {
     val platformContext = LocalPlatformContext.current
     var selectedVolunteer by remember { mutableStateOf<Volunteer?>(null) }
@@ -704,6 +709,13 @@ fun AddJobDialog(
     var selectedDateTime by remember { mutableStateOf(System.currentTimeMillis()) }
     var selectedShiftTime by remember { mutableStateOf(ShiftTime.BEFORE_MIDNIGHT) }
     var notes by remember { mutableStateOf("") }
+    var outsideOrionMandate by remember { mutableStateOf(true) }
+    val offsetHours = remember(platformContext) { SettingsManager(platformContext).getDateChangeOffsetHours() }
+    val orionMandateChoice = remember(selectedVolunteer, selectedJobTypeConfig, selectedDateTime, jobs, jobTypeConfigs) {
+        orionMandateChoiceApplies(
+            selectedVolunteer?.id, selectedJobTypeConfig, selectedDateTime, jobs, jobTypeConfigs, offsetHours,
+        )
+    }
     var showVolunteerDropdown by remember { mutableStateOf(false) }
     var showJobTypeDropdown by remember { mutableStateOf(false) }
     var showVenueDropdown by remember { mutableStateOf(false) }
@@ -781,6 +793,7 @@ fun AddJobDialog(
                         jobTypeConfigs = jobTypeConfigs,
                         venues = venues,
                         defaultDateTime = selectedDateTime,
+                        jobs = jobs,
                         onImport = onImportJobs,
                         onImported = onDismiss,
                     )
@@ -966,6 +979,13 @@ fun AddJobDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                if (orionMandateChoice) {
+                    OrionMandateToggleRow(
+                        outsideMandate = outsideOrionMandate,
+                        onOutsideMandateChange = { outsideOrionMandate = it },
+                    )
+                }
+
                 // Notes
                 OutlinedTextField(
                     value = notes,
@@ -1002,6 +1022,7 @@ fun AddJobDialog(
                                 venueName = selectedVenueName ?: venues.firstOrNull { it.isActive }?.name ?: "GROOVE",
                                 date = selectedDateTime,
                                 shiftTime = effectiveShiftTime,
+                                outsideOrionMandate = outsideOrionMandate.takeIf { orionMandateChoice },
                                 notes = notes
                             )
                             onConfirm(job)
@@ -1028,7 +1049,8 @@ fun EditJobDialog(
     jobTypeConfigs: List<JobTypeConfig>,
     venues: List<VenueEntity>,
     onDismiss: () -> Unit,
-    onConfirm: (Job) -> Unit
+    onConfirm: (Job) -> Unit,
+    jobs: List<Job> = emptyList(),
 ) {
     val platformContext = LocalPlatformContext.current
     var selectedVolunteer by remember { mutableStateOf(volunteers.find { it.id == job.volunteerId }) }
@@ -1037,6 +1059,14 @@ fun EditJobDialog(
     var selectedShiftTime by remember { mutableStateOf(job.shiftTime) }
     var selectedDateTime by remember { mutableStateOf(job.date) }
     var notes by remember { mutableStateOf(job.notes) }
+    // null = never chosen (shift saved before the choice existed): kept as is unless the switch is used.
+    var outsideOrionMandate by remember { mutableStateOf(job.outsideOrionMandate) }
+    val offsetHours = remember(platformContext) { SettingsManager(platformContext).getDateChangeOffsetHours() }
+    val orionMandateChoice = remember(selectedVolunteer, selectedJobTypeConfig, selectedDateTime, jobs, jobTypeConfigs) {
+        orionMandateChoiceApplies(
+            selectedVolunteer?.id, selectedJobTypeConfig, selectedDateTime, jobs, jobTypeConfigs, offsetHours,
+        )
+    }
     var showVolunteerDropdown by remember { mutableStateOf(false) }
     var showJobTypeDropdown by remember { mutableStateOf(false) }
     var showVenueDropdown by remember { mutableStateOf(false) }
@@ -1296,6 +1326,13 @@ fun EditJobDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                if (orionMandateChoice) {
+                    OrionMandateToggleRow(
+                        outsideMandate = outsideOrionMandate == true,
+                        onOutsideMandateChange = { outsideOrionMandate = it },
+                    )
+                }
+
                 // Notes
                 OutlinedTextField(
                     value = notes,
@@ -1331,6 +1368,7 @@ fun EditJobDialog(
                                         venueName = selectedVenueName ?: job.venueName,
                                         date = selectedDateTime,
                                         shiftTime = effectiveShiftTime,
+                                        outsideOrionMandate = outsideOrionMandate.takeIf { orionMandateChoice },
                                         notes = notes
                                     )
                                     onConfirm(updatedJob)
