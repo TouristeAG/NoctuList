@@ -198,6 +198,7 @@
     <string name="keep_screen_on_title">Garder l'écran allumé</string>
     <string name="keep_screen_on_pos_description">Empêche la mise en veille et le verrouillage de l'écran tant que le POS est ouvert</string>
     <string name="keep_screen_on_billeterie_description">Empêche la mise en veille et le verrouillage de l'écran dans la billetterie, la guestlist et le scanner</string>
+    <string name="keep_screen_on_cloakroom_description">Garde l'écran allumé au vestiaire</string>
     <string name="keep_screen_on_on_tooltip">Écran toujours allumé</string>
     <string name="keep_screen_on_off_tooltip">Garder l'écran allumé</string>
     <string name="clear_app_cache">Vider le cache de l'application</string>

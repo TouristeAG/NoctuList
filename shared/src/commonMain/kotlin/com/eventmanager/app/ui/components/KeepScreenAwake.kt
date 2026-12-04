@@ -46,6 +46,7 @@ import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.isDesktop
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.keep_screen_on_billeterie_description
+import com.eventmanager.app.resources.keep_screen_on_cloakroom_description
 import com.eventmanager.app.resources.keep_screen_on_off_tooltip
 import com.eventmanager.app.resources.keep_screen_on_on_tooltip
 import com.eventmanager.app.resources.keep_screen_on_pos_description
@@ -60,7 +61,7 @@ import org.jetbrains.compose.resources.stringResource
  * Spaces that may keep the screen awake. Admin is deliberately absent: it must be able to lock
  * so the data it shows stays protected when the device is left alone.
  */
-enum class KeepAwakeSpace { Pos, Billeterie }
+enum class KeepAwakeSpace { Pos, Billeterie, Cloakroom }
 
 /**
  * Single source of truth for the keep-awake switches, shared by the header toggles (desktop and
@@ -70,11 +71,13 @@ object KeepScreenAwakePreferences {
     private var loaded = false
     private val pos = MutableStateFlow(false)
     private val billeterie = MutableStateFlow(false)
+    private val cloakroom = MutableStateFlow(false)
 
     private fun ensureLoaded(settingsManager: SettingsManager) {
         if (loaded) return
         pos.value = settingsManager.isKeepScreenOnPosEnabled()
         billeterie.value = settingsManager.isKeepScreenOnBilleterieEnabled()
+        cloakroom.value = settingsManager.isKeepScreenOnCloakroomEnabled()
         loaded = true
     }
 
@@ -83,6 +86,7 @@ object KeepScreenAwakePreferences {
         return when (space) {
             KeepAwakeSpace.Pos -> pos
             KeepAwakeSpace.Billeterie -> billeterie
+            KeepAwakeSpace.Cloakroom -> cloakroom
         }.asStateFlow()
     }
 
@@ -96,6 +100,10 @@ object KeepScreenAwakePreferences {
             KeepAwakeSpace.Billeterie -> {
                 settingsManager.setKeepScreenOnBilleterieEnabled(enabled)
                 billeterie.value = enabled
+            }
+            KeepAwakeSpace.Cloakroom -> {
+                settingsManager.setKeepScreenOnCloakroomEnabled(enabled)
+                cloakroom.value = enabled
             }
         }
     }
@@ -248,6 +256,7 @@ internal fun KeepScreenAwakeSettingRowContent(
                     when (space) {
                         KeepAwakeSpace.Pos -> Res.string.keep_screen_on_pos_description
                         KeepAwakeSpace.Billeterie -> Res.string.keep_screen_on_billeterie_description
+                        KeepAwakeSpace.Cloakroom -> Res.string.keep_screen_on_cloakroom_description
                     },
                 ),
                 style = MaterialTheme.typography.bodySmall,
