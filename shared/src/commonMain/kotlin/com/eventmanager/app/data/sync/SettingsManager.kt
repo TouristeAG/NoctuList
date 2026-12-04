@@ -95,6 +95,12 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_POS_SELECTED_VENUE = "pos_selected_venue"
         private const val KEY_PAGE_ANIMATIONS = "page_animations"
         private const val KEY_KEEP_SCREEN_ON_POS = "keep_screen_on_pos"
+        private const val KEY_CLOAKROOM_VENUE_ORG = "cloakroom_venue_org"
+        private const val KEY_CLOAKROOM_VENUE_NAME = "cloakroom_venue_name"
+        private const val KEY_CLOAKROOM_SOUND = "cloakroom_sound"
+        private const val KEY_CLOAKROOM_VIBRATION = "cloakroom_vibration"
+        private const val KEY_KEEP_SCREEN_ON_CLOAKROOM = "keep_screen_on_cloakroom"
+        private const val KEY_CLOAKROOM_INVENTORY = "cloakroom_inventory"
         private const val KEY_KEEP_SCREEN_ON_BILLETERIE = "keep_screen_on_billeterie"
         /** Legacy: was also updated on upload-only paths; still read for migration. */
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
@@ -1899,6 +1905,35 @@ class SettingsManager(private val storage: AppStorage) {
     fun setPosSelectedVenue(venue: String) {
         storage.putString(KEY_POS_SELECTED_VENUE, venue)
     }
+
+    fun getCloakroomVenue(): com.eventmanager.app.data.cloakroom.CloakroomVenueRef? {
+        val org = storage.getString(KEY_CLOAKROOM_VENUE_ORG, "").orEmpty()
+        val name = storage.getString(KEY_CLOAKROOM_VENUE_NAME, "").orEmpty()
+        if (org.isBlank() || name.isBlank()) return null
+        return com.eventmanager.app.data.cloakroom.CloakroomVenueRef(org, name)
+    }
+
+    fun setCloakroomVenue(ref: com.eventmanager.app.data.cloakroom.CloakroomVenueRef?) {
+        if (ref == null) {
+            storage.remove(KEY_CLOAKROOM_VENUE_ORG)
+            storage.remove(KEY_CLOAKROOM_VENUE_NAME)
+        } else {
+            storage.putString(KEY_CLOAKROOM_VENUE_ORG, ref.orgId)
+            storage.putString(KEY_CLOAKROOM_VENUE_NAME, ref.venueName)
+        }
+    }
+
+    fun isCloakroomSoundEnabled(): Boolean = storage.getBoolean(KEY_CLOAKROOM_SOUND, true)
+    fun setCloakroomSoundEnabled(enabled: Boolean) = storage.putBoolean(KEY_CLOAKROOM_SOUND, enabled)
+
+    fun isCloakroomVibrationEnabled(): Boolean = storage.getBoolean(KEY_CLOAKROOM_VIBRATION, true)
+    fun setCloakroomVibrationEnabled(enabled: Boolean) = storage.putBoolean(KEY_CLOAKROOM_VIBRATION, enabled)
+
+    fun isKeepScreenOnCloakroomEnabled(): Boolean = storage.getBoolean(KEY_KEEP_SCREEN_ON_CLOAKROOM, false)
+    fun setKeepScreenOnCloakroomEnabled(enabled: Boolean) = storage.putBoolean(KEY_KEEP_SCREEN_ON_CLOAKROOM, enabled)
+
+    fun getCloakroomInventoryJson(): String = storage.getString(KEY_CLOAKROOM_INVENTORY, "").orEmpty()
+    fun saveCloakroomInventoryJson(json: String) = storage.putString(KEY_CLOAKROOM_INVENTORY, json)
 
     private fun normalizeBackgroundAnimationStyle(style: String, default: String): String {
         return when (style) {

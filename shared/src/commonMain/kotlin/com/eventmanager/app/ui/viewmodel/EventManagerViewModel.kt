@@ -3,6 +3,10 @@ package com.eventmanager.app.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.eventmanager.app.data.models.*
+import com.eventmanager.app.data.cloakroom.CloakroomAssignCheck
+import com.eventmanager.app.data.cloakroom.CloakroomTransitions
+import com.eventmanager.app.data.cloakroom.CloakroomWriteParts
+import com.eventmanager.app.data.cloakroom.checkCloakroomAssign
 import com.eventmanager.app.data.drive.createGoogleUserApiAuth
 import com.eventmanager.app.data.repository.EventManagerRepository
 import com.eventmanager.app.data.sync.FactoryReset
@@ -883,6 +887,10 @@ class EventManagerViewModel(
 
     private val _salesSheetItems = MutableStateFlow<List<SalesSheetItem>>(emptyList())
     val salesSheetItems: StateFlow<List<SalesSheetItem>> = _salesSheetItems
+
+    private val _cloakroomCards = MutableStateFlow<List<CloakroomCard>>(emptyList())
+    /** Every cloakroom row of the configured orgs. Screens filter by org themselves. */
+    val cloakroomCards: StateFlow<List<CloakroomCard>> = _cloakroomCards
 
     private val _accountTransfers = MutableStateFlow<List<AccountTransfer>>(emptyList())
     val accountTransfers: StateFlow<List<AccountTransfer>> = _accountTransfers
@@ -2508,6 +2516,22 @@ class EventManagerViewModel(
                 }
             } catch (e: Exception) {
                 vmDebug { "Failed to load venues: ${e.message}" }
+            }
+        }
+        viewModelScope.launch {
+            try {
+                repository.getAllCloakroomCards().collect { cards ->
+                    if (_isSyncing.value) return@collect
+                    val orgIds = cloakroomOrgIds()
+                    val next = withContext(Dispatchers.Default) {
+                        if (orgIds.isEmpty()) cards else cards.filter { it.firebaseOrgId in orgIds }
+                    }
+                    if (_cloakroomCards.value != next) {
+                        _cloakroomCards.value = next
+                    }
+                }
+            } catch (e: Exception) {
+                vmDebug { "Failed to load cloakroom cards: ${e.message}" }
             }
         }
         viewModelScope.launch {
@@ -4931,6 +4955,117 @@ class EventManagerViewModel(
     }
 
     // Venue operations
+    fun isCloakroomEnabled(): Boolean = getActiveBackendType() == BackendType.FIREBASE
+
+    /** Configured org ids in ALL mode, else the active org. */
+    fun cloakroomOrgIds(): Set<String> {
+        val settings = settingsManagerCached ?: return emptySet()
+        if (settings.getFirebaseOrgViewMode() == com.eventmanager.app.data.remote.FirebaseOrgViewMode.ALL) {
+            return settings.getFirebaseConfiguredOrgs().map { it.orgId.trim() }.filter { it.isNotBlank() }.toSet()
+        }
+        return resolveActiveFirebaseOrgIdForWrites().takeIf { it.isNotBlank() }?.let { setOf(it) }.orEmpty()
+    }
+
+    fun cloakroomAdminOrgId(): String = resolveActiveFirebaseOrgIdForWrites()
+
+    fun addCloakroomNumbers(venueName: String, from: Int, to: Int) {
+        val venue = venueName.trim()
+        if (venue.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                if (rejectIfCrudSoftLocked("adding cloakroom numbers")) return@launch
+                val orgId = cloakroomAdminOrgId()
+                if (orgId.isBlank()) return@launch
+                val existing = repository.getCloakroomCardsForOrgOnce(orgId)
+                    .filter { it.venueName == venue }
+                    .map { it.number }
+                    .toSet()
+                val now = System.currentTimeMillis()
+                for (number in CloakroomTransitions.numbersToCreate(from, to, existing)) {
+                    val created = CloakroomTransitions.newNumber(orgId, venue, number, now)
+                    val id = repository.saveCloakroomCard(created)
+                    syncCoordinator?.afterCloakroomCardSaved(created.copy(id = id), CloakroomWriteParts.ALL)
+                }
+            } catch (e: Exception) {
+                vmDebug { "Failed to add cloakroom numbers: ${e.message}" }
+                _syncError.value = "Failed to add cloakroom numbers: ${e.message}"
+            }
+        }
+    }
+
+    fun assignCloakroomCard(target: CloakroomCard, uid: String, formerOwner: CloakroomCard? = null) {
+        viewModelScope.launch {
+            try {
+                if (rejectIfCrudSoftLocked("assigning cloakroom cards")) return@launch
+                when (val check = checkCloakroomAssign(_cloakroomCards.value, target, uid)) {
+                    CloakroomAssignCheck.Ok -> Unit
+                    is CloakroomAssignCheck.FormerOf -> if (formerOwner?.id != check.owner.id) return@launch
+                    else -> return@launch
+                }
+                val now = System.currentTimeMillis()
+                if (formerOwner != null) {
+                    val owner = repository.getCloakroomCardById(formerOwner.id)
+                    if (owner != null) {
+                        val cleaned = CloakroomTransitions.withoutFormer(owner, uid, now)
+                        repository.saveCloakroomCard(cleaned)
+                        syncCoordinator?.afterCloakroomCardSaved(cleaned, CloakroomWriteParts.CARD)
+                    }
+                }
+                val row = repository.getCloakroomCardById(target.id) ?: return@launch
+                val updated = CloakroomTransitions.assign(row, uid, now)
+                repository.saveCloakroomCard(updated)
+                syncCoordinator?.afterCloakroomCardSaved(updated, CloakroomWriteParts.ALL)
+            } catch (e: Exception) {
+                vmDebug { "Failed to assign cloakroom card: ${e.message}" }
+                _syncError.value = "Failed to assign cloakroom card: ${e.message}"
+            }
+        }
+    }
+
+    fun declareCloakroomCardLost(card: CloakroomCard, comment: String) {
+        viewModelScope.launch {
+            try {
+                if (rejectIfCrudSoftLocked("declaring a cloakroom card lost")) return@launch
+                val row = repository.getCloakroomCardById(card.id) ?: return@launch
+                val updated = CloakroomTransitions.declareLost(row, comment, System.currentTimeMillis()) ?: return@launch
+                repository.saveCloakroomCard(updated)
+                syncCoordinator?.afterCloakroomCardSaved(updated, CloakroomWriteParts.LOSS)
+            } catch (e: Exception) {
+                vmDebug { "Failed to declare cloakroom card lost: ${e.message}" }
+                _syncError.value = "Failed to declare cloakroom card lost: ${e.message}"
+            }
+        }
+    }
+
+    fun cancelCloakroomLoss(card: CloakroomCard) {
+        viewModelScope.launch {
+            try {
+                if (rejectIfCrudSoftLocked("cancelling a cloakroom loss")) return@launch
+                val row = repository.getCloakroomCardById(card.id) ?: return@launch
+                val updated = CloakroomTransitions.cancelLoss(row, System.currentTimeMillis()) ?: return@launch
+                repository.saveCloakroomCard(updated)
+                syncCoordinator?.afterCloakroomCardSaved(updated, CloakroomWriteParts.LOSS)
+            } catch (e: Exception) {
+                vmDebug { "Failed to cancel cloakroom loss: ${e.message}" }
+                _syncError.value = "Failed to cancel cloakroom loss: ${e.message}"
+            }
+        }
+    }
+
+    fun deleteCloakroomNumber(card: CloakroomCard) {
+        viewModelScope.launch {
+            try {
+                if (rejectIfCrudSoftLocked("deleting cloakroom numbers")) return@launch
+                val row = repository.getCloakroomCardById(card.id) ?: return@launch
+                repository.deleteCloakroomCard(row)
+                syncCoordinator?.afterCloakroomCardDeleted(row)
+            } catch (e: Exception) {
+                vmDebug { "Failed to delete cloakroom number: ${e.message}" }
+                _syncError.value = "Failed to delete cloakroom number: ${e.message}"
+            }
+        }
+    }
+
     fun addVenue(venue: VenueEntity) {
         viewModelScope.launch {
             try {
