@@ -30,9 +30,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.cloakroom.CloakroomFormerReason
@@ -66,14 +69,16 @@ internal fun cloakroomVerdictColor(verdict: CloakroomVerdict): Color = when (ver
     CloakroomVerdict.Ambiguous -> ErrorRed
 }
 
-/** Share of the available height the number takes on a valid scan. */
+/** Share of the available height the visible digits take on a valid scan. */
 private const val VALID_NUMBER_HEIGHT_FRACTION = 0.55f
 /** Smaller number when a message has to fit below it. */
 private const val REFUSED_NUMBER_HEIGHT_FRACTION = 0.35f
-/** Approximate advance width of one digit, as a share of the font size. */
-private const val DIGIT_WIDTH_EM = 0.62f
-/** Approximate line height of the number, as a share of the font size. */
-private const val NUMBER_LINE_HEIGHT_EM = 1.2f
+/** Approximate height of a digit glyph, as a share of the font size. */
+private const val DIGIT_HEIGHT_EM = 0.72f
+/** Approximate advance width of one bold digit, as a share of the font size. */
+private const val DIGIT_WIDTH_EM = 0.7f
+/** Line box of the number, trimmed close to the digits so the larger font does not push the texts away. */
+private const val NUMBER_LINE_HEIGHT_EM = 0.8f
 
 /**
  * Full-screen verdict of a cloakroom scan, readable from far away.
@@ -95,7 +100,6 @@ fun CloakroomResultContent(
         contentAlignment = Alignment.Center,
     ) {
         val availableHeight = maxHeight
-        val availableWidth = maxWidth
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -109,16 +113,16 @@ fun CloakroomResultContent(
                     BouncingCheck(size = (availableHeight * 0.16f).coerceIn(48.dp, 160.dp))
                     CloakroomNumber(
                         number = verdict.card.number,
-                        maxHeight = availableHeight * VALID_NUMBER_HEIGHT_FRACTION,
-                        maxWidth = availableWidth - 48.dp,
+                        digitHeight = availableHeight * VALID_NUMBER_HEIGHT_FRACTION,
+                        modifier = Modifier.weight(1f, fill = false),
                         struck = false,
                     )
                 }
                 is CloakroomVerdict.Deactivated -> {
                     CloakroomNumber(
                         number = verdict.card.number,
-                        maxHeight = availableHeight * REFUSED_NUMBER_HEIGHT_FRACTION,
-                        maxWidth = availableWidth - 48.dp,
+                        digitHeight = availableHeight * REFUSED_NUMBER_HEIGHT_FRACTION,
+                        modifier = Modifier.weight(1f, fill = false),
                         struck = true,
                     )
                     VerdictTitle(stringResource(Res.string.cloakroom_card_deactivated))
@@ -133,13 +137,13 @@ fun CloakroomResultContent(
                 is CloakroomVerdict.Lost -> {
                     CloakroomNumber(
                         number = verdict.card.number,
-                        maxHeight = availableHeight * REFUSED_NUMBER_HEIGHT_FRACTION,
-                        maxWidth = availableWidth - 48.dp,
+                        digitHeight = availableHeight * REFUSED_NUMBER_HEIGHT_FRACTION,
+                        modifier = Modifier.weight(1f, fill = false),
                         struck = true,
                     )
                     VerdictTitle(stringResource(Res.string.cloakroom_card_reported_lost))
                     val comment = verdict.card.lostComment.trim()
-                    if (comment.isNotEmpty()) VerdictDetail(comment)
+                    if (comment.isNotEmpty()) VerdictDetail(comment, maxLines = 3)
                     if (onReactivate != null) {
                         Spacer(Modifier.height(24.dp))
                         Button(
@@ -161,8 +165,8 @@ fun CloakroomResultContent(
                 is CloakroomVerdict.OtherVenue -> {
                     CloakroomNumber(
                         number = verdict.card.number,
-                        maxHeight = availableHeight * REFUSED_NUMBER_HEIGHT_FRACTION,
-                        maxWidth = availableWidth - 48.dp,
+                        digitHeight = availableHeight * REFUSED_NUMBER_HEIGHT_FRACTION,
+                        modifier = Modifier.weight(1f, fill = false),
                         struck = false,
                     )
                     VerdictTitle(stringResource(Res.string.cloakroom_card_other_venue, verdict.card.venueName))
@@ -197,24 +201,35 @@ private fun BouncingCheck(size: Dp) {
     )
 }
 
-/** The card number, as large as fits in [maxHeight] and [maxWidth] for its digit count. */
+/**
+ * The card number, its digits about [digitHeight] tall, shrunk to the space the column leaves
+ * once the texts below are placed and to the width for its digit count.
+ */
 @Composable
-private fun CloakroomNumber(number: Int, maxHeight: Dp, maxWidth: Dp, struck: Boolean) {
+private fun CloakroomNumber(number: Int, digitHeight: Dp, struck: Boolean, modifier: Modifier = Modifier) {
     val text = number.toString()
-    val byHeight = maxHeight / NUMBER_LINE_HEIGHT_EM
-    val byWidth = maxWidth / (text.length * DIGIT_WIDTH_EM)
-    val fontSize = with(LocalDensity.current) { minOf(byHeight, byWidth).coerceAtLeast(24.dp).toSp() }
-    Text(
-        text = text,
-        color = Color.White,
-        fontSize = fontSize,
-        lineHeight = fontSize * NUMBER_LINE_HEIGHT_EM,
-        fontWeight = FontWeight.Black,
-        textDecoration = if (struck) TextDecoration.LineThrough else null,
-        maxLines = 1,
-        softWrap = false,
-        textAlign = TextAlign.Center,
-    )
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val byDigits = digitHeight / DIGIT_HEIGHT_EM
+        val byBox = maxHeight / NUMBER_LINE_HEIGHT_EM
+        val byWidth = maxWidth / (text.length * DIGIT_WIDTH_EM)
+        val fontSize = with(LocalDensity.current) {
+            minOf(byDigits, byBox, byWidth).coerceAtLeast(24.dp).toSp()
+        }
+        Text(
+            text = text,
+            color = Color.White,
+            style = TextStyle(
+                fontSize = fontSize,
+                lineHeight = fontSize * NUMBER_LINE_HEIGHT_EM,
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                fontWeight = FontWeight.Black,
+                textDecoration = if (struck) TextDecoration.LineThrough else null,
+                textAlign = TextAlign.Center,
+            ),
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
 }
 
 @Composable
@@ -229,10 +244,12 @@ private fun VerdictTitle(text: String) {
 }
 
 @Composable
-private fun VerdictDetail(text: String) {
+private fun VerdictDetail(text: String, maxLines: Int = Int.MAX_VALUE) {
     Spacer(Modifier.height(8.dp))
     Text(
         text = text,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
         color = Color.White.copy(alpha = 0.9f),
         style = MaterialTheme.typography.headlineSmall,
         textAlign = TextAlign.Center,

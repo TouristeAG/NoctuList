@@ -25,12 +25,16 @@ import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.cloakroom_choose_venue
 import org.jetbrains.compose.resources.stringResource
 
-/** Full-screen choice of the cloakroom venue. [showOrg] adds the organisation next to each venue. */
+/**
+ * Full-screen choice of the cloakroom venue. [showOrg] adds the organisation next to each venue,
+ * named by [orgLabel].
+ */
 @Composable
 fun CloakroomVenuePicker(
     options: List<CloakroomVenueRef>,
     showOrg: Boolean,
     onPick: (CloakroomVenueRef) -> Unit,
+    orgLabel: (String) -> String = { it },
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -70,7 +74,7 @@ fun CloakroomVenuePicker(
                             )
                             if (showOrg && option.orgId.isNotBlank()) {
                                 Text(
-                                    option.orgId,
+                                    orgLabel(option.orgId),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,

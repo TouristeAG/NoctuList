@@ -4962,6 +4962,13 @@ class EventManagerViewModel(
         return resolveActiveFirebaseOrgIdForWrites().takeIf { it.isNotBlank() }?.let { setOf(it) }.orEmpty()
     }
 
+    /** Name to show for [orgId]: the configured org's label, else the ID itself. */
+    fun cloakroomOrgLabel(orgId: String): String =
+        settingsManagerCached?.getFirebaseConfiguredOrgs()
+            ?.firstOrNull { it.orgId.trim() == orgId.trim() }
+            ?.label
+            ?: orgId
+
     fun cloakroomAdminOrgId(): String = resolveActiveFirebaseOrgIdForWrites()
 
     fun addCloakroomNumbers(venueName: String, from: Int, to: Int) {

@@ -72,7 +72,6 @@ import com.eventmanager.app.resources.cloakroom_present_card
 import com.eventmanager.app.resources.cloakroom_reactivate
 import com.eventmanager.app.resources.cloakroom_reactivate_confirm
 import com.eventmanager.app.resources.nfc_disabled_enable
-import com.eventmanager.app.resources.place_nfc_card_on_phone
 import com.eventmanager.app.resources.pos_reader_not_connected
 import com.eventmanager.app.resources.pos_title
 import com.eventmanager.app.resources.settings_title
@@ -164,7 +163,8 @@ fun CloakroomScanScreen(
             delay(COUNTDOWN_TICK_MS)
             elapsedMs.longValue = base + mark.elapsedNow().inWholeMilliseconds
         }
-        display = null
+        // A scan may land before this coroutine is cancelled: never clear a newer result.
+        if (display?.first == shownCounter) display = null
     }
 
     val shown = display
@@ -380,46 +380,38 @@ private fun CloakroomWaitingContent(
     }
 }
 
-/** Reader state with the POS wording; nothing when an external reader is ready. */
+/** Reader problems with the POS wording; nothing while the reader is ready. */
 @Composable
 private fun CloakroomReaderStatus(nfcAvailability: NfcInputAvailability, readerStatus: String?) {
     val title: String?
     val detail: String
-    val isError: Boolean
     when (nfcAvailability) {
-        NfcInputAvailability.ExternalReader -> return
-        NfcInputAvailability.BuiltIn -> {
-            title = null
-            detail = stringResource(Res.string.place_nfc_card_on_phone)
-            isError = false
-        }
+        NfcInputAvailability.ExternalReader,
+        NfcInputAvailability.BuiltIn -> return
         NfcInputAvailability.BuiltInDisabled -> {
             title = null
             detail = stringResource(Res.string.nfc_disabled_enable)
-            isError = true
         }
         NfcInputAvailability.Unavailable -> {
             title = stringResource(Res.string.pos_reader_not_connected)
             detail = readerStatus?.takeIf { it.isNotBlank() }
                 ?: stringResource(Res.string.usb_reader_not_connected)
-            isError = true
         }
     }
-    val color = if (isError) ReaderErrorOnDark else Color.White.copy(alpha = 0.7f)
     Spacer(Modifier.height(20.dp))
     if (title != null) {
         Text(
             title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = color,
+            color = ReaderErrorOnDark,
             textAlign = TextAlign.Center,
         )
     }
     Text(
         detail,
         style = MaterialTheme.typography.bodyMedium,
-        color = color,
+        color = ReaderErrorOnDark,
         textAlign = TextAlign.Center,
         modifier = Modifier.widthIn(max = 480.dp),
     )

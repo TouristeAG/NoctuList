@@ -57,7 +57,9 @@ fun CloakroomLostCardDialog(
     var numberText by remember { mutableStateOf("") }
     var comment by remember { mutableStateOf("") }
     val target = remember(venueCards, numberText) { findCloakroomLossTarget(venueCards, numberText) }
-    val lostCards = remember(venueCards) { venueCards.filter { it.state == CloakroomCardState.LOST } }
+    val lostCards = remember(venueCards) {
+        venueCards.filter { it.state == CloakroomCardState.LOST }.sortedBy { it.number }
+    }
     val error = when (target) {
         CloakroomLossTarget.UnknownNumber -> stringResource(Res.string.cloakroom_error_unknown_number)
         CloakroomLossTarget.NoCard -> stringResource(Res.string.cloakroom_error_no_card)
