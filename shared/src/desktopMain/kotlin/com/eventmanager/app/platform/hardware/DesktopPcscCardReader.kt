@@ -745,12 +745,29 @@ class DesktopPcscCardReader {
      * UID. Send the PN532 InListPassiveTarget poll that the Windows path uses as its last
      * fallback, on the card already connected, and keep its UID only when the 4 bytes are its
      * prefix ([NfcUid.fullerRead]). Any failure keeps the 4-byte answer.
+     *
+     * The poll runs on [softDeviceIo] and is bounded by [FULL_UID_POLL_TIMEOUT_MS], so a PN532
+     * set to retry activation without limit cannot hold [accessMutex]. On timeout the future is
+     * cancelled and the caller carries on as the BLE path does after a timed-out Escape: the
+     * native call may still be in flight, and the usual wait-for-absent and disconnect follow.
      */
     private fun fullerUidViaPn532(card: Card, shortUid: String): String {
-        val polled = runCatching {
-            transmitPn532InListPassiveTargetDetailed(card, softFast = true).payload
-                ?.let { parseUidFromPn532InListPassiveTarget(it) }
-        }.getOrNull()
+        val future = softDeviceIo.submit<String?> {
+            runCatching {
+                transmitPn532InListPassiveTargetDetailed(card, softFast = true).payload
+                    ?.let { parseUidFromPn532InListPassiveTarget(it) }
+            }.getOrNull()
+        }
+        val polled = try {
+            future.get(FULL_UID_POLL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (_: TimeoutException) {
+            future.cancel(true)
+            lastProbeNotes += "fullUidPollTimeout=${FULL_UID_POLL_TIMEOUT_MS}ms"
+            null
+        } catch (_: Exception) {
+            future.cancel(true)
+            null
+        }
         val chosen = NfcUid.fullerRead(shortUid, polled)
         lastProbeNotes += "fullUidPoll=${polled?.length?.div(2) ?: 0}b;kept=${chosen.length / 2}b"
         return chosen
@@ -1544,6 +1561,8 @@ class DesktopPcscCardReader {
         private const val SOFTDEVICE_INTER_POLL_MS = 70L
         /** SoftDevice Escape IOCTL budget — hung Winscard was a common multi-second stall. */
         private const val SOFTDEVICE_ESCAPE_TIMEOUT_MS = 350L
+        /** Budget of the cloakroom full-UID PN532 poll on wired macOS/Linux readers. */
+        private const val FULL_UID_POLL_TIMEOUT_MS = 400L
         /** SoftDevice debounce between accepted UIDs (no RF field kill). */
         private const val SOFTDEVICE_REARM_MS = 350L
         /** Wired fallback if isCardPresent stays stuck true. */
