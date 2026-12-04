@@ -273,6 +273,9 @@ fun CloakroomScanScreen(
             onDeclare = { card, comment ->
                 viewModel.declareCloakroomCardLost(card, comment)
                 showLostDialog = false
+                // A green result for this card must not come back once it is declared lost.
+                val verdict = display?.second
+                if (verdict is CloakroomVerdict.Valid && verdict.card.id == card.id) display = null
             },
             onReactivate = { reactivateTarget = it },
             onDismiss = { showLostDialog = false },
