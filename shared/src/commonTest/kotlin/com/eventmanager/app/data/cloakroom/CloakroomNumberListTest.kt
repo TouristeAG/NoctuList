@@ -78,4 +78,13 @@ class CloakroomNumberListTest {
         assertTrue(selection.cards.isEmpty())
         assertTrue(selection.skipped.isEmpty())
     }
+
+    @Test
+    fun selectingAndUnselectingRewritesTheList() {
+        assertEquals("4", setCloakroomNumberSelected("", 4, selected = true))
+        assertEquals("4-6", setCloakroomNumberSelected("4, 6", 5, selected = true))
+        assertEquals("1-4, 6-10", setCloakroomNumberSelected("1-10", 5, selected = false))
+        assertEquals("", setCloakroomNumberSelected("7", 7, selected = false))
+        assertEquals("3, 8", setCloakroomNumberSelected("8 3", 3, selected = true))
+    }
 }

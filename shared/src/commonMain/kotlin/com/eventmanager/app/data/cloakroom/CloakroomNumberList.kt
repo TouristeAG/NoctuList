@@ -58,3 +58,10 @@ fun cloakroomLossSelection(venueCards: List<CloakroomCard>, text: String): Cloak
     }
     return CloakroomLossSelection(cards, skipped)
 }
+
+/** The typed list [text] with [number] added or taken out, written again in its shortest form. */
+fun setCloakroomNumberSelected(text: String, number: Int, selected: Boolean): String {
+    val numbers = parseCloakroomNumbers(text).toMutableSet()
+    if (selected) numbers += number else numbers -= number
+    return formatCloakroomNumbers(numbers)
+}
