@@ -1920,8 +1920,8 @@
     <string name="announcements_validity_1h">I hora</string>
     <string name="announcements_validity_2h">2 horae</string>
     <string name="announcements_validity_4h">4 horae</string>
-    <string name="announcements_non_admin_send_title">Autoriserenvoi non-admin</string>
-    <string name="announcements_non_admin_send_description">Permettre aux interfaces billetteriede envoyer ex nuntii</string>
+    <string name="announcements_non_admin_send_title">Missionem non administratoribus permittere</string>
+    <string name="announcements_non_admin_send_description">Tesserariis, tabernae et vestiario nuntios mittere permittere</string>
     <string name="announcement_button_label">Faire nuntius</string>
     <string name="announcement_send_title">Envoyer nuntius</string>
     <string name="announcement_destination_label">Locus(x) destination</string>

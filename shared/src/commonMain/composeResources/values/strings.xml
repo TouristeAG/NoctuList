@@ -1928,7 +1928,7 @@
     <string name="announcements_validity_2h">2 hours</string>
     <string name="announcements_validity_4h">4 hours</string>
     <string name="announcements_non_admin_send_title">Allow non-admin sending</string>
-    <string name="announcements_non_admin_send_description">Allow ticket check interfaces to send announcements</string>
+    <string name="announcements_non_admin_send_description">Let ticketing, the bar and the cloakroom send announcements</string>
     <string name="announcement_button_label">Make an announcement</string>
     <string name="announcement_send_title">Send announcement</string>
     <string name="announcement_destination_label">Destination venue(s)</string>

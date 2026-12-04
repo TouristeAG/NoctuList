@@ -1906,7 +1906,7 @@
     <string name="announcements_validity_2h">2 heures</string>
     <string name="announcements_validity_4h">4 heures</string>
     <string name="announcements_non_admin_send_title">Autoriser l'envoi non-admin</string>
-    <string name="announcements_non_admin_send_description">Permettre aux interfaces billetterie d'envoyer des annonces</string>
+    <string name="announcements_non_admin_send_description">Permettre à la billetterie, au bar et au vestiaire d'envoyer des annonces</string>
     <string name="announcement_button_label">Faire une annonce</string>
     <string name="announcement_send_title">Envoyer une annonce</string>
     <string name="announcement_destination_label">Lieu(x) de destination</string>

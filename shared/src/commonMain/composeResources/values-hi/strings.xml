@@ -1921,7 +1921,7 @@
     <string name="announcements_validity_2h">2 घंटे</string>
     <string name="announcements_validity_4h">4 घंटे</string>
     <string name="announcements_non_admin_send_title">गैर-व्यवस्थापक भेजने की अनुमति दें</string>
-    <string name="announcements_non_admin_send_description">टिकट जाँच इंटरफ़ेस को घोषणाएँ भेजने की अनुमति दें</string>
+    <string name="announcements_non_admin_send_description">टिकट जाँच, बार और क्लोकरूम को घोषणाएँ भेजने की अनुमति दें</string>
     <string name="announcement_button_label">एक घोषणा करें</string>
     <string name="announcement_send_title">घोषणा भेजें</string>
     <string name="announcement_destination_label">गंतव्य स्थान</string>

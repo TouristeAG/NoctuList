@@ -1741,7 +1741,7 @@
     <string name="announcements_validity_2h">2小時</string>
     <string name="announcements_validity_4h">4小時</string>
     <string name="announcements_non_admin_send_title">允許非管理員發送</string>
-    <string name="announcements_non_admin_send_description">允許售票介面發送公告</string>
+    <string name="announcements_non_admin_send_description">允許售票、吧檯和寄物處發送公告</string>
     <string name="announcement_button_label">發布公告</string>
     <string name="announcement_send_title">發送公告</string>
     <string name="announcement_destination_label">目標場所</string>

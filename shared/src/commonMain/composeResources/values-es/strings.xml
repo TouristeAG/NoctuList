@@ -1741,7 +1741,7 @@
     <string name="announcements_validity_2h">2 horas</string>
     <string name="announcements_validity_4h">4 horas</string>
     <string name="announcements_non_admin_send_title">Permitir envío no-admin</string>
-    <string name="announcements_non_admin_send_description">Permitir que las interfaces de taquilla envíen anuncios</string>
+    <string name="announcements_non_admin_send_description">Permitir que la taquilla, el bar y el guardarropa envíen anuncios</string>
     <string name="announcement_button_label">Hacer un anuncio</string>
     <string name="announcement_send_title">Enviar anuncio</string>
     <string name="announcement_destination_label">Lugar(es) de destino</string>
