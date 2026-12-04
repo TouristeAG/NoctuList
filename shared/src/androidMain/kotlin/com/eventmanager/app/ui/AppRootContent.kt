@@ -150,6 +150,7 @@ import com.eventmanager.app.ui.screens.WideWelcomeContent
 import com.eventmanager.app.ui.screens.performPosFlowExit
 import com.eventmanager.app.ui.screens.SalesSheetItemManagementScreen
 import com.eventmanager.app.ui.screens.VenueManagementScreen
+import com.eventmanager.app.ui.screens.CloakroomManagementScreen
 import com.eventmanager.app.ui.screens.GuestFormManagementScreen
 import com.eventmanager.app.ui.screens.VolunteerScreen
 import com.eventmanager.app.ui.theme.EventManagerTheme
@@ -250,6 +251,7 @@ actual fun AppRootContent(
     val pageAnimationsEnabled = settingsManager.isPageAnimationsEnabled()
     var showJobTypeManagement by rememberSaveable { mutableStateOf(false) }
     var showVenueManagement by rememberSaveable { mutableStateOf(false) }
+    var showCloakroomManagement by rememberSaveable { mutableStateOf(false) }
     var showSalesSheetItemManagement by rememberSaveable { mutableStateOf(false) }
     var showGuestFormManagement by rememberSaveable { mutableStateOf(false) }
     var showPosAccountingReport by rememberSaveable { mutableStateOf(false) }
@@ -565,6 +567,7 @@ actual fun AppRootContent(
             selectedTab = 0
             showJobTypeManagement = false
             showVenueManagement = false
+            showCloakroomManagement = false
             showSalesSheetItemManagement = false
             showGuestFormManagement = false
             showPosAccountingReport = false
@@ -1048,6 +1051,7 @@ actual fun AppRootContent(
                                                 // Close any open settings dialogs when switching tabs
                                                 showJobTypeManagement = false
                                                 showVenueManagement = false
+                                                showCloakroomManagement = false
                                                 showSalesSheetItemManagement = false
                                                 showGuestFormManagement = false
                                                 showPosAccountingReport = false
@@ -1132,6 +1136,7 @@ actual fun AppRootContent(
                                             // Close any open settings dialogs when switching tabs
                                             showJobTypeManagement = false
                                             showVenueManagement = false
+                                            showCloakroomManagement = false
                                             showSalesSheetItemManagement = false
                                             showGuestFormManagement = false
                                             showPosAccountingReport = false
@@ -1189,6 +1194,7 @@ actual fun AppRootContent(
                         selectedTab = 0
                         showJobTypeManagement = false
                         showVenueManagement = false
+                        showCloakroomManagement = false
                         showSalesSheetItemManagement = false
                         showGuestFormManagement = false
                         showPosAccountingReport = false
@@ -1277,6 +1283,7 @@ actual fun AppRootContent(
                                                 // Close any open settings dialogs when swiping to a different tab
                                                 showJobTypeManagement = false
                                                 showVenueManagement = false
+                                                showCloakroomManagement = false
                                                 showSalesSheetItemManagement = false
                                                 showGuestFormManagement = false
                                                 showPosAccountingReport = false
@@ -1294,6 +1301,7 @@ actual fun AppRootContent(
                                                 // Close any open settings dialogs when swiping to a different tab
                                                 showJobTypeManagement = false
                                                 showVenueManagement = false
+                                                showCloakroomManagement = false
                                                 showSalesSheetItemManagement = false
                                                 showGuestFormManagement = false
                                                 showPosAccountingReport = false
@@ -1320,6 +1328,7 @@ actual fun AppRootContent(
                 val currentScreenState = when {
                     showJobTypeManagement -> "management:jobtype"
                     showVenueManagement -> "management:venue"
+                    showCloakroomManagement -> "management:cloakroom"
                     showSalesSheetItemManagement -> "management:sales-items"
                     showGuestFormManagement -> "management:guest-forms"
                     showPosAccountingReport -> "management:pos-report"
@@ -1390,6 +1399,11 @@ if (pageAnimationsEnabled) {
                                 VenueManagementScreenWithViewModel(viewModel) {
                                     println("Exiting Venue Management")
                                     showVenueManagement = false
+                                }
+                            }
+                            screenState == "management:cloakroom" -> key("cloakroom_management") {
+                                CloakroomManagementScreenWithViewModel(viewModel) {
+                                    showCloakroomManagement = false
                                 }
                             }
                             screenState == "management:sales-items" -> key("sales_sheet_item_management") {
@@ -1467,9 +1481,13 @@ if (pageAnimationsEnabled) {
                                             viewModel.refreshGuestFormsFromRemote()
                                             showGuestFormManagement = true
                                         },
+                                        onNavigateToCloakroomManagement = {
+                                            showCloakroomManagement = true
+                                        },
                                         onFactoryResetComplete = {
                                             showJobTypeManagement = false
                                             showVenueManagement = false
+                                            showCloakroomManagement = false
                                             showSalesSheetItemManagement = false
                                             showGuestFormManagement = false
                                             showPosAccountingReport = false
@@ -1500,6 +1518,11 @@ if (pageAnimationsEnabled) {
                             VenueManagementScreenWithViewModel(viewModel) {
                                 println("Exiting Venue Management")
                                 showVenueManagement = false
+                            }
+                        }
+                        showCloakroomManagement -> key("cloakroom_management") {
+                            CloakroomManagementScreenWithViewModel(viewModel) {
+                                showCloakroomManagement = false
                             }
                         }
                         showSalesSheetItemManagement -> key("sales_sheet_item_management") {
@@ -1577,9 +1600,13 @@ if (pageAnimationsEnabled) {
                                         viewModel.refreshGuestFormsFromRemote()
                                         showGuestFormManagement = true
                                     },
+                                    onNavigateToCloakroomManagement = {
+                                        showCloakroomManagement = true
+                                    },
                                     onFactoryResetComplete = {
                                         showJobTypeManagement = false
                                         showVenueManagement = false
+                                        showCloakroomManagement = false
                                         showSalesSheetItemManagement = false
                                         showGuestFormManagement = false
                                         showPosAccountingReport = false
@@ -3324,6 +3351,17 @@ fun JobTypeManagementScreenWithViewModel(
         },
         onBack = _onBack
     )
+}
+
+@Composable
+fun CloakroomManagementScreenWithViewModel(
+    viewModel: EventManagerViewModel,
+    onBack: () -> Unit,
+) {
+    BackHandler {
+        onBack()
+    }
+    CloakroomManagementScreen(viewModel = viewModel, onBack = onBack)
 }
 
 @Composable

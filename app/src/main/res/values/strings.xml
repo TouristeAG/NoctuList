@@ -1485,4 +1485,7 @@
     <string name="association_logo_title">Association logo</string>
     <string name="association_logo_used_by">Used in e-mails, artist guest list forms and the volunteer portal.</string>
     <string name="email_logo_missing_hint">No logo yet. Add it in Settings, Association.</string>
+    <string name="cloakroom_management_title">Cloakroom</string>
+    <string name="cloakroom_management_description">NFC cards of each venue</string>
+    <string name="manage_cloakroom">Manage cards</string>
 </resources>

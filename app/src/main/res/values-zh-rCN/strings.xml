@@ -1480,4 +1480,7 @@
     <string name="association_logo_title">协会标志</string>
     <string name="association_logo_used_by">用于邮件、艺人宾客名单表单和志愿者平台。</string>
     <string name="email_logo_missing_hint">还没有标志。请在“设置 > 协会”中添加。</string>
+    <string name="cloakroom_management_title">寄存处</string>
+    <string name="cloakroom_management_description">各场地的 NFC 卡片</string>
+    <string name="manage_cloakroom">管理卡片</string>
 </resources>

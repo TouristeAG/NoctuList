@@ -151,6 +151,7 @@ actual fun AppRootContent(
         var previousTab by nav::previousTab
         var showJobTypeManagement by nav::showJobTypeManagement
         var showVenueManagement by nav::showVenueManagement
+        var showCloakroomManagement by nav::showCloakroomManagement
         var showSalesSheetItemManagement by nav::showSalesSheetItemManagement
         var showGuestFormManagement by nav::showGuestFormManagement
         var showPosAccountingReport by nav::showPosAccountingReport
@@ -424,6 +425,7 @@ actual fun AppRootContent(
                     selectedTab = AdminTab.Dashboard.index
                     showJobTypeManagement = false
                     showVenueManagement = false
+                    showCloakroomManagement = false
                     showSalesSheetItemManagement = false
                     showGuestFormManagement = false
                     showPosAccountingReport = false
@@ -474,6 +476,7 @@ actual fun AppRootContent(
                         { forward ->
                             showJobTypeManagement = false
                             showVenueManagement = false
+                            showCloakroomManagement = false
                             showSalesSheetItemManagement = false
                             showGuestFormManagement = false
                             showPosAccountingReport = false
@@ -632,6 +635,7 @@ actual fun AppRootContent(
                         onClearOverlays = {
                             showJobTypeManagement = false
                             showVenueManagement = false
+                            showCloakroomManagement = false
                             showSalesSheetItemManagement = false
                             showGuestFormManagement = false
                             showPosAccountingReport = false
@@ -656,6 +660,7 @@ actual fun AppRootContent(
                             when {
                                 showJobTypeManagement -> DesktopJobTypeManagement(viewModel) { showJobTypeManagement = false }
                                 showVenueManagement -> DesktopVenueManagement(viewModel) { showVenueManagement = false }
+                                showCloakroomManagement -> DesktopCloakroomManagement(viewModel) { showCloakroomManagement = false }
                                 showSalesSheetItemManagement -> DesktopSalesSheetManagement(viewModel) { showSalesSheetItemManagement = false }
                                 showGuestFormManagement -> DesktopGuestFormManagement(viewModel) { showGuestFormManagement = false }
                                 showPosAccountingReport -> {
@@ -765,9 +770,13 @@ actual fun AppRootContent(
                                                 showGuestFormManagement = true
                                             },
                                             onDesktopAdminNavLayoutChanged = { refreshAdminNavPreferences() },
+                                            onNavigateToCloakroomManagement = {
+                                                showCloakroomManagement = true
+                                            },
                                             onFactoryResetComplete = {
                                                 showJobTypeManagement = false
                                                 showVenueManagement = false
+                                                showCloakroomManagement = false
                                                 showSalesSheetItemManagement = false
                                                 showGuestFormManagement = false
                                                 showPosAccountingReport = false
@@ -1437,6 +1446,11 @@ private fun DesktopVenueManagement(viewModel: EventManagerViewModel, onBack: () 
         onBack = onBack,
         venueAccesses = rememberVenueAccessBindings(viewModel),
     )
+}
+
+@Composable
+private fun DesktopCloakroomManagement(viewModel: EventManagerViewModel, onBack: () -> Unit) {
+    CloakroomManagementScreen(viewModel = viewModel, onBack = onBack)
 }
 
 @Composable

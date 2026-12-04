@@ -1480,4 +1480,7 @@
     <string name="association_logo_title">協會標誌</string>
     <string name="association_logo_used_by">用於電子郵件、藝人賓客名單表單和志工平台。</string>
     <string name="email_logo_missing_hint">還沒有標誌。請在「設定 > 協會」中新增。</string>
+    <string name="cloakroom_management_title">寄物處</string>
+    <string name="cloakroom_management_description">各場地的 NFC 卡片</string>
+    <string name="manage_cloakroom">管理卡片</string>
 </resources>

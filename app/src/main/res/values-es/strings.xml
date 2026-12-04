@@ -1480,4 +1480,7 @@
     <string name="association_logo_title">Logotipo de la asociación</string>
     <string name="association_logo_used_by">Se usa en los correos, los formularios de lista de invitados y la plataforma de voluntarios.</string>
     <string name="email_logo_missing_hint">Todavía no hay logotipo. Añádalo en Ajustes, Asociación.</string>
+    <string name="cloakroom_management_title">Guardarropa</string>
+    <string name="cloakroom_management_description">Tarjetas NFC de cada lugar</string>
+    <string name="manage_cloakroom">Gestionar tarjetas</string>
 </resources>

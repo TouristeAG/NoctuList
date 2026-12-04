@@ -122,6 +122,7 @@ actual fun SettingsScreen(
     modifier: Modifier,
     onDesktopAdminNavLayoutChanged: () -> Unit,
     onFactoryResetComplete: () -> Unit,
+    onNavigateToCloakroomManagement: () -> Unit,
 ) {
     val platformContext = LocalPlatformContext.current
     val settingsManager = remember(platformContext) { SettingsManager(createAppStorage(platformContext)) }
@@ -559,6 +560,15 @@ actual fun SettingsScreen(
                     buttonLabel = stringResource(Res.string.manage_venues),
                     onClick = onNavigateToVenueManagement,
                 )
+                if (viewModel.isCloakroomEnabled()) {
+                    DesktopManagementCard(
+                        title = stringResource(Res.string.cloakroom_management_title),
+                        description = stringResource(Res.string.cloakroom_management_description),
+                        icon = Icons.Default.Checkroom,
+                        buttonLabel = stringResource(Res.string.manage_cloakroom),
+                        onClick = onNavigateToCloakroomManagement,
+                    )
+                }
                 if (guestFormsEnabled) {
                     DesktopManagementCard(
                         title = stringResource(Res.string.guest_form_management_title),

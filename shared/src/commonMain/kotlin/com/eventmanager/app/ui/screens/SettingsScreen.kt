@@ -16,4 +16,5 @@ expect fun SettingsScreen(
     onDesktopAdminNavLayoutChanged: () -> Unit = {},
     /** Called after a successful factory reset so the host can show the setup wizard. */
     onFactoryResetComplete: () -> Unit = {},
+    onNavigateToCloakroomManagement: () -> Unit = {},
 )

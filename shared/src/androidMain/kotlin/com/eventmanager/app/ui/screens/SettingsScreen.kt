@@ -1741,6 +1741,7 @@ actual fun SettingsScreen(
     modifier: Modifier,
     onDesktopAdminNavLayoutChanged: () -> Unit,
     onFactoryResetComplete: () -> Unit,
+    onNavigateToCloakroomManagement: () -> Unit,
 ) {
     val context = LocalContext.current
     val platformContext = remember(context) { com.eventmanager.app.platform.createPlatformContext(context) }
@@ -4246,6 +4247,56 @@ actual fun SettingsScreen(
                     Icon(Icons.Default.Settings, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(context.getString(R.string.manage_venues))
+                }
+            }
+        }
+
+        if (viewModel.isCloakroomEnabled()) {
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Checkroom,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = context.getString(R.string.cloakroom_management_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = context.getString(R.string.cloakroom_management_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Button(
+                        onClick = onNavigateToCloakroomManagement,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(context.getString(R.string.manage_cloakroom))
+                    }
                 }
             }
         }

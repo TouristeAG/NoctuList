@@ -1485,4 +1485,7 @@
     <string name="association_logo_title">Signum societatis</string>
     <string name="association_logo_used_by">Adhibetur in epistulis, formulis indicis hospitum et suggestu voluntariorum.</string>
     <string name="email_logo_missing_hint">Nullum signum adhuc. Adde in Optionibus, Societas.</string>
+    <string name="cloakroom_management_title">Vestiarium</string>
+    <string name="cloakroom_management_description">Chartae NFC cuiusque loci</string>
+    <string name="manage_cloakroom">Chartas administrare</string>
 </resources>

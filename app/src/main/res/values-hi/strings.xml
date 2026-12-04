@@ -1485,4 +1485,7 @@
     <string name="association_logo_title">संस्था का लोगो</string>
     <string name="association_logo_used_by">ई-मेल, कलाकार अतिथि सूची फ़ॉर्म और स्वयंसेवक प्लेटफ़ॉर्म में इस्तेमाल होता है।</string>
     <string name="email_logo_missing_hint">अभी कोई लोगो नहीं है। इसे सेटिंग्स, संस्था में जोड़ें।</string>
+    <string name="cloakroom_management_title">क्लोकरूम</string>
+    <string name="cloakroom_management_description">हर स्थान के NFC कार्ड</string>
+    <string name="manage_cloakroom">कार्ड प्रबंधित करें</string>
 </resources>
