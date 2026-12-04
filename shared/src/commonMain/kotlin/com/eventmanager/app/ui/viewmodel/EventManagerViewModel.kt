@@ -5062,14 +5062,22 @@ class EventManagerViewModel(
         }
     }
 
-    fun declareCloakroomCardLost(card: CloakroomCard, comment: String) {
+    fun declareCloakroomCardLost(card: CloakroomCard, comment: String) =
+        declareCloakroomCardsLost(listOf(card), comment)
+
+    /** Reports every card of [cards] lost with the same comment. A card that is no longer in use is left as it is. */
+    fun declareCloakroomCardsLost(cards: List<CloakroomCard>, comment: String) {
+        if (cards.isEmpty()) return
         viewModelScope.launch {
             try {
                 if (rejectIfCrudSoftLocked("declaring a cloakroom card lost")) return@launch
-                val row = repository.getCloakroomCardById(card.id) ?: return@launch
-                val updated = CloakroomTransitions.declareLost(row, comment, System.currentTimeMillis()) ?: return@launch
-                repository.saveCloakroomCard(updated)
-                syncCoordinator?.afterCloakroomCardSaved(updated, CloakroomWriteParts.LOSS)
+                val now = System.currentTimeMillis()
+                for (card in cards) {
+                    val row = repository.getCloakroomCardById(card.id) ?: continue
+                    val updated = CloakroomTransitions.declareLost(row, comment, now) ?: continue
+                    repository.saveCloakroomCard(updated)
+                    syncCoordinator?.afterCloakroomCardSaved(updated, CloakroomWriteParts.LOSS)
+                }
             } catch (e: Exception) {
                 vmDebug { "Failed to declare cloakroom card lost: ${e.message}" }
                 _syncError.value = "Failed to declare cloakroom card lost: ${e.message}"

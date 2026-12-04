@@ -26,64 +26,86 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.cloakroom.CloakroomCardState
-import com.eventmanager.app.data.cloakroom.CloakroomLossTarget
-import com.eventmanager.app.data.cloakroom.findCloakroomLossTarget
+import com.eventmanager.app.data.cloakroom.cloakroomLossSelection
+import com.eventmanager.app.data.cloakroom.formatCloakroomNumbers
 import com.eventmanager.app.data.cloakroom.state
 import com.eventmanager.app.data.models.CloakroomCard
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.cloakroom_comment_label
 import com.eventmanager.app.resources.cloakroom_currently_lost
-import com.eventmanager.app.resources.cloakroom_error_already_lost
-import com.eventmanager.app.resources.cloakroom_error_no_card
-import com.eventmanager.app.resources.cloakroom_error_unknown_number
+import com.eventmanager.app.resources.cloakroom_loss_skipped
+import com.eventmanager.app.resources.cloakroom_loss_to_report
+import com.eventmanager.app.resources.cloakroom_numbers_example
 import com.eventmanager.app.resources.cloakroom_lost_dialog_title
-import com.eventmanager.app.resources.cloakroom_number_label
+import com.eventmanager.app.resources.cloakroom_numbers_label
 import com.eventmanager.app.resources.cloakroom_reactivate
 import com.eventmanager.app.resources.cloakroom_report_lost_confirm
+import com.eventmanager.app.resources.cloakroom_report_lost_many
 import org.jetbrains.compose.resources.stringResource
 
-/** Reports a card of the venue lost by its number, and lists the venue's lost cards to reactivate. */
+/**
+ * Reports cards of the venue lost by their numbers, one or several at once ("4, 12, 20-25"), and
+ * lists the venue's lost cards to reactivate. The comment goes on every card reported.
+ */
 @Composable
 fun CloakroomLostCardDialog(
     venueCards: List<CloakroomCard>,
-    onDeclare: (CloakroomCard, String) -> Unit,
+    onDeclare: (List<CloakroomCard>, String) -> Unit,
     onReactivate: (CloakroomCard) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var numberText by remember { mutableStateOf("") }
+    var numbersText by remember { mutableStateOf("") }
     var comment by remember { mutableStateOf("") }
-    val target = remember(venueCards, numberText) { findCloakroomLossTarget(venueCards, numberText) }
+    val selection = remember(venueCards, numbersText) { cloakroomLossSelection(venueCards, numbersText) }
     val lostCards = remember(venueCards) {
         venueCards.filter { it.state == CloakroomCardState.LOST }.sortedBy { it.number }
     }
-    val error = when (target) {
-        CloakroomLossTarget.UnknownNumber -> stringResource(Res.string.cloakroom_error_unknown_number)
-        CloakroomLossTarget.NoCard -> stringResource(Res.string.cloakroom_error_no_card)
-        CloakroomLossTarget.AlreadyLost -> stringResource(Res.string.cloakroom_error_already_lost)
-        CloakroomLossTarget.NotANumber,
-        is CloakroomLossTarget.Ok -> null
-    }
+    val count = selection.cards.size
 
     CloakroomDialogShell(
         title = stringResource(Res.string.cloakroom_lost_dialog_title),
         onDismiss = onDismiss,
-        confirmLabel = stringResource(Res.string.cloakroom_report_lost_confirm),
+        confirmLabel = if (count > 1) {
+            stringResource(Res.string.cloakroom_report_lost_many, count)
+        } else {
+            stringResource(Res.string.cloakroom_report_lost_confirm)
+        },
         confirmIcon = Icons.Default.ReportProblem,
-        confirmEnabled = target is CloakroomLossTarget.Ok,
-        onConfirm = { (target as? CloakroomLossTarget.Ok)?.let { onDeclare(it.card, comment.trim()) } },
+        confirmEnabled = count > 0,
+        onConfirm = { if (count > 0) onDeclare(selection.cards, comment.trim()) },
     ) {
-        OutlinedTextField(
-            value = numberText,
-            onValueChange = { value -> numberText = value.filter { it in '0'..'9' } },
-            label = { Text(stringResource(Res.string.cloakroom_number_label)) },
-            singleLine = true,
-            isError = error != null,
-            supportingText = error?.let { { Text(it) } },
-            textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(
+                value = numbersText,
+                onValueChange = { value -> numbersText = value.filter { it in '0'..'9' || it in NUMBER_LIST_SEPARATORS } },
+                label = { Text(stringResource(Res.string.cloakroom_numbers_label)) },
+                supportingText = { Text(stringResource(Res.string.cloakroom_numbers_example)) },
+                isError = count == 0 && selection.skipped.isNotEmpty(),
+                maxLines = 3,
+                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (count > 0) {
+                Text(
+                    stringResource(
+                        Res.string.cloakroom_loss_to_report,
+                        count,
+                        formatCloakroomNumbers(selection.cards.map { it.number }),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            if (selection.skipped.isNotEmpty()) {
+                Text(
+                    stringResource(Res.string.cloakroom_loss_skipped, formatCloakroomNumbers(selection.skipped)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
         OutlinedTextField(
             value = comment,
             onValueChange = { comment = it },
@@ -105,6 +127,9 @@ fun CloakroomLostCardDialog(
         }
     }
 }
+
+/** What may be typed between two numbers; the number keyboards do not all offer the same keys. */
+private const val NUMBER_LIST_SEPARATORS = " ,;.-–—"
 
 @Composable
 private fun LostCardRow(card: CloakroomCard, onReactivate: () -> Unit) {

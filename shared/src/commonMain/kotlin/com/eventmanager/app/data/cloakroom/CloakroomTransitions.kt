@@ -95,23 +95,3 @@ fun checkCloakroomAssign(cards: List<CloakroomCard>, target: CloakroomCard, uid:
         ?.let { return CloakroomAssignCheck.FormerOf(it) }
     return CloakroomAssignCheck.Ok
 }
-
-sealed interface CloakroomLossTarget {
-    data class Ok(val card: CloakroomCard) : CloakroomLossTarget
-    data object NotANumber : CloakroomLossTarget
-    data object UnknownNumber : CloakroomLossTarget
-    data object NoCard : CloakroomLossTarget
-    data object AlreadyLost : CloakroomLossTarget
-}
-
-fun findCloakroomLossTarget(venueCards: List<CloakroomCard>, numberText: String): CloakroomLossTarget {
-    val text = numberText.trim()
-    if (text.isEmpty() || !text.all { it in '0'..'9' }) return CloakroomLossTarget.NotANumber
-    val number = text.toIntOrNull() ?: return CloakroomLossTarget.UnknownNumber
-    val card = venueCards.firstOrNull { it.number == number } ?: return CloakroomLossTarget.UnknownNumber
-    return when (card.state) {
-        CloakroomCardState.EMPTY -> CloakroomLossTarget.NoCard
-        CloakroomCardState.LOST -> CloakroomLossTarget.AlreadyLost
-        CloakroomCardState.ACTIVE -> CloakroomLossTarget.Ok(card)
-    }
-}

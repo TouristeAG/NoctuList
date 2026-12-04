@@ -17,7 +17,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ReportProblem
+import com.eventmanager.app.data.cloakroom.formatCloakroomNumbers
+import com.eventmanager.app.data.cloakroom.CloakroomCardState
+import com.eventmanager.app.data.cloakroom.state
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +81,11 @@ import com.eventmanager.app.resources.cloakroom_inventory
 import com.eventmanager.app.resources.cloakroom_inventory_finish
 import com.eventmanager.app.resources.cloakroom_finish
 import com.eventmanager.app.resources.cloakroom_inventory_finish_confirm
+import com.eventmanager.app.resources.cloakroom_inventory_finish_without
+import com.eventmanager.app.resources.cloakroom_inventory_lost_comment
+import com.eventmanager.app.resources.cloakroom_inventory_not_scanned
+import com.eventmanager.app.resources.cloakroom_report_lost_confirm
+import com.eventmanager.app.resources.cloakroom_report_lost_many
 import com.eventmanager.app.resources.cloakroom_inventory_hint
 import com.eventmanager.app.resources.cloakroom_inventory_lost_or_empty
 import com.eventmanager.app.resources.cloakroom_inventory_missing
@@ -164,19 +174,74 @@ fun CloakroomInventoryScreen(
         onBack = onBack,
     )
 
-    if (confirmFinish) {
+    val finish = {
+        settingsManager.saveCloakroomInventoryJson("")
+        confirmFinish = false
+        onBack()
+    }
+    if (confirmFinish && summary.missing.isEmpty()) {
         CloakroomConfirmDialog(
             title = stringResource(Res.string.cloakroom_inventory_finish),
             message = stringResource(Res.string.cloakroom_inventory_finish_confirm),
             confirmLabel = stringResource(Res.string.cloakroom_finish),
             confirmIcon = Icons.Default.Done,
-            onConfirm = {
-                settingsManager.saveCloakroomInventoryJson("")
-                confirmFinish = false
-                onBack()
-            },
+            onConfirm = finish,
             onDismiss = { confirmFinish = false },
         )
+    } else if (confirmFinish) {
+        val lostComment = stringResource(Res.string.cloakroom_inventory_lost_comment)
+        CloakroomInventoryFinishDialog(
+            missing = summary.missing,
+            onDeclareLost = {
+                val missing = summary.missing.toSet()
+                viewModel.declareCloakroomCardsLost(
+                    venueCards.filter { it.state == CloakroomCardState.ACTIVE && it.number in missing },
+                    lostComment,
+                )
+                finish()
+            },
+            onFinishOnly = finish,
+            onDismiss = { confirmFinish = false },
+        )
+    }
+}
+
+/**
+ * Asked when the inventory ends with cards that were never scanned: report them all lost at once,
+ * or finish and leave them as they are. Closing the dialog goes back to the inventory.
+ */
+@Composable
+internal fun CloakroomInventoryFinishDialog(
+    missing: List<Int>,
+    onDeclareLost: () -> Unit,
+    onFinishOnly: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    CloakroomDialogShell(
+        title = stringResource(Res.string.cloakroom_inventory_finish),
+        onDismiss = onDismiss,
+        desktopMaxWidth = 440.dp,
+    ) {
+        Text(
+            stringResource(Res.string.cloakroom_inventory_not_scanned, missing.size, formatCloakroomNumbers(missing)),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onDeclareLost, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                Icon(Icons.Default.ReportProblem, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (missing.size > 1) {
+                        stringResource(Res.string.cloakroom_report_lost_many, missing.size)
+                    } else {
+                        stringResource(Res.string.cloakroom_report_lost_confirm)
+                    },
+                )
+            }
+            OutlinedButton(onClick = onFinishOnly, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                Text(stringResource(Res.string.cloakroom_inventory_finish_without))
+            }
+        }
     }
 }
 

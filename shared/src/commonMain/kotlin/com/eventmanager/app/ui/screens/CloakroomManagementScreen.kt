@@ -5,8 +5,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -41,7 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,7 +62,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.cloakroom.CloakroomCardState
 import com.eventmanager.app.data.cloakroom.CloakroomTransitions
@@ -83,7 +78,6 @@ import com.eventmanager.app.resources.cloakroom_assign_chain
 import com.eventmanager.app.resources.cloakroom_assign_chain_offer
 import com.eventmanager.app.resources.cloakroom_assign_new_card
 import com.eventmanager.app.resources.cloakroom_card_uid_label
-import com.eventmanager.app.resources.cloakroom_cards_to_redo
 import com.eventmanager.app.resources.cloakroom_comment_label
 import com.eventmanager.app.resources.cloakroom_delete_number
 import com.eventmanager.app.resources.cloakroom_delete_number_confirm
@@ -133,9 +127,8 @@ fun CloakroomManagementScreen(viewModel: EventManagerViewModel, onBack: () -> Un
     var selectedVenueName by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = options.firstOrNull { it.venueName == selectedVenueName } ?: options.firstOrNull()
     val venueCards = remember(orgCards, selected) { selected?.let { orgCards.forVenue(it) }.orEmpty() }
-    val lostCards = remember(orgCards) {
-        orgCards.filter { it.state == CloakroomCardState.LOST }
-            .sortedWith(compareBy({ it.venueName.lowercase() }, { it.number }))
+    val venuesWithLostCards = remember(orgCards, options) {
+        options.filter { option -> orgCards.forVenue(option).any { it.state == CloakroomCardState.LOST } }.toSet()
     }
     val emptyTargets = venueCards.filter { it.state == CloakroomCardState.EMPTY }
     // Numbers can only be added to a venue that still exists, not to a name only left on cards.
@@ -163,7 +156,7 @@ fun CloakroomManagementScreen(viewModel: EventManagerViewModel, onBack: () -> Un
         options = options,
         selected = selected,
         venueCards = venueCards,
-        lostCards = lostCards,
+        venuesWithLostCards = venuesWithLostCards,
         stateFilter = stateFilter,
         addEnabled = selectedIsActiveVenue,
         onSelectVenue = { selectedVenueName = it.venueName },
@@ -171,8 +164,6 @@ fun CloakroomManagementScreen(viewModel: EventManagerViewModel, onBack: () -> Un
         onAdd = { showAddDialog = true },
         onChain = { assignRequest = CloakroomAssignRequest(emptyTargets, chain = true) },
         onOpenNumber = { detailId = it.id },
-        onAssignNew = { assignRequest = CloakroomAssignRequest(listOf(it), chain = false) },
-        onRejectLoss = { viewModel.cancelCloakroomLoss(it) },
         onBack = onBack,
     )
 
@@ -263,13 +254,16 @@ fun CloakroomManagementScreen(viewModel: EventManagerViewModel, onBack: () -> Un
     }
 }
 
-/** The page without its dialogs: every number of the venue is one tile, opened with a tap. */
+/**
+ * The page without its dialogs: every number of the venue is one tile, opened with a tap. Lost
+ * cards have no list of their own: they are the red tiles, and their details are in the dialog.
+ */
 @Composable
 internal fun CloakroomManagementContent(
     options: List<CloakroomVenueRef>,
     selected: CloakroomVenueRef?,
     venueCards: List<CloakroomCard>,
-    lostCards: List<CloakroomCard>,
+    venuesWithLostCards: Set<CloakroomVenueRef>,
     stateFilter: CloakroomCardState?,
     addEnabled: Boolean,
     onSelectVenue: (CloakroomVenueRef) -> Unit,
@@ -277,8 +271,6 @@ internal fun CloakroomManagementContent(
     onAdd: () -> Unit,
     onChain: () -> Unit,
     onOpenNumber: (CloakroomCard) -> Unit,
-    onAssignNew: (CloakroomCard) -> Unit,
-    onRejectLoss: (CloakroomCard) -> Unit,
     onBack: () -> Unit,
 ) {
     val isCompact = isCompactScreen()
@@ -330,20 +322,14 @@ internal fun CloakroomManagementContent(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
-            // Lost cards of every venue come first: they are what the admin has to act on.
-            if (lostCards.isNotEmpty()) {
-                fullWidth("lost") {
-                    CloakroomLostBlock(
-                        lostCards = lostCards,
-                        isCompact = isCompact,
-                        onAssignNew = onAssignNew,
-                        onRejectLoss = onRejectLoss,
-                    )
-                }
-            }
             if (options.isNotEmpty()) {
                 fullWidth("venues") {
-                    CloakroomVenueChips(options = options, selected = selected, onSelect = onSelectVenue)
+                    CloakroomVenueChips(
+                        options = options,
+                        selected = selected,
+                        withLostCards = venuesWithLostCards,
+                        onSelect = onSelectVenue,
+                    )
                 }
             }
             fullWidth("actions") {
@@ -375,10 +361,12 @@ private fun LazyGridScope.fullWidth(key: String, content: @Composable () -> Unit
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
+/** The venues of the organisation. A venue with lost cards carries the same warning as its red numbers. */
 @Composable
 private fun CloakroomVenueChips(
     options: List<CloakroomVenueRef>,
     selected: CloakroomVenueRef?,
+    withLostCards: Set<CloakroomVenueRef>,
     onSelect: (CloakroomVenueRef) -> Unit,
 ) {
     Row(
@@ -393,6 +381,18 @@ private fun CloakroomVenueChips(
                 label = { Text(option.venueName, maxLines = 1) },
                 leadingIcon = if (isSelected) {
                     { Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                } else {
+                    null
+                },
+                trailingIcon = if (option in withLostCards) {
+                    {
+                        Icon(
+                            Icons.Default.Warning,
+                            contentDescription = cloakroomStateLabel(CloakroomCardState.LOST),
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 } else {
                     null
                 },
@@ -425,133 +425,6 @@ private fun CloakroomStateChips(
                 onClick = { onSelect(state) },
                 label = { Text("$label · $count", maxLines = 1) },
             )
-        }
-    }
-}
-
-@Composable
-private fun CloakroomLostBlock(
-    lostCards: List<CloakroomCard>,
-    isCompact: Boolean,
-    onAssignNew: (CloakroomCard) -> Unit,
-    onRejectLoss: (CloakroomCard) -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(Icons.Default.Warning, contentDescription = null)
-                Text(
-                    stringResource(Res.string.cloakroom_cards_to_redo),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            lostCards.forEach { card ->
-                CloakroomLostRow(
-                    card = card,
-                    isCompact = isCompact,
-                    onAssignNew = { onAssignNew(card) },
-                    onRejectLoss = { onRejectLoss(card) },
-                )
-            }
-        }
-    }
-}
-
-/** One lost card. On a phone the actions sit under the text, on a wide screen at the end of the row. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CloakroomLostRow(card: CloakroomCard, isCompact: Boolean, onAssignNew: () -> Unit, onRejectLoss: () -> Unit) {
-    val info: @Composable (Modifier) -> Unit = { modifier ->
-        Row(
-            modifier = modifier,
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError,
-            ) {
-                Text(
-                    card.number.toString(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    "${card.venueName} · ${stringResource(Res.string.cloakroom_lost_on, formatCloakroomDayMonth(card.lostAt))}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val comment = card.lostComment.trim()
-                if (comment.isNotEmpty()) {
-                    Text(
-                        comment,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontStyle = FontStyle.Italic,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-    val actions: @Composable () -> Unit = {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            FilledTonalButton(onClick = onAssignNew) {
-                Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.cloakroom_assign_new_card))
-            }
-            TextButton(onClick = onRejectLoss) {
-                Text(stringResource(Res.string.cloakroom_reject_loss))
-            }
-        }
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        if (isCompact) {
-            Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                info(Modifier.fillMaxWidth())
-                actions()
-            }
-        } else {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                info(Modifier.weight(1f))
-                actions()
-            }
         }
     }
 }
@@ -688,6 +561,41 @@ internal fun CloakroomNumberDialog(
     }
 }
 
+/** When the card was declared lost and the comment left with it, in the red of its tile. */
+@Composable
+private fun CloakroomLostNotice(card: CloakroomCard) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = colorScheme.errorContainer,
+        contentColor = colorScheme.onErrorContainer,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                Icons.Default.Warning,
+                contentDescription = null,
+                tint = colorScheme.error,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(Res.string.cloakroom_lost_on, formatCloakroomDayMonth(card.lostAt)),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                val comment = card.lostComment.trim()
+                if (comment.isNotEmpty()) {
+                    Text(comment, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun CloakroomNumberDetails(
     card: CloakroomCard,
@@ -699,34 +607,21 @@ internal fun CloakroomNumberDetails(
     val state = card.state
     val colorScheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AssistChip(
-            onClick = {},
-            label = { Text(cloakroomStateLabel(state), style = MaterialTheme.typography.labelLarge) },
-            leadingIcon = {
-                Icon(
-                    if (state == CloakroomCardState.ACTIVE) Icons.Default.CheckCircle else cloakroomStateIcon(state),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = if (state == CloakroomCardState.LOST) colorScheme.error else colorScheme.primary,
-                )
-            },
-        )
         if (state == CloakroomCardState.LOST) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    stringResource(Res.string.cloakroom_lost_on, formatCloakroomDayMonth(card.lostAt)),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                val comment = card.lostComment.trim()
-                if (comment.isNotEmpty()) {
-                    Text(
-                        comment,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontStyle = FontStyle.Italic,
-                        color = colorScheme.onSurfaceVariant,
+            CloakroomLostNotice(card)
+        } else {
+            AssistChip(
+                onClick = {},
+                label = { Text(cloakroomStateLabel(state), style = MaterialTheme.typography.labelLarge) },
+                leadingIcon = {
+                    Icon(
+                        if (state == CloakroomCardState.ACTIVE) Icons.Default.CheckCircle else cloakroomStateIcon(state),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = colorScheme.primary,
                     )
-                }
-            }
+                },
+            )
         }
         if (card.activeUid.isNotBlank()) {
             Surface(

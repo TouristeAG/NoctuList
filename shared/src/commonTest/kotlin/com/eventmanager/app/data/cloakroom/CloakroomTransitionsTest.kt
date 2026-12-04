@@ -114,18 +114,6 @@ class CloakroomTransitionsTest {
     }
 
     @Test
-    fun lossTargetCases() {
-        val lost = CloakroomTransitions.declareLost(active(38, "05B41F22"), "", 100L)!!
-        val cards = listOf(empty(36), active(37), lost)
-        assertEquals(CloakroomLossTarget.NotANumber, findCloakroomLossTarget(cards, ""))
-        assertEquals(CloakroomLossTarget.NotANumber, findCloakroomLossTarget(cards, "12a"))
-        assertEquals(CloakroomLossTarget.UnknownNumber, findCloakroomLossTarget(cards, "99"))
-        assertEquals(CloakroomLossTarget.NoCard, findCloakroomLossTarget(cards, "36"))
-        assertEquals(CloakroomLossTarget.AlreadyLost, findCloakroomLossTarget(cards, "38"))
-        assertIs<CloakroomLossTarget.Ok>(findCloakroomLossTarget(cards, " 37 "))
-    }
-
-    @Test
     fun withoutFormerRemovesMatchingOnly() {
         val card = CloakroomTransitions.assign(active(), "05B41F22", 100L)
         val cleaned = CloakroomTransitions.withoutFormer(card, "04a31f22", 200L)
