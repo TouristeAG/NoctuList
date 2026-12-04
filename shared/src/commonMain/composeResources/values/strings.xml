@@ -659,6 +659,7 @@
     <string name="welcome_desktop_tagline">Pick a workspace to get started</string>
     <string name="welcome_ticketing_hint">Scan tickets and manage door entry</string>
     <string name="welcome_pos_hint">Take sales at the register</string>
+    <string name="welcome_cloakroom_hint">Check cards at pickup</string>
     <string name="welcome_admin_sync_ready">Admin access ready</string>
     <string name="welcome_background_sync_content_description">Syncing with Google Sheets to verify admin access</string>
 

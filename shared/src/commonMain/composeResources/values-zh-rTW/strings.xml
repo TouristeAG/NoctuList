@@ -550,6 +550,7 @@
     <string name="welcome_desktop_tagline">選擇一個工作區開始</string>
     <string name="welcome_ticketing_hint">掃描門票並管理入場</string>
     <string name="welcome_pos_hint">在櫃檯收款</string>
+    <string name="welcome_cloakroom_hint">取衣時核對卡片</string>
     <string name="welcome_admin_sync_ready">管理員存取已就緒</string>
     <string name="welcome_background_sync_content_description">正在與 Google 試算表同步以驗證管理員權限</string>
 

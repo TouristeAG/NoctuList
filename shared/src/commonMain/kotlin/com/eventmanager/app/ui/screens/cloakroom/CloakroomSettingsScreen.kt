@@ -36,6 +36,7 @@ import com.eventmanager.app.data.cloakroom.CloakroomVenueRef
 import com.eventmanager.app.data.cloakroom.cloakroomVenueOptions
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.platform.LocalPlatformContext
+import com.eventmanager.app.platform.PlatformBackHandler
 import com.eventmanager.app.platform.isDesktop
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.back
@@ -69,6 +70,9 @@ fun CloakroomSettingsScreen(
     var pickingVenue by remember { mutableStateOf(false) }
     var soundEnabled by remember { mutableStateOf(settingsManager.isCloakroomSoundEnabled()) }
     var vibrationEnabled by remember { mutableStateOf(settingsManager.isCloakroomVibrationEnabled()) }
+
+    // Composed after the caller's handler, so system back closes the venue step first.
+    PlatformBackHandler(enabled = pickingVenue) { pickingVenue = false }
 
     if (pickingVenue) {
         Column(Modifier.fillMaxSize()) {

@@ -550,6 +550,7 @@
     <string name="welcome_desktop_tagline">选择一个工作区开始</string>
     <string name="welcome_ticketing_hint">扫描门票并管理入场</string>
     <string name="welcome_pos_hint">在柜台收款</string>
+    <string name="welcome_cloakroom_hint">取衣时核对卡片</string>
     <string name="welcome_admin_sync_ready">管理员访问已就绪</string>
     <string name="welcome_background_sync_content_description">正在与 Google 表格同步以验证管理员权限</string>
 

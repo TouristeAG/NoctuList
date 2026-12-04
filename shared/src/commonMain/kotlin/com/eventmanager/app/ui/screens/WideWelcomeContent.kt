@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PointOfSale
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.admin_mode
+import com.eventmanager.app.resources.cloakroom_mode
 import com.eventmanager.app.resources.nunito_black
 import com.eventmanager.app.resources.nunito_bold
 import com.eventmanager.app.resources.nunito_extrabold
@@ -64,6 +66,7 @@ import com.eventmanager.app.resources.nunito_regular_italic
 import com.eventmanager.app.resources.nunito_semibold
 import com.eventmanager.app.resources.pos_welcome_button
 import com.eventmanager.app.resources.ticket_check_mode
+import com.eventmanager.app.resources.welcome_cloakroom_hint
 import com.eventmanager.app.resources.welcome_desktop_tagline
 import com.eventmanager.app.resources.welcome_pos_hint
 import com.eventmanager.app.resources.welcome_ticketing_hint
@@ -95,7 +98,7 @@ fun rememberWideWelcomeFontFamily(): FontFamily {
 }
 
 /**
- * Dual-card welcome chooser used on desktop and large tablets.
+ * Two or three card welcome chooser used on desktop and large tablets.
  * Callers own backgrounds / org switcher / platform-specific sync banners.
  */
 @Composable
@@ -107,6 +110,7 @@ fun WideWelcomeContent(
     modifier: Modifier = Modifier,
     hoverEnabled: Boolean = false,
     syncSlot: @Composable () -> Unit = {},
+    onCloakroomSelected: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDarkWelcomeUi = colorScheme.surface.luminance() < 0.5f
@@ -150,7 +154,7 @@ fun WideWelcomeContent(
 
         Row(
             modifier = Modifier
-                .widthIn(max = 760.dp)
+                .widthIn(max = if (onCloakroomSelected != null) 1140.dp else 760.dp)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -174,6 +178,18 @@ fun WideWelcomeContent(
                 hoverEnabled = hoverEnabled,
                 modifier = Modifier.weight(1f),
             )
+            if (onCloakroomSelected != null) {
+                WideWelcomeModeCard(
+                    title = stringResource(Res.string.cloakroom_mode),
+                    subtitle = stringResource(Res.string.welcome_cloakroom_hint),
+                    icon = Icons.Default.Checkroom,
+                    emphasized = false,
+                    fontFamily = welcomeFont,
+                    onClick = onCloakroomSelected,
+                    hoverEnabled = hoverEnabled,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
 
         Spacer(Modifier.height(28.dp))

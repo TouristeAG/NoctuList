@@ -659,6 +659,7 @@
     <string name="welcome_desktop_tagline">शुरू करने के लिए एक कार्यक्षेत्र चुनें</string>
     <string name="welcome_ticketing_hint">टिकट स्कैन करें और प्रवेश प्रबंधित करें</string>
     <string name="welcome_pos_hint">काउंटर पर बिक्री लें</string>
+    <string name="welcome_cloakroom_hint">वापसी पर कार्ड जाँचें</string>
     <string name="welcome_admin_sync_ready">व्यवस्थापक पहुँच तैयार</string>
     <string name="welcome_background_sync_content_description">व्यवस्थापक पहुंच सत्यापित करने के लिए Google शीट के साथ समन्वयित किया जा रहा है</string>
 

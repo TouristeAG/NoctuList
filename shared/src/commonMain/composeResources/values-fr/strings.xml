@@ -420,6 +420,7 @@
     <string name="welcome_desktop_tagline">Choisissez un espace pour commencer</string>
     <string name="welcome_ticketing_hint">Scanner les billets et gérer l’entrée</string>
     <string name="welcome_pos_hint">Encaisser les ventes au comptoir</string>
+    <string name="welcome_cloakroom_hint">Vérifier les cartes au rendu</string>
     <string name="welcome_admin_sync_ready">Accès admin prêt</string>
     <string name="welcome_background_sync_content_description">Synchronisation avec Google Sheets pour vérifier l'accès admin</string>
 

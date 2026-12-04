@@ -3,6 +3,7 @@ package com.eventmanager.app.ui
 import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
+import com.eventmanager.app.ui.screens.cloakroom.CloakroomFlow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -145,6 +146,7 @@ actual fun AppRootContent(
         val adminOrgPickerScope = rememberCoroutineScope()
         var showTicketCheck by nav::showTicketCheck
         var showPos by nav::showPos
+        var showCloakroom by nav::showCloakroom
         var selectedTab by nav::selectedTab
         var previousTab by nav::previousTab
         var showJobTypeManagement by nav::showJobTypeManagement
@@ -168,6 +170,7 @@ actual fun AppRootContent(
                 showWelcome = true
                 showAdminAuth = false
                 showTicketCheck = false
+                showCloakroom = false
                 showPos = false
                 nav.showAdminSetup = false
             }
@@ -187,6 +190,7 @@ actual fun AppRootContent(
                     showWelcome = true
                     showAdminAuth = false
                     showTicketCheck = false
+                    showCloakroom = false
                     showPos = false
                     nav.showAdminSetup = false
                     onThemeModeChanged(settingsManager.getThemeMode())
@@ -359,6 +363,12 @@ actual fun AppRootContent(
                                 showWelcome = false
                                 showPos = true
                             },
+                            onCloakroomSelected = if (viewModel.isCloakroomEnabled()) {
+                                {
+                                    showWelcome = false
+                                    showCloakroom = true
+                                }
+                            } else null,
                             showAdminAccessSyncIndicator = !adminPrecheckComplete
                         )
                     }
@@ -404,11 +414,12 @@ actual fun AppRootContent(
 
                 var showDeviceTimeErrorDialog by remember { mutableStateOf(false) }
 
-                val adminSurfaceActive = !showWelcome && !showAdminAuth && !showTicketCheck && !showPos
+                val adminSurfaceActive = !showWelcome && !showAdminAuth && !showTicketCheck && !showPos && !showCloakroom
                 val endAdminSession by rememberUpdatedState {
                     showWelcome = true
                     showAdminAuth = false
                     showTicketCheck = false
+                    showCloakroom = false
                     showPos = false
                     selectedTab = AdminTab.Dashboard.index
                     showJobTypeManagement = false
@@ -445,8 +456,8 @@ actual fun AppRootContent(
                     }
                 }
 
-                DisposableEffect(showAdminAuth, showTicketCheck, showPos, selectedTab, showQRScanner, showSyncErrorDialog) {
-                    val inAdmin = !showAdminAuth && !showTicketCheck && !showPos
+                DisposableEffect(showAdminAuth, showTicketCheck, showPos, showCloakroom, selectedTab, showQRScanner, showSyncErrorDialog) {
+                    val inAdmin = !showAdminAuth && !showTicketCheck && !showPos && !showCloakroom
                     DesktopNavigationHooks.openSettingsTab = if (inAdmin) {
                         { selectedTab = AdminTab.Settings.index }
                     } else null
@@ -511,6 +522,7 @@ actual fun AppRootContent(
                                 showPos = false
                                 showWelcome = false
                                 showTicketCheck = false
+                                showCloakroom = false
                                 showSetupWizard = true
                             },
                         )
@@ -540,6 +552,33 @@ actual fun AppRootContent(
                             },
                             onFactoryResetComplete = {
                                 showTicketCheck = false
+                                showWelcome = false
+                                showSetupWizard = true
+                            },
+                        )
+                    }
+                } else if (showCloakroom) {
+                    DesktopDramaticSpaceEntrance(
+                        enabled = pageAnimationsEnabled,
+                        space = DesktopSpaceEntrance.Billeterie,
+                    ) {
+                        if (!skipStartupSync) {
+                            DeferredUntilSpaceEntranceSettled {
+                                withContext(Dispatchers.IO) { viewModel.performAutomaticFullSyncIfNeeded() }
+                            }
+                        }
+                        val salesItems by viewModel.salesSheetItems.collectAsState()
+                        CloakroomFlow(
+                            viewModel = viewModel,
+                            salesItems = salesItems,
+                            volunteers = volunteers,
+                            guests = guests,
+                            onExit = {
+                                showCloakroom = false
+                                showWelcome = true
+                            },
+                            onFactoryResetComplete = {
+                                showCloakroom = false
                                 showWelcome = false
                                 showSetupWizard = true
                             },
@@ -736,6 +775,7 @@ actual fun AppRootContent(
                                                 showQRScanner = false
                                                 showAdminAuth = false
                                                 showTicketCheck = false
+                                                showCloakroom = false
                                                 showPos = false
                                                 showWelcome = false
                                                 selectedTab = AdminTab.Dashboard.index
@@ -945,6 +985,7 @@ private fun DesktopWelcomeScreen(
     onAdminSelected: () -> Unit,
     onTicketCheckSelected: () -> Unit,
     onPosSelected: () -> Unit,
+    onCloakroomSelected: (() -> Unit)?,
     showAdminAccessSyncIndicator: Boolean
 ) {
     val appName = stringResource(Res.string.app_name)
@@ -963,6 +1004,7 @@ private fun DesktopWelcomeScreen(
             onAdminSelected = onAdminSelected,
             onTicketCheckSelected = onTicketCheckSelected,
             onPosSelected = onPosSelected,
+            onCloakroomSelected = onCloakroomSelected,
             hoverEnabled = true,
             syncSlot = {
                 DesktopWelcomeAdminSyncSlot(

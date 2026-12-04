@@ -39,6 +39,7 @@
     <string name="pos_negative_balance_message">Le tampon de crédits a été utilisé. Le solde du compte est maintenant %1$s.</string>
     <string name="amount_label">Montant</string>
     <string name="pos_welcome_button">POS interne</string>
+    <string name="cloakroom_mode">Vestiaire</string>
     <string name="admin_label">Admin</string>
     <string name="admin_yes">Oui</string>
     <string name="admin_no">Non</string>

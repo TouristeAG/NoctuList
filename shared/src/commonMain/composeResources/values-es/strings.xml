@@ -550,6 +550,7 @@
     <string name="welcome_desktop_tagline">Elige un espacio para empezar</string>
     <string name="welcome_ticketing_hint">Escanear entradas y gestionar el acceso</string>
     <string name="welcome_pos_hint">Cobrar las ventas en la barra</string>
+    <string name="welcome_cloakroom_hint">Comprobar las tarjetas en la recogida</string>
     <string name="welcome_admin_sync_ready">Acceso de administrador listo</string>
     <string name="welcome_background_sync_content_description">Sincronizando con Google Sheets para comprobar el acceso de administrador</string>
 

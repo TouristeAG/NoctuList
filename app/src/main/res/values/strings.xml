@@ -303,6 +303,7 @@
     <string name="pos_negative_balance_message">The purchase credit buffer was used. The account balance is now %1$s.</string>
     <string name="amount_label">Amount</string>
     <string name="pos_welcome_button">Internal POS</string>
+    <string name="cloakroom_mode">Cloakroom</string>
     <string name="sales_items_management_title">Sales Items Management</string>
     <string name="sales_items_management_description">Configure sales items synced from Google Sheets</string>
     <string name="manage_sales_items">Manage Sales Items</string>

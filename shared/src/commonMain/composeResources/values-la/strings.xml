@@ -659,6 +659,7 @@
     <string name="welcome_desktop_tagline">Elige spatium operis ut incipias</string>
     <string name="welcome_ticketing_hint">Tesseras lege et introitum administra</string>
     <string name="welcome_pos_hint">Venditiones ad mensam accipe</string>
+    <string name="welcome_cloakroom_hint">Chartas in redditione inspice</string>
     <string name="welcome_admin_sync_ready">Aditus administratoris paratus</string>
     <string name="welcome_background_sync_content_description">Sync cum Google schedae ut quin admin accessum</string>
 

@@ -303,6 +303,7 @@
     <string name="currency_setting_label">मुद्रा</string>
     <string name="currency_setting_description">खाता शेष और पीओएस के लिए मुद्रा दिखाई गई</string>
     <string name="pos_welcome_button">आंतरिक पीओएस</string>
+    <string name="cloakroom_mode">क्लोकरूम</string>
     <string name="sales_items_management_title">बिक्री वस्तु प्रबंधन</string>
     <string name="sales_items_management_description">Google शीट्स से समन्वयित बिक्री आइटम कॉन्फ़िगर करें</string>
     <string name="manage_sales_items">बिक्री आइटम प्रबंधित करें</string>

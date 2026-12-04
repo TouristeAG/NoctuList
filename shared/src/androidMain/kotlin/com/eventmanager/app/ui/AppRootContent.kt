@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.LocalBar
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -143,6 +144,7 @@ import com.eventmanager.app.ui.screens.BilleterieSettingsScreen
 import com.eventmanager.app.ui.screens.GuestListPdfScreen
 import com.eventmanager.app.ui.screens.PosAccountingReportScreen
 import com.eventmanager.app.ui.screens.PosFlow
+import com.eventmanager.app.ui.screens.cloakroom.CloakroomFlow
 import com.eventmanager.app.ui.screens.WideBilleterieHomeScreen
 import com.eventmanager.app.ui.screens.WideWelcomeContent
 import com.eventmanager.app.ui.screens.performPosFlowExit
@@ -232,12 +234,14 @@ actual fun AppRootContent(
     val adminOrgPickerScope = rememberCoroutineScope()
     var showTicketCheck by rememberSaveable { mutableStateOf(false) }
     var showPos by rememberSaveable { mutableStateOf(false) }
+    var showCloakroom by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openWelcomeAfterSetup) {
         if (openWelcomeAfterSetup) {
             showWelcome = true
             showAdminAuth = false
             showAdminOrgPicker = false
             showTicketCheck = false
+            showCloakroom = false
             showPos = false
         }
     }
@@ -304,6 +308,7 @@ actual fun AppRootContent(
                 showAdminAuth = false
                 showAdminOrgPicker = false
                 showTicketCheck = false
+                showCloakroom = false
                 showPos = false
                 // Resolution scale is applied in attachBaseContext; recreate so layout size matches prefs.
                 (appContext as? Activity)?.recreate()
@@ -487,6 +492,12 @@ actual fun AppRootContent(
                             showWelcome = false
                             showPos = true
                         },
+                        onCloakroomSelected = if (viewModel.isCloakroomEnabled()) {
+                            {
+                                showWelcome = false
+                                showCloakroom = true
+                            }
+                        } else null,
                         showAdminAccessSyncIndicator = !adminPrecheckComplete,
                         viewModel = viewModel,
                     )
@@ -544,11 +555,12 @@ actual fun AppRootContent(
         val isAnnouncementSending by viewModel.isAnnouncementSending.collectAsState()
 
         // Admin session: auto-return to welcome after idle timeout, screen off, or device lock.
-        val adminSurfaceActive = !showWelcome && !showAdminAuth && !showTicketCheck && !showPos
+        val adminSurfaceActive = !showWelcome && !showAdminAuth && !showTicketCheck && !showPos && !showCloakroom
         val endAdminSession by rememberUpdatedState {
             showWelcome = true
             showAdminAuth = false
             showTicketCheck = false
+            showCloakroom = false
             showPos = false
             selectedTab = 0
             showJobTypeManagement = false
@@ -909,6 +921,40 @@ actual fun AppRootContent(
                 }
             }
             }
+        } else if (showCloakroom) {
+            DramaticSpaceEntrance(
+                enabled = pageAnimationsEnabled,
+                space = SpaceEntrance.Billeterie,
+            ) {
+                if (!skipStartupSync) {
+                    DeferredUntilSpaceEntranceSettled {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            try {
+                                viewModel.performAutomaticFullSyncIfNeeded()
+                            } catch (e: Exception) {
+                                println("❌ Sync error: ${e.message}")
+                                e.printStackTrace()
+                            }
+                        }
+                    }
+                }
+                val salesItems by viewModel.salesSheetItems.collectAsState()
+                CloakroomFlow(
+                    viewModel = viewModel,
+                    salesItems = salesItems,
+                    volunteers = volunteers,
+                    guests = guests,
+                    onExit = {
+                        showCloakroom = false
+                        showWelcome = true
+                    },
+                    onFactoryResetComplete = {
+                        showCloakroom = false
+                        showWelcome = false
+                        showSetupWizard = true
+                    },
+                )
+            }
         } else {
         DramaticSpaceEntrance(
             enabled = pageAnimationsEnabled,
@@ -1138,6 +1184,7 @@ actual fun AppRootContent(
                         showWelcome = true
                         showAdminAuth = false
                         showTicketCheck = false
+                        showCloakroom = false
                         showPos = false
                         selectedTab = 0
                         showJobTypeManagement = false
@@ -1385,6 +1432,7 @@ if (pageAnimationsEnabled) {
                                         showWelcome = true
                                         showAdminAuth = false
                                         showTicketCheck = false
+                                        showCloakroom = false
                                         showPos = false
                                         selectedTab = 0
                                     },
@@ -1429,6 +1477,7 @@ if (pageAnimationsEnabled) {
                                             showWelcome = false
                                             showAdminAuth = false
                                             showTicketCheck = false
+                                            showCloakroom = false
                                             selectedTab = 0
                                             showSetupWizard = true
                                         },
@@ -1493,6 +1542,7 @@ if (pageAnimationsEnabled) {
                                     showWelcome = true
                                     showAdminAuth = false
                                     showTicketCheck = false
+                                    showCloakroom = false
                                     showPos = false
                                     selectedTab = 0
                                 },
@@ -1537,6 +1587,7 @@ if (pageAnimationsEnabled) {
                                         showWelcome = false
                                         showAdminAuth = false
                                         showTicketCheck = false
+                                        showCloakroom = false
                                         selectedTab = 0
                                         showSetupWizard = true
                                     },
@@ -2752,6 +2803,7 @@ fun WelcomeScreen(
     onPosSelected: () -> Unit = {},
     showAdminAccessSyncIndicator: Boolean = false,
     viewModel: EventManagerViewModel? = null,
+    onCloakroomSelected: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val settingsManager = remember { settingsManagerFor(context) }
@@ -2813,6 +2865,12 @@ fun WelcomeScreen(
                     onPosSelected = {
                         performStrongHaptic(vibrator)
                         onPosSelected()
+                    },
+                    onCloakroomSelected = onCloakroomSelected?.let { select ->
+                        {
+                            performStrongHaptic(vibrator)
+                            select()
+                        }
                     },
                     hoverEnabled = false,
                     syncSlot = {
@@ -3131,6 +3189,32 @@ fun WelcomeScreen(
                         }
 
                         Spacer(Modifier.height(12.dp))
+
+                        if (onCloakroomSelected != null) {
+                            WelcomeSecondaryButton(
+                                onClick = {
+                                    performStrongHaptic(vibrator)
+                                    onCloakroomSelected()
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(if (isLandscape) 44.dp else 56.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.Checkroom,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = context.getString(R.string.cloakroom_mode),
+                                    style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+                        }
 
                         WelcomeSecondaryButton(
                             onClick = {
