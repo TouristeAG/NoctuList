@@ -33,4 +33,11 @@ class NfcUidTest {
         assertFalse(NfcUid.matches("04AABBCCDDEE80", "04AABBCD112233"))
         assertFalse(NfcUid.matches("", "04AABBCC"))
     }
+
+    @Test
+    fun exactMatchIgnoresPrefixRule() {
+        assertFalse(NfcUid.isExactMatch("04AABBCC", "04AABBCC112233"))
+        assertTrue(NfcUid.isExactMatch("04aabbcc", "04:AA:BB:CC"))
+        assertTrue(NfcUid.isExactMatch("AABBCCDD", "DDCCBBAA"))
+    }
 }

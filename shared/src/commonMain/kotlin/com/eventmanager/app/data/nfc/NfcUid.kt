@@ -24,6 +24,14 @@ object NfcUid {
         return cascadeEquivalent(reversedA, b) || cascadeEquivalent(a, reversedB)
     }
 
+    /** True when the normalized values are equal, or equal after byte reversal. No prefix rule. */
+    fun isExactMatch(stored: String, scanned: String): Boolean {
+        val a = normalize(stored)
+        val b = normalize(scanned)
+        if (a.isEmpty() || b.isEmpty()) return false
+        return a == b || reverseHexBytes(a) == b
+    }
+
     private fun cascadeEquivalent(a: String, b: String): Boolean {
         if (!isPlausibleHexUid(a) || !isPlausibleHexUid(b)) return false
         val (shorter, longer) = if (a.length <= b.length) a to b else b to a
