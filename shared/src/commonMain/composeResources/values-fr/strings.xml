@@ -41,7 +41,7 @@
     <string name="pos_negative_balance_title">Compte désormais négatif</string>
     <string name="pos_negative_balance_message">Le tampon de crédits a été utilisé. Le solde du compte est maintenant %1$s.</string>
     <string name="pos_title">POS</string>
-    <string name="pos_welcome_button">POS interne</string>
+    <string name="pos_welcome_button">POS</string>
     <string name="pos_background_animation_title">Arrière-plan POS</string>
     <string name="pos_background_animation_description">Choisissez un arrière-plan animé pour les écrans POS uniquement</string>
     <string name="pos_scan_customer">Scanner carte ou QR</string>
@@ -437,9 +437,9 @@
     <string name="startup_splash_syncing">Synchronisation de vos données…</string>
     <string name="startup_splash_preparing">Préparation Billetterie, POS et Admin…</string>
     <string name="welcome_desktop_tagline">Choisissez un espace pour commencer</string>
-    <string name="welcome_ticketing_hint">Scanner les billets et gérer l’entrée</string>
-    <string name="welcome_pos_hint">Encaisser les ventes au comptoir</string>
-    <string name="welcome_cloakroom_hint">Vérifier les cartes au rendu</string>
+    <string name="welcome_ticketing_hint">Gestion de la guestlist et avantages bénévoles</string>
+    <string name="welcome_pos_hint">Encaisser les ventes avec crédits internes</string>
+    <string name="welcome_cloakroom_hint">Gestion des cartes du Vestiaire</string>
     <string name="welcome_admin_sync_ready">Accès admin prêt</string>
     <string name="welcome_background_sync_content_description">Synchronisation avec Google Sheets pour vérifier l'accès admin</string>
 

@@ -47,9 +47,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.LocalBar
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.ConfirmationNumber
-import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -88,7 +85,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -98,7 +94,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -118,9 +113,6 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.layout.BoxWithConstraints
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.eventmanager.app.data.database.EventManagerDatabase
@@ -146,6 +138,7 @@ import com.eventmanager.app.ui.screens.PosAccountingReportScreen
 import com.eventmanager.app.ui.screens.PosFlow
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomFlow
 import com.eventmanager.app.ui.screens.WideBilleterieHomeScreen
+import com.eventmanager.app.ui.screens.CompactWelcomeContent
 import com.eventmanager.app.ui.screens.WideWelcomeContent
 import com.eventmanager.app.ui.screens.performPosFlowExit
 import com.eventmanager.app.ui.screens.SalesSheetItemManagementScreen
@@ -154,7 +147,6 @@ import com.eventmanager.app.ui.screens.CloakroomManagementScreen
 import com.eventmanager.app.ui.screens.GuestFormManagementScreen
 import com.eventmanager.app.ui.screens.VolunteerScreen
 import com.eventmanager.app.ui.theme.EventManagerTheme
-import com.eventmanager.app.ui.theme.ThemeMode
 import com.eventmanager.app.ui.transitions.DeferredUntilSpaceEntranceSettled
 import com.eventmanager.app.ui.transitions.DramaticSpaceEntrance
 import com.eventmanager.app.ui.transitions.SpaceEntrance
@@ -169,8 +161,6 @@ import com.eventmanager.app.ui.components.BackgroundAnimationStyle
 import com.eventmanager.app.ui.components.FirebaseOrgSwitcher
 import com.eventmanager.app.ui.components.FirebaseOrgSwitcherPlacement
 import com.eventmanager.app.ui.components.isFirebaseOrgSwitcherVisible
-import com.eventmanager.app.ui.components.WelcomeForegroundPanel
-import com.eventmanager.app.ui.components.WelcomeSecondaryButton
 import com.eventmanager.app.ui.components.DashboardClockCard
 import com.eventmanager.app.ui.components.SnowAnimation
 import com.eventmanager.app.ui.components.FireworksAnimation
@@ -191,7 +181,6 @@ import android.provider.Settings
 import com.eventmanager.app.ui.components.DeviceTimeErrorDialog
 import com.eventmanager.app.ui.components.SyncStatusDialog
 import com.eventmanager.app.ui.components.SyncStatusPill
-import com.eventmanager.app.utils.ImageUtils
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.DisposableEffect
@@ -2849,15 +2838,6 @@ fun WelcomeScreen(
     // Haptic feedback for start button
     val vibrator = remember { ContextCompat.getSystemService(context, Vibrator::class.java) }
     
-    // Determine if dark theme is active
-    val themeMode = ThemeMode.fromString(settingsManager.getThemeMode())
-    val systemInDarkTheme = isSystemInDarkTheme()
-    val isDarkTheme = when (themeMode) {
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-        ThemeMode.DEFAULT -> systemInDarkTheme
-    }
-    
     // Check if it's Pride Day to customize the UI
     val calendar = Calendar.getInstance()
     val month = calendar.get(Calendar.MONTH)
@@ -2932,26 +2912,13 @@ fun WelcomeScreen(
     }
     
     Scaffold { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-        // Full-bleed launch screen with custom background and bottom CTA
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (isPrideDay) Color.White else colorScheme.surface)
+                .padding(innerPadding)
+                .background(if (isPrideDay) Color.White else colorScheme.surface),
         ) {
-            val logoName = remember(isDarkTheme) {
-                if (isDarkTheme) "launch_logo_dark" else "launch_logo_light"
-            }
-            val logoPlatformContext = remember(context) { createPlatformContext(context) }
             val isLandscape = maxWidth > maxHeight
-            val welcomeMaxWidth = maxWidth
-            val welcomeMaxHeight = maxHeight
-
-            // Animated background (arches or topographic lines).
             AppBackgroundAnimation(
                 style = backgroundAnimationStyle,
                 opacity = backgroundAnimationOpacity,
@@ -2961,339 +2928,48 @@ fun WelcomeScreen(
                 PrideAnimation(enabled = true)
             }
 
-            val buttonColor = if (isPrideDay) {
-                Color(0xFFE40303)
-            } else {
-                colorScheme.primary
-            }
-
-            // Logo + effects centered vertically in the band above the buttons (midpoint top → ticketing CTA)
-            Column(Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (isPrideDay) {
-                                Text(
-                                    text = "Happy Pride! 🏳️‍🌈",
-                                    style = if (isLandscape) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = colorScheme.onBackground,
-                                    modifier = Modifier.padding(bottom = 24.dp)
-                                )
-                            }
-
-                            if (logoName.isNotBlank()) {
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth(if (isLandscape) 0.5f else 0.85f)
-                                        .aspectRatio(1f)
-                                        .padding(if (isLandscape) 16.dp else 24.dp),
-                                    shape = RoundedCornerShape(if (isLandscape) 28.dp else 36.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = colorScheme.surface.copy(alpha = 0.95f)
-                                    ),
-                                    elevation = CardDefaults.cardElevation(
-                                        defaultElevation = 12.dp
-                                    ),
-                                    border = BorderStroke(
-                                        width = 1.5.dp,
-                                        color = colorScheme.primaryContainer.copy(alpha = 0.4f)
-                                    )
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                brush = Brush.radialGradient(
-                                                    colors = listOf(
-                                                        colorScheme.primaryContainer.copy(alpha = 0.25f),
-                                                        colorScheme.surfaceVariant.copy(alpha = 0.1f)
-                                                    )
-                                                ),
-                                                shape = RoundedCornerShape(if (isLandscape) 28.dp else 36.dp)
-                                            )
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    text = "CNL",
-                                    style = if (isLandscape) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displayLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = colorScheme.onBackground
-                                )
-                            }
-                        }
+            CompactWelcomeContent(
+                appName = context.getString(R.string.app_name),
+                isLandscape = isLandscape,
+                onAdminSelected = {
+                    performStrongHaptic(vibrator)
+                    onAdminSelected()
+                },
+                onTicketCheckSelected = {
+                    performStrongHaptic(vibrator)
+                    onTicketCheckSelected()
+                },
+                onPosSelected = {
+                    performStrongHaptic(vibrator)
+                    onPosSelected()
+                },
+                onCloakroomSelected = onCloakroomSelected?.let { select ->
+                    {
+                        performStrongHaptic(vibrator)
+                        select()
                     }
-
-                    if (logoName.isNotBlank()) {
-                        val density = androidx.compose.ui.platform.LocalDensity.current
-                        val maxLogoSizeDp = with(density) {
-                            val maxScreenSize = max(welcomeMaxWidth.value, welcomeMaxHeight.value) * 1.2f
-                            // Keep decode budget modest — full-screen cap caused huge decodes and ANRs on slower devices.
-                            val maxAllowed = 640f
-                            min(maxScreenSize, maxAllowed).dp
-                        }
-
-                        var scaledLogoBitmap by remember(logoName, maxLogoSizeDp) {
-                            mutableStateOf<ImageBitmap?>(null)
-                        }
-                        LaunchedEffect(logoName, maxLogoSizeDp) {
-                            scaledLogoBitmap = null
-                            scaledLogoBitmap = withContext(Dispatchers.Default) {
-                                ImageUtils.loadScaledImageBitmap(
-                                    platformContext = logoPlatformContext,
-                                    resourceName = logoName,
-                                    maxWidthDp = maxLogoSizeDp,
-                                    maxHeightDp = maxLogoSizeDp
-                                )
-                            }
-                        }
-
-                        val logoFadeAlpha by animateFloatAsState(
-                            targetValue = if (scaledLogoBitmap != null) 1f else 0f,
-                            animationSpec = tween(
-                                durationMillis = 220,
-                                easing = FastOutSlowInEasing
-                            ),
-                            label = "welcomeLogoFadeIn"
+                },
+                syncSlot = {
+                    if (showAdminAccessSyncIndicator) {
+                        Spacer(Modifier.height(16.dp))
+                        AdminStartupSyncBanner(
+                            modifier = Modifier
+                                .widthIn(max = 520.dp)
+                                .fillMaxWidth(),
                         )
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                if (isPrideDay) {
-                                    Text(
-                                        text = "Happy Pride! 🏳️‍🌈",
-                                        style = if (isLandscape) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.Transparent,
-                                        modifier = Modifier.padding(bottom = 24.dp)
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(if (isLandscape) 0.5f else 0.85f)
-                                        .aspectRatio(1f)
-                                        .padding(if (isLandscape) 16.dp else 24.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    val logoPadding = if (isLandscape) 6.dp else 8.dp
-                                    val glowOuterRadius = if (isLandscape) 7.dp else 9.dp
-                                    val glowInnerRadius = if (isLandscape) 4.dp else 5.dp
-
-                                    scaledLogoBitmap?.let { bitmap ->
-                                        val outerRadiusPx = with(density) { glowOuterRadius.toPx() }
-                                        val innerRadiusPx = with(density) { glowInnerRadius.toPx() }
-                                        val glowColor = colorScheme.primaryContainer.copy(alpha = 0.85f)
-                                        val glowSamples = 16
-
-                                        // Draw radial glow samples around the PNG alpha edge for a smoother contour.
-                                        repeat(glowSamples) { sample ->
-                                            val angle = (2.0 * PI * sample) / glowSamples
-                                            val cosAngle = cos(angle).toFloat()
-                                            val sinAngle = sin(angle).toFloat()
-                                            Image(
-                                                bitmap = bitmap,
-                                                contentDescription = null,
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .padding(logoPadding)
-                                                    .graphicsLayer {
-                                                        translationX = cosAngle * outerRadiusPx
-                                                        translationY = sinAngle * outerRadiusPx
-                                                        alpha = 0.12f * logoFadeAlpha
-                                                    },
-                                                colorFilter = ColorFilter.tint(glowColor),
-                                                filterQuality = FilterQuality.High
-                                            )
-                                            Image(
-                                                bitmap = bitmap,
-                                                contentDescription = null,
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .padding(logoPadding)
-                                                    .graphicsLayer {
-                                                        translationX = cosAngle * innerRadiusPx
-                                                        translationY = sinAngle * innerRadiusPx
-                                                        alpha = 0.10f * logoFadeAlpha
-                                                    },
-                                                colorFilter = ColorFilter.tint(glowColor),
-                                                filterQuality = FilterQuality.High
-                                            )
-                                        }
-
-                                        Image(
-                                            bitmap = bitmap,
-                                            contentDescription = "App Logo",
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .padding(logoPadding)
-                                                .graphicsLayer { alpha = logoFadeAlpha },
-                                            filterQuality = FilterQuality.High
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
-                }
-
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    WelcomeForegroundPanel(
-                        modifier = Modifier
-                            .fillMaxWidth(if (isLandscape) 0.62f else 0.92f)
-                            .padding(horizontal = 24.dp, vertical = 24.dp),
-                    ) {
-                        if (showAdminAccessSyncIndicator) {
-                            AdminStartupSyncBanner(Modifier.fillMaxWidth())
-                            Spacer(Modifier.height(12.dp))
-                        }
-
-                        val ticketCheckContent: @Composable RowScope.() -> Unit = {
-                            Icon(
-                                Icons.Default.ConfirmationNumber,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = context.getString(R.string.ticket_check_mode),
-                                style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        val ticketCheckModifier = Modifier
-                            .fillMaxWidth()
-                            .height(if (isLandscape) 44.dp else 56.dp)
-                        val onTicketCheckClick = {
-                            performStrongHaptic(vibrator)
-                            onTicketCheckSelected()
-                        }
-                        if (isPrideDay) {
-                            // The red button is the pride day look, not a ticketing accent.
-                            Button(
-                                onClick = onTicketCheckClick,
-                                modifier = ticketCheckModifier,
-                                shape = RoundedCornerShape(if (isLandscape) 22.dp else 28.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = buttonColor,
-                                    contentColor = colorScheme.onPrimary
-                                ),
-                                content = ticketCheckContent,
-                            )
-                        } else {
-                            // Same look as the other modes: no mode stands out on the welcome screen.
-                            WelcomeSecondaryButton(
-                                onClick = onTicketCheckClick,
-                                modifier = ticketCheckModifier,
-                                content = ticketCheckContent,
-                            )
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        WelcomeSecondaryButton(
-                            onClick = {
-                                performStrongHaptic(vibrator)
-                                onPosSelected()
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(if (isLandscape) 44.dp else 56.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.PointOfSale,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = context.getString(R.string.pos_welcome_button),
-                                style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        if (onCloakroomSelected != null) {
-                            WelcomeSecondaryButton(
-                                onClick = {
-                                    performStrongHaptic(vibrator)
-                                    onCloakroomSelected()
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(if (isLandscape) 44.dp else 56.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.Checkroom,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = context.getString(R.string.cloakroom_mode),
-                                    style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            Spacer(Modifier.height(12.dp))
-                        }
-
-                        WelcomeSecondaryButton(
-                            onClick = {
-                                performStrongHaptic(vibrator)
-                                onAdminSelected()
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(if (isLandscape) 44.dp else 56.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.Lock,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = context.getString(R.string.admin_mode),
-                                style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                    }
-                }
-            }
-        }
-        if (viewModel != null) {
-            FirebaseOrgSwitcher(
-                viewModel = viewModel,
-                placement = FirebaseOrgSwitcherPlacement.WelcomeTopEnd,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp),
+                },
             )
-        }
+
+            if (viewModel != null) {
+                FirebaseOrgSwitcher(
+                    viewModel = viewModel,
+                    placement = FirebaseOrgSwitcherPlacement.WelcomeTopEnd,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp),
+                )
+            }
         }
     }
 }

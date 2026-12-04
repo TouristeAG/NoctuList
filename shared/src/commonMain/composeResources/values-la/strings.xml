@@ -391,7 +391,7 @@
     <string name="pos_negative_balance_title">Ratio nunc negativa</string>
     <string name="pos_negative_balance_message">Buffer crediti emptionis usus est. Saldo rationis nunc %1$s est.</string>
     <string name="pos_title">POS</string>
-    <string name="pos_welcome_button">POS internum</string>
+    <string name="pos_welcome_button">POS</string>
     <string name="pos_background_animation_title">Fundus POS</string>
     <string name="pos_background_animation_description">Elige animatum background ad POS screens solum</string>
     <string name="pos_scan_customer">Scande chartam vel QR</string>
@@ -676,9 +676,9 @@
     <string name="startup_splash_syncing">Data eventus synchronizantur…</string>
     <string name="startup_splash_preparing">Billetterie, POS et Admin parantur…</string>
     <string name="welcome_desktop_tagline">Elige spatium operis ut incipias</string>
-    <string name="welcome_ticketing_hint">Tesseras lege et introitum administra</string>
-    <string name="welcome_pos_hint">Venditiones ad mensam accipe</string>
-    <string name="welcome_cloakroom_hint">Chartas in redditione inspice</string>
+    <string name="welcome_ticketing_hint">Index hospitum et commoda voluntariorum</string>
+    <string name="welcome_pos_hint">Venditiones creditis internis accipe</string>
+    <string name="welcome_cloakroom_hint">Chartas vestiarii administra</string>
     <string name="welcome_admin_sync_ready">Aditus administratoris paratus</string>
     <string name="welcome_background_sync_content_description">Sync cum Google schedae ut quin admin accessum</string>
 

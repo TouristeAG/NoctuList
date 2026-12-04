@@ -548,9 +548,9 @@
     <string name="startup_splash_syncing">Sincronizando los datos del evento…</string>
     <string name="startup_splash_preparing">Preparando Taquilla, TPV y Admin…</string>
     <string name="welcome_desktop_tagline">Elige un espacio para empezar</string>
-    <string name="welcome_ticketing_hint">Escanear entradas y gestionar el acceso</string>
-    <string name="welcome_pos_hint">Cobrar las ventas en la barra</string>
-    <string name="welcome_cloakroom_hint">Comprobar las tarjetas en la recogida</string>
+    <string name="welcome_ticketing_hint">Gestión de la lista de invitados y beneficios de voluntarios</string>
+    <string name="welcome_pos_hint">Cobrar las ventas con créditos internos</string>
+    <string name="welcome_cloakroom_hint">Gestión de las tarjetas del guardarropa</string>
     <string name="welcome_admin_sync_ready">Acceso de administrador listo</string>
     <string name="welcome_background_sync_content_description">Sincronizando con Google Sheets para comprobar el acceso de administrador</string>
 
@@ -2013,7 +2013,7 @@ Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y 
     <string name="pos_validate_sale">Validar la venta</string>
     <string name="pos_sale_processing">Procesando venta…</string>
     <string name="pos_waiting_card">Acerque la tarjeta al lector</string>
-    <string name="pos_welcome_button">POS interno</string>
+    <string name="pos_welcome_button">POS</string>
     <string name="recent_transfers_label">Transferencias recientes</string>
     <string name="sales_categories_label">Categorías</string>
     <string name="sales_subcategory_label">Subcategoría</string>

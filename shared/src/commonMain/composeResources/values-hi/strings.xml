@@ -391,7 +391,7 @@
     <string name="pos_negative_balance_title">खाता अब नकारात्मक है</string>
     <string name="pos_negative_balance_message">खरीद क्रेडिट बफर उपयोग हुआ। खाते का शेष अब %1$s है।</string>
     <string name="pos_title">POS</string>
-    <string name="pos_welcome_button">आंतरिक पीओएस</string>
+    <string name="pos_welcome_button">पीओएस</string>
     <string name="pos_background_animation_title">पीओएस पृष्ठभूमि</string>
     <string name="pos_background_animation_description">केवल पीओएस स्क्रीन के लिए पृष्ठभूमि एनीमेशन चुनें</string>
     <string name="pos_scan_customer">कार्ड या क्यूआर कोड स्कैन करें</string>
@@ -676,9 +676,9 @@
     <string name="startup_splash_syncing">आपके इवेंट डेटा का सिंक हो रहा है…</string>
     <string name="startup_splash_preparing">टिकटिंग, POS और Admin तैयार हो रहे हैं…</string>
     <string name="welcome_desktop_tagline">शुरू करने के लिए एक कार्यक्षेत्र चुनें</string>
-    <string name="welcome_ticketing_hint">टिकट स्कैन करें और प्रवेश प्रबंधित करें</string>
-    <string name="welcome_pos_hint">काउंटर पर बिक्री लें</string>
-    <string name="welcome_cloakroom_hint">वापसी पर कार्ड जाँचें</string>
+    <string name="welcome_ticketing_hint">अतिथि सूची और स्वयंसेवक लाभों का प्रबंधन</string>
+    <string name="welcome_pos_hint">आंतरिक क्रेडिट से बिक्री दर्ज करें</string>
+    <string name="welcome_cloakroom_hint">क्लोकरूम कार्ड का प्रबंधन</string>
     <string name="welcome_admin_sync_ready">व्यवस्थापक पहुँच तैयार</string>
     <string name="welcome_background_sync_content_description">व्यवस्थापक पहुंच सत्यापित करने के लिए Google शीट के साथ समन्वयित किया जा रहा है</string>
 

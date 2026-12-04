@@ -548,9 +548,9 @@
     <string name="startup_splash_syncing">正在同步活动数据…</string>
     <string name="startup_splash_preparing">正在准备售票、POS 和管理…</string>
     <string name="welcome_desktop_tagline">选择一个工作区开始</string>
-    <string name="welcome_ticketing_hint">扫描门票并管理入场</string>
-    <string name="welcome_pos_hint">在柜台收款</string>
-    <string name="welcome_cloakroom_hint">取衣时核对卡片</string>
+    <string name="welcome_ticketing_hint">管理来宾名单和志愿者福利</string>
+    <string name="welcome_pos_hint">使用内部积分收款</string>
+    <string name="welcome_cloakroom_hint">管理寄存处卡片</string>
     <string name="welcome_admin_sync_ready">管理员访问已就绪</string>
     <string name="welcome_background_sync_content_description">正在与 Google 表格同步以验证管理员权限</string>
 
@@ -2013,7 +2013,7 @@
     <string name="pos_validate_sale">确认销售</string>
     <string name="pos_sale_processing">正在处理销售…</string>
     <string name="pos_waiting_card">请将卡片靠近读卡器</string>
-    <string name="pos_welcome_button">内部 POS</string>
+    <string name="pos_welcome_button">POS</string>
     <string name="recent_transfers_label">最近转账</string>
     <string name="sales_categories_label">分类</string>
     <string name="sales_subcategory_label">子分类</string>

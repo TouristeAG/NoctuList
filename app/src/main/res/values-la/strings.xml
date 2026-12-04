@@ -302,7 +302,7 @@
     <string name="account_amount_label">Summa rationis</string>
     <string name="currency_setting_label">Moneta</string>
     <string name="currency_setting_description">Currency ostendi venditionesque et POS</string>
-    <string name="pos_welcome_button">POS internum</string>
+    <string name="pos_welcome_button">POS</string>
     <string name="cloakroom_mode">Vestiarium</string>
     <string name="sales_items_management_title">Gestion ex res vente</string>
     <string name="sales_items_management_description">Configura res vente et leurs optioes</string>

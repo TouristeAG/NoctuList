@@ -391,7 +391,7 @@
     <string name="pos_negative_balance_title">Account now negative</string>
     <string name="pos_negative_balance_message">The purchase credit buffer was used. The account balance is now %1$s.</string>
     <string name="pos_title">POS</string>
-    <string name="pos_welcome_button">Internal POS</string>
+    <string name="pos_welcome_button">POS</string>
     <string name="pos_background_animation_title">POS background</string>
     <string name="pos_background_animation_description">Choose a background animation for POS screens only</string>
     <string name="pos_scan_customer">Scan card or QR code</string>
@@ -676,9 +676,9 @@
     <string name="startup_splash_syncing">Syncing your event data…</string>
     <string name="startup_splash_preparing">Preparing Billetterie, POS and Admin…</string>
     <string name="welcome_desktop_tagline">Pick a workspace to get started</string>
-    <string name="welcome_ticketing_hint">Scan tickets and manage door entry</string>
-    <string name="welcome_pos_hint">Take sales at the register</string>
-    <string name="welcome_cloakroom_hint">Check cards at pickup</string>
+    <string name="welcome_ticketing_hint">Guest list and volunteer perks</string>
+    <string name="welcome_pos_hint">Ring up sales with internal credits</string>
+    <string name="welcome_cloakroom_hint">Manage cloakroom cards</string>
     <string name="welcome_admin_sync_ready">Admin access ready</string>
     <string name="welcome_background_sync_content_description">Syncing with Google Sheets to verify admin access</string>
 

@@ -1315,7 +1315,7 @@
     <string name="biometric_warning_title">安全警告</string>
     <string name="currency_setting_description">帳戶餘額與 POS 顯示的貨幣</string>
     <string name="currency_setting_label">貨幣</string>
-    <string name="pos_welcome_button">內部 POS</string>
+    <string name="pos_welcome_button">POS</string>
     <string name="cloakroom_mode">寄物處</string>
     <string name="transfers_sheet_label">轉帳工作表</string>
 

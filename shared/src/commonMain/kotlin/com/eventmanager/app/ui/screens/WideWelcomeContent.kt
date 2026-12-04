@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -218,10 +220,258 @@ fun WideWelcomeContent(
     }
 }
 
+/**
+ * Phone and small tablet version of [WideWelcomeContent]: same brand and mode cards,
+ * with the cards stacked at the bottom (side by side in landscape).
+ * Callers own backgrounds / org switcher / platform-specific sync banners.
+ */
+@Composable
+fun CompactWelcomeContent(
+    appName: String,
+    onAdminSelected: () -> Unit,
+    onTicketCheckSelected: () -> Unit,
+    onPosSelected: () -> Unit,
+    isLandscape: Boolean,
+    modifier: Modifier = Modifier,
+    syncSlot: @Composable () -> Unit = {},
+    onCloakroomSelected: (() -> Unit)? = null,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val isDarkWelcomeUi = colorScheme.surface.luminance() < 0.5f
+    val welcomeTaglineColor = if (isDarkWelcomeUi) {
+        colorScheme.onSurface.copy(alpha = 0.92f)
+    } else {
+        colorScheme.primary.copy(alpha = 0.78f)
+    }
+    val welcomeAdminContentColor = if (isDarkWelcomeUi) {
+        colorScheme.onSurface.copy(alpha = 0.9f)
+    } else {
+        colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+    }
+    val welcomeFont = rememberWideWelcomeFontFamily()
+
+    val modes = buildList {
+        add(
+            CompactWelcomeMode(
+                title = stringResource(Res.string.ticket_check_mode),
+                subtitle = stringResource(Res.string.welcome_ticketing_hint),
+                icon = Icons.Default.ConfirmationNumber,
+                onClick = onTicketCheckSelected,
+            ),
+        )
+        add(
+            CompactWelcomeMode(
+                title = stringResource(Res.string.pos_welcome_button),
+                subtitle = stringResource(Res.string.welcome_pos_hint),
+                icon = Icons.Default.PointOfSale,
+                onClick = onPosSelected,
+            ),
+        )
+        if (onCloakroomSelected != null) {
+            add(
+                CompactWelcomeMode(
+                    title = stringResource(Res.string.cloakroom_mode),
+                    subtitle = stringResource(Res.string.welcome_cloakroom_hint),
+                    icon = Icons.Default.Checkroom,
+                    onClick = onCloakroomSelected,
+                ),
+            )
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(
+                horizontal = if (isLandscape) 32.dp else 20.dp,
+                vertical = if (isLandscape) 12.dp else 16.dp,
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            WideWelcomeBrand(
+                appName = appName,
+                fontFamily = welcomeFont,
+                fontSizeSp = if (isLandscape) 34 else 46,
+            )
+            Spacer(Modifier.height(if (isLandscape) 6.dp else 10.dp))
+            Text(
+                text = stringResource(Res.string.welcome_desktop_tagline),
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = welcomeFont,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.2.sp,
+                ),
+                color = welcomeTaglineColor,
+                textAlign = TextAlign.Center,
+            )
+            syncSlot()
+        }
+
+        if (isLandscape) {
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 960.dp)
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                modes.forEach { mode ->
+                    CompactWelcomeModeCard(
+                        mode = mode,
+                        fontFamily = welcomeFont,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    )
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                modes.forEach { mode ->
+                    CompactWelcomeModeCard(
+                        mode = mode,
+                        fontFamily = welcomeFont,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(if (isLandscape) 4.dp else 12.dp))
+
+        TextButton(
+            onClick = onAdminSelected,
+            colors = ButtonDefaults.textButtonColors(
+                contentColor = welcomeAdminContentColor,
+            ),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(Res.string.admin_mode),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = welcomeFont,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp,
+                ),
+            )
+        }
+    }
+}
+
+private class CompactWelcomeMode(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun CompactWelcomeModeCard(
+    mode: CompactWelcomeMode,
+    fontFamily: FontFamily,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.975f else 1f,
+        animationSpec = tween(durationMillis = 160),
+        label = "compactWelcomeModeCardScale",
+    )
+    val shape = RoundedCornerShape(20.dp)
+
+    Row(
+        modifier = modifier
+            .graphicsLayer {
+                if (scale != 1f) {
+                    scaleX = scale
+                    scaleY = scale
+                }
+            }
+            .clip(shape)
+            .background(if (isPressed) colorScheme.surfaceContainerHigh else colorScheme.surface)
+            .border(
+                width = 1.dp,
+                color = if (isPressed) {
+                    colorScheme.primary.copy(alpha = 0.35f)
+                } else {
+                    colorScheme.outline.copy(alpha = 0.28f)
+                },
+                shape = shape,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = mode.onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(colorScheme.primary.copy(alpha = if (isPressed) 0.14f else 0.10f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = mode.icon,
+                contentDescription = null,
+                tint = colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = mode.title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.2.sp,
+                ),
+                color = colorScheme.onSurface,
+            )
+            Text(
+                text = mode.subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.1.sp,
+                    lineHeight = 17.sp,
+                ),
+                color = colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
+            )
+        }
+    }
+}
+
 @Composable
 fun WideWelcomeBrand(
     appName: String,
     fontFamily: FontFamily,
+    fontSizeSp: Int = 58,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val splitAt = appName.indexOf("List").takeIf { it > 0 } ?: appName.length
@@ -258,15 +508,15 @@ fun WideWelcomeBrand(
             },
             style = MaterialTheme.typography.displayLarge.copy(
                 fontFamily = fontFamily,
-                fontSize = 58.sp,
-                lineHeight = 62.sp,
+                fontSize = fontSizeSp.sp,
+                lineHeight = (fontSizeSp + 4).sp,
             ),
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (fontSizeSp >= 50) 16.dp else 10.dp))
         Box(
             modifier = Modifier
-                .width(56.dp)
+                .width(if (fontSizeSp >= 50) 56.dp else 40.dp)
                 .height(3.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(colorScheme.primary.copy(alpha = 0.55f)),

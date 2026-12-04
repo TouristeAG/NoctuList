@@ -1315,7 +1315,7 @@
     <string name="biometric_warning_title">Advertencia de seguridad</string>
     <string name="currency_setting_description">Moneda mostrada para saldos de cuenta y POS</string>
     <string name="currency_setting_label">Moneda</string>
-    <string name="pos_welcome_button">POS interno</string>
+    <string name="pos_welcome_button">POS</string>
     <string name="cloakroom_mode">Guardarropa</string>
     <string name="transfers_sheet_label">Hoja de transferencias</string>
 
