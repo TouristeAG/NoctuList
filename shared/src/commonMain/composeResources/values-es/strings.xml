@@ -2019,6 +2019,7 @@ Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y 
     <string name="sales_category_entry">Entrada</string>
     <string name="sales_category_merch">Merch</string>
     <string name="sales_category_other">Otro</string>
+    <string name="sales_category_vestiaire">Guardarropa</string>
     <string name="sales_emoji_label">Emoji</string>
     <string name="show_all_transfers">Mostrar todas las transferencias</string>
     <string name="show_fewer_transfers">Mostrar menos transferencias</string>

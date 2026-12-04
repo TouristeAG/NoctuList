@@ -439,6 +439,7 @@ enum class SalesCategory {
     MERCH,
     ENTRY,
     BAR,
+    VESTIAIRE,
     OTHER;
 
     companion object {

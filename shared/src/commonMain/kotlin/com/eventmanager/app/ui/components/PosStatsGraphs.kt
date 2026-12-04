@@ -127,6 +127,7 @@ import com.eventmanager.app.resources.sales_category_bar
 import com.eventmanager.app.resources.sales_category_entry
 import com.eventmanager.app.resources.sales_category_merch
 import com.eventmanager.app.resources.sales_category_other
+import com.eventmanager.app.resources.sales_category_vestiaire
 import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
 
@@ -134,6 +135,7 @@ private val CategoryColors = mapOf(
     SalesCategory.BAR to Color(0xFF5B8FF9),
     SalesCategory.ENTRY to Color(0xFFF6BD16),
     SalesCategory.MERCH to Color(0xFF5AD8A6),
+    SalesCategory.VESTIAIRE to Color(0xFFE8684A),
     SalesCategory.OTHER to Color(0xFF9270CA),
 )
 
@@ -265,12 +267,14 @@ fun PosMixGraphs(
     val barLabel = stringResource(Res.string.sales_category_bar)
     val entryLabel = stringResource(Res.string.sales_category_entry)
     val merchLabel = stringResource(Res.string.sales_category_merch)
+    val vestiaireLabel = stringResource(Res.string.sales_category_vestiaire)
     val otherCategoryLabel = stringResource(Res.string.sales_category_other)
 
     fun categoryLabel(key: String): String = when (key) {
         SalesCategory.BAR.name -> barLabel
         SalesCategory.ENTRY.name -> entryLabel
         SalesCategory.MERCH.name -> merchLabel
+        SalesCategory.VESTIAIRE.name -> vestiaireLabel
         else -> otherCategoryLabel
     }
 

@@ -2019,6 +2019,7 @@
     <string name="sales_category_entry">入场</string>
     <string name="sales_category_merch">周边</string>
     <string name="sales_category_other">其他</string>
+    <string name="sales_category_vestiaire">衣帽间</string>
     <string name="sales_emoji_label">表情符号</string>
     <string name="show_all_transfers">显示全部转账</string>
     <string name="show_fewer_transfers">显示较少转账</string>

@@ -22,6 +22,7 @@ import com.eventmanager.app.data.cloakroom.CloakroomVenueRef
 import com.eventmanager.app.data.cloakroom.cloakroomVenueOptions
 import com.eventmanager.app.data.cloakroom.defaultCloakroomVenue
 import com.eventmanager.app.data.models.Guest
+import com.eventmanager.app.data.models.SalesCategory
 import com.eventmanager.app.data.models.SalesSheetItem
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.sync.settingsManagerFor
@@ -138,11 +139,10 @@ fun CloakroomFlow(
                 onBack = onExit,
                 onOpenSettings = { sectionName = CloakroomSection.Settings.name },
                 onOpenPos = {
-                    // TODO(Task 11): use SalesCategory.VESTIAIRE in SalesCategory.parseList(item.categories).
                     val hasCloakroomItem = salesItems.any { item ->
-                        item.categories.split(",").any { it.trim().uppercase() == "VESTIAIRE" }
+                        SalesCategory.parseList(item.categories).contains(SalesCategory.VESTIAIRE)
                     }
-                    if (hasCloakroomItem) settingsManager.setPosSelectedCategoryName("VESTIAIRE")
+                    if (hasCloakroomItem) settingsManager.setPosSelectedCategoryName(SalesCategory.VESTIAIRE.name)
                     sectionName = CloakroomSection.Pos.name
                 },
             )

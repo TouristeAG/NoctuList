@@ -1586,6 +1586,7 @@ private fun categoryIcon(category: SalesCategory): ImageVector = when (category)
     SalesCategory.MERCH -> Icons.Default.Storefront
     SalesCategory.ENTRY -> Icons.Default.ConfirmationNumber
     SalesCategory.BAR -> Icons.Default.LocalBar
+    SalesCategory.VESTIAIRE -> Icons.Default.Checkroom
     SalesCategory.OTHER -> Icons.Default.Category
 }
 
@@ -2014,6 +2015,7 @@ private fun posCategoryLabel(category: SalesCategory?): String = when (category)
     SalesCategory.MERCH -> stringResource(Res.string.sales_category_merch)
     SalesCategory.ENTRY -> stringResource(Res.string.sales_category_entry)
     SalesCategory.BAR -> stringResource(Res.string.sales_category_bar)
+    SalesCategory.VESTIAIRE -> stringResource(Res.string.sales_category_vestiaire)
     SalesCategory.OTHER -> stringResource(Res.string.sales_category_other)
 }
 

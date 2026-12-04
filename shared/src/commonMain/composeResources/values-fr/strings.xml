@@ -128,6 +128,7 @@
     <string name="sales_category_entry">Entrée</string>
     <string name="sales_category_bar">Bar</string>
     <string name="sales_category_other">Autre</string>
+    <string name="sales_category_vestiaire">Vestiaire</string>
     <string name="admin_label">Admin</string>
     <string name="admin_yes">Oui</string>
     <string name="admin_no">Non</string>

@@ -368,6 +368,7 @@
     <string name="sales_category_entry">Introitus</string>
     <string name="sales_category_bar">Bar</string>
     <string name="sales_category_other">Aliud</string>
+    <string name="sales_category_vestiaire">Vestiarium</string>
 
     <!-- Account / POS -->
     <string name="transfers_sheet_label">Scheda ex translationes</string>

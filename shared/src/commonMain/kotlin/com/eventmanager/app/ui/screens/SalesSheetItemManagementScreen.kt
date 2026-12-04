@@ -193,6 +193,7 @@ private fun salesCategoryLabel(category: SalesCategory): String = when (category
     SalesCategory.MERCH -> stringResource(Res.string.sales_category_merch)
     SalesCategory.ENTRY -> stringResource(Res.string.sales_category_entry)
     SalesCategory.BAR -> stringResource(Res.string.sales_category_bar)
+    SalesCategory.VESTIAIRE -> stringResource(Res.string.sales_category_vestiaire)
     SalesCategory.OTHER -> stringResource(Res.string.sales_category_other)
 }
 
@@ -474,6 +475,7 @@ private fun SalesSheetItemRow(
                         SalesCategory.MERCH -> stringResource(Res.string.sales_category_merch)
                         SalesCategory.ENTRY -> stringResource(Res.string.sales_category_entry)
                         SalesCategory.BAR -> stringResource(Res.string.sales_category_bar)
+                        SalesCategory.VESTIAIRE -> stringResource(Res.string.sales_category_vestiaire)
                         SalesCategory.OTHER -> stringResource(Res.string.sales_category_other)
                     }
                 }
@@ -657,6 +659,7 @@ private fun SalesSheetItemEditorDialog(
         SalesCategory.MERCH -> stringResource(Res.string.sales_category_merch)
         SalesCategory.ENTRY -> stringResource(Res.string.sales_category_entry)
         SalesCategory.BAR -> stringResource(Res.string.sales_category_bar)
+        SalesCategory.VESTIAIRE -> stringResource(Res.string.sales_category_vestiaire)
         SalesCategory.OTHER -> stringResource(Res.string.sales_category_other)
     }
 
