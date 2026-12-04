@@ -337,7 +337,8 @@ actual fun AppRootContent(
                     db.venueDao(),
                     db.salesSheetItemDao(),
                     db.accountTransferDao(),
-                    db.guestFormDao()
+                    db.guestFormDao(),
+                    db.cloakroomCardDao()
                 )
             }
             val googleSheetsService = remember { GoogleSheetsService(platformContext) }

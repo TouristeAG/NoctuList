@@ -411,7 +411,7 @@ fun SetupWizardScreen(
                                             val repository = EventManagerRepository(
                                                 db.guestDao(), db.volunteerDao(), db.jobDao(),
                                                 db.jobTypeConfigDao(), db.venueDao(), db.salesSheetItemDao(),
-                                                db.accountTransferDao(), db.guestFormDao()
+                                                db.accountTransferDao(), db.guestFormDao(), db.cloakroomCardDao()
                                             )
                                             val ledger = com.eventmanager.app.data.remote.FirebaseLedgerService(
                                                 repository, settingsManager, gateway,
@@ -444,7 +444,7 @@ fun SetupWizardScreen(
                             val repository = EventManagerRepository(
                                 db.guestDao(), db.volunteerDao(), db.jobDao(),
                                 db.jobTypeConfigDao(), db.venueDao(), db.salesSheetItemDao(),
-                                db.accountTransferDao(), db.guestFormDao()
+                                db.accountTransferDao(), db.guestFormDao(), db.cloakroomCardDao()
                             )
                             val syncManager = com.eventmanager.app.data.sync.SyncManager(
                                 platformContext, repository, GoogleSheetsService(platformContext)

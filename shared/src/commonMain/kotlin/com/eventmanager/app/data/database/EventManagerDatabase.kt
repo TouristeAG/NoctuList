@@ -9,6 +9,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import androidx.sqlite.SQLiteStatement
 import com.eventmanager.app.data.dao.AccountTransferDao
+import com.eventmanager.app.data.dao.CloakroomCardDao
 import com.eventmanager.app.data.dao.GuestDao
 import com.eventmanager.app.data.dao.GuestFormDao
 import com.eventmanager.app.data.dao.JobDao
@@ -18,6 +19,7 @@ import com.eventmanager.app.data.dao.VenueDao
 import com.eventmanager.app.data.dao.VolunteerDao
 import com.eventmanager.app.data.dao.PendingRemoteWriteDao
 import com.eventmanager.app.data.models.AccountTransfer
+import com.eventmanager.app.data.models.CloakroomCard
 import com.eventmanager.app.data.models.Converters
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.GuestForm
@@ -52,8 +54,9 @@ private fun SQLiteConnection.query(sql: String): MigrationCursor =
         AccountTransfer::class,
         PendingRemoteWrite::class,
         GuestForm::class,
+        CloakroomCard::class,
     ],
-    version = 59,
+    version = 60,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -67,6 +70,7 @@ abstract class EventManagerDatabase : RoomDatabase() {
     abstract fun accountTransferDao(): AccountTransferDao
     abstract fun pendingRemoteWriteDao(): PendingRemoteWriteDao
     abstract fun guestFormDao(): GuestFormDao
+    abstract fun cloakroomCardDao(): CloakroomCardDao
 
     companion object {
         @Volatile
@@ -1734,6 +1738,21 @@ abstract class EventManagerDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_59_60 = object : Migration(59, 60) {
+            override fun migrate(connection: SQLiteConnection) {
+                try {
+                    println("Starting migration 59→60: cloakroom cards table")
+                    connection.execSQL("CREATE TABLE IF NOT EXISTS cloakroom_cards (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, firebaseOrgId TEXT NOT NULL DEFAULT '', venueName TEXT NOT NULL, number INTEGER NOT NULL, activeUid TEXT NOT NULL DEFAULT '', formerCardsJson TEXT NOT NULL DEFAULT '[]', lostAt INTEGER NOT NULL DEFAULT 0, lostComment TEXT NOT NULL DEFAULT '', createdAt INTEGER NOT NULL DEFAULT 0, cardLastModified INTEGER NOT NULL DEFAULT 0, lossLastModified INTEGER NOT NULL DEFAULT 0)")
+                    connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_cloakroom_cards_firebaseOrgId_venueName_number ON cloakroom_cards (firebaseOrgId, venueName, number)")
+                    println("Migration 59→60 completed successfully")
+                } catch (e: Exception) {
+                    println("Migration 59→60 failed: ${e.message}")
+                    e.printStackTrace()
+                    throw e
+                }
+            }
+        }
+
         private val MIGRATION_58_59 = object : Migration(58, 59) {
             override fun migrate(connection: SQLiteConnection) {
                 try {
@@ -1903,7 +1922,8 @@ abstract class EventManagerDatabase : RoomDatabase() {
             MIGRATION_55_56,
             MIGRATION_56_57,
             MIGRATION_57_58,
-            MIGRATION_58_59
+            MIGRATION_58_59,
+            MIGRATION_59_60
         )
     }
 }

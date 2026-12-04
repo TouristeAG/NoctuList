@@ -1,6 +1,7 @@
 package com.eventmanager.app.data.repository
 
 import com.eventmanager.app.data.dao.AccountTransferDao
+import com.eventmanager.app.data.dao.CloakroomCardDao
 import com.eventmanager.app.data.dao.GuestDao
 import com.eventmanager.app.data.dao.GuestFormDao
 import com.eventmanager.app.data.dao.JobDao
@@ -32,7 +33,8 @@ class EventManagerRepository(
     private val venueDao: VenueDao,
     private val salesSheetItemDao: SalesSheetItemDao,
     private val accountTransferDao: AccountTransferDao,
-    private val guestFormDao: GuestFormDao
+    private val guestFormDao: GuestFormDao,
+    private val cloakroomCardDao: CloakroomCardDao
 ) {
     // Guest operations
     fun getAllGuests(): Flow<List<Guest>> =
@@ -135,6 +137,7 @@ class EventManagerRepository(
         salesSheetItemDao.deleteAllForOrg(orgId)
         accountTransferDao.deleteAllForOrg(orgId)
         guestFormDao.deleteAllForOrg(orgId)
+        cloakroomCardDao.deleteAllForOrg(orgId)
     }
 
     suspend fun deleteAllDataNotInOrgs(orgIds: List<String>) {
@@ -147,6 +150,7 @@ class EventManagerRepository(
         salesSheetItemDao.deleteAllNotInOrgs(orgIds)
         accountTransferDao.deleteAllNotInOrgs(orgIds)
         guestFormDao.deleteAllNotInOrgs(orgIds)
+        cloakroomCardDao.deleteAllNotInOrgs(orgIds)
     }
 
     suspend fun backfillEmptyOrgIds(activeOrgId: String) {
@@ -173,6 +177,7 @@ class EventManagerRepository(
             .filter { it.firebaseOrgId.isBlank() }
             .forEach { accountTransferDao.updateAccountTransfer(it.copy(firebaseOrgId = activeOrgId)) }
         guestFormDao.backfillEmptyOrgIds(activeOrgId)
+        cloakroomCardDao.backfillEmptyOrgIds(activeOrgId)
     }
 
     // Guest form operations
@@ -195,6 +200,21 @@ class EventManagerRepository(
 
     suspend fun getGuestFormsByParentFormId(parentFormId: String): List<GuestForm> =
         guestFormDao.getGuestFormsByParentFormId(parentFormId)
+
+    // Cloakroom operations
+    fun getAllCloakroomCards(): Flow<List<CloakroomCard>> = cloakroomCardDao.getAll()
+
+    suspend fun getCloakroomCardById(id: Long): CloakroomCard? = cloakroomCardDao.getById(id)
+
+    suspend fun getCloakroomCardByKey(orgId: String, venueName: String, number: Int): CloakroomCard? =
+        cloakroomCardDao.getByKey(orgId, venueName, number)
+
+    suspend fun getCloakroomCardsForOrgOnce(orgId: String): List<CloakroomCard> =
+        cloakroomCardDao.getAllForOrgOnce(orgId)
+
+    suspend fun saveCloakroomCard(card: CloakroomCard): Long = cloakroomCardDao.upsert(card)
+
+    suspend fun deleteCloakroomCard(card: CloakroomCard) = cloakroomCardDao.delete(card)
 
     // Volunteer operations
     fun getAllActiveVolunteers(): Flow<List<Volunteer>> =
@@ -494,6 +514,7 @@ class EventManagerRepository(
         venueDao.deleteAllVenues()
         salesSheetItemDao.deleteAllSalesSheetItems()
         accountTransferDao.deleteAllAccountTransfers()
+        cloakroomCardDao.deleteAll()
     }
     
     suspend fun clearAllGuests() {

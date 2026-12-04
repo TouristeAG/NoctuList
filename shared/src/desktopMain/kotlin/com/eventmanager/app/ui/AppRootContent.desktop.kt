@@ -234,7 +234,7 @@ actual fun AppRootContent(
             EventManagerRepository(
                 db.guestDao(), db.volunteerDao(), db.jobDao(),
                 db.jobTypeConfigDao(), db.venueDao(), db.salesSheetItemDao(),
-                db.accountTransferDao(), db.guestFormDao()
+                db.accountTransferDao(), db.guestFormDao(), db.cloakroomCardDao()
             )
         }
         val sheets = remember { GoogleSheetsService(platformContext) }
