@@ -3166,6 +3166,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="cloakroom_reuse_former_confirm">This is a former card of number %1$d. Use it anyway?</string>
     <string name="cloakroom_error_invalid_uid">This is not a valid card number</string>
     <string name="cloakroom_assign_chain_offer">Assign the cards now?</string>
-    <string name="cloakroom_no_venue">No active venue yet. Add one in Venues first.</string>
+    <string name="cloakroom_no_venue">No active venue yet. Add one in Venue Management first.</string>
     <string name="cloakroom_no_numbers">No numbers for this venue yet.</string>
 </resources>

@@ -3176,6 +3176,6 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="cloakroom_reuse_former_confirm">Haec est charta prior numeri %1$d. Tamen uti?</string>
     <string name="cloakroom_error_invalid_uid">Hic numerus chartae non validus est</string>
     <string name="cloakroom_assign_chain_offer">Chartas nunc adiungere?</string>
-    <string name="cloakroom_no_venue">Nullus locus activus adhuc. Adde unum primum in Loci.</string>
+    <string name="cloakroom_no_venue">Nullus locus activus adhuc. Adde unum primum in Gestion ex lieux.</string>
     <string name="cloakroom_no_numbers">Nulli numeri huic loco adhuc.</string>
 </resources>

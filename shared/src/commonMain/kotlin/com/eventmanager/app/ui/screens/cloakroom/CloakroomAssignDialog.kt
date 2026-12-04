@@ -93,6 +93,11 @@ fun CloakroomAssignDialog(
     var componentStatus by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<AssignError?>(null) }
     var pendingReuse by remember { mutableStateOf<PendingReuse?>(null) }
+    /**
+     * The last UID accepted in this dialog. A card left on the reader is read again for the next
+     * number: scans of this UID are dropped silently until a different UID is read.
+     */
+    var lastAcceptedUid by remember { mutableStateOf<String?>(null) }
 
     val target = ownTargets.getOrNull(index)
     if (target == null) {
@@ -117,8 +122,9 @@ fun CloakroomAssignDialog(
         )
     }
 
-    fun goTo(newIndex: Int) {
+    fun goTo(newIndex: Int, updateStart: Boolean = true) {
         index = newIndex
+        if (updateStart) startText = ownTargets[newIndex].number.toString()
         manualUid = ""
         componentStatus = null
         error = null
@@ -133,6 +139,7 @@ fun CloakroomAssignDialog(
 
     fun done(card: CloakroomCard, uid: String) {
         assigned[card.id] = uid
+        lastAcceptedUid = uid
         if (chain) {
             feedback(accepted = true)
             next()
@@ -173,8 +180,13 @@ fun CloakroomAssignDialog(
     }
 
     fun submitScanned(raw: String) {
+        if (pendingReuse != null) return
         val uid = NfcUid.normalize(raw)
-        if (uid.isNotEmpty()) tryAssign(uid)
+        if (uid.isEmpty()) return
+        val last = lastAcceptedUid
+        if (last != null && NfcUid.matches(last, uid)) return
+        lastAcceptedUid = null
+        tryAssign(uid)
     }
 
     val errorText = when (val current = error) {
@@ -220,7 +232,7 @@ fun CloakroomAssignDialog(
                                 ownTargets.indices
                                     .firstOrNull { ownTargets[it].number >= start && ownTargets[it].id !in assigned }
                                     ?.takeIf { it != index }
-                                    ?.let { goTo(it) }
+                                    ?.let { goTo(it, updateStart = false) }
                             },
                             label = { Text(stringResource(Res.string.cloakroom_start_number)) },
                             singleLine = true,

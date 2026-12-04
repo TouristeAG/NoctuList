@@ -114,9 +114,18 @@ fun CloakroomManagementScreen(viewModel: EventManagerViewModel, onBack: () -> Un
             .sortedWith(compareBy({ it.venueName.lowercase() }, { it.number }))
     }
     val emptyTargets = venueCards.filter { it.state == CloakroomCardState.EMPTY }
+    // Numbers can only be added to a venue that still exists, not to a name only left on cards.
+    val selectedIsActiveVenue = selected != null && venues.any {
+        it.isActive && it.firebaseOrgId == selected.orgId && it.name.trim() == selected.venueName
+    }
 
     var showAddDialog by remember { mutableStateOf(false) }
-    var showChainOffer by remember { mutableStateOf(false) }
+    /** Venue and first number of the range just added; the chain offer waits for its EMPTY rows. */
+    var chainOfferFrom by remember { mutableStateOf<Pair<CloakroomVenueRef, Int>?>(null) }
+    val chainOfferTargets = chainOfferFrom
+        ?.takeIf { (venue, _) -> venue == selected }
+        ?.let { (_, start) -> emptyTargets.filter { it.number >= start } }
+        .orEmpty()
     var assignRequest by remember { mutableStateOf<CloakroomAssignRequest?>(null) }
     var lostTarget by remember { mutableStateOf<CloakroomCard?>(null) }
     var deleteTarget by remember { mutableStateOf<CloakroomCard?>(null) }
@@ -194,7 +203,7 @@ fun CloakroomManagementScreen(viewModel: EventManagerViewModel, onBack: () -> Un
             item(key = "actions") {
                 CloakroomActions(
                     isCompact = isCompact,
-                    addEnabled = selected != null,
+                    addEnabled = selectedIsActiveVenue,
                     chainEnabled = emptyTargets.isNotEmpty(),
                     onAdd = { showAddDialog = true },
                     onChain = { assignRequest = CloakroomAssignRequest(emptyTargets, chain = true) },
@@ -216,31 +225,29 @@ fun CloakroomManagementScreen(viewModel: EventManagerViewModel, onBack: () -> Un
         }
     }
 
-    if (showAddDialog && selected != null) {
+    if (showAddDialog && selected != null && selectedIsActiveVenue) {
         CloakroomAddNumbersDialog(
             onConfirm = { from, to ->
                 viewModel.addCloakroomNumbers(selected.venueName, from, to)
                 showAddDialog = false
-                showChainOffer = true
+                chainOfferFrom = selected to from
             },
             onDismiss = { showAddDialog = false },
         )
     }
 
-    if (showChainOffer) {
+    if (chainOfferTargets.isNotEmpty()) {
         AlertDialog(
-            onDismissRequest = { showChainOffer = false },
+            onDismissRequest = { chainOfferFrom = null },
             text = { Text(stringResource(Res.string.cloakroom_assign_chain_offer)) },
             confirmButton = {
                 Button(onClick = {
-                    showChainOffer = false
-                    if (emptyTargets.isNotEmpty()) {
-                        assignRequest = CloakroomAssignRequest(emptyTargets, chain = true)
-                    }
+                    assignRequest = CloakroomAssignRequest(chainOfferTargets, chain = true)
+                    chainOfferFrom = null
                 }) { Text(stringResource(Res.string.cloakroom_assign_chain)) }
             },
             dismissButton = {
-                TextButton(onClick = { showChainOffer = false }) { Text(stringResource(Res.string.later)) }
+                TextButton(onClick = { chainOfferFrom = null }) { Text(stringResource(Res.string.later)) }
             },
         )
     }

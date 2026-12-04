@@ -3163,6 +3163,6 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="cloakroom_reuse_former_confirm">C’est une ancienne carte du numéro %1$d. L’utiliser quand même ?</string>
     <string name="cloakroom_error_invalid_uid">Ce n’est pas un numéro de carte valide</string>
     <string name="cloakroom_assign_chain_offer">Associer les cartes maintenant ?</string>
-    <string name="cloakroom_no_venue">Aucun lieu actif. Ajoute d’abord un lieu dans Lieux.</string>
+    <string name="cloakroom_no_venue">Aucun lieu actif. Ajoute d’abord un lieu dans Gestion des lieux.</string>
     <string name="cloakroom_no_numbers">Aucun numéro pour ce lieu.</string>
 </resources>

@@ -3171,6 +3171,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="cloakroom_reuse_former_confirm">Es una tarjeta anterior del número %1$d. ¿Usarla de todos modos?</string>
     <string name="cloakroom_error_invalid_uid">No es un número de tarjeta válido</string>
     <string name="cloakroom_assign_chain_offer">¿Asociar las tarjetas ahora?</string>
-    <string name="cloakroom_no_venue">Aún no hay ningún lugar activo. Añade uno primero en Lugares.</string>
+    <string name="cloakroom_no_venue">Aún no hay ningún lugar activo. Añade uno primero en Gestión de lugares.</string>
     <string name="cloakroom_no_numbers">Aún no hay números para este lugar.</string>
 </resources>

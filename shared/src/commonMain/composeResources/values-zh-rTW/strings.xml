@@ -3171,6 +3171,6 @@
     <string name="cloakroom_reuse_former_confirm">這是 %1$d 號的舊卡片。仍要使用嗎？</string>
     <string name="cloakroom_error_invalid_uid">這不是有效的卡號</string>
     <string name="cloakroom_assign_chain_offer">現在關聯卡片嗎？</string>
-    <string name="cloakroom_no_venue">還沒有啟用的場地。請先在場地中新增。</string>
+    <string name="cloakroom_no_venue">還沒有啟用的場地。請先在場地管理中新增。</string>
     <string name="cloakroom_no_numbers">此場地還沒有號碼。</string>
 </resources>
