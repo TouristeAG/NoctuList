@@ -3139,4 +3139,15 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="cloakroom_currently_lost">Chartae amissae</string>
     <string name="cloakroom_choose_venue">Locum elige</string>
     <string name="cloakroom_no_cards_for_venue">Nullae chartae huic loco. Adde eas in Admin, Catalogus et loci, Vestiarium.</string>
+    <string name="cloakroom_settings_title">Optiones vestiarii</string>
+    <string name="cloakroom_setting_venue">Locus</string>
+    <string name="cloakroom_setting_sound">Sonus in lectione</string>
+    <string name="cloakroom_setting_vibration">Vibratio in lectione</string>
+    <string name="cloakroom_inventory">Inventarium</string>
+    <string name="cloakroom_inventory_progress">%1$d ex %2$d</string>
+    <string name="cloakroom_inventory_missing">Desunt</string>
+    <string name="cloakroom_inventory_lost_or_empty">Iam amissae vel sine charta</string>
+    <string name="cloakroom_inventory_unexpected">Chartae inexspectatae</string>
+    <string name="cloakroom_inventory_finish">Inventarium finire</string>
+    <string name="cloakroom_inventory_finish_confirm">Hoc inventarium finire et delere?</string>
 </resources>

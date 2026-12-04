@@ -3126,4 +3126,15 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="cloakroom_currently_lost">Cartes perdues</string>
     <string name="cloakroom_choose_venue">Choisis le lieu</string>
     <string name="cloakroom_no_cards_for_venue">Aucune carte pour ce lieu. Ajoute-les dans Admin, Catalogue et lieux, Vestiaire.</string>
+    <string name="cloakroom_settings_title">Réglages du vestiaire</string>
+    <string name="cloakroom_setting_venue">Lieu</string>
+    <string name="cloakroom_setting_sound">Son au scan</string>
+    <string name="cloakroom_setting_vibration">Vibration au scan</string>
+    <string name="cloakroom_inventory">Inventaire</string>
+    <string name="cloakroom_inventory_progress">%1$d sur %2$d</string>
+    <string name="cloakroom_inventory_missing">Manquantes</string>
+    <string name="cloakroom_inventory_lost_or_empty">Déjà perdues ou sans carte</string>
+    <string name="cloakroom_inventory_unexpected">Cartes inattendues</string>
+    <string name="cloakroom_inventory_finish">Terminer l’inventaire</string>
+    <string name="cloakroom_inventory_finish_confirm">Terminer et effacer cet inventaire ?</string>
 </resources>

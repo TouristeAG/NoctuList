@@ -3134,4 +3134,15 @@
     <string name="cloakroom_currently_lost">已遺失的卡片</string>
     <string name="cloakroom_choose_venue">選擇場地</string>
     <string name="cloakroom_no_cards_for_venue">此場地沒有卡片。請在 Admin、目錄與場地、寄物處中新增。</string>
+    <string name="cloakroom_settings_title">寄物處設定</string>
+    <string name="cloakroom_setting_venue">場地</string>
+    <string name="cloakroom_setting_sound">掃描提示音</string>
+    <string name="cloakroom_setting_vibration">掃描震動</string>
+    <string name="cloakroom_inventory">盤點</string>
+    <string name="cloakroom_inventory_progress">%1$d / %2$d</string>
+    <string name="cloakroom_inventory_missing">缺少</string>
+    <string name="cloakroom_inventory_lost_or_empty">已遺失或無卡片</string>
+    <string name="cloakroom_inventory_unexpected">意外的卡片</string>
+    <string name="cloakroom_inventory_finish">結束盤點</string>
+    <string name="cloakroom_inventory_finish_confirm">結束並清除此盤點？</string>
 </resources>
