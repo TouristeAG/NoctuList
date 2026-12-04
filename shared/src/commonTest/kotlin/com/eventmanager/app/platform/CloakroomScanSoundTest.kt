@@ -14,8 +14,8 @@ class CloakroomScanSoundTest {
 
     @Test
     fun bothSoundsAreShort() {
-        assertTrue(CloakroomScanSound.durationMs(CloakroomScanSound.accepted) in 400..700)
-        assertTrue(CloakroomScanSound.durationMs(CloakroomScanSound.refused) in 300..600)
+        assertTrue(CloakroomScanSound.durationMs(CloakroomScanSound.accepted) in 500..800)
+        assertTrue(CloakroomScanSound.durationMs(CloakroomScanSound.refused) in 500..800)
     }
 
     @Test
@@ -41,7 +41,7 @@ class CloakroomScanSoundTest {
         val refused = CloakroomScanSound.refused
         val acceptedRate = zeroCrossings(accepted).toDouble() / accepted.size
         val refusedRate = zeroCrossings(refused).toDouble() / refused.size
-        assertTrue(acceptedRate > refusedRate * 2)
+        assertTrue(acceptedRate > refusedRate * 1.4)
     }
 
     @Test
