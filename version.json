@@ -1,17 +1,48 @@
 {
-  "latestVersionCode": 52,
-  "latestVersionName": "3.3.4",
+  "latestVersionCode": 53,
+  "latestVersionName": "3.4.0",
   "minSupportedVersionCode": "49",
-  "changelogShort": "Mise à jour facultative. La guestlist en PDF peut se faire sur 2 ou 3 colonnes, avec ou sans le type de chaque personne, et la fenêtre de mise à jour montre tout ce qui a changé depuis votre version.",
-  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/app-release-3.3.4.apk",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4-arm64.dmg",
-  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4-x86_64.dmg",
-  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4.msi",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4.exe",
-  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4.deb",
-  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.3.4/NoctuList-3.3.4.AppImage",
+  "changelogShort": "Mise à jour facultative. Nouveau mode Vestiaire avec des cartes NFC numérotées, nouvel accueil sur téléphone et sélecteur d'emojis complet avec recherche.",
+  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/app-release-3.4.0.apk",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0-arm64.dmg",
+  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0-x86_64.dmg",
+  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0.msi",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0.exe",
+  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0.deb",
+  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0.AppImage",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
   "changelogHistory": [
+    {
+      "versionCode": 53,
+      "versionName": "3.4.0",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "Mode Vestiaire",
+          "text": "Un troisième mode à l'accueil, à côté de Billetterie et POS. Chaque numéro du vestiaire a une carte NFC : au retrait, on présente la carte et l'écran dit en vert ou en rouge si elle est valable, avec un son et une vibration. Une carte d'un autre lieu, perdue ou remplacée est refusée."
+        },
+        {
+          "title": "Cartes perdues",
+          "text": "Une carte se déclare perdue depuis le Vestiaire, avec une remarque. On peut en déclarer plusieurs d'un coup en tapant « 4, 12, 20-25 » ou en les touchant dans le tableau des numéros. Dans l'admin, les numéros perdus sont en rouge : un clic permet d'associer une nouvelle carte ou de refuser la perte."
+        },
+        {
+          "title": "Gestion et inventaire",
+          "text": "L'admin ajoute des numéros par lieu et associe les cartes à la chaîne. L'inventaire scanne toutes les cartes, liste celles qui manquent et propose à la fin de les déclarer perdues. Les ventes du vestiaire ont leur catégorie au POS."
+        },
+        {
+          "title": "Accueil sur téléphone",
+          "text": "L'écran d'accueil du téléphone reprend le style de la tablette et de l'ordinateur, avec une carte par mode."
+        },
+        {
+          "title": "Emojis",
+          "text": "Le sélecteur propose tous les emojis, avec une recherche dans la langue de l'app et un appui long pour choisir la couleur de peau."
+        },
+        {
+          "title": "Fenêtres sur téléphone",
+          "text": "Les fenêtres d'ajout et de modification (invités, shifts, types de shift, lieux, bénévoles) utilisent mieux la largeur de l'écran."
+        }
+      ]
+    },
     {
       "versionCode": 52,
       "versionName": "3.3.4",

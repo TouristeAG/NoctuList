@@ -4,6 +4,28 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 3.4.0 — 2026-12-04
+
+Optional update: devices from 3.3.1 keep working; it changes no rules and no site. The cloakroom mode only exists on updated devices.
+
+### Features
+
+- **Cloakroom mode.** A third mode on the welcome screen. Each cloakroom number has an NFC card; at pick-up the screen says in green or red whether the card is valid, with a sound and a vibration. A card from another venue, lost or replaced is refused. Cards are stored in a new `cloakroomCards` collection (local database version 60).
+- **Lost cards.** A card is reported lost from the cloakroom or the admin page, with a comment. Several at once by typing "4, 12, 20-25" or by picking them in the number grid (long press then drag to pick several).
+- **Cloakroom management.** In admin: add numbers per venue, assign cards in a row, lost numbers in red with their comment.
+- **Inventory.** Scanning every card of a venue lists the missing ones and offers to report them lost at the end.
+- **POS.** A "Cloakroom" sales category.
+- **Phone welcome screen.** Same style as on tablets and desktop, with one card per mode.
+- **Emoji picker.** The full Unicode set, search in the app language, long press for skin tones.
+
+### Changes
+
+- Add and edit dialogs use more of the width on phones.
+- The "Allow non-admin sending" announcement setting now names ticketing, the bar and the cloakroom.
+- On a device left on an older version, a POS product only in the "Cloakroom" category counts as a bar product for the discount.
+
+---
+
 ## 3.3.4 — 2026-12-02
 
 Optional update: devices on 3.3.1, 3.3.2 and 3.3.3 keep working; it changes no shared data, rules or site.
