@@ -44,13 +44,23 @@ class PendingRemoteWriteQueue(
         row?.takeIf { it.operation == "UPSERT" && (orgId == null || it.orgId == orgId.trim()) }?.payloadJson
     }
 
-    /** Removes the queued write of this document, if any. */
-    suspend fun discard(collection: String, documentId: String) {
+    /**
+     * Removes the queued write (UPSERT or DELETE) of this document, if any.
+     * With [orgId], only a row queued for that org is removed.
+     */
+    suspend fun discard(collection: String, documentId: String, orgId: String? = null) {
+        val org = orgId?.trim()
         mutex.withLock {
             if (dao != null) {
-                dao.deleteByCollectionAndDocument(collection, documentId)
+                if (org == null) {
+                    dao.deleteByCollectionAndDocument(collection, documentId)
+                } else {
+                    dao.deleteByCollectionDocumentAndOrg(collection, documentId, org)
+                }
             } else {
-                memory.removeAll { it.collection == collection && it.documentId == documentId }
+                memory.removeAll {
+                    it.collection == collection && it.documentId == documentId && (org == null || it.orgId == org)
+                }
             }
         }
         notifyPendingChanged()

@@ -702,7 +702,8 @@ class FirebaseRemoteBackend(
     /**
      * Same as [upsert] for documents written in partial groups (cloakroom cards). The queue keeps
      * one row per document, so a queued partial write is folded into this one: otherwise a queued
-     * loss-only write would replace, and lose, a queued card write.
+     * loss-only write would replace, and lose, a queued card write. After a successful direct
+     * write, any queued row of the document in that org is dropped.
      */
     private suspend fun upsertMerging(
         collection: String,
@@ -720,7 +721,9 @@ class FirebaseRemoteBackend(
         if (firestoreGateway.isAvailable()) {
             try {
                 firestoreGateway.upsertDocument(targetOrg, collection, docId, merged)
-                if (previous != null) pendingWrites.discard(collection, docId)
+                // Any queued row of this document is now stale, a DELETE included: flushed later,
+                // it would erase what was just written.
+                pendingWrites.discard(collection, docId, targetOrg)
                 return
             } catch (e: Exception) {
                 if (FirestoreErrors.isPermissionDenied(e)) {

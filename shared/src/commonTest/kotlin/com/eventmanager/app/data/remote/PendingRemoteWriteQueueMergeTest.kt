@@ -12,7 +12,7 @@ class PendingRemoteWriteQueueMergeTest {
     private val payload = """{"venueName":"Groove","number":37,"lostAt":300}"""
 
     @Test
-    fun queuedUpsertPayloadIsReturned() = runBlocking {
+    fun queuedUpsertPayloadIsReturned() = runBlocking<Unit> {
         val queue = PendingRemoteWriteQueue(dao = null)
         assertNull(queue.pendingUpsertPayload(collection, documentId))
         queue.enqueueUpsert(collection, documentId, payload, "org")
@@ -36,5 +36,24 @@ class PendingRemoteWriteQueueMergeTest {
         queue.discard(collection, documentId)
         assertNull(queue.pendingUpsertPayload(collection, documentId))
         assertEquals(0, queue.count())
+    }
+
+    @Test
+    fun discardRemovesQueuedDeleteOfThatOrg() = runBlocking {
+        val queue = PendingRemoteWriteQueue(dao = null)
+        queue.enqueueDelete(collection, documentId, "org")
+        queue.discard(collection, documentId, "org")
+        assertEquals(0, queue.count())
+    }
+
+    @Test
+    fun discardLeavesSameDocumentOfAnotherOrg() = runBlocking<Unit> {
+        val queue = PendingRemoteWriteQueue(dao = null)
+        queue.enqueueDelete(collection, documentId, "other")
+        queue.discard(collection, documentId, "org")
+        assertEquals(1, queue.count())
+        queue.enqueueUpsert(collection, documentId, payload, "other")
+        queue.discard(collection, documentId, "org")
+        assertNotNull(queue.pendingUpsertPayload(collection, documentId, "other"))
     }
 }
