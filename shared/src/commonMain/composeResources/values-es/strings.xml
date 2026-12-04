@@ -3112,4 +3112,26 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="guest_list_pdf_label_entries_short">%d entr.</string>
     <string name="guest_list_pdf_label_short_until">hasta %s</string>
     <string name="guest_list_pdf_label_short_from">desde %s</string>
+    <string name="cloakroom_mode">Guardarropa</string>
+    <string name="cloakroom_present_card">Presenta una tarjeta</string>
+    <string name="cloakroom_card_deactivated">Tarjeta desactivada</string>
+    <string name="cloakroom_replaced_on">Reemplazada el %1$s</string>
+    <string name="cloakroom_lost_on">Perdida el %1$s</string>
+    <string name="cloakroom_card_reported_lost">Tarjeta declarada perdida</string>
+    <string name="cloakroom_reactivate">Reactivar</string>
+    <string name="cloakroom_reactivate_confirm">¿Reactivar la tarjeta %1$d?</string>
+    <string name="cloakroom_card_other_venue">Tarjeta de %1$s</string>
+    <string name="cloakroom_card_unknown">Tarjeta desconocida</string>
+    <string name="cloakroom_card_ambiguous">Vuelve a presentar la tarjeta</string>
+    <string name="cloakroom_lost_card_button">Tarjeta perdida</string>
+    <string name="cloakroom_lost_dialog_title">Declarar una tarjeta perdida</string>
+    <string name="cloakroom_number_label">Número</string>
+    <string name="cloakroom_comment_label">Comentario (opcional)</string>
+    <string name="cloakroom_report_lost_confirm">Declarar perdida</string>
+    <string name="cloakroom_error_unknown_number">Este número no existe en este lugar</string>
+    <string name="cloakroom_error_no_card">Este número no tiene tarjeta</string>
+    <string name="cloakroom_error_already_lost">Esta tarjeta ya está declarada perdida</string>
+    <string name="cloakroom_currently_lost">Tarjetas perdidas</string>
+    <string name="cloakroom_choose_venue">Elige el lugar</string>
+    <string name="cloakroom_no_cards_for_venue">No hay tarjetas para este lugar. Añádelas en Admin, Catálogo y lugares, Guardarropa.</string>
 </resources>

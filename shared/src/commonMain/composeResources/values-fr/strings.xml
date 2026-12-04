@@ -3104,4 +3104,26 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="guest_list_pdf_label_entries_short">%d entr.</string>
     <string name="guest_list_pdf_label_short_until">au %s</string>
     <string name="guest_list_pdf_label_short_from">dès %s</string>
+    <string name="cloakroom_mode">Vestiaire</string>
+    <string name="cloakroom_present_card">Présente une carte</string>
+    <string name="cloakroom_card_deactivated">Carte désactivée</string>
+    <string name="cloakroom_replaced_on">Remplacée le %1$s</string>
+    <string name="cloakroom_lost_on">Perdue le %1$s</string>
+    <string name="cloakroom_card_reported_lost">Carte déclarée perdue</string>
+    <string name="cloakroom_reactivate">Réactiver</string>
+    <string name="cloakroom_reactivate_confirm">Réactiver la carte %1$d ?</string>
+    <string name="cloakroom_card_other_venue">Carte de %1$s</string>
+    <string name="cloakroom_card_unknown">Carte inconnue</string>
+    <string name="cloakroom_card_ambiguous">Représente la carte</string>
+    <string name="cloakroom_lost_card_button">Carte perdue</string>
+    <string name="cloakroom_lost_dialog_title">Déclarer une carte perdue</string>
+    <string name="cloakroom_number_label">Numéro</string>
+    <string name="cloakroom_comment_label">Commentaire (facultatif)</string>
+    <string name="cloakroom_report_lost_confirm">Déclarer perdue</string>
+    <string name="cloakroom_error_unknown_number">Ce numéro n’existe pas dans ce lieu</string>
+    <string name="cloakroom_error_no_card">Ce numéro n’a pas de carte</string>
+    <string name="cloakroom_error_already_lost">Cette carte est déjà déclarée perdue</string>
+    <string name="cloakroom_currently_lost">Cartes perdues</string>
+    <string name="cloakroom_choose_venue">Choisis le lieu</string>
+    <string name="cloakroom_no_cards_for_venue">Aucune carte pour ce lieu. Ajoute-les dans Admin, Catalogue et lieux, Vestiaire.</string>
 </resources>

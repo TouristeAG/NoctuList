@@ -3117,4 +3117,26 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="guest_list_pdf_label_entries_short">%d intr.</string>
     <string name="guest_list_pdf_label_short_until">ad %s</string>
     <string name="guest_list_pdf_label_short_from">ab %s</string>
+    <string name="cloakroom_mode">Vestiarium</string>
+    <string name="cloakroom_present_card">Chartam ostende</string>
+    <string name="cloakroom_card_deactivated">Charta deactivata</string>
+    <string name="cloakroom_replaced_on">Mutata die %1$s</string>
+    <string name="cloakroom_lost_on">Amissa die %1$s</string>
+    <string name="cloakroom_card_reported_lost">Charta amissa nuntiata</string>
+    <string name="cloakroom_reactivate">Reactivare</string>
+    <string name="cloakroom_reactivate_confirm">Chartam %1$d reactivare?</string>
+    <string name="cloakroom_card_other_venue">Charta loci %1$s</string>
+    <string name="cloakroom_card_unknown">Charta ignota</string>
+    <string name="cloakroom_card_ambiguous">Chartam iterum ostende</string>
+    <string name="cloakroom_lost_card_button">Charta amissa</string>
+    <string name="cloakroom_lost_dialog_title">Chartam amissam nuntiare</string>
+    <string name="cloakroom_number_label">Numerus</string>
+    <string name="cloakroom_comment_label">Commentarium (optionale)</string>
+    <string name="cloakroom_report_lost_confirm">Amissam nuntiare</string>
+    <string name="cloakroom_error_unknown_number">Hic numerus hoc loco non exstat</string>
+    <string name="cloakroom_error_no_card">Hic numerus chartam non habet</string>
+    <string name="cloakroom_error_already_lost">Haec charta iam amissa nuntiata est</string>
+    <string name="cloakroom_currently_lost">Chartae amissae</string>
+    <string name="cloakroom_choose_venue">Locum elige</string>
+    <string name="cloakroom_no_cards_for_venue">Nullae chartae huic loco. Adde eas in Admin, Catalogus et loci, Vestiarium.</string>
 </resources>

@@ -3112,4 +3112,26 @@
     <string name="guest_list_pdf_label_entries_short">%d 次</string>
     <string name="guest_list_pdf_label_short_until">至 %s</string>
     <string name="guest_list_pdf_label_short_from">%s 起</string>
+    <string name="cloakroom_mode">寄存处</string>
+    <string name="cloakroom_present_card">请出示卡片</string>
+    <string name="cloakroom_card_deactivated">卡片已停用</string>
+    <string name="cloakroom_replaced_on">%1$s 已更换</string>
+    <string name="cloakroom_lost_on">%1$s 已丢失</string>
+    <string name="cloakroom_card_reported_lost">卡片已报失</string>
+    <string name="cloakroom_reactivate">重新启用</string>
+    <string name="cloakroom_reactivate_confirm">重新启用卡片 %1$d？</string>
+    <string name="cloakroom_card_other_venue">%1$s 的卡片</string>
+    <string name="cloakroom_card_unknown">未知卡片</string>
+    <string name="cloakroom_card_ambiguous">请再次出示卡片</string>
+    <string name="cloakroom_lost_card_button">卡片丢失</string>
+    <string name="cloakroom_lost_dialog_title">报失卡片</string>
+    <string name="cloakroom_number_label">号码</string>
+    <string name="cloakroom_comment_label">备注（可选）</string>
+    <string name="cloakroom_report_lost_confirm">报失</string>
+    <string name="cloakroom_error_unknown_number">此场地没有这个号码</string>
+    <string name="cloakroom_error_no_card">这个号码没有卡片</string>
+    <string name="cloakroom_error_already_lost">这张卡片已报失</string>
+    <string name="cloakroom_currently_lost">已丢失的卡片</string>
+    <string name="cloakroom_choose_venue">选择场地</string>
+    <string name="cloakroom_no_cards_for_venue">此场地没有卡片。请在 Admin、目录与场地、寄存处中添加。</string>
 </resources>

@@ -3117,4 +3117,26 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="guest_list_pdf_label_entries_short">%d प्रवेश</string>
     <string name="guest_list_pdf_label_short_until">%s तक</string>
     <string name="guest_list_pdf_label_short_from">%s से</string>
+    <string name="cloakroom_mode">क्लोकरूम</string>
+    <string name="cloakroom_present_card">कार्ड दिखाएं</string>
+    <string name="cloakroom_card_deactivated">कार्ड निष्क्रिय</string>
+    <string name="cloakroom_replaced_on">%1$s को बदला गया</string>
+    <string name="cloakroom_lost_on">%1$s को खोया</string>
+    <string name="cloakroom_card_reported_lost">कार्ड खोया हुआ दर्ज है</string>
+    <string name="cloakroom_reactivate">फिर से सक्रिय करें</string>
+    <string name="cloakroom_reactivate_confirm">कार्ड %1$d फिर से सक्रिय करें?</string>
+    <string name="cloakroom_card_other_venue">%1$s का कार्ड</string>
+    <string name="cloakroom_card_unknown">अज्ञात कार्ड</string>
+    <string name="cloakroom_card_ambiguous">कार्ड फिर से दिखाएं</string>
+    <string name="cloakroom_lost_card_button">खोया कार्ड</string>
+    <string name="cloakroom_lost_dialog_title">खोया कार्ड दर्ज करें</string>
+    <string name="cloakroom_number_label">नंबर</string>
+    <string name="cloakroom_comment_label">टिप्पणी (वैकल्पिक)</string>
+    <string name="cloakroom_report_lost_confirm">खोया दर्ज करें</string>
+    <string name="cloakroom_error_unknown_number">यह नंबर इस स्थान में नहीं है</string>
+    <string name="cloakroom_error_no_card">इस नंबर का कोई कार्ड नहीं है</string>
+    <string name="cloakroom_error_already_lost">यह कार्ड पहले से खोया हुआ दर्ज है</string>
+    <string name="cloakroom_currently_lost">खोए कार्ड</string>
+    <string name="cloakroom_choose_venue">स्थान चुनें</string>
+    <string name="cloakroom_no_cards_for_venue">इस स्थान के लिए कोई कार्ड नहीं है। इन्हें Admin, कैटलॉग और स्थान, क्लोकरूम में जोड़ें।</string>
 </resources>

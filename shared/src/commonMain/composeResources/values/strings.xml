@@ -3107,4 +3107,26 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="guest_list_pdf_label_entries_short">%d ent.</string>
     <string name="guest_list_pdf_label_short_until">to %s</string>
     <string name="guest_list_pdf_label_short_from">from %s</string>
+    <string name="cloakroom_mode">Cloakroom</string>
+    <string name="cloakroom_present_card">Present a card</string>
+    <string name="cloakroom_card_deactivated">Card deactivated</string>
+    <string name="cloakroom_replaced_on">Replaced on %1$s</string>
+    <string name="cloakroom_lost_on">Lost on %1$s</string>
+    <string name="cloakroom_card_reported_lost">Card reported lost</string>
+    <string name="cloakroom_reactivate">Reactivate</string>
+    <string name="cloakroom_reactivate_confirm">Reactivate card %1$d?</string>
+    <string name="cloakroom_card_other_venue">Card from %1$s</string>
+    <string name="cloakroom_card_unknown">Unknown card</string>
+    <string name="cloakroom_card_ambiguous">Present the card again</string>
+    <string name="cloakroom_lost_card_button">Lost card</string>
+    <string name="cloakroom_lost_dialog_title">Report a lost card</string>
+    <string name="cloakroom_number_label">Number</string>
+    <string name="cloakroom_comment_label">Comment (optional)</string>
+    <string name="cloakroom_report_lost_confirm">Report lost</string>
+    <string name="cloakroom_error_unknown_number">This number does not exist here</string>
+    <string name="cloakroom_error_no_card">This number has no card</string>
+    <string name="cloakroom_error_already_lost">This card is already reported lost</string>
+    <string name="cloakroom_currently_lost">Lost cards</string>
+    <string name="cloakroom_choose_venue">Choose the venue</string>
+    <string name="cloakroom_no_cards_for_venue">No cards for this venue. Add them in Admin, Catalog and venues, Cloakroom.</string>
 </resources>
