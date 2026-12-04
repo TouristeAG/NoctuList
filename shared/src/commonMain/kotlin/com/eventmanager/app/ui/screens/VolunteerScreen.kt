@@ -564,7 +564,7 @@ fun AddVolunteerDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            usePlatformDefaultWidth = !isTabletDevice
+            usePlatformDefaultWidth = false
         )
     ) {
         DialogWindowFollowsScreenSize()
@@ -577,7 +577,7 @@ fun AddVolunteerDialog(
                             .padding(getTabletDialogScreenEdgeInset())
                     } else {
                         Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(0.92f)
                             .fillMaxHeight(0.9f)
                             .padding(16.dp)
                     }
@@ -778,7 +778,7 @@ fun EditVolunteerDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            usePlatformDefaultWidth = !isTabletDevice
+            usePlatformDefaultWidth = false
         )
     ) {
         DialogWindowFollowsScreenSize()
@@ -791,7 +791,7 @@ fun EditVolunteerDialog(
                             .padding(getTabletDialogScreenEdgeInset())
                     } else {
                         Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(0.92f)
                             .fillMaxHeight(0.9f)
                             .padding(16.dp)
                     }

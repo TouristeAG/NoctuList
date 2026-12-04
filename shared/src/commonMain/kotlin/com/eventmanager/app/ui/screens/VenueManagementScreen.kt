@@ -347,7 +347,7 @@ fun AddVenueConfigDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            usePlatformDefaultWidth = !isTabletDevice
+            usePlatformDefaultWidth = false
         )
     ) {
         Box(
@@ -359,7 +359,7 @@ fun AddVenueConfigDialog(
                             .padding(getTabletDialogScreenEdgeInset())
                     } else {
                         Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(0.92f)
                             .fillMaxHeight(0.9f)
                             .padding(16.dp)
                     }
@@ -474,7 +474,7 @@ fun EditVenueConfigDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            usePlatformDefaultWidth = !isTabletDevice
+            usePlatformDefaultWidth = false
         )
     ) {
         Box(
@@ -486,7 +486,7 @@ fun EditVenueConfigDialog(
                             .padding(getTabletDialogScreenEdgeInset())
                     } else {
                         Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(0.92f)
                             .fillMaxHeight(0.9f)
                             .padding(16.dp)
                     }

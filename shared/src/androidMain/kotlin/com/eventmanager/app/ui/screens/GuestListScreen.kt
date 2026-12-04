@@ -2141,7 +2141,7 @@ fun AddGuestDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            usePlatformDefaultWidth = !isTabletDevice
+            usePlatformDefaultWidth = false
         )
     ) {
         DialogWindowFollowsScreenSize()
@@ -2154,7 +2154,7 @@ fun AddGuestDialog(
                             .padding(getTabletDialogScreenEdgeInset())
                     } else {
                         Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(0.92f)
                             .fillMaxHeight(0.9f)
                             .padding(16.dp)
                     }
@@ -2546,7 +2546,7 @@ fun EditGuestDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            usePlatformDefaultWidth = !isTabletDevice
+            usePlatformDefaultWidth = false
         )
     ) {
         DialogWindowFollowsScreenSize()
@@ -2559,7 +2559,7 @@ fun EditGuestDialog(
                             .padding(getTabletDialogScreenEdgeInset())
                     } else {
                         Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(0.92f)
                             .fillMaxHeight(0.9f)
                             .padding(16.dp)
                     }

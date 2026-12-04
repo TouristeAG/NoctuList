@@ -749,7 +749,7 @@ fun AddJobDialog(
     Dialog(
         onDismissRequest = { if (!saving) onDismiss() },
         properties = DialogProperties(
-            usePlatformDefaultWidth = !isTabletDevice
+            usePlatformDefaultWidth = false
         )
     ) {
         Box(
@@ -761,7 +761,7 @@ fun AddJobDialog(
                             .padding(getTabletDialogScreenEdgeInset())
                     } else {
                         Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(0.92f)
                             .fillMaxHeight(0.9f)
                             .padding(16.dp)
                     }
@@ -992,7 +992,7 @@ fun EditJobDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            usePlatformDefaultWidth = !isTabletDevice
+            usePlatformDefaultWidth = false
         )
     ) {
         Box(
@@ -1004,7 +1004,7 @@ fun EditJobDialog(
                             .padding(getTabletDialogScreenEdgeInset())
                     } else {
                         Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(0.92f)
                             .fillMaxHeight(0.9f)
                             .padding(16.dp)
                     }

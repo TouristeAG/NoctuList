@@ -482,7 +482,7 @@ fun AddJobTypeConfigDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = !isTabletDevice)
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Box(
             modifier = Modifier
@@ -493,7 +493,7 @@ fun AddJobTypeConfigDialog(
                             .padding(getTabletDialogScreenEdgeInset())
                     } else {
                         Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(0.92f)
                             .fillMaxHeight(0.9f)
                             .padding(16.dp)
                     }
@@ -613,7 +613,7 @@ fun EditJobTypeConfigDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = !isTabletDevice)
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Box(
             modifier = Modifier
@@ -624,7 +624,7 @@ fun EditJobTypeConfigDialog(
                             .padding(getTabletDialogScreenEdgeInset())
                     } else {
                         Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(0.92f)
                             .fillMaxHeight(0.9f)
                             .padding(16.dp)
                     }
