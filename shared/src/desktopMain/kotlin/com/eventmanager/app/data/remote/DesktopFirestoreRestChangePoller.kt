@@ -1,5 +1,6 @@
 package com.eventmanager.app.data.remote
 
+import com.eventmanager.app.data.cloakroom.CloakroomCardCodec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,6 +27,7 @@ internal class DesktopFirestoreRestChangePoller(
     private var pollJob: Job? = null
     private val lastKnownModified = ConcurrentHashMap<String, Long>()
     private val lastKnownDocIds = ConcurrentHashMap<String, MutableSet<String>>()
+    private val lastKnownCloakroomStamps = ConcurrentHashMap<String, CloakroomCardStamps>()
 
     fun start(onChange: suspend (FirestoreRemoteChange) -> Unit) {
         stop()
@@ -54,7 +56,11 @@ internal class DesktopFirestoreRestChangePoller(
                 val ids = mutableSetOf<String>()
                 for ((docId, summary) in client.listCollection(orgId, collection, pollMask(collection))) {
                     ids += docId
-                    lastKnownModified[cacheKey(orgId, collection, docId)] = lastModifiedOf(summary) ?: 0L
+                    if (collection == CloakroomCardCodec.COLLECTION) {
+                        lastKnownCloakroomStamps[cacheKey(orgId, collection, docId)] = CloakroomCardStamps.of(summary)
+                    } else {
+                        lastKnownModified[cacheKey(orgId, collection, docId)] = lastModifiedOf(summary) ?: 0L
+                    }
                 }
                 lastKnownDocIds[keyPrefix] = ids
             }
@@ -73,6 +79,23 @@ internal class DesktopFirestoreRestChangePoller(
         for ((docId, summary) in summaries) {
             currentIds += docId
             val docCacheKey = cacheKey(orgId, collection, docId)
+            if (collection == CloakroomCardCodec.COLLECTION) {
+                val listed = CloakroomCardStamps.of(summary)
+                if (!cloakroomCardChanged(lastKnownCloakroomStamps[docCacheKey], listed)) continue
+                val fullData = client.getDocument(orgId, collection, docId)
+                lastKnownCloakroomStamps[docCacheKey] = listed
+                if (fullData.isNullOrEmpty()) continue
+                onChange(
+                    FirestoreRemoteChange(
+                        orgId = orgId,
+                        collection = collection,
+                        documentId = docId,
+                        data = fullData,
+                        deleted = false,
+                    ),
+                )
+                continue
+            }
             val remoteLm = lastModifiedOf(summary)
             val previousLm = lastKnownModified[docCacheKey]
             if (remoteLm != null && previousLm != null && remoteLm <= previousLm) continue
@@ -99,6 +122,7 @@ internal class DesktopFirestoreRestChangePoller(
         val previousIds = lastKnownDocIds[keyPrefix].orEmpty()
         for (removedId in previousIds - currentIds) {
             lastKnownModified.remove(cacheKey(orgId, collection, removedId))
+            lastKnownCloakroomStamps.remove(cacheKey(orgId, collection, removedId))
             onChange(
                 FirestoreRemoteChange(
                     orgId = orgId,
@@ -132,7 +156,35 @@ internal class DesktopFirestoreRestChangePoller(
 
         private fun pollMask(collection: String): List<String> = when (collection) {
             "metadata" -> listOf("migratedAt", "lastModified", "updatedAt")
+            CloakroomCardCodec.COLLECTION -> CloakroomCardStamps.MASK
             else -> LAST_MODIFIED_MASK
         }
     }
 }
+
+/**
+ * The two stamps of a cloakroom card document. These documents have no `lastModified`:
+ * the card group and the loss group each carry their own stamp.
+ */
+internal data class CloakroomCardStamps(val card: Long?, val loss: Long?) {
+    companion object {
+        val MASK = listOf("cardLastModified", "lossLastModified")
+
+        fun of(fields: Map<String, Any?>): CloakroomCardStamps =
+            CloakroomCardStamps(card = longOf(fields["cardLastModified"]), loss = longOf(fields["lossLastModified"]))
+
+        private fun longOf(raw: Any?): Long? = when (raw) {
+            is Number -> raw.toLong()
+            is String -> raw.toLongOrNull()
+            else -> null
+        }
+    }
+}
+
+/**
+ * Whether a listed cloakroom card differs from what the poller last saw. Any difference counts,
+ * a stamp going down included, so a regressed document still reaches the self-heal.
+ * [previous] is null for a document the poller has not seen yet.
+ */
+internal fun cloakroomCardChanged(previous: CloakroomCardStamps?, listed: CloakroomCardStamps): Boolean =
+    previous == null || previous != listed
