@@ -105,6 +105,7 @@ import com.eventmanager.app.resources.later
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomAssignDialog
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomConfirmDialog
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomDialogShell
+import com.eventmanager.app.ui.screens.cloakroom.CloakroomLostCardDialog
 import com.eventmanager.app.ui.screens.cloakroom.formatCloakroomDayMonth
 import com.eventmanager.app.ui.utils.getResponsiveButtonHeight
 import com.eventmanager.app.ui.utils.getResponsivePadding
@@ -139,6 +140,7 @@ fun CloakroomManagementScreen(viewModel: EventManagerViewModel, onBack: () -> Un
     var stateFilterName by rememberSaveable { mutableStateOf<String?>(null) }
     val stateFilter = stateFilterName?.let { name -> CloakroomCardState.entries.firstOrNull { it.name == name } }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showLossDialog by remember { mutableStateOf(false) }
     /** Venue and first number of the range just added; the chain offer waits for its EMPTY rows. */
     var chainOfferFrom by remember { mutableStateOf<Pair<CloakroomVenueRef, Int>?>(null) }
     val chainOfferTargets = chainOfferFrom
@@ -163,6 +165,7 @@ fun CloakroomManagementScreen(viewModel: EventManagerViewModel, onBack: () -> Un
         onStateFilter = { stateFilterName = it?.name },
         onAdd = { showAddDialog = true },
         onChain = { assignRequest = CloakroomAssignRequest(emptyTargets, chain = true) },
+        onReportLost = { showLossDialog = true },
         onOpenNumber = { detailId = it.id },
         onBack = onBack,
     )
@@ -199,6 +202,18 @@ fun CloakroomManagementScreen(viewModel: EventManagerViewModel, onBack: () -> Un
                 chainOfferFrom = selected to from
             },
             onDismiss = { showAddDialog = false },
+        )
+    }
+
+    if (showLossDialog) {
+        CloakroomLostCardDialog(
+            venueCards = venueCards,
+            onDeclare = { cards, comment ->
+                viewModel.declareCloakroomCardsLost(cards, comment)
+                showLossDialog = false
+            },
+            onReactivate = { viewModel.cancelCloakroomLoss(it) },
+            onDismiss = { showLossDialog = false },
         )
     }
 
@@ -270,6 +285,7 @@ internal fun CloakroomManagementContent(
     onStateFilter: (CloakroomCardState?) -> Unit,
     onAdd: () -> Unit,
     onChain: () -> Unit,
+    onReportLost: () -> Unit,
     onOpenNumber: (CloakroomCard) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -337,8 +353,10 @@ internal fun CloakroomManagementContent(
                     isCompact = isCompact,
                     addEnabled = addEnabled,
                     chainEnabled = chainEnabled,
+                    reportLostEnabled = venueCards.any { it.state != CloakroomCardState.EMPTY },
                     onAdd = onAdd,
                     onChain = onChain,
+                    onReportLost = onReportLost,
                 )
             }
             when {
@@ -434,8 +452,10 @@ private fun CloakroomActions(
     isCompact: Boolean,
     addEnabled: Boolean,
     chainEnabled: Boolean,
+    reportLostEnabled: Boolean,
     onAdd: () -> Unit,
     onChain: () -> Unit,
+    onReportLost: () -> Unit,
 ) {
     val add: @Composable (Modifier) -> Unit = { modifier ->
         Button(onClick = onAdd, enabled = addEnabled, modifier = modifier.height(getResponsiveButtonHeight())) {
@@ -451,15 +471,28 @@ private fun CloakroomActions(
             Text(stringResource(Res.string.cloakroom_assign_chain))
         }
     }
+    val reportLost: @Composable (Modifier) -> Unit = { modifier ->
+        OutlinedButton(
+            onClick = onReportLost,
+            enabled = reportLostEnabled,
+            modifier = modifier.height(getResponsiveButtonHeight()),
+        ) {
+            Icon(Icons.Default.ReportProblem, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(Res.string.cloakroom_lost_dialog_title))
+        }
+    }
     if (isCompact) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             add(Modifier.fillMaxWidth())
             chain(Modifier.fillMaxWidth())
+            reportLost(Modifier.fillMaxWidth())
         }
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             add(Modifier)
             chain(Modifier)
+            reportLost(Modifier)
         }
     }
 }
