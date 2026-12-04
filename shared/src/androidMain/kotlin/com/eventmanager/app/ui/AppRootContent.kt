@@ -1482,6 +1482,7 @@ if (pageAnimationsEnabled) {
                                             showGuestFormManagement = true
                                         },
                                         onNavigateToCloakroomManagement = {
+                                            viewModel.refreshCloakroomCardsFromRemote()
                                             showCloakroomManagement = true
                                         },
                                         onFactoryResetComplete = {
@@ -1601,6 +1602,7 @@ if (pageAnimationsEnabled) {
                                         showGuestFormManagement = true
                                     },
                                     onNavigateToCloakroomManagement = {
+                                        viewModel.refreshCloakroomCardsFromRemote()
                                         showCloakroomManagement = true
                                     },
                                     onFactoryResetComplete = {

@@ -771,6 +771,7 @@ actual fun AppRootContent(
                                             },
                                             onDesktopAdminNavLayoutChanged = { refreshAdminNavPreferences() },
                                             onNavigateToCloakroomManagement = {
+                                                viewModel.refreshCloakroomCardsFromRemote()
                                                 showCloakroomManagement = true
                                             },
                                             onFactoryResetComplete = {

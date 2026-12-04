@@ -599,6 +599,8 @@ class FirebaseRemoteBackend(
 
     suspend fun pullGuestForms(): SyncResult = pullAll(listOf("guestForms"))
 
+    suspend fun pullCloakroomCards(): SyncResult = pullAll(listOf(CloakroomCardCodec.COLLECTION))
+
     private suspend fun pullAll(collections: Collection<String>? = null): SyncResult {
         if (!firestoreGateway.isAvailable()) {
             return SyncResult.Success("Firebase SDK not initialized — local Room remains source of truth")

@@ -109,6 +109,10 @@ class SyncCoordinator(
 
     suspend fun afterCloakroomCardDeleted(card: CloakroomCard) = activeBackend().afterCloakroomCardDeleted(card)
 
+    suspend fun pullCloakroomCards(): SyncResult =
+        firebaseBackend?.pullCloakroomCards()
+            ?: SyncResult.Success("Cloakroom cards require Firebase")
+
     /** Force-refresh artist form documents so a public PENDING_REVIEW answer surfaces quickly. */
     suspend fun pullGuestForms(): SyncResult =
         firebaseBackend?.pullGuestForms()

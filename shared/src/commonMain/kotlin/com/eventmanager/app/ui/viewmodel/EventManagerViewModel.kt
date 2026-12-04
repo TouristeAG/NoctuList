@@ -2520,8 +2520,12 @@ class EventManagerViewModel(
         }
         viewModelScope.launch {
             try {
-                repository.getAllCloakroomCards().collect { cards ->
-                    if (_isSyncing.value) return@collect
+                // Combined with the syncing flag so the latest rows are published when a sync ends,
+                // even if the table did not change again after it.
+                combine(repository.getAllCloakroomCards(), _isSyncing) { cards, syncing ->
+                    if (syncing) null else cards
+                }.collect { cards ->
+                    if (cards == null) return@collect
                     if (_cloakroomCards.value != cards) {
                         _cloakroomCards.value = cards
                     }
@@ -4971,6 +4975,35 @@ class EventManagerViewModel(
 
     fun cloakroomAdminOrgId(): String = resolveActiveFirebaseOrgIdForWrites()
 
+    /**
+     * Pulls cloakroom card documents when the admin page opens, so a device that missed a range
+     * added elsewhere does not write it again as empty numbers.
+     */
+    fun refreshCloakroomCardsFromRemote() {
+        if (!isCloakroomEnabled()) return
+        viewModelScope.launch {
+            try {
+                syncCoordinator?.pullCloakroomCards()
+            } catch (e: Exception) {
+                println("Failed to refresh cloakroom cards: ${e.message}")
+            }
+        }
+    }
+
+    /** Pushes rows already saved locally. A failed push is reported and does not stop the others. */
+    private suspend fun pushCloakroomCards(pushes: List<Pair<CloakroomCard, CloakroomWriteParts>>, action: String) {
+        for ((card, parts) in pushes) {
+            try {
+                syncCoordinator?.afterCloakroomCardSaved(card, parts)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                vmDebug { "Failed to $action: ${e.message}" }
+                _syncError.value = "Failed to $action: ${e.message}"
+            }
+        }
+    }
+
     fun addCloakroomNumbers(venueName: String, from: Int, to: Int) {
         val venue = venueName.trim()
         if (venue.isEmpty()) return
@@ -4984,11 +5017,12 @@ class EventManagerViewModel(
                     .map { it.number }
                     .toSet()
                 val now = System.currentTimeMillis()
-                for (number in CloakroomTransitions.numbersToCreate(from, to, existing)) {
+                // Every row is saved locally before any network write, so the whole range shows at once.
+                val saved = CloakroomTransitions.numbersToCreate(from, to, existing).map { number ->
                     val created = CloakroomTransitions.newNumber(orgId, venue, number, now)
-                    val id = repository.saveCloakroomCard(created)
-                    syncCoordinator?.afterCloakroomCardSaved(created.copy(id = id), CloakroomWriteParts.ALL)
+                    created.copy(id = repository.saveCloakroomCard(created))
                 }
+                pushCloakroomCards(saved.map { it to CloakroomWriteParts.ALL }, "add cloakroom numbers")
             } catch (e: Exception) {
                 vmDebug { "Failed to add cloakroom numbers: ${e.message}" }
                 _syncError.value = "Failed to add cloakroom numbers: ${e.message}"
@@ -5008,17 +5042,19 @@ class EventManagerViewModel(
                     else -> return@launch
                 }
                 val now = System.currentTimeMillis()
+                val pushes = mutableListOf<Pair<CloakroomCard, CloakroomWriteParts>>()
                 if (formerOwner != null) {
                     val owner = repository.getCloakroomCardById(formerOwner.id)
                     if (owner != null) {
                         val cleaned = CloakroomTransitions.withoutFormer(owner, uid, now)
                         repository.saveCloakroomCard(cleaned)
-                        syncCoordinator?.afterCloakroomCardSaved(cleaned, CloakroomWriteParts.CARD)
+                        pushes += cleaned to CloakroomWriteParts.CARD
                     }
                 }
                 val updated = CloakroomTransitions.assign(row, uid, now)
                 repository.saveCloakroomCard(updated)
-                syncCoordinator?.afterCloakroomCardSaved(updated, CloakroomWriteParts.ALL)
+                pushes += updated to CloakroomWriteParts.ALL
+                pushCloakroomCards(pushes, "assign cloakroom card")
             } catch (e: Exception) {
                 vmDebug { "Failed to assign cloakroom card: ${e.message}" }
                 _syncError.value = "Failed to assign cloakroom card: ${e.message}"
