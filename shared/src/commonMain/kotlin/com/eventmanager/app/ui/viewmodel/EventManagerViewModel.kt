@@ -889,7 +889,7 @@ class EventManagerViewModel(
     val salesSheetItems: StateFlow<List<SalesSheetItem>> = _salesSheetItems
 
     private val _cloakroomCards = MutableStateFlow<List<CloakroomCard>>(emptyList())
-    /** Every cloakroom row of the configured orgs. Screens filter by org themselves. */
+    /** Every local cloakroom row (the local database only keeps rows of configured orgs). Screens filter by org themselves. */
     val cloakroomCards: StateFlow<List<CloakroomCard>> = _cloakroomCards
 
     private val _accountTransfers = MutableStateFlow<List<AccountTransfer>>(emptyList())
@@ -2522,12 +2522,8 @@ class EventManagerViewModel(
             try {
                 repository.getAllCloakroomCards().collect { cards ->
                     if (_isSyncing.value) return@collect
-                    val orgIds = cloakroomOrgIds()
-                    val next = withContext(Dispatchers.Default) {
-                        if (orgIds.isEmpty()) cards else cards.filter { it.firebaseOrgId in orgIds }
-                    }
-                    if (_cloakroomCards.value != next) {
-                        _cloakroomCards.value = next
+                    if (_cloakroomCards.value != cards) {
+                        _cloakroomCards.value = cards
                     }
                 }
             } catch (e: Exception) {
@@ -4997,7 +4993,9 @@ class EventManagerViewModel(
         viewModelScope.launch {
             try {
                 if (rejectIfCrudSoftLocked("assigning cloakroom cards")) return@launch
-                when (val check = checkCloakroomAssign(_cloakroomCards.value, target, uid)) {
+                val row = repository.getCloakroomCardById(target.id) ?: return@launch
+                val sameOrg = _cloakroomCards.value.filter { it.firebaseOrgId == row.firebaseOrgId }
+                when (val check = checkCloakroomAssign(sameOrg, row, uid)) {
                     CloakroomAssignCheck.Ok -> Unit
                     is CloakroomAssignCheck.FormerOf -> if (formerOwner?.id != check.owner.id) return@launch
                     else -> return@launch
@@ -5011,7 +5009,6 @@ class EventManagerViewModel(
                         syncCoordinator?.afterCloakroomCardSaved(cleaned, CloakroomWriteParts.CARD)
                     }
                 }
-                val row = repository.getCloakroomCardById(target.id) ?: return@launch
                 val updated = CloakroomTransitions.assign(row, uid, now)
                 repository.saveCloakroomCard(updated)
                 syncCoordinator?.afterCloakroomCardSaved(updated, CloakroomWriteParts.ALL)
@@ -7588,6 +7585,8 @@ class EventManagerViewModel(
                 Sept(guestsData, volunteersData, jobsData, jobTypeConfigsData, venuesData, salesSheetItemsData, transfersData)
             }
 
+            val cloakroomRows = withContext(Dispatchers.IO) { repository.getAllCloakroomCards().first() }
+
             // Dedupe / org filter / balances off Main (same algorithms, less UI jank)
             data class PreparedLists(
                 val guests: List<Guest>,
@@ -7629,6 +7628,7 @@ class EventManagerViewModel(
                 if (_venues.value != prepared.venues) _venues.value = prepared.venues
                 yield()
                 if (_salesSheetItems.value != prepared.sales) _salesSheetItems.value = prepared.sales
+                if (_cloakroomCards.value != cloakroomRows) _cloakroomCards.value = cloakroomRows
                 if (_accountTransfers.value != prepared.transfers) {
                     _accountTransfers.value = prepared.transfers
                     _accountBalances.value = prepared.balances
