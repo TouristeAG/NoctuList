@@ -38,6 +38,7 @@ import com.eventmanager.app.data.cloakroom.CloakroomAssignCheck
 import com.eventmanager.app.data.cloakroom.CloakroomTransitions
 import com.eventmanager.app.data.cloakroom.checkCloakroomAssign
 import com.eventmanager.app.data.models.CloakroomCard
+import com.eventmanager.app.data.nfc.NfcUid
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.playCloakroomScanFeedback
@@ -140,14 +141,11 @@ fun CloakroomAssignDialog(
         }
     }
 
-    fun submit(raw: String) {
+    /** Checks [uid] (already normalized) against the cards and assigns it, asks, or shows why not. */
+    fun tryAssign(uid: String) {
         if (pendingReuse != null) return
-        val uid = CloakroomTransitions.parseManualUid(raw)
-        if (uid == null) {
-            error = AssignError.InvalidUid
-            feedback(accepted = false)
-            return
-        }
+        componentStatus = null
+        error = null
         val live = checkedCards.firstOrNull { it.id == target.id } ?: target
         when (val check = checkCloakroomAssign(checkedCards, live, uid)) {
             CloakroomAssignCheck.Ok -> {
@@ -157,11 +155,26 @@ fun CloakroomAssignDialog(
             CloakroomAssignCheck.Unchanged -> done(live, uid)
             is CloakroomAssignCheck.ActiveElsewhere -> {
                 error = AssignError.ActiveElsewhere(check.owner)
-                manualUid = ""
                 feedback(accepted = false)
             }
             is CloakroomAssignCheck.FormerOf -> pendingReuse = PendingReuse(live, uid, check.owner)
         }
+    }
+
+    fun submitManual(raw: String) {
+        if (pendingReuse != null) return
+        val uid = CloakroomTransitions.parseManualUid(raw)
+        if (uid == null) {
+            error = AssignError.InvalidUid
+            feedback(accepted = false)
+            return
+        }
+        tryAssign(uid)
+    }
+
+    fun submitScanned(raw: String) {
+        val uid = NfcUid.normalize(raw)
+        if (uid.isNotEmpty()) tryAssign(uid)
     }
 
     val errorText = when (val current = error) {
@@ -219,23 +232,15 @@ fun CloakroomAssignDialog(
                         NfcUidCaptureContent(
                             platformContext = platformContext,
                             manualUid = manualUid,
-                            onManualUidChange = { value ->
-                                val before = manualUid
-                                manualUid = value
-                                // A whole UID arriving at once is a scan (or a paste): no Confirm tap needed.
-                                if (value.length - before.length >= 2 &&
-                                    CloakroomTransitions.parseManualUid(value) != null
-                                ) {
-                                    submit(value)
-                                }
-                            },
-                            onConfirmUid = { submit(it) },
+                            onManualUidChange = { manualUid = it },
+                            onConfirmUid = { submitManual(it) },
                             onCancel = if (chain) null else onDismiss,
                             statusMessage = errorText ?: componentStatus,
                             onStatusMessageChange = { status ->
                                 componentStatus = status
                                 if (status == null) error = null
                             },
+                            onScanned = { submitScanned(it) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -259,10 +264,7 @@ fun CloakroomAssignDialog(
 
     pendingReuse?.let { pending ->
         AlertDialog(
-            onDismissRequest = {
-                pendingReuse = null
-                manualUid = ""
-            },
+            onDismissRequest = { pendingReuse = null },
             text = { Text(stringResource(Res.string.cloakroom_reuse_former_confirm, pending.owner.number)) },
             confirmButton = {
                 Button(onClick = {
@@ -272,10 +274,7 @@ fun CloakroomAssignDialog(
                 }) { Text(stringResource(Res.string.confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    pendingReuse = null
-                    manualUid = ""
-                }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = { pendingReuse = null }) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }

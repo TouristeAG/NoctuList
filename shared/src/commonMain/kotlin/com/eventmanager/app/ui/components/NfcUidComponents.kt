@@ -56,8 +56,15 @@ fun NfcUidCaptureContent(
     onCancel: (() -> Unit)? = null,
     statusMessage: String? = null,
     onStatusMessageChange: ((String?) -> Unit)? = null,
+    /**
+     * When set, each UID read by the listener goes straight here instead of into the manual
+     * field, and the component never stays in its "card detected" state, so every scan fires,
+     * the same card included. Null keeps the default behaviour (the scan fills the field).
+     */
+    onScanned: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val currentOnScanned by rememberUpdatedState(onScanned)
     var scannedUid by remember { mutableStateOf<String?>(null) }
     var scanStatus by remember { mutableStateOf<String?>(null) }
     val readFailedMsg = stringResource(Res.string.nfc_uid_read_failed)
@@ -82,8 +89,13 @@ fun NfcUidCaptureContent(
         platformContext = platformContext,
         enabled = true,
         onUidRead = { uid ->
-            scannedUid = uid
-            onStatusMessageChange?.invoke(null)
+            val scanned = currentOnScanned
+            if (scanned != null) {
+                scanned(uid)
+            } else {
+                scannedUid = uid
+                onStatusMessageChange?.invoke(null)
+            }
         },
         onScanStatus = { scanStatus = it },
     )
