@@ -26,6 +26,12 @@ interface PendingRemoteWriteDao {
     )
     suspend fun deleteByCollectionAndDocument(collection: String, documentId: String)
 
+    @Query(
+        "SELECT * FROM pending_remote_writes WHERE collection = :collection AND documentId = :documentId " +
+            "ORDER BY createdAt DESC LIMIT 1",
+    )
+    suspend fun getByCollectionAndDocument(collection: String, documentId: String): PendingRemoteWrite?
+
     @Query("UPDATE pending_remote_writes SET attempts = attempts + 1 WHERE id = :id")
     suspend fun incrementAttempts(id: Long)
 

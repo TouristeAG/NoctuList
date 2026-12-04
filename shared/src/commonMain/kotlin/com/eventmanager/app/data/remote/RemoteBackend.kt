@@ -1,5 +1,7 @@
 package com.eventmanager.app.data.remote
 
+import com.eventmanager.app.data.cloakroom.CloakroomWriteParts
+import com.eventmanager.app.data.models.CloakroomCard
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.GuestForm
 import com.eventmanager.app.data.models.Job
@@ -47,6 +49,8 @@ interface RemoteBackend {
     suspend fun afterSalesItemDeleted(item: SalesSheetItem)
     suspend fun afterGuestFormSaved(form: GuestForm)
     suspend fun afterGuestFormDeleted(form: GuestForm)
+    suspend fun afterCloakroomCardSaved(card: CloakroomCard, parts: CloakroomWriteParts)
+    suspend fun afterCloakroomCardDeleted(card: CloakroomCard)
     suspend fun afterTransfersChanged()
     suspend fun afterInstitutionSettingsChanged()
     suspend fun afterVolunteerGuestListRecalcNeeded()

@@ -73,6 +73,7 @@ internal class DesktopFirestoreGateway(
         "institutionSettings",
         "metadata",
         "guestForms",
+        "cloakroomCards",
     )
 
     override fun isAvailable(): Boolean {

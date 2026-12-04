@@ -1,5 +1,7 @@
 package com.eventmanager.app.data.remote
 
+import com.eventmanager.app.data.cloakroom.CloakroomWriteParts
+import com.eventmanager.app.data.models.CloakroomCard
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.GuestForm
 import com.eventmanager.app.data.models.Job
@@ -101,6 +103,11 @@ class SyncCoordinator(
     }
 
     suspend fun afterGuestFormDeleted(form: GuestForm) = activeBackend().afterGuestFormDeleted(form)
+
+    suspend fun afterCloakroomCardSaved(card: CloakroomCard, parts: CloakroomWriteParts) =
+        activeBackend().afterCloakroomCardSaved(card, parts)
+
+    suspend fun afterCloakroomCardDeleted(card: CloakroomCard) = activeBackend().afterCloakroomCardDeleted(card)
 
     /** Force-refresh artist form documents so a public PENDING_REVIEW answer surfaces quickly. */
     suspend fun pullGuestForms(): SyncResult =

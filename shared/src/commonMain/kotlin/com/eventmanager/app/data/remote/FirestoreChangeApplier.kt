@@ -1,5 +1,8 @@
 package com.eventmanager.app.data.remote
 
+import com.eventmanager.app.data.cloakroom.CloakroomCardCodec
+import com.eventmanager.app.data.cloakroom.CloakroomRemoteMerge
+import com.eventmanager.app.data.cloakroom.mergeRemoteCloakroomCard
 import com.eventmanager.app.data.models.AccountHolderType
 import com.eventmanager.app.data.security.crypto.SensitiveFieldCodec
 import com.eventmanager.app.data.models.AccountTransfer
@@ -58,6 +61,7 @@ object FirestoreChangeApplier {
                 "salesItems" -> applySalesItem(orgId, change.documentId, payload, repository)
                 "transfers" -> applyTransfer(orgId, change.documentId, payload, repository)
                 "guestForms" -> applyGuestForm(orgId, change.documentId, payload, repository)
+                CloakroomCardCodec.COLLECTION -> applyCloakroomCard(orgId, payload, repository)
                 else -> Unit
             }
         } catch (e: CancellationException) {
@@ -100,6 +104,9 @@ object FirestoreChangeApplier {
                 }
                 repository.deleteGuestForm(form)
             }
+            CloakroomCardCodec.COLLECTION -> repository.getCloakroomCardsForOrgOnce(orgId)
+                .firstOrNull { CloakroomCardCodec.documentId(it.venueName, it.number) == documentId }
+                ?.let { repository.deleteCloakroomCard(it) }
             "transfers" -> {
                 repository.getAccountTransferBySourceReference(documentId)?.takeIf { it.firebaseOrgId == orgId }
                     ?.let { existing ->
@@ -593,6 +600,21 @@ object FirestoreChangeApplier {
             firebaseOrgId = orgId,
         )
         if (existing == null) repository.insertSalesSheetItem(remote) else repository.updateSalesSheetItem(remote)
+    }
+
+    private suspend fun applyCloakroomCard(
+        orgId: String,
+        data: Map<String, Any?>,
+        repository: EventManagerRepository,
+    ) {
+        val venueName = stringOf(data["venueName"])?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        val number = intOf(data["number"]) ?: return
+        val local = repository.getCloakroomCardByKey(orgId, venueName, number)
+        when (val merge = mergeRemoteCloakroomCard(local, orgId, data)) {
+            CloakroomRemoteMerge.Keep -> Unit
+            is CloakroomRemoteMerge.Upsert -> repository.saveCloakroomCard(merge.card)
+            CloakroomRemoteMerge.DeleteLocal -> local?.let { repository.deleteCloakroomCard(it) }
+        }
     }
 
     private suspend fun applyTransfer(

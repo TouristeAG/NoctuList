@@ -1,5 +1,7 @@
 package com.eventmanager.app.data.remote
 
+import com.eventmanager.app.data.cloakroom.CloakroomWriteParts
+import com.eventmanager.app.data.models.CloakroomCard
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.GuestForm
 import com.eventmanager.app.data.models.Job
@@ -270,6 +272,11 @@ class SheetsRemoteBackend(
     override suspend fun afterGuestFormSaved(form: GuestForm) = Unit
 
     override suspend fun afterGuestFormDeleted(form: GuestForm) = Unit
+
+    // Cloakroom cards are Firebase-only as well.
+    override suspend fun afterCloakroomCardSaved(card: CloakroomCard, parts: CloakroomWriteParts) = Unit
+
+    override suspend fun afterCloakroomCardDeleted(card: CloakroomCard) = Unit
 
     override suspend fun afterTransfersChanged() {
         twoWaySyncService.backupTransfersToSheets()

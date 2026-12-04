@@ -1,6 +1,9 @@
 package com.eventmanager.app.data.remote
 
+import com.eventmanager.app.data.cloakroom.CloakroomCardCodec
+import com.eventmanager.app.data.cloakroom.CloakroomWriteParts
 import com.eventmanager.app.data.models.AccountTransfer
+import com.eventmanager.app.data.models.CloakroomCard
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.GuestForm
 import com.eventmanager.app.data.models.GuestFormStatus
@@ -399,6 +402,23 @@ class FirebaseRemoteBackend(
         delete("guestForms", form.formId, form.firebaseOrgId)
     }
 
+    override suspend fun afterCloakroomCardSaved(card: CloakroomCard, parts: CloakroomWriteParts) {
+        upsertMerging(
+            CloakroomCardCodec.COLLECTION,
+            CloakroomCardCodec.documentId(card.venueName, card.number),
+            CloakroomCardCodec.toMap(card, parts),
+            card.firebaseOrgId,
+        )
+    }
+
+    override suspend fun afterCloakroomCardDeleted(card: CloakroomCard) {
+        delete(
+            CloakroomCardCodec.COLLECTION,
+            CloakroomCardCodec.documentId(card.venueName, card.number),
+            card.firebaseOrgId,
+        )
+    }
+
     override suspend fun afterVenueSaved(venue: VenueEntity) {
         upsert("venues", venue.name, firestoreGateway.venueToMap(venue), venue.firebaseOrgId)
     }
@@ -556,6 +576,7 @@ class FirebaseRemoteBackend(
             repository.getAllGuestForms().first()
                 .filter { it.status != GuestFormStatus.OPEN.name }
                 .forEach { afterGuestFormSaved(it) }
+            // No cloakroom cards: this only runs for the Sheets to Firebase migration, where no cloakroom data exists, and a bulk push of full records from a stale device would break the loss rule.
             repository.getAllAccountTransfersOnce()
                 .filter { it.syncState != com.eventmanager.app.data.models.AccountTransferSyncState.REJECTED }
                 .forEach { transfer ->
@@ -676,6 +697,40 @@ class FirebaseRemoteBackend(
             throw IllegalStateException("Firebase is not available")
         }
         pendingWrites.enqueueUpsert(collection, docId, encodeMap(stamped), targetOrg)
+    }
+
+    /**
+     * Same as [upsert] for documents written in partial groups (cloakroom cards). The queue keeps
+     * one row per document, so a queued partial write is folded into this one: otherwise a queued
+     * loss-only write would replace, and lose, a queued card write.
+     */
+    private suspend fun upsertMerging(
+        collection: String,
+        docId: String,
+        data: Map<String, Any?>,
+        orgId: String? = null,
+    ) {
+        val targetOrg = resolveWriteOrgId(orgId)
+        if (targetOrg.isBlank()) return
+        val stamped = data.toMutableMap().apply {
+            put("sourceDeviceId", settingsManager.getOrCreatePersistentDeviceId())
+        }
+        val previous = pendingWrites.pendingUpsertPayload(collection, docId, targetOrg)
+        val merged = if (previous != null) decodeMap(previous, targetOrg) + stamped else stamped
+        if (firestoreGateway.isAvailable()) {
+            try {
+                firestoreGateway.upsertDocument(targetOrg, collection, docId, merged)
+                if (previous != null) pendingWrites.discard(collection, docId)
+                return
+            } catch (e: Exception) {
+                if (FirestoreErrors.isPermissionDenied(e)) {
+                    pendingWrites.enqueueUpsert(collection, docId, encodeMap(merged), targetOrg)
+                    notifySyncStatusChanged()
+                    return
+                }
+            }
+        }
+        pendingWrites.enqueueUpsert(collection, docId, encodeMap(merged), targetOrg)
     }
 
     private suspend fun delete(collection: String, docId: String, orgId: String? = null) {

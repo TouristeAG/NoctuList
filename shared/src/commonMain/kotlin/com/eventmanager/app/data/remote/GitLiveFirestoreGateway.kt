@@ -54,6 +54,7 @@ class GitLiveFirestoreGateway(
         "institutionSettings",
         "metadata",
         "guestForms",
+        "cloakroomCards",
     )
 
     private fun ensureReady(): Boolean {

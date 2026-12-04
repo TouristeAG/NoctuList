@@ -27,6 +27,35 @@ class PendingRemoteWriteQueue(
         enqueue(collection, documentId, "{}", "DELETE", orgId)
     }
 
+    /**
+     * Stored (encrypted) payload of the queued UPSERT for this document, or null when none is queued.
+     * With [orgId], a row queued for another org is ignored: the queue keys rows by document only.
+     */
+    suspend fun pendingUpsertPayload(
+        collection: String,
+        documentId: String,
+        orgId: String? = null,
+    ): String? = mutex.withLock {
+        val row = if (dao != null) {
+            dao.getByCollectionAndDocument(collection, documentId)
+        } else {
+            memory.lastOrNull { it.collection == collection && it.documentId == documentId }
+        }
+        row?.takeIf { it.operation == "UPSERT" && (orgId == null || it.orgId == orgId.trim()) }?.payloadJson
+    }
+
+    /** Removes the queued write of this document, if any. */
+    suspend fun discard(collection: String, documentId: String) {
+        mutex.withLock {
+            if (dao != null) {
+                dao.deleteByCollectionAndDocument(collection, documentId)
+            } else {
+                memory.removeAll { it.collection == collection && it.documentId == documentId }
+            }
+        }
+        notifyPendingChanged()
+    }
+
     /** Snapshot count without draining the queue. */
     suspend fun count(): Int = mutex.withLock {
         if (dao != null) {

@@ -1,9 +1,12 @@
 package com.eventmanager.app.data.remote
 
+import com.eventmanager.app.data.cloakroom.CloakroomCardCodec
+import com.eventmanager.app.data.cloakroom.CloakroomWriteParts
 import com.eventmanager.app.data.models.AccountTransfer
 import com.eventmanager.app.data.models.AccountTransferSyncState
 import com.eventmanager.app.data.models.AccountHolderType
 import com.eventmanager.app.data.models.AccountTransferType
+import com.eventmanager.app.data.models.CloakroomCard
 import com.eventmanager.app.data.models.isPortalInvite
 import com.eventmanager.app.data.models.removeGuestKeyList
 import com.eventmanager.app.data.models.requestKindValue
@@ -330,5 +333,34 @@ class FirestoreCodecAndRulesShapeTest {
             listOf("stored.appspot.com", "proj.firebasestorage.app", "proj.appspot.com"),
             firebaseStorageBucketCandidates("stored.appspot.com", "proj"),
         )
+    }
+
+    @Test
+    fun cloakroomCardMap_keepsNumberAndTimestampsFlat() {
+        val card = CloakroomCard(
+            venueName = "Groove",
+            number = 37,
+            activeUid = "04A31F22",
+            lostAt = 300L,
+            createdAt = 10L,
+            cardLastModified = 100L,
+            lossLastModified = 300L,
+        )
+        val mapped = ruleCompatibleFirestoreMap(CloakroomCardCodec.toMap(card, CloakroomWriteParts.ALL))
+        assertEquals(37, mapped["number"])
+        assertEquals(10L, mapped["createdAt"])
+        assertEquals(100L, mapped["cardLastModified"])
+        assertEquals(300L, mapped["lossLastModified"])
+    }
+
+    @Test
+    fun firestoreRules_catchAllCoversCloakroomCards() {
+        val rules = sequenceOf(
+            File("firebase/firestore.rules"),
+            File("../firebase/firestore.rules"),
+        ).firstOrNull { it.exists() }?.readText()
+            ?: error("firestore.rules not found via repo path")
+        assertTrue(rules.contains("match /orgs/{orgId}/{document=**}"))
+        assertFalse(rules.contains("'cloakroomCards'"), "cloakroomCards must not be excluded from the catch-all")
     }
 }
