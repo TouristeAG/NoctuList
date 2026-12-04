@@ -68,6 +68,21 @@ fun mergeRemoteCloakroomCard(local: CloakroomCard?, orgId: String, data: Map<Str
     return if (changed) CloakroomRemoteMerge.Upsert(merged) else CloakroomRemoteMerge.Keep
 }
 
+/** Groups this device holds strictly newer than the remote document, to push back so the server converges. */
+fun cloakroomGroupsToRepush(local: CloakroomCard?, data: Map<String, Any?>): CloakroomWriteParts? {
+    if (local == null) return null
+    // A leftover loss on a deleted number: pushing the card group back would recreate the number.
+    if (!data.containsKey("createdAt")) return null
+    val cardNewer = local.cardLastModified > (longOf(data["cardLastModified"]) ?: 0L)
+    val lossNewer = local.lossLastModified > (longOf(data["lossLastModified"]) ?: 0L)
+    return when {
+        cardNewer && lossNewer -> CloakroomWriteParts.ALL
+        cardNewer -> CloakroomWriteParts.CARD
+        lossNewer -> CloakroomWriteParts.LOSS
+        else -> null
+    }
+}
+
 private fun stringOf(value: Any?): String? = when (value) {
     null -> null
     is String -> value

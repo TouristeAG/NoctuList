@@ -4,6 +4,7 @@ import com.eventmanager.app.data.models.CloakroomCard
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class CloakroomRemoteMergeTest {
     private val orgId = "org"
@@ -97,5 +98,44 @@ class CloakroomRemoteMergeTest {
     fun missingNumberKeeps() {
         val data = CloakroomCardCodec.toMap(remoteCard, CloakroomWriteParts.ALL) - "number"
         assertEquals(CloakroomRemoteMerge.Keep, mergeRemoteCloakroomCard(null, orgId, data))
+    }
+
+    private val remoteAll = CloakroomCardCodec.toMap(remoteCard, CloakroomWriteParts.ALL)
+
+    @Test
+    fun repushNothingWhenRemoteIsNewerOrEqual() {
+        assertNull(cloakroomGroupsToRepush(remoteCard.copy(id = 5), remoteAll))
+        val older = remoteCard.copy(id = 5, cardLastModified = 50L, lossLastModified = 50L)
+        assertNull(cloakroomGroupsToRepush(older, remoteAll))
+    }
+
+    @Test
+    fun repushCardWhenLocalCardIsNewer() {
+        val local = remoteCard.copy(id = 5, cardLastModified = 200L)
+        assertEquals(CloakroomWriteParts.CARD, cloakroomGroupsToRepush(local, remoteAll))
+    }
+
+    @Test
+    fun repushLossWhenLocalLossIsNewer() {
+        val local = remoteCard.copy(id = 5, lostAt = 300L, lossLastModified = 300L)
+        assertEquals(CloakroomWriteParts.LOSS, cloakroomGroupsToRepush(local, remoteAll))
+    }
+
+    @Test
+    fun repushAllWhenBothNewer() {
+        val local = remoteCard.copy(id = 5, cardLastModified = 200L, lossLastModified = 300L)
+        assertEquals(CloakroomWriteParts.ALL, cloakroomGroupsToRepush(local, remoteAll))
+    }
+
+    @Test
+    fun repushNothingForLossOnlyDocument() {
+        val local = remoteCard.copy(id = 5, cardLastModified = 200L, lossLastModified = 300L)
+        val lossOnly = CloakroomCardCodec.toMap(remoteCard, CloakroomWriteParts.LOSS)
+        assertNull(cloakroomGroupsToRepush(local, lossOnly))
+    }
+
+    @Test
+    fun repushNothingWithoutLocalRow() {
+        assertNull(cloakroomGroupsToRepush(null, remoteAll))
     }
 }

@@ -2,6 +2,7 @@ package com.eventmanager.app.data.remote
 
 import com.eventmanager.app.data.cloakroom.CloakroomCardCodec
 import com.eventmanager.app.data.cloakroom.CloakroomWriteParts
+import com.eventmanager.app.data.cloakroom.cloakroomGroupsToRepush
 import com.eventmanager.app.data.models.AccountTransfer
 import com.eventmanager.app.data.models.CloakroomCard
 import com.eventmanager.app.data.models.Guest
@@ -412,7 +413,7 @@ class FirebaseRemoteBackend(
     }
 
     override suspend fun afterCloakroomCardDeleted(card: CloakroomCard) {
-        delete(
+        deleteDiscardingQueued(
             CloakroomCardCodec.COLLECTION,
             CloakroomCardCodec.documentId(card.venueName, card.number),
             card.firebaseOrgId,
@@ -736,6 +737,30 @@ class FirebaseRemoteBackend(
         pendingWrites.enqueueUpsert(collection, docId, encodeMap(merged), targetOrg)
     }
 
+    /**
+     * Same as [delete] for cloakroom cards, except that after a successful direct delete any
+     * queued row of the document in that org is dropped: flushed later, a queued UPSERT would
+     * recreate the deleted number on every device.
+     */
+    private suspend fun deleteDiscardingQueued(collection: String, docId: String, orgId: String? = null) {
+        val targetOrg = resolveWriteOrgId(orgId)
+        if (targetOrg.isBlank()) return
+        if (firestoreGateway.isAvailable()) {
+            try {
+                firestoreGateway.deleteDocument(targetOrg, collection, docId)
+                pendingWrites.discard(collection, docId, targetOrg)
+                return
+            } catch (e: Exception) {
+                if (FirestoreErrors.isPermissionDenied(e)) {
+                    pendingWrites.enqueueDelete(collection, docId, targetOrg)
+                    notifySyncStatusChanged()
+                    return
+                }
+            }
+        }
+        pendingWrites.enqueueDelete(collection, docId, targetOrg)
+    }
+
     private suspend fun delete(collection: String, docId: String, orgId: String? = null) {
         val targetOrg = resolveWriteOrgId(orgId)
         if (targetOrg.isBlank()) return
@@ -895,7 +920,13 @@ class FirebaseRemoteBackend(
         // sourceDeviceId on older rules/sites. Never treat this collection as a self-echo —
         // otherwise the device that created the form silently drops PENDING_REVIEW forever.
         val isGuestFormChange = change.collection == "guestForms"
+        // A cloakroom document without createdAt is a loss written on a number deleted meanwhile.
+        // The device that wrote it must see it too, or it keeps the deleted number as a ghost row.
+        val isCloakroomLeftoverLoss = change.collection == CloakroomCardCodec.COLLECTION &&
+            change.data != null &&
+            !change.data.containsKey("createdAt")
         if (!isGuestFormChange &&
+            !isCloakroomLeftoverLoss &&
             !echoDevice.isNullOrBlank() &&
             echoDevice == settingsManager.getOrCreatePersistentDeviceId()
         ) {
@@ -923,8 +954,33 @@ class FirebaseRemoteBackend(
             return
         }
         firestoreGateway.applyChangeToRepository(change, repository)
+        if (change.collection == CloakroomCardCodec.COLLECTION && !change.deleted && change.data != null) {
+            repushNewerCloakroomGroups(change.orgId, change.data)
+        }
         recordRemoteActivity()
         onRemoteRepositoryChanged?.invoke()
+    }
+
+    /**
+     * Firestore writes are blind merges, so a late queued write can leave an older group on the
+     * server. A device holding a strictly newer group writes it back so every device converges.
+     */
+    private suspend fun repushNewerCloakroomGroups(orgId: String, data: Map<String, Any?>) {
+        try {
+            val venueName = (data["venueName"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return
+            val number = when (val raw = data["number"]) {
+                is Number -> raw.toInt()
+                is String -> raw.trim().toIntOrNull()
+                else -> null
+            } ?: return
+            val local = repository.getCloakroomCardByKey(orgId, venueName, number) ?: return
+            val parts = cloakroomGroupsToRepush(local, data) ?: return
+            afterCloakroomCardSaved(local, parts)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Cloakroom card re-push failed (org=$orgId): ${e.message}")
+        }
     }
 
     private fun notifyRemoteRepositoryChangedIfListenersInactive() {
