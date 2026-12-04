@@ -27,5 +27,13 @@ fun defaultCloakroomVenue(options: List<CloakroomVenueRef>, cards: List<Cloakroo
     options.filter { ref -> cards.any { it.firebaseOrgId == ref.orgId && it.venueName == ref.venueName } }
         .singleOrNull()
 
+/**
+ * The venue to save as this device's choice when the screen falls back to [shown]: only when
+ * nothing was saved yet. A saved venue missing from the options (org view switched, venues not
+ * loaded yet) is kept, so the door device is never re-pointed silently.
+ */
+fun cloakroomVenueToPersist(saved: CloakroomVenueRef?, shown: CloakroomVenueRef?): CloakroomVenueRef? =
+    if (saved == null) shown else null
+
 fun List<CloakroomCard>.forVenue(ref: CloakroomVenueRef): List<CloakroomCard> =
     filter { it.firebaseOrgId == ref.orgId && it.venueName == ref.venueName }.sortedBy { it.number }

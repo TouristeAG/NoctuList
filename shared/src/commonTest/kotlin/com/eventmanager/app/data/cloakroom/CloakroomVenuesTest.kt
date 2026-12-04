@@ -55,4 +55,14 @@ class CloakroomVenuesTest {
         val options = cloakroomVenueOptions(listOf(venue("A"), venue("B")), cards, setOf("org1"))
         assertNull(defaultCloakroomVenue(options, cards))
     }
+
+    @Test
+    fun fallbackIsPersistedOnlyWhenNothingWasSaved() {
+        val a = CloakroomVenueRef("org1", "A")
+        val b = CloakroomVenueRef("org1", "B")
+        assertEquals(a, cloakroomVenueToPersist(saved = null, shown = a))
+        assertNull(cloakroomVenueToPersist(saved = null, shown = null))
+        assertNull(cloakroomVenueToPersist(saved = b, shown = a))
+        assertNull(cloakroomVenueToPersist(saved = a, shown = a))
+    }
 }

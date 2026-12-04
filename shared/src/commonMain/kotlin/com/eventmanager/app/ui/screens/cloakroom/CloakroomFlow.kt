@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.eventmanager.app.data.cloakroom.CloakroomVenueRef
 import com.eventmanager.app.data.cloakroom.cloakroomVenueOptions
+import com.eventmanager.app.data.cloakroom.cloakroomVenueToPersist
 import com.eventmanager.app.data.cloakroom.defaultCloakroomVenue
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.SalesCategory
@@ -67,9 +68,9 @@ fun CloakroomFlow(
         savedVenue?.takeIf { it in options } ?: defaultCloakroomVenue(options, cards)
     }
     LaunchedEffect(venue) {
-        if (venue != null && venue != savedVenue) {
-            settingsManager.setCloakroomVenue(venue)
-            savedVenue = venue
+        cloakroomVenueToPersist(savedVenue, venue)?.let {
+            settingsManager.setCloakroomVenue(it)
+            savedVenue = it
         }
     }
     val chooseVenue: (CloakroomVenueRef) -> Unit = {
