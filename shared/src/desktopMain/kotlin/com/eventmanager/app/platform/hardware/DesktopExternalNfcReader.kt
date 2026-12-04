@@ -191,8 +191,8 @@ object DesktopExternalNfcReader {
         snapshot
     }
 
-    suspend fun readUid(settings: SettingsManager): UidReadResult {
-        val result = pcsc.readUid(settings)
+    suspend fun readUid(settings: SettingsManager, preferFullUid: Boolean = false): UidReadResult {
+        val result = pcsc.readUid(settings, preferFullUid)
         if (result is UidReadResult.Success) {
             // SoftDevice answered — bump status cache without an extra CONNECT probe.
             val current = snapshot

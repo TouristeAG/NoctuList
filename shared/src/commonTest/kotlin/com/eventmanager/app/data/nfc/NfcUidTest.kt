@@ -40,4 +40,26 @@ class NfcUidTest {
         assertTrue(NfcUid.isExactMatch("04aabbcc", "04:AA:BB:CC"))
         assertTrue(NfcUid.isExactMatch("AABBCCDD", "DDCCBBAA"))
     }
+
+    @Test
+    fun fullerReadKeepsSevenByteUidWhenFourBytesArePrefix() {
+        assertEquals("04AABBCCDDEE80", NfcUid.fullerRead("04AABBCC", "04AABBCCDDEE80"))
+        assertEquals("04AABBCCDDEE801122AA", NfcUid.fullerRead("04AABBCC", "04AABBCCDDEE801122AA"))
+    }
+
+    @Test
+    fun fullerReadKeepsShortReadOnMismatchFailureOrSameLength() {
+        assertEquals("04AABBCC", NfcUid.fullerRead("04AABBCC", null))
+        assertEquals("04AABBCC", NfcUid.fullerRead("04AABBCC", ""))
+        assertEquals("04AABBCC", NfcUid.fullerRead("04AABBCC", "05AABBCCDDEE80"))
+        assertEquals("04AABBCC", NfcUid.fullerRead("04AABBCC", "04AABBCC"))
+        assertEquals("04AABBCC", NfcUid.fullerRead("04AABBCC", "11223344"))
+        assertEquals("04AABBCC", NfcUid.fullerRead("04AABBCC", "04AABBCCDD"))
+        assertEquals("04AABBCC", NfcUid.fullerRead("04AABBCC", "04AABBCCZZEE80"))
+    }
+
+    @Test
+    fun fullerReadNeverTouchesAReadThatIsNotFourBytes() {
+        assertEquals("04AABBCCDDEE80", NfcUid.fullerRead("04AABBCCDDEE80", "04AABBCCDDEE801122AA"))
+    }
 }

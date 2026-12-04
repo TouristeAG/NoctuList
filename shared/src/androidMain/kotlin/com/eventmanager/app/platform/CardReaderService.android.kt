@@ -25,7 +25,8 @@ private class AndroidCardReaderService(private val context: PlatformContext) : C
         }
     }
 
-    override suspend fun readUid(): UidReadResult = when (val outcome = ExternalAcsUidReader.readUid(context.androidContext)) {
+    // Android readers already return the full UID: preferFullUid needs no extra step here.
+    override suspend fun readUid(preferFullUid: Boolean): UidReadResult = when (val outcome = ExternalAcsUidReader.readUid(context.androidContext)) {
         is ExternalAcsUidReader.ReadOutcome.Success -> UidReadResult.Success(outcome.uid)
         is ExternalAcsUidReader.ReadOutcome.Retryable -> UidReadResult.Retryable(outcome.error)
         is ExternalAcsUidReader.ReadOutcome.Fatal -> UidReadResult.Fatal(outcome.error)

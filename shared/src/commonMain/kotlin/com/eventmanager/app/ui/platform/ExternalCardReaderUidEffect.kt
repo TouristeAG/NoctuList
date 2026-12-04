@@ -21,11 +21,12 @@ fun ExternalCardReaderUidEffect(
     enabled: Boolean,
     onUidRead: (String) -> Unit,
     onScanStatus: (String?) -> Unit = {},
+    preferFullUid: Boolean = false,
 ) {
     val cardReader = remember(platformContext) { createCardReaderService(platformContext) }
     val waitingCardMsg = stringResource(Res.string.usb_reader_waiting_card)
 
-    LaunchedEffect(enabled, cardReader) {
+    LaunchedEffect(enabled, cardReader, preferFullUid) {
         if (!enabled) {
             onScanStatus(null)
             return@LaunchedEffect
@@ -49,7 +50,7 @@ fun ExternalCardReaderUidEffect(
                 continue
             }
             onScanStatus(waitingCardMsg)
-            when (val result = cardReader.readUid()) {
+            when (val result = cardReader.readUid(preferFullUid)) {
                 is UidReadResult.Success -> {
                     val normalized = result.uid.uppercase()
                     val now = System.currentTimeMillis()

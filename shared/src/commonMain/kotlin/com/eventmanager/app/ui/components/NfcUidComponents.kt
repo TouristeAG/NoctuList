@@ -62,6 +62,8 @@ fun NfcUidCaptureContent(
      * the same card included. Null keeps the default behaviour (the scan fills the field).
      */
     onScanned: ((String) -> Unit)? = null,
+    /** Forwarded to [NfcUidListenerEffect]: one extra attempt at the full UID on desktop. */
+    preferFullUid: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val currentOnScanned by rememberUpdatedState(onScanned)
@@ -98,6 +100,7 @@ fun NfcUidCaptureContent(
             }
         },
         onScanStatus = { scanStatus = it },
+        preferFullUid = preferFullUid,
     )
 
     val scanHint = when {

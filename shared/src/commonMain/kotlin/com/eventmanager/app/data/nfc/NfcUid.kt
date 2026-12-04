@@ -32,6 +32,19 @@ object NfcUid {
         return a == b || reverseHexBytes(a) == b
     }
 
+    /**
+     * Picks between a 4-byte read and the answer of a second, longer read of the same card.
+     * The longer UID wins only when [shortRead] is exactly 4 bytes, [fullRead] is a 7 or 10-byte
+     * hex UID and the 4 bytes are its prefix. Anything else (no answer, other card, odd length)
+     * keeps [shortRead], so a second read can never make the result worse.
+     */
+    fun fullerRead(shortRead: String, fullRead: String?): String {
+        if (fullRead == null) return shortRead
+        val short = normalize(shortRead)
+        val full = normalize(fullRead)
+        return if (short.length == 8 && cascadeEquivalent(short, full)) full else shortRead
+    }
+
     private fun cascadeEquivalent(a: String, b: String): Boolean {
         if (!isPlausibleHexUid(a) || !isPlausibleHexUid(b)) return false
         val (shorter, longer) = if (a.length <= b.length) a to b else b to a

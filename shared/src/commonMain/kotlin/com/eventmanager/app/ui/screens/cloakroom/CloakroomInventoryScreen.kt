@@ -119,6 +119,7 @@ fun CloakroomInventoryScreen(
                 vibrate = settingsManager.isCloakroomVibrationEnabled(),
             )
         },
+        preferFullUid = true,
     )
 
     val shownCounter = banner?.first

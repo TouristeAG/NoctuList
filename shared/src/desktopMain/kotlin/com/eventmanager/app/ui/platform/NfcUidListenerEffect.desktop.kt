@@ -9,11 +9,13 @@ actual fun NfcUidListenerEffect(
     enabled: Boolean,
     onUidRead: (String) -> Unit,
     onScanStatus: (String?) -> Unit,
+    preferFullUid: Boolean,
 ) {
     ExternalCardReaderUidEffect(
         platformContext = platformContext,
         enabled = enabled,
         onUidRead = onUidRead,
         onScanStatus = onScanStatus,
+        preferFullUid = preferFullUid,
     )
 }

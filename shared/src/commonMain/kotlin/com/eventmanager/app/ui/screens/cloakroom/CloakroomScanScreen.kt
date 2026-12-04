@@ -150,6 +150,7 @@ fun CloakroomScanScreen(
             )
         },
         onScanStatus = { readerStatus = it },
+        preferFullUid = true,
     )
 
     // Time the result has been visible; reset by every scan, frozen while a dialog is open.

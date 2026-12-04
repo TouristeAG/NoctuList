@@ -253,6 +253,7 @@ fun CloakroomAssignDialog(
                                 if (status == null) error = null
                             },
                             onScanned = { submitScanned(it) },
+                            preferFullUid = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }

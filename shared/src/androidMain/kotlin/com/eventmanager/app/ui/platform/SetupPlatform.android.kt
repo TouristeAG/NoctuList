@@ -35,6 +35,7 @@ actual fun NfcUidListenerEffect(
     enabled: Boolean,
     onUidRead: (String) -> Unit,
     onScanStatus: (String?) -> Unit,
+    preferFullUid: Boolean,
 ) {
     val composeContext = LocalContext.current
     val cardReader = remember(platformContext) {
@@ -45,6 +46,7 @@ actual fun NfcUidListenerEffect(
         enabled = enabled,
         onUidRead = onUidRead,
         onScanStatus = onScanStatus,
+        preferFullUid = preferFullUid,
     )
 
     val activity = remember(composeContext) {

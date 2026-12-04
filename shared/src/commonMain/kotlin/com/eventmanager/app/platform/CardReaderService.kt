@@ -21,7 +21,11 @@ interface CardReaderService {
     fun isReaderConnected(): Boolean
     fun shouldSuppressBuiltInNfc(): Boolean
     fun getNfcInputAvailability(): NfcInputAvailability
-    suspend fun readUid(): UidReadResult
+    /**
+     * @param preferFullUid when true, a desktop reader that only got 4 bytes makes one extra
+     * attempt to read the full 7-byte UID. Only the cloakroom screens ask for it.
+     */
+    suspend fun readUid(preferFullUid: Boolean = false): UidReadResult
     fun readerDescription(): String
 
     /**

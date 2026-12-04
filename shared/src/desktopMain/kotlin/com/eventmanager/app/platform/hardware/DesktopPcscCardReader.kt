@@ -1,5 +1,6 @@
 package com.eventmanager.app.platform.hardware
 
+import com.eventmanager.app.data.nfc.NfcUid
 import com.eventmanager.app.data.sync.AppLogger
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.platform.UidReadResult
@@ -234,7 +235,10 @@ class DesktopPcscCardReader {
         }
     }
 
-    suspend fun readUid(settings: SettingsManager? = null): UidReadResult = accessMutex.withLock {
+    suspend fun readUid(
+        settings: SettingsManager? = null,
+        preferFullUid: Boolean = false,
+    ): UidReadResult = accessMutex.withLock {
         withContext(Dispatchers.IO) {
             if (!isPcscAvailable()) {
                 return@withContext UidReadResult.Fatal(
@@ -247,7 +251,7 @@ class DesktopPcscCardReader {
                 terminal = selectTerminal(settings)
             }
             if (terminal == null) return@withContext UidReadResult.NoReader
-            readUidFromTerminal(terminal, cardWaitMs = CARD_WAIT_MS)
+            readUidFromTerminal(terminal, cardWaitMs = CARD_WAIT_MS, preferFullUid = preferFullUid)
         }
     }
 
@@ -639,7 +643,8 @@ class DesktopPcscCardReader {
 
     private fun readUidFromTerminal(
         terminal: CardTerminal,
-        cardWaitMs: Long = CARD_WAIT_MS
+        cardWaitMs: Long = CARD_WAIT_MS,
+        preferFullUid: Boolean = false,
     ): UidReadResult {
         return try {
             val live = resolveLiveTerminal(terminal)
@@ -656,7 +661,7 @@ class DesktopPcscCardReader {
             // macOS CryptoTokenKit + ACR USB worked with the classic PC/SC path (T=CL, Le=04).
             // The Windows multi-strategy path (direct/escape/PN532) broke that — keep it for Win only.
             if (!isWindowsOs()) {
-                return readUidWiredClassic(live, cardWaitMs)
+                return readUidWiredClassic(live, cardWaitMs, preferFullUid)
             }
             readUidWired(live, cardWaitMs)
         } catch (_: CardNotPresentException) {
@@ -671,8 +676,14 @@ class DesktopPcscCardReader {
     /**
      * Classic USB UID read used before the Windows PC/SC rewrite. Restored for macOS/Linux:
      * waitForCardPresent → connect (T=CL first) → Get UID (Le=04 first) → disconnect(reset).
+     * With [preferFullUid], a 4-byte answer gets one PN532 poll on the same connection
+     * (see [fullerUidViaPn532]).
      */
-    private fun readUidWiredClassic(terminal: CardTerminal, cardWaitMs: Long): UidReadResult {
+    private fun readUidWiredClassic(
+        terminal: CardTerminal,
+        cardWaitMs: Long,
+        preferFullUid: Boolean = false,
+    ): UidReadResult {
         lastProbeNotes += "path=wired-classic"
         val waitMs = maxOf(cardWaitMs, CLASSIC_CARD_WAIT_MS)
         val cardPresent = runCatching { terminal.waitForCardPresent(waitMs) }
@@ -700,7 +711,12 @@ class DesktopPcscCardReader {
                     continue
                 }
                 lastProbeNotes += "getUidOk=${uidResult.data.size}b"
-                val uid = uidResult.data.toHexUid()
+                val shortOrFullUid = uidResult.data.toHexUid()
+                val uid = if (preferFullUid && uidResult.data.size == 4) {
+                    fullerUidViaPn532(card, shortOrFullUid)
+                } else {
+                    shortOrFullUid
+                }
                 val now = System.currentTimeMillis()
                 val normalized = uid.uppercase(Locale.US)
                 if (normalized == lastDispatchedUid && now - lastDispatchAtMs < UID_REPLAY_GAP_MS) {
@@ -722,6 +738,22 @@ class DesktopPcscCardReader {
         } else {
             UidReadResult.Retryable(ERR_NO_CARD_ON_READER)
         }
+    }
+
+    /**
+     * Cloakroom only: Get UID gave 4 bytes, which on macOS/Linux can be the start of a 7-byte
+     * UID. Send the PN532 InListPassiveTarget poll that the Windows path uses as its last
+     * fallback, on the card already connected, and keep its UID only when the 4 bytes are its
+     * prefix ([NfcUid.fullerRead]). Any failure keeps the 4-byte answer.
+     */
+    private fun fullerUidViaPn532(card: Card, shortUid: String): String {
+        val polled = runCatching {
+            transmitPn532InListPassiveTargetDetailed(card, softFast = true).payload
+                ?.let { parseUidFromPn532InListPassiveTarget(it) }
+        }.getOrNull()
+        val chosen = NfcUid.fullerRead(shortUid, polled)
+        lastProbeNotes += "fullUidPoll=${polled?.length?.div(2) ?: 0}b;kept=${chosen.length / 2}b"
+        return chosen
     }
 
     /**
