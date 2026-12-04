@@ -3179,4 +3179,12 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="cloakroom_assign_chain_offer">कार्ड अभी जोड़ें?</string>
     <string name="cloakroom_no_venue">अभी कोई सक्रिय स्थान नहीं है। पहले स्थल प्रबंधन में एक जोड़ें।</string>
     <string name="cloakroom_no_numbers">इस स्थान के लिए अभी कोई नंबर नहीं है।</string>
+    <string name="cloakroom_inventory_description">गायब कार्ड ढूंढने के लिए सभी कार्ड स्कैन करें</string>
+    <string name="cloakroom_inventory_hint">हर कार्ड एक बार दिखाएं</string>
+    <string name="cloakroom_filter_all">सभी</string>
+    <string name="cloakroom_filter_with_card">कार्ड के साथ</string>
+    <string name="cloakroom_filter_lost">खोए हुए</string>
+    <string name="cloakroom_number_title">नंबर %1$d</string>
+    <string name="cloakroom_card_uid_label">कार्ड</string>
+    <string name="cloakroom_former_cards_count">बंद किए गए पुराने कार्ड: %1$d</string>
 </resources>

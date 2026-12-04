@@ -3174,4 +3174,12 @@
     <string name="cloakroom_assign_chain_offer">现在关联卡片吗？</string>
     <string name="cloakroom_no_venue">还没有启用的场地。请先在场地管理中添加。</string>
     <string name="cloakroom_no_numbers">此场地还没有号码。</string>
+    <string name="cloakroom_inventory_description">扫描所有卡片以找出缺失的</string>
+    <string name="cloakroom_inventory_hint">每张卡片出示一次</string>
+    <string name="cloakroom_filter_all">全部</string>
+    <string name="cloakroom_filter_with_card">有卡片</string>
+    <string name="cloakroom_filter_lost">已丢失</string>
+    <string name="cloakroom_number_title">%1$d 号</string>
+    <string name="cloakroom_card_uid_label">卡片</string>
+    <string name="cloakroom_former_cards_count">已停用的旧卡片：%1$d</string>
 </resources>

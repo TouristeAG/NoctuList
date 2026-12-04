@@ -1,20 +1,14 @@
 package com.eventmanager.app.ui.screens.cloakroom
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.eventmanager.app.data.cloakroom.CloakroomAssignCheck
 import com.eventmanager.app.data.cloakroom.CloakroomTransitions
 import com.eventmanager.app.data.cloakroom.checkCloakroomAssign
@@ -43,20 +36,19 @@ import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.playCloakroomScanFeedback
 import com.eventmanager.app.resources.Res
-import com.eventmanager.app.resources.cancel
+import com.eventmanager.app.resources.cloakroom_assign_chain
+import com.eventmanager.app.resources.cloakroom_assign_new_card
 import com.eventmanager.app.resources.cloakroom_error_card_active_elsewhere
 import com.eventmanager.app.resources.cloakroom_error_invalid_uid
 import com.eventmanager.app.resources.cloakroom_finish
+import com.eventmanager.app.resources.cloakroom_number_title
 import com.eventmanager.app.resources.cloakroom_previous
 import com.eventmanager.app.resources.cloakroom_reuse_former_confirm
 import com.eventmanager.app.resources.cloakroom_scan_card_number
 import com.eventmanager.app.resources.cloakroom_skip
 import com.eventmanager.app.resources.cloakroom_start_number
 import com.eventmanager.app.resources.confirm
-import com.eventmanager.app.ui.components.DialogFractionSizer
-import com.eventmanager.app.ui.components.FractionalDialogProfile
 import com.eventmanager.app.ui.components.NfcUidCaptureContent
-import com.eventmanager.app.ui.components.phoneFractionDialogProperties
 import org.jetbrains.compose.resources.stringResource
 
 private sealed interface AssignError {
@@ -199,96 +191,87 @@ fun CloakroomAssignDialog(
         null -> null
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = phoneFractionDialogProperties(dismissOnClickOutside = false),
+    CloakroomDialogShell(
+        title = stringResource(if (chain) Res.string.cloakroom_assign_chain else Res.string.cloakroom_assign_new_card),
+        subtitle = target.venueName,
+        onDismiss = onDismiss,
     ) {
-        DialogFractionSizer(profile = FractionalDialogProfile.Card) { maxDialogWidth, maxDialogHeight ->
-            Card(
-                modifier = Modifier
-                    .widthIn(max = maxDialogWidth)
-                    .heightIn(max = maxDialogHeight)
-                    .padding(16.dp),
+        Text(
+            text = stringResource(Res.string.cloakroom_scan_card_number, target.number),
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (chain) {
+            LinearProgressIndicator(
+                progress = { assigned.size.toFloat() / ownTargets.size.coerceAtLeast(1) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = startText,
+                onValueChange = { value ->
+                    startText = value.filter { it in '0'..'9' }.take(4)
+                    val start = startText.toIntOrNull() ?: return@OutlinedTextField
+                    ownTargets.indices
+                        .firstOrNull { ownTargets[it].number >= start && ownTargets[it].id !in assigned }
+                        ?.takeIf { it != index }
+                        ?.let { goTo(it, updateStart = false) }
+                },
+                label = { Text(stringResource(Res.string.cloakroom_start_number)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        key(target.id) {
+            NfcUidCaptureContent(
+                platformContext = platformContext,
+                manualUid = manualUid,
+                onManualUidChange = { manualUid = it },
+                onConfirmUid = { submitManual(it) },
+                onCancel = if (chain) null else onDismiss,
+                statusMessage = errorText ?: componentStatus,
+                onStatusMessageChange = { status ->
+                    componentStatus = status
+                    if (status == null) error = null
+                },
+                onScanned = { submitScanned(it) },
+                preferFullUid = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (chain) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.cloakroom_scan_card_number, target.number),
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Black,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (chain) {
-                        OutlinedTextField(
-                            value = startText,
-                            onValueChange = { value ->
-                                startText = value.filter { it in '0'..'9' }.take(4)
-                                val start = startText.toIntOrNull() ?: return@OutlinedTextField
-                                ownTargets.indices
-                                    .firstOrNull { ownTargets[it].number >= start && ownTargets[it].id !in assigned }
-                                    ?.takeIf { it != index }
-                                    ?.let { goTo(it, updateStart = false) }
-                            },
-                            label = { Text(stringResource(Res.string.cloakroom_start_number)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    key(target.id) {
-                        NfcUidCaptureContent(
-                            platformContext = platformContext,
-                            manualUid = manualUid,
-                            onManualUidChange = { manualUid = it },
-                            onConfirmUid = { submitManual(it) },
-                            onCancel = if (chain) null else onDismiss,
-                            statusMessage = errorText ?: componentStatus,
-                            onStatusMessageChange = { status ->
-                                componentStatus = status
-                                if (status == null) error = null
-                            },
-                            onScanned = { submitScanned(it) },
-                            preferFullUid = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (chain) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        ) {
-                            TextButton(
-                                onClick = { previousIndex?.let { goTo(it) } },
-                                enabled = previousIndex != null,
-                            ) { Text(stringResource(Res.string.cloakroom_previous)) }
-                            TextButton(onClick = { next() }) { Text(stringResource(Res.string.cloakroom_skip)) }
-                            OutlinedButton(onClick = onDismiss) { Text(stringResource(Res.string.cloakroom_finish)) }
-                        }
-                    }
+                TextButton(
+                    onClick = { previousIndex?.let { goTo(it) } },
+                    enabled = previousIndex != null,
+                ) { Text(stringResource(Res.string.cloakroom_previous), maxLines = 1) }
+                TextButton(onClick = { next() }) { Text(stringResource(Res.string.cloakroom_skip), maxLines = 1) }
+                Spacer(Modifier.weight(1f))
+                Button(onClick = onDismiss, shape = RoundedCornerShape(12.dp)) {
+                    Text(stringResource(Res.string.cloakroom_finish), maxLines = 1)
                 }
             }
         }
     }
 
     pendingReuse?.let { pending ->
-        AlertDialog(
-            onDismissRequest = { pendingReuse = null },
-            text = { Text(stringResource(Res.string.cloakroom_reuse_former_confirm, pending.owner.number)) },
-            confirmButton = {
-                Button(onClick = {
-                    pendingReuse = null
-                    onAssign(pending.target, pending.uid, pending.owner)
-                    done(pending.target, pending.uid)
-                }) { Text(stringResource(Res.string.confirm)) }
+        CloakroomConfirmDialog(
+            title = stringResource(Res.string.cloakroom_number_title, pending.target.number),
+            message = stringResource(Res.string.cloakroom_reuse_former_confirm, pending.owner.number),
+            confirmLabel = stringResource(Res.string.confirm),
+            onConfirm = {
+                pendingReuse = null
+                onAssign(pending.target, pending.uid, pending.owner)
+                done(pending.target, pending.uid)
             },
-            dismissButton = {
-                TextButton(onClick = { pendingReuse = null }) { Text(stringResource(Res.string.cancel)) }
-            },
+            onDismiss = { pendingReuse = null },
         )
     }
 }

@@ -2,12 +2,7 @@ package com.eventmanager.app.ui.screens.cloakroom
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,14 +24,11 @@ import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformBackHandler
-import com.eventmanager.app.resources.Res
-import com.eventmanager.app.resources.back
 import com.eventmanager.app.ui.components.KeepAwakeSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.screens.PosFlow
 import com.eventmanager.app.ui.screens.performPosFlowExit
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
-import org.jetbrains.compose.resources.stringResource
 
 private enum class CloakroomSection { Scan, Settings, Inventory, Pos }
 
@@ -64,8 +56,8 @@ fun CloakroomFlow(
     val options = remember(venues, cards, orgIds) { cloakroomVenueOptions(venues, cards, orgIds) }
     var savedVenue by remember { mutableStateOf(settingsManager.getCloakroomVenue()) }
     // Recomputed when the options change, so a venue removed while the mode is open falls back too.
-    val venue: CloakroomVenueRef? = remember(savedVenue, options, cards) {
-        savedVenue?.takeIf { it in options } ?: defaultCloakroomVenue(options, cards)
+    val venue: CloakroomVenueRef? = remember(savedVenue, options) {
+        savedVenue?.takeIf { it in options } ?: defaultCloakroomVenue(options)
     }
     LaunchedEffect(venue) {
         cloakroomVenueToPersist(savedVenue, venue)?.let {
@@ -111,23 +103,19 @@ fun CloakroomFlow(
                 onVenueChange = chooseVenue,
                 onOpenInventory = { sectionName = CloakroomSection.Inventory.name },
                 onBack = { sectionName = CloakroomSection.Scan.name },
+                onFactoryResetComplete = onFactoryResetComplete,
             )
-            venue == null -> Column(Modifier.fillMaxSize()) {
-                IconButton(
-                    onClick = {
-                        if (section == CloakroomSection.Inventory) sectionName = CloakroomSection.Settings.name
-                        else onExit()
-                    },
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
-                }
-                CloakroomVenuePicker(
-                    options = options,
-                    showOrg = orgIds.size > 1,
-                    onPick = chooseVenue,
-                    orgLabel = viewModel::cloakroomOrgLabel,
-                )
-            }
+            venue == null -> CloakroomVenuePickerScreen(
+                options = options,
+                selected = null,
+                showOrg = orgIds.size > 1,
+                onPick = chooseVenue,
+                onBack = {
+                    if (section == CloakroomSection.Inventory) sectionName = CloakroomSection.Settings.name
+                    else onExit()
+                },
+                orgLabel = viewModel::cloakroomOrgLabel,
+            )
             section == CloakroomSection.Inventory -> CloakroomInventoryScreen(
                 viewModel = viewModel,
                 venue = venue,

@@ -17,14 +17,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.CreditCardOff
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,12 +49,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.cloakroom.CloakroomInventory
 import com.eventmanager.app.data.cloakroom.CloakroomInventoryAnomaly
 import com.eventmanager.app.data.cloakroom.CloakroomInventoryCalc
+import com.eventmanager.app.data.cloakroom.CloakroomInventorySummary
 import com.eventmanager.app.data.cloakroom.CloakroomScanResolver
 import com.eventmanager.app.data.cloakroom.CloakroomVenueRef
 import com.eventmanager.app.data.cloakroom.CloakroomVerdict
@@ -49,8 +67,6 @@ import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.playCloakroomScanFeedback
 import com.eventmanager.app.resources.Res
-import com.eventmanager.app.resources.back
-import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.cloakroom_card_ambiguous
 import com.eventmanager.app.resources.cloakroom_card_deactivated
 import com.eventmanager.app.resources.cloakroom_card_other_venue
@@ -58,11 +74,15 @@ import com.eventmanager.app.resources.cloakroom_card_reported_lost
 import com.eventmanager.app.resources.cloakroom_card_unknown
 import com.eventmanager.app.resources.cloakroom_inventory
 import com.eventmanager.app.resources.cloakroom_inventory_finish
+import com.eventmanager.app.resources.cloakroom_finish
 import com.eventmanager.app.resources.cloakroom_inventory_finish_confirm
+import com.eventmanager.app.resources.cloakroom_inventory_hint
 import com.eventmanager.app.resources.cloakroom_inventory_lost_or_empty
 import com.eventmanager.app.resources.cloakroom_inventory_missing
 import com.eventmanager.app.resources.cloakroom_inventory_progress
 import com.eventmanager.app.resources.cloakroom_inventory_unexpected
+import com.eventmanager.app.resources.setup_back
+import com.eventmanager.app.ui.utils.getResponsiveCardElevation
 import com.eventmanager.app.ui.platform.NfcUidListenerEffect
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.datetime.Clock
@@ -130,104 +150,226 @@ fun CloakroomInventoryScreen(
     }
 
     val summary = CloakroomInventoryCalc.summary(inventory, venueCards)
+    val anomalyLines = inventory.anomalies.map { anomaly ->
+        val label = anomalyLabel(anomaly, allCards, venue)
+        if (anomaly.number != null) "${anomaly.number} · $label" else label
+    }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+    CloakroomInventoryContent(
+        venueName = venue.venueName,
+        summary = summary,
+        anomalyLines = anomalyLines,
+        lastScan = banner?.second,
+        onFinish = { confirmFinish = true },
+        onBack = onBack,
+    )
+
+    if (confirmFinish) {
+        CloakroomConfirmDialog(
+            title = stringResource(Res.string.cloakroom_inventory_finish),
+            message = stringResource(Res.string.cloakroom_inventory_finish_confirm),
+            confirmLabel = stringResource(Res.string.cloakroom_finish),
+            confirmIcon = Icons.Default.Done,
+            onConfirm = {
+                settingsManager.saveCloakroomInventoryJson("")
+                confirmFinish = false
+                onBack()
+            },
+            onDismiss = { confirmFinish = false },
+        )
+    }
+}
+
+/** The inventory page without its scanner: progress first, then what is still missing. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CloakroomInventoryContent(
+    venueName: String,
+    summary: CloakroomInventorySummary,
+    anomalyLines: List<String>,
+    lastScan: CloakroomVerdict?,
+    onFinish: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(stringResource(Res.string.cloakroom_inventory), fontWeight = FontWeight.Bold)
+                        Text(
+                            venueName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                Button(
+                    onClick = onFinish,
+                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                ) {
+                    Icon(Icons.Default.Done, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.cloakroom_inventory_finish), fontWeight = FontWeight.SemiBold)
                 }
-                Text(
-                    "${stringResource(Res.string.cloakroom_inventory)} · ${venue.venueName}",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(start = 4.dp),
-                )
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp)) {
-                banner?.let { InventoryBanner(it.second) }
-            }
+        },
+    ) { padding ->
+        Box(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             Column(
                 modifier = Modifier
-                    .weight(1f)
+                    .widthIn(max = 720.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(
-                    stringResource(Res.string.cloakroom_inventory_progress, summary.scanned, summary.expected),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                )
+                InventoryProgressCard(summary = summary, lastScan = lastScan)
                 if (summary.missing.isNotEmpty()) {
-                    InventoryNumberSection(stringResource(Res.string.cloakroom_inventory_missing), summary.missing)
+                    InventoryNumberSection(
+                        title = stringResource(Res.string.cloakroom_inventory_missing),
+                        icon = Icons.Default.Search,
+                        numbers = summary.missing,
+                    )
                 }
                 val lostOrEmpty = (summary.lost + summary.empty).sorted()
                 if (lostOrEmpty.isNotEmpty()) {
-                    InventoryNumberSection(stringResource(Res.string.cloakroom_inventory_lost_or_empty), lostOrEmpty)
-                }
-                if (inventory.anomalies.isNotEmpty()) {
-                    Text(
-                        stringResource(Res.string.cloakroom_inventory_unexpected),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                    InventoryNumberSection(
+                        title = stringResource(Res.string.cloakroom_inventory_lost_or_empty),
+                        icon = Icons.Default.CreditCardOff,
+                        numbers = lostOrEmpty,
                     )
-                    inventory.anomalies.forEach { anomaly ->
-                        val label = anomalyLabel(anomaly, allCards, venue)
+                }
+                if (anomalyLines.isNotEmpty()) {
+                    InventorySection(
+                        title = stringResource(Res.string.cloakroom_inventory_unexpected),
+                        icon = Icons.Default.Warning,
+                        count = anomalyLines.size,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            anomalyLines.forEach { line ->
+                                Text(line, style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InventoryProgressCard(summary: CloakroomInventorySummary, lastScan: CloakroomVerdict?) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = getResponsiveCardElevation()),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                stringResource(Res.string.cloakroom_inventory_progress, summary.scanned, summary.expected),
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold,
+            )
+            LinearProgressIndicator(
+                progress = { if (summary.expected > 0) summary.scanned.toFloat() / summary.expected else 0f },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+            )
+            // The last scan and the hint share one slot, so the page never jumps between scans.
+            Box(Modifier.fillMaxWidth().heightIn(min = 72.dp), contentAlignment = Alignment.CenterStart) {
+                if (lastScan != null) {
+                    InventoryBanner(lastScan)
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Nfc,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
                         Text(
-                            if (anomaly.number != null) "${anomaly.number} · $label" else label,
+                            stringResource(Res.string.cloakroom_inventory_hint),
                             style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
-            Button(
-                onClick = { confirmFinish = true },
-                modifier = Modifier.fillMaxWidth().padding(16.dp).widthIn(max = 560.dp),
-            ) { Text(stringResource(Res.string.cloakroom_inventory_finish)) }
         }
     }
+}
 
-    if (confirmFinish) {
-        AlertDialog(
-            onDismissRequest = { confirmFinish = false },
-            text = { Text(stringResource(Res.string.cloakroom_inventory_finish_confirm)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        settingsManager.saveCloakroomInventoryJson("")
-                        confirmFinish = false
-                        onBack()
-                    },
-                ) { Text(stringResource(Res.string.cloakroom_inventory_finish)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmFinish = false }) { Text(stringResource(Res.string.cancel)) }
-            },
-        )
+@Composable
+private fun InventorySection(
+    title: String,
+    icon: ImageVector,
+    count: Int,
+    content: @Composable () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = getResponsiveCardElevation()),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    count.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            content()
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InventoryNumberSection(title: String, numbers: List<Int>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+private fun InventoryNumberSection(title: String, icon: ImageVector, numbers: List<Int>) {
+    InventorySection(title = title, icon = icon, count = numbers.size) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             numbers.forEach { number ->
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.surface,
                 ) {
                     Text(
                         number.toString(),
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }

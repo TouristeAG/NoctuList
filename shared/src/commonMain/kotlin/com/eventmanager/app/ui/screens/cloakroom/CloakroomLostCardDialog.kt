@@ -3,18 +3,15 @@ package com.eventmanager.app.ui.screens.cloakroom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,81 +65,76 @@ fun CloakroomLostCardDialog(
         is CloakroomLossTarget.Ok -> null
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.cloakroom_lost_dialog_title)) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedTextField(
-                    value = numberText,
-                    onValueChange = { value -> numberText = value.filter { it in '0'..'9' } },
-                    label = { Text(stringResource(Res.string.cloakroom_number_label)) },
-                    singleLine = true,
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
+    CloakroomDialogShell(
+        title = stringResource(Res.string.cloakroom_lost_dialog_title),
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(Res.string.cloakroom_report_lost_confirm),
+        confirmIcon = Icons.Default.ReportProblem,
+        confirmEnabled = target is CloakroomLossTarget.Ok,
+        onConfirm = { (target as? CloakroomLossTarget.Ok)?.let { onDeclare(it.card, comment.trim()) } },
+    ) {
+        OutlinedTextField(
+            value = numberText,
+            onValueChange = { value -> numberText = value.filter { it in '0'..'9' } },
+            label = { Text(stringResource(Res.string.cloakroom_number_label)) },
+            singleLine = true,
+            isError = error != null,
+            supportingText = error?.let { { Text(it) } },
+            textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = comment,
+            onValueChange = { comment = it },
+            label = { Text(stringResource(Res.string.cloakroom_comment_label)) },
+            maxLines = 3,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (lostCards.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(Res.string.cloakroom_currently_lost),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                 )
-                OutlinedTextField(
-                    value = comment,
-                    onValueChange = { comment = it },
-                    label = { Text(stringResource(Res.string.cloakroom_comment_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (lostCards.isNotEmpty()) {
-                    HorizontalDivider()
-                    Text(
-                        stringResource(Res.string.cloakroom_currently_lost),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    lostCards.forEach { card ->
-                        LostCardRow(card = card, onReactivate = { onReactivate(card) })
-                    }
+                lostCards.forEach { card ->
+                    LostCardRow(card = card, onReactivate = { onReactivate(card) })
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { (target as? CloakroomLossTarget.Ok)?.let { onDeclare(it.card, comment.trim()) } },
-                enabled = target is CloakroomLossTarget.Ok,
-            ) {
-                Text(stringResource(Res.string.cloakroom_report_lost_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-        },
-    )
+        }
+    }
 }
 
 @Composable
 private fun LostCardRow(card: CloakroomCard, onReactivate: () -> Unit) {
-    Row(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(
-                card.number.toString(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            val comment = card.lostComment.trim()
-            if (comment.isNotEmpty()) {
-                Spacer(Modifier.height(2.dp))
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    comment,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    card.number.toString(),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
                 )
+                val comment = card.lostComment.trim()
+                if (comment.isNotEmpty()) {
+                    Text(
+                        comment,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+            TextButton(onClick = onReactivate) { Text(stringResource(Res.string.cloakroom_reactivate)) }
         }
-        TextButton(onClick = onReactivate) { Text(stringResource(Res.string.cloakroom_reactivate)) }
     }
 }

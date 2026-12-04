@@ -1742,6 +1742,7 @@ actual fun SettingsScreen(
     onDesktopAdminNavLayoutChanged: () -> Unit,
     onFactoryResetComplete: () -> Unit,
     onNavigateToCloakroomManagement: () -> Unit,
+    cloakroom: com.eventmanager.app.ui.screens.cloakroom.CloakroomSettingsEntry?,
 ) {
     val context = LocalContext.current
     val platformContext = remember(context) { com.eventmanager.app.platform.createPlatformContext(context) }
@@ -1983,6 +1984,21 @@ actual fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
+        if (variant == SettingsScreenVariant.CloakroomBasic) {
+            KeepScreenAwakeSettingRow(
+                space = KeepAwakeSpace.Cloakroom,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+            if (cloakroom != null) {
+                com.eventmanager.app.ui.screens.cloakroom.CloakroomSettingsContent(
+                    settingsManager = settingsManager,
+                    entry = cloakroom,
+                    showVibration = true,
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+
         if (variant == SettingsScreenVariant.BilleterieBasic) {
             KeepScreenAwakeSettingRow(
                 space = KeepAwakeSpace.Billeterie,
@@ -2305,6 +2321,8 @@ actual fun SettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
         }
 
+        // The cloakroom keeps to its own rows, the reader, announcements, localization and app info.
+        if (variant != SettingsScreenVariant.CloakroomBasic) {
         // Email Settings Category (admin + Billeterie — Gmail API & templates for volunteer QR emails)
         ExpandableSettingsCategory(
             title = context.getString(R.string.settings_category_email),
@@ -2325,6 +2343,7 @@ actual fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+        }
 
         // External NFC reader (ACR1255U-J1 BLE) — visible in both admin and Billeterie settings.
         // The reader is a BLE GATT accessory that does NOT show up reliably in the system
@@ -2522,6 +2541,7 @@ actual fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         
+        if (variant != SettingsScreenVariant.CloakroomBasic) {
         // Appearance & Display Settings
         ExpandableSettingsCategory(
             title = context.getString(R.string.settings_category_appearance),
@@ -3002,6 +3022,7 @@ actual fun SettingsScreen(
             }
         
         Spacer(modifier = Modifier.height(24.dp))
+        }
 
         // Announcements Settings
         ExpandableSettingsCategory(
@@ -3447,6 +3468,7 @@ actual fun SettingsScreen(
         
         Spacer(modifier = Modifier.height(24.dp))
         
+        if (variant != SettingsScreenVariant.CloakroomBasic) {
         // Animations & Effects Settings
         ExpandableSettingsCategory(
             title = context.getString(R.string.settings_category_animations),
@@ -3531,6 +3553,7 @@ actual fun SettingsScreen(
         }
         
         Spacer(modifier = Modifier.height(24.dp))
+        }
         
         if (variant == SettingsScreenVariant.Full) {
         // Developer & Debug Settings

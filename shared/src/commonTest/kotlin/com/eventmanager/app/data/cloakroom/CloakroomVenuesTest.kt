@@ -43,17 +43,16 @@ class CloakroomVenuesTest {
     }
 
     @Test
-    fun defaultIsTheOnlyVenueWithCards() {
-        val cards = listOf(card("B"))
-        val options = cloakroomVenueOptions(listOf(venue("A"), venue("B")), cards, setOf("org1"))
-        assertEquals(CloakroomVenueRef("org1", "B"), defaultCloakroomVenue(options, cards))
+    fun defaultIsTheOnlyVenue() {
+        val options = cloakroomVenueOptions(listOf(venue("A")), emptyList(), setOf("org1"))
+        assertEquals(CloakroomVenueRef("org1", "A"), defaultCloakroomVenue(options))
     }
 
     @Test
-    fun noDefaultWhenTwoVenuesHaveCards() {
-        val cards = listOf(card("A"), card("B"))
+    fun noDefaultWithSeveralVenuesEvenWhenOnlyOneHasCards() {
+        val cards = listOf(card("B"))
         val options = cloakroomVenueOptions(listOf(venue("A"), venue("B")), cards, setOf("org1"))
-        assertNull(defaultCloakroomVenue(options, cards))
+        assertNull(defaultCloakroomVenue(options))
     }
 
     @Test

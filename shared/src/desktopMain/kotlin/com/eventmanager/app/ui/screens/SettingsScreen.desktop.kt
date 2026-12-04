@@ -103,6 +103,7 @@ private enum class DesktopSettingsNav {
     Localization,
     Developer,
     About,
+    Cloakroom,
 }
 
 private data class DesktopSettingsNavItem(
@@ -123,6 +124,7 @@ actual fun SettingsScreen(
     onDesktopAdminNavLayoutChanged: () -> Unit,
     onFactoryResetComplete: () -> Unit,
     onNavigateToCloakroomManagement: () -> Unit,
+    cloakroom: com.eventmanager.app.ui.screens.cloakroom.CloakroomSettingsEntry?,
 ) {
     val platformContext = LocalPlatformContext.current
     val settingsManager = remember(platformContext) { SettingsManager(createAppStorage(platformContext)) }
@@ -230,6 +232,12 @@ actual fun SettingsScreen(
             add(DesktopSettingsNavItem(DesktopSettingsNav.Localization, stringResource(Res.string.settings_category_localization), Icons.Default.Language))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Developer, stringResource(Res.string.settings_category_developer), Icons.Default.BugReport))
             add(DesktopSettingsNavItem(DesktopSettingsNav.About, stringResource(Res.string.app_info_title), Icons.Default.Info))
+        } else if (variant == SettingsScreenVariant.CloakroomBasic) {
+            add(DesktopSettingsNavItem(DesktopSettingsNav.Cloakroom, stringResource(Res.string.cloakroom_mode), Icons.Default.Checkroom))
+            add(DesktopSettingsNavItem(DesktopSettingsNav.ExternalReader, stringResource(Res.string.settings_category_external_reader), Icons.Default.Nfc))
+            add(DesktopSettingsNavItem(DesktopSettingsNav.Announcements, stringResource(Res.string.settings_category_announcements), Icons.Default.Campaign))
+            add(DesktopSettingsNavItem(DesktopSettingsNav.Localization, stringResource(Res.string.settings_category_localization), Icons.Default.Language))
+            add(DesktopSettingsNavItem(DesktopSettingsNav.About, stringResource(Res.string.app_info_title), Icons.Default.Info))
         } else {
             add(DesktopSettingsNavItem(DesktopSettingsNav.Appearance, stringResource(Res.string.settings_category_appearance), Icons.Default.Palette))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Email, stringResource(Res.string.settings_category_email), Icons.Default.Email))
@@ -243,6 +251,7 @@ actual fun SettingsScreen(
         mutableStateOf(
             when (variant) {
                 SettingsScreenVariant.BilleterieBasic, SettingsScreenVariant.PosBasic -> DesktopSettingsNav.Appearance
+                SettingsScreenVariant.CloakroomBasic -> DesktopSettingsNav.Cloakroom
                 else -> DesktopSettingsNav.SyncConnection
             }
         )
@@ -339,6 +348,21 @@ actual fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 // Variant-specific background animation is embedded in Appearance below.
+
+        if (variant == SettingsScreenVariant.CloakroomBasic && cloakroom != null) {
+            DesktopSettingsCategory(
+                section = DesktopSettingsNav.Cloakroom,
+                selectedSection = selectedSection,
+                title = stringResource(Res.string.cloakroom_mode),
+                icon = Icons.Default.Checkroom,
+            ) {
+                com.eventmanager.app.ui.screens.cloakroom.CloakroomSettingsContent(
+                    settingsManager = settingsManager,
+                    entry = cloakroom,
+                    showVibration = false,
+                )
+            }
+        }
 
         if (variant == SettingsScreenVariant.Full) {
             DesktopSettingsCategory(

@@ -3179,4 +3179,12 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="cloakroom_assign_chain_offer">Chartas nunc adiungere?</string>
     <string name="cloakroom_no_venue">Nullus locus activus adhuc. Adde unum primum in Gestion ex lieux.</string>
     <string name="cloakroom_no_numbers">Nulli numeri huic loco adhuc.</string>
+    <string name="cloakroom_inventory_description">Omnes chartas lege ut absentes invenias</string>
+    <string name="cloakroom_inventory_hint">Quamque chartam semel admove</string>
+    <string name="cloakroom_filter_all">Omnes</string>
+    <string name="cloakroom_filter_with_card">Cum charta</string>
+    <string name="cloakroom_filter_lost">Amissi</string>
+    <string name="cloakroom_number_title">Numerus %1$d</string>
+    <string name="cloakroom_card_uid_label">Charta</string>
+    <string name="cloakroom_former_cards_count">Chartae priores exstinctae: %1$d</string>
 </resources>

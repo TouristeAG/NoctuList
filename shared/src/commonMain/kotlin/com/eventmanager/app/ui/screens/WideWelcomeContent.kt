@@ -162,7 +162,7 @@ fun WideWelcomeContent(
                 title = stringResource(Res.string.ticket_check_mode),
                 subtitle = stringResource(Res.string.welcome_ticketing_hint),
                 icon = Icons.Default.ConfirmationNumber,
-                emphasized = true,
+                emphasized = false,
                 fontFamily = welcomeFont,
                 onClick = onTicketCheckSelected,
                 hoverEnabled = hoverEnabled,

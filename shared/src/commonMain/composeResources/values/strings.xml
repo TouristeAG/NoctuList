@@ -3169,4 +3169,12 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="cloakroom_assign_chain_offer">Assign the cards now?</string>
     <string name="cloakroom_no_venue">No active venue yet. Add one in Venue Management first.</string>
     <string name="cloakroom_no_numbers">No numbers for this venue yet.</string>
+    <string name="cloakroom_inventory_description">Scan every card to find the missing ones</string>
+    <string name="cloakroom_inventory_hint">Present each card once</string>
+    <string name="cloakroom_filter_all">All</string>
+    <string name="cloakroom_filter_with_card">With a card</string>
+    <string name="cloakroom_filter_lost">Lost</string>
+    <string name="cloakroom_number_title">Number %1$d</string>
+    <string name="cloakroom_card_uid_label">Card</string>
+    <string name="cloakroom_former_cards_count">Former cards turned off: %1$d</string>
 </resources>

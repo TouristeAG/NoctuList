@@ -3174,4 +3174,12 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="cloakroom_assign_chain_offer">¿Asociar las tarjetas ahora?</string>
     <string name="cloakroom_no_venue">Aún no hay ningún lugar activo. Añade uno primero en Gestión de lugares.</string>
     <string name="cloakroom_no_numbers">Aún no hay números para este lugar.</string>
+    <string name="cloakroom_inventory_description">Escanear todas las tarjetas para encontrar las que faltan</string>
+    <string name="cloakroom_inventory_hint">Presenta cada tarjeta una vez</string>
+    <string name="cloakroom_filter_all">Todos</string>
+    <string name="cloakroom_filter_with_card">Con tarjeta</string>
+    <string name="cloakroom_filter_lost">Perdidos</string>
+    <string name="cloakroom_number_title">Número %1$d</string>
+    <string name="cloakroom_card_uid_label">Tarjeta</string>
+    <string name="cloakroom_former_cards_count">Tarjetas anteriores desactivadas: %1$d</string>
 </resources>

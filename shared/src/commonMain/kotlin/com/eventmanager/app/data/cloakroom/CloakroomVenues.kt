@@ -22,10 +22,11 @@ fun cloakroomVenueOptions(
         .sortedWith(compareBy({ it.orgId }, { it.venueName.lowercase() }, { it.venueName }))
 }
 
-/** The single option that has cards, else null. */
-fun defaultCloakroomVenue(options: List<CloakroomVenueRef>, cards: List<CloakroomCard>): CloakroomVenueRef? =
-    options.filter { ref -> cards.any { it.firebaseOrgId == ref.orgId && it.venueName == ref.venueName } }
-        .singleOrNull()
+/**
+ * The only option there is, else null: with several venues every device asks once, whatever
+ * cards already exist, so two devices never start on different venues without anyone choosing.
+ */
+fun defaultCloakroomVenue(options: List<CloakroomVenueRef>): CloakroomVenueRef? = options.singleOrNull()
 
 /**
  * The venue to save as this device's choice when the screen falls back to [shown]: only when

@@ -24,14 +24,11 @@ import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,7 +61,6 @@ import com.eventmanager.app.platform.playCloakroomScanFeedback
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.announcement_button_label
 import com.eventmanager.app.resources.back
-import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.cloakroom_lost_card_button
 import com.eventmanager.app.resources.cloakroom_mode
 import com.eventmanager.app.resources.cloakroom_no_cards_for_venue
@@ -283,23 +279,18 @@ fun CloakroomScanScreen(
     }
 
     reactivateTarget?.let { card ->
-        AlertDialog(
-            onDismissRequest = { reactivateTarget = null },
-            text = { Text(stringResource(Res.string.cloakroom_reactivate_confirm, card.number)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.cancelCloakroomLoss(card)
-                        reactivateTarget = null
-                        // The lost verdict on screen no longer holds once the card is active again.
-                        val verdict = display?.second
-                        if (verdict is CloakroomVerdict.Lost && verdict.card.id == card.id) display = null
-                    },
-                ) { Text(stringResource(Res.string.cloakroom_reactivate)) }
+        CloakroomConfirmDialog(
+            title = stringResource(Res.string.cloakroom_reactivate),
+            message = stringResource(Res.string.cloakroom_reactivate_confirm, card.number),
+            confirmLabel = stringResource(Res.string.cloakroom_reactivate),
+            onConfirm = {
+                viewModel.cancelCloakroomLoss(card)
+                reactivateTarget = null
+                // The lost verdict on screen no longer holds once the card is active again.
+                val verdict = display?.second
+                if (verdict is CloakroomVerdict.Lost && verdict.card.id == card.id) display = null
             },
-            dismissButton = {
-                TextButton(onClick = { reactivateTarget = null }) { Text(stringResource(Res.string.cancel)) }
-            },
+            onDismiss = { reactivateTarget = null },
         )
     }
 }

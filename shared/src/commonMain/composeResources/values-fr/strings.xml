@@ -3166,4 +3166,12 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="cloakroom_assign_chain_offer">Associer les cartes maintenant ?</string>
     <string name="cloakroom_no_venue">Aucun lieu actif. Ajoute d’abord un lieu dans Gestion des lieux.</string>
     <string name="cloakroom_no_numbers">Aucun numéro pour ce lieu.</string>
+    <string name="cloakroom_inventory_description">Scanner toutes les cartes pour trouver celles qui manquent</string>
+    <string name="cloakroom_inventory_hint">Présente chaque carte une fois</string>
+    <string name="cloakroom_filter_all">Tous</string>
+    <string name="cloakroom_filter_with_card">Avec carte</string>
+    <string name="cloakroom_filter_lost">Perdus</string>
+    <string name="cloakroom_number_title">Numéro %1$d</string>
+    <string name="cloakroom_card_uid_label">Carte</string>
+    <string name="cloakroom_former_cards_count">Anciennes cartes désactivées : %1$d</string>
 </resources>

@@ -3166,20 +3166,7 @@ fun WelcomeScreen(
                             Spacer(Modifier.height(12.dp))
                         }
 
-                        Button(
-                            onClick = {
-                                performStrongHaptic(vibrator)
-                                onTicketCheckSelected()
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(if (isLandscape) 44.dp else 56.dp),
-                            shape = RoundedCornerShape(if (isLandscape) 22.dp else 28.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = buttonColor,
-                                contentColor = colorScheme.onPrimary
-                            )
-                        ) {
+                        val ticketCheckContent: @Composable RowScope.() -> Unit = {
                             Icon(
                                 Icons.Default.ConfirmationNumber,
                                 contentDescription = null,
@@ -3190,6 +3177,33 @@ fun WelcomeScreen(
                                 text = context.getString(R.string.ticket_check_mode),
                                 style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
+                            )
+                        }
+                        val ticketCheckModifier = Modifier
+                            .fillMaxWidth()
+                            .height(if (isLandscape) 44.dp else 56.dp)
+                        val onTicketCheckClick = {
+                            performStrongHaptic(vibrator)
+                            onTicketCheckSelected()
+                        }
+                        if (isPrideDay) {
+                            // The red button is the pride day look, not a ticketing accent.
+                            Button(
+                                onClick = onTicketCheckClick,
+                                modifier = ticketCheckModifier,
+                                shape = RoundedCornerShape(if (isLandscape) 22.dp else 28.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = buttonColor,
+                                    contentColor = colorScheme.onPrimary
+                                ),
+                                content = ticketCheckContent,
+                            )
+                        } else {
+                            // Same look as the other modes: no mode stands out on the welcome screen.
+                            WelcomeSecondaryButton(
+                                onClick = onTicketCheckClick,
+                                modifier = ticketCheckModifier,
+                                content = ticketCheckContent,
                             )
                         }
 
