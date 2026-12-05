@@ -1491,6 +1491,9 @@
     <string name="settings_category_developer">開發者與除錯</string>
     <string name="settings_category_maintenance">維護</string>
     <string name="settings_category_catalog">目錄與場地</string>
+    <string name="settings_category_spaces">空間</string>
+    <string name="spaces_settings_intro">停用的空間會從組織內所有裝置的首頁和設定中消失。</string>
+    <string name="spaces_settings_admin_only">只有組織管理員可以變更空間。</string>
 <!-- App Icon Settings -->
     <string name="app_icon_title">應用程式圖示</string>
     <string name="app_icon_description">選擇您偏好的圖示樣式</string>

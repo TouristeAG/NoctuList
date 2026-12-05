@@ -212,6 +212,8 @@ fun StatsGraphsPanel(
     isPhone: Boolean,
     accountTransfers: List<AccountTransfer> = emptyList(),
     salesSheetItems: List<SalesSheetItem> = emptyList(),
+    /** False when the POS space is off: the whole POS section is left out. */
+    showPos: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val settingsManager = remember(platformContext) { com.eventmanager.app.data.sync.settingsManagerFor(platformContext) }
@@ -276,7 +278,9 @@ fun StatsGraphsPanel(
             selectedPeriod,
             statsNow,
             offsetHours,
+            showPos,
         ) {
+            if (!showPos) return@produceState
             value = withContext(Dispatchers.Default) {
                 val earliest = accountTransfers.minOfOrNull { it.createdAt }
                 val start = com.eventmanager.app.data.utils.PosDashboardStats.periodStart(
@@ -382,6 +386,7 @@ fun StatsGraphsPanel(
             tocCredits,
             tocMix,
             tocCustomers,
+            showPos,
         ) {
             listOf(
                 StatsGraphCategoryItem(
@@ -440,7 +445,7 @@ fun StatsGraphsPanel(
                     icon = Icons.Default.Repeat,
                     tocTitle = tocCustomers,
                 ),
-            )
+            ).filter { showPos || !it.id.isPos }
         }
 
         StatsGraphCategoryLayout(

@@ -16,6 +16,10 @@ import com.eventmanager.app.platform.AppStorage
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.platform.createAppStorage
 import com.eventmanager.app.ui.components.BackgroundAnimationStyle
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Manages app settings persistence using cross-platform key-value storage.
@@ -64,6 +68,15 @@ class SettingsManager(private val storage: AppStorage) {
     }
     
     companion object {
+        private val remoteInstitutionSettingsRevisionState = MutableStateFlow(0L)
+
+        /**
+         * Goes up each time a value from another device is written on this device. Every
+         * SettingsManager shares the storage but not its fields, so the signal lives here: the
+         * ViewModel republishes the spaces on every sync path, the Sheets background sync included.
+         */
+        val remoteInstitutionSettingsRevision: StateFlow<Long> = remoteInstitutionSettingsRevisionState.asStateFlow()
+
         private const val KEY_SPREADSHEET_ID = "spreadsheet_id"
         private const val KEY_SPREADSHEET_ID_PRE_MIRROR = "spreadsheet_id_pre_mirror_backup"
         private const val KEY_GUEST_LIST_SHEET = "guest_list_sheet"
@@ -224,6 +237,9 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_TEMP_GUEST_VENUE_ACCESSES = "temp_guest_venue_accesses"
         private const val KEY_TEMP_GUEST_CREDITS_ENABLED = "temp_guest_credits_enabled"
         private const val KEY_GUEST_FORMS_ENABLED = "guest_forms_enabled"
+        private const val KEY_SPACE_TICKETING_ENABLED = "space_ticketing_enabled"
+        private const val KEY_SPACE_POS_ENABLED = "space_pos_enabled"
+        private const val KEY_SPACE_CLOAKROOM_ENABLED = "space_cloakroom_enabled"
         private const val KEY_VOLUNTEER_PORTAL_ENABLED = "volunteer_portal_enabled"
         private const val KEY_VOLUNTEER_PORTAL_GOOGLE_ENABLED = "volunteer_portal_google_enabled"
         private const val KEY_VOLUNTEER_PORTAL_SHOW_LOGO = "volunteer_portal_show_logo"
@@ -463,6 +479,28 @@ class SettingsManager(private val storage: AppStorage) {
     fun setTemporaryGuestCreditsEnabled(enabled: Boolean) {
         storage.putBoolean(KEY_TEMP_GUEST_CREDITS_ENABLED, enabled)
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.TEMP_GUEST_CREDITS_ENABLED)
+    }
+
+    fun isTicketingSpaceEnabled(): Boolean = storage.getBoolean(KEY_SPACE_TICKETING_ENABLED, true)
+
+    fun setTicketingSpaceEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_SPACE_TICKETING_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_TICKETING_ENABLED)
+    }
+
+    fun isPosSpaceEnabled(): Boolean = storage.getBoolean(KEY_SPACE_POS_ENABLED, true)
+
+    fun setPosSpaceEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_SPACE_POS_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_POS_ENABLED)
+    }
+
+    /** The toggle alone: the Vestiaire also needs the Firebase backend (see `EnabledSpaces`). */
+    fun isCloakroomSpaceEnabled(): Boolean = storage.getBoolean(KEY_SPACE_CLOAKROOM_ENABLED, false)
+
+    fun setCloakroomSpaceEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_SPACE_CLOAKROOM_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED)
     }
 
     /** Opt-in: off by default, so no public form surface exists unless the admin turns it on. */
@@ -1348,6 +1386,7 @@ class SettingsManager(private val storage: AppStorage) {
             storage.putString(KEY_FIREBASE_ORG_INVITATIONS, codec.encode(merged))
             setInstitutionSettingLastModified(key, lastModified)
             storage.putLong(KEY_INSTITUTION_SETTING_PUSHED_LM_PREFIX + key, lastModified)
+            remoteInstitutionSettingsRevisionState.update { it + 1 }
             return
         }
         // A change made here and not pushed yet wins over an older server value. Without this, a
@@ -1367,6 +1406,7 @@ class SettingsManager(private val storage: AppStorage) {
         writeInstitutionSettingValue(key, value)
         setInstitutionSettingLastModified(key, lastModified)
         storage.putLong(KEY_INSTITUTION_SETTING_PUSHED_LM_PREFIX + key, lastModified)
+        remoteInstitutionSettingsRevisionState.update { it + 1 }
     }
 
     /**
@@ -1451,6 +1491,9 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.DRIVE_IMPORT_ENABLED -> isDriveImportEnabled().toString()
             InstitutionSettingsKeys.ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED ->
                 isAnnouncementsNonAdminSendEnabled().toString()
+            InstitutionSettingsKeys.SPACE_TICKETING_ENABLED -> isTicketingSpaceEnabled().toString()
+            InstitutionSettingsKeys.SPACE_POS_ENABLED -> isPosSpaceEnabled().toString()
+            InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED -> isCloakroomSpaceEnabled().toString()
             InstitutionSettingsKeys.POS_SUBCATEGORIES ->
                 storage.getString(KEY_POS_SUBCATEGORIES, "") ?: ""
             InstitutionSettingsKeys.TEMP_GUEST_VENUE_ACCESSES ->
@@ -1636,6 +1679,21 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.GUEST_FORMS_ENABLED ->
                 storage.putBoolean(
                     KEY_GUEST_FORMS_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.SPACE_TICKETING_ENABLED ->
+                storage.putBoolean(
+                    KEY_SPACE_TICKETING_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.SPACE_POS_ENABLED ->
+                storage.putBoolean(
+                    KEY_SPACE_POS_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED ->
+                storage.putBoolean(
+                    KEY_SPACE_CLOAKROOM_ENABLED,
                     value.trim().equals("true", ignoreCase = true),
                 )
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_ENABLED ->

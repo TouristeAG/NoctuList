@@ -100,6 +100,7 @@ import com.eventmanager.app.resources.Res
 import com.eventmanager.app.ui.components.KeepAwakeSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeSettingRow
 import com.eventmanager.app.resources.save
+import com.eventmanager.app.resources.settings_category_spaces
 import com.eventmanager.app.resources.setup_signed_in_as
 import com.eventmanager.app.resources.sync_backup_page_title
 import com.eventmanager.app.resources.sync_connection_page_title
@@ -1938,7 +1939,9 @@ actual fun SettingsScreen(
     val showSyncStatusDialog by viewModel.showSyncStatusDialog.collectAsState()
     val guestFormsEnabled by viewModel.guestFormsEnabled.collectAsState()
     val billeterieSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
-    
+    val enabledSpaces by viewModel.enabledSpaces.collectAsState()
+    var showSpacesSettings by remember { mutableStateOf(false) }
+
     // Check if JSON key file exists on first load
     LaunchedEffect(Unit) {
         if (fileManager.hasServiceAccountKey()) {
@@ -2315,6 +2318,23 @@ actual fun SettingsScreen(
                     context = context,
                     editable = canEditInstitutionSettings,
                     onInstitutionLogoBytes = { viewModel.setInstitutionLogo(it) },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            ExpandableSettingsCategory(
+                title = stringResource(Res.string.settings_category_spaces),
+                icon = Icons.Default.Apps,
+                isExpanded = showSpacesSettings,
+                onToggleExpanded = { showSpacesSettings = !showSpacesSettings },
+            ) {
+                com.eventmanager.app.ui.components.settings.SpacesSettingsContent(
+                    spaces = enabledSpaces,
+                    cloakroomAvailable = settingsManager.getBackendType() ==
+                        com.eventmanager.app.data.remote.BackendType.FIREBASE,
+                    canEdit = canEditInstitutionSettings,
+                    onChange = viewModel::setSpaceEnabled,
                 )
             }
 
@@ -3046,6 +3066,7 @@ actual fun SettingsScreen(
                 },
                 billeterieSendEnabled = billeterieSendEnabled,
                 canEditBilleterieSend = canEditBilleterieSendSetting,
+                showNonAdminSend = enabledSpaces.any,
                 onBilleterieSendEnabledChange = if (variant == SettingsScreenVariant.Full) {
                     { enabled -> viewModel.setAnnouncementsBilleterieSendEnabled(enabled) }
                 } else {
@@ -3216,7 +3237,7 @@ actual fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (variant == SettingsScreenVariant.Full) {
+            if (variant == SettingsScreenVariant.Full && enabledSpaces.pos) {
                 var purchaseBufferText by remember {
                     mutableStateOf(settingsManager.getPurchaseCreditBuffer().toString())
                 }
@@ -4179,53 +4200,55 @@ actual fun SettingsScreen(
         Spacer(modifier = Modifier.height(24.dp))
         
         // Sales Items Management Section
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
+        if (enabledSpaces.pos) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.padding(16.dp)
                 ) {
-                    Icon(
-                        Icons.Default.PointOfSale,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.PointOfSale,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = context.getString(R.string.sales_items_management_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
                     Text(
-                        text = context.getString(R.string.sales_items_management_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
+                        text = context.getString(R.string.sales_items_management_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                Text(
-                    text = context.getString(R.string.sales_items_management_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Button(
-                    onClick = onNavigateToSalesSheetItemManagement,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Settings, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(context.getString(R.string.manage_sales_items))
+                    Button(
+                        onClick = onNavigateToSalesSheetItemManagement,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(context.getString(R.string.manage_sales_items))
+                    }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+        }
 
         // Venue Management Section
         Card(
@@ -4274,7 +4297,7 @@ actual fun SettingsScreen(
             }
         }
 
-        if (viewModel.isCloakroomEnabled()) {
+        if (enabledSpaces.cloakroom) {
             Spacer(modifier = Modifier.height(24.dp))
 
             Card(

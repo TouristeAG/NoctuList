@@ -1745,6 +1745,9 @@
     <string name="settings_category_developer">Développeur &amp; Débogage</string>
     <string name="settings_category_maintenance">Maintenance</string>
     <string name="settings_category_catalog">Catalogue &amp; lieux</string>
+    <string name="settings_category_spaces">Espaces</string>
+    <string name="spaces_settings_intro">Un espace désactivé disparaît de l'accueil et des réglages sur tous les appareils de l'organisation.</string>
+    <string name="spaces_settings_admin_only">Seul un admin de l'organisation peut changer les espaces.</string>
 <!-- Easter Egg Games -->
     <string name="easter_egg_hextris">Hextris</string>
     <string name="easter_egg_pizza_undelivery">Pizza Undelivery</string>

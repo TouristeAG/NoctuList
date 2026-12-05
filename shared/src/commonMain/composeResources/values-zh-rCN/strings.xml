@@ -1491,6 +1491,9 @@
     <string name="settings_category_developer">开发者与调试</string>
     <string name="settings_category_maintenance">维护</string>
     <string name="settings_category_catalog">目录与场地</string>
+    <string name="settings_category_spaces">空间</string>
+    <string name="spaces_settings_intro">停用的空间会从组织内所有设备的首页和设置中消失。</string>
+    <string name="spaces_settings_admin_only">只有组织管理员可以更改空间。</string>
 <!-- App Icon Settings -->
     <string name="app_icon_title">应用程序图标</string>
     <string name="app_icon_description">选择您偏好的图标样式</string>

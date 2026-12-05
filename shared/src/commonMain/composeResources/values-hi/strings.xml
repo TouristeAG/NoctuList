@@ -1648,6 +1648,9 @@
     <string name="settings_category_developer">डेवलपर &amp; डीबग</string>
     <string name="settings_category_maintenance">रख-रखाव</string>
     <string name="settings_category_catalog">कैटलॉग और स्थान</string>
+    <string name="settings_category_spaces">स्पेस</string>
+    <string name="spaces_settings_intro">बंद किया गया स्पेस संगठन के सभी डिवाइसों पर होम स्क्रीन और सेटिंग्स से हट जाता है।</string>
+    <string name="spaces_settings_admin_only">केवल संगठन का एडमिन ही स्पेस बदल सकता है।</string>
 <!-- App Icon Settings -->
     <string name="app_icon_title">ऐप आइकन</string>
     <string name="app_icon_description">अपनी पसंदीदा आइकन शैली चुनें</string>

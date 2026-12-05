@@ -138,6 +138,7 @@ fun WideBilleterieHomeScreen(
         offsetHours = dateChangeOffsetHours,
     )
     val announcementsSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
+    val spaces by viewModel.enabledSpaces.collectAsState()
 
     LaunchedEffect(isPeopleCounterVisible) {
         if (isPeopleCounterVisible) {
@@ -220,17 +221,19 @@ fun WideBilleterieHomeScreen(
                                     .weight(1f)
                                     .fillMaxHeight(),
                             )
-                            WideBilleterieSecondaryAction(
-                                title = stringResource(Res.string.pos_welcome_button),
-                                subtitle = stringResource(Res.string.welcome_pos_hint),
-                                icon = Icons.Default.PointOfSale,
-                                onClick = onOpenPos,
-                                prominent = true,
-                                hoverEnabled = hoverEnabled,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            )
+                            if (spaces.pos) {
+                                WideBilleterieSecondaryAction(
+                                    title = stringResource(Res.string.pos_welcome_button),
+                                    subtitle = stringResource(Res.string.welcome_pos_hint),
+                                    icon = Icons.Default.PointOfSale,
+                                    onClick = onOpenPos,
+                                    prominent = true,
+                                    hoverEnabled = hoverEnabled,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                )
+                            }
                         }
                         PeopleCounter(
                             isPhone = false,
@@ -266,15 +269,17 @@ fun WideBilleterieHomeScreen(
                                     hoverEnabled = hoverEnabled,
                                     modifier = Modifier.weight(1f),
                                 )
-                                WideBilleterieSecondaryAction(
-                                    title = stringResource(Res.string.pos_welcome_button),
-                                    subtitle = stringResource(Res.string.welcome_pos_hint),
-                                    icon = Icons.Default.PointOfSale,
-                                    onClick = onOpenPos,
-                                    prominent = true,
-                                    hoverEnabled = hoverEnabled,
-                                    modifier = Modifier.weight(1f),
-                                )
+                                if (spaces.pos) {
+                                    WideBilleterieSecondaryAction(
+                                        title = stringResource(Res.string.pos_welcome_button),
+                                        subtitle = stringResource(Res.string.welcome_pos_hint),
+                                        icon = Icons.Default.PointOfSale,
+                                        onClick = onOpenPos,
+                                        prominent = true,
+                                        hoverEnabled = hoverEnabled,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
                             PeopleCounter(
                                 isPhone = false,
@@ -311,14 +316,16 @@ fun WideBilleterieHomeScreen(
                             hoverEnabled = hoverEnabled,
                             modifier = Modifier.weight(1f),
                         )
-                        WideBilleterieSecondaryAction(
-                            title = stringResource(Res.string.pos_welcome_button),
-                            subtitle = stringResource(Res.string.welcome_pos_hint),
-                            icon = Icons.Default.PointOfSale,
-                            onClick = onOpenPos,
-                            hoverEnabled = hoverEnabled,
-                            modifier = Modifier.weight(1f),
-                        )
+                        if (spaces.pos) {
+                            WideBilleterieSecondaryAction(
+                                title = stringResource(Res.string.pos_welcome_button),
+                                subtitle = stringResource(Res.string.welcome_pos_hint),
+                                icon = Icons.Default.PointOfSale,
+                                onClick = onOpenPos,
+                                hoverEnabled = hoverEnabled,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

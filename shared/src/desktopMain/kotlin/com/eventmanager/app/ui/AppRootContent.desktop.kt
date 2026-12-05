@@ -345,6 +345,7 @@ actual fun AppRootContent(
                             settingsManager = settingsManager,
                             isDesktop = true,
                         )
+                        val welcomeSpaces by viewModel.enabledSpaces.collectAsState()
                         DesktopWelcomeScreen(
                             viewModel = viewModel,
                             onAdminSelected = {
@@ -356,15 +357,19 @@ actual fun AppRootContent(
                                     showAdminAuth = true
                                 }
                             },
-                            onTicketCheckSelected = {
-                                showWelcome = false
-                                showTicketCheck = true
-                            },
-                            onPosSelected = {
-                                showWelcome = false
-                                showPos = true
-                            },
-                            onCloakroomSelected = if (viewModel.isCloakroomEnabled()) {
+                            onTicketCheckSelected = if (welcomeSpaces.ticketing) {
+                                {
+                                    showWelcome = false
+                                    showTicketCheck = true
+                                }
+                            } else null,
+                            onPosSelected = if (welcomeSpaces.pos) {
+                                {
+                                    showWelcome = false
+                                    showPos = true
+                                }
+                            } else null,
+                            onCloakroomSelected = if (welcomeSpaces.cloakroom) {
                                 {
                                     showWelcome = false
                                     showCloakroom = true
@@ -993,8 +998,8 @@ actual fun AppRootContent(
 private fun DesktopWelcomeScreen(
     viewModel: EventManagerViewModel,
     onAdminSelected: () -> Unit,
-    onTicketCheckSelected: () -> Unit,
-    onPosSelected: () -> Unit,
+    onTicketCheckSelected: (() -> Unit)?,
+    onPosSelected: (() -> Unit)?,
     onCloakroomSelected: (() -> Unit)?,
     showAdminAccessSyncIndicator: Boolean
 ) {
@@ -1243,6 +1248,17 @@ private fun DesktopBilleterieFlow(
     var section by nav::billeterieSection
     var showBilleterieSettings by nav::showBilleterieSettings
     var scannerReturnSection by rememberSaveable { mutableStateOf(BilleterieSection.Home.name) }
+
+    // An admin turned the Billetterie off (here or on another device): back to the welcome screen.
+    val spaces by viewModel.enabledSpaces.collectAsState()
+    LaunchedEffect(spaces.ticketing) {
+        if (!spaces.ticketing) {
+            if (section == BilleterieSection.Pos.name) viewModel.endPosSession()
+            section = BilleterieSection.Home.name
+            showBilleterieSettings = false
+            onExit()
+        }
+    }
 
     DeferredUntilSpaceEntranceSettled {
         viewModel.updateSyncInterval()

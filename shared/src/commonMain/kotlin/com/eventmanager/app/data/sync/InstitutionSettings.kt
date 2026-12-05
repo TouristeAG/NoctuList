@@ -58,6 +58,15 @@ object InstitutionSettingsKeys {
     /** Allow billeterie/ticket-check interfaces to send venue announcements (synced across org devices). */
     const val ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED = "announcements_non_admin_send_enabled"
 
+    /** Billetterie space on the welcome screen and everywhere else. On by default. */
+    const val SPACE_TICKETING_ENABLED = "space_ticketing_enabled"
+
+    /** POS space, and its buttons, reports and settings in the other spaces. On by default. */
+    const val SPACE_POS_ENABLED = "space_pos_enabled"
+
+    /** Vestiaire space (Firebase only). Off by default. */
+    const val SPACE_CLOAKROOM_ENABLED = "space_cloakroom_enabled"
+
     /** JSON list of [{category, name}] — admin-defined POS sub-categories (Firebase backend only). */
     const val POS_SUBCATEGORIES = "pos_subcategories"
 
@@ -231,6 +240,9 @@ object InstitutionSettingsKeys {
         FIREBASE_ORG_INVITATIONS,
         PROFILE_PHOTOS_ENABLED,
         ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED,
+        SPACE_TICKETING_ENABLED,
+        SPACE_POS_ENABLED,
+        SPACE_CLOAKROOM_ENABLED,
         POS_SUBCATEGORIES,
         DRIVE_IMPORT_ENABLED,
         VOLUNTEER_PORTAL_ENABLED,
@@ -256,6 +268,8 @@ object InstitutionSettingsKeys {
     val FIREBASE_ONLY_KEYS: Set<String> = setOf(
         // Holds the secret that lets a member join another org: never in a spreadsheet.
         FIREBASE_ORG_INVITATIONS,
+        // The Vestiaire only exists on Firebase.
+        SPACE_CLOAKROOM_ENABLED,
         POS_SUBCATEGORIES,
         DRIVE_IMPORT_ENABLED,
         VOLUNTEER_PORTAL_ENABLED,

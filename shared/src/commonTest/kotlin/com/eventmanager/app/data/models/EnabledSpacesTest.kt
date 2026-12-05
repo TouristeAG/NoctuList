@@ -1,0 +1,42 @@
+package com.eventmanager.app.data.models
+
+import com.eventmanager.app.data.remote.BackendType
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class EnabledSpacesTest {
+    @Test
+    fun cloakroomNeedsFirebase() {
+        assertFalse(EnabledSpaces.resolve(BackendType.SHEETS, true, true, true).cloakroom)
+        assertTrue(EnabledSpaces.resolve(BackendType.FIREBASE, true, true, true).cloakroom)
+    }
+
+    @Test
+    fun ticketingAndPosFollowTheirTogglesOnEveryBackend() {
+        val sheets = EnabledSpaces.resolve(BackendType.SHEETS, false, true, false)
+        assertFalse(sheets.ticketing)
+        assertTrue(sheets.pos)
+        val firebase = EnabledSpaces.resolve(BackendType.FIREBASE, true, false, false)
+        assertTrue(firebase.ticketing)
+        assertFalse(firebase.pos)
+    }
+
+    @Test
+    fun anyAndCount() {
+        assertFalse(EnabledSpaces(ticketing = false, pos = false, cloakroom = false).any)
+        assertTrue(EnabledSpaces(ticketing = false, pos = false, cloakroom = true).any)
+        assertEquals(2, EnabledSpaces(ticketing = true, pos = false, cloakroom = true).count)
+    }
+
+    @Test
+    fun defaultIsTicketingAndPos() {
+        assertEquals(EnabledSpaces(ticketing = true, pos = true, cloakroom = false), EnabledSpaces.DEFAULT)
+    }
+
+    @Test
+    fun withoutSettingsTheDefaultsApply() {
+        assertEquals(EnabledSpaces.DEFAULT, EnabledSpaces.from(BackendType.FIREBASE, null))
+    }
+}

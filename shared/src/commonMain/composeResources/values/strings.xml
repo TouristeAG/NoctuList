@@ -1649,6 +1649,9 @@
     <string name="settings_category_developer">Developer &amp; Debug</string>
     <string name="settings_category_maintenance">Maintenance</string>
     <string name="settings_category_catalog">Catalog &amp; venues</string>
+    <string name="settings_category_spaces">Spaces</string>
+    <string name="spaces_settings_intro">A space that is turned off disappears from the home screen and the settings on every device of the organisation.</string>
+    <string name="spaces_settings_admin_only">Only an organisation admin can change the spaces.</string>
 <!-- App Icon Settings -->
     <string name="app_icon_title">App Icon</string>
     <string name="app_icon_description">Select your preferred icon style</string>
