@@ -180,7 +180,7 @@ class LookRenderer(private val look: FilmLook) {
             }
         }
         if (!any) return
-        val radius = maxOf(1, maxOf(gw, gh) / 40)
+        val radius = maxOf(1, maxOf(gw, gh) / 80)
         var tmp = FloatArray(gw * gh)
         repeat(2) {
             boxBlurRows(grid, tmp, gw, gh, radius)
@@ -251,7 +251,7 @@ class LookRenderer(private val look: FilmLook) {
         const val MIX_HALF = MIX_SCALE / 2
         const val GRAIN_PEAK = 64f
         const val HALATION_THRESHOLD = 217 // 0.85 * 255
-        const val HALATION_PEAK = 150f
+        const val HALATION_PEAK = 320f
 
         fun clamp(v: Int): Int = if (v < 0) 0 else if (v > 255) 255 else v
 

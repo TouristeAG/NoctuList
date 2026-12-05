@@ -170,7 +170,10 @@ object VintageCameras {
 
     val ALL: List<VintageCamera> = listOf(
         VintageCamera(
-            "photomaton_1925", 1925, FilmStock.TRI_X_400.with(grain = 0.18f, vignette = 0.25f, fade = 0.04f),
+            "photomaton_1925", 1925,
+            // Direct positive paper: smooth, with the warm silver tone of the original strips, unlike the Leica's grit.
+            FilmStock.TRI_X_400.with(grain = 0.10f, vignette = 0.25f, fade = 0.04f)
+                .copy(shadowTint = 0x3A2818, highlightTint = 0xFFF0DC, tintStrength = 0.16f),
             PrintFormat.FOUR_THREE, PrintFrame.NONE, DateStampStyle.NONE, false, Res.string.photobooth_camera_photomaton_1925,
         ),
         VintageCamera(
@@ -183,7 +186,9 @@ object VintageCameras {
         ),
         // Instamatics took Kodachrome-X slides in the 126 cartridge; the fade gives the washed colour of a 60s print.
         VintageCamera(
-            "kodak_instamatic", 1963, FilmStock.KODACHROME_64.with(grain = 0.15f, vignette = 0.30f, fade = 0.12f),
+            "kodak_instamatic", 1963,
+            FilmStock.KODACHROME_64.with(grain = 0.15f, vignette = 0.30f, fade = 0.12f)
+                .copy(saturation = 0.80f, shadowTint = 0x2A2030, highlightTint = 0xFFEBD0, tintStrength = 0.10f),
             PrintFormat.SQUARE, PrintFrame.THIN_WHITE, DateStampStyle.NONE, false, Res.string.photobooth_camera_kodak_instamatic,
         ),
         VintageCamera(
@@ -195,7 +200,7 @@ object VintageCameras {
             PrintFormat.THREE_TWO, PrintFrame.NONE, DateStampStyle.NONE, true, Res.string.photobooth_camera_canon_ae1,
         ),
         VintageCamera(
-            "lomo_lca", 1984, FilmStock.VELVIA_50.with(grain = 0.15f, vignette = 0.55f, fade = 0f),
+            "lomo_lca", 1984, FilmStock.VELVIA_50.with(grain = 0.15f, vignette = 0.70f, fade = 0f),
             PrintFormat.THREE_TWO, PrintFrame.NONE, DateStampStyle.NONE, true, Res.string.photobooth_camera_lomo_lca,
         ),
         VintageCamera(
@@ -210,9 +215,13 @@ object VintageCameras {
             "olympus_mju2", 1997, FilmStock.SUPERIA_400.with(grain = 0.14f, vignette = 0.12f, fade = 0.02f),
             PrintFormat.THREE_TWO, PrintFrame.NONE, DateStampStyle.ORANGE_SEGMENTS, false, Res.string.photobooth_camera_olympus_mju2,
         ),
-        // Instax colour is Fuji colour on a small, slightly flat instant print.
+        // Instax colour is Fuji colour on a small, slightly flat instant print: brighter and softer than the mju-II.
         VintageCamera(
-            "fuji_instax_mini", 1998, FilmStock.SUPERIA_400.with(grain = 0.05f, vignette = 0.15f, fade = 0.05f),
+            "fuji_instax_mini", 1998,
+            FilmStock.SUPERIA_400.with(grain = 0.05f, vignette = 0.15f, fade = 0.06f).copy(
+                curve = curve(0f to 0f, 0.25f to 0.27f, 0.5f to 0.535f, 0.75f to 0.785f, 1f to 0.96f),
+                saturation = 0.95f,
+            ),
             PrintFormat.INSTANT_MINI, PrintFrame.INSTANT_MINI, DateStampStyle.NONE, false, Res.string.photobooth_camera_fuji_instax_mini,
         ),
         VintageCamera(
