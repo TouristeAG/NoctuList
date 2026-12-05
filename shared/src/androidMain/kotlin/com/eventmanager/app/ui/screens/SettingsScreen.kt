@@ -2374,6 +2374,8 @@ actual fun SettingsScreen(
         Spacer(modifier = Modifier.height(24.dp))
         }
 
+        // The PhotoBooth has no reader and no announcements page.
+        if (variant != SettingsScreenVariant.PhotoBoothBasic) {
         // External NFC reader (ACR1255U-J1 BLE) — visible in both admin and Billeterie settings.
         // The reader is a BLE GATT accessory that does NOT show up reliably in the system
         // Bluetooth pairing list, so we provide an in-app scan + pick + remember flow.
@@ -2569,6 +2571,7 @@ actual fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+        }
         
         if (!variant.keepsToOwnRows) {
         // Appearance & Display Settings
@@ -3053,6 +3056,7 @@ actual fun SettingsScreen(
         Spacer(modifier = Modifier.height(24.dp))
         }
 
+        if (variant != SettingsScreenVariant.PhotoBoothBasic) {
         // Announcements Settings
         ExpandableSettingsCategory(
             title = context.getString(R.string.settings_category_announcements),
@@ -3085,6 +3089,7 @@ actual fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+        }
         
         // Localization Settings
         ExpandableSettingsCategory(

@@ -972,12 +972,10 @@ actual fun AppRootContent(
                     guests = guests,
                     onExit = {
                         showCloakroom = false
-                        showPhotoBooth = false
                         showWelcome = true
                     },
                     onFactoryResetComplete = {
                         showCloakroom = false
-                        showPhotoBooth = false
                         showWelcome = false
                         showSetupWizard = true
                     },

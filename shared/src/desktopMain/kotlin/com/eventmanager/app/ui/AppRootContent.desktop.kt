@@ -261,11 +261,6 @@ actual fun AppRootContent(
             withContext(Dispatchers.IO) { viewModel.photoBoothSessionHolder.purgeLeftoversOnce() }
         }
 
-        // Photos a crash or a quit left on the device are deleted before the booth can be opened.
-        LaunchedEffect(viewModel) {
-            withContext(Dispatchers.IO) { viewModel.photoBoothSessionHolder.purgeLeftoversOnce() }
-        }
-
         var showAdminSetup by nav::showAdminSetup
         var adminCheckDone by nav::adminCheckDone
         var adminPrecheckComplete by remember { mutableStateOf(false) }
@@ -605,12 +600,10 @@ actual fun AppRootContent(
                             guests = guests,
                             onExit = {
                                 showCloakroom = false
-                                showPhotoBooth = false
                                 showWelcome = true
                             },
                             onFactoryResetComplete = {
                                 showCloakroom = false
-                                showPhotoBooth = false
                                 showWelcome = false
                                 showSetupWizard = true
                             },

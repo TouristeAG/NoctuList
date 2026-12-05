@@ -21,4 +21,11 @@ class CompactWelcomeLayoutTest {
     fun fourLandscapeCardsKeepTheFullRowWidth() {
         assertEquals(960.dp, compactWelcomeLandscapeRowMaxWidth(4))
     }
+
+    @Test
+    fun wideSubtitlesReserveTwoLinesOnlyWithFourCards() {
+        assertEquals(1, wideWelcomeSubtitleMinLines(3))
+        assertEquals(1, wideWelcomeSubtitleMinLines(1))
+        assertEquals(2, wideWelcomeSubtitleMinLines(4))
+    }
 }
