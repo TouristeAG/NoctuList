@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -2762,6 +2763,10 @@ private fun PosManualTile(
     onClick: () -> Unit,
 ) {
     val tileAlpha = if (solidBackground) 0.94f else 0.6f
+    // Flattened onto the screen colour so the tile is opaque: a see-through container lets the
+    // card's own shadow show inside it as a darker frame around a lighter box.
+    val tileColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = tileAlpha)
+        .compositeOver(MaterialTheme.colorScheme.surface)
     Card(
         Modifier
             .fillMaxWidth()
@@ -2777,7 +2782,7 @@ private fun PosManualTile(
             }
         ),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = tileAlpha),
+            containerColor = tileColor,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         ),
         border = androidx.compose.foundation.BorderStroke(
