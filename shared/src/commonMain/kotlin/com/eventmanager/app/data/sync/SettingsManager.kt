@@ -16,6 +16,10 @@ import com.eventmanager.app.platform.AppStorage
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.platform.createAppStorage
 import com.eventmanager.app.ui.components.BackgroundAnimationStyle
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Manages app settings persistence using cross-platform key-value storage.
@@ -64,6 +68,15 @@ class SettingsManager(private val storage: AppStorage) {
     }
     
     companion object {
+        private val remoteInstitutionSettingsRevisionState = MutableStateFlow(0L)
+
+        /**
+         * Goes up each time a value from another device is written on this device. Every
+         * SettingsManager shares the storage but not its fields, so the signal lives here: the
+         * ViewModel republishes the spaces on every sync path, the Sheets background sync included.
+         */
+        val remoteInstitutionSettingsRevision: StateFlow<Long> = remoteInstitutionSettingsRevisionState.asStateFlow()
+
         private const val KEY_SPREADSHEET_ID = "spreadsheet_id"
         private const val KEY_SPREADSHEET_ID_PRE_MIRROR = "spreadsheet_id_pre_mirror_backup"
         private const val KEY_GUEST_LIST_SHEET = "guest_list_sheet"
@@ -1373,6 +1386,7 @@ class SettingsManager(private val storage: AppStorage) {
             storage.putString(KEY_FIREBASE_ORG_INVITATIONS, codec.encode(merged))
             setInstitutionSettingLastModified(key, lastModified)
             storage.putLong(KEY_INSTITUTION_SETTING_PUSHED_LM_PREFIX + key, lastModified)
+            remoteInstitutionSettingsRevisionState.update { it + 1 }
             return
         }
         // A change made here and not pushed yet wins over an older server value. Without this, a
@@ -1392,6 +1406,7 @@ class SettingsManager(private val storage: AppStorage) {
         writeInstitutionSettingValue(key, value)
         setInstitutionSettingLastModified(key, lastModified)
         storage.putLong(KEY_INSTITUTION_SETTING_PUSHED_LM_PREFIX + key, lastModified)
+        remoteInstitutionSettingsRevisionState.update { it + 1 }
     }
 
     /**

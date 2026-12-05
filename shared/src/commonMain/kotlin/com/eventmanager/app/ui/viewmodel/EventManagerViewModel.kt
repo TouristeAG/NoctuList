@@ -2093,6 +2093,11 @@ class EventManagerViewModel(
         viewModelScope.launch { refreshFirebaseSyncStatus() }
         // Clean up any existing duplicates in the database
         cleanupDuplicates()
+        // A space turned on or off on another device: the Sheets background sync writes it
+        // without a full refresh, so the spaces follow this signal on every sync path.
+        viewModelScope.launch {
+            SettingsManager.remoteInstitutionSettingsRevision.collect { publishEnabledSpaces() }
+        }
         // Ensure volunteer activity is calculated after initial data load
         viewModelScope.launch {
             delay(800) // Small delay to ensure all data is loaded

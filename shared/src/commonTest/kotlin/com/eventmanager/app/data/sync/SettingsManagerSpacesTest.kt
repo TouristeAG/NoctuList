@@ -65,6 +65,24 @@ class SettingsManagerSpacesTest {
         assertTrue(InstitutionSettingsKeys.isSyncedToSheets(InstitutionSettingsKeys.SPACE_POS_ENABLED))
         assertFalse(InstitutionSettingsKeys.isSyncedToSheets(InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED))
     }
+
+    @Test
+    fun aValueFromAnotherDeviceRaisesTheRemoteRevision() {
+        val s = settings()
+        val before = SettingsManager.remoteInstitutionSettingsRevision.value
+        s.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.SPACE_POS_ENABLED, "false", 10L)
+        assertTrue(SettingsManager.remoteInstitutionSettingsRevision.value > before)
+    }
+
+    @Test
+    fun anUnpushedLocalChangeKeptOverAnOlderRemoteValueLeavesTheRevision() {
+        val s = settings()
+        s.setPosSpaceEnabled(false)
+        val before = SettingsManager.remoteInstitutionSettingsRevision.value
+        s.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.SPACE_POS_ENABLED, "true", 1L)
+        assertEquals(before, SettingsManager.remoteInstitutionSettingsRevision.value)
+        assertFalse(s.isPosSpaceEnabled())
+    }
 }
 
 private class SpacesMemoryStorage : AppStorage {

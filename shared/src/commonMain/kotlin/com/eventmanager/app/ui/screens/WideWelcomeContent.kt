@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eventmanager.app.resources.Res
@@ -329,7 +330,7 @@ fun CompactWelcomeContent(
         if (isLandscape) {
             Row(
                 modifier = Modifier
-                    .widthIn(max = 320.dp * modes.size.coerceAtLeast(1))
+                    .widthIn(max = compactWelcomeLandscapeRowMaxWidth(modes.size))
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -669,3 +670,6 @@ fun WideWelcomeModeCard(
         }
     }
 }
+
+/** Max width of the landscape card row on the compact welcome screen. */
+internal fun compactWelcomeLandscapeRowMaxWidth(cardCount: Int): Dp = if (cardCount >= 2) 960.dp else 320.dp
