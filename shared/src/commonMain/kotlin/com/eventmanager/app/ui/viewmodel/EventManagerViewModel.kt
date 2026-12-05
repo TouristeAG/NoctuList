@@ -121,6 +121,7 @@ import com.eventmanager.app.data.security.firebaseOrgId
 import com.eventmanager.app.ui.components.PeopleCounterUiHint
 import com.eventmanager.app.ui.components.ScannerMatch
 import com.eventmanager.app.ui.components.shouldShowSyncError
+import com.eventmanager.app.ui.screens.photobooth.PhotoBoothSessionHolder
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.*
@@ -173,6 +174,13 @@ class EventManagerViewModel(
     }
 
     private val settingsManagerCached = platformContext?.let { SettingsManager(it) }
+
+    /** The PhotoBooth session lives here so a rotation or a recomposition of the booth never loses it. */
+    val photoBoothSessionHolder: PhotoBoothSessionHolder by lazy {
+        val cacheDir = platformContext?.let { PlatformFileManager(it).getCacheDirectory() }
+            ?: File(System.getProperty("java.io.tmpdir"), "noctulist")
+        PhotoBoothSessionHolder(cacheDir)
+    }
 
     private val profilePhotoStorage: ProfilePhotoStorageGateway =
         GitLiveProfilePhotoStorageGateway(platformContext, settingsManagerCached)

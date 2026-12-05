@@ -47,6 +47,14 @@ object NanoIdGenerator {
         return NanoIdUtils.randomNanoId(random, DEFAULT_ALPHABET, DEFAULT_SIZE)
     }
 
+    /**
+     * Generates the id of a PhotoBooth photo: 21 random URL-safe characters, so a photo address can
+     * never be guessed or listed.
+     */
+    fun generatePhotoBoothPhotoId(): String {
+        return NanoIdUtils.randomNanoId(random, DEFAULT_ALPHABET, DEFAULT_SIZE)
+    }
+
     // Alphanumeric only: a guest form ID travels inside a URL that is copied by hand and pasted
     // into chats, where a leading '-' or a '_' swallowed by an underline is a real support call.
     private val URL_TOKEN_ALPHABET =

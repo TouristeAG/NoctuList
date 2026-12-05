@@ -1,0 +1,468 @@
+package com.eventmanager.app.ui.screens.photobooth
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.NoPhotography
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.VideocamOff
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.eventmanager.app.photobooth.CaptureSequence
+import com.eventmanager.app.photobooth.PhotoBoothMode
+import com.eventmanager.app.photobooth.PhotoComposer
+import com.eventmanager.app.photobooth.ResolvedLook
+import com.eventmanager.app.photobooth.VintageCameras
+import com.eventmanager.app.photobooth.camera.CameraStatus
+import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.photobooth_camera_denied
+import com.eventmanager.app.resources.photobooth_camera_opening
+import com.eventmanager.app.resources.photobooth_camera_unavailable
+import com.eventmanager.app.resources.photobooth_mode
+import com.eventmanager.app.resources.photobooth_mode_grid
+import com.eventmanager.app.resources.photobooth_mode_polaroid
+import com.eventmanager.app.resources.photobooth_mode_single
+import com.eventmanager.app.resources.photobooth_mode_strip
+import com.eventmanager.app.resources.photobooth_shoot
+import com.eventmanager.app.resources.photobooth_timer
+import com.eventmanager.app.resources.photobooth_timer_seconds
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+internal fun PhotoBoothMode.labelRes(): StringResource = when (this) {
+    PhotoBoothMode.SINGLE -> Res.string.photobooth_mode_single
+    PhotoBoothMode.STRIP -> Res.string.photobooth_mode_strip
+    PhotoBoothMode.GRID -> Res.string.photobooth_mode_grid
+    PhotoBoothMode.POLAROID -> Res.string.photobooth_mode_polaroid
+}
+
+/**
+ * Screen 1: the live preview with the camera's look, the modes, the timer and the shutter.
+ * Landscape puts the controls in a column on the right; portrait and phones put them under the preview.
+ */
+@Composable
+internal fun PhotoBoothCaptureScreen(
+    look: ResolvedLook,
+    cameraStatus: CameraStatus,
+    modes: List<PhotoBoothMode>,
+    mode: PhotoBoothMode,
+    timerSeconds: Int,
+    onSelectMode: (PhotoBoothMode) -> Unit,
+    onSelectTimer: (Int) -> Unit,
+    onShoot: () -> Unit,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+    preview: @Composable (Modifier) -> Unit,
+) {
+    val canShoot = cameraStatus == CameraStatus.READY
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth > maxHeight && maxWidth >= 720.dp
+        val compact = maxWidth < 600.dp
+        Column(Modifier.fillMaxSize()) {
+            BoothTopBar(
+                onBack = onBack,
+                title = {
+                    BoothBrandTitle(
+                        title = stringResource(Res.string.photobooth_mode),
+                        fontSizeSp = if (compact) 24 else 28,
+                        modifier = Modifier.weight(1f),
+                    )
+                },
+                actions = { BoothDeviceActions(onOpenSettings) },
+            )
+            if (wide) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, bottom = 28.dp, top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PreviewArea(look, mode, cameraStatus, preview, Modifier.weight(1f).fillMaxHeight())
+                    ControlsCard(
+                        modes = modes, mode = mode, timerSeconds = timerSeconds, canShoot = canShoot,
+                        onSelectMode = onSelectMode, onSelectTimer = onSelectTimer, onShoot = onShoot,
+                        layout = ControlsLayout.Column,
+                        modifier = Modifier.width(340.dp),
+                    )
+                }
+            } else {
+                val side = if (compact) 16.dp else 28.dp
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(start = side, end = side, bottom = side, top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 20.dp else 32.dp, Alignment.CenterVertically),
+                ) {
+                    PreviewArea(look, mode, cameraStatus, preview, Modifier.weight(1f, fill = false).fillMaxWidth())
+                    ControlsCard(
+                        modes = modes, mode = mode, timerSeconds = timerSeconds, canShoot = canShoot,
+                        onSelectMode = onSelectMode, onSelectTimer = onSelectTimer, onShoot = onShoot,
+                        layout = if (compact) ControlsLayout.Compact else ControlsLayout.Row,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The preview at the exact shape of one shot, as large as the space allows. */
+@Composable
+private fun PreviewArea(
+    look: ResolvedLook,
+    mode: PhotoBoothMode,
+    cameraStatus: CameraStatus,
+    preview: @Composable (Modifier) -> Unit,
+    modifier: Modifier,
+) {
+    val (aw, ah) = PhotoComposer.shotAspect(mode, look)
+    val shape = RoundedCornerShape(28.dp)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .aspectRatio(aw.toFloat() / ah)
+                .boothSoftShadow(28.dp, blur = 22.dp, offsetY = 10.dp, opacity = 0.3f)
+                .clip(shape)
+                .background(BoothStage)
+                // Keeps the stage's edge visible on a dark theme.
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f), shape),
+        ) {
+            if (cameraStatus == CameraStatus.READY) {
+                preview(Modifier.fillMaxSize())
+            } else {
+                CameraStatusMessage(cameraStatus, Modifier.fillMaxSize())
+            }
+            CameraLabel(look, Modifier.align(Alignment.TopStart).padding(16.dp))
+        }
+    }
+}
+
+/** A discreet tag naming the period camera whose look the preview shows. */
+@Composable
+private fun CameraLabel(look: ResolvedLook, modifier: Modifier) {
+    val camera = look.cameraId?.let { VintageCameras.byId(it) } ?: return
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = Color.Black.copy(alpha = 0.48f),
+        contentColor = Color.White,
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(camera.nameRes),
+                style = boothText(MaterialTheme.typography.labelLarge, FontWeight.Bold, 0.4f),
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(8.dp))
+            BoothDot(Color.White.copy(alpha = 0.6f))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = camera.year.toString(),
+                style = boothText(MaterialTheme.typography.labelLarge, FontWeight.Medium, 0.8f),
+                color = Color.White.copy(alpha = 0.75f),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CameraStatusMessage(status: CameraStatus, modifier: Modifier) {
+    Column(
+        modifier = modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        val tint = Color.White.copy(alpha = 0.72f)
+        when (status) {
+            CameraStatus.OPENING -> CircularProgressIndicator(color = tint, strokeWidth = 3.dp, modifier = Modifier.size(44.dp))
+            CameraStatus.DENIED -> Icon(Icons.Default.NoPhotography, null, tint = tint, modifier = Modifier.size(56.dp))
+            else -> Icon(Icons.Default.VideocamOff, null, tint = tint, modifier = Modifier.size(56.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = stringResource(
+                when (status) {
+                    CameraStatus.OPENING -> Res.string.photobooth_camera_opening
+                    CameraStatus.DENIED -> Res.string.photobooth_camera_denied
+                    else -> Res.string.photobooth_camera_unavailable
+                },
+            ),
+            style = boothText(MaterialTheme.typography.titleLarge, FontWeight.Bold),
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 420.dp),
+        )
+    }
+}
+
+private enum class ControlsLayout { Column, Row, Compact }
+
+@Composable
+private fun ControlsCard(
+    modes: List<PhotoBoothMode>,
+    mode: PhotoBoothMode,
+    timerSeconds: Int,
+    canShoot: Boolean,
+    onSelectMode: (PhotoBoothMode) -> Unit,
+    onSelectTimer: (Int) -> Unit,
+    onShoot: () -> Unit,
+    layout: ControlsLayout,
+    modifier: Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = BoothCardShape,
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.28f)),
+        shadowElevation = 2.dp,
+        modifier = modifier,
+    ) {
+        when (layout) {
+            ControlsLayout.Column -> Column(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                ModeGrid(modes, mode, onSelectMode, columns = 2, tileHeight = 96.dp)
+                TimerChooser(timerSeconds, onSelectTimer)
+                Spacer(Modifier.height(4.dp))
+                ShutterWithLabel(canShoot, onShoot, size = 120.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
+            ControlsLayout.Row -> Row(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    ModeGrid(modes, mode, onSelectMode, columns = 4, tileHeight = 92.dp)
+                    TimerChooser(timerSeconds, onSelectTimer)
+                }
+                ShutterWithLabel(canShoot, onShoot, size = 120.dp)
+            }
+            ControlsLayout.Compact -> Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                ModeGrid(modes, mode, onSelectMode, columns = 4, tileHeight = 80.dp, compact = true)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TimerChooser(timerSeconds, onSelectTimer, Modifier.weight(1f))
+                    ShutterButton(canShoot, onShoot, size = 96.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeGrid(
+    modes: List<PhotoBoothMode>,
+    selected: PhotoBoothMode,
+    onSelect: (PhotoBoothMode) -> Unit,
+    columns: Int,
+    tileHeight: Dp,
+    compact: Boolean = false,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        modes.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
+                row.forEach { mode ->
+                    ModeTile(mode, mode == selected, { onSelect(mode) }, tileHeight, compact, Modifier.weight(1f))
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeTile(
+    mode: PhotoBoothMode,
+    selected: Boolean,
+    onClick: () -> Unit,
+    height: Dp,
+    compact: Boolean,
+    modifier: Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val container by animateColorAsState(
+        if (selected) colors.primaryContainer else colors.surfaceContainerLow, tween(180), label = "mode_bg",
+    )
+    val content by animateColorAsState(
+        if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant, tween(180), label = "mode_fg",
+    )
+    val shape = RoundedCornerShape(18.dp)
+    Surface(
+        onClick = onClick,
+        selected = selected,
+        shape = shape,
+        color = container,
+        contentColor = content,
+        border = BorderStroke(
+            if (selected) 2.dp else 1.dp,
+            if (selected) colors.primary else colors.outline.copy(alpha = 0.22f),
+        ),
+        modifier = modifier.height(height),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = if (compact) 8.dp else 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            ModeGlyph(mode, if (selected) colors.primary else content, Modifier.size(if (compact) 28.dp else 34.dp))
+            Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
+            Text(
+                text = stringResource(mode.labelRes()),
+                style = boothText(
+                    if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
+                    if (selected) FontWeight.ExtraBold else FontWeight.Bold,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimerChooser(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Timer, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(Res.string.photobooth_timer),
+                style = boothText(MaterialTheme.typography.labelLarge, FontWeight.Bold, 0.6f),
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CaptureSequence.TIMER_CHOICES.forEach { seconds ->
+                val isSelected = seconds == selected
+                val container by animateColorAsState(
+                    if (isSelected) colors.primary else colors.surfaceContainerLow, tween(180), label = "timer_bg",
+                )
+                Surface(
+                    onClick = { onSelect(seconds) },
+                    selected = isSelected,
+                    shape = RoundedCornerShape(16.dp),
+                    color = container,
+                    contentColor = if (isSelected) colors.onPrimary else colors.onSurface,
+                    border = if (isSelected) null else BorderStroke(1.dp, colors.outline.copy(alpha = 0.22f)),
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.height(56.dp)) {
+                        Text(
+                            text = stringResource(Res.string.photobooth_timer_seconds, seconds),
+                            style = boothText(MaterialTheme.typography.titleMedium, FontWeight.ExtraBold),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShutterWithLabel(enabled: Boolean, onClick: () -> Unit, size: Dp, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        ShutterButton(enabled, onClick, size)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = stringResource(Res.string.photobooth_shoot),
+            style = boothText(MaterialTheme.typography.titleMedium, FontWeight.ExtraBold, 0.3f),
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 240.dp),
+        )
+    }
+}
+
+/** The big round shutter: a ring around a disc, like a camera's release button. */
+@Composable
+private fun ShutterButton(enabled: Boolean, onClick: () -> Unit, size: Dp) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed && enabled) 0.92f else 1f, tween(110), label = "shutter_scale")
+    val ring = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.18f)
+    val disc = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.12f)
+    val description = stringResource(Res.string.photobooth_shoot)
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interaction,
+        shape = CircleShape,
+        color = Color.Transparent,
+        modifier = Modifier
+            .size(size)
+            .scale(scale)
+            .semantics { contentDescription = description; role = Role.Button },
+    ) {
+        Box(
+            Modifier.fillMaxSize().border(5.dp, ring, CircleShape).padding(11.dp).clip(CircleShape).background(disc),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Default.PhotoCamera,
+                contentDescription = null,
+                tint = if (enabled) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f),
+                modifier = Modifier.size(size * 0.3f),
+            )
+        }
+    }
+}
