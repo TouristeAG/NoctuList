@@ -163,7 +163,7 @@ Sans logo enregistré dans l'app, l'option logo est grisée avec une explication
 | Canon AE-1 | 1976 | Diapositive saturée (façon Kodachrome 64). |
 | Lomo LC-A | 1984 | Vignettage fort, couleurs poussées. |
 | Jetable Kodak à flash | 1987 | Flash dur, grain fort, tons chauds (façon Gold). |
-| Contax T2 | 1990 | Tons chair doux, faible contraste (façon Portra). |
+| Contax T2 | 1991 | Tons chair doux, faible contraste (façon Portra). |
 | Olympus mju-II Quartz Date | 1997 | Compact à flash, verts froids (façon Superia), date orange. |
 | Fuji Instax mini | 1998 | Tirage instantané portrait à bord blanc. |
 | Compact numérique | vers 2002 | Rendu numérique d'époque, date jaune. |
@@ -189,7 +189,7 @@ La fidélité des couleurs entre aperçu et photo ne se négocie pas.
 La composition (bande, grille, cadre, logo, date, texte) se fait aussi en code commun. Seuls la
 caméra et l'encodage JPEG sont propres à chaque plateforme.
 
-Photo finale : JPEG, grand côté de 2400 px au plus (3600 pour la Bande, qui est très allongée),
+Photo finale : JPEG, grand côté de 2400 px au plus, cadre compris (3600 pour la Bande, qui est très allongée),
 plus une vignette de 400 px.
 
 ### 6.4 Modes et tirages
