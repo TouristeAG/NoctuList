@@ -669,7 +669,7 @@ private const val OPAQUE: Byte = 0xFF.toByte()
 private const val PREVIEW_MAX_EDGE_PX = 1280
 private const val PREVIEW_MIN_FRAME_MS = 33L
 private const val NO_FRAME_TIMEOUT_NS = 5_000_000_000L
-private const val GRAB_TIMEOUT_MS = 2_000L
+internal const val GRAB_TIMEOUT_MS = 2_000L
 private const val MAX_WEBCAM_RECOVERIES = 6
 
 /**
@@ -677,7 +677,7 @@ private const val MAX_WEBCAM_RECOVERIES = 6
  * delivering buffers. Grab on a dedicated thread, copy the pixels there, and time out
  * so the scanner can reopen the device or show an error instead of freezing.
  */
-private class WebcamFrameGrabber(
+internal class WebcamFrameGrabber(
     private val read: () -> BufferedImage?,
 ) {
     private val executor = Executors.newSingleThreadExecutor { runnable ->

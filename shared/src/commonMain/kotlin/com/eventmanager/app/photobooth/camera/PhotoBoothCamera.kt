@@ -1,0 +1,36 @@
+package com.eventmanager.app.photobooth.camera
+
+import androidx.compose.runtime.Composable
+import com.eventmanager.app.photobooth.PhotoFrame
+import com.eventmanager.app.platform.PlatformContext
+import kotlinx.coroutines.flow.StateFlow
+
+enum class CameraStatus { OPENING, READY, DENIED, UNAVAILABLE }
+
+data class CameraDevice(val id: String, val label: String)
+
+/** Long edge of the live preview frames. */
+const val PHOTOBOOTH_PREVIEW_MAX_EDGE = 640
+
+/**
+ * A live camera for the booth. Frames are upright and never mirrored (mirroring the preview is the
+ * screen's job; the saved photo is never mirrored).
+ */
+interface PhotoBoothCameraController {
+    val status: StateFlow<CameraStatus>
+
+    /** Latest preview frame, long edge [PHOTOBOOTH_PREVIEW_MAX_EDGE] at most. Null until the first frame. */
+    val preview: StateFlow<PhotoFrame?>
+
+    /**
+     * Grabs a frame taken after this call, long edge 2400 at most, or null when the camera is not
+     * delivering frames. Safe to call from any coroutine.
+     */
+    suspend fun capture(): PhotoFrame?
+}
+
+/** Opens the camera while the composable is in the composition. An empty [cameraId] means the default camera. */
+@Composable
+expect fun rememberPhotoBoothCamera(platformContext: PlatformContext, cameraId: String): PhotoBoothCameraController
+
+expect fun listPhotoBoothCameras(platformContext: PlatformContext): List<CameraDevice>
