@@ -1,6 +1,6 @@
 # Espace PhotoBooth
 
-Date : 2026-12-05 · Statut : en attente d'approbation.
+Date : 2026-12-05 · Statut : approuvé par le propriétaire le 2026-12-05.
 
 ## 1. Objectif
 
@@ -179,7 +179,7 @@ identiques. Les effets coûteux (halo, grain) peuvent être simplifiés dans l'a
 l'exige.
 
 Repères à tenir sur la tablette cible : aperçu à 20 images par seconde au moins, à 640 px de large
-au moins ; photo finale prête en moins de 2 s. Le modèle de la tablette est à préciser par le
+au moins ; photo finale prête en moins de 2 s. Le modèle de la tablette n'est pas encore connu du
 propriétaire. En attendant, le repère se mesure sur une tablette Android de milieu de gamme.
 
 Si le moteur ne tient pas ces repères, on cède dans cet ordre : d'abord les effets de matière dans
