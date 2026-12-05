@@ -59,6 +59,14 @@ class PhotoFrameCodecTest {
         assertTrue(((topLeft shr 16) and 0xFF) < 80 && (topLeft and 0xFF) > 180)
     }
 
+    @Test fun decodedSizeFollowsTheScaleToMaxEdgeRule() {
+        assertEquals(2400 to 1800, decodedSize(4000, 3000, 2400))
+        assertEquals(1800 to 2400, decodedSize(3000, 4000, 2400))
+        assertEquals(2400 to 2, decodedSize(4001, 3, 2400))
+        assertEquals(100 to 50, decodedSize(100, 50, 2400))
+        assertEquals(100 to 1, decodedSize(5000, 1, 100))
+    }
+
     /** Inserts a minimal EXIF APP1 segment (big-endian TIFF, one orientation tag) right after the SOI marker. */
     private fun withExifOrientation(jpeg: ByteArray, orientation: Int): ByteArray {
         val tiff = byteArrayOf(

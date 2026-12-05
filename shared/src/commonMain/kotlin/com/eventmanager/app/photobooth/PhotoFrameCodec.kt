@@ -48,3 +48,15 @@ internal fun applyExifOrientation(frame: PhotoFrame, orientation: Int): PhotoFra
     }
     return PhotoFrame(outW, outH, out)
 }
+
+/**
+ * Size a [width] x [height] image has after shrinking to [maxEdge], by the same rule as
+ * [PhotoFrameOps.scaleToMaxEdge]: long edge becomes [maxEdge], the other rounds to nearest (at least 1),
+ * and a smaller image is left alone.
+ */
+internal fun decodedSize(width: Int, height: Int, maxEdge: Int): Pair<Int, Int> {
+    val longEdge = maxOf(width, height)
+    if (longEdge <= maxEdge) return width to height
+    fun part(v: Int) = ((v.toLong() * maxEdge + longEdge / 2) / longEdge).toInt().coerceAtLeast(1)
+    return part(width) to part(height)
+}

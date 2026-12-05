@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.media.ExifInterface
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.eventmanager.app.data.sync.AppLogger
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
@@ -37,15 +38,22 @@ actual object PhotoFrameCodec {
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
-            val argb = IntArray(bitmap.width * bitmap.height)
-            bitmap.getPixels(argb, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            val width = bitmap.width
-            val height = bitmap.height
-            bitmap.recycle()
+            val (width, height) = decodedSize(bitmap.width, bitmap.height, maxEdge)
+            // Shrink on the bitmap so the full-size pixel array never exists.
+            val small = if (width == bitmap.width && height == bitmap.height) bitmap
+            else Bitmap.createScaledBitmap(bitmap, width, height, true)
+            if (small !== bitmap) bitmap.recycle()
+            val argb = IntArray(width * height)
+            small.getPixels(argb, 0, width, 0, 0, width, height)
+            small.recycle()
             for (i in argb.indices) argb[i] = argb[i] or (0xFF shl 24)
-            val scaled = PhotoFrameOps.scaleToMaxEdge(PhotoFrame(width, height, argb), maxEdge)
+            val scaled = PhotoFrame(width, height, argb)
             applyExifOrientation(scaled, readOrientation(bytes))
-        }.getOrNull()
+        }.getOrElse { error ->
+            // An out-of-memory failure is not an unreadable photo: make it visible in the logs.
+            if (error is OutOfMemoryError) AppLogger.e("PhotoBooth", "Out of memory while decoding a photo", error)
+            null
+        }
     }
 
     actual fun toImageBitmap(frame: PhotoFrame): ImageBitmap =
