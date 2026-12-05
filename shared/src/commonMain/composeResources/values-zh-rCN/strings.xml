@@ -3245,4 +3245,10 @@
     <string name="photobooth_error_save">照片无法保存</string>
     <string name="photobooth_error_full">每次会话最多 30 张照片</string>
     <string name="photobooth_open_photo">放大照片</string>
+    <string name="welcome_photobooth_hint">用复古相机拍纪念照</string>
+    <string name="photobooth_settings_camera">相机</string>
+    <string name="photobooth_settings_exit_lock">锁定退出</string>
+    <string name="photobooth_settings_exit_lock_description">退出 PhotoBooth 或打开其设置需要管理员权限</string>
+    <string name="photobooth_camera_front">前置摄像头</string>
+    <string name="photobooth_camera_back">后置摄像头</string>
 </resources>

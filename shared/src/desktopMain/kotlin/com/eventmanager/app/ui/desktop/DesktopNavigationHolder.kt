@@ -22,6 +22,7 @@ class DesktopNavigationHolder(
     var showTicketCheck by mutableStateOf(false)
     var showPos by mutableStateOf(false)
     var showCloakroom by mutableStateOf(false)
+    var showPhotoBooth by mutableStateOf(false)
     var selectedTab by mutableStateOf(AdminTab.Dashboard.index)
     var previousTab by mutableStateOf(AdminTab.Dashboard.index)
     var showJobTypeManagement by mutableStateOf(false)
@@ -61,6 +62,7 @@ class DesktopNavigationHolder(
                     it.showGuestListPdf,
                     it.showCloakroom,
                     it.showCloakroomManagement,
+                    it.showPhotoBooth,
                 )
             },
             restore = {
@@ -85,6 +87,7 @@ class DesktopNavigationHolder(
                     showGuestListPdf = (it.getOrNull(17) as? Boolean) ?: false
                     showCloakroom = (it.getOrNull(18) as? Boolean) ?: false
                     showCloakroomManagement = (it.getOrNull(19) as? Boolean) ?: false
+                    showPhotoBooth = (it.getOrNull(20) as? Boolean) ?: false
                 }
             }
         )

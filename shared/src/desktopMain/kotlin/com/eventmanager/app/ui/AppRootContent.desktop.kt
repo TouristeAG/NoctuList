@@ -4,6 +4,7 @@ import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomFlow
+import com.eventmanager.app.ui.screens.photobooth.PhotoBoothSpace
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -147,6 +148,7 @@ actual fun AppRootContent(
         var showTicketCheck by nav::showTicketCheck
         var showPos by nav::showPos
         var showCloakroom by nav::showCloakroom
+        var showPhotoBooth by nav::showPhotoBooth
         var selectedTab by nav::selectedTab
         var previousTab by nav::previousTab
         var showJobTypeManagement by nav::showJobTypeManagement
@@ -172,6 +174,7 @@ actual fun AppRootContent(
                 showAdminAuth = false
                 showTicketCheck = false
                 showCloakroom = false
+                showPhotoBooth = false
                 showPos = false
                 nav.showAdminSetup = false
             }
@@ -192,6 +195,7 @@ actual fun AppRootContent(
                     showAdminAuth = false
                     showTicketCheck = false
                     showCloakroom = false
+                    showPhotoBooth = false
                     showPos = false
                     nav.showAdminSetup = false
                     onThemeModeChanged(settingsManager.getThemeMode())
@@ -250,6 +254,16 @@ actual fun AppRootContent(
                 platformContext,
                 pendingRemoteWriteDao = db.pendingRemoteWriteDao(),
             )
+        }
+
+        // Photos of a session that a crash or a quit left on the device go before the booth can be opened.
+        LaunchedEffect(viewModel) {
+            withContext(Dispatchers.IO) { viewModel.photoBoothSessionHolder.purgeLeftoversOnce() }
+        }
+
+        // Photos a crash or a quit left on the device are deleted before the booth can be opened.
+        LaunchedEffect(viewModel) {
+            withContext(Dispatchers.IO) { viewModel.photoBoothSessionHolder.purgeLeftoversOnce() }
         }
 
         var showAdminSetup by nav::showAdminSetup
@@ -375,6 +389,12 @@ actual fun AppRootContent(
                                     showCloakroom = true
                                 }
                             } else null,
+                            onPhotoBoothSelected = if (welcomeSpaces.photobooth) {
+                                {
+                                    showWelcome = false
+                                    showPhotoBooth = true
+                                }
+                            } else null,
                             showAdminAccessSyncIndicator = !adminPrecheckComplete
                         )
                     }
@@ -420,12 +440,13 @@ actual fun AppRootContent(
 
                 var showDeviceTimeErrorDialog by remember { mutableStateOf(false) }
 
-                val adminSurfaceActive = !showWelcome && !showAdminAuth && !showTicketCheck && !showPos && !showCloakroom
+                val adminSurfaceActive = !showWelcome && !showAdminAuth && !showTicketCheck && !showPos && !showCloakroom && !showPhotoBooth
                 val endAdminSession by rememberUpdatedState {
                     showWelcome = true
                     showAdminAuth = false
                     showTicketCheck = false
                     showCloakroom = false
+                    showPhotoBooth = false
                     showPos = false
                     selectedTab = AdminTab.Dashboard.index
                     showJobTypeManagement = false
@@ -463,8 +484,8 @@ actual fun AppRootContent(
                     }
                 }
 
-                DisposableEffect(showAdminAuth, showTicketCheck, showPos, showCloakroom, selectedTab, showQRScanner, showSyncErrorDialog) {
-                    val inAdmin = !showAdminAuth && !showTicketCheck && !showPos && !showCloakroom
+                DisposableEffect(showAdminAuth, showTicketCheck, showPos, showCloakroom, showPhotoBooth, selectedTab, showQRScanner, showSyncErrorDialog) {
+                    val inAdmin = !showAdminAuth && !showTicketCheck && !showPos && !showCloakroom && !showPhotoBooth
                     DesktopNavigationHooks.openSettingsTab = if (inAdmin) {
                         { selectedTab = AdminTab.Settings.index }
                     } else null
@@ -531,6 +552,7 @@ actual fun AppRootContent(
                                 showWelcome = false
                                 showTicketCheck = false
                                 showCloakroom = false
+                                showPhotoBooth = false
                                 showSetupWizard = true
                             },
                         )
@@ -583,12 +605,28 @@ actual fun AppRootContent(
                             guests = guests,
                             onExit = {
                                 showCloakroom = false
+                                showPhotoBooth = false
                                 showWelcome = true
                             },
                             onFactoryResetComplete = {
                                 showCloakroom = false
+                                showPhotoBooth = false
                                 showWelcome = false
                                 showSetupWizard = true
+                            },
+                        )
+                    }
+                } else if (showPhotoBooth) {
+                    DesktopDramaticSpaceEntrance(
+                        enabled = pageAnimationsEnabled,
+                        space = DesktopSpaceEntrance.Billeterie,
+                    ) {
+                        PhotoBoothSpace(
+                            viewModel = viewModel,
+                            platformContext = platformContext,
+                            onExit = {
+                                showPhotoBooth = false
+                                showWelcome = true
                             },
                         )
                     }
@@ -791,6 +829,7 @@ actual fun AppRootContent(
                                                 showAdminAuth = false
                                                 showTicketCheck = false
                                                 showCloakroom = false
+                                                showPhotoBooth = false
                                                 showPos = false
                                                 showWelcome = false
                                                 selectedTab = AdminTab.Dashboard.index
@@ -1001,6 +1040,7 @@ private fun DesktopWelcomeScreen(
     onTicketCheckSelected: (() -> Unit)?,
     onPosSelected: (() -> Unit)?,
     onCloakroomSelected: (() -> Unit)?,
+    onPhotoBoothSelected: (() -> Unit)?,
     showAdminAccessSyncIndicator: Boolean
 ) {
     val appName = stringResource(Res.string.app_name)
@@ -1020,6 +1060,7 @@ private fun DesktopWelcomeScreen(
             onTicketCheckSelected = onTicketCheckSelected,
             onPosSelected = onPosSelected,
             onCloakroomSelected = onCloakroomSelected,
+            onPhotoBoothSelected = onPhotoBoothSelected,
             hoverEnabled = true,
             syncSlot = {
                 DesktopWelcomeAdminSyncSlot(

@@ -34,3 +34,10 @@ interface PhotoBoothCameraController {
 expect fun rememberPhotoBoothCamera(platformContext: PlatformContext, cameraId: String): PhotoBoothCameraController
 
 expect fun listPhotoBoothCameras(platformContext: PlatformContext): List<CameraDevice>
+
+/**
+ * The camera shown as selected in the settings, or null when there is nothing to choose (one camera or none).
+ * An empty or unknown [storedId] means the default camera, which is the first one.
+ */
+fun selectedPhotoBoothCamera(cameras: List<CameraDevice>, storedId: String): CameraDevice? =
+    if (cameras.size < 2) null else cameras.firstOrNull { it.id == storedId } ?: cameras.first()

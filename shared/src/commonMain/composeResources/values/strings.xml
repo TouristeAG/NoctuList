@@ -3240,4 +3240,10 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_error_save">The photo could not be saved</string>
     <string name="photobooth_error_full">30 photos is the limit for one session</string>
     <string name="photobooth_open_photo">Enlarge the photo</string>
+    <string name="welcome_photobooth_hint">Souvenir photos with period cameras</string>
+    <string name="photobooth_settings_camera">Camera</string>
+    <string name="photobooth_settings_exit_lock">Lock the exit</string>
+    <string name="photobooth_settings_exit_lock_description">Leaving the PhotoBooth or opening its settings requires admin access</string>
+    <string name="photobooth_camera_front">Front camera</string>
+    <string name="photobooth_camera_back">Back camera</string>
 </resources>

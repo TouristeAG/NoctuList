@@ -3250,4 +3250,10 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_error_save">Imago servari non potuit</string>
     <string name="photobooth_error_full">Triginta imagines plurimae sunt unius sessionis</string>
     <string name="photobooth_open_photo">Imaginem amplifica</string>
+    <string name="welcome_photobooth_hint">Imagines memoriae cum cameris antiquis</string>
+    <string name="photobooth_settings_camera">Camera</string>
+    <string name="photobooth_settings_exit_lock">Exitum claudere</string>
+    <string name="photobooth_settings_exit_lock_description">PhotoBooth relinquere vel eius optiones aperire aditum administratoris requirit</string>
+    <string name="photobooth_camera_front">Camera anterior</string>
+    <string name="photobooth_camera_back">Camera posterior</string>
 </resources>

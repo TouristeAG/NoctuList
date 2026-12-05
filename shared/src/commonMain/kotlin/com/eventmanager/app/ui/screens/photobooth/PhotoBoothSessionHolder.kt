@@ -4,20 +4,84 @@ import com.eventmanager.app.photobooth.InactivityTimer
 import com.eventmanager.app.photobooth.PhotoBoothSession
 import com.eventmanager.app.photobooth.SessionPhotoStore
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 
 /**
- * The booth's session, its photo folder and its inactivity timer, kept by the view model so a rotation or a
- * recomposition never loses them. The folder is `photobooth-session` inside [cacheDir].
+ * The booth's session, its photo folder and its inactivity timer, kept by the view model so a rotation, the
+ * booth's settings or the admin check never lose them. The folder is `photobooth-session` inside [cacheDir].
+ *
+ * The inactivity expiry lives here, driven by [runInactivityLoop] from the view model's scope, so a session that
+ * is kept while no booth screen is composed still expires.
  */
-class PhotoBoothSessionHolder(private val cacheDir: File) {
+class PhotoBoothSessionHolder(
+    private val cacheDir: File,
+    /** Monotonic clock: a change of the wall clock never shortens or extends a session. */
+    clock: () -> Long = { System.nanoTime() / 1_000_000 },
+) {
     private val dir: File get() = File(cacheDir, SessionPhotoStore.DIR_NAME)
 
     val store: SessionPhotoStore = SessionPhotoStore(dir)
     val session: PhotoBoothSession = PhotoBoothSession(store)
+    val inactivity: InactivityTimer = InactivityTimer(clock)
 
-    /** Monotonic clock: a change of the wall clock never shortens or extends a session. */
-    val inactivity: InactivityTimer = InactivityTimer({ System.nanoTime() / 1_000_000 })
+    private val purged = AtomicBoolean(false)
+    private val lock = Any()
+    private var flowEnd: (() -> Unit)? = null
+    private var busy = false
+    private val _bannerSecondsLeft = MutableStateFlow<Int?>(null)
+
+    /** Seconds left in the last minute of inactivity, else null. */
+    val bannerSecondsLeft: StateFlow<Int?> = _bannerSecondsLeft
 
     /** Deletes the photos a crashed or killed session may have left on the device. */
     fun purgeLeftovers() = SessionPhotoStore.purge(dir)
+
+    /** [purgeLeftovers] once for this holder: the root may run again after a configuration change. */
+    fun purgeLeftoversOnce() {
+        if (purged.compareAndSet(false, true)) purgeLeftovers()
+    }
+
+    /** A composed booth hands over how to end the session so its screen resets too. */
+    fun attachFlow(endSession: () -> Unit) = synchronized(lock) { flowEnd = endSession }
+
+    fun detachFlow(endSession: () -> Unit) = synchronized(lock) {
+        if (flowEnd === endSession) {
+            flowEnd = null
+            busy = false
+        }
+    }
+
+    /** Ends the session now: through the composed booth if there is one, so its screen resets, else directly. */
+    fun endSessionNow() {
+        val end = synchronized(lock) { flowEnd }
+        (end ?: session::end)()
+    }
+
+    /** The booth reports a countdown or a developing under way: the timer stands still. */
+    fun setBusy(value: Boolean) = synchronized(lock) { busy = value }
+
+    /** One step of the expiry: resumes or pauses the timer, ends the session when it ran out, updates the banner. */
+    fun checkInactivity() {
+        val expired: Boolean
+        synchronized(lock) {
+            val running = session.photos.value.isNotEmpty() && !busy
+            if (running) inactivity.resume() else inactivity.pause()
+            expired = running && inactivity.expired()
+            _bannerSecondsLeft.value = if (running && !expired) inactivity.warningSecondsLeft() else null
+        }
+        if (expired) endSessionNow()
+    }
+
+    /** Runs [checkInactivity] for as long as the caller's scope lives. */
+    suspend fun runInactivityLoop(periodMs: Long = 250) {
+        while (currentCoroutineContext().isActive) {
+            checkInactivity()
+            delay(periodMs)
+        }
+    }
 }

@@ -139,6 +139,7 @@ import com.eventmanager.app.ui.components.toBiometricAdminProfileLink
 // SettingsScreenVariant moved to commonMain SettingsScreenVariant.kt
 
 import com.eventmanager.app.ui.screens.SettingsScreenVariant
+import com.eventmanager.app.ui.screens.keepsToOwnRows
 private data class IconOption(
     val style: String,
     val nameResId: Int,
@@ -2002,6 +2003,14 @@ actual fun SettingsScreen(
             }
         }
 
+        if (variant == SettingsScreenVariant.PhotoBoothBasic) {
+            com.eventmanager.app.ui.screens.photobooth.PhotoBoothSettingsContent(
+                settingsManager = settingsManager,
+                platformContext = platformContext,
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
         if (variant == SettingsScreenVariant.BilleterieBasic) {
             KeepScreenAwakeSettingRow(
                 space = KeepAwakeSpace.Billeterie,
@@ -2342,7 +2351,7 @@ actual fun SettingsScreen(
         }
 
         // The cloakroom keeps to its own rows, the reader, announcements, localization and app info.
-        if (variant != SettingsScreenVariant.CloakroomBasic) {
+        if (!variant.keepsToOwnRows) {
         // Email Settings Category (admin + Billeterie — Gmail API & templates for volunteer QR emails)
         ExpandableSettingsCategory(
             title = context.getString(R.string.settings_category_email),
@@ -2561,7 +2570,7 @@ actual fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         
-        if (variant != SettingsScreenVariant.CloakroomBasic) {
+        if (!variant.keepsToOwnRows) {
         // Appearance & Display Settings
         ExpandableSettingsCategory(
             title = context.getString(R.string.settings_category_appearance),
@@ -3489,7 +3498,7 @@ actual fun SettingsScreen(
         
         Spacer(modifier = Modifier.height(24.dp))
         
-        if (variant != SettingsScreenVariant.CloakroomBasic) {
+        if (!variant.keepsToOwnRows) {
         // Animations & Effects Settings
         ExpandableSettingsCategory(
             title = context.getString(R.string.settings_category_animations),

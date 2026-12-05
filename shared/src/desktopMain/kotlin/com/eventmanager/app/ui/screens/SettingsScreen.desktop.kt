@@ -105,6 +105,7 @@ private enum class DesktopSettingsNav {
     Developer,
     About,
     Cloakroom,
+    PhotoBooth,
 }
 
 private data class DesktopSettingsNavItem(
@@ -240,6 +241,10 @@ actual fun SettingsScreen(
             add(DesktopSettingsNavItem(DesktopSettingsNav.Announcements, stringResource(Res.string.settings_category_announcements), Icons.Default.Campaign))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Localization, stringResource(Res.string.settings_category_localization), Icons.Default.Language))
             add(DesktopSettingsNavItem(DesktopSettingsNav.About, stringResource(Res.string.app_info_title), Icons.Default.Info))
+        } else if (variant == SettingsScreenVariant.PhotoBoothBasic) {
+            add(DesktopSettingsNavItem(DesktopSettingsNav.PhotoBooth, stringResource(Res.string.photobooth_mode), Icons.Default.PhotoCamera))
+            add(DesktopSettingsNavItem(DesktopSettingsNav.Localization, stringResource(Res.string.settings_category_localization), Icons.Default.Language))
+            add(DesktopSettingsNavItem(DesktopSettingsNav.About, stringResource(Res.string.app_info_title), Icons.Default.Info))
         } else {
             add(DesktopSettingsNavItem(DesktopSettingsNav.Appearance, stringResource(Res.string.settings_category_appearance), Icons.Default.Palette))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Email, stringResource(Res.string.settings_category_email), Icons.Default.Email))
@@ -254,6 +259,7 @@ actual fun SettingsScreen(
             when (variant) {
                 SettingsScreenVariant.BilleterieBasic, SettingsScreenVariant.PosBasic -> DesktopSettingsNav.Appearance
                 SettingsScreenVariant.CloakroomBasic -> DesktopSettingsNav.Cloakroom
+                SettingsScreenVariant.PhotoBoothBasic -> DesktopSettingsNav.PhotoBooth
                 else -> DesktopSettingsNav.SyncConnection
             }
         )
@@ -363,6 +369,20 @@ actual fun SettingsScreen(
                     settingsManager = settingsManager,
                     entry = cloakroom,
                     showVibration = false,
+                )
+            }
+        }
+
+        if (variant == SettingsScreenVariant.PhotoBoothBasic) {
+            DesktopSettingsCategory(
+                section = DesktopSettingsNav.PhotoBooth,
+                selectedSection = selectedSection,
+                title = stringResource(Res.string.photobooth_mode),
+                icon = Icons.Default.PhotoCamera,
+            ) {
+                com.eventmanager.app.ui.screens.photobooth.PhotoBoothSettingsContent(
+                    settingsManager = settingsManager,
+                    platformContext = platformContext,
                 )
             }
         }

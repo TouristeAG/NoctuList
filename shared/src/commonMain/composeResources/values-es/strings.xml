@@ -3245,4 +3245,10 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_error_save">No se ha podido guardar la foto</string>
     <string name="photobooth_error_full">30 fotos es el máximo por sesión</string>
     <string name="photobooth_open_photo">Ampliar la foto</string>
+    <string name="welcome_photobooth_hint">Fotos de recuerdo con cámaras de época</string>
+    <string name="photobooth_settings_camera">Cámara</string>
+    <string name="photobooth_settings_exit_lock">Bloquear la salida</string>
+    <string name="photobooth_settings_exit_lock_description">Salir del PhotoBooth o abrir sus ajustes requiere acceso de administrador</string>
+    <string name="photobooth_camera_front">Cámara frontal</string>
+    <string name="photobooth_camera_back">Cámara trasera</string>
 </resources>

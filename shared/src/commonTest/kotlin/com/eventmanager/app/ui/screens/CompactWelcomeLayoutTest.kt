@@ -16,4 +16,9 @@ class CompactWelcomeLayoutTest {
         assertEquals(320.dp, compactWelcomeLandscapeRowMaxWidth(1))
         assertEquals(320.dp, compactWelcomeLandscapeRowMaxWidth(0))
     }
+
+    @Test
+    fun fourLandscapeCardsKeepTheFullRowWidth() {
+        assertEquals(960.dp, compactWelcomeLandscapeRowMaxWidth(4))
+    }
 }

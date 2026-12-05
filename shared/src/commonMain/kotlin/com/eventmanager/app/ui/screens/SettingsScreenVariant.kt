@@ -7,4 +7,10 @@ enum class SettingsScreenVariant {
     PosBasic,
     /** Cloakroom subset: its own settings, NFC reader, announcements, localization, app info. */
     CloakroomBasic,
+    /** PhotoBooth subset: its own settings (camera, exit lock), localization, app info. */
+    PhotoBoothBasic,
 }
+
+/** Variants that show their own rows, localization and app info only. */
+val SettingsScreenVariant.keepsToOwnRows: Boolean
+    get() = this == SettingsScreenVariant.CloakroomBasic || this == SettingsScreenVariant.PhotoBoothBasic

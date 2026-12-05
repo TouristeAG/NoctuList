@@ -16,7 +16,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.data.utils.NanoIdGenerator
 import com.eventmanager.app.photobooth.BoothScreen
-import com.eventmanager.app.photobooth.InactivityTimer
 import com.eventmanager.app.photobooth.LookRenderer
 import com.eventmanager.app.photobooth.PhotoBoothAppearance
 import com.eventmanager.app.photobooth.PhotoBoothController
@@ -37,6 +36,7 @@ import com.eventmanager.app.platform.PlatformBackHandler
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.platform.playPhotoBoothSound
 import com.eventmanager.app.ui.components.KeepAwakeSpace
+import com.eventmanager.app.ui.screens.AdminAuthRoute
 import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import java.time.ZoneId
@@ -45,8 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -55,11 +54,10 @@ import kotlinx.coroutines.withContext
  */
 fun currentPhotoBoothLook(): ResolvedLook = PhotoBoothAppearance.Camera(VintageCameras.DEFAULT_ID).resolve()
 
-private const val INACTIVITY_CHECK_MS = 250L
-
 /**
  * The PhotoBooth space: capture, countdown, developing, result and gallery. The session lives in the view model's
- * [PhotoBoothSessionHolder]; leaving the booth in any way ends it, which deletes its photos from the device.
+ * [PhotoBoothSessionHolder] and survives this composable leaving the composition. It ends on "Finish", on
+ * inactivity, when the group leaves the booth ([onExit]) and when the space is turned off; each deletes its photos.
  */
 @Composable
 fun PhotoBoothFlow(
@@ -76,10 +74,11 @@ fun PhotoBoothFlow(
     val camera = rememberPhotoBoothCamera(platformContext, cameraId)
     val currentCamera by rememberUpdatedState(camera)
 
-    // Never the main thread: the controller's sequence and the processing run here, for as long as the booth is open.
-    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
-    val controller = remember(holder) {
-        PhotoBoothController(
+    // The scope and the controller are created together, so a controller never holds a cancelled scope. Never the
+    // main thread: the controller's sequence and the processing run here, for as long as the booth is composed.
+    val (scope, controller) = remember(holder) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        scope to PhotoBoothController(
             scope = scope,
             session = holder.session,
             capture = { currentCamera.capture() },
@@ -90,21 +89,34 @@ fun PhotoBoothFlow(
             onShutter = { playPhotoBoothSound(platformContext, PhotoBoothSoundKind.SHUTTER) },
         )
     }
+    // Leaving the composition (settings, admin check, configuration change) keeps the session and its photos: only
+    // what belongs to this composable stops here.
     DisposableEffect(controller) {
         holder.inactivity.touch()
+        val endThroughFlow: () -> Unit = { controller.endSession() }
+        holder.attachFlow(endThroughFlow)
         onDispose {
-            controller.endSession()
-            scope.cancel()
+            holder.detachFlow(endThroughFlow)
+            // A countdown is cancelled without leaving a photo. A photo already developing is finished and joins
+            // the session, so the scope outlives it.
+            controller.cancelCountdown()
+            if (controller.screen.value == BoothScreen.Developing) {
+                scope.launch { controller.awaitIdle(); scope.cancel() }
+            } else {
+                scope.cancel()
+            }
         }
     }
-    val exit: () -> Unit = {
+
+    // The real exit: the group presses back on the capture screen. Ends the session.
+    val leave: () -> Unit = {
         controller.endSession()
         onExit()
     }
-
-    // The space was turned off, here or on another device.
-    val spaces by viewModel.enabledSpaces.collectAsState()
-    LaunchedEffect(spaces.photobooth) { if (!spaces.photobooth) exit() }
+    val exitLockOn = remember(settingsManager) { settingsManager.isPhotoBoothExitLockEnabled() }
+    var pendingAuth by remember { mutableStateOf<PhotoBoothAuthTarget?>(null) }
+    val requestExit: () -> Unit = { if (exitLockOn) pendingAuth = PhotoBoothAuthTarget.Exit else leave() }
+    val requestSettings: () -> Unit = { if (exitLockOn) pendingAuth = PhotoBoothAuthTarget.Settings else onOpenSettings() }
 
     KeepScreenAwakeForSpace(KeepAwakeSpace.PhotoBooth)
 
@@ -117,16 +129,19 @@ fun PhotoBoothFlow(
     val selectedIds by holder.session.selectedIds.collectAsState()
     val cameraStatus by camera.status.collectAsState()
 
-    PlatformBackHandler {
+    // Countdown and developing stand the inactivity timer still.
+    LaunchedEffect(screen) { holder.setBusy(screen is BoothScreen.Countdown || screen == BoothScreen.Developing) }
+
+    PlatformBackHandler(enabled = pendingAuth == null) {
         when (screen) {
             BoothScreen.Gallery, is BoothScreen.Result -> controller.backToCapture()
             is BoothScreen.Countdown -> controller.cancelCountdown()
             BoothScreen.Developing -> Unit
-            BoothScreen.Capture -> exit()
+            BoothScreen.Capture -> requestExit()
         }
     }
 
-    val bannerSecondsLeft = rememberInactivityBanner(holder.inactivity, controller)
+    val bannerSecondsLeft by holder.bannerSecondsLeft.collectAsState()
 
     // One preview moved between the screens, so its last rendered frame survives a change of screen.
     val preview = remember(camera, look) {
@@ -139,6 +154,23 @@ fun PhotoBoothFlow(
         }
     }
     val flash = rememberFlashAlpha(shutterCount)
+
+    val authTarget = pendingAuth
+    if (authTarget != null) {
+        AdminAuthRoute(
+            platformContext = platformContext,
+            viewModel = viewModel,
+            onAuthSuccess = {
+                pendingAuth = null
+                when (authTarget) {
+                    PhotoBoothAuthTarget.Exit -> leave()
+                    PhotoBoothAuthTarget.Settings -> onOpenSettings()
+                }
+            },
+            onBack = { pendingAuth = null },
+        )
+        return
+    }
 
     PhotoBoothChrome(
         settingsManager = settingsManager,
@@ -165,8 +197,8 @@ fun PhotoBoothFlow(
                 onSelectMode = controller::selectMode,
                 onSelectTimer = controller::selectTimer,
                 onShoot = controller::shoot,
-                onBack = exit,
-                onOpenSettings = onOpenSettings,
+                onBack = requestExit,
+                onOpenSettings = requestSettings,
                 preview = { preview(it, mode, false) },
             )
             is BoothScreen.Countdown -> PhotoBoothCountdownOverlay(
@@ -205,31 +237,8 @@ fun PhotoBoothFlow(
     }
 }
 
-/**
- * Runs the inactivity timer: it only counts while the session holds a photo and no countdown or developing is
- * under way, ends the session when it runs out, and returns the seconds to show in the last minute (else null).
- */
-@Composable
-private fun rememberInactivityBanner(timer: InactivityTimer, controller: PhotoBoothController): Int? {
-    var secondsLeft by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(timer, controller) {
-        while (isActive) {
-            val screen = controller.screen.value
-            val running = controller.session.photos.value.isNotEmpty() &&
-                screen !is BoothScreen.Countdown && screen != BoothScreen.Developing
-            if (running) timer.resume() else timer.pause()
-            if (running && timer.expired()) {
-                controller.endSession()
-                secondsLeft = null
-            } else {
-                val remaining = timer.remainingMs().coerceAtLeast(0)
-                secondsLeft = if (running && remaining <= timer.warningMs) ((remaining + 999) / 1000).toInt() else null
-            }
-            delay(INACTIVITY_CHECK_MS)
-        }
-    }
-    return secondsLeft
-}
+/** Where the admin check leads when the exit lock is on. */
+private enum class PhotoBoothAuthTarget { Exit, Settings }
 
 /**
  * The controller's `process`: prepares each shot with the look, composes the print, encodes it and its thumbnail

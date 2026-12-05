@@ -3237,4 +3237,10 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_error_save">La photo n'a pas pu être enregistrée</string>
     <string name="photobooth_error_full">30 photos, c'est le maximum pour une session</string>
     <string name="photobooth_open_photo">Agrandir la photo</string>
+    <string name="welcome_photobooth_hint">Photos souvenir avec des appareils d'époque</string>
+    <string name="photobooth_settings_camera">Caméra</string>
+    <string name="photobooth_settings_exit_lock">Verrouiller la sortie</string>
+    <string name="photobooth_settings_exit_lock_description">Quitter le PhotoBooth ou ouvrir ses réglages demande un accès admin</string>
+    <string name="photobooth_camera_front">Caméra avant</string>
+    <string name="photobooth_camera_back">Caméra arrière</string>
 </resources>

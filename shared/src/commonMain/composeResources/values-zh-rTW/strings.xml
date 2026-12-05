@@ -3245,4 +3245,10 @@
     <string name="photobooth_error_save">照片無法儲存</string>
     <string name="photobooth_error_full">每個工作階段最多 30 張照片</string>
     <string name="photobooth_open_photo">放大照片</string>
+    <string name="welcome_photobooth_hint">用復古相機拍紀念照</string>
+    <string name="photobooth_settings_camera">相機</string>
+    <string name="photobooth_settings_exit_lock">鎖定退出</string>
+    <string name="photobooth_settings_exit_lock_description">退出 PhotoBooth 或開啟其設定需要管理員權限</string>
+    <string name="photobooth_camera_front">前置鏡頭</string>
+    <string name="photobooth_camera_back">後置鏡頭</string>
 </resources>

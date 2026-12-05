@@ -179,7 +179,10 @@ class EventManagerViewModel(
     val photoBoothSessionHolder: PhotoBoothSessionHolder by lazy {
         val cacheDir = platformContext?.let { PlatformFileManager(it).getCacheDirectory() }
             ?: File(System.getProperty("java.io.tmpdir"), "noctulist")
-        PhotoBoothSessionHolder(cacheDir)
+        PhotoBoothSessionHolder(cacheDir).also { holder ->
+            // The expiry lives as long as the session, whether or not a booth screen is composed.
+            viewModelScope.launch(Dispatchers.Default) { holder.runInactivityLoop() }
+        }
     }
 
     private val profilePhotoStorage: ProfilePhotoStorageGateway =
