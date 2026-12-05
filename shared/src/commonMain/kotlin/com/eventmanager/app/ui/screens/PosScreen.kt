@@ -506,11 +506,31 @@ fun PosScreen(
         else -> false
     }
 
+    /**
+     * Products can go in the cart before anyone is scanned. In all-orgs mode those lines carry the
+     * merged display row, so point them at the customer's own org rows once the profile is known.
+     */
+    fun resolveCartForOrg(orgId: String) {
+        if (!isAllOrgsMode || orgId.isBlank() || cart.isEmpty()) return
+        cart = cart.map { entry ->
+            val itemId = entry.line.itemId ?: return@map entry
+            val isReturn = PosDeposit.isReturnId(itemId)
+            val productId = if (isReturn) PosDeposit.productIdForReturn(itemId) else itemId
+            val merged = mergedPosProducts.firstOrNull { product ->
+                product.sources.any { it.value.id == productId }
+            } ?: return@map entry
+            val resolved = MultiOrgMerge.resolvePosProductForOrg(merged, orgId) ?: return@map entry
+            val resolvedId = if (isReturn) -resolved.id else resolved.id
+            if (resolvedId == itemId) entry else entry.copy(line = entry.line.copy(itemId = resolvedId))
+        }
+    }
+
     fun applyProfile(volunteer: Volunteer?, guest: Guest?) {
         customerVolunteer = volunteer
         customerGuest = guest
         customerOrgId = volunteer?.firebaseOrgId?.takeIf { it.isNotBlank() }
             ?: guest?.firebaseOrgId.orEmpty()
+        resolveCartForOrg(customerOrgId)
         scanFeedback = null
         scanFlashNonce++
     }
@@ -638,7 +658,9 @@ fun PosScreen(
 
     /**
      * Deposit returns are synthetic tiles, so re-derive them from the customer's own org row and
-     * refuse anything the account has not backed with a purchase in the last 24 hours.
+     * refuse anything the account has not backed with a purchase in the last 24 hours. With no
+     * profile yet there is nothing to check against, so the return goes in and [validateSale]
+     * checks it once the customer is known.
      */
     fun addDepositReturnToCart(returnTile: SalesSheetItem) {
         val product = salesItems.find { it.id == PosDeposit.productIdForReturn(returnTile.id) } ?: return
@@ -647,7 +669,8 @@ fun PosScreen(
         val alreadyInCart = cart.filter { it.line.itemId == resolved.id }.sumOf { it.line.quantity }
         val returnable = DepositReturnPolicy
             .returnableCounts(customerTransfers, System.currentTimeMillis())[productId] ?: 0
-        if (alreadyInCart >= returnable) {
+        val customerKnown = customerVolunteer != null || customerGuest != null
+        if (customerKnown && alreadyInCart >= returnable) {
             val refusal = DepositReturnPolicy.Refusal(
                 productItemId = productId,
                 returnName = resolved.name,
@@ -664,7 +687,6 @@ fun PosScreen(
     }
 
     fun addItemToCart(item: SalesSheetItem) {
-        if (customerVolunteer == null && customerGuest == null) return
         if (PosDeposit.isReturnId(item.id)) {
             addDepositReturnToCart(item)
             return
@@ -677,7 +699,6 @@ fun PosScreen(
     }
 
     fun addManualAmount(amount: Double) {
-        if (customerVolunteer == null && customerGuest == null) return
         val manualEligible = paymentBarDiscount > 0
         cart = cart + PosCartEntry(
             PosCartLine(null, manualDefaultLabel, amount, 1, barDiscountEligible = manualEligible)
@@ -799,7 +820,6 @@ fun PosScreen(
                             selectedSubcategory = selectedSubcategory,
                             onSelectSubcategory = { selectedSubcategory = it },
                             currencyCode = currencyCode,
-                            hasCustomer = hasCustomer,
                             solidBackground = posAnimatedBackground,
                             onItemClick = { if (!isProcessing) addItemToCart(it) },
                             onManualClick = { if (!isProcessing) showManualAmount = true },
@@ -837,7 +857,6 @@ fun PosScreen(
                         selectedSubcategory = selectedSubcategory,
                         onSelectSubcategory = { selectedSubcategory = it },
                         currencyCode = currencyCode,
-                        hasCustomer = hasCustomer,
                         solidBackground = posAnimatedBackground,
                         onItemClick = { if (!isProcessing) addItemToCart(it) },
                         onManualClick = { if (!isProcessing) showManualAmount = true },
@@ -2414,7 +2433,6 @@ private fun PosItemsPane(
     selectedSubcategory: String?,
     onSelectSubcategory: (String?) -> Unit,
     currencyCode: String,
-    hasCustomer: Boolean,
     solidBackground: Boolean,
     onItemClick: (SalesSheetItem) -> Unit,
     onManualClick: () -> Unit,
@@ -2431,7 +2449,6 @@ private fun PosItemsPane(
         PosItemsGrid(
             items = items,
             currencyCode = currencyCode,
-            hasCustomer = hasCustomer,
             solidBackground = solidBackground,
             onItemClick = onItemClick,
             onManualClick = onManualClick,
@@ -2528,7 +2545,6 @@ private fun PosSubcategoryChip(
 private fun PosItemsGrid(
     items: List<SalesSheetItem>,
     currencyCode: String,
-    hasCustomer: Boolean,
     solidBackground: Boolean,
     onItemClick: (SalesSheetItem) -> Unit,
     onManualClick: () -> Unit,
@@ -2555,7 +2571,7 @@ private fun PosItemsGrid(
                     currencyCode = currencyCode,
                     tileHeight = spec.tileHeight,
                     large = spec.largeTiles,
-                    enabled = hasCustomer,
+                    enabled = true,
                     solidBackground = solidBackground,
                     onClick = { onItemClick(item) },
                 )
@@ -2564,7 +2580,7 @@ private fun PosItemsGrid(
                 PosManualTile(
                     tileHeight = spec.tileHeight,
                     large = spec.largeTiles,
-                    enabled = hasCustomer,
+                    enabled = true,
                     solidBackground = solidBackground,
                     onClick = onManualClick,
                 )
