@@ -189,7 +189,8 @@ La fidélité des couleurs entre aperçu et photo ne se négocie pas.
 La composition (bande, grille, cadre, logo, date, texte) se fait aussi en code commun. Seuls la
 caméra et l'encodage JPEG sont propres à chaque plateforme.
 
-Photo finale : JPEG, grand côté de 2400 px au plus, plus une vignette de 400 px.
+Photo finale : JPEG, grand côté de 2400 px au plus (3600 pour la Bande, qui est très allongée),
+plus une vignette de 400 px.
 
 ### 6.4 Modes et tirages
 
@@ -312,11 +313,8 @@ champ e-mail est masqué et la suppression automatique est grisée.
 - Accueil : quatrième carte, « PhotoBooth », avec une description courte. La mise en page doit
   tenir avec 0 à 4 cartes, en large comme en compact.
 - Réglage d'espace : clé `space_photobooth_enabled`, défaut `false`, réservée à Firebase,
-  interrupteur sur la page « Espaces ». La branche `feature/space-toggles` contient déjà ce
-  mécanisme (`AppSpace`, `EnabledSpaces`, page Espaces) mais n'est pas encore dans `main`. Le
-  PhotoBooth y ajoute un quatrième espace. La caméra, le moteur de rendu et les écrans du booth
-  n'en dépendent pas et peuvent commencer tout de suite ; le branchement à l'accueil et à
-  l'interrupteur se fait sur ce mécanisme, une fois la branche fusionnée ou en partant de sa tête.
+  interrupteur sur la page « Espaces ». Ce mécanisme (`AppSpace`, `EnabledSpaces`, page Espaces)
+  est dans `main` depuis le 2026-12-05 : le PhotoBooth y ajoute un quatrième espace.
 - Écran allumé : nouvel espace `PhotoBooth` dans `KeepAwakeSpace`.
 - Réglages d'organisation synchronisés (Firebase uniquement) : apparence, appareils autorisés au
   public, logo, texte de soirée, modes proposés, retardateur par défaut, son, éclairage d'appoint,
