@@ -5,7 +5,11 @@ import javax.sound.sampled.AudioSystem
 
 actual fun playCloakroomScanFeedback(context: PlatformContext, accepted: Boolean, sound: Boolean, vibrate: Boolean) {
     if (!sound) return
-    val samples = CloakroomScanSound.samples(accepted)
+    playSamplesOnDaemonThread(CloakroomScanSound.samples(accepted))
+}
+
+/** Plays 16-bit mono PCM at the cloakroom sample rate on its own daemon thread; failures are swallowed. */
+internal fun playSamplesOnDaemonThread(samples: ShortArray) {
     val thread = Thread {
         runCatching {
             val buffer = ByteArray(samples.size * 2)

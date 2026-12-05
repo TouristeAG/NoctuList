@@ -19,7 +19,7 @@ actual fun playCloakroomScanFeedback(context: PlatformContext, accepted: Boolean
  * Plays on the media stream: the volume keys set its level while the app is open, and it is
  * heard at the door even when the phone's ringer is off.
  */
-private fun playScanSound(samples: ShortArray) {
+internal fun playScanSound(samples: ShortArray) {
     val track = AudioTrack.Builder()
         .setAudioAttributes(
             AudioAttributes.Builder()
