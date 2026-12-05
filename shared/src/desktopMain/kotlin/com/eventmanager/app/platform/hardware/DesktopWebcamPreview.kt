@@ -768,7 +768,7 @@ private fun scheduleLinuxWebcamRecovery(
     return queued
 }
 
-private fun nudgeStuckLinuxCamera(cam: Webcam) {
+internal fun nudgeStuckLinuxCamera(cam: Webcam) {
     val device = cam.device as? NokhwaVideoDevice ?: return
     runCatching { LibNokhwa.INSTANCE.cnokhwa_stop_capture(device.deviceIndex) }
 }
