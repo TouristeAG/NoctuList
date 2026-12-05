@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NoPhotography
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.VideocamOff
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -63,6 +64,7 @@ import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.photobooth_camera_denied
 import com.eventmanager.app.resources.photobooth_camera_opening
 import com.eventmanager.app.resources.photobooth_camera_unavailable
+import com.eventmanager.app.resources.photobooth_gallery_title
 import com.eventmanager.app.resources.photobooth_mode
 import com.eventmanager.app.resources.photobooth_mode_grid
 import com.eventmanager.app.resources.photobooth_mode_polaroid
@@ -97,6 +99,8 @@ internal fun PhotoBoothCaptureScreen(
     onShoot: () -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
+    photoCount: Int,
+    onOpenGallery: () -> Unit,
     preview: @Composable (Modifier) -> Unit,
 ) {
     val canShoot = cameraStatus == CameraStatus.READY
@@ -125,6 +129,7 @@ internal fun PhotoBoothCaptureScreen(
                     ControlsCard(
                         modes = modes, mode = mode, timerSeconds = timerSeconds, canShoot = canShoot,
                         onSelectMode = onSelectMode, onSelectTimer = onSelectTimer, onShoot = onShoot,
+                        photoCount = photoCount, onOpenGallery = onOpenGallery,
                         layout = ControlsLayout.Column,
                         modifier = Modifier.width(340.dp),
                     )
@@ -139,6 +144,7 @@ internal fun PhotoBoothCaptureScreen(
                     ControlsCard(
                         modes = modes, mode = mode, timerSeconds = timerSeconds, canShoot = canShoot,
                         onSelectMode = onSelectMode, onSelectTimer = onSelectTimer, onShoot = onShoot,
+                        photoCount = photoCount, onOpenGallery = onOpenGallery,
                         layout = if (compact) ControlsLayout.Compact else ControlsLayout.Row,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -254,6 +260,8 @@ private fun ControlsCard(
     onSelectMode: (PhotoBoothMode) -> Unit,
     onSelectTimer: (Int) -> Unit,
     onShoot: () -> Unit,
+    photoCount: Int,
+    onOpenGallery: () -> Unit,
     layout: ControlsLayout,
     modifier: Modifier,
 ) {
@@ -272,6 +280,7 @@ private fun ControlsCard(
             ) {
                 ModeGrid(modes, mode, onSelectMode, columns = 2, tileHeight = 96.dp)
                 TimerChooser(timerSeconds, onSelectTimer)
+                if (photoCount > 0) GalleryButton(photoCount, onOpenGallery, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(4.dp))
                 ShutterWithLabel(canShoot, onShoot, size = 120.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
@@ -283,6 +292,7 @@ private fun ControlsCard(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     ModeGrid(modes, mode, onSelectMode, columns = 4, tileHeight = 92.dp)
                     TimerChooser(timerSeconds, onSelectTimer)
+                    if (photoCount > 0) GalleryButton(photoCount, onOpenGallery, Modifier.fillMaxWidth())
                 }
                 ShutterWithLabel(canShoot, onShoot, size = 120.dp)
             }
@@ -298,6 +308,7 @@ private fun ControlsCard(
                     TimerChooser(timerSeconds, onSelectTimer, Modifier.weight(1f))
                     ShutterButton(canShoot, onShoot, size = 96.dp)
                 }
+                if (photoCount > 0) GalleryButton(photoCount, onOpenGallery, Modifier.fillMaxWidth())
             }
         }
     }
@@ -412,6 +423,48 @@ private fun TimerChooser(selected: Int, onSelect: (Int) -> Unit, modifier: Modif
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Opens the photos of this session; only shown once there is at least one. */
+@Composable
+private fun GalleryButton(count: Int, onClick: () -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surfaceContainerLow,
+        contentColor = colors.onSurface,
+        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.22f)),
+        modifier = modifier.heightIn(min = 56.dp),
+    ) {
+        Row(
+            modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(Res.string.photobooth_gallery_title),
+                style = boothText(MaterialTheme.typography.titleMedium, FontWeight.ExtraBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier.heightIn(min = 30.dp).widthIn(min = 30.dp).clip(CircleShape).background(colors.primary)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = count.toString(),
+                    style = boothText(MaterialTheme.typography.labelLarge, FontWeight.ExtraBold),
+                    color = colors.onPrimary,
+                    maxLines = 1,
+                )
             }
         }
     }

@@ -74,6 +74,9 @@ fun PhotoBoothFlow(
     val camera = rememberPhotoBoothCamera(platformContext, cameraId)
     val currentCamera by rememberUpdatedState(camera)
 
+    // The white screen lights the faces: it is on before the frame is grabbed and fades once the camera returns.
+    val fillLight = remember { BoothFillLight() }
+
     // The scope and the controller are created together, so a controller never holds a cancelled scope. Never the
     // main thread: the controller's sequence and the processing run here, for as long as the booth is composed.
     val (scope, controller) = remember(holder) {
@@ -81,7 +84,7 @@ fun PhotoBoothFlow(
         scope to PhotoBoothController(
             scope = scope,
             session = holder.session,
-            capture = { currentCamera.capture() },
+            capture = { fillLight.during { currentCamera.capture() } },
             process = { mode, shots -> composeSessionPhoto(mode, shots, look, holder.store) },
             onTick = { left ->
                 playPhotoBoothSound(platformContext, if (left == 1) PhotoBoothSoundKind.LAST_TICK else PhotoBoothSoundKind.TICK)
@@ -124,7 +127,6 @@ fun PhotoBoothFlow(
     val mode by controller.mode.collectAsState()
     val timerSeconds by controller.timerSeconds.collectAsState()
     val error by controller.error.collectAsState()
-    val shutterCount by controller.shutterCount.collectAsState()
     val photos by holder.session.photos.collectAsState()
     val selectedIds by holder.session.selectedIds.collectAsState()
     val cameraStatus by camera.status.collectAsState()
@@ -132,9 +134,14 @@ fun PhotoBoothFlow(
     // Countdown and developing stand the inactivity timer still.
     LaunchedEffect(screen) { holder.setBusy(screen is BoothScreen.Countdown || screen == BoothScreen.Developing) }
 
+    // The photo shown large in the gallery; back closes it before leaving the gallery.
+    var galleryOpenedId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(screen) { if (screen != BoothScreen.Gallery) galleryOpenedId = null }
+
     PlatformBackHandler(enabled = pendingAuth == null) {
         when (screen) {
-            BoothScreen.Gallery, is BoothScreen.Result -> controller.backToCapture()
+            BoothScreen.Gallery -> if (galleryOpenedId != null) galleryOpenedId = null else controller.backToCapture()
+            is BoothScreen.Result -> controller.backToCapture()
             is BoothScreen.Countdown -> controller.cancelCountdown()
             BoothScreen.Developing -> Unit
             BoothScreen.Capture -> requestExit()
@@ -153,7 +160,7 @@ fun PhotoBoothFlow(
             PhotoBoothPreview(if (frozen) still.value ?: live else live, look, previewMode, modifier)
         }
     }
-    val flash = rememberFlashAlpha(shutterCount)
+    val flash = rememberFillLightAlpha(fillLight)
 
     val authTarget = pendingAuth
     if (authTarget != null) {
@@ -172,6 +179,37 @@ fun PhotoBoothFlow(
         return
     }
 
+    val captureScreen: @Composable () -> Unit = {
+        PhotoBoothCaptureScreen(
+            look = look,
+            cameraStatus = cameraStatus,
+            modes = modes,
+            mode = mode,
+            timerSeconds = timerSeconds,
+            onSelectMode = controller::selectMode,
+            onSelectTimer = controller::selectTimer,
+            onShoot = controller::shoot,
+            onBack = requestExit,
+            onOpenSettings = requestSettings,
+            photoCount = photos.size,
+            onOpenGallery = controller::showGallery,
+            preview = { preview(it, mode, false) },
+        )
+    }
+    val galleryScreen: @Composable () -> Unit = {
+        PhotoBoothGalleryScreen(
+            photos = photos,
+            selectedIds = selectedIds,
+            openedId = galleryOpenedId,
+            onOpenedChange = { galleryOpenedId = it },
+            onToggleSelected = holder.session::toggleSelected,
+            onDiscard = controller::discard,
+            onTakeMore = controller::backToCapture,
+            onFinish = controller::endSession,
+            onBack = controller::backToCapture,
+        )
+    }
+
     PhotoBoothChrome(
         settingsManager = settingsManager,
         bannerSecondsLeft = bannerSecondsLeft,
@@ -188,19 +226,7 @@ fun PhotoBoothFlow(
         },
     ) {
         when (val s = screen) {
-            BoothScreen.Capture -> PhotoBoothCaptureScreen(
-                look = look,
-                cameraStatus = cameraStatus,
-                modes = modes,
-                mode = mode,
-                timerSeconds = timerSeconds,
-                onSelectMode = controller::selectMode,
-                onSelectTimer = controller::selectTimer,
-                onShoot = controller::shoot,
-                onBack = requestExit,
-                onOpenSettings = requestSettings,
-                preview = { preview(it, mode, false) },
-            )
+            BoothScreen.Capture -> captureScreen()
             is BoothScreen.Countdown -> PhotoBoothCountdownOverlay(
                 countdown = s,
                 look = look,
@@ -214,7 +240,10 @@ fun PhotoBoothFlow(
                 preview = { preview(it, mode, true) },
             )
             is BoothScreen.Result -> {
+                // The session's current list, not only the collected one: the photo is added before the screen
+                // changes, so in the normal case it is always there.
                 val photo = photos.firstOrNull { it.id == s.photoId }
+                    ?: holder.session.photos.value.firstOrNull { it.id == s.photoId }
                 if (photo != null) {
                     PhotoBoothResultScreen(
                         photo = photo,
@@ -222,17 +251,14 @@ fun PhotoBoothFlow(
                         onSeePhotos = controller::showGallery,
                         onDiscard = { controller.discard(photo.id) },
                     )
+                } else {
+                    // Discarded or gone: never a blank screen.
+                    val hasPhotos = holder.session.photos.value.isNotEmpty()
+                    LaunchedEffect(s.photoId) { if (hasPhotos) controller.showGallery() else controller.backToCapture() }
+                    if (hasPhotos) galleryScreen() else captureScreen()
                 }
             }
-            BoothScreen.Gallery -> PhotoBoothGalleryScreen(
-                photos = photos,
-                selectedIds = selectedIds,
-                onToggleSelected = holder.session::toggleSelected,
-                onDiscard = controller::discard,
-                onTakeMore = controller::backToCapture,
-                onFinish = controller::endSession,
-                onBack = controller::backToCapture,
-            )
+            BoothScreen.Gallery -> galleryScreen()
         }
     }
 }

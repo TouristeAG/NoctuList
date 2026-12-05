@@ -45,9 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,12 +76,13 @@ import org.jetbrains.compose.resources.stringResource
 internal fun PhotoBoothGalleryScreen(
     photos: List<SessionPhoto>,
     selectedIds: Set<String>,
+    openedId: String?,
+    onOpenedChange: (String?) -> Unit,
     onToggleSelected: (String) -> Unit,
     onDiscard: (String) -> Unit,
     onTakeMore: () -> Unit,
     onFinish: () -> Unit,
     onBack: () -> Unit,
-    initiallyOpenedId: String? = null,
 ) {
     // Decoded thumbnails, kept while the gallery is open and released with it.
     val cache = remember { mutableMapOf<String, ImageBitmap>() }
@@ -92,7 +91,6 @@ internal fun PhotoBoothGalleryScreen(
         val ids = photos.map { it.id }.toSet()
         cache.keys.retainAll { key -> key.removeSuffix("_t") in ids }
     }
-    var openedId by remember { mutableStateOf(initiallyOpenedId) }
     val opened = photos.firstOrNull { it.id == openedId }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -129,7 +127,7 @@ internal fun PhotoBoothGalleryScreen(
                         selected = photo.id in selectedIds,
                         cache = cache,
                         onToggle = { onToggleSelected(photo.id) },
-                        onOpen = { openedId = photo.id },
+                        onOpen = { onOpenedChange(photo.id) },
                     )
                 }
             }
@@ -139,9 +137,9 @@ internal fun PhotoBoothGalleryScreen(
             rememberLastNonNull(opened)?.let { photo ->
                 PhotoViewer(
                     photo = photo,
-                    onClose = { openedId = null },
+                    onClose = { onOpenedChange(null) },
                     onDiscard = {
-                        openedId = null
+                        onOpenedChange(null)
                         onDiscard(photo.id)
                     },
                 )

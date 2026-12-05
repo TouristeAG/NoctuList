@@ -3,6 +3,7 @@ package com.eventmanager.app.ui.screens.photobooth
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,6 +86,7 @@ internal fun PhotoBoothResultScreen(
                     onTakeAnother, onSeePhotos, onDiscard,
                     Modifier.widthIn(max = 520.dp).fillMaxWidth(),
                     alignStart = false,
+                    compact = compact,
                 )
             }
         }
@@ -130,50 +133,60 @@ private fun ResultActions(
     onDiscard: () -> Unit,
     modifier: Modifier,
     alignStart: Boolean,
+    compact: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(
+    // Same card as the capture controls, so the question reads as part of the booth and not as loose text.
+    Surface(
+        shape = BoothCardShape,
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.28f)),
+        shadowElevation = 2.dp,
         modifier = modifier,
-        horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = stringResource(Res.string.photobooth_take_another_question),
-            style = boothText(MaterialTheme.typography.headlineLarge, FontWeight.ExtraBold, 0.2f),
-            color = colors.onSurface,
-            textAlign = if (alignStart) TextAlign.Start else TextAlign.Center,
-        )
-        Spacer(Modifier.height(12.dp))
-        // The short accent line under the welcome screen's brand.
-        Box(Modifier.width(48.dp).height(3.dp).clip(RoundedCornerShape(999.dp)).background(colors.primary.copy(alpha = 0.55f)))
-        Spacer(Modifier.height(28.dp))
-        BoothButton(
-            text = stringResource(Res.string.photobooth_take_another_yes),
-            onClick = onTakeAnother,
-            primary = true,
-            icon = Icons.Default.PhotoCamera,
-            height = 68.dp,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(14.dp))
-        BoothButton(
-            text = stringResource(Res.string.photobooth_take_another_no),
-            onClick = onSeePhotos,
-            icon = Icons.Outlined.PhotoLibrary,
-            height = 64.dp,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(10.dp))
-        TextButton(
-            onClick = onDiscard,
-            modifier = Modifier.heightIn(min = 56.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(if (compact) 20.dp else 28.dp),
+            horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = colors.error, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(8.dp))
             Text(
-                text = stringResource(Res.string.photobooth_discard),
-                style = boothText(MaterialTheme.typography.titleMedium, FontWeight.Bold, 0.3f),
-                color = colors.error,
+                text = stringResource(Res.string.photobooth_take_another_question),
+                style = boothText(MaterialTheme.typography.headlineLarge, FontWeight.ExtraBold, 0.2f),
+                color = colors.onSurface,
+                textAlign = if (alignStart) TextAlign.Start else TextAlign.Center,
             )
+            Spacer(Modifier.height(12.dp))
+            // The short accent line under the welcome screen's brand.
+            Box(Modifier.width(48.dp).height(3.dp).clip(RoundedCornerShape(999.dp)).background(colors.primary.copy(alpha = 0.55f)))
+            Spacer(Modifier.height(28.dp))
+            BoothButton(
+                text = stringResource(Res.string.photobooth_take_another_yes),
+                onClick = onTakeAnother,
+                primary = true,
+                icon = Icons.Default.PhotoCamera,
+                height = 68.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(14.dp))
+            BoothButton(
+                text = stringResource(Res.string.photobooth_take_another_no),
+                onClick = onSeePhotos,
+                icon = Icons.Outlined.PhotoLibrary,
+                height = 64.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            TextButton(
+                onClick = onDiscard,
+                modifier = Modifier.heightIn(min = 56.dp),
+            ) {
+                Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = colors.error, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(Res.string.photobooth_discard),
+                    style = boothText(MaterialTheme.typography.titleMedium, FontWeight.Bold, 0.3f),
+                    color = colors.error,
+                )
+            }
         }
     }
 }

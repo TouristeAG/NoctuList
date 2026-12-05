@@ -1,8 +1,6 @@
 package com.eventmanager.app.ui.screens.photobooth
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -44,6 +42,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -419,17 +421,25 @@ internal fun rememberSessionPhotoBitmap(
 private const val THUMB_DISPLAY_EDGE = 400
 private const val LARGE_DISPLAY_EDGE = 1600
 
-/** Fades the white flash out over 400 ms each time [shutterCount] goes up. Read its value while drawing. */
+/**
+ * Opacity of the white layer: 1 as soon as [light] is on, then its fade, frame by frame. Read the state while
+ * drawing so the fade never recomposes the screens.
+ */
 @Composable
-internal fun rememberFlashAlpha(shutterCount: Int): Animatable<Float, AnimationVector1D> {
-    val alpha = remember { Animatable(0f) }
-    var seen by remember { mutableStateOf(shutterCount) }
-    LaunchedEffect(shutterCount) {
-        if (shutterCount > seen) {
-            alpha.snapTo(1f)
-            alpha.animateTo(0f, tween(durationMillis = 400))
+internal fun rememberFillLightAlpha(light: BoothFillLight): State<Float> {
+    val alpha = remember { mutableFloatStateOf(0f) }
+    val on by light.isOn.collectAsState()
+    LaunchedEffect(light, on) {
+        if (on) {
+            alpha.floatValue = 1f
+            return@LaunchedEffect
         }
-        seen = shutterCount
+        while (true) {
+            val a = light.alpha(light.now())
+            alpha.floatValue = a
+            if (a <= 0f) break
+            withFrameNanos { }
+        }
     }
     return alpha
 }
