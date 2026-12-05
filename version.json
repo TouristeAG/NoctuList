@@ -1,17 +1,32 @@
 {
-  "latestVersionCode": 53,
-  "latestVersionName": "3.4.0",
+  "latestVersionCode": 54,
+  "latestVersionName": "3.4.1",
   "minSupportedVersionCode": "49",
-  "changelogShort": "Mise à jour facultative. Nouveau mode Vestiaire avec des cartes NFC numérotées, nouvel accueil sur téléphone et sélecteur d'emojis complet avec recherche.",
-  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/app-release-3.4.0.apk",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0-arm64.dmg",
-  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0-x86_64.dmg",
-  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0.msi",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0.exe",
-  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0.deb",
-  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.0/NoctuList-3.4.0.AppImage",
+  "changelogShort": "Mise à jour facultative. Au POS, on peut choisir les articles avant de scanner le profil à qui facturer.",
+  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/app-release-3.4.1.apk",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1-arm64.dmg",
+  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1-x86_64.dmg",
+  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1.msi",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1.exe",
+  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1.deb",
+  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1.AppImage",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
   "changelogHistory": [
+    {
+      "versionCode": 54,
+      "versionName": "3.4.1",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "Articles avant le profil",
+          "text": "Au POS, les produits ne sont plus grisés tant qu'aucun profil n'est choisi : on peut remplir le panier, puis scanner le bénévole ou l'invité à qui facturer. La vente ne se valide qu'une fois le profil trouvé."
+        },
+        {
+          "title": "Montant manuel",
+          "text": "La case « Montant manuel » n'affiche plus de cadre à l'intérieur du carré vert."
+        }
+      ]
+    },
     {
       "versionCode": 53,
       "versionName": "3.4.0",

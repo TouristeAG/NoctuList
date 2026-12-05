@@ -4,6 +4,21 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 3.4.1 — 2026-12-05
+
+Optional update: devices from 3.3.1 keep working; it changes no rules and no site.
+
+### Changes
+
+- **POS: items before the profile.** Product and manual amount tiles are no longer greyed out while no profile is selected, so the cart can be filled first and the volunteer or guest to charge scanned after. "Validate sale" stays disabled until a profile is found.
+- **Deposit returns** added before the profile are checked when the sale is validated.
+
+### Fixes
+
+- The "Manual amount" tile no longer shows a box inside its green square.
+
+---
+
 ## 3.4.0 — 2026-12-04
 
 Optional update: devices from 3.3.1 keep working; it changes no rules and no site. The cloakroom mode only exists on updated devices.
