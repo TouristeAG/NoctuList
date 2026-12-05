@@ -100,6 +100,7 @@ import com.eventmanager.app.resources.Res
 import com.eventmanager.app.ui.components.KeepAwakeSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeSettingRow
 import com.eventmanager.app.resources.save
+import com.eventmanager.app.resources.settings_category_spaces
 import com.eventmanager.app.resources.setup_signed_in_as
 import com.eventmanager.app.resources.sync_backup_page_title
 import com.eventmanager.app.resources.sync_connection_page_title
@@ -1938,7 +1939,9 @@ actual fun SettingsScreen(
     val showSyncStatusDialog by viewModel.showSyncStatusDialog.collectAsState()
     val guestFormsEnabled by viewModel.guestFormsEnabled.collectAsState()
     val billeterieSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
-    
+    val enabledSpaces by viewModel.enabledSpaces.collectAsState()
+    var showSpacesSettings by remember { mutableStateOf(false) }
+
     // Check if JSON key file exists on first load
     LaunchedEffect(Unit) {
         if (fileManager.hasServiceAccountKey()) {
@@ -2315,6 +2318,23 @@ actual fun SettingsScreen(
                     context = context,
                     editable = canEditInstitutionSettings,
                     onInstitutionLogoBytes = { viewModel.setInstitutionLogo(it) },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            ExpandableSettingsCategory(
+                title = stringResource(Res.string.settings_category_spaces),
+                icon = Icons.Default.Apps,
+                isExpanded = showSpacesSettings,
+                onToggleExpanded = { showSpacesSettings = !showSpacesSettings },
+            ) {
+                com.eventmanager.app.ui.components.settings.SpacesSettingsContent(
+                    spaces = enabledSpaces,
+                    cloakroomAvailable = settingsManager.getBackendType() ==
+                        com.eventmanager.app.data.remote.BackendType.FIREBASE,
+                    canEdit = canEditInstitutionSettings,
+                    onChange = viewModel::setSpaceEnabled,
                 )
             }
 
@@ -4274,7 +4294,7 @@ actual fun SettingsScreen(
             }
         }
 
-        if (viewModel.isCloakroomEnabled()) {
+        if (enabledSpaces.cloakroom) {
             Spacer(modifier = Modifier.height(24.dp))
 
             Card(

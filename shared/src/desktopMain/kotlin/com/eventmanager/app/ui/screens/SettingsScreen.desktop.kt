@@ -94,6 +94,7 @@ private enum class DesktopSettingsNav {
     SyncBackup,
     SyncSheets,
     Association,
+    Spaces,
     Email,
     Maintenance,
     Catalog,
@@ -223,6 +224,7 @@ actual fun SettingsScreen(
                 add(DesktopSettingsNavItem(DesktopSettingsNav.SyncSheets, stringResource(Res.string.sync_sheets_page_title), Icons.Default.Sync))
             }
             add(DesktopSettingsNavItem(DesktopSettingsNav.Association, stringResource(Res.string.settings_category_association), Icons.Default.Business))
+            add(DesktopSettingsNavItem(DesktopSettingsNav.Spaces, stringResource(Res.string.settings_category_spaces), Icons.Default.Apps))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Email, stringResource(Res.string.settings_category_email), Icons.Default.Email))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Maintenance, stringResource(Res.string.settings_category_maintenance), Icons.Default.Build))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Catalog, stringResource(Res.string.settings_category_catalog), Icons.Default.Category))
@@ -278,6 +280,7 @@ actual fun SettingsScreen(
     val announcementsVenues by viewModel.venues.collectAsState()
     val guestFormsEnabled by viewModel.guestFormsEnabled.collectAsState()
     val billeterieSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
+    val enabledSpaces by viewModel.enabledSpaces.collectAsState()
 
     val readerClearedToast = stringResource(Res.string.external_reader_cleared_toast)
 
@@ -471,6 +474,19 @@ actual fun SettingsScreen(
                     onInstitutionLogoBytes = { viewModel.setInstitutionLogo(it) },
                 )
             }
+            DesktopSettingsCategory(
+                section = DesktopSettingsNav.Spaces,
+                selectedSection = selectedSection,
+                title = stringResource(Res.string.settings_category_spaces),
+                icon = Icons.Default.Apps,
+            ) {
+                com.eventmanager.app.ui.components.settings.SpacesSettingsContent(
+                    spaces = enabledSpaces,
+                    cloakroomAvailable = isFirebaseBackend,
+                    canEdit = canEditInstitutionSettings,
+                    onChange = viewModel::setSpaceEnabled,
+                )
+            }
         }
 
         if (variant == SettingsScreenVariant.Full || variant == SettingsScreenVariant.BilleterieBasic || variant == SettingsScreenVariant.PosBasic) {
@@ -584,7 +600,7 @@ actual fun SettingsScreen(
                     buttonLabel = stringResource(Res.string.manage_venues),
                     onClick = onNavigateToVenueManagement,
                 )
-                if (viewModel.isCloakroomEnabled()) {
+                if (enabledSpaces.cloakroom) {
                     DesktopManagementCard(
                         title = stringResource(Res.string.cloakroom_management_title),
                         description = stringResource(Res.string.cloakroom_management_description),

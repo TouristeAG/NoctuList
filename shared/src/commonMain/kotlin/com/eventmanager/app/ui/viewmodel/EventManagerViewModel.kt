@@ -1051,6 +1051,34 @@ class EventManagerViewModel(
             settingsManagerCached?.isAnnouncementsNonAdminSendEnabled() ?: false
     }
 
+    private val _enabledSpaces = MutableStateFlow(
+        EnabledSpaces.from(getActiveBackendType(), settingsManagerCached),
+    )
+
+    /**
+     * Spaces this device shows, set by an org admin for every device. Screens collect it so a
+     * change synced from another device shows up in place.
+     */
+    val enabledSpaces: StateFlow<EnabledSpaces> = _enabledSpaces.asStateFlow()
+
+    fun setSpaceEnabled(space: AppSpace, enabled: Boolean) {
+        val settings = settingsManagerCached ?: return
+        when (space) {
+            AppSpace.TICKETING -> settings.setTicketingSpaceEnabled(enabled)
+            AppSpace.POS -> settings.setPosSpaceEnabled(enabled)
+            AppSpace.CLOAKROOM -> {
+                if (getActiveBackendType() != BackendType.FIREBASE) return
+                settings.setCloakroomSpaceEnabled(enabled)
+            }
+        }
+        publishEnabledSpaces()
+        backupInstitutionSettingsToSheets()
+    }
+
+    private fun publishEnabledSpaces() {
+        _enabledSpaces.value = EnabledSpaces.from(getActiveBackendType(), settingsManagerCached)
+    }
+
     private val _posSubcategories = MutableStateFlow(
         if (getActiveBackendType() == BackendType.FIREBASE) {
             settingsManagerCached?.getPosSubcategories().orEmpty()
@@ -4955,7 +4983,8 @@ class EventManagerViewModel(
     }
 
     // Venue operations
-    fun isCloakroomEnabled(): Boolean = getActiveBackendType() == BackendType.FIREBASE
+    /** Snapshot for non-UI code; screens collect [enabledSpaces] instead. */
+    fun isCloakroomEnabled(): Boolean = enabledSpaces.value.cloakroom
 
     /** Configured org ids in ALL mode, else the active org. */
     fun cloakroomOrgIds(): Set<String> {
@@ -7686,6 +7715,7 @@ class EventManagerViewModel(
                 }
                 publishProfilePhotosUploadEnabled()
                 publishAnnouncementsBilleterieSendEnabled()
+                publishEnabledSpaces()
                 publishPosSubcategories()
                 publishTemporaryGuestSettings()
                 publishGuestFormSettings()

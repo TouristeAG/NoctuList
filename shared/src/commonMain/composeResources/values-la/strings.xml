@@ -1648,6 +1648,9 @@
     <string name="settings_category_developer">Elit &amp; Debugging</string>
     <string name="settings_category_maintenance">Maintenance</string>
     <string name="settings_category_catalog">Catalogus et loci</string>
+    <string name="settings_category_spaces">Spatia</string>
+    <string name="spaces_settings_intro">Spatium exstinctum ex pagina prima et ex optionibus in omnibus instrumentis societatis evanescit.</string>
+    <string name="spaces_settings_admin_only">Solus administrator societatis spatia mutare potest.</string>
 <!-- App Icon Settings -->
     <string name="app_icon_title">App icon</string>
     <string name="app_icon_description">Malle icon style tuum</string>

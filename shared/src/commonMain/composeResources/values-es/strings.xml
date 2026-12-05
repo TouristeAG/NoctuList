@@ -1491,6 +1491,9 @@
     <string name="settings_category_developer">Desarrollador y depuración</string>
     <string name="settings_category_maintenance">Mantenimiento</string>
     <string name="settings_category_catalog">Catálogo y lugares</string>
+    <string name="settings_category_spaces">Espacios</string>
+    <string name="spaces_settings_intro">Un espacio desactivado desaparece de la pantalla de inicio y de los ajustes en todos los dispositivos de la organización.</string>
+    <string name="spaces_settings_admin_only">Solo un administrador de la organización puede cambiar los espacios.</string>
 <!-- App Icon Settings -->
     <string name="app_icon_title">Icono de la aplicación</string>
     <string name="app_icon_description">Selecciona tu estilo de icono preferido</string>
