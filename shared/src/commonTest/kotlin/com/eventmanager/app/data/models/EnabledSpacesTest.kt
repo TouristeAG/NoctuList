@@ -39,4 +39,19 @@ class EnabledSpacesTest {
     fun withoutSettingsTheDefaultsApply() {
         assertEquals(EnabledSpaces.DEFAULT, EnabledSpaces.from(BackendType.FIREBASE, null))
     }
+
+    @Test
+    fun photoBoothNeedsFirebaseAndItsToggle() {
+        assertFalse(EnabledSpaces.resolve(BackendType.SHEETS, true, true, true, photoBoothEnabled = true).photobooth)
+        assertFalse(EnabledSpaces.resolve(BackendType.FIREBASE, true, true, true, photoBoothEnabled = false).photobooth)
+        assertTrue(EnabledSpaces.resolve(BackendType.FIREBASE, true, true, true, photoBoothEnabled = true).photobooth)
+    }
+
+    @Test
+    fun photoBoothIsOffByDefaultAndCounts() {
+        assertFalse(EnabledSpaces.DEFAULT.photobooth)
+        val only = EnabledSpaces(ticketing = false, pos = false, cloakroom = false, photobooth = true)
+        assertTrue(only.any)
+        assertEquals(1, only.count)
+    }
 }

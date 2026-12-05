@@ -1070,6 +1070,10 @@ class EventManagerViewModel(
                 if (getActiveBackendType() != BackendType.FIREBASE) return
                 settings.setCloakroomSpaceEnabled(enabled)
             }
+            AppSpace.PHOTOBOOTH -> {
+                if (getActiveBackendType() != BackendType.FIREBASE) return
+                settings.setPhotoBoothSpaceEnabled(enabled)
+            }
         }
         publishEnabledSpaces()
         backupInstitutionSettingsToSheets()

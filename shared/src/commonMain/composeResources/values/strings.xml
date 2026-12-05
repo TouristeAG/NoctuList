@@ -104,6 +104,7 @@
     <string name="keep_screen_on_pos_description">Prevents the screen from sleeping or locking while the POS is open</string>
     <string name="keep_screen_on_billeterie_description">Prevents the screen from sleeping or locking in Ticketing, the guest list and the scanner</string>
     <string name="keep_screen_on_cloakroom_description">Keeps the screen on in the cloakroom</string>
+    <string name="keep_screen_on_photobooth_description">Keeps the screen on in the PhotoBooth</string>
     <string name="keep_screen_on_on_tooltip">Screen stays on</string>
     <string name="keep_screen_on_off_tooltip">Keep screen on</string>
     <string name="clear_app_cache">Clear App Cache</string>

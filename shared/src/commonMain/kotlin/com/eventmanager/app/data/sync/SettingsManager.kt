@@ -114,6 +114,9 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_CLOAKROOM_VIBRATION = "cloakroom_vibration"
         private const val KEY_KEEP_SCREEN_ON_CLOAKROOM = "keep_screen_on_cloakroom"
         private const val KEY_CLOAKROOM_INVENTORY = "cloakroom_inventory"
+        private const val KEY_KEEP_SCREEN_ON_PHOTOBOOTH = "keep_screen_on_photobooth"
+        private const val KEY_PHOTOBOOTH_CAMERA_ID = "photobooth_camera_id"
+        private const val KEY_PHOTOBOOTH_EXIT_LOCK = "photobooth_exit_lock"
         private const val KEY_KEEP_SCREEN_ON_BILLETERIE = "keep_screen_on_billeterie"
         /** Legacy: was also updated on upload-only paths; still read for migration. */
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
@@ -240,6 +243,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_SPACE_TICKETING_ENABLED = "space_ticketing_enabled"
         private const val KEY_SPACE_POS_ENABLED = "space_pos_enabled"
         private const val KEY_SPACE_CLOAKROOM_ENABLED = "space_cloakroom_enabled"
+        private const val KEY_SPACE_PHOTOBOOTH_ENABLED = "space_photobooth_enabled"
         private const val KEY_VOLUNTEER_PORTAL_ENABLED = "volunteer_portal_enabled"
         private const val KEY_VOLUNTEER_PORTAL_GOOGLE_ENABLED = "volunteer_portal_google_enabled"
         private const val KEY_VOLUNTEER_PORTAL_SHOW_LOGO = "volunteer_portal_show_logo"
@@ -501,6 +505,14 @@ class SettingsManager(private val storage: AppStorage) {
     fun setCloakroomSpaceEnabled(enabled: Boolean) {
         storage.putBoolean(KEY_SPACE_CLOAKROOM_ENABLED, enabled)
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED)
+    }
+
+    /** The toggle alone: the PhotoBooth also needs the Firebase backend (see `EnabledSpaces`). */
+    fun isPhotoBoothSpaceEnabled(): Boolean = storage.getBoolean(KEY_SPACE_PHOTOBOOTH_ENABLED, false)
+
+    fun setPhotoBoothSpaceEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_SPACE_PHOTOBOOTH_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED)
     }
 
     /** Opt-in: off by default, so no public form surface exists unless the admin turns it on. */
@@ -1494,6 +1506,7 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.SPACE_TICKETING_ENABLED -> isTicketingSpaceEnabled().toString()
             InstitutionSettingsKeys.SPACE_POS_ENABLED -> isPosSpaceEnabled().toString()
             InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED -> isCloakroomSpaceEnabled().toString()
+            InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED -> isPhotoBoothSpaceEnabled().toString()
             InstitutionSettingsKeys.POS_SUBCATEGORIES ->
                 storage.getString(KEY_POS_SUBCATEGORIES, "") ?: ""
             InstitutionSettingsKeys.TEMP_GUEST_VENUE_ACCESSES ->
@@ -1694,6 +1707,11 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED ->
                 storage.putBoolean(
                     KEY_SPACE_CLOAKROOM_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED ->
+                storage.putBoolean(
+                    KEY_SPACE_PHOTOBOOTH_ENABLED,
                     value.trim().equals("true", ignoreCase = true),
                 )
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_ENABLED ->
@@ -1989,6 +2007,16 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun isKeepScreenOnCloakroomEnabled(): Boolean = storage.getBoolean(KEY_KEEP_SCREEN_ON_CLOAKROOM, false)
     fun setKeepScreenOnCloakroomEnabled(enabled: Boolean) = storage.putBoolean(KEY_KEEP_SCREEN_ON_CLOAKROOM, enabled)
+
+    fun isKeepScreenOnPhotoBoothEnabled(): Boolean = storage.getBoolean(KEY_KEEP_SCREEN_ON_PHOTOBOOTH, false)
+    fun setKeepScreenOnPhotoBoothEnabled(enabled: Boolean) = storage.putBoolean(KEY_KEEP_SCREEN_ON_PHOTOBOOTH, enabled)
+
+    /** Id of the camera this device uses for the booth; empty means the default camera. */
+    fun getPhotoBoothCameraId(): String = storage.getString(KEY_PHOTOBOOTH_CAMERA_ID, "").orEmpty()
+    fun setPhotoBoothCameraId(id: String) = storage.putString(KEY_PHOTOBOOTH_CAMERA_ID, id)
+
+    fun isPhotoBoothExitLockEnabled(): Boolean = storage.getBoolean(KEY_PHOTOBOOTH_EXIT_LOCK, false)
+    fun setPhotoBoothExitLockEnabled(enabled: Boolean) = storage.putBoolean(KEY_PHOTOBOOTH_EXIT_LOCK, enabled)
 
     fun getCloakroomInventoryJson(): String = storage.getString(KEY_CLOAKROOM_INVENTORY, "").orEmpty()
     fun saveCloakroomInventoryJson(json: String) = storage.putString(KEY_CLOAKROOM_INVENTORY, json)

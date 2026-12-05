@@ -104,6 +104,7 @@
     <string name="keep_screen_on_pos_description">POS खुला रहने तक स्क्रीन को स्लीप या लॉक होने से रोकता है</string>
     <string name="keep_screen_on_billeterie_description">टिकटिंग, अतिथि सूची और स्कैनर में स्क्रीन को स्लीप या लॉक होने से रोकता है</string>
     <string name="keep_screen_on_cloakroom_description">क्लोकरूम में स्क्रीन को चालू रखता है</string>
+    <string name="keep_screen_on_photobooth_description">फ़ोटोबूथ में स्क्रीन को चालू रखता है</string>
     <string name="keep_screen_on_on_tooltip">स्क्रीन चालू रहेगी</string>
     <string name="keep_screen_on_off_tooltip">स्क्रीन चालू रखें</string>
     <string name="clear_app_cache">ऐप कैश साफ़ करें</string>

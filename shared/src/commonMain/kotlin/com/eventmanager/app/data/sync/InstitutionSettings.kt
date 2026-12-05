@@ -67,6 +67,9 @@ object InstitutionSettingsKeys {
     /** Vestiaire space (Firebase only). Off by default. */
     const val SPACE_CLOAKROOM_ENABLED = "space_cloakroom_enabled"
 
+    /** PhotoBooth space (Firebase only). Off by default. */
+    const val SPACE_PHOTOBOOTH_ENABLED = "space_photobooth_enabled"
+
     /** JSON list of [{category, name}] — admin-defined POS sub-categories (Firebase backend only). */
     const val POS_SUBCATEGORIES = "pos_subcategories"
 
@@ -243,6 +246,7 @@ object InstitutionSettingsKeys {
         SPACE_TICKETING_ENABLED,
         SPACE_POS_ENABLED,
         SPACE_CLOAKROOM_ENABLED,
+        SPACE_PHOTOBOOTH_ENABLED,
         POS_SUBCATEGORIES,
         DRIVE_IMPORT_ENABLED,
         VOLUNTEER_PORTAL_ENABLED,
@@ -270,6 +274,7 @@ object InstitutionSettingsKeys {
         FIREBASE_ORG_INVITATIONS,
         // The Vestiaire only exists on Firebase.
         SPACE_CLOAKROOM_ENABLED,
+        SPACE_PHOTOBOOTH_ENABLED,
         POS_SUBCATEGORIES,
         DRIVE_IMPORT_ENABLED,
         VOLUNTEER_PORTAL_ENABLED,

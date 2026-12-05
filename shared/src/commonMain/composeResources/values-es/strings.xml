@@ -103,6 +103,7 @@
     <string name="keep_screen_on_pos_description">Evita que la pantalla se suspenda o se bloquee mientras el POS está abierto</string>
     <string name="keep_screen_on_billeterie_description">Evita que la pantalla se suspenda o se bloquee en la taquilla, la lista de invitados y el escáner</string>
     <string name="keep_screen_on_cloakroom_description">Mantiene la pantalla encendida en el guardarropa</string>
+    <string name="keep_screen_on_photobooth_description">Mantiene la pantalla encendida en el PhotoBooth</string>
     <string name="keep_screen_on_on_tooltip">Pantalla siempre encendida</string>
     <string name="keep_screen_on_off_tooltip">Mantener la pantalla encendida</string>
     <string name="clear_app_cache">Borrar caché de la aplicación</string>
