@@ -66,8 +66,19 @@ class PhotoBoothSession(private val store: SessionPhotoStore) {
     val selectedIds: StateFlow<Set<String>> = _selectedIds
     val isFull: Boolean get() = _photos.value.size >= MAX_PHOTOS
 
-    fun add(photo: SessionPhoto): Boolean = synchronized(lock) {
-        if (_photos.value.size >= MAX_PHOTOS) return false
+    /** Number of groups that have left; +1 at each [end]. Readable from any thread. */
+    @Volatile var epoch: Int = 0
+        private set
+
+    /**
+     * Adds a photo to the current group. A saving thread should read [epoch] when its shot sequence starts and
+     * pass it here: a photo of a group that has already left is refused. Any refused photo has its files deleted.
+     */
+    fun add(photo: SessionPhoto, epoch: Int = this.epoch): Boolean = synchronized(lock) {
+        if (epoch != this.epoch || _photos.value.size >= MAX_PHOTOS) {
+            store.delete(photo)
+            return false
+        }
         _photos.value = _photos.value + photo
         true
     }
@@ -87,12 +98,11 @@ class PhotoBoothSession(private val store: SessionPhotoStore) {
         _selectedIds.value = if (id in s) s - id else if (_photos.value.any { it.id == id }) s + id else s
     }
 
-    fun end() {
-        synchronized(lock) {
-            _photos.value = emptyList()
-            _selectedIds.value = emptySet()
-        }
+    fun end() = synchronized(lock) {
+        _photos.value = emptyList()
+        _selectedIds.value = emptySet()
         store.clear()
+        epoch++
     }
 
     companion object { const val MAX_PHOTOS = 30 }

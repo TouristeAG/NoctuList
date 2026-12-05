@@ -45,4 +45,30 @@ class PhotoBoothSessionTest {
         val blocked = File(dir, "file").apply { parentFile.mkdirs(); writeText("x") }
         assertNull(SessionPhotoStore(blocked).save("a", byteArrayOf(1), byteArrayOf(1)))
     }
+
+    @Test fun refusedThirtyFirstPhotoLeavesNoFiles() {
+        repeat(30) { session.add(photo("p$it")) }
+        assertFalse(session.add(photo("extra")))
+        assertFalse(File(dir, "extra.jpg").exists()); assertFalse(File(dir, "extra_t.jpg").exists())
+    }
+    @Test fun photoOfAGroupThatLeftIsRefusedAndWiped() {
+        val epochAtStart = session.epoch
+        val late = photo("late")
+        session.end()
+        assertFalse(session.add(late, epochAtStart))
+        assertFalse(File(dir, "late.jpg").exists()); assertFalse(File(dir, "late_t.jpg").exists())
+        assertTrue(session.photos.value.isEmpty())
+    }
+    @Test fun epochIncreasesAtEachEnd() {
+        assertEquals(0, session.epoch); session.end(); assertEquals(1, session.epoch); session.end(); assertEquals(2, session.epoch)
+    }
+    @Test fun sessionIsReusableAfterEnd() {
+        session.end()
+        assertTrue(session.add(photo("next")))
+        assertEquals(listOf("next"), session.photos.value.map { it.id })
+    }
+    @Test fun folderIsEmptyAfterEnd() {
+        session.add(photo("a")); session.add(photo("b")); session.end()
+        assertTrue(dir.listFiles().isNullOrEmpty())
+    }
 }
