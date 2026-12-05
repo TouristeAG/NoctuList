@@ -224,6 +224,9 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_TEMP_GUEST_VENUE_ACCESSES = "temp_guest_venue_accesses"
         private const val KEY_TEMP_GUEST_CREDITS_ENABLED = "temp_guest_credits_enabled"
         private const val KEY_GUEST_FORMS_ENABLED = "guest_forms_enabled"
+        private const val KEY_SPACE_TICKETING_ENABLED = "space_ticketing_enabled"
+        private const val KEY_SPACE_POS_ENABLED = "space_pos_enabled"
+        private const val KEY_SPACE_CLOAKROOM_ENABLED = "space_cloakroom_enabled"
         private const val KEY_VOLUNTEER_PORTAL_ENABLED = "volunteer_portal_enabled"
         private const val KEY_VOLUNTEER_PORTAL_GOOGLE_ENABLED = "volunteer_portal_google_enabled"
         private const val KEY_VOLUNTEER_PORTAL_SHOW_LOGO = "volunteer_portal_show_logo"
@@ -463,6 +466,28 @@ class SettingsManager(private val storage: AppStorage) {
     fun setTemporaryGuestCreditsEnabled(enabled: Boolean) {
         storage.putBoolean(KEY_TEMP_GUEST_CREDITS_ENABLED, enabled)
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.TEMP_GUEST_CREDITS_ENABLED)
+    }
+
+    fun isTicketingSpaceEnabled(): Boolean = storage.getBoolean(KEY_SPACE_TICKETING_ENABLED, true)
+
+    fun setTicketingSpaceEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_SPACE_TICKETING_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_TICKETING_ENABLED)
+    }
+
+    fun isPosSpaceEnabled(): Boolean = storage.getBoolean(KEY_SPACE_POS_ENABLED, true)
+
+    fun setPosSpaceEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_SPACE_POS_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_POS_ENABLED)
+    }
+
+    /** The toggle alone: the Vestiaire also needs the Firebase backend (see `EnabledSpaces`). */
+    fun isCloakroomSpaceEnabled(): Boolean = storage.getBoolean(KEY_SPACE_CLOAKROOM_ENABLED, false)
+
+    fun setCloakroomSpaceEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_SPACE_CLOAKROOM_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED)
     }
 
     /** Opt-in: off by default, so no public form surface exists unless the admin turns it on. */
@@ -1451,6 +1476,9 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.DRIVE_IMPORT_ENABLED -> isDriveImportEnabled().toString()
             InstitutionSettingsKeys.ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED ->
                 isAnnouncementsNonAdminSendEnabled().toString()
+            InstitutionSettingsKeys.SPACE_TICKETING_ENABLED -> isTicketingSpaceEnabled().toString()
+            InstitutionSettingsKeys.SPACE_POS_ENABLED -> isPosSpaceEnabled().toString()
+            InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED -> isCloakroomSpaceEnabled().toString()
             InstitutionSettingsKeys.POS_SUBCATEGORIES ->
                 storage.getString(KEY_POS_SUBCATEGORIES, "") ?: ""
             InstitutionSettingsKeys.TEMP_GUEST_VENUE_ACCESSES ->
@@ -1636,6 +1664,21 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.GUEST_FORMS_ENABLED ->
                 storage.putBoolean(
                     KEY_GUEST_FORMS_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.SPACE_TICKETING_ENABLED ->
+                storage.putBoolean(
+                    KEY_SPACE_TICKETING_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.SPACE_POS_ENABLED ->
+                storage.putBoolean(
+                    KEY_SPACE_POS_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED ->
+                storage.putBoolean(
+                    KEY_SPACE_CLOAKROOM_ENABLED,
                     value.trim().equals("true", ignoreCase = true),
                 )
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_ENABLED ->
