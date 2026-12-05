@@ -100,15 +100,16 @@ fun rememberWideWelcomeFontFamily(): FontFamily {
 }
 
 /**
- * Two or three card welcome chooser used on desktop and large tablets.
+ * Welcome chooser used on desktop and large tablets: one card per space that is on (a null
+ * callback hides its card), Admin always below.
  * Callers own backgrounds / org switcher / platform-specific sync banners.
  */
 @Composable
 fun WideWelcomeContent(
     appName: String,
     onAdminSelected: () -> Unit,
-    onTicketCheckSelected: () -> Unit,
-    onPosSelected: () -> Unit,
+    onTicketCheckSelected: (() -> Unit)?,
+    onPosSelected: (() -> Unit)?,
     modifier: Modifier = Modifier,
     hoverEnabled: Boolean = false,
     syncSlot: @Composable () -> Unit = {},
@@ -152,45 +153,52 @@ fun WideWelcomeContent(
 
         syncSlot()
 
-        Spacer(Modifier.height(36.dp))
+        val cardCount = listOfNotNull(onTicketCheckSelected, onPosSelected, onCloakroomSelected).size
+        if (cardCount > 0) {
+            Spacer(Modifier.height(36.dp))
 
-        Row(
-            modifier = Modifier
-                .widthIn(max = if (onCloakroomSelected != null) 1140.dp else 760.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            WideWelcomeModeCard(
-                title = stringResource(Res.string.ticket_check_mode),
-                subtitle = stringResource(Res.string.welcome_ticketing_hint),
-                icon = Icons.Default.ConfirmationNumber,
-                emphasized = false,
-                fontFamily = welcomeFont,
-                onClick = onTicketCheckSelected,
-                hoverEnabled = hoverEnabled,
-                modifier = Modifier.weight(1f),
-            )
-            WideWelcomeModeCard(
-                title = stringResource(Res.string.pos_welcome_button),
-                subtitle = stringResource(Res.string.welcome_pos_hint),
-                icon = Icons.Default.PointOfSale,
-                emphasized = false,
-                fontFamily = welcomeFont,
-                onClick = onPosSelected,
-                hoverEnabled = hoverEnabled,
-                modifier = Modifier.weight(1f),
-            )
-            if (onCloakroomSelected != null) {
-                WideWelcomeModeCard(
-                    title = stringResource(Res.string.cloakroom_mode),
-                    subtitle = stringResource(Res.string.welcome_cloakroom_hint),
-                    icon = Icons.Default.Checkroom,
-                    emphasized = false,
-                    fontFamily = welcomeFont,
-                    onClick = onCloakroomSelected,
-                    hoverEnabled = hoverEnabled,
-                    modifier = Modifier.weight(1f),
-                )
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 380.dp * cardCount)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                if (onTicketCheckSelected != null) {
+                    WideWelcomeModeCard(
+                        title = stringResource(Res.string.ticket_check_mode),
+                        subtitle = stringResource(Res.string.welcome_ticketing_hint),
+                        icon = Icons.Default.ConfirmationNumber,
+                        emphasized = false,
+                        fontFamily = welcomeFont,
+                        onClick = onTicketCheckSelected,
+                        hoverEnabled = hoverEnabled,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (onPosSelected != null) {
+                    WideWelcomeModeCard(
+                        title = stringResource(Res.string.pos_welcome_button),
+                        subtitle = stringResource(Res.string.welcome_pos_hint),
+                        icon = Icons.Default.PointOfSale,
+                        emphasized = false,
+                        fontFamily = welcomeFont,
+                        onClick = onPosSelected,
+                        hoverEnabled = hoverEnabled,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (onCloakroomSelected != null) {
+                    WideWelcomeModeCard(
+                        title = stringResource(Res.string.cloakroom_mode),
+                        subtitle = stringResource(Res.string.welcome_cloakroom_hint),
+                        icon = Icons.Default.Checkroom,
+                        emphasized = false,
+                        fontFamily = welcomeFont,
+                        onClick = onCloakroomSelected,
+                        hoverEnabled = hoverEnabled,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
 
@@ -229,8 +237,8 @@ fun WideWelcomeContent(
 fun CompactWelcomeContent(
     appName: String,
     onAdminSelected: () -> Unit,
-    onTicketCheckSelected: () -> Unit,
-    onPosSelected: () -> Unit,
+    onTicketCheckSelected: (() -> Unit)?,
+    onPosSelected: (() -> Unit)?,
     isLandscape: Boolean,
     modifier: Modifier = Modifier,
     syncSlot: @Composable () -> Unit = {},
@@ -251,22 +259,26 @@ fun CompactWelcomeContent(
     val welcomeFont = rememberWideWelcomeFontFamily()
 
     val modes = buildList {
-        add(
-            CompactWelcomeMode(
-                title = stringResource(Res.string.ticket_check_mode),
-                subtitle = stringResource(Res.string.welcome_ticketing_hint),
-                icon = Icons.Default.ConfirmationNumber,
-                onClick = onTicketCheckSelected,
-            ),
-        )
-        add(
-            CompactWelcomeMode(
-                title = stringResource(Res.string.pos_welcome_button),
-                subtitle = stringResource(Res.string.welcome_pos_hint),
-                icon = Icons.Default.PointOfSale,
-                onClick = onPosSelected,
-            ),
-        )
+        if (onTicketCheckSelected != null) {
+            add(
+                CompactWelcomeMode(
+                    title = stringResource(Res.string.ticket_check_mode),
+                    subtitle = stringResource(Res.string.welcome_ticketing_hint),
+                    icon = Icons.Default.ConfirmationNumber,
+                    onClick = onTicketCheckSelected,
+                ),
+            )
+        }
+        if (onPosSelected != null) {
+            add(
+                CompactWelcomeMode(
+                    title = stringResource(Res.string.pos_welcome_button),
+                    subtitle = stringResource(Res.string.welcome_pos_hint),
+                    icon = Icons.Default.PointOfSale,
+                    onClick = onPosSelected,
+                ),
+            )
+        }
         if (onCloakroomSelected != null) {
             add(
                 CompactWelcomeMode(
@@ -317,7 +329,7 @@ fun CompactWelcomeContent(
         if (isLandscape) {
             Row(
                 modifier = Modifier
-                    .widthIn(max = 960.dp)
+                    .widthIn(max = 320.dp * modes.size.coerceAtLeast(1))
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -465,6 +465,7 @@ actual fun AppRootContent(
                     enabled = pageAnimationsEnabled,
                     space = SpaceEntrance.Welcome,
                 ) {
+                    val welcomeSpaces by viewModel.enabledSpaces.collectAsState()
                     WelcomeScreen(
                         onAdminSelected = {
                             if (viewModel.isFirebaseAllOrgsMode()) {
@@ -475,15 +476,19 @@ actual fun AppRootContent(
                                 showAdminAuth = true
                             }
                         },
-                        onTicketCheckSelected = {
-                            showWelcome = false
-                            showTicketCheck = true
-                        },
-                        onPosSelected = {
-                            showWelcome = false
-                            showPos = true
-                        },
-                        onCloakroomSelected = if (viewModel.isCloakroomEnabled()) {
+                        onTicketCheckSelected = if (welcomeSpaces.ticketing) {
+                            {
+                                showWelcome = false
+                                showTicketCheck = true
+                            }
+                        } else null,
+                        onPosSelected = if (welcomeSpaces.pos) {
+                            {
+                                showWelcome = false
+                                showPos = true
+                            }
+                        } else null,
+                        onCloakroomSelected = if (welcomeSpaces.cloakroom) {
                             {
                                 showWelcome = false
                                 showCloakroom = true
@@ -729,6 +734,16 @@ actual fun AppRootContent(
                         showTicketCheck = false
                         showWelcome = true
                     }
+                }
+            }
+
+            // An admin turned the Billetterie off (here or on another device): back to the welcome screen.
+            val billeterieSpaces by viewModel.enabledSpaces.collectAsState()
+            LaunchedEffect(billeterieSpaces.ticketing) {
+                if (!billeterieSpaces.ticketing) {
+                    if (billeterieSection == "pos") viewModel.endPosSession()
+                    showTicketCheck = false
+                    showWelcome = true
                 }
             }
 
@@ -2817,8 +2832,8 @@ fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel) {
 @Composable
 fun WelcomeScreen(
     onAdminSelected: () -> Unit,
-    onTicketCheckSelected: () -> Unit,
-    onPosSelected: () -> Unit = {},
+    onTicketCheckSelected: (() -> Unit)?,
+    onPosSelected: (() -> Unit)?,
     showAdminAccessSyncIndicator: Boolean = false,
     viewModel: EventManagerViewModel? = null,
     onCloakroomSelected: (() -> Unit)? = null,
@@ -2867,13 +2882,17 @@ fun WelcomeScreen(
                         performStrongHaptic(vibrator)
                         onAdminSelected()
                     },
-                    onTicketCheckSelected = {
-                        performStrongHaptic(vibrator)
-                        onTicketCheckSelected()
+                    onTicketCheckSelected = onTicketCheckSelected?.let { select ->
+                        {
+                            performStrongHaptic(vibrator)
+                            select()
+                        }
                     },
-                    onPosSelected = {
-                        performStrongHaptic(vibrator)
-                        onPosSelected()
+                    onPosSelected = onPosSelected?.let { select ->
+                        {
+                            performStrongHaptic(vibrator)
+                            select()
+                        }
                     },
                     onCloakroomSelected = onCloakroomSelected?.let { select ->
                         {
@@ -2935,13 +2954,17 @@ fun WelcomeScreen(
                     performStrongHaptic(vibrator)
                     onAdminSelected()
                 },
-                onTicketCheckSelected = {
-                    performStrongHaptic(vibrator)
-                    onTicketCheckSelected()
+                onTicketCheckSelected = onTicketCheckSelected?.let { select ->
+                    {
+                        performStrongHaptic(vibrator)
+                        select()
+                    }
                 },
-                onPosSelected = {
-                    performStrongHaptic(vibrator)
-                    onPosSelected()
+                onPosSelected = onPosSelected?.let { select ->
+                    {
+                        performStrongHaptic(vibrator)
+                        select()
+                    }
                 },
                 onCloakroomSelected = onCloakroomSelected?.let { select ->
                     {

@@ -50,6 +50,15 @@ fun CloakroomFlow(
     var sectionName by rememberSaveable { mutableStateOf(CloakroomSection.Scan.name) }
     val section = CloakroomSection.valueOf(sectionName)
 
+    // An admin turned the Vestiaire off (here or on another device): back to the welcome screen.
+    val spaces by viewModel.enabledSpaces.collectAsState()
+    LaunchedEffect(spaces.cloakroom) {
+        if (!spaces.cloakroom) {
+            if (section == CloakroomSection.Pos) viewModel.endPosSession()
+            onExit()
+        }
+    }
+
     val venues by viewModel.venues.collectAsState()
     val cards by viewModel.cloakroomCards.collectAsState()
     val orgIds = viewModel.cloakroomOrgIds()

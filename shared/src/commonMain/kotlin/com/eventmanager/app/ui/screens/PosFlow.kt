@@ -47,6 +47,13 @@ fun PosFlow(
         performPosFlowExit(viewModel, onBack)
     }
 
+    // An admin turned the POS off (here or on another device): leave it the normal way, which
+    // lands on the welcome screen, the Billetterie home or the Vestiaire scan screen.
+    val spaces by viewModel.enabledSpaces.collectAsState()
+    LaunchedEffect(spaces.pos) {
+        if (!spaces.pos) leavePos()
+    }
+
     PlatformBackHandler {
         if (showSettings) {
             showSettings = false
