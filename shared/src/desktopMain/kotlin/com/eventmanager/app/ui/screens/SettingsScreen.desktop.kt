@@ -586,13 +586,15 @@ actual fun SettingsScreen(
                     buttonLabel = stringResource(Res.string.manage_shift_types),
                     onClick = onNavigateToJobTypeManagement,
                 )
-                DesktopManagementCard(
-                    title = stringResource(Res.string.sales_items_management_title),
-                    description = stringResource(Res.string.sales_items_management_description),
-                    icon = Icons.Default.PointOfSale,
-                    buttonLabel = stringResource(Res.string.manage_sales_items),
-                    onClick = onNavigateToSalesSheetItemManagement,
-                )
+                if (enabledSpaces.pos) {
+                    DesktopManagementCard(
+                        title = stringResource(Res.string.sales_items_management_title),
+                        description = stringResource(Res.string.sales_items_management_description),
+                        icon = Icons.Default.PointOfSale,
+                        buttonLabel = stringResource(Res.string.manage_sales_items),
+                        onClick = onNavigateToSalesSheetItemManagement,
+                    )
+                }
                 DesktopManagementCard(
                     title = stringResource(Res.string.venue_management_title),
                     description = stringResource(Res.string.venue_management_description),
@@ -1164,6 +1166,7 @@ actual fun SettingsScreen(
                 },
                 billeterieSendEnabled = billeterieSendEnabled,
                 canEditBilleterieSend = canEditBilleterieSendSetting,
+                showNonAdminSend = enabledSpaces.any,
                 onBilleterieSendEnabledChange = if (variant == SettingsScreenVariant.Full) {
                     { enabled -> viewModel.setAnnouncementsBilleterieSendEnabled(enabled) }
                 } else {
@@ -1214,7 +1217,7 @@ actual fun SettingsScreen(
                 },
                 editable = canEditInstitutionSettings,
             )
-            if (variant == SettingsScreenVariant.Full) {
+            if (variant == SettingsScreenVariant.Full && enabledSpaces.pos) {
                 Spacer(modifier.height(12.dp))
                 DesktopPurchaseCreditBufferSetting(
                     settingsManager = settingsManager,

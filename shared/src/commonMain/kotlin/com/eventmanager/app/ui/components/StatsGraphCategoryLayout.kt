@@ -68,6 +68,16 @@ enum class StatsGraphCategory {
     POS_CUSTOMERS,
 }
 
+/** The POS section of the dashboard statistics, hidden when the POS space is off. */
+val StatsGraphCategory.isPos: Boolean
+    get() = when (this) {
+        StatsGraphCategory.POS_SALES,
+        StatsGraphCategory.POS_CREDITS,
+        StatsGraphCategory.POS_MIX,
+        StatsGraphCategory.POS_CUSTOMERS -> true
+        else -> false
+    }
+
 data class StatsGraphCategoryItem(
     val id: StatsGraphCategory,
     val title: String,

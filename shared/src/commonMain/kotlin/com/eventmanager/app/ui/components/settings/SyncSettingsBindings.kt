@@ -95,6 +95,8 @@ class SyncSettingsBindings(
     val onGuestFormsEnabledChange: (Boolean) -> Unit,
     val guestFormsBilleterieValidateEnabled: Boolean,
     val onGuestFormsBilleterieValidateEnabledChange: (Boolean) -> Unit,
+    /** The Billetterie space is on; its form validation switch is hidden otherwise. */
+    val ticketingSpaceEnabled: Boolean,
     val guestFormsPortalValidateEnabled: Boolean,
     val onGuestFormsPortalValidateEnabledChange: (Boolean) -> Unit,
     val guestFormSiteOrigin: String,
@@ -204,6 +206,7 @@ fun rememberSyncSettingsBindings(
     val profilePhotosEnabled by viewModel.profilePhotosUploadEnabled.collectAsState()
     val guestFormsEnabled by viewModel.guestFormsEnabled.collectAsState()
     val guestFormsBilleterieValidateEnabled by viewModel.guestFormsBilleterieValidateEnabled.collectAsState()
+    val enabledSpaces by viewModel.enabledSpaces.collectAsState()
     val guestFormsPortalValidateEnabled by viewModel.guestFormsPortalValidateEnabled.collectAsState()
     val temporaryGuestCreditsEnabled by viewModel.temporaryGuestCreditsEnabled.collectAsState()
     val volunteerPortalEnabled by viewModel.volunteerPortalEnabled.collectAsState()
@@ -402,6 +405,7 @@ fun rememberSyncSettingsBindings(
         onGuestFormsEnabledChange = { viewModel.setGuestFormsEnabled(it) },
         guestFormsBilleterieValidateEnabled = guestFormsBilleterieValidateEnabled,
         onGuestFormsBilleterieValidateEnabledChange = { viewModel.setGuestFormsBilleterieValidateEnabled(it) },
+        ticketingSpaceEnabled = enabledSpaces.ticketing,
         guestFormsPortalValidateEnabled = guestFormsPortalValidateEnabled,
         onGuestFormsPortalValidateEnabledChange = { viewModel.setGuestFormsPortalValidateEnabled(it) },
         guestFormSiteOrigin = viewModel.guestFormSiteOrigin(),

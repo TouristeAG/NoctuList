@@ -3066,6 +3066,7 @@ actual fun SettingsScreen(
                 },
                 billeterieSendEnabled = billeterieSendEnabled,
                 canEditBilleterieSend = canEditBilleterieSendSetting,
+                showNonAdminSend = enabledSpaces.any,
                 onBilleterieSendEnabledChange = if (variant == SettingsScreenVariant.Full) {
                     { enabled -> viewModel.setAnnouncementsBilleterieSendEnabled(enabled) }
                 } else {
@@ -3236,7 +3237,7 @@ actual fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (variant == SettingsScreenVariant.Full) {
+            if (variant == SettingsScreenVariant.Full && enabledSpaces.pos) {
                 var purchaseBufferText by remember {
                     mutableStateOf(settingsManager.getPurchaseCreditBuffer().toString())
                 }
@@ -4199,53 +4200,55 @@ actual fun SettingsScreen(
         Spacer(modifier = Modifier.height(24.dp))
         
         // Sales Items Management Section
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
+        if (enabledSpaces.pos) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.padding(16.dp)
                 ) {
-                    Icon(
-                        Icons.Default.PointOfSale,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.PointOfSale,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = context.getString(R.string.sales_items_management_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
                     Text(
-                        text = context.getString(R.string.sales_items_management_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
+                        text = context.getString(R.string.sales_items_management_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                Text(
-                    text = context.getString(R.string.sales_items_management_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Button(
-                    onClick = onNavigateToSalesSheetItemManagement,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Settings, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(context.getString(R.string.manage_sales_items))
+                    Button(
+                        onClick = onNavigateToSalesSheetItemManagement,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(context.getString(R.string.manage_sales_items))
+                    }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+        }
 
         // Venue Management Section
         Card(

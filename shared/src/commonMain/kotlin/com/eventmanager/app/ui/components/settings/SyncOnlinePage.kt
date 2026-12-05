@@ -116,13 +116,15 @@ private fun FeaturesBlock(b: SyncSettingsBindings, canEdit: Boolean) {
             enabled = canEdit,
             onCheckedChange = b.onGuestFormsEnabledChange,
             expanded = {
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.sync_online_billeterie_validates),
-                    subtitle = null,
-                    checked = b.guestFormsBilleterieValidateEnabled,
-                    enabled = canEdit,
-                    onCheckedChange = b.onGuestFormsBilleterieValidateEnabledChange,
-                )
+                if (b.ticketingSpaceEnabled) {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.sync_online_billeterie_validates),
+                        subtitle = null,
+                        checked = b.guestFormsBilleterieValidateEnabled,
+                        enabled = canEdit,
+                        onCheckedChange = b.onGuestFormsBilleterieValidateEnabledChange,
+                    )
+                }
                 SettingsSwitchRow(
                     title = stringResource(Res.string.sync_online_portal_validates),
                     subtitle = null,

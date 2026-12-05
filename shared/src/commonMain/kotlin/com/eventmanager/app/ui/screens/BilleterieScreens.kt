@@ -60,6 +60,7 @@ fun BilleterieHomeScreen(
     val isPhone = !isTablet()
     val isPeopleCounterVisible = settingsManager.isPeopleCounterVisible()
     val isClockVisible = settingsManager.isBilleterieClockVisible()
+    val spaces by viewModel.enabledSpaces.collectAsState()
     val dateChangeOffsetHours = remember { settingsManager.getDateChangeOffsetHours() }
     val guestListZone = GuestListDefaultZoneId
     val guestListEffectiveToday = rememberGuestListEffectiveToday(
@@ -246,14 +247,16 @@ fun BilleterieHomeScreen(
                 Text(stringResource(Res.string.billeterie_button_scanner), fontWeight = FontWeight.SemiBold)
             }
 
-            OutlinedButton(
-                onClick = onOpenPos,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 16.dp)
-            ) {
-                Icon(Icons.Default.PointOfSale, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.pos_welcome_button), fontWeight = FontWeight.SemiBold)
+            if (spaces.pos) {
+                OutlinedButton(
+                    onClick = onOpenPos,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 16.dp)
+                ) {
+                    Icon(Icons.Default.PointOfSale, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.pos_welcome_button), fontWeight = FontWeight.SemiBold)
+                }
             }
 
             if (isPeopleCounterVisible) {

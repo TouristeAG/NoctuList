@@ -2451,11 +2451,14 @@ fun DashboardScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-        PosAccountingReportEntryCard(
-            onClick = onOpenPosReport,
-            isPhone = isPhone,
-        )
+        val dashboardPosEnabled = viewModel?.let { it.enabledSpaces.collectAsState().value.pos } ?: true
+        if (dashboardPosEnabled) {
+            Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
+            PosAccountingReportEntryCard(
+                onClick = onOpenPosReport,
+                isPhone = isPhone,
+            )
+        }
 
         Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
         GuestListPdfEntryCard(
@@ -2476,6 +2479,7 @@ fun DashboardScreen(
                 isPhone = isPhone,
                 accountTransfers = viewModel?.let { it.accountTransfers.collectAsState().value } ?: emptyList(),
                 salesSheetItems = viewModel?.let { it.salesSheetItems.collectAsState().value } ?: emptyList(),
+                showPos = dashboardPosEnabled,
             )
         }
         

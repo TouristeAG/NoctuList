@@ -47,6 +47,7 @@ fun DashboardScreen(
     val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
     val isPeopleCounterVisible = settingsManager.isPeopleCounterVisible()
     val isStatisticsVisible = settingsManager.isStatisticsVisible()
+    val posEnabled = viewModel?.let { it.enabledSpaces.collectAsState().value.pos } ?: true
     val dateChangeOffsetHours = remember { settingsManager.getDateChangeOffsetHours() }
     val guestListZone = GuestListDefaultZoneId
     val guestListEffectiveToday = rememberGuestListEffectiveToday(
@@ -173,11 +174,13 @@ fun DashboardScreen(
             SendAnnouncementButton(isPhone = isPhone, onClick = { vm.openSendAnnouncementDialog() })
         }
 
-        Spacer(Modifier.height(if (isPhone) 16.dp else 24.dp))
-        PosAccountingReportEntryCard(
-            onClick = onOpenPosReport,
-            isPhone = isPhone,
-        )
+        if (posEnabled) {
+            Spacer(Modifier.height(if (isPhone) 16.dp else 24.dp))
+            PosAccountingReportEntryCard(
+                onClick = onOpenPosReport,
+                isPhone = isPhone,
+            )
+        }
 
         Spacer(Modifier.height(if (isPhone) 16.dp else 24.dp))
         GuestListPdfEntryCard(
@@ -198,6 +201,7 @@ fun DashboardScreen(
                 jobTypeConfigs = jobTypeConfigs,
                 isPhone = isPhone,
                 accountTransfers = accountTransfers,
+                showPos = posEnabled,
                 salesSheetItems = salesSheetItems,
             )
         }

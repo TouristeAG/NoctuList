@@ -51,6 +51,8 @@ fun AnnouncementsSettingsContent(
     billeterieSendEnabled: Boolean = settingsManager.isAnnouncementsNonAdminSendEnabled(),
     canEditBilleterieSend: Boolean = false,
     onBilleterieSendEnabledChange: ((Boolean) -> Unit)? = null,
+    /** False when every space is off: nothing outside Admin could send, so the switch is hidden. */
+    showNonAdminSend: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -144,7 +146,7 @@ fun AnnouncementsSettingsContent(
             }
         }
 
-        if (mode == AnnouncementsSettingsMode.Admin) {
+        if (mode == AnnouncementsSettingsMode.Admin && showNonAdminSend) {
             HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
             SettingsToggleRow(
                 title = stringResource(Res.string.announcements_non_admin_send_title),

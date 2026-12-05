@@ -133,7 +133,7 @@ fun CloakroomFlow(
             else -> CloakroomScanScreen(
                 viewModel = viewModel,
                 venue = venue,
-                showPosButton = true,
+                showPosButton = spaces.pos,
                 onBack = onExit,
                 onOpenSettings = { sectionName = CloakroomSection.Settings.name },
                 onOpenPos = {
