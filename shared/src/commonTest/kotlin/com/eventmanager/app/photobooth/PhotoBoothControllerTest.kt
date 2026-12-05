@@ -8,7 +8,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
@@ -118,5 +120,81 @@ class PhotoBoothControllerTest {
     @Test fun captureThrowingGivesCameraError() = runBlocking {
         val c = controller(this, capture = { error("boom") }); c.shoot(); c.awaitIdle()
         assertEquals(BoothScreen.Capture, c.screen.value); assertEquals(BoothError.CAMERA, c.error.value); assertTrue(session.photos.value.isEmpty())
+    }
+
+    // ---- fix round 1 ----
+
+    @Test fun shootRightAfterEndSessionWhileProcessRunsStartsNoSecondSequence() = runBlocking {
+        val gate = CompletableDeferred<Unit>(); val started = CompletableDeferred<Unit>(); var processCalls = 0
+        val c = controller(this, process = { m, _ -> processCalls++; started.complete(Unit); withContext(NonCancellable) { gate.await(); photo(m) } })
+        c.shoot(); started.await(); c.endSession()
+        c.shoot(); yield()
+        try { assertEquals(1, captures); assertEquals(1, processCalls) } finally { gate.complete(Unit) }
+        c.awaitIdle()
+        assertTrue(session.photos.value.isEmpty()); assertTrue(dir.listFiles().orEmpty().isEmpty())
+        c.shoot(); c.awaitIdle()
+        assertEquals(2, captures); assertEquals(1, session.photos.value.size)
+    }
+    @Test fun shootRightAfterCancelCountdownWhileCaptureRunsStartsNoSecondSequence() = runBlocking {
+        val gate = CompletableDeferred<Unit>(); val started = CompletableDeferred<Unit>()
+        val c = controller(this, capture = { captures++; started.complete(Unit); withContext(NonCancellable) { gate.await() }; frame })
+        c.shoot(); started.await(); c.cancelCountdown()
+        c.shoot(); yield()
+        try { assertEquals(1, captures); assertEquals(BoothScreen.Capture, c.screen.value) } finally { gate.complete(Unit) }
+        c.awaitIdle()
+        assertEquals(BoothScreen.Capture, c.screen.value); assertNull(c.error.value); assertTrue(session.photos.value.isEmpty())
+    }
+    @Test fun photoSavedByProcessAfterEndSessionIsRemovedEvenIfProcessIsCancelledOnReturn() = runBlocking {
+        val gate = CompletableDeferred<Unit>(); val started = CompletableDeferred<Unit>()
+        val c = controller(this, process = { m, _ -> withContext(Dispatchers.Default) { started.complete(Unit); gate.await(); photo(m) } })
+        c.shoot(); started.await(); c.endSession()
+        gate.complete(Unit); c.awaitIdle()
+        assertTrue(session.photos.value.isEmpty()); assertTrue(dir.listFiles().orEmpty().isEmpty())
+        assertEquals(BoothScreen.Capture, c.screen.value); assertNull(c.error.value)
+    }
+    @Test fun tickCallbackThrowingReturnsToCaptureWithCameraError() = runBlocking {
+        val c = PhotoBoothController(this, session, { captures++; frame }, { m, _ -> photo(m) }, waitOneSecond = {}, onTick = { error("boom") })
+        c.shoot(); c.awaitIdle()
+        assertEquals(BoothScreen.Capture, c.screen.value); assertEquals(BoothError.CAMERA, c.error.value); assertEquals(0, captures)
+    }
+    @Test fun endSessionDuringCountdownAndTwiceInARowIsClean() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val c = PhotoBoothController(this, session, { captures++; frame }, { m, _ -> photo(m) }, waitOneSecond = { gate.await() })
+        c.shoot(); yield(); assertTrue(c.screen.value is BoothScreen.Countdown)
+        c.endSession(); c.endSession(); c.awaitIdle()
+        assertEquals(BoothScreen.Capture, c.screen.value); assertNull(c.error.value); assertTrue(session.photos.value.isEmpty()); assertEquals(0, captures)
+    }
+    @Test fun sessionFillingUpWhileProcessRunsGivesSaveErrorAndDeletesThePhoto() = runBlocking {
+        repeat(29) { session.add(photo(PhotoBoothMode.SINGLE)) }
+        val gate = CompletableDeferred<Unit>(); val started = CompletableDeferred<Unit>()
+        val c = controller(this, process = { m, _ -> started.complete(Unit); gate.await(); photo(m) })
+        c.shoot(); started.await()
+        session.add(photo(PhotoBoothMode.SINGLE))
+        gate.complete(Unit); c.awaitIdle()
+        assertEquals(BoothError.SAVE, c.error.value); assertEquals(BoothScreen.Capture, c.screen.value)
+        assertEquals(30, session.photos.value.size); assertEquals(60, dir.listFiles().orEmpty().size)
+    }
+    @Test fun stressShootThenEndSessionOnAnotherThreadNeverLeavesAStaleState() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.Default)
+        val c = controller(scope)
+        repeat(300) {
+            c.shoot(); c.endSession(); c.awaitIdle()
+            assertEquals(BoothScreen.Capture, c.screen.value); assertNull(c.error.value)
+            assertTrue(session.photos.value.isEmpty()); assertTrue(dir.listFiles().orEmpty().isEmpty())
+        }
+        scope.cancel()
+    }
+    @Test fun stressShootThenCancelCountdownNeverLeavesAStaleState() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.Default)
+        val c = controller(scope)
+        repeat(300) {
+            c.shoot(); c.cancelCountdown(); c.awaitIdle()
+            val s = c.screen.value
+            assertNull(c.error.value)
+            if (s is BoothScreen.Result) assertTrue(session.photos.value.any { it.id == s.photoId }) else assertEquals(BoothScreen.Capture, s)
+            assertEquals(session.photos.value.size * 2, dir.listFiles().orEmpty().size)
+            c.endSession()
+        }
+        scope.cancel()
     }
 }
