@@ -35,8 +35,43 @@ object PhotoComposer {
     fun prepareShot(raw: PhotoFrame, mode: PhotoBoothMode, look: ResolvedLook, renderer: LookRenderer, seed: Int): PhotoFrame {
         val (aw, ah) = shotAspect(mode, look)
         val cropped = PhotoFrameOps.centerCrop(raw, aw, ah)
-        val capped = PhotoFrameOps.scaleToMaxEdge(cropped, MAX_EDGE)
+        // The limit binds the delivered file: a framed single is capped so that the shot plus its frame fits.
+        val framed = mode == PhotoBoothMode.SINGLE && look.frame != PrintFrame.NONE
+        val capped = PhotoFrameOps.scaleToMaxEdge(cropped, if (framed) shotCapForFrame(cropped.width, cropped.height, look.frame) else MAX_EDGE)
         return renderer.render(capped, RenderQuality.FINAL, seed)
+    }
+
+    /** Largest long edge for a w x h shot such that the shot plus [frame] has a long edge of [MAX_EDGE] at most. */
+    private fun shotCapForFrame(w: Int, h: Int, frame: PrintFrame): Int {
+        val longEdge = maxOf(w, h)
+        fun fits(cap: Int): Boolean {
+            val sw = if (longEdge <= cap) w else maxOf(1, ((w.toLong() * cap + longEdge / 2) / longEdge).toInt())
+            val sh = if (longEdge <= cap) h else maxOf(1, ((h.toLong() * cap + longEdge / 2) / longEdge).toInt())
+            val (fw, fh) = framedSize(sw, sh, frame)
+            return maxOf(fw, fh) <= MAX_EDGE
+        }
+        if (fits(MAX_EDGE)) return MAX_EDGE
+        var lo = 1
+        var hi = MAX_EDGE
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (fits(mid)) lo = mid else hi = mid - 1
+        }
+        return lo
+    }
+
+    /** Size of a single photo of w x h once its print frame is added. */
+    private fun framedSize(w: Int, h: Int, frame: PrintFrame): Pair<Int, Int> = when (frame) {
+        PrintFrame.NONE -> w to h
+        PrintFrame.THIN_WHITE -> {
+            val border = tenthsOf(minOf(w, h), 30)
+            (w + 2 * border) to (h + 2 * border)
+        }
+        PrintFrame.INSTANT_SQUARE, PrintFrame.INSTANT_MINI -> {
+            val square = frame == PrintFrame.INSTANT_SQUARE
+            val side = tenthsOf(w, if (square) 60 else 70)
+            (w + 2 * side) to (h + side + tenthsOf(w, if (square) 220 else 200))
+        }
     }
 
     fun compose(
@@ -97,14 +132,23 @@ object PhotoComposer {
                 val inset = tenthsOf(short, 40)
                 val logoH = tenthsOf(short, 70)
                 val bottom = h - inset - 1
-                overlays.logo?.let { drawFitted(photo, it, inset, bottom - logoH + 1, w / 2 - inset, logoH, alignRight = false) }
+                val digitH = tenthsOf(short, 35)
+                // Three disjoint boxes: logo left third, caption middle third, stamp at the right edge.
+                // Logo and caption stop short of the stamp so that none of them can collide.
+                val stampLeft = if (stamp.isEmpty()) w else w - inset - DateStampRenderer.width(stamp, digitH)
+                val gap = inset
+                val logoRight = minOf(w / 3 - gap / 2, stampLeft - gap)
+                val captionLeft = w / 3 + gap / 2
+                val captionRight = minOf(2 * w / 3 - gap / 2, stampLeft - gap)
+                overlays.logo?.let { drawFitted(photo, it, inset, bottom - logoH + 1, logoRight - inset, logoH, alignRight = false) }
                 overlays.caption?.let {
-                    drawFitted(photo, it, w / 4, bottom - logoH + 1, w / 2, logoH, alignRight = false, centered = true)
+                    drawFitted(photo, it, captionLeft, bottom - logoH + 1, captionRight - captionLeft, logoH, alignRight = false, centered = true)
                 }
-                DateStampRenderer.draw(photo, stamp, look.dateStamp, w - inset - 1, bottom, tenthsOf(short, 35))
+                DateStampRenderer.draw(photo, stamp, look.dateStamp, w - inset - 1, bottom, digitH)
                 if (look.frame == PrintFrame.NONE) return photo
                 val border = tenthsOf(short, 30)
-                val out = PhotoFrameOps.filled(w + 2 * border, h + 2 * border, WHITE)
+                val (ow, oh) = framedSize(w, h, look.frame)
+                val out = PhotoFrameOps.filled(ow, oh, WHITE)
                 PhotoFrameOps.blit(out, photo, border, border)
                 return out
             }
@@ -113,7 +157,8 @@ object PhotoComposer {
                 val side = tenthsOf(w, if (square) 60 else 70)
                 val top = side
                 val bottomMargin = tenthsOf(w, if (square) 220 else 200)
-                val out = PhotoFrameOps.filled(w + 2 * side, h + top + bottomMargin, WHITE)
+                val (ow, oh) = framedSize(w, h, look.frame)
+                val out = PhotoFrameOps.filled(ow, oh, WHITE)
                 PhotoFrameOps.blit(out, photo, side, top)
                 drawFooter(out, Rect(0, top + h, out.width, bottomMargin), overlays, stamp, look.dateStamp)
                 return out

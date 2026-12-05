@@ -82,4 +82,119 @@ class PhotoComposerTest {
     @Test fun wrongNumberOfShotsIsRejected() {
         assertFailsWith<IllegalArgumentException> { PhotoComposer.compose(PhotoBoothMode.STRIP, four.take(3), look("contax_t2"), PhotoOverlays(), 0L, zone) }
     }
+
+    // ---- Fix round 1: overlays never collide, framed photos keep the size limit ----
+
+    private val logoColor = 0xFFFF00FF.toInt()
+    private val captionColor = 0xFF00FFFF.toInt()
+    private val yellowStamp = 0xFFFFE23A.toInt()
+
+    private class Box(val x0: Int, val y0: Int, val x1: Int, val y1: Int) {
+        fun overlaps(o: Box) = x0 <= o.x1 && o.x0 <= x1 && y0 <= o.y1 && o.y0 <= y1
+        fun inside(x: Int, y: Int, w: Int, h: Int) = x0 >= x && y0 >= y && x1 < x + w && y1 < y + h
+    }
+
+    private fun PhotoFrame.boxOf(color: Int): Box? {
+        var x0 = Int.MAX_VALUE; var y0 = Int.MAX_VALUE; var x1 = -1; var y1 = -1
+        for (i in argb.indices) if (argb[i] == color) {
+            val x = i % width; val y = i / width
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y
+        }
+        return if (x1 < 0) null else Box(x0, y0, x1, y1)
+    }
+
+    private fun solid(w: Int, h: Int, color: Int) = PhotoFrameOps.filled(w, h, color)
+
+    private class Footer(val mode: PhotoBoothMode, val look: ResolvedLook, val shots: List<PhotoFrame>, val x: Int, val y: Int, val w: Int, val h: Int)
+
+    private fun footers(): Map<String, Footer> {
+        val sq = listOf(shot(0xFF222222.toInt(), 1000, 1000))
+        val dark = List(4) { shot(0xFF222222.toInt()) }
+        return mapOf(
+            "strip" to Footer(PhotoBoothMode.STRIP, look("contax_t2"), dark, 50, 3170, 1000, 250),
+            "grid" to Footer(PhotoBoothMode.GRID, look("contax_t2"), dark, 60, 1784, 2280, 260),
+            "polaroid" to Footer(PhotoBoothMode.POLAROID, look("contax_t2"), sq, 120, 1880, 1760, 520),
+            "instant" to Footer(PhotoBoothMode.SINGLE, look("polaroid_sx70"), sq, 0, 1060, 1120, 220),
+        )
+    }
+
+    @Test fun extremeLogosStayInsideTheFooter() {
+        val sizes = listOf(5000 to 20, 20 to 5000, 1 to 1, 6000 to 4000)
+        for ((name, f) in footers()) for ((lw, lh) in sizes) {
+            val out = PhotoComposer.compose(f.mode, f.shots, f.look, PhotoOverlays(logo = solid(lw, lh, logoColor)), 0L, zone)
+            val box = out.boxOf(logoColor)
+            assertTrue(box != null, "$name ${lw}x$lh logo missing")
+            assertTrue(box.inside(f.x, f.y, f.w, f.h), "$name ${lw}x$lh logo leaves the footer")
+            val cap = PhotoComposer.compose(f.mode, f.shots, f.look, PhotoOverlays(caption = solid(lw, lh, captionColor)), 0L, zone)
+            val cbox = cap.boxOf(captionColor)
+            assertTrue(cbox != null, "$name ${lw}x$lh caption missing")
+            assertTrue(cbox.inside(f.x, f.y, f.w, f.h), "$name ${lw}x$lh caption leaves the footer")
+        }
+    }
+
+    /** Boxes of logo, caption and stamp: logo and caption each on their own render so that one cannot hide the other, the stamp (drawn last) with both present. */
+    private fun separateBoxes(mode: PhotoBoothMode, shots: List<PhotoFrame>, look: ResolvedLook, logo: PhotoFrame, caption: PhotoFrame): Triple<Box?, Box?, Box?> {
+        val t = 1_700_000_000_000L
+        val stamped = look.copy(dateStamp = DateStampStyle.YELLOW_DIGITAL)
+        val l = PhotoComposer.compose(mode, shots, stamped, PhotoOverlays(logo = logo), t, zone).boxOf(logoColor)
+        val c = PhotoComposer.compose(mode, shots, stamped, PhotoOverlays(caption = caption), t, zone).boxOf(captionColor)
+        val s = PhotoComposer.compose(mode, shots, stamped, PhotoOverlays(logo = logo, caption = caption), t, zone).boxOf(yellowStamp)
+        return Triple(l, c, s)
+    }
+
+    @Test fun footerLogoCaptionAndStampNeverOverlap() {
+        for ((name, f) in footers()) {
+            val (l, c, s) = separateBoxes(f.mode, f.shots, f.look, solid(6000, 4000, logoColor), solid(5000, 20, captionColor))
+            assertTrue(l != null && c != null && s != null, "$name missing overlay")
+            assertFalse(l.overlaps(c), "$name logo/caption"); assertFalse(l.overlaps(s), "$name logo/stamp ${l.x0},${l.y0},${l.x1},${l.y1} vs ${s.x0},${s.y0},${s.x1},${s.y1}"); assertFalse(c.overlaps(s), "$name caption/stamp")
+            assertTrue(s.inside(f.x, f.y, f.w, f.h), "$name stamp leaves the footer")
+        }
+    }
+
+    @Test fun stampLandsInTheFooterOfStripAndInstantFrame() {
+        for (name in listOf("strip", "instant")) {
+            val f = footers().getValue(name)
+            val out = PhotoComposer.compose(f.mode, f.shots, f.look.copy(dateStamp = DateStampStyle.YELLOW_DIGITAL), PhotoOverlays(), 1_700_000_000_000L, zone)
+            val s = out.boxOf(yellowStamp)
+            assertTrue(s != null, "$name stamp missing")
+            assertTrue(s.inside(f.x, f.y, f.w, f.h), "$name stamp outside the footer")
+        }
+    }
+
+    @Test fun singlePhotoLogoCaptionAndStampHaveTheirOwnBoxes() {
+        val black = listOf(shot(0xFF000000.toInt(), 2400, 1600))
+        val (l, c, s) = separateBoxes(PhotoBoothMode.SINGLE, black, look("contax_t2"), solid(2000, 200, logoColor), solid(2000, 200, captionColor))
+        assertTrue(l != null && c != null && s != null)
+        assertFalse(l.overlaps(c), "logo/caption"); assertFalse(l.overlaps(s), "logo/stamp"); assertFalse(c.overlaps(s), "caption/stamp")
+    }
+
+    @Test fun singlePhotoWithFrameOverlaysStayInsideThePhoto() {
+        val out = PhotoComposer.compose(
+            PhotoBoothMode.SINGLE, listOf(shot(0xFF000000.toInt(), 1200, 800)), look("hasselblad_500c").copy(frame = PrintFrame.THIN_WHITE),
+            PhotoOverlays(logo = solid(6000, 4000, logoColor), caption = solid(5000, 20, captionColor)), 0L, zone,
+        )
+        val border = 24
+        listOf(out.boxOf(logoColor), out.boxOf(captionColor)).forEach {
+            assertTrue(it != null && it.inside(border, border, 1200, 800))
+        }
+    }
+
+    @Test fun framedSinglesKeepTheLongEdgeLimit() {
+        val raw = shot(0xFF445566.toInt(), 4000, 3000)
+        val renderer = LookRenderer(FilmLook.NONE)
+        for (id in listOf("contax_t2", "hasselblad_500c", "polaroid_sx70", "fuji_instax_mini")) {
+            val l = look(id)
+            val prepared = PhotoComposer.prepareShot(raw, PhotoBoothMode.SINGLE, l, renderer, 0)
+            val out = PhotoComposer.compose(PhotoBoothMode.SINGLE, listOf(prepared), l, PhotoOverlays(), 0L, zone)
+            val edge = maxOf(out.width, out.height)
+            assertTrue(edge <= 2400, "$id long edge $edge")
+            assertTrue(edge >= 2390, "$id shrunk too much: $edge")
+        }
+    }
+
+    @Test fun framedSingleWithSquareAspectAndSmallShotsAreUnchanged() {
+        val l = look("polaroid_sx70")
+        val p = PhotoComposer.prepareShot(shot(-1, 1000, 1000), PhotoBoothMode.SINGLE, l, LookRenderer(FilmLook.NONE), 0)
+        assertEquals(1000, p.width); assertEquals(1000, p.height)
+    }
 }
