@@ -3206,4 +3206,16 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="cloakroom_number_title">Número %1$d</string>
     <string name="cloakroom_card_uid_label">Tarjeta</string>
     <string name="cloakroom_former_cards_count">Tarjetas anteriores desactivadas: %1$d</string>
+    <string name="photobooth_camera_photomaton_1925">Photomaton</string>
+    <string name="photobooth_camera_leica_m3">Leica M3</string>
+    <string name="photobooth_camera_hasselblad_500c">Hasselblad 500C</string>
+    <string name="photobooth_camera_kodak_instamatic">Kodak Instamatic</string>
+    <string name="photobooth_camera_polaroid_sx70">Polaroid SX-70</string>
+    <string name="photobooth_camera_canon_ae1">Canon AE-1</string>
+    <string name="photobooth_camera_lomo_lca">Lomo LC-A</string>
+    <string name="photobooth_camera_kodak_disposable">Kodak desechable</string>
+    <string name="photobooth_camera_contax_t2">Contax T2</string>
+    <string name="photobooth_camera_olympus_mju2">Olympus mju-II</string>
+    <string name="photobooth_camera_fuji_instax_mini">Fuji Instax mini</string>
+    <string name="photobooth_camera_digicam_2002">Compacta digital</string>
 </resources>
