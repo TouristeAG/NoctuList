@@ -3,6 +3,7 @@ package com.eventmanager.app.ui.components.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ fun SpacesSettingsContent(
             text = stringResource(Res.string.spaces_settings_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = SettingsKitDefaults.RowHorizontalPadding),
         )
         Column(modifier = Modifier.fillMaxWidth()) {
             SettingsSwitchRow(
@@ -66,6 +68,7 @@ fun SpacesSettingsContent(
                 text = stringResource(Res.string.spaces_settings_admin_only),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = SettingsKitDefaults.RowHorizontalPadding),
             )
         }
     }
