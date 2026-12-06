@@ -16,6 +16,8 @@ import android.view.Display
 import android.view.Surface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
@@ -51,18 +53,27 @@ import java.nio.ByteBuffer
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 private const val CAPTURE_MAX_EDGE = 2400
 private const val CAPTURE_TIMEOUT_MS = 5_000L
 private const val NO_FRAME_TIMEOUT_MS = 5_000L
 private const val WATCHDOG_PERIOD_MS = 1_000L
+private const val FRAME_CAPTURE_WIDTH = 1920
+private const val FRAME_CAPTURE_HEIGHT = 1440
 private const val FRONT = "front"
 private const val BACK = "back"
 
 /**
+ * Lenses whose still capture failed while their frames kept coming (a USB webcam on a TV box, for one). Until the app
+ * is closed, their photos are taken from the frames without trying the still capture again.
+ */
+private val frameCaptureLenses: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
+/**
  * Preview frame from one RGBA_8888 plane: rows may be padded ([rowStride]) and pixels spaced
  * ([pixelStride]). Rotates clockwise by [rotationDegrees] (0, 90, 180 or 270) and shrinks so the long
- * edge is [PHOTOBOOTH_PREVIEW_MAX_EDGE] at most, sampling the nearest source pixel, in a single pass
+ * edge is [maxEdge] at most, sampling the nearest source pixel, in a single pass
  * into the returned frame. Alpha is forced to 0xFF.
  */
 internal fun previewFrameFromRgba(
@@ -74,11 +85,12 @@ internal fun previewFrameFromRgba(
     width: Int,
     height: Int,
     rotationDegrees: Int,
+    maxEdge: Int = PHOTOBOOTH_PREVIEW_MAX_EDGE,
 ): PhotoFrame {
     val quarterTurn = rotationDegrees == 90 || rotationDegrees == 270
     val rotatedW = if (quarterTurn) height else width
     val rotatedH = if (quarterTurn) width else height
-    val (outW, outH) = decodedSize(rotatedW, rotatedH, PHOTOBOOTH_PREVIEW_MAX_EDGE)
+    val (outW, outH) = decodedSize(rotatedW, rotatedH, maxEdge)
     val out = IntArray(outW * outH)
     var k = 0
     for (oy in 0 until outH) {
@@ -103,7 +115,7 @@ internal fun previewFrameFromRgba(
     return PhotoFrame(outW, outH, out)
 }
 
-private fun ImageProxy.toPreviewFrame(): PhotoFrame {
+private fun ImageProxy.toPreviewFrame(maxEdge: Int = PHOTOBOOTH_PREVIEW_MAX_EDGE): PhotoFrame {
     val plane = planes[0]
     val crop = cropRect
     return previewFrameFromRgba(
@@ -115,6 +127,7 @@ private fun ImageProxy.toPreviewFrame(): PhotoFrame {
         width = crop.width(),
         height = crop.height(),
         rotationDegrees = imageInfo.rotationDegrees,
+        maxEdge = maxEdge,
     )
 }
 
@@ -151,6 +164,12 @@ internal class AndroidPhotoBoothCamera(
 
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val pending = HashSet<CompletableDeferred<ByteArray?>>()
+
+    // Photos taken from the frames instead of a still capture: see [frameCaptureLenses].
+    @Volatile private var frameCapture = false
+    private val frameRequest = AtomicReference<CompletableDeferred<PhotoFrame?>?>(null)
+    private var boundOwner: LifecycleOwner? = null
+    private var boundSelector: CameraSelector? = null
 
     @Volatile private var released = false
     private var started = false
@@ -229,15 +248,34 @@ internal class AndroidPhotoBoothCamera(
             _status.value = CameraStatus.UNAVAILABLE
             return
         }
+        boundOwner = lifecycleOwner
+        boundSelector = selector
+        frameCapture = cameraId in frameCaptureLenses || isExternalCamera(cameraProvider, selector)
+        if (!bindUseCases(cameraProvider, lifecycleOwner, selector)) {
+            _status.value = CameraStatus.UNAVAILABLE
+            return
+        }
+        provider = cameraProvider
+        lastFrameAtMs = SystemClock.elapsedRealtime()
+        lifecycle = lifecycleOwner.lifecycle.also { it.addObserver(foregroundObserver) }
+        mainHandler.postDelayed(watchdog, WATCHDOG_PERIOD_MS)
+        val displays = appContext.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        displays?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
+    }
+
+    /**
+     * Binds the frames and, unless photos are taken from the frames, the still capture. Then the frames are asked
+     * large enough to be photos. False when the camera refuses.
+     */
+    private fun bindUseCases(cameraProvider: ProcessCameraProvider, lifecycleOwner: LifecycleOwner, selector: CameraSelector): Boolean {
         val rotation = displayRotation(appContext)
+        val frameSize = if (frameCapture) Size(FRAME_CAPTURE_WIDTH, FRAME_CAPTURE_HEIGHT) else Size(640, 480)
         val analysisUseCase = ImageAnalysis.Builder()
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setResolutionSelector(
                 ResolutionSelector.Builder()
-                    .setResolutionStrategy(
-                        ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
-                    )
+                    .setResolutionStrategy(ResolutionStrategy(frameSize, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
                     .build()
             )
             .setTargetRotation(rotation)
@@ -245,7 +283,7 @@ internal class AndroidPhotoBoothCamera(
         // In-memory captures are never mirrored by CameraX, front lens included.
         // About the size the photo is made at (2400 px long edge), 4:3: the decode never has to bring a 12 MP
         // JPEG down, which a tablet's heap may not afford with four shots in memory.
-        val captureUseCase = ImageCapture.Builder()
+        val captureUseCase = if (frameCapture) null else ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
             .setResolutionSelector(
                 ResolutionSelector.Builder()
@@ -259,20 +297,53 @@ internal class AndroidPhotoBoothCamera(
             .build()
         analysisUseCase.setAnalyzer(analysisExecutor, ::analyze)
         try {
-            cameraProvider.bindToLifecycle(lifecycleOwner, selector, analysisUseCase, captureUseCase)
+            if (captureUseCase == null) {
+                cameraProvider.bindToLifecycle(lifecycleOwner, selector, analysisUseCase)
+            } else {
+                cameraProvider.bindToLifecycle(lifecycleOwner, selector, analysisUseCase, captureUseCase)
+            }
         } catch (_: Exception) {
             analysisUseCase.clearAnalyzer()
-            _status.value = CameraStatus.UNAVAILABLE
-            return
+            return false
         }
-        provider = cameraProvider
         analysis = analysisUseCase
         imageCapture = captureUseCase
+        return true
+    }
+
+    /** A USB camera: its still capture is often broken while its frames are fine, so photos come from the frames. */
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+    private fun isExternalCamera(cameraProvider: ProcessCameraProvider, selector: CameraSelector): Boolean =
+        runCatching {
+            val info = selector.filter(cameraProvider.availableCameraInfos).firstOrNull() ?: return false
+            Camera2CameraInfo.from(info).getCameraCharacteristic(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL) ==
+                CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_EXTERNAL
+        }.getOrDefault(false)
+
+    /**
+     * After a still capture that failed while frames kept coming: from now on photos are taken from the frames, asked
+     * larger. Main thread. False when the camera could not be bound again.
+     */
+    private fun switchToFrameCapture(): Boolean {
+        if (released) return false
+        if (frameCapture) return true
+        val cameraProvider = provider ?: return false
+        val owner = boundOwner ?: return false
+        val selector = boundSelector ?: return false
+        analysis?.clearAnalyzer()
+        val useCases = listOfNotNull(analysis, imageCapture)
+        if (useCases.isNotEmpty()) runCatching { cameraProvider.unbind(*useCases.toTypedArray()) }
+        analysis = null
+        imageCapture = null
+        frameCapture = true
+        frameCaptureLenses.add(cameraId)
         lastFrameAtMs = SystemClock.elapsedRealtime()
-        lifecycle = lifecycleOwner.lifecycle.also { it.addObserver(foregroundObserver) }
-        mainHandler.postDelayed(watchdog, WATCHDOG_PERIOD_MS)
-        val displays = appContext.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
-        displays?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
+        if (!bindUseCases(cameraProvider, owner, selector)) {
+            _preview.value = null
+            _status.value = CameraStatus.UNAVAILABLE
+            return false
+        }
+        return true
     }
 
     /** The requested lens, else the other one. Empty or unknown ids ask for the front lens. */
@@ -288,6 +359,16 @@ internal class AndroidPhotoBoothCamera(
     private fun analyze(image: ImageProxy) {
         try {
             if (released) return
+            frameRequest.getAndSet(null)?.let { request ->
+                val full = try {
+                    image.toPreviewFrame(CAPTURE_MAX_EDGE)
+                } catch (_: Exception) {
+                    null
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
+                request.complete(full)
+            }
             val frame = image.toPreviewFrame()
             if (released) return
             lastFrameAtMs = SystemClock.elapsedRealtime()
@@ -303,13 +384,29 @@ internal class AndroidPhotoBoothCamera(
     }
 
     override suspend fun capture(): PhotoFrame? {
+        if (!frameCapture) {
+            val bytes = captureStill()
+            if (bytes != null) {
+                // The JPEG's EXIF orientation, applied by the codec, makes the photo upright.
+                return withContext(Dispatchers.Default) { PhotoFrameCodec.decode(bytes, CAPTURE_MAX_EDGE) }
+            }
+            // No still although the preview runs (some USB cameras): the photo is taken from the frames, this time
+            // and the next ones. A camera whose frames stopped too is simply not available.
+            val framesRun = SystemClock.elapsedRealtime() - lastFrameAtMs < NO_FRAME_TIMEOUT_MS
+            if (released || !framesRun) return null
+            if (!withContext(Dispatchers.Main) { switchToFrameCapture() }) return null
+        }
+        return captureFrame()
+    }
+
+    private suspend fun captureStill(): ByteArray? {
         val request = CompletableDeferred<ByteArray?>()
         synchronized(pending) {
             if (released) return null
             pending.add(request)
         }
         try {
-            val bytes = withTimeoutOrNull(CAPTURE_TIMEOUT_MS) {
+            return withTimeoutOrNull(CAPTURE_TIMEOUT_MS) {
                 withContext(Dispatchers.Main) {
                     val useCase = imageCapture
                     if (useCase == null || released) {
@@ -319,11 +416,21 @@ internal class AndroidPhotoBoothCamera(
                     }
                 }
                 request.await()
-            } ?: return null
-            // The JPEG's EXIF orientation, applied by the codec, makes the photo upright.
-            return withContext(Dispatchers.Default) { PhotoFrameCodec.decode(bytes, CAPTURE_MAX_EDGE) }
+            }
         } finally {
             synchronized(pending) { pending.remove(request) }
+        }
+    }
+
+    /** The next frame of the camera, at the size it arrives (2400 px at most), upright like the preview. */
+    private suspend fun captureFrame(): PhotoFrame? {
+        if (released) return null
+        val request = CompletableDeferred<PhotoFrame?>()
+        frameRequest.getAndSet(request)?.complete(null)
+        try {
+            return withTimeoutOrNull(CAPTURE_TIMEOUT_MS) { request.await() }
+        } finally {
+            frameRequest.compareAndSet(request, null)
         }
     }
 
@@ -358,6 +465,9 @@ internal class AndroidPhotoBoothCamera(
         if (released) return
         released = true
         synchronized(pending) { pending.toList().also { pending.clear() } }.forEach { it.complete(null) }
+        frameRequest.getAndSet(null)?.complete(null)
+        boundOwner = null
+        boundSelector = null
         (appContext.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
             ?.unregisterDisplayListener(displayListener)
         mainHandler.removeCallbacks(watchdog)
