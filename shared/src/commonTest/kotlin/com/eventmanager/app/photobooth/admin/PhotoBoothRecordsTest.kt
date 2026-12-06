@@ -24,6 +24,13 @@ class PhotoBoothRecordsTest {
         "photos" to listOf(mapOf("id" to photoId, "w" to 800L, "h" to 1200.0)),
     )
 
+    @Test fun theAnswerAboutTheUseIsReadFromTheRecord() {
+        assertNull(PhotoBoothPhotoRecord.fromMap(photoId, photoMap())!!.useAllowed)
+        assertEquals(true, PhotoBoothPhotoRecord.fromMap(photoId, photoMap() + ("use" to "yes"))!!.useAllowed)
+        assertEquals(false, PhotoBoothPhotoRecord.fromMap(photoId, photoMap() + ("use" to "no"))!!.useAllowed)
+        assertNull(PhotoBoothPhotoRecord.fromMap(photoId, photoMap() + ("use" to "other"))!!.useAllowed)
+    }
+
     @Test fun aRecordParsesFromLongsAndDoubles() {
         val photo = assertNotNull(PhotoBoothPhotoRecord.fromMap(photoId, photoMap()))
         assertEquals(1_700_000_000_000L, photo.takenAtMillis)

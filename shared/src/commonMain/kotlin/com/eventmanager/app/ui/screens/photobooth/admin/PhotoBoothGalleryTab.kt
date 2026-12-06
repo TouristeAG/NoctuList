@@ -29,6 +29,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import com.eventmanager.app.resources.photobooth_admin_use_unanswered
+import com.eventmanager.app.resources.photobooth_admin_use_personal
+import com.eventmanager.app.resources.photobooth_admin_use_allowed
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.BrokenImage
@@ -320,6 +326,7 @@ internal fun PhotoBoothGalleryTab(
                             time = timeOf(photo.takenAtMillis, locale, zone),
                             selecting = state.selecting,
                             selected = photo.id in state.model.selected,
+                            useAllowed = photo.useAllowed,
                             onClick = {
                                 if (state.selecting) state.model = state.model.toggle(photo.id) else state.openedId = photo.id
                             },
@@ -551,7 +558,7 @@ private fun DayHeader(
 }
 
 @Composable
-private fun PhotoTile(thumb: Thumb, time: String, selecting: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun PhotoTile(thumb: Thumb, time: String, selecting: Boolean, selected: Boolean, useAllowed: Boolean?, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
     Box(
@@ -588,6 +595,27 @@ private fun PhotoTile(thumb: Thumb, time: String, selecting: Boolean, selected: 
                 .background(Color.Black.copy(alpha = 0.45f))
                 .padding(horizontal = 6.dp, vertical = 2.dp),
         )
+        // What the group answered about the use of the photo; nothing when it was never asked.
+        if (useAllowed != null) {
+            val label = stringResource(if (useAllowed) Res.string.photobooth_admin_use_allowed else Res.string.photobooth_admin_use_personal)
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(if (useAllowed) UseAllowedGreen else Color.Black.copy(alpha = 0.6f))
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (useAllowed) Icons.Default.Check else Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
         if (selecting) {
             Box(
                 Modifier
@@ -602,6 +630,31 @@ private fun PhotoTile(thumb: Thumb, time: String, selecting: Boolean, selected: 
                 if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(16.dp))
             }
         }
+    }
+}
+
+private val UseAllowedGreen = Color(0xFF2E7D32)
+
+/** One line saying what the group answered about the use of the photo, or that nobody answered. */
+@Composable
+private fun UseAnswerLine(useAllowed: Boolean?) {
+    val colors = MaterialTheme.colorScheme
+    val (icon, tint, text) = when (useAllowed) {
+        true -> Triple(Icons.Default.Check, UseAllowedGreen, Res.string.photobooth_admin_use_allowed)
+        false -> Triple(Icons.Default.Lock, colors.onSurface, Res.string.photobooth_admin_use_personal)
+        null -> Triple(null, colors.onSurfaceVariant, Res.string.photobooth_admin_use_unanswered)
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            stringResource(text),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (useAllowed == null) FontWeight.Normal else FontWeight.SemiBold,
+            color = tint,
+        )
     }
 }
 
@@ -651,6 +704,7 @@ private fun PhotoViewerDialog(
                 }
             }
         }
+        UseAnswerLine(photo.useAllowed)
         // Three buttons do not fit side by side on a phone: there the download takes its own line.
         val compact = isCompactScreen()
         ViewerDownloadProblem(download)
