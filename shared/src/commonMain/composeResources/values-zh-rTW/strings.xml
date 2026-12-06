@@ -3333,8 +3333,6 @@
     <string name="photobooth_admin_fill_light_hint">拍照時螢幕變白，照亮臉孔</string>
     <string name="photobooth_admin_link_hours">連結有效期</string>
     <string name="photobooth_admin_link_hours_hint">連結可用於取得照片的時長</string>
-    <string name="photobooth_admin_hours">%1$d 小時</string>
-    <string name="photobooth_admin_days">%1$d 天</string>
     <string name="photobooth_admin_auto_delete">自動刪除</string>
     <string name="photobooth_admin_auto_delete_off_hint">保存的照片會一直留在圖庫中</string>
     <string name="photobooth_admin_auto_delete_on_hint">超過 %1$s 的保存照片會被刪除</string>

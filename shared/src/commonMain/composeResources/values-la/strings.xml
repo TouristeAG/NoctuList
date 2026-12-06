@@ -3338,8 +3338,6 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_admin_fill_light_hint">Scrinium album fit dum imago capitur ut vultus illustret</string>
     <string name="photobooth_admin_link_hours">Duratio nexuum</string>
     <string name="photobooth_admin_link_hours_hint">Quamdiu nexus imagines recipere sinit</string>
-    <string name="photobooth_admin_hours">%1$d h</string>
-    <string name="photobooth_admin_days">%1$d dies</string>
     <string name="photobooth_admin_auto_delete">Deletio automatica</string>
     <string name="photobooth_admin_auto_delete_off_hint">Imagines servatae in pinacotheca manent</string>
     <string name="photobooth_admin_auto_delete_on_hint">Imagines servatae vetustiores quam %1$s delentur</string>

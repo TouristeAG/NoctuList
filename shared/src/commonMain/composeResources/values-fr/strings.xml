@@ -3325,8 +3325,6 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_admin_fill_light_hint">L'écran devient blanc pendant la photo pour éclairer les visages</string>
     <string name="photobooth_admin_link_hours">Durée des liens</string>
     <string name="photobooth_admin_link_hours_hint">Le temps pendant lequel un lien permet de récupérer les photos</string>
-    <string name="photobooth_admin_hours">%1$d h</string>
-    <string name="photobooth_admin_days">%1$d jours</string>
     <string name="photobooth_admin_auto_delete">Suppression automatique</string>
     <string name="photobooth_admin_auto_delete_off_hint">Les photos gardées restent dans la galerie</string>
     <string name="photobooth_admin_auto_delete_on_hint">Les photos gardées de plus de %1$s sont supprimées</string>
