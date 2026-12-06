@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -96,6 +97,28 @@ fun PhotoBoothMuseumCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    PhotoBoothMuseumCardShell(sample, selected, onClick, modifier) {
+        val colors = MaterialTheme.colorScheme
+        Text(
+            stringResource(camera.nameRes),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurface,
+        )
+        Text(cameraYearLabel(camera), style = MaterialTheme.typography.labelLarge, color = colors.primary)
+        Text(stringResource(camera.textRes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    }
+}
+
+/** The museum card's frame, sample area and selection mark, with [text] under the sample. */
+@Composable
+internal fun PhotoBoothMuseumCardShell(
+    sample: ImageBitmap?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    text: @Composable ColumnScope.() -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     Surface(
@@ -134,14 +157,7 @@ fun PhotoBoothMuseumCard(
                     }
                 }
             }
-            Text(
-                stringResource(camera.nameRes),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onSurface,
-            )
-            Text(cameraYearLabel(camera), style = MaterialTheme.typography.labelLarge, color = colors.primary)
-            Text(stringResource(camera.textRes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            text()
         }
     }
 }
@@ -150,7 +166,8 @@ fun PhotoBoothMuseumCard(
  * The museum as a row of cards the admin scrolls sideways, in the order of [cameras]. Every card has the height of
  * the tallest one. When first shown, and whenever [selectedId] changes, the row scrolls so that the selected card is
  * in view. On a window of 600 dp or more, arrows at the two ends move the row by about one screen, and a vertical
- * mouse wheel over the row scrolls it sideways.
+ * mouse wheel over the row scrolls it sideways. A [leading] item, a card of the same size, comes before the cameras
+ * and counts as selected when [selectedId] names none of them.
  */
 @Composable
 fun PhotoBoothMuseumCarousel(
@@ -159,6 +176,7 @@ fun PhotoBoothMuseumCarousel(
     selectedId: String?,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    leading: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val scroll = rememberScrollState()
     val density = LocalDensity.current
@@ -170,7 +188,8 @@ fun PhotoBoothMuseumCarousel(
         val gap = with(density) { CardGap.toPx() }
         var placed by remember { mutableStateOf(false) }
         LaunchedEffect(selectedId) {
-            val index = cameras.indexOfFirst { it.id == selectedId }
+            val found = cameras.indexOfFirst { it.id == selectedId }
+            val index = if (leading == null) found else found + 1
             if (index < 0) return@LaunchedEffect
             // The scroll range is only known after the first measure.
             withTimeoutOrNull(1_000) { snapshotFlow { scroll.maxValue }.first { it > 0 } }
@@ -206,6 +225,7 @@ fun PhotoBoothMuseumCarousel(
                 .padding(horizontal = 2.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(CardGap),
         ) {
+            leading?.invoke(Modifier.fillMaxHeight())
             cameras.forEach { camera ->
                 PhotoBoothMuseumCard(
                     camera = camera,

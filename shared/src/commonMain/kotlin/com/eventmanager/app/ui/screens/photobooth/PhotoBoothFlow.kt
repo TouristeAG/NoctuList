@@ -29,6 +29,9 @@ import com.eventmanager.app.photobooth.PhotoFrame
 import com.eventmanager.app.photobooth.PhotoFrameCodec
 import com.eventmanager.app.photobooth.PhotoFrameOps
 import com.eventmanager.app.photobooth.PhotoOverlays
+import com.eventmanager.app.photobooth.SampleFrameGate
+import com.eventmanager.app.photobooth.camera.CameraStatus
+import kotlinx.coroutines.flow.combine
 import com.eventmanager.app.photobooth.activeAppearance
 import com.eventmanager.app.photobooth.camerasOffered
 import com.eventmanager.app.photobooth.SessionPhoto
@@ -97,6 +100,8 @@ fun PhotoBoothFlow(
     val appearance = activeAppearance(config, chosenCameraId)
     val offeredCameras = remember(config) { camerasOffered(config) }
     var cameraSheetOpen by remember { mutableStateOf(false) }
+    // The option switched off while the cards were open: nothing left open to swallow the next Back or come back.
+    LaunchedEffect(offeredCameras.isEmpty()) { if (offeredCameras.isEmpty()) cameraSheetOpen = false }
     val look = remember(appearance) { appearance.resolve() }
     val currentAppearance by rememberUpdatedState(appearance)
     val logoPng by viewModel.institutionLogoPng.collectAsState()
@@ -105,6 +110,17 @@ fun PhotoBoothFlow(
     val cameraId = remember(settingsManager) { settingsManager.getPhotoBoothCameraId() }
     val camera = rememberPhotoBoothCamera(platformContext, cameraId)
     val currentCamera by rememberUpdatedState(camera)
+    // The camera cards only draw from a frame of this session taken while the camera is ready: the camera keeps
+    // its last frame, which may show the group before.
+    val sampleFrames = remember(holder, camera) { SampleFrameGate() }
+    var sampleFrameUsable by remember(holder, camera) { mutableStateOf(false) }
+    LaunchedEffect(holder, camera) {
+        combine(camera.preview, camera.status) { frame, status -> frame to status }.collect { (frame, status) ->
+            val epoch = holder.session.epoch
+            sampleFrames.onFrame(frame, status == CameraStatus.READY, epoch)
+            sampleFrameUsable = sampleFrames.usable(epoch) != null
+        }
+    }
 
     // The white screen lights the faces: it is on before the frame is grabbed and fades once the camera returns.
     val fillLight = remember { BoothFillLight() }
@@ -137,7 +153,7 @@ fun PhotoBoothFlow(
     // Leaving the composition (settings, admin check, configuration change) keeps the session and its photos: only
     // what belongs to this composable stops here.
     DisposableEffect(controller) {
-        val endThroughFlow: () -> Unit = { cameraSheetOpen = false; controller.endSession() }
+        val endThroughFlow: () -> Unit = { cameraSheetOpen = false; sampleFrameUsable = false; controller.endSession() }
         holder.attachFlow(endThroughFlow)
         onDispose {
             holder.detachFlow(endThroughFlow)
@@ -254,7 +270,8 @@ fun PhotoBoothFlow(
                 onOpenSheet = { cameraSheetOpen = true },
                 onCloseSheet = { cameraSheetOpen = false },
                 onChoose = holder.session::chooseCamera,
-                latestFrame = { camera.preview.value },
+                frameUsable = sampleFrameUsable,
+                latestFrame = { sampleFrames.usable(holder.session.epoch) },
             ),
         )
     }

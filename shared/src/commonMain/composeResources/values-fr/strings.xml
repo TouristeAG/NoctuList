@@ -3313,6 +3313,8 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_camera_change_short">Changer</string>
     <string name="photobooth_camera_sheet_title">Choisissez votre appareil</string>
     <string name="photobooth_camera_house">Rendu de la soirée</string>
+    <string name="photobooth_camera_house_custom">Rendu sur mesure</string>
+    <string name="photobooth_camera_house_none">Sans filtre</string>
     <string name="photobooth_timer">Retardateur</string>
     <string name="photobooth_timer_seconds">%1$d s</string>
     <string name="photobooth_shoot">Prendre la photo</string>

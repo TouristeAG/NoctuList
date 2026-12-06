@@ -170,6 +170,8 @@ internal class AndroidPhotoBoothCamera(
             if (inForeground && _status.value == CameraStatus.READY &&
                 SystemClock.elapsedRealtime() - lastFrameAtMs >= NO_FRAME_TIMEOUT_MS
             ) {
+                // A stalled camera keeps no picture of whoever stood in front of it last.
+                _preview.value = null
                 _status.value = CameraStatus.UNAVAILABLE
             }
             mainHandler.postDelayed(this, WATCHDOG_PERIOD_MS)
@@ -357,6 +359,7 @@ internal class AndroidPhotoBoothCamera(
         lifecycle?.removeObserver(foregroundObserver)
         lifecycle = null
         analysis?.clearAnalyzer()
+        _preview.value = null
         val useCases = listOfNotNull(analysis, imageCapture)
         if (useCases.isNotEmpty()) runCatching { provider?.unbind(*useCases.toTypedArray()) }
         analysis = null

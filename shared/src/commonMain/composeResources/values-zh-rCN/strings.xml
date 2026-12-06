@@ -3321,6 +3321,8 @@
     <string name="photobooth_camera_change_short">更换</string>
     <string name="photobooth_camera_sheet_title">选择你们的相机</string>
     <string name="photobooth_camera_house">本场活动的风格</string>
+    <string name="photobooth_camera_house_custom">自定义风格</string>
+    <string name="photobooth_camera_house_none">无滤镜</string>
     <string name="photobooth_timer">倒计时</string>
     <string name="photobooth_timer_seconds">%1$d 秒</string>
     <string name="photobooth_shoot">拍照</string>

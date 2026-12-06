@@ -117,6 +117,8 @@ internal fun PhotoBoothCaptureScreen(
     cameraChoice: PhotoBoothCameraChoice? = null,
 ) {
     val canShoot = cameraStatus == CameraStatus.READY
+    // No camera, no cards: without a live frame they would have nothing of this group to show.
+    val changeCamera = cameraChoice?.onOpenSheet?.takeIf { canShoot }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > maxHeight && maxWidth >= 720.dp
         val compact = maxWidth < 600.dp
@@ -139,7 +141,7 @@ internal fun PhotoBoothCaptureScreen(
                     horizontalArrangement = Arrangement.spacedBy(28.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PreviewArea(look, mode, cameraStatus, preview, cameraChoice?.onOpenSheet, compact, Modifier.weight(1f).fillMaxHeight())
+                    PreviewArea(look, mode, cameraStatus, preview, changeCamera, compact, Modifier.weight(1f).fillMaxHeight())
                     ControlsCard(
                         modes = modes, mode = mode, timerSeconds = timerSeconds, canShoot = canShoot,
                         onSelectMode = onSelectMode, onSelectTimer = onSelectTimer, onShoot = onShoot,
@@ -154,7 +156,7 @@ internal fun PhotoBoothCaptureScreen(
                     modifier = Modifier.fillMaxSize().padding(start = side, end = side, bottom = side, top = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(if (compact) 20.dp else 32.dp, Alignment.CenterVertically),
                 ) {
-                    PreviewArea(look, mode, cameraStatus, preview, cameraChoice?.onOpenSheet, compact, Modifier.weight(1f, fill = false).fillMaxWidth())
+                    PreviewArea(look, mode, cameraStatus, preview, changeCamera, compact, Modifier.weight(1f, fill = false).fillMaxWidth())
                     ControlsCard(
                         modes = modes, mode = mode, timerSeconds = timerSeconds, canShoot = canShoot,
                         onSelectMode = onSelectMode, onSelectTimer = onSelectTimer, onShoot = onShoot,
@@ -172,6 +174,8 @@ internal fun PhotoBoothCaptureScreen(
                 exit = fadeOut(tween(160)),
             ) {
                 PhotoBoothCameraSheet(
+                    open = cameraChoice.sheetOpen,
+                    frameUsable = cameraChoice.frameUsable,
                     cameras = cameraChoice.cameras,
                     house = cameraChoice.house,
                     chosenId = cameraChoice.chosenId,

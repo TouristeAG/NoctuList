@@ -3321,6 +3321,8 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_camera_change_short">Cambiar</string>
     <string name="photobooth_camera_sheet_title">Elijan su cámara</string>
     <string name="photobooth_camera_house">El estilo de la fiesta</string>
+    <string name="photobooth_camera_house_custom">Estilo a medida</string>
+    <string name="photobooth_camera_house_none">Sin filtro</string>
     <string name="photobooth_timer">Temporizador</string>
     <string name="photobooth_timer_seconds">%1$d s</string>
     <string name="photobooth_shoot">Hacer la foto</string>
