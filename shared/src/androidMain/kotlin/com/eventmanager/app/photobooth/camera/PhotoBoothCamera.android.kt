@@ -10,6 +10,7 @@ import android.hardware.camera2.CameraMetadata
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Size
 import android.view.Display
 import android.view.Surface
@@ -53,6 +54,8 @@ import java.util.concurrent.Executors
 
 private const val CAPTURE_MAX_EDGE = 2400
 private const val CAPTURE_TIMEOUT_MS = 5_000L
+private const val NO_FRAME_TIMEOUT_MS = 5_000L
+private const val WATCHDOG_PERIOD_MS = 1_000L
 private const val FRONT = "front"
 private const val BACK = "back"
 
@@ -154,6 +157,29 @@ internal class AndroidPhotoBoothCamera(
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
     @Volatile private var imageCapture: ImageCapture? = null
+    @Volatile private var lastFrameAtMs = 0L
+    private var lifecycle: Lifecycle? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    // Like the desktop camera: no frame for 5 s while the booth is in the foreground means the camera stalled, and
+    // the shutter must not stay enabled over a frozen preview. Frames coming back make it READY again.
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (released) return
+            val inForeground = lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
+            if (inForeground && _status.value == CameraStatus.READY &&
+                SystemClock.elapsedRealtime() - lastFrameAtMs >= NO_FRAME_TIMEOUT_MS
+            ) {
+                _status.value = CameraStatus.UNAVAILABLE
+            }
+            mainHandler.postDelayed(this, WATCHDOG_PERIOD_MS)
+        }
+    }
+
+    // Frames stop while the app is in the background: back in the foreground, the camera gets its 5 s again.
+    private val foregroundObserver = LifecycleEventObserver { _, event ->
+        if (event == Lifecycle.Event.ON_START) lastFrameAtMs = SystemClock.elapsedRealtime()
+    }
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
@@ -235,6 +261,9 @@ internal class AndroidPhotoBoothCamera(
         provider = cameraProvider
         analysis = analysisUseCase
         imageCapture = captureUseCase
+        lastFrameAtMs = SystemClock.elapsedRealtime()
+        lifecycle = lifecycleOwner.lifecycle.also { it.addObserver(foregroundObserver) }
+        mainHandler.postDelayed(watchdog, WATCHDOG_PERIOD_MS)
         val displays = appContext.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
         displays?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
     }
@@ -254,6 +283,7 @@ internal class AndroidPhotoBoothCamera(
             if (released) return
             val frame = image.toPreviewFrame()
             if (released) return
+            lastFrameAtMs = SystemClock.elapsedRealtime()
             _preview.value = frame
             _status.value = CameraStatus.READY
         } catch (_: Exception) {
@@ -323,6 +353,9 @@ internal class AndroidPhotoBoothCamera(
         synchronized(pending) { pending.toList().also { pending.clear() } }.forEach { it.complete(null) }
         (appContext.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
             ?.unregisterDisplayListener(displayListener)
+        mainHandler.removeCallbacks(watchdog)
+        lifecycle?.removeObserver(foregroundObserver)
+        lifecycle = null
         analysis?.clearAnalyzer()
         val useCases = listOfNotNull(analysis, imageCapture)
         if (useCases.isNotEmpty()) runCatching { provider?.unbind(*useCases.toTypedArray()) }
