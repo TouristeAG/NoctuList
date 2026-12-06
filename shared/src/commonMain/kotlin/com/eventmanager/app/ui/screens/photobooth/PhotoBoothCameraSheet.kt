@@ -117,10 +117,13 @@ internal fun PhotoBoothCameraSheet(
         if (value.rendered) return@produceState
         val frame = latestFrame() ?: return@produceState
         val houseSample = if (houseIsOffered) null else renderHouseSample(frame, house)
-        value = SheetSamples(renderMuseumSamples(frame, cameras), houseSample, rendered = true)
+        // Today's date on the cards that print one, as on the photo the group is about to take.
+        val samples = renderMuseumSamples(frame, cameras, takenAtMillis = System.currentTimeMillis(), zone = ZoneId.systemDefault())
+        value = SheetSamples(samples, houseSample, rendered = true)
     }
     val isOpen by rememberUpdatedState(open)
-    var chosen by remember { mutableStateOf(false) }
+    // Reset at each opening: the panel may be opened again while the last one is still fading away.
+    var chosen by remember(open) { mutableStateOf(false) }
     val choose: (String?) -> Unit = { id ->
         // One choice per opening, and none while the panel goes away.
         if (isOpen && !chosen) {
@@ -226,6 +229,10 @@ private fun HouseLookCard(
             style = MaterialTheme.typography.labelLarge,
             color = colors.primary,
         )
+        // A camera the guests are not offered still has its museum text, as beside it on the other cards.
+        if (camera != null) {
+            Text(stringResource(camera.textRes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
     }
 }
 

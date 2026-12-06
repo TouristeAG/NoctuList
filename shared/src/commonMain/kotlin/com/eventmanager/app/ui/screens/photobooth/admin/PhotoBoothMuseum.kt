@@ -68,6 +68,7 @@ import com.eventmanager.app.photobooth.PhotoOverlays
 import com.eventmanager.app.photobooth.ResolvedLook
 import com.eventmanager.app.photobooth.VintageCamera
 import com.eventmanager.app.photobooth.cameraYearLabel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -75,6 +76,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 private val CardWidth = 260.dp
@@ -278,10 +280,17 @@ private fun CarouselArrow(forward: Boolean, onClick: () -> Unit, modifier: Modif
 
 /**
  * [source] as each camera would print it: colour, grain, vignette, its print shape cropped and its frame and date
- * stamp, with the long edge of the picture at [edge] pixels. Runs off the main thread; a camera whose sample fails
- * is left out of the result.
+ * stamp, with the long edge of the picture at [edge] pixels. The stamp reads [takenAtMillis] in [zone]: a fixed day
+ * by default, so the editor's cards always look the same. Runs off the main thread; a camera whose sample fails is
+ * left out of the result.
  */
-suspend fun renderMuseumSamples(source: PhotoFrame, cameras: List<VintageCamera>, edge: Int = 320): Map<String, ImageBitmap> =
+suspend fun renderMuseumSamples(
+    source: PhotoFrame,
+    cameras: List<VintageCamera>,
+    edge: Int = 320,
+    takenAtMillis: Long = SAMPLE_TAKEN_AT_MILLIS,
+    zone: ZoneId = ZoneOffset.UTC,
+): Map<String, ImageBitmap> =
     withContext(Dispatchers.Default) {
         val small = PhotoFrameOps.scaleToMaxEdge(source, edge)
         val result = LinkedHashMap<String, ImageBitmap>()
@@ -293,11 +302,16 @@ suspend fun renderMuseumSamples(source: PhotoFrame, cameras: List<VintageCamera>
                 val look = ResolvedLook(camera.look, camera.format, camera.frame, camera.dateStamp, camera.darkStrip, camera.id)
                 val shot = PhotoComposer.prepareShot(small, PhotoBoothMode.SINGLE, look, LookRenderer(camera.look), index + 1)
                 val print = PhotoComposer.compose(
-                    PhotoBoothMode.SINGLE, listOf(shot), look, PhotoOverlays(), SAMPLE_TAKEN_AT_MILLIS, ZoneOffset.UTC,
+                    PhotoBoothMode.SINGLE, listOf(shot), look, PhotoOverlays(), takenAtMillis, zone,
                     shotsAreHandedOver = true,
                 )
                 PhotoFrameCodec.toImageBitmap(print)
-            }.onFailure { failed++; if (failure == null) failure = it::class.simpleName }
+            }.onFailure {
+                // A panel closed during the render stops here instead of finishing the other cameras.
+                if (it is CancellationException) throw it
+                failed++
+                if (failure == null) failure = it::class.simpleName
+            }
                 .getOrNull()?.let { result[camera.id] = it }
         }
         if (failed > 0) AppLogger.w("PhotoBooth", "Museum samples: $failed camera(s) could not be rendered ($failure)")
