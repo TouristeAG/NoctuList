@@ -118,6 +118,17 @@ describe("photoBoothPhotos", () => {
     await assertFails(updateDoc(doc(db, PHOTO), { look: "x" }));
     await assertFails(deleteDoc(doc(db, PHOTO)));
   });
+  test("anAdminZeroesARecord", async () => {
+    await seed((db) => setDoc(doc(db, PHOTO), photo()));
+    const db = staff("admin1").firestore();
+    await assertSucceeds(setDoc(doc(db, PHOTO), { openUntil: 0, closedAtMillis: Date.now() }, { merge: true }));
+    await assertSucceeds(getDoc(doc(db, PHOTO)));
+  });
+  test("aMemberCannotZeroARecord", async () => {
+    await seed((db) => setDoc(doc(db, PHOTO), photo()));
+    await assertFails(setDoc(doc(staff("staff1").firestore(), PHOTO), { openUntil: 0 }, { merge: true }));
+  });
+
   describe("refusedCreates", () => {
     const cases = {
       wrongIdLength: [`photoBoothPhotos/${PHOTO_ID}x`, photo()],
@@ -175,6 +186,21 @@ describe("photoBoothLinks", () => {
     const db = staff("staff1").firestore();
     await assertFails(updateDoc(doc(db, LINK), { status: "CLOSED" }));
     await assertFails(deleteDoc(doc(db, LINK)));
+  });
+  test("anAdminClosesALinkAndTheVisitorIsRefused", async () => {
+    await seed((db) => setDoc(doc(db, LINK), link()));
+    await assertSucceeds(getDoc(doc(anon().firestore(), LINK)));
+    await assertSucceeds(
+      setDoc(doc(staff("admin1").firestore(), LINK), { status: "CLOSED", closedAtMillis: Date.now() }, { merge: true }),
+    );
+    await assertFails(getDoc(doc(anon().firestore(), LINK)));
+  });
+  test("aMemberCannotCloseALink", async () => {
+    await seed((db) => setDoc(doc(db, LINK), link()));
+    await assertFails(
+      setDoc(doc(staff("staff1").firestore(), LINK), { status: "CLOSED", closedAtMillis: Date.now() }, { merge: true }),
+    );
+    await assertSucceeds(getDoc(doc(anon().firestore(), LINK)));
   });
   test("adminCanUpdateToClosedAndDelete", async () => {
     await seed((db) => setDoc(doc(db, LINK), link()));
@@ -417,6 +443,10 @@ describe("storage", () => {
     test("reopenFromZeroWithinTheWindow", async () => {
       await assertSucceeds(change({ openUntil: "0" }));
       await assertSucceeds(change({ openUntil: String(hour()) }));
+      await assertSucceeds(getBytes(ref(anon().storage(), file())));
+    });
+    test("anAdminExtendsAFileWithinSevenDaysForANewLink", async () => {
+      await assertSucceeds(change({ openUntil: String(Date.now() + 7 * DAY) }));
       await assertSucceeds(getBytes(ref(anon().storage(), file())));
     });
     test("nearTheEndOfTheWindowIsAccepted", async () => {

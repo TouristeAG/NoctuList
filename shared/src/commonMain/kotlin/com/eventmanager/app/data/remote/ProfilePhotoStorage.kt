@@ -154,7 +154,7 @@ suspend fun downloadProfilePhotoBytes(
     return httpDownloadProfilePhoto(trimmedUrl)
 }
 
-internal fun firebaseStorageDownloadJpegRest(bucket: String, path: String, idToken: String): ByteArray? {
+internal fun firebaseStorageDownloadJpegRest(bucket: String, path: String, idToken: String, quiet: Boolean = false): ByteArray? {
     if (bucket.isBlank() || path.isBlank() || idToken.isBlank()) return null
     val encodedName = URLEncoder.encode(path, Charsets.UTF_8).replace("+", "%20")
     val url = URL("https://firebasestorage.googleapis.com/v0/b/$bucket/o/$encodedName?alt=media")
@@ -167,12 +167,12 @@ internal fun firebaseStorageDownloadJpegRest(bucket: String, path: String, idTok
     return try {
         val code = conn.responseCode
         if (code !in 200..299) {
-            println("Profile photo Storage REST download HTTP $code for $path")
+            if (quiet) println("PhotoBooth read failed (HTTP $code)") else println("Profile photo Storage REST download HTTP $code for $path")
             return null
         }
         conn.inputStream.use { it.readBytes() }.takeIf { it.isNotEmpty() }
     } catch (e: Exception) {
-        println("Profile photo Storage REST download failed: ${e.message}")
+        if (quiet) println("PhotoBooth read failed (${e.javaClass.simpleName})") else println("Profile photo Storage REST download failed: ${e.message}")
         null
     } finally {
         conn.disconnect()

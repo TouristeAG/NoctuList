@@ -1,11 +1,14 @@
 package com.eventmanager.app.data.remote
 
 import com.eventmanager.app.data.sync.SettingsManager
+import com.eventmanager.app.photobooth.admin.StorageObjectState
 import com.eventmanager.app.platform.PlatformContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -122,10 +125,12 @@ internal actual suspend fun firebaseStorageGetBytes(
     bucket: String,
     path: String,
     platformContext: PlatformContext?,
+    maxBytes: Long,
+    quiet: Boolean,
 ): ByteArray? = withContext(Dispatchers.IO) {
     if (path.isBlank() || bucket.isBlank()) return@withContext null
     val token = desktopFirebaseIdToken(platformContext) ?: return@withContext null
-    firebaseStorageDownloadJpegRest(bucket, path, token)
+    firebaseStorageDownloadJpegRest(bucket, path, token, quiet)
 }
 
 /**
@@ -174,6 +179,77 @@ internal actual suspend fun firebaseStoragePutJpegWithMetadata(
     } catch (e: Exception) {
         println("PhotoBooth upload failed (${e.javaClass.simpleName})")
         StoragePutResult.FAILED
+    } finally {
+        conn.disconnect()
+    }
+}
+
+private fun desktopStorageStateOf(code: Int): StorageObjectState = when (code) {
+    in 200..299 -> StorageObjectState.EXISTS
+    404 -> StorageObjectState.MISSING
+    401, 403 -> StorageObjectState.DENIED
+    else -> StorageObjectState.FAILED
+}
+
+/** PATCH of the object resource with the custom metadata only. The response body (it may carry a token) is not read. */
+internal actual suspend fun firebaseStorageSetOpenUntil(
+    bucket: String,
+    path: String,
+    openUntil: String,
+    platformContext: PlatformContext?,
+): StorageObjectState = withContext(Dispatchers.IO) {
+    if (path.isBlank() || bucket.isBlank()) return@withContext StorageObjectState.FAILED
+    val token = desktopFirebaseIdToken(platformContext)
+        ?: return@withContext StorageObjectState.DENIED.also { println("PhotoBooth metadata update failed (not signed in)") }
+    val encodedPath = URLEncoder.encode(path, Charsets.UTF_8).replace("+", "%20")
+    val payload = Json.encodeToString(
+        JsonObject.serializer(),
+        JsonObject(mapOf("metadata" to JsonObject(mapOf("openUntil" to JsonPrimitive(openUntil))))),
+    ).toByteArray(Charsets.UTF_8)
+    try {
+        // HttpURLConnection cannot send PATCH; the JDK client can.
+        val request = java.net.http.HttpRequest.newBuilder(
+            java.net.URI("https://firebasestorage.googleapis.com/v0/b/$bucket/o/$encodedPath"),
+        )
+            .timeout(java.time.Duration.ofSeconds(20))
+            .header("Authorization", "Firebase $token")
+            .header("Content-Type", "application/json; charset=utf-8")
+            .method("PATCH", java.net.http.HttpRequest.BodyPublishers.ofByteArray(payload))
+            .build()
+        val code = java.net.http.HttpClient.newHttpClient()
+            .send(request, java.net.http.HttpResponse.BodyHandlers.discarding())
+            .statusCode()
+        desktopStorageStateOf(code).also {
+            if (it != StorageObjectState.EXISTS) println("PhotoBooth metadata update failed ($it)")
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        println("PhotoBooth metadata update failed (${e.javaClass.simpleName})")
+        StorageObjectState.FAILED
+    }
+}
+
+internal actual suspend fun firebaseStorageObjectState(
+    bucket: String,
+    path: String,
+    platformContext: PlatformContext?,
+): StorageObjectState = withContext(Dispatchers.IO) {
+    if (path.isBlank() || bucket.isBlank()) return@withContext StorageObjectState.FAILED
+    val token = desktopFirebaseIdToken(platformContext) ?: return@withContext StorageObjectState.DENIED
+    val encodedPath = URLEncoder.encode(path, Charsets.UTF_8).replace("+", "%20")
+    val conn = (URL("https://firebasestorage.googleapis.com/v0/b/$bucket/o/$encodedPath").openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        setRequestProperty("Authorization", "Firebase $token")
+        connectTimeout = 20_000
+        readTimeout = 20_000
+    }
+    try {
+        desktopStorageStateOf(conn.responseCode)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        StorageObjectState.FAILED
     } finally {
         conn.disconnect()
     }
