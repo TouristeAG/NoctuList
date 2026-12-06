@@ -198,8 +198,11 @@ private fun ColumnScope.SendingContent(state: BoothScreen.Sharing, photos: List<
     // Two files per photo: the count speaks in photos, the bar moves with every file.
     val photosDone = state.done / 2
     val photosTotal = state.total / 2
-    val linking = state.total == 0 || state.done >= state.total
-    val target = if (state.total == 0) 1f else state.done.toFloat() / state.total
+    // Before the first file is counted (or when every photo was already up) nothing is measured yet: a neutral
+    // state. "Creating the link" only once every file of this share is up.
+    val preparing = state.total == 0
+    val linking = !preparing && state.done >= state.total
+    val target = if (preparing) 0f else state.done.toFloat() / state.total
     val progress by animateFloatAsState(target, tween(400, easing = FastOutSlowInEasing), label = "share_progress")
 
     if (photos.isEmpty()) {
@@ -210,27 +213,40 @@ private fun ColumnScope.SendingContent(state: BoothScreen.Sharing, photos: List<
     }
     CardTitle(stringResource(Res.string.photobooth_sharing_title), alignStart = false, compact = compact)
     Spacer(Modifier.height(24.dp))
-    Text(
-        text = if (linking) stringResource(Res.string.photobooth_sharing_link)
-        else stringResource(Res.string.photobooth_sharing_count, photosDone, photosTotal),
-        style = boothText(
-            if (linking) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall,
-            FontWeight.ExtraBold,
-            0.2f,
-        ),
-        color = colors.primary,
-        textAlign = TextAlign.Center,
-    )
-    Spacer(Modifier.height(16.dp))
-    LinearProgressIndicator(
-        progress = { progress },
-        modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(999.dp)),
-        color = colors.primary,
-        trackColor = colors.primary.copy(alpha = 0.14f),
-        strokeCap = StrokeCap.Round,
-        gapSize = 0.dp,
-        drawStopIndicator = {},
-    )
+    if (!preparing) {
+        Text(
+            text = if (linking) stringResource(Res.string.photobooth_sharing_link)
+            else stringResource(Res.string.photobooth_sharing_count, photosDone, photosTotal),
+            style = boothText(
+                if (linking) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall,
+                FontWeight.ExtraBold,
+                0.2f,
+            ),
+            color = colors.primary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+    }
+    val barModifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(999.dp))
+    if (preparing) {
+        LinearProgressIndicator(
+            modifier = barModifier,
+            color = colors.primary,
+            trackColor = colors.primary.copy(alpha = 0.14f),
+            strokeCap = StrokeCap.Round,
+            gapSize = 0.dp,
+        )
+    } else {
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = barModifier,
+            color = colors.primary,
+            trackColor = colors.primary.copy(alpha = 0.14f),
+            strokeCap = StrokeCap.Round,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
+        )
+    }
     Spacer(Modifier.height(20.dp))
     Text(
         text = stringResource(Res.string.photobooth_sharing_stay),

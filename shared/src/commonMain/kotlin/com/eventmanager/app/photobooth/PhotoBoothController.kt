@@ -3,6 +3,7 @@ package com.eventmanager.app.photobooth
 import com.eventmanager.app.photobooth.share.ShareFailure
 import com.eventmanager.app.photobooth.share.ShareOutcome
 import com.eventmanager.app.photobooth.share.ShareReadiness
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -44,6 +45,9 @@ class PhotoBoothController(
     private val onTick: (secondsLeft: Int) -> Unit = {},
     private val onShutter: () -> Unit = {},
     private val share: (suspend (epoch: Int, onProgress: (Int, Int) -> Unit) -> ShareOutcome)? = null,
+    private val shareClock: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val shareWait: suspend (Long) -> Unit = { delay(it) },
+    private val checkSessionBeforeLink: () -> Unit = {},
 ) {
     // One lock guards every write to the flows, [generation] and [job]. It is never held across a suspension
     // point, a callback, capture or process. A sequence writes only while its generation is still current.
@@ -225,11 +229,33 @@ class PhotoBoothController(
         fun publish(screen: BoothScreen) = write(gen) {
             _screen.value = if (session.epoch == epoch) screen else BoothScreen.Capture
         }
+        // The upload pauses the inactivity timer, so it must not hang: each sign of life restarts the delay, and
+        // after [SHARE_STALL_MS] without one the share fails, whatever the network does (a write waiting for the
+        // server, a Storage retry). Started before waiting for a previous share, so that wait is bounded too.
+        val lastSign = AtomicLong(shareClock())
+        val watchdog = scope.launch {
+            while (true) {
+                shareWait(STALL_CHECK_MS)
+                if (shareClock() - lastSign.get() >= SHARE_STALL_MS) {
+                    stall(gen, epoch)
+                    return@launch
+                }
+            }
+        }
         try {
             previous?.join()
-            val outcome = share(epoch) { done, total -> publish(BoothScreen.Sharing(done, total)) }
+            val outcome = share(epoch) { done, total ->
+                lastSign.set(shareClock())
+                publish(BoothScreen.Sharing(done, total))
+            }
             when (outcome) {
-                is ShareOutcome.Ready -> publish(BoothScreen.Shared(outcome.url, outcome.expiresAtMillis, outcome.photoCount))
+                is ShareOutcome.Ready -> {
+                    // The tablet may have slept, or the session run out, while the link was being written: the
+                    // same check as on wake runs first, and ends the session if needed, so no QR code reaches
+                    // whoever stands there now.
+                    checkSessionBeforeLink()
+                    publish(BoothScreen.Shared(outcome.url, outcome.expiresAtMillis, outcome.photoCount))
+                }
                 is ShareOutcome.Failed -> write(gen) {
                     // Refused: what said sharing was ready is no longer trusted, the gallery checks again.
                     if (outcome.reason == ShareFailure.DENIED) _shareReadiness.value = ShareReadiness.UNKNOWN
@@ -241,6 +267,7 @@ class PhotoBoothController(
         } catch (_: Exception) {
             publish(BoothScreen.ShareFailed(ShareFailure.OFFLINE))
         } finally {
+            watchdog.cancel()
             // Never left on the progress screen when the share ends abnormally.
             write(gen) {
                 if (_screen.value is BoothScreen.Sharing) {
@@ -248,6 +275,17 @@ class PhotoBoothController(
                 }
             }
         }
+    }
+
+    /**
+     * The share [gen] gave no sign of life for too long: it is cancelled and the group sees the network failure,
+     * with "Try again". Its generation is retired first, so whatever the cancelled job answers later is ignored.
+     */
+    private fun stall(gen: Int, epoch: Int) = synchronized(lock) {
+        if (generation != gen) return@synchronized
+        generation++
+        shareJob?.cancel()
+        _screen.value = if (session.epoch == epoch) BoothScreen.ShareFailed(ShareFailure.OFFLINE) else BoothScreen.Capture
     }
 
     fun clearError() = synchronized(lock) { _error.value = null }
@@ -266,5 +304,11 @@ class PhotoBoothController(
     /** Waits for the running sequence and share, if any. */
     suspend fun awaitIdle() { job?.join(); shareJob?.join() }
 
-    private companion object { val DEFAULT_MODE = PhotoBoothMode.SINGLE }
+    companion object {
+        private val DEFAULT_MODE = PhotoBoothMode.SINGLE
+
+        /** An upload with no progress for this long is given up as offline. */
+        const val SHARE_STALL_MS = 90_000L
+        private const val STALL_CHECK_MS = 1_000L
+    }
 }

@@ -3254,16 +3254,16 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_recover_none">Recuperar las fotos</string>
     <string name="photobooth_recover_one">Recuperar 1 foto</string>
     <string name="photobooth_recover_other">Recuperar %1$d fotos</string>
-    <string name="photobooth_recover_too_many">Como máximo %1$d fotos a la vez. Quita algunas.</string>
+    <string name="photobooth_recover_too_many">Como máximo %1$d fotos a la vez. Quiten algunas.</string>
     <string name="photobooth_share_not_published">Todavía no se pueden recuperar las fotos. Un administrador debe volver a publicar el sitio y las reglas desde el ordenador.</string>
-    <string name="photobooth_share_not_signed_in">Para recuperar las fotos, inicia sesión en este dispositivo con una cuenta del equipo.</string>
+    <string name="photobooth_share_not_signed_in">Para recuperar las fotos, inicien sesión en este dispositivo con una cuenta del equipo.</string>
     <string name="photobooth_capture_share_not_published">Todavía no se pueden recuperar las fotos</string>
     <string name="photobooth_sharing_title">Enviando las fotos</string>
     <string name="photobooth_sharing_count">%1$d de %2$d</string>
     <string name="photobooth_sharing_link">Creando el enlace</string>
-    <string name="photobooth_sharing_stay">Quédate en esta pantalla: si sales, el envío se detiene.</string>
+    <string name="photobooth_sharing_stay">Quédense en esta pantalla: si salen, el envío se detiene.</string>
     <string name="photobooth_sharing_cancel">Detener el envío</string>
-    <string name="photobooth_shared_title">Escanea para descargar</string>
+    <string name="photobooth_shared_title">Escaneen para descargar</string>
     <string name="photobooth_shared_until">Disponible hasta el %1$s a las %2$s</string>
     <string name="photobooth_shared_kept">La asociación conserva las fotos recuperadas. Las demás se borran.</string>
     <string name="photobooth_shared_add">Añadir fotos</string>
@@ -3279,11 +3279,11 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_mail_intro">Aquí tienes el enlace para descargar tus fotos:</string>
     <string name="photobooth_mail_kept">La asociación conserva una copia de estas fotos.</string>
     <string name="photobooth_share_failed_title">No se pudieron enviar las fotos</string>
-    <string name="photobooth_share_failed_offline">Sin conexión. Comprueba la red y vuelve a intentarlo.</string>
+    <string name="photobooth_share_failed_offline">Sin conexión. Comprueben la red y vuelvan a intentarlo.</string>
     <string name="photobooth_share_failed_denied">Envío rechazado. Un administrador debe volver a publicar el sitio y las reglas desde el ordenador.</string>
-    <string name="photobooth_share_failed_update">Actualiza la app en este dispositivo para enviar las fotos.</string>
-    <string name="photobooth_share_failed_signed_out">Inicia sesión en este dispositivo con una cuenta del equipo y vuelve a intentarlo.</string>
-    <string name="photobooth_share_failed_too_many">Como máximo %1$d fotos a la vez. Vuelve atrás y quita algunas.</string>
-    <string name="photobooth_share_failed_nothing">Vuelve atrás y elige al menos una foto.</string>
+    <string name="photobooth_share_failed_update">Actualicen la app en este dispositivo para enviar las fotos.</string>
+    <string name="photobooth_share_failed_signed_out">Inicien sesión en este dispositivo con una cuenta del equipo y vuelvan a intentarlo.</string>
+    <string name="photobooth_share_failed_too_many">Como máximo %1$d fotos a la vez. Vuelvan atrás y quiten algunas.</string>
+    <string name="photobooth_share_failed_nothing">Vuelvan atrás y elijan al menos una foto.</string>
     <string name="photobooth_retry">Reintentar</string>
 </resources>

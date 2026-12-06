@@ -3246,7 +3246,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_recover_none">Récupérer les photos</string>
     <string name="photobooth_recover_one">Récupérer 1 photo</string>
     <string name="photobooth_recover_other">Récupérer %1$d photos</string>
-    <string name="photobooth_recover_too_many">%1$d photos au plus à la fois. Retirez-en quelques-unes.</string>
+    <string name="photobooth_recover_too_many">%1$d photos maximum à la fois. Retirez-en quelques-unes.</string>
     <string name="photobooth_share_not_published">Les photos ne peuvent pas encore être récupérées. Un administrateur doit republier le site et les règles depuis l'ordinateur.</string>
     <string name="photobooth_share_not_signed_in">Pour récupérer les photos, connectez cet appareil avec un compte de l'équipe.</string>
     <string name="photobooth_capture_share_not_published">Les photos ne peuvent pas encore être récupérées</string>
@@ -3275,7 +3275,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_share_failed_denied">Envoi refusé. Un administrateur doit republier le site et les règles depuis l'ordinateur.</string>
     <string name="photobooth_share_failed_update">Mettez à jour l'app sur cet appareil pour envoyer les photos.</string>
     <string name="photobooth_share_failed_signed_out">Connectez cet appareil avec un compte de l'équipe, puis réessayez.</string>
-    <string name="photobooth_share_failed_too_many">%1$d photos au plus à la fois. Revenez en arrière et retirez-en quelques-unes.</string>
+    <string name="photobooth_share_failed_too_many">%1$d photos maximum à la fois. Revenez en arrière et retirez-en quelques-unes.</string>
     <string name="photobooth_share_failed_nothing">Revenez en arrière et choisissez au moins une photo.</string>
     <string name="photobooth_retry">Réessayer</string>
 </resources>

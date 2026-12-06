@@ -4,7 +4,12 @@ import com.eventmanager.app.photobooth.BoothScreen
 import com.eventmanager.app.photobooth.PhotoBoothMode
 import com.eventmanager.app.photobooth.SessionPhoto
 import com.eventmanager.app.photobooth.SessionPhotoStore
+import com.eventmanager.app.photobooth.PhotoBoothController
 import com.eventmanager.app.photobooth.share.ShareFailure
+import com.eventmanager.app.photobooth.share.ShareOutcome
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.yield
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
@@ -121,21 +126,66 @@ class PhotoBoothSessionHolderTest {
         assertEquals(1, ended)
     }
 
-    @Test fun uploadPausesTheInactivityTimer() {
+    private var shareNow = 0L
+
+    /** The booth's controller on this holder's session, ended through the holder as the flow does. */
+    private fun PhotoBoothSessionHolder.boothSharing(
+        scope: CoroutineScope,
+        beforeLink: () -> Unit = {},
+        share: suspend (Int, (Int, Int) -> Unit) -> ShareOutcome,
+    ): PhotoBoothController {
+        val c = PhotoBoothController(
+            scope, session, { null }, { _, _ -> null }, waitOneSecond = {}, share = share,
+            shareClock = { shareNow }, shareWait = { shareNow += it; yield() }, checkSessionBeforeLink = beforeLink,
+        )
+        attachFlow(c::endSession)
+        addPhoto()
+        c.showGallery()
+        session.toggleSelected(session.photos.value.single().id)
+        return c
+    }
+
+    // The pause of an upload is bounded: after 90 seconds without progress the share fails, and the timer that
+    // runs on the failure ends the session, so a stalled upload never keeps a group's photos on screen.
+    @Test fun aStalledUploadEndsTheSessionThroughTheTimer() = runBlocking {
+        val holder = timedHolder()
+        val never = CompletableDeferred<Unit>()
+        val c = holder.boothSharing(this) { _, progress -> progress(0, 2); never.await(); error("never") }
+        c.recover()
+        holder.setBusyFor(c.screen.value)
+        holder.checkInactivity()
+        // The upload, seen by the loop at normal pace: the timer stands still meanwhile.
+        try {
+            withTimeout(5_000) {
+                while (c.screen.value is BoothScreen.Sharing) {
+                    clock += 1_000
+                    holder.checkInactivity()
+                    yield()
+                }
+            }
+        } finally {
+            never.cancel()
+        }
+        assertEquals(BoothScreen.ShareFailed(ShareFailure.OFFLINE), c.screen.value)
+        assertEquals(1, holder.session.photos.value.size)
+        holder.setBusyFor(c.screen.value)
+        holder.checkInactivity()
+        clock += holder.inactivity.timeoutMs - 30_000
+        holder.checkInactivity()
+        assertEquals(30, holder.bannerSecondsLeft.value)
+        clock += 30_001
+        holder.checkInactivity()
+        assertEquals(BoothScreen.Capture, c.screen.value)
+        assertTrue(holder.session.photos.value.isEmpty())
+        c.awaitIdle()
+    }
+
+    @Test fun theQrCodeOnScreenLetsTheTimerRun() {
         val holder = timedHolder()
         holder.addPhoto()
         var ended = 0
         holder.attachFlow { ended++ }
         holder.setBusyFor(BoothScreen.Sharing(1, 4))
-        holder.checkInactivity()
-        // A long upload, seen by the loop at normal pace.
-        repeat((holder.inactivity.timeoutMs * 2 / 10_000).toInt()) {
-            clock += 10_000
-            holder.checkInactivity()
-        }
-        assertEquals(0, ended)
-        assertNull(holder.bannerSecondsLeft.value)
-        // The QR code on screen: the timer runs again, with its banner, and ends the session.
         holder.setBusyFor(BoothScreen.Shared("u", 1L, 1))
         holder.checkInactivity()
         clock += holder.inactivity.timeoutMs - 30_000
@@ -144,6 +194,23 @@ class PhotoBoothSessionHolderTest {
         clock += 30_001
         holder.checkInactivity()
         assertEquals(1, ended)
+    }
+
+    // The link answers right after the tablet woke from a long sleep, before the loop's next look at the clock.
+    @Test fun aSessionThatSleptDuringTheUploadShowsNoLink() = runBlocking {
+        val holder = timedHolder()
+        val gate = CompletableDeferred<Unit>()
+        val c = holder.boothSharing(this, beforeLink = holder::checkInactivity) { _, progress ->
+            progress(0, 2); gate.await(); progress(2, 2)
+            ShareOutcome.Ready("l", "https://site.example/b/o/l", 1L, 1)
+        }
+        c.recover(); yield()
+        holder.setBusyFor(c.screen.value)
+        holder.checkInactivity()
+        clock += 10 * 60_000
+        gate.complete(Unit); c.awaitIdle()
+        assertEquals(BoothScreen.Capture, c.screen.value)
+        assertTrue(holder.session.photos.value.isEmpty())
     }
 
     @Test fun aFailedShareLetsTheTimerRun() {

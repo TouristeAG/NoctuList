@@ -233,16 +233,21 @@ class EventManagerViewModel(
         )
     }
 
-    /** True when this device can try to share booth photos at all; false only without a platform (previews). */
-    val canSharePhotoBoothPhotos: Boolean get() = platformContext != null && settingsManagerCached != null
+    /**
+     * True when sharing booth photos can work on this device at all: a platform and an organisation on Firebase.
+     * Without Firebase the booth stays as in stage 1: no "get the photos" button and no staff sentence.
+     */
+    val canSharePhotoBoothPhotos: Boolean
+        get() = platformContext != null && settingsManagerCached?.getBackendType() == BackendType.FIREBASE
 
     /**
      * Whether booth sharing is in service for the active organisation. Logs nothing. A device that is not signed
      * in is answered at once, without starting Firebase.
      */
-    suspend fun checkPhotoBoothShareReadiness(): ShareReadiness {
-        if (!isPhotoBoothShareSignedIn() || resolveActiveFirebaseOrgIdForWrites().isBlank()) return ShareReadiness.NOT_SIGNED_IN
-        return photoBoothShareReadiness?.check() ?: ShareReadiness.UNKNOWN
+    suspend fun checkPhotoBoothShareReadiness(): ShareReadiness = withContext(Dispatchers.IO) {
+        // Off the main thread: the check may create the gateway, read settings and wait for the network.
+        if (!isPhotoBoothShareSignedIn() || resolveActiveFirebaseOrgIdForWrites().isBlank()) return@withContext ShareReadiness.NOT_SIGNED_IN
+        photoBoothShareReadiness?.check() ?: ShareReadiness.UNKNOWN
     }
 
     /**
