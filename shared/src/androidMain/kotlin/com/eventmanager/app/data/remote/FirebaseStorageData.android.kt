@@ -56,16 +56,18 @@ internal actual suspend fun firebaseStorageGetBytes(
     path: String,
     platformContext: PlatformContext?,
     maxBytes: Long,
+    quiet: Boolean,
 ): ByteArray? = withContext(Dispatchers.IO) {
     if (path.isBlank() || bucket.isBlank()) return@withContext null
     val fromSdk = runCatching {
         storageForBucket(bucket).getReference(path).getBytes(maxBytes).awaitStorage()
     }.onFailure { e ->
-        println("Profile photo Storage SDK download failed ($bucket/$path): ${e.message}")
+        if (quiet) println("PhotoBooth read failed (${e.javaClass.simpleName})")
+        else println("Profile photo Storage SDK download failed ($bucket/$path): ${e.message}")
     }.getOrNull()?.takeIf { it.isNotEmpty() }
     if (fromSdk != null) return@withContext fromSdk
     val token = androidFirebaseIdToken() ?: return@withContext null
-    firebaseStorageDownloadJpegRest(bucket, path, token)
+    firebaseStorageDownloadJpegRest(bucket, path, token, quiet)
 }
 
 private suspend fun androidFirebaseIdToken(): String? {

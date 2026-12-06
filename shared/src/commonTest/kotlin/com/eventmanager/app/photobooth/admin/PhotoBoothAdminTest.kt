@@ -87,7 +87,7 @@ class PhotoBoothAdminTest {
 
     @Test fun closingWritesTheLinkFirst() = runBlocking<Unit> {
         val l = link('L', 'A')
-        assertTrue(admin.closeLink(l, listOf(l)))
+        assertEquals(CloseOutcome(true, 0), admin.closeLink(l, listOf(l)))
         assertEquals("doc:photoBoothLinks:L", events.first())
         val (collection, docId, data) = writes.first()
         assertEquals("photoBoothLinks", collection)
@@ -99,7 +99,7 @@ class PhotoBoothAdminTest {
     @Test fun aFailedLinkWriteReturnsFalseAndTouchesNothingElse() = runBlocking<Unit> {
         gateway.failWrite = { c, _ -> if (c == "photoBoothLinks") RuntimeException("offline") else null }
         val l = link('L', 'A')
-        assertFalse(admin.closeLink(l, listOf(l)))
+        assertEquals(CloseOutcome(false, 0), admin.closeLink(l, listOf(l)))
         assertTrue(events.isEmpty())
     }
 
@@ -173,6 +173,52 @@ class PhotoBoothAdminTest {
         gateway.failWrite = { _, _ -> RuntimeException("PERMISSION_DENIED: missing permissions") }
         val denied = admin.createLink(listOf(photo('A', openUntil = 0)), 24)
         assertEquals(ShareFailure.DENIED, assertIs<AdminLinkOutcome.Failed>(denied).reason)
+    }
+
+    @Test fun aPhotoThatCouldNotBeClosedIsCounted() = runBlocking<Unit> {
+        storage.failSet = setOf(id('A'))
+        val l = link('L', 'A', 'B')
+        assertEquals(CloseOutcome(true, 1), admin.closeLink(l, listOf(l)))
+        assertTrue("files-set:B:0" in events)
+        assertTrue(writes.none { it.second == id('A') })
+    }
+
+    @Test fun aFailedLinkWriteRestoresTheExtendedPhotos() = runBlocking<Unit> {
+        gateway.failWrite = { c, _ -> if (c == "photoBoothLinks") RuntimeException("offline") else null }
+        val end = now + 24 * hour
+        val outcome = admin.createLink(listOf(photo('A', openUntil = 0), photo('B', openUntil = now + hour), photo('C', openUntil = end + hour)), 24)
+        assertEquals(ShareFailure.OFFLINE, assertIs<AdminLinkOutcome.Failed>(outcome).reason)
+        assertEquals(
+            listOf(
+                "files-set:A:$end", "doc:photoBoothPhotos:A", "files-set:B:$end", "doc:photoBoothPhotos:B",
+                "files-set:A:0", "doc:photoBoothPhotos:A", "files-set:B:${now + hour}", "doc:photoBoothPhotos:B",
+            ),
+            events,
+        )
+        assertEquals(0.0, writes[2].third["openUntil"])
+        assertEquals((now + hour).toDouble(), writes[3].third["openUntil"])
+    }
+
+    @Test fun aFailedThirdExtensionRestoresTheFirstTwo() = runBlocking<Unit> {
+        storage.failSet = setOf(id('C'))
+        val end = now + 24 * hour
+        val outcome = admin.createLink(listOf(photo('A', openUntil = 0), photo('B', openUntil = now + hour), photo('C', openUntil = 0)), 24)
+        assertIs<AdminLinkOutcome.Failed>(outcome)
+        assertEquals(
+            listOf(
+                "files-set:A:$end", "doc:photoBoothPhotos:A", "files-set:B:$end", "doc:photoBoothPhotos:B",
+                "files-set:A:0", "doc:photoBoothPhotos:A", "files-set:B:${now + hour}", "doc:photoBoothPhotos:B",
+            ),
+            events,
+        )
+        assertTrue(writes.none { it.first == "photoBoothLinks" })
+    }
+
+    @Test fun duplicatePhotosCountOnce() = runBlocking<Unit> {
+        val ready = assertIs<AdminLinkOutcome.Ready>(admin.createLink(listOf(photo('A'), photo('A'), photo('B')), 24))
+        assertEquals(2, ready.photoCount)
+        assertEquals(2, (writes.last().third["photos"] as List<*>).size)
+        assertIs<AdminLinkOutcome.Ready>(admin.createLink(List(21) { photo('A') }, 24))
     }
 
     @Test fun olderThanIsStrict() {

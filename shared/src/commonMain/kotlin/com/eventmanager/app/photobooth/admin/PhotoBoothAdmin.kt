@@ -11,6 +11,9 @@ import kotlinx.coroutines.CancellationException
 
 data class AdminBatch(val done: Int, val failed: Int)
 
+/** [photosLeftOpen]: photos whose files could not be closed (counted only when the link itself was closed). */
+data class CloseOutcome(val linkClosed: Boolean, val photosLeftOpen: Int)
+
 sealed interface AdminLinkOutcome {
     data class Ready(val linkId: String, val url: String, val expiresAtMillis: Long, val photoCount: Int) : AdminLinkOutcome
     data class Failed(val reason: ShareFailure) : AdminLinkOutcome
@@ -66,9 +69,9 @@ class PhotoBoothAdmin(
     /**
      * The link is written first, so its page closes even when the rest fails. A photo that no other open link
      * contains is closed; one that another open link contains stays open until the latest end of those links.
-     * False only when the link write failed.
+     * The outcome says whether the link write worked and how many photos could not be closed.
      */
-    suspend fun closeLink(link: PhotoBoothLinkRecord, allLinks: List<PhotoBoothLinkRecord>): Boolean {
+    suspend fun closeLink(link: PhotoBoothLinkRecord, allLinks: List<PhotoBoothLinkRecord>): CloseOutcome {
         val at = now()
         val closed = attempt {
             gateway.setPlainDocument(
@@ -78,45 +81,48 @@ class PhotoBoothAdmin(
             )
             true
         }
-        if (closed != true) return false
+        if (closed != true) return CloseOutcome(false, 0)
         val others = allLinks.filter { it.id != link.id && it.isOpen(at) }
+        var leftOpen = 0
         for (photo in link.photos) {
             val latest = others.filter { o -> o.photos.any { it.id == photo.id } }.maxOfOrNull { it.expiresAtMillis }
+            val filesDone = attempt { storage.setOpenUntil(photo.id, latest?.toString() ?: "0") } == true
+            if (!filesDone) {
+                if (latest == null) leftOpen++
+                continue
+            }
             attempt {
-                if (latest == null) {
-                    if (storage.setOpenUntil(photo.id, "0")) {
-                        gateway.setPlainDocument(
-                            orgId, PhotoBoothShare.PHOTOS_COLLECTION, photo.id,
-                            mapOf("openUntil" to firestoreMillis(0), "closedAtMillis" to firestoreMillis(at)),
-                            merge = true,
-                        )
-                    }
-                } else if (storage.setOpenUntil(photo.id, latest.toString())) {
-                    gateway.setPlainDocument(
-                        orgId, PhotoBoothShare.PHOTOS_COLLECTION, photo.id,
-                        mapOf("openUntil" to firestoreMillis(latest)),
-                        merge = true,
-                    )
-                }
-                true
+                gateway.setPlainDocument(
+                    orgId, PhotoBoothShare.PHOTOS_COLLECTION, photo.id,
+                    if (latest == null) mapOf("openUntil" to firestoreMillis(0), "closedAtMillis" to firestoreMillis(at))
+                    else mapOf("openUntil" to firestoreMillis(latest)),
+                    merge = true,
+                )
             }
         }
-        return true
+        return CloseOutcome(true, leftOpen)
     }
 
-    /** A new link over stored photos; the photos that end earlier than the link are extended first, the link comes last. */
+    /**
+     * A new link over stored photos; the photos that end earlier than the link are extended first, the link comes
+     * last. On any failure every photo already extended goes back to what it was (its previous end when still in
+     * the future, otherwise closed), so a failed call never leaves a photo open without a link.
+     */
     suspend fun createLink(photos: List<PhotoBoothPhotoRecord>, lifetimeHours: Int): AdminLinkOutcome {
-        if (photos.isEmpty()) return AdminLinkOutcome.Failed(ShareFailure.NOTHING_SELECTED)
-        if (photos.size > PhotoBoothShare.MAX_PHOTOS_PER_LINK) return AdminLinkOutcome.Failed(ShareFailure.TOO_MANY)
+        val unique = photos.distinctBy { it.id }
+        if (unique.isEmpty()) return AdminLinkOutcome.Failed(ShareFailure.NOTHING_SELECTED)
+        if (unique.size > PhotoBoothShare.MAX_PHOTOS_PER_LINK) return AdminLinkOutcome.Failed(ShareFailure.TOO_MANY)
         if (lifetimeHours !in LINK_HOUR_CHOICES) return AdminLinkOutcome.Failed(ShareFailure.OFFLINE)
         val at = now()
         val end = at + lifetimeHours * HOUR_MS
         var denied = false
         val linkId = newLinkId()
+        val extended = mutableListOf<PhotoBoothPhotoRecord>()
         val written = attempt({ denied = true }) {
-            for (photo in photos) {
+            for (photo in unique) {
                 if (photo.openUntil >= end) continue
                 if (!storage.setOpenUntil(photo.id, end.toString())) return@attempt false
+                extended += photo
                 gateway.setPlainDocument(
                     orgId, PhotoBoothShare.PHOTOS_COLLECTION, photo.id,
                     mapOf("openUntil" to firestoreMillis(end)),
@@ -128,15 +134,29 @@ class PhotoBoothAdmin(
                 expiresAtMillis = end,
                 bucket = bucket(),
                 orgName = orgName(),
-                photos = photos.map { PhotoBoothLinkPhoto(it.id, it.width, it.height) },
+                photos = unique.map { PhotoBoothLinkPhoto(it.id, it.width, it.height) },
             )
             gateway.setPlainDocument(orgId, PhotoBoothShare.LINKS_COLLECTION, linkId, doc.toFirestoreMap(), merge = false)
             true
         }
-        return if (written == true) {
-            AdminLinkOutcome.Ready(linkId, linkUrl(linkId), end, photos.size)
-        } else {
-            AdminLinkOutcome.Failed(if (denied) ShareFailure.DENIED else ShareFailure.OFFLINE)
+        if (written == true) return AdminLinkOutcome.Ready(linkId, linkUrl(linkId), end, unique.size)
+        restore(extended, at)
+        return AdminLinkOutcome.Failed(if (denied) ShareFailure.DENIED else ShareFailure.OFFLINE)
+    }
+
+    /** Best effort, files first and the record after; each photo is tried whatever happened to the others. */
+    private suspend fun restore(extended: List<PhotoBoothPhotoRecord>, at: Long) {
+        for (photo in extended) {
+            val back = if (photo.openUntil > at) photo.openUntil else 0L
+            val filesDone = attempt { storage.setOpenUntil(photo.id, back.toString()) } == true
+            if (!filesDone) continue
+            attempt {
+                gateway.setPlainDocument(
+                    orgId, PhotoBoothShare.PHOTOS_COLLECTION, photo.id,
+                    mapOf("openUntil" to firestoreMillis(back)),
+                    merge = true,
+                )
+            }
         }
     }
 

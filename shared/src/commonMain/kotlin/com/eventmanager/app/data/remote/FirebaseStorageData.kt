@@ -17,12 +17,16 @@ internal expect suspend fun firebaseStorageDeleteObject(
 
 internal const val PROFILE_PHOTO_READ_MAX_BYTES = 5L * 1024 * 1024
 
-/** Reads one object; [maxBytes] caps the read where the platform needs a cap (the Android SDK). */
+/**
+ * Reads one object; [maxBytes] caps the read where the platform needs a cap (the Android SDK). With [quiet] nothing
+ * but a status code or an exception class name is logged (no bucket, path or id): the PhotoBooth admin read.
+ */
 internal expect suspend fun firebaseStorageGetBytes(
     bucket: String,
     path: String,
     platformContext: PlatformContext?,
     maxBytes: Long = PROFILE_PHOTO_READ_MAX_BYTES,
+    quiet: Boolean = false,
 ): ByteArray?
 
 enum class StoragePutResult { OK, DENIED, FAILED }

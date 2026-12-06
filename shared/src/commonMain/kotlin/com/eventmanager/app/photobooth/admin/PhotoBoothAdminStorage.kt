@@ -35,10 +35,14 @@ class FirebasePhotoBoothAdminStorage(
     private val platformContext: PlatformContext?,
     private val settingsManager: SettingsManager?,
     private val orgId: String,
+    private val bucketList: (() -> List<String>)? = null,
+    private val setMetadata: suspend (bucket: String, path: String, value: String) -> StorageObjectState =
+        { bucket, path, value -> firebaseStorageSetOpenUntil(bucket, path, value, platformContext) },
 ) : PhotoBoothAdminStorage {
     private var known: String? = null
 
     private fun buckets(): List<String> {
+        bucketList?.let { return it() }
         val settings = settingsManager ?: return emptyList()
         val context = platformContext
         if (context != null) FirebaseBootstrap.ensureInitialized(context, FirebaseOptionsReader.fromSettings(settings))
@@ -69,7 +73,7 @@ class FirebasePhotoBoothAdminStorage(
     override suspend fun photoBytes(photoId: String): ByteArray? = bytes(PhotoBoothShare.photoPath(orgId, photoId))
 
     private suspend fun bytes(path: String): ByteArray? =
-        firstAnswer { firebaseStorageGetBytes(it, path, platformContext, PHOTO_READ_MAX_BYTES) }
+        firstAnswer { firebaseStorageGetBytes(it, path, platformContext, PHOTO_READ_MAX_BYTES, quiet = true) }
 
     override suspend fun delete(photoId: String): Boolean = bothFiles(photoId) { path ->
         // A delete on the wrong bucket also answers "gone", so the bucket that holds the file is found first.
@@ -98,7 +102,7 @@ class FirebasePhotoBoothAdminStorage(
         var unsure = false
         for (bucket in buckets()) {
             val result = try {
-                firebaseStorageSetOpenUntil(bucket, path, value, platformContext)
+                setMetadata(bucket, path, value)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -114,8 +118,15 @@ class FirebasePhotoBoothAdminStorage(
         !unsure && value == "0"
     }
 
-    private suspend fun bothFiles(photoId: String, act: suspend (String) -> Boolean): Boolean =
-        act(PhotoBoothShare.thumbPath(orgId, photoId)) && act(PhotoBoothShare.photoPath(orgId, photoId))
+    /**
+     * The full-size file first, then the thumbnail, and the thumbnail is attempted whatever the first result: a
+     * half-done close must never leave the full file open because the thumbnail was reached first.
+     */
+    private suspend fun bothFiles(photoId: String, act: suspend (String) -> Boolean): Boolean {
+        val full = act(PhotoBoothShare.photoPath(orgId, photoId))
+        val thumb = act(PhotoBoothShare.thumbPath(orgId, photoId))
+        return full && thumb
+    }
 
     private suspend fun stateIn(bucket: String, path: String): StorageObjectState = try {
         firebaseStorageObjectState(bucket, path, platformContext)

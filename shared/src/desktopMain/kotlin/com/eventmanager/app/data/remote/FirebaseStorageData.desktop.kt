@@ -126,10 +126,11 @@ internal actual suspend fun firebaseStorageGetBytes(
     path: String,
     platformContext: PlatformContext?,
     maxBytes: Long,
+    quiet: Boolean,
 ): ByteArray? = withContext(Dispatchers.IO) {
     if (path.isBlank() || bucket.isBlank()) return@withContext null
     val token = desktopFirebaseIdToken(platformContext) ?: return@withContext null
-    firebaseStorageDownloadJpegRest(bucket, path, token)
+    firebaseStorageDownloadJpegRest(bucket, path, token, quiet)
 }
 
 /**
