@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.eventmanager.app.photobooth.AutoDeleteUnit
 import com.eventmanager.app.photobooth.PhotoBoothAppearance
 import com.eventmanager.app.photobooth.PhotoBoothAutoDelete
 import com.eventmanager.app.photobooth.PhotoBoothConfig
@@ -178,7 +177,7 @@ internal fun PhotoBoothAdminPage(
         }
     }
     if (confirmAutoDelete) {
-        val proposed = PhotoBoothAutoDelete(PROPOSED_AUTO_DELETE_DAYS, AutoDeleteUnit.DAYS)
+        val proposed = AutoDeleteInput.PROPOSED
         AutoDeleteConfirmDialog(
             proposed = proposed,
             onConfirm = {
@@ -205,9 +204,6 @@ internal fun AutoDeleteConfirmDialog(proposed: PhotoBoothAutoDelete, onConfirm: 
         },
     )
 }
-
-/** What turning the automatic deletion on proposes; the admin can change it once it is on. */
-private const val PROPOSED_AUTO_DELETE_DAYS = 30
 
 @Composable
 private fun appearanceName(appearance: PhotoBoothAppearance): String = when (appearance) {

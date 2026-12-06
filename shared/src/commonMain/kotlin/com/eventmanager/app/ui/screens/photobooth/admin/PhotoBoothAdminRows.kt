@@ -12,7 +12,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,9 +90,54 @@ private fun linkHoursLabel(hours: Int): String =
     }
 
 /**
+ * The rules of the automatic deletion's controls, without Compose. The switch can always turn a stored value off,
+ * whatever this device knows of the server: deletions that run must stay stoppable. Turning it on and changing the
+ * age need a server that can delete ([available]).
+ */
+internal object AutoDeleteInput {
+    /** What turning the automatic deletion on proposes; the admin can change it once it is on. */
+    val PROPOSED = PhotoBoothAutoDelete(30, AutoDeleteUnit.DAYS)
+
+    sealed interface Action {
+        /** Write this value (null: off). */
+        data class Save(val value: PhotoBoothAutoDelete?) : Action
+        /** Ask first, proposing [proposed]. */
+        data class Confirm(val proposed: PhotoBoothAutoDelete) : Action
+        /** Put the stored amount back in the field. */
+        data object Restore : Action
+        data object None : Action
+    }
+
+    /**
+     * Whether [text] may stand in the field: empty or up to three digits. Anything else ("1000", "1 000", "-5",
+     * "1.5", letters) is refused whole, so it can never turn into a plausible wrong number.
+     */
+    fun accepts(text: String): Boolean = text.length <= 3 && text.all { it in '0'..'9' }
+
+    /** The amount the field stands for, or null when it is empty or out of 1..999. */
+    fun amountOf(text: String): Int? =
+        text.takeIf(::accepts)?.toIntOrNull()?.takeIf { it in 1..PhotoBoothAutoDelete.MAX_AMOUNT }
+
+    fun switchEnabled(stored: PhotoBoothAutoDelete?, available: Boolean, canEdit: Boolean): Boolean =
+        canEdit && (stored != null || available)
+
+    fun ageEnabled(available: Boolean, canEdit: Boolean): Boolean = canEdit && available
+
+    /** Off is saved at once, whatever the field holds; on goes through the confirmation. */
+    fun onSwitch(on: Boolean): Action = if (on) Action.Confirm(PROPOSED) else Action.Save(null)
+
+    /** The field is done (Done key, focus leaving): save a new valid amount, put back an invalid one. */
+    fun onCommit(stored: PhotoBoothAutoDelete?, text: String, editable: Boolean): Action {
+        if (stored == null || !editable) return Action.None
+        val amount = amountOf(text) ?: return Action.Restore
+        return if (amount == stored.amount) Action.None else Action.Save(stored.copy(amount = amount))
+    }
+}
+
+/**
  * The automatic deletion: a switch, then the age past which the server deletes the kept photos. Turning it on goes
- * through [onTurnOn] (a confirmation); turning it off and changing the age go straight to [onChange]. Without
- * [available] (a server published before the PhotoBooth's hourly task) nothing here can be changed.
+ * through [onTurnOn] (a confirmation); turning it off and changing the age go straight to [onChange]. See
+ * [AutoDeleteInput] for what stays usable when the server cannot delete.
  */
 @Composable
 internal fun AutoDeleteRows(
@@ -103,26 +147,32 @@ internal fun AutoDeleteRows(
     onTurnOn: () -> Unit,
     onChange: (PhotoBoothAutoDelete?) -> Unit,
 ) {
-    val enabled = canEdit && available
+    val ageEnabled = AutoDeleteInput.ageEnabled(available, canEdit)
     // Read when a typed amount is saved: after the switch went off it is null and the amount is dropped.
     val latest by rememberUpdatedState(value)
-    val latestEnabled by rememberUpdatedState(enabled)
-    val saveAmount: (Int) -> Unit = { amount ->
-        val now = latest
-        if (latestEnabled && now != null && now.amount != amount) onChange(now.copy(amount = amount))
+    val latestEditable by rememberUpdatedState(ageEnabled)
+    val commit: (String) -> AutoDeleteInput.Action = { text ->
+        AutoDeleteInput.onCommit(latest, text, latestEditable).also { if (it is AutoDeleteInput.Action.Save) onChange(it.value) }
     }
     SettingsSwitchRow(
         title = stringResource(Res.string.photobooth_admin_auto_delete),
         subtitle = when {
-            !available -> stringResource(Res.string.photobooth_admin_auto_delete_unavailable)
+            // While it is on, the screen always says what is being deleted.
             value != null -> stringResource(Res.string.photobooth_admin_auto_delete_on_hint, autoDeleteAge(value))
+            !available -> stringResource(Res.string.photobooth_admin_auto_delete_unavailable)
             else -> stringResource(Res.string.photobooth_admin_auto_delete_off_hint)
         },
         checked = value != null,
-        enabled = enabled,
-        onCheckedChange = { on -> if (on) onTurnOn() else onChange(null) },
+        enabled = AutoDeleteInput.switchEnabled(value, available, canEdit),
+        onCheckedChange = { on ->
+            when (val action = AutoDeleteInput.onSwitch(on)) {
+                is AutoDeleteInput.Action.Confirm -> onTurnOn()
+                is AutoDeleteInput.Action.Save -> onChange(action.value)
+                else -> Unit
+            }
+        },
         expanded = {
-            if (value != null) AgeRow(value, enabled, saveAmount, onChange)
+            if (value != null) AgeRow(value, ageEnabled, commit, onChange)
         },
     )
 }
@@ -145,22 +195,20 @@ private fun unitName(unit: AutoDeleteUnit, amount: Int): String {
 }
 
 /**
- * The amount (1 to 999) and the unit. A typed amount is saved when it is done (keyboard action, focus leaving,
- * page closing), never digit by digit: "100" must not pass through "1 jour" on its way, since the server deletes.
+ * The amount (1 to 999) and the unit. A typed amount is saved by the Done key or the field losing focus, never digit
+ * by digit ("100" must not pass through "1 jour", since the server deletes) and never on leaving the page: a
+ * half-typed amount is dropped.
  */
 @Composable
 private fun AgeRow(
     value: PhotoBoothAutoDelete,
     enabled: Boolean,
-    saveAmount: (Int) -> Unit,
+    commit: (String) -> AutoDeleteInput.Action,
     onChange: (PhotoBoothAutoDelete?) -> Unit,
 ) {
     var text by remember(value.amount) { mutableStateOf(value.amount.toString()) }
-    val typed = text.toIntOrNull()?.takeIf { it in 1..PhotoBoothAutoDelete.MAX_AMOUNT }
-    val currentTyped by rememberUpdatedState(typed)
-    val currentSave by rememberUpdatedState(saveAmount)
-    val commit = { currentTyped?.let { currentSave(it) } }
-    DisposableEffect(Unit) { onDispose { commit() } }
+    val typed = AutoDeleteInput.amountOf(text)
+    val done = { if (commit(text) == AutoDeleteInput.Action.Restore) text = value.amount.toString() }
     var unitMenu by remember { mutableStateOf(false) }
     SettingsRow(
         title = stringResource(Res.string.photobooth_admin_auto_delete_age),
@@ -169,20 +217,17 @@ private fun AgeRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedTextField(
                     value = text,
-                    onValueChange = { input -> text = input.filter { it in '0'..'9' }.take(3) },
+                    onValueChange = { input -> if (AutoDeleteInput.accepts(input)) text = input },
                     enabled = enabled,
                     singleLine = true,
                     isError = typed == null,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { commit() }),
+                    keyboardActions = KeyboardActions(onDone = { done() }),
                     modifier = Modifier
                         .width(76.dp)
-                        .onFocusChanged {
-                            if (it.isFocused) return@onFocusChanged
-                            // Left empty or out of range: the saved age comes back.
-                            if (typed == null) text = value.amount.toString() else commit()
-                        },
+                        // Left empty or out of range: the saved age comes back.
+                        .onFocusChanged { if (!it.isFocused) done() },
                 )
                 TextButton(onClick = { unitMenu = true }, enabled = enabled) {
                     Text(unitName(value.unit, typed ?: value.amount))
