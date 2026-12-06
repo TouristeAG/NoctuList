@@ -3279,6 +3279,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_mail_sent">लिंक भेज दिया गया</string>
     <string name="photobooth_mail_invalid">यह पता सही नहीं लगता</string>
     <string name="photobooth_mail_failed">संदेश भेजा नहीं जा सका। पता जाँचकर फिर कोशिश करें।</string>
+    <string name="photobooth_mail_retry">ईमेल भेजा नहीं जा सका। थोड़ी देर बाद फिर कोशिश करें।</string>
     <string name="photobooth_mail_limit">इस समूह के लिए %1$d ईमेल की सीमा पूरी हो गई है।</string>
     <string name="photobooth_mail_subject">आपकी PhotoBooth फ़ोटो</string>
     <string name="photobooth_mail_intro">अपनी फ़ोटो डाउनलोड करने का लिंक यह है:</string>

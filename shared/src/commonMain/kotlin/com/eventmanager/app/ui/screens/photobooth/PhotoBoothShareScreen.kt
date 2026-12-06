@@ -411,7 +411,6 @@ private fun SharedLayout(
             BelowLayout(
                 modifier = Modifier.width(460.dp).fillMaxHeight(),
                 gap = 16.dp,
-                baseMinFraction = null,
                 base = {
                     BoothCard(Modifier.fillMaxWidth(), compact = false, alignStart = true) {
                         SharedText(state, zone, alignStart = true, compact = false)
@@ -427,22 +426,19 @@ private fun SharedLayout(
             modifier = Modifier.fillMaxSize().imePadding()
                 .padding(horizontal = if (compact) 16.dp else 48.dp, vertical = if (compact) 16.dp else 40.dp),
             gap = if (compact) 16.dp else 32.dp,
-            baseMinFraction = 0.7f,
+            print = {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    QrPrint(
+                        state.url,
+                        Modifier
+                            .widthIn(max = if (compact) 340.dp else 520.dp)
+                            .aspectRatio(1f / QR_PRINT_RATIO, matchHeightConstraintsFirst = true),
+                    )
+                }
+            },
+            printMinHeight = QR_MIN_WIDTH * QR_PRINT_RATIO,
             base = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(if (compact) 16.dp else 32.dp),
-                ) {
-                    // Not filled: on a tall tablet the print and the card stay together in the middle.
-                    Box(Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        QrPrint(
-                            state.url,
-                            Modifier
-                                .widthIn(max = if (compact) 340.dp else 520.dp)
-                                .aspectRatio(1f / QR_PRINT_RATIO, matchHeightConstraintsFirst = true),
-                        )
-                    }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     BoothCard(Modifier.widthIn(max = 600.dp).fillMaxWidth(), compact = compact, alignStart = false) {
                         SharedText(state, zone, alignStart = false, compact = compact)
                         Spacer(Modifier.height(if (compact) 18.dp else 24.dp))
@@ -460,39 +456,46 @@ private fun SharedLayout(
 }
 
 /**
- * [base] centred in the space, and [below] hanging under it. The base keeps its place when the block below comes in
- * as long as the space under it is tall enough; otherwise it moves up just enough, then (the print of a phone) is
- * given less height, down to [baseMinFraction] of the space. Past that, or when the keyboard takes the room, the whole
- * thing scrolls. A null fraction lets the base take the height it wants.
+ * The optional [print] above the [base] (the card), both centred in the space, and [below] hanging under them. They
+ * keep their place when the block below comes in as long as the space under them is tall enough; otherwise they move
+ * up just enough, then the print gets less height, never less than [printMinHeight] (the QR code is what the screen
+ * is for). Past that, or when the keyboard takes the room, the whole thing scrolls.
  */
 @Composable
 private fun BelowLayout(
     modifier: Modifier,
     gap: Dp,
-    baseMinFraction: Float?,
     base: @Composable () -> Unit,
     below: @Composable () -> Unit,
+    print: (@Composable () -> Unit)? = null,
+    printMinHeight: Dp = 0.dp,
 ) {
     BoxWithConstraints(modifier) {
         val viewport = constraints.maxHeight
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Layout(
                 content = {
+                    Box(Modifier.fillMaxWidth()) { print?.invoke() }
                     Box(Modifier.fillMaxWidth()) { base() }
                     Box(Modifier.fillMaxWidth()) { below() }
                 },
             ) { measurables, c ->
                 val width = c.maxWidth
                 val gapPx = gap.roundToPx()
-                val belowP = measurables[1].measure(Constraints(minWidth = width, maxWidth = width))
+                val fixed = Constraints(minWidth = width, maxWidth = width)
+                val belowP = measurables[2].measure(fixed)
+                val baseP = measurables[1].measure(fixed)
                 val need = if (belowP.height > 0) belowP.height + gapPx else 0
-                val baseMax = if (baseMinFraction == null) Constraints.Infinity else maxOf(viewport - need, (viewport * baseMinFraction).toInt())
-                val baseP = measurables[0].measure(Constraints(minWidth = width, maxWidth = width, maxHeight = baseMax))
-                val total = baseP.height + need
-                val top = minOf((viewport - baseP.height) / 2, viewport - total).coerceAtLeast(0)
+                val printMax = maxOf(viewport - need - baseP.height - gapPx, printMinHeight.roundToPx())
+                val printP = measurables[0].measure(fixed.copy(maxHeight = printMax))
+                val printH = if (print == null) 0 else printP.height + gapPx
+                val content = printH + baseP.height
+                val total = content + need
+                val top = minOf((viewport - content) / 2, viewport - total).coerceAtLeast(0)
                 layout(width, maxOf(viewport, top + total)) {
-                    baseP.place(0, top)
-                    belowP.place(0, top + baseP.height + gapPx)
+                    printP.place(0, top)
+                    baseP.place(0, top + printH)
+                    belowP.place(0, top + content + gapPx)
                 }
             }
         }
@@ -541,6 +544,9 @@ private fun NoteLine(icon: ImageVector?, text: String, color: Color, strong: Boo
         )
     }
 }
+
+/** Narrowest the QR print gets on any screen. */
+private val QR_MIN_WIDTH = 200.dp
 
 /** Height over width of the print holding the QR code: a square, its margins and a caption strip below. */
 private const val QR_PRINT_RATIO = 1.18f

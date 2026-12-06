@@ -294,6 +294,8 @@ class EventManagerViewModel(
                 }
             },
             texts = texts,
+            // The view model outlives the booth's screens: a send in flight is never cut off by one of them.
+            scope = viewModelScope,
         )
     }
 

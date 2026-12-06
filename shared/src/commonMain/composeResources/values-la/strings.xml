@@ -3279,6 +3279,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_mail_sent">Nexus missus est</string>
     <string name="photobooth_mail_invalid">Haec inscriptio recta non videtur</string>
     <string name="photobooth_mail_failed">Nuntius mitti non potuit. Inscriptionem inspice et iterum tempta.</string>
+    <string name="photobooth_mail_retry">Epistula mitti non potuit. Paulo post iterum temptate.</string>
     <string name="photobooth_mail_limit">Modus %1$d epistularum huic coetui impletus est.</string>
     <string name="photobooth_mail_subject">Imagines tuae ex PhotoBooth</string>
     <string name="photobooth_mail_intro">Hic est nexus ad imagines tuas deferendas:</string>

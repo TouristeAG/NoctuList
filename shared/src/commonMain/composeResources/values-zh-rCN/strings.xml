@@ -3274,6 +3274,7 @@
     <string name="photobooth_mail_sent">链接已发送</string>
     <string name="photobooth_mail_invalid">这个地址似乎不正确</string>
     <string name="photobooth_mail_failed">邮件未能发送。请检查地址后重试。</string>
+    <string name="photobooth_mail_retry">邮件未能发送。请稍后再试。</string>
     <string name="photobooth_mail_limit">这一组的邮件发送次数已达上限（%1$d 封）。</string>
     <string name="photobooth_mail_subject">你的 PhotoBooth 照片</string>
     <string name="photobooth_mail_intro">这是下载你照片的链接：</string>

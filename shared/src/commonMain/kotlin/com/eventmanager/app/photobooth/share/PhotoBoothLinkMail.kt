@@ -5,9 +5,12 @@ import com.eventmanager.app.email.SiteMailOutcome
 import com.eventmanager.app.email.SiteMailResult
 import com.eventmanager.app.photobooth.PhotoBoothSession
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 
-enum class LinkMailResult { SENT, INVALID_ADDRESS, LIMIT_REACHED, FAILED, UNAVAILABLE }
+/** [REJECTED_ADDRESS]: the server refused the address; [FAILED]: anything else that went wrong. */
+enum class LinkMailResult { SENT, INVALID_ADDRESS, REJECTED_ADDRESS, LIMIT_REACHED, FAILED, UNAVAILABLE }
 
 /** Subject and both parts of the message, in the app's language. */
 data class LinkMailTexts(val subject: String, val plain: String, val html: String)
@@ -33,11 +36,11 @@ private fun escapeHtml(s: String): String =
     s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
 
 private const val MAX_ADDRESS_LENGTH = 254
-private const val FORBIDDEN_IN_ADDRESS = "<>,;\"'"
+private const val FORBIDDEN_IN_ADDRESS = "<>,;\""
 
 /**
  * A cheap check that an address is worth sending to, and safe to put into a mail header: one `@`, a dotted domain,
- * no space, control character, line break, quote, angle bracket, comma or semicolon. The mail server has the last word.
+ * no space, control character, line break, double quote, angle bracket, comma or semicolon. The mail server has the last word.
  */
 fun isPlausibleEmail(value: String): Boolean {
     val v = value.trim()
@@ -58,6 +61,8 @@ class PhotoBoothLinkMail(
     private val serverHasRun: suspend () -> Boolean,
     private val send: suspend (to: String, mimeFor: (fromName: String) -> String) -> SiteMailOutcome,
     private val texts: (url: String, expiresAtMillis: Long) -> LinkMailTexts,
+    /** Outlives the screen and the session: a send that has begun always runs to its end (and cleans up after itself). */
+    private val scope: CoroutineScope,
 ) {
     private val busy = Mutex()
 
@@ -78,18 +83,23 @@ class PhotoBoothLinkMail(
         if (!isPlausibleEmail(recipient)) return LinkMailResult.INVALID_ADDRESS
         // One at a time; the screen already ignores a second tap, this keeps the limit exact whatever calls us.
         if (!busy.tryLock()) return LinkMailResult.FAILED
-        try {
-            val message = texts(url, expiresAtMillis)
-            val outcome = send(recipient) {
-                MimeEmailBuilder.buildMultipartRelatedEmail(recipient, message.subject, message.plain, message.html, emptyList())
+        // Not a child of the caller: when the screen goes away the send still reaches the end of the outbox's own
+        // clean-up, so the address is never left in the outbox. The count is made here for the same reason.
+        return scope.async {
+            try {
+                val message = texts(url, expiresAtMillis)
+                val outcome = send(recipient) {
+                    MimeEmailBuilder.buildMultipartRelatedEmail(recipient, message.subject, message.plain, message.html, emptyList())
+                }
+                when (outcome.result) {
+                    SiteMailResult.Sent -> if (session.noteEmailSent(epoch)) LinkMailResult.SENT else LinkMailResult.FAILED
+                    SiteMailResult.Unavailable -> LinkMailResult.UNAVAILABLE
+                    SiteMailResult.Rejected -> LinkMailResult.REJECTED_ADDRESS
+                    SiteMailResult.NoAnswer, SiteMailResult.TooLarge -> LinkMailResult.FAILED
+                }
+            } finally {
+                busy.unlock()
             }
-            return when (outcome.result) {
-                SiteMailResult.Sent -> if (session.noteEmailSent(epoch)) LinkMailResult.SENT else LinkMailResult.FAILED
-                SiteMailResult.Unavailable -> LinkMailResult.UNAVAILABLE
-                SiteMailResult.Rejected, SiteMailResult.NoAnswer, SiteMailResult.TooLarge -> LinkMailResult.FAILED
-            }
-        } finally {
-            busy.unlock()
-        }
+        }.await()
     }
 }

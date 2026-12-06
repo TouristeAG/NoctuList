@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.photobooth.PhotoBoothSession
+import com.eventmanager.app.ui.platform.NoPersonalizedKeyboardLearning
 import com.eventmanager.app.photobooth.share.LinkMailResult
 import com.eventmanager.app.photobooth.share.PhotoBoothLinkMail
 import com.eventmanager.app.photobooth.share.PhotoBoothShare
@@ -51,6 +52,7 @@ import com.eventmanager.app.resources.photobooth_mail_failed
 import com.eventmanager.app.resources.photobooth_mail_invalid
 import com.eventmanager.app.resources.photobooth_mail_label
 import com.eventmanager.app.resources.photobooth_mail_limit
+import com.eventmanager.app.resources.photobooth_mail_retry
 import com.eventmanager.app.resources.photobooth_mail_send
 import com.eventmanager.app.resources.photobooth_mail_sending
 import com.eventmanager.app.resources.photobooth_mail_sent
@@ -61,7 +63,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /** What the line under the field says. */
-internal enum class MailLine { IDLE, SENDING, SENT, INVALID, FAILED, LIMIT }
+internal enum class MailLine { IDLE, SENDING, SENT, INVALID, REJECTED, FAILED, LIMIT }
 
 /**
  * The optional "send me the link by e-mail" block of the [BoothScreen.Shared] screen. Nothing is shown (and
@@ -106,6 +108,7 @@ internal fun LinkMailSection(
             line = when (result) {
                 LinkMailResult.SENT -> MailLine.SENT.also { address = "" }
                 LinkMailResult.INVALID_ADDRESS -> MailLine.INVALID
+                LinkMailResult.REJECTED_ADDRESS -> MailLine.REJECTED
                 LinkMailResult.LIMIT_REACHED -> MailLine.LIMIT
                 LinkMailResult.FAILED, LinkMailResult.UNAVAILABLE -> MailLine.FAILED
             }
@@ -147,13 +150,13 @@ internal fun LinkMailBlock(
     val sending = line == MailLine.SENDING
     val editable = !limitReached && !sending
     val field: @Composable (Modifier) -> Unit = { m ->
-        OutlinedTextField(
+        NoPersonalizedKeyboardLearning { OutlinedTextField(
             value = address,
             onValueChange = onAddressChange,
             modifier = m,
             enabled = editable,
             singleLine = true,
-            isError = line == MailLine.INVALID || line == MailLine.FAILED,
+            isError = line == MailLine.INVALID || line == MailLine.REJECTED,
             label = { Text(stringResource(Res.string.photobooth_mail_label)) },
             shape = RoundedCornerShape(16.dp),
             textStyle = MaterialTheme.typography.bodyLarge,
@@ -164,7 +167,7 @@ internal fun LinkMailBlock(
                 imeAction = ImeAction.Send,
             ),
             keyboardActions = KeyboardActions(onSend = { onSend() }),
-        )
+        ) }
     }
     val button: @Composable (Modifier) -> Unit = { m ->
         BoothButton(
@@ -216,7 +219,8 @@ private fun MailLineText(line: MailLine) {
         MailLine.SENDING -> stringResource(Res.string.photobooth_mail_sending) to colors.onSurfaceVariant
         MailLine.SENT -> stringResource(Res.string.photobooth_mail_sent) to colors.primary
         MailLine.INVALID -> stringResource(Res.string.photobooth_mail_invalid) to colors.error
-        MailLine.FAILED -> stringResource(Res.string.photobooth_mail_failed) to colors.error
+        MailLine.REJECTED -> stringResource(Res.string.photobooth_mail_failed) to colors.error
+        MailLine.FAILED -> stringResource(Res.string.photobooth_mail_retry) to colors.error
         MailLine.LIMIT -> stringResource(Res.string.photobooth_mail_limit, PhotoBoothShare.MAX_EMAILS_PER_SESSION) to colors.onSurfaceVariant
     }
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {

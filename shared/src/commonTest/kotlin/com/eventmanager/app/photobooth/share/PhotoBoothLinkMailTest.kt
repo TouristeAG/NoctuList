@@ -11,12 +11,19 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 class PhotoBoothLinkMailTest {
     private val dir = File(System.getProperty("java.io.tmpdir"), "pb-mail-test-${System.nanoTime()}")
     private val session = PhotoBoothSession(SessionPhotoStore(dir))
-    @AfterTest fun cleanup() { dir.deleteRecursively() }
+    @AfterTest fun cleanup() { dir.deleteRecursively(); detached.cancel() }
 
     private class Sent(val to: String, val mime: String, val fromName: String)
 
@@ -41,10 +48,41 @@ class PhotoBoothLinkMailTest {
             outcome
         },
         texts = { url, _ -> buildLinkMailTexts(strings, url) },
+        scope = detached,
     )
+
+    private val detached = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private fun send(to: String, url: String = URL, epoch: Int = session.epoch) =
         runBlocking { mail().send(session, epoch, to, url, 5_000L) }
+
+    @Test fun aCancelledScreenDoesNotCancelTheSend() {
+        var finished = false
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = PhotoBoothLinkMail(
+            serverHasRun = { true },
+            send = { to, mimeFor ->
+                sent += Sent(to, mimeFor("Asso"), "Asso")
+                started.complete(Unit)
+                kotlinx.coroutines.delay(300)
+                finished = true
+                outcome
+            },
+            texts = { url, _ -> buildLinkMailTexts(strings, url) },
+            scope = detached,
+        )
+        runBlocking {
+            val caller = launch { slow.send(session, session.epoch, "lea@mail.example", URL, 5_000L) }
+            started.await()
+            caller.cancel()
+            caller.join()
+            assertFalse(finished)
+            withTimeout(5_000) { while (!finished) delay(20) }
+            // The count is made by the detached send, so the limit stays exact.
+            withTimeout(5_000) { while (session.emailsSent == 0) delay(20) }
+        }
+        assertEquals(1, session.emailsSent)
+    }
 
     @Test fun sendsTheLinkAndCountsIt() {
         assertEquals(LinkMailResult.SENT, send("  lea@mail.example "))
@@ -79,10 +117,12 @@ class PhotoBoothLinkMailTest {
     }
 
     @Test fun aFailedSendIsNotCounted() {
-        for (result in listOf(SiteMailResult.Rejected, SiteMailResult.NoAnswer, SiteMailResult.TooLarge)) {
+        for (result in listOf(SiteMailResult.NoAnswer, SiteMailResult.TooLarge)) {
             outcome = SiteMailOutcome(result, "x")
             assertEquals(LinkMailResult.FAILED, send("lea@mail.example"))
         }
+        outcome = SiteMailOutcome(SiteMailResult.Rejected, "x")
+        assertEquals(LinkMailResult.REJECTED_ADDRESS, send("lea@mail.example"))
         outcome = SiteMailOutcome(SiteMailResult.Unavailable)
         assertEquals(LinkMailResult.UNAVAILABLE, send("lea@mail.example"))
         assertEquals(0, session.emailsSent)
@@ -154,7 +194,7 @@ class PhotoBoothLinkMailTest {
 
     @Test fun plausibleEmail() {
         val good = listOf(
-            "lea@mail.example", "  lea@mail.example  ", "lea@mail.example\n", "a.b+c@sub.mail.example", "l_ea-1@mail.co", "LEA@MAIL.EXAMPLE",
+            "lea@mail.example", "  lea@mail.example  ", "lea@mail.example\n", "a.b+c@sub.mail.example", "l_ea-1@mail.co", "LEA@MAIL.EXAMPLE", "o'brien@example.org",
             "a@" + "b".repeat(63) + ".c",
         )
         good.forEach { assertTrue(isPlausibleEmail(it), "should accept: $it") }
@@ -166,7 +206,7 @@ class PhotoBoothLinkMailTest {
             "lea\n@mail.example", "lea@mail\n.example", "lea@mail.example\r\nBcc: x@y.example", "lea\t@mail.example",
             "lea\u0000@mail.example", "lea\u007f@mail.example", "lea\u00a0@mail.example",
             "<lea@mail.example>", "lea@mail.example>", "lea,x@mail.example", "lea@mail.example,b@mail.example",
-            "lea;x@mail.example", "\"lea\"@mail.example", "o'lea@mail.example", "lea@mail.example\"",
+            "lea;x@mail.example", "\"lea\"@mail.example", "lea@mail.example\"",
             "a".repeat(250) + "@b.cd",
         )
         bad.forEach { assertFalse(isPlausibleEmail(it), "should refuse: ${it.replace("\n", "\\n").replace("\r", "\\r")}") }

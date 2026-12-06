@@ -3269,6 +3269,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_mail_sent">Link sent</string>
     <string name="photobooth_mail_invalid">This address does not look right</string>
     <string name="photobooth_mail_failed">The message could not be sent. Check the address and try again.</string>
+    <string name="photobooth_mail_retry">The e-mail could not be sent. Try again in a moment.</string>
     <string name="photobooth_mail_limit">The limit of %1$d e-mails for this group is reached.</string>
     <string name="photobooth_mail_subject">Your PhotoBooth photos</string>
     <string name="photobooth_mail_intro">Here is the link to download your photos:</string>
