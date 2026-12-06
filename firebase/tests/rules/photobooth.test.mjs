@@ -1,5 +1,6 @@
 // Security rules for the PhotoBooth shared photo records and download links. Run with `npm run test:rules`.
 import { after, before, beforeEach, describe, test } from "node:test";
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
@@ -317,6 +318,14 @@ describe("storage", () => {
       const m = staff("staff1");
       await assertSucceeds(upload(m, FILE, upMeta(hour())));
       await assertSucceeds(upload(m, THUMB, upMeta(hour())));
+    });
+    test("theAppsCacheControlIsAcceptedAndAnAdminStillClosesTheFile", async () => {
+      const noStore = { cacheControl: "private, max-age=0, no-store" };
+      await assertSucceeds(upload(staff("staff1"), FILE, upMeta(hour(), noStore)));
+      const fileRef = ref(staff("admin1").storage(), file(FILE));
+      await assertSucceeds(updateMetadata(fileRef, { customMetadata: { openUntil: "0" } }));
+      assert.equal((await getMetadata(fileRef)).cacheControl, noStore.cacheControl);
+      await assertFails(getBytes(ref(anon().storage(), file(FILE))));
     });
     test("justUnderThirtyOneDaysIsAccepted", async () => {
       const until = Date.now() + 31 * DAY - 60 * 1000;

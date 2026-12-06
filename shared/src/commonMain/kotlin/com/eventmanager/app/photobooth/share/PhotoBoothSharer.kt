@@ -14,7 +14,11 @@ enum class ShareFailure { NOT_SIGNED_IN, OFFLINE, DENIED, UPDATE_REQUIRED, TOO_M
 
 sealed interface ShareOutcome {
     data class Ready(val linkId: String, val url: String, val expiresAtMillis: Long, val photoCount: Int) : ShareOutcome
-    data class Failed(val reason: ShareFailure) : ShareOutcome
+    /**
+     * [storageRefused]: the refusal came from a Storage upload, not from a Firestore write (the Storage rules are
+     * published apart from the Firestore ones, so the booth can be half in service).
+     */
+    data class Failed(val reason: ShareFailure, val storageRefused: Boolean = false) : ShareOutcome
 }
 
 /**
@@ -47,7 +51,7 @@ class PhotoBoothSharer(
     /** How long the link of a session's first share lasts, read at that share. */
     private val linkLifetimeMs: () -> Long = { PhotoBoothConfig.DEFAULT.linkHours * 3_600_000L },
 ) {
-    private class Stop(val reason: ShareFailure) : Exception(null, null, false, false)
+    private class Stop(val reason: ShareFailure, val storageRefused: Boolean = false) : Exception(null, null, false, false)
 
     /** [onProgress] gets (files done, files in total); two files per photo that still has to go up. */
     suspend fun share(session: PhotoBoothSession, epoch: Int, onProgress: (Int, Int) -> Unit): ShareOutcome {
@@ -95,7 +99,7 @@ class PhotoBoothSharer(
                         bucket = outcome.bucket
                         if (!session.noteShareBucket(outcome.bucket, epoch)) throw Stop(ShareFailure.OFFLINE)
                     }
-                    PhotoBoothPutOutcome.Denied -> throw Stop(ShareFailure.DENIED)
+                    PhotoBoothPutOutcome.Denied -> throw Stop(ShareFailure.DENIED, storageRefused = true)
                     PhotoBoothPutOutcome.Paused -> throw Stop(ShareFailure.UPDATE_REQUIRED)
                     PhotoBoothPutOutcome.Failed -> throw Stop(ShareFailure.OFFLINE)
                 }
@@ -142,7 +146,7 @@ class PhotoBoothSharer(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Stop) {
-            fail(e.reason)
+            ShareOutcome.Failed(e.reason, e.storageRefused)
         } catch (e: Exception) {
             fail(
                 when {

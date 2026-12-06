@@ -32,7 +32,8 @@ internal expect suspend fun firebaseStorageGetBytes(
 enum class StoragePutResult { OK, DENIED, FAILED }
 
 /**
- * Uploads one JPEG with custom metadata and an optional Content-Disposition. Never asks for or builds a token address.
+ * Uploads one JPEG with custom metadata, an optional Content-Disposition and [PHOTO_BOOTH_CACHE_CONTROL]. Never asks
+ * for or builds a token address.
  * Returns [StoragePutResult.DENIED] when the Storage rules or the sign-in refuse it; other failures are
  * [StoragePutResult.FAILED]. Cancellation is rethrown.
  */

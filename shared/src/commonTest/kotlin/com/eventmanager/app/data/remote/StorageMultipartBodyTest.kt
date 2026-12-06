@@ -56,6 +56,7 @@ class StorageMultipartBodyTest {
         val (json, data) = parse(body)
         assertEquals("orgs/o1/photoBooth/abc.jpg", json["name"]!!.jsonPrimitive.content)
         assertEquals("image/jpeg", json["contentType"]!!.jsonPrimitive.content)
+        assertEquals("private, max-age=0, no-store", json["cacheControl"]!!.jsonPrimitive.content)
         assertEquals("attachment; filename=\"a.jpg\"", json["contentDisposition"]!!.jsonPrimitive.content)
         assertEquals("1799999999999", json["metadata"]!!.jsonObject["openUntil"]!!.jsonPrimitive.content)
         assertContentEquals(jpeg, data)

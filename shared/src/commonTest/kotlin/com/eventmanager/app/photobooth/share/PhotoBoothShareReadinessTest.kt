@@ -41,6 +41,7 @@ class PhotoBoothShareReadinessTest {
     private var saved = 0
     private val saves = mutableListOf<Int>()
     private var probeCounter = 0
+    private var clock = 1_000_000L
 
     private fun readiness() = PhotoBoothShareReadiness(
         gateway = gateway,
@@ -55,6 +56,7 @@ class PhotoBoothShareReadinessTest {
         readyVersion = { saved },
         saveReadyVersion = { saved = it; saves += it },
         newProbeId = { "probe${probeCounter++}" },
+        now = { clock },
     )
 
     private fun check() = runBlocking { readiness().check() }
@@ -198,5 +200,40 @@ class PhotoBoothShareReadinessTest {
         var thrown = false
         try { check() } catch (e: CancellationException) { thrown = true }
         assertTrue(thrown)
+    }
+
+    @Test
+    fun aStorageRefusalAnswersNotPublishedForTenMinutesThenLetsOneTryThrough() {
+        saved = NOCTULIST_FIRESTORE_RULES_VERSION
+        val readiness = readiness()
+        readiness.noteStorageRefused()
+        // The Firestore side looks ready; the refusal came from Storage.
+        assertEquals(ShareReadiness.NOT_PUBLISHED, runBlocking { readiness.check() })
+        clock += 9 * 60_000L
+        assertEquals(ShareReadiness.NOT_PUBLISHED, runBlocking { readiness.check() })
+        clock += 61_000L
+        assertEquals(ShareReadiness.READY, runBlocking { readiness.check() })
+        assertEquals(ShareReadiness.READY, runBlocking { readiness.check() })
+        readiness.noteStorageRefused()
+        assertEquals(ShareReadiness.NOT_PUBLISHED, runBlocking { readiness.check() })
+    }
+
+    @Test
+    fun aStorageRefusalBelongsToItsOrganisation() {
+        saved = NOCTULIST_FIRESTORE_RULES_VERSION
+        val readiness = readiness()
+        readiness.noteStorageRefused()
+        org = "org2"
+        assertEquals(ShareReadiness.READY, runBlocking { readiness.check() })
+        org = "org1"
+        assertEquals(ShareReadiness.NOT_PUBLISHED, runBlocking { readiness.check() })
+    }
+
+    @Test
+    fun signedOutStaysSignedOutAfterAStorageRefusal() {
+        val readiness = readiness()
+        readiness.noteStorageRefused()
+        signedIn = false
+        assertEquals(ShareReadiness.NOT_SIGNED_IN, runBlocking { readiness.check() })
     }
 }

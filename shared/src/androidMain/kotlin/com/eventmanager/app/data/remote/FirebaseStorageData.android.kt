@@ -108,7 +108,7 @@ internal actual suspend fun firebaseStoragePutJpegWithMetadata(
 ): StoragePutResult = withContext(Dispatchers.IO) {
     if (jpegBytes.isEmpty() || path.isBlank() || bucket.isBlank()) return@withContext StoragePutResult.FAILED
     try {
-        val builder = StorageMetadata.Builder().setContentType("image/jpeg")
+        val builder = StorageMetadata.Builder().setContentType("image/jpeg").setCacheControl(PHOTO_BOOTH_CACHE_CONTROL)
         customMetadata.forEach { (k, v) -> builder.setCustomMetadata(k, v) }
         if (contentDisposition != null) builder.setContentDisposition(contentDisposition)
         storageForBucket(bucket).getReference(path).putBytes(jpegBytes, builder.build()).awaitStorage()
