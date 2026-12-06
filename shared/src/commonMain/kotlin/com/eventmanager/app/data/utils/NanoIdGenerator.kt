@@ -70,7 +70,10 @@ object NanoIdGenerator {
     fun generateGuestFormId(): String {
         return NanoIdUtils.randomNanoId(random, URL_TOKEN_ALPHABET, URL_TOKEN_SIZE)
     }
-    
+
+    /** Generates the id of a PhotoBooth download link: same alphanumeric 24-character token as a guest form. */
+    fun generatePhotoBoothLinkId(): String = generateGuestFormId()
+
     /**
      * Validates if a given string is a valid NanoID format.
      * 

@@ -741,6 +741,13 @@ class SettingsManager(private val storage: AppStorage) {
         return "$base/p/${orgId.trim()}/${requestId.trim()}"
     }
 
+    /** Public download page of one PhotoBooth link. Empty when the site origin is unknown. */
+    fun photoBoothLinkUrl(orgId: String, linkId: String): String {
+        val base = resolveGuestFormBaseUrl()
+        if (base.isBlank() || orgId.isBlank() || linkId.isBlank()) return ""
+        return "$base/b/${orgId.trim()}/${linkId.trim()}"
+    }
+
     /** Device-local: photo requests this device created and has not finished yet (JSON list). */
     fun getPendingPhotoRequestsJson(): String =
         storage.getString(KEY_PENDING_PHOTO_REQUESTS, "") ?: ""

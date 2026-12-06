@@ -13,6 +13,8 @@ data class SessionPhoto(
     val width: Int,
     val height: Int,
     val takenAtMillis: Long,
+    /** The [PhotoBoothAppearance] the photo was taken with, encoded. */
+    val look: String = "",
 )
 
 /** Private on-device folder holding the photos of the current session only. */

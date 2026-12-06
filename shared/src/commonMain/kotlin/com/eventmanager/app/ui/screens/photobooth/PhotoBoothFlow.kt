@@ -56,7 +56,9 @@ import kotlinx.coroutines.withContext
  * The look the booth uses. Stage 1 has no admin setting yet: the default period camera. Stage 3 reads the
  * organisation's appearance here and nowhere else.
  */
-fun currentPhotoBoothLook(): ResolvedLook = PhotoBoothAppearance.Camera(VintageCameras.DEFAULT_ID).resolve()
+private val CURRENT_PHOTOBOOTH_APPEARANCE: PhotoBoothAppearance = PhotoBoothAppearance.Camera(VintageCameras.DEFAULT_ID)
+
+fun currentPhotoBoothLook(): ResolvedLook = CURRENT_PHOTOBOOTH_APPEARANCE.resolve()
 
 /**
  * The PhotoBooth space: capture, countdown, developing, result and gallery. The session lives in the view model's
@@ -273,6 +275,7 @@ internal suspend fun composeSessionPhoto(
     look: ResolvedLook,
     store: SessionPhotoStore,
     zone: ZoneId = ZoneId.systemDefault(),
+    appearance: PhotoBoothAppearance = CURRENT_PHOTOBOOTH_APPEARANCE,
 ): SessionPhoto? = withContext(Dispatchers.Default) {
     try {
         val renderer = LookRenderer(look.look)
@@ -290,7 +293,7 @@ internal suspend fun composeSessionPhoto(
             AppLogger.w(PHOTOBOOTH_LOG_TAG, "Session photo could not be saved")
             return@withContext null
         }
-        SessionPhoto(id, mode, saved.first, saved.second, print.width, print.height, takenAt)
+        SessionPhoto(id, mode, saved.first, saved.second, print.width, print.height, takenAt, appearance.encode())
     } catch (e: CancellationException) {
         throw e
     } catch (e: Throwable) {

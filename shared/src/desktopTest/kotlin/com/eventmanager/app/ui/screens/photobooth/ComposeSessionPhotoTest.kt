@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.photobooth.PhotoBoothAppearance
 import com.eventmanager.app.photobooth.PhotoBoothMode
 import com.eventmanager.app.photobooth.PhotoComposer
 import com.eventmanager.app.photobooth.PhotoFrameOps
@@ -27,6 +28,7 @@ class ComposeSessionPhotoTest {
         assertTrue(photo.file.isFile && photo.file.length() > 0)
         assertTrue(photo.thumbFile.isFile && photo.thumbFile.length() > 0)
         assertEquals(PhotoBoothMode.STRIP, photo.mode)
+        assertEquals(PhotoBoothAppearance.DEFAULT.encode(), photo.look)
     }
 
     @Test fun aFolderThatCannotBeWrittenGivesNoPhotoAndNoFile() = runBlocking {
