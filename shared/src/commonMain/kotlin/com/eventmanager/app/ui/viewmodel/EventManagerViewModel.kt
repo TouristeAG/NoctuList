@@ -272,10 +272,21 @@ class EventManagerViewModel(
         photoBoothAdminRunnerCached?.let { (cachedOrg, runner) -> if (cachedOrg == org) return runner }
         val admin = photoBoothAdmin() ?: return null
         val readiness = photoBoothShareReadiness
+        val storage = photoBoothAdminStorage()
+        val context = platformContext
+        // Saving on the device reads the full file as the large view does, through the admin storage.
+        val downloads = if (storage != null && context != null) {
+            com.eventmanager.app.photobooth.admin.PhotoBoothDownloadRunner(
+                viewModelScope, storage::photoBytes, com.eventmanager.app.photobooth.admin.photoBoothPhotoSaver(context),
+            )
+        } else {
+            null
+        }
         return com.eventmanager.app.photobooth.admin.PhotoBoothAdminRunner(
             viewModelScope, admin::deletePhotos, admin::closeLink, admin::createLink,
             // A link is only made when its QR code leads to the download page.
             sitePublished = { readiness?.siteHasPage() },
+            downloads = downloads,
         ).also { photoBoothAdminRunnerCached = org to it }
     }
 

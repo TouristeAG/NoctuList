@@ -46,6 +46,36 @@ internal object NativeDesktopFileDialog {
         ensureExtension(selected, forcedExtension)
     }
 
+    /**
+     * A folder chooser. macOS: the Finder panel in its folder mode. Elsewhere AWT has no native folder dialog, so
+     * the Swing chooser is shown with the look of the system.
+     */
+    suspend fun pickDirectory(title: String): File? = onAwtThread {
+        if (System.getProperty("os.name").orEmpty().lowercase().contains("mac")) {
+            val key = "apple.awt.fileDialogForDirectories"
+            val before = System.getProperty(key)
+            System.setProperty(key, "true")
+            try {
+                showFileDialog(title = title, mode = FileDialog.LOAD, suggestedName = null, allowedExtensions = emptyList())
+            } finally {
+                if (before == null) System.clearProperty(key) else System.setProperty(key, before)
+            }
+        } else {
+            val look = javax.swing.UIManager.getLookAndFeel()
+            try {
+                runCatching { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()) }
+                val chooser = javax.swing.JFileChooser().apply {
+                    dialogTitle = title
+                    fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+                    isAcceptAllFileFilterUsed = false
+                }
+                if (chooser.showSaveDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
+            } finally {
+                runCatching { javax.swing.UIManager.setLookAndFeel(look) }
+            }
+        }
+    }
+
     private fun showFileDialog(
         title: String,
         mode: Int,

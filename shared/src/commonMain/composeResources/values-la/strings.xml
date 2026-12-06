@@ -3324,6 +3324,15 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_admin_close_failed">Nexus claudi non potuit. Conexionem inspice et iterum conare.</string>
     <string name="photobooth_admin_close_left_one">Nexus clausus est, sed 1 imago usque ad finem statutum patet.</string>
     <string name="photobooth_admin_close_left_other">Nexus clausus est, sed %1$d imagines usque ad finem statutum patent.</string>
+    <string name="photobooth_admin_download">Depone</string>
+    <string name="photobooth_admin_downloading">Servatur</string>
+    <string name="photobooth_admin_download_done_one">Imago servata</string>
+    <string name="photobooth_admin_download_done_other">%1$d imagines servatae</string>
+    <string name="photobooth_admin_download_failed_one">1 imago servari non potuit. Conexionem et spatium vacuum inspice, deinde iterum conare.</string>
+    <string name="photobooth_admin_download_failed_other">%1$d imagines servari non potuerunt. Conexionem et spatium vacuum inspice, deinde iterum conare.</string>
+    <string name="photobooth_admin_download_permission">Sine aditu ad memoriam imagines servari non possunt. In optionibus instrumenti eum permitte.</string>
+    <string name="photobooth_admin_download_save_title">Imaginem serva</string>
+    <string name="photobooth_admin_download_folder_title">Scrinium imaginibus</string>
     <string name="photobooth_camera_change">Machinam muta</string>
     <string name="photobooth_camera_change_short">Muta</string>
     <string name="photobooth_camera_sheet_title">Machinam vestram eligite</string>
