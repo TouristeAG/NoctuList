@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -26,8 +28,9 @@ fun PhotoBoothSpace(
     platformContext: PlatformContext,
     onExit: () -> Unit,
 ) {
-    // Not saved: a booth brought back by the system opens on the booth, never on its settings without the check.
-    var inSettings by remember { mutableStateOf(false) }
+    // Kept through a change of theme, font size or language (the screen is rebuilt, the app goes on), not through
+    // a restart of the app: a booth brought back by the system opens on the booth, never on its settings without the check.
+    var inSettings by rememberSaveable(saver = SettingsOpenSaver) { mutableStateOf(false) }
     var pendingAuth by rememberSaveable { mutableStateOf<PhotoBoothAuthTarget?>(null) }
 
     val lockIn = remember(platformContext) {
@@ -83,3 +86,18 @@ fun PhotoBoothSpace(
         }
     }
 }
+
+/** Differs at each start of the app: what was saved by an earlier run is told apart from what this one saved. */
+private val appRun: Long = kotlin.random.Random.nextLong()
+
+/** What is saved for "the settings are open": the flag and the run of the app that saved it. */
+internal fun saveSettingsOpen(open: Boolean, run: Long): List<Any> = listOf(open, run)
+
+/** The settings are open again only when the same run of the app saved them open. */
+internal fun restoreSettingsOpen(saved: List<Any>, run: Long): Boolean =
+    saved.getOrNull(0) == true && saved.getOrNull(1) == run
+
+private val SettingsOpenSaver = Saver<MutableState<Boolean>, List<Any>>(
+    save = { saveSettingsOpen(it.value, appRun) },
+    restore = { mutableStateOf(restoreSettingsOpen(it, appRun)) },
+)
