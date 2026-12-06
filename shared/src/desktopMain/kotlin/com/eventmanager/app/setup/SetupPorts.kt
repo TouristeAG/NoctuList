@@ -60,4 +60,7 @@ interface SetupSettings {
 
     /** Project whose server was last deployed in Workspace mode ("" for none). */
     var mailWorkspaceProject: String
+
+    /** Public address of the site as the app builds its links (the configured one, else the project's web.app); "" when unknown. */
+    val siteBaseUrl: String get() = ""
 }

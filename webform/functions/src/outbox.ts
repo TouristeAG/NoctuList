@@ -116,9 +116,10 @@ export async function onOutboxDocument(
     if (claimed === null) return;
     answer = await sendClaimed(mail, claimed);
     const { reason, failure } = answer;
-    // The message (QR code, address) is not kept once answered.
+    // The message (QR code) and the recipient are not kept once answered: a document whose device
+    // stopped waiting is never deleted by the app, and the address must not stay stored with it.
     await ref.set(
-      { status: reason === "" ? "DONE" : "REJECTED", reason, failure, processedAt: Date.now(), raw: FieldValue.delete() },
+      { status: reason === "" ? "DONE" : "REJECTED", reason, failure, processedAt: Date.now(), raw: FieldValue.delete(), to: FieldValue.delete() },
       { merge: true },
     );
   } catch (e) {

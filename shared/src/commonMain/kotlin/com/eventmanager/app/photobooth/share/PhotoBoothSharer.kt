@@ -4,6 +4,7 @@ import com.eventmanager.app.data.remote.FirestoreGateway
 import com.eventmanager.app.data.remote.isFirestorePermissionDenied
 import com.eventmanager.app.data.update.RequiredUpdateLock
 import com.eventmanager.app.data.utils.NanoIdGenerator
+import com.eventmanager.app.photobooth.PhotoBoothConfig
 import com.eventmanager.app.photobooth.PhotoBoothSession
 import java.io.File
 import java.time.ZoneId
@@ -43,6 +44,8 @@ class PhotoBoothSharer(
     private val newLinkId: () -> String = NanoIdGenerator::generatePhotoBoothLinkId,
     private val readBytes: (File) -> ByteArray = { it.readBytes() },
     private val zone: ZoneId = ZoneId.systemDefault(),
+    /** How long the link of a session's first share lasts, read at that share. */
+    private val linkLifetimeMs: () -> Long = { PhotoBoothConfig.DEFAULT.linkHours * 3_600_000L },
 ) {
     private class Stop(val reason: ShareFailure) : Exception(null, null, false, false)
 
@@ -57,7 +60,7 @@ class PhotoBoothSharer(
         if (session.epoch != epoch) return fail(ShareFailure.OFFLINE)
 
         return try {
-            val end = session.fixShareEnd(now() + PhotoBoothShare.LINK_LIFETIME_MS, epoch) ?: return fail(ShareFailure.OFFLINE)
+            val end = session.fixShareEnd(now() + linkLifetimeMs(), epoch) ?: return fail(ShareFailure.OFFLINE)
             if (end <= now()) return fail(ShareFailure.OFFLINE)
 
             val ids = LinkedHashMap(session.uploadedIds)

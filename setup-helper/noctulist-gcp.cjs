@@ -9,6 +9,8 @@ const RE = {
   role: /^roles\/[A-Za-z.]+$/,
   api: /^[a-z0-9.-]+\.googleapis\.com$/,
   billing: /^billingAccounts\/[A-Z0-9-]+$/,
+  bucket: /^[a-z0-9][a-z0-9._-]{1,220}$/,
+  origin: /^https:\/\/[a-z0-9.-]+$/,
 };
 const MAIL_ACCOUNT_ID = "noctulist-mail";
 const POLL_MS = 2000;
@@ -76,7 +78,7 @@ async function dispatch(argv, deps) {
   const commands = {
     "check-auth": null, "project-number": 1, "test-permissions": 1, "enable-apis": 1, "ensure-role": 1,
     "billing-status": 1, "link-billing": 1, "functions-status": 1, "storage-status": 1,
-    "rules-status": 1, "hosting-status": 1, "ensure-mail-sa": 1, "get-mail-sa": 1,
+    "rules-status": 1, "hosting-status": 1, "ensure-mail-sa": 1, "get-mail-sa": 1, "set-bucket-cors": 1,
   };
   if (!Object.hasOwn(commands, command)) throw new GoogleError(0, "UNKNOWN_COMMAND", "Unknown command", "");
   if (command === "check-auth") {
@@ -197,6 +199,24 @@ async function dispatch(argv, deps) {
       if (r.status < 200 || r.status >= 300) throw fromResponse(r);
       const b = ((r.body || {}).buckets || [])[0];
       return { bucket: b ? String(b.name).split("/").pop() : null };
+    }
+    case "set-bucket-cors": {
+      const bucket = need(a.bucket, RE.bucket, "bucket");
+      const origins = list(a.origins, RE.origin, "origins");
+      const url = `https://storage.googleapis.com/storage/v1/b/${bucket}?fields=cors`;
+      const current = (await okCall("GET", url)).cors || [];
+      const same = (e) => {
+        const o = (e && e.origin) || [];
+        return o.length === origins.length && origins.every((x) => o.includes(x));
+      };
+      const entry = {
+        origin: origins,
+        method: ["GET", "HEAD"],
+        responseHeader: ["Content-Type", "Content-Disposition", "Content-Length"],
+        maxAgeSeconds: 3600,
+      };
+      await okCall("PATCH", url, { cors: [...current.filter((e) => !same(e)), entry] });
+      return { changed: true };
     }
     case "rules-status": {
       const r = await okCall("GET", `https://firebaserules.googleapis.com/v1/${P}/releases`);

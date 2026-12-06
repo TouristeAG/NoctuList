@@ -227,6 +227,8 @@ actual fun AppRootContent(
     var showPos by rememberSaveable { mutableStateOf(false) }
     var showCloakroom by rememberSaveable { mutableStateOf(false) }
     var showPhotoBooth by rememberSaveable { mutableStateOf(false) }
+    // The launch decision is taken once, where the welcome screen would first open.
+    var launchRouteDecided by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openWelcomeAfterSetup) {
         if (openWelcomeAfterSetup) {
             showWelcome = true
@@ -471,6 +473,22 @@ actual fun AppRootContent(
                     onComplete = { showAdminSetup = false },
                     onSkip = { showAdminSetup = false }
                 )
+                }
+                showWelcome && !launchRouteDecided -> {
+                    // A device that was in the booth with the exit lock on reopens in the booth.
+                    LaunchedEffect(Unit) {
+                        launchRouteDecided = true
+                        if (
+                            com.eventmanager.app.photobooth.shouldReopenInPhotoBooth(
+                                lockedIn = settingsManager.isPhotoBoothLockedIn(),
+                                exitLockOn = settingsManager.isPhotoBoothExitLockEnabled(),
+                                photoBoothEnabled = viewModel.enabledSpaces.value.photobooth,
+                            )
+                        ) {
+                            showWelcome = false
+                            showPhotoBooth = true
+                        }
+                    }
                 }
                 showWelcome -> {
                 DramaticSpaceEntrance(

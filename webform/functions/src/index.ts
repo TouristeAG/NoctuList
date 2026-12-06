@@ -1,4 +1,5 @@
-// Cloud Functions of the volunteer portal: Firestore triggers only, never retried, no HTTP endpoint.
+// Cloud Functions of the volunteer portal: Firestore triggers only, never retried, no HTTP endpoint,
+// plus the hourly PhotoBooth task (photobooth.ts).
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
@@ -12,6 +13,8 @@ import { onSignupDocument } from "./signup";
 import { onOutboxDocument } from "./outbox";
 import { onGoogleClaimDocument, type EmailAccount } from "./google";
 import { onApprovalCreated } from "./approvals";
+import { mailIsConfigured, runPhotoBoothMaintenance } from "./photobooth";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 
 export { cleanName, cleanPhone, cleanEmail, parseSignup, parseRequest, parseGoogleClaim } from "./validate";
 export type { SignupSubmission, PortalRequest, PortalRequestType, PortalGoogleClaim, PortalGoogleClaimType } from "./validate";
@@ -26,6 +29,8 @@ export type { LaidLine, LaidSegment, CertificatePdfInput } from "./certificatePd
 export { parseApproval, onApprovalCreated, MAX_TEXT_JSON, MAX_SIGNER_IMAGE } from "./approvals";
 export type { Approval, ApprovalCommon } from "./approvals";
 export { domainAllowed, parseDomains } from "./google";
+export { parseAutoDelete, autoDeleteCutoff, mailIsConfigured, runPhotoBoothMaintenance, maintainPhotoBoothOrganisation, removeDownloadTokens } from "./photobooth";
+export { touchStatus } from "./common";
 
 const REGION = defineString("REGION", { default: "europe-west1" });
 /** The association's Gmail address that sends the QR e-mails. */
@@ -149,5 +154,22 @@ export const onPortalGoogleClaimWritten = onDocumentWritten(
     if (!after?.exists) return;
     const { db } = admin();
     await onGoogleClaimDocument(db, event.params.orgId, event.params.googleUid, after.data(), findEmailAccount);
+  },
+);
+
+/** Automatic deletion, ended links, download tokens and orphan files of the PhotoBooth (photobooth.ts). */
+export const photoBoothHourly = onSchedule(
+  {
+    schedule: "every 60 minutes",
+    region: REGION,
+    timeoutSeconds: 300,
+    retryCount: 0,
+    // Read only to tell the app whether e-mail is set up (mailIsConfigured).
+    secrets: [GMAIL_APP_PASSWORD],
+  },
+  async () => {
+    const { db, bucket } = admin();
+    const result = await runPhotoBoothMaintenance(db, bucket, Date.now(), mailIsConfigured(transport(db)));
+    logger.info("photobooth hourly done", result);
   },
 );

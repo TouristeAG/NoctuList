@@ -94,6 +94,16 @@ describe("mailOutbox", () => {
     assert.ok(status.exists, "server presence written");
   });
 
+  test("theRecipientIsRemovedOnceTheMailIsProcessed", async () => {
+    const org = unique("org-ob");
+    const { answer } = await handOver(org);
+    assert.equal(answer.status, "DONE");
+    assert.equal(answer.to, undefined, "the address is not kept with the answer");
+    const rejected = await handOver(org, { to: "a@b.example, c@d.example" });
+    assert.equal(rejected.answer.status, "REJECTED");
+    assert.equal(rejected.answer.to, undefined, "nor with a rejection");
+  });
+
   test("rejects a recipient that is not one plain mailbox", async () => {
     const org = unique("org-ob");
     const { answer } = await handOver(org, { to: "a@b.example, c@d.example" });

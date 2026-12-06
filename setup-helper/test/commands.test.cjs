@@ -269,3 +269,51 @@ test("getMailSaReadsWithoutWriting", async () => {
   const refused = make(() => ({ status: 403, body: { error: { code: 403, status: "PERMISSION_DENIED", message: "no" } } }));
   assert.strictEqual(JSON.parse(await run(["lib", "get-mail-sa", "--project", P], refused.deps)).ok, false);
 });
+
+const ORIGINS = "https://my-proj-123.web.app,https://my-proj-123.firebaseapp.com";
+const OWN_ENTRY = {
+  origin: ["https://my-proj-123.web.app", "https://my-proj-123.firebaseapp.com"],
+  method: ["GET", "HEAD"],
+  responseHeader: ["Content-Type", "Content-Disposition", "Content-Length"],
+  maxAgeSeconds: 3600,
+};
+
+test("setBucketCorsKeepsForeignEntryAndAddsOwn", async () => {
+  const foreign = { origin: ["https://other.example"], method: ["GET"] };
+  const { deps, calls } = make((r) => (r.method === "GET" ? ok({ cors: [foreign] }) : ok({})));
+  const out = JSON.parse(await run(["lib", "set-bucket-cors", "--project", P, "--bucket", "my-proj-123.appspot.com", "--origins", ORIGINS], deps));
+  assert.deepStrictEqual(out, { ok: true, data: { changed: true } });
+  const patch = calls.find((c) => c.method === "PATCH");
+  assert.strictEqual(patch.url, "https://storage.googleapis.com/storage/v1/b/my-proj-123.appspot.com?fields=cors");
+  assert.deepStrictEqual(patch.body, { cors: [foreign, OWN_ENTRY] });
+});
+
+test("setBucketCorsReplacesItsOwnEntry", async () => {
+  const stale = { origin: ["https://my-proj-123.firebaseapp.com", "https://my-proj-123.web.app"], method: ["GET"], maxAgeSeconds: 1 };
+  const { deps, calls } = make((r) => (r.method === "GET" ? ok({ cors: [stale] }) : ok({})));
+  await run(["lib", "set-bucket-cors", "--project", P, "--bucket", "b-1", "--origins", ORIGINS], deps);
+  assert.deepStrictEqual(calls.find((c) => c.method === "PATCH").body, { cors: [OWN_ENTRY] });
+});
+
+test("setBucketCorsWorksOnBucketWithoutCors", async () => {
+  const { deps, calls } = make((r) => (r.method === "GET" ? ok({}) : ok({})));
+  const out = JSON.parse(await run(["lib", "set-bucket-cors", "--project", P, "--bucket", "b-1", "--origins", ORIGINS], deps));
+  assert.strictEqual(out.ok, true);
+  assert.deepStrictEqual(calls.find((c) => c.method === "PATCH").body, { cors: [OWN_ENTRY] });
+});
+
+test("setBucketCorsRejectsBadInput", async () => {
+  for (const [bucket, origins] of [
+    ["b-1", "http://my-proj-123.web.app"],
+    ["b-1", "https://my-proj-123.web.app/path"],
+    ["b-1", ""],
+    ["a/b", ORIGINS],
+    ["", ORIGINS],
+  ]) {
+    const { deps, calls } = make(() => ok({}));
+    const out = JSON.parse(await run(["lib", "set-bucket-cors", "--project", P, "--bucket", bucket, "--origins", origins], deps));
+    assert.strictEqual(out.ok, false);
+    assert.strictEqual(out.error.reason, "INVALID_ARGUMENT");
+    assert.strictEqual(calls.length, 0);
+  }
+});

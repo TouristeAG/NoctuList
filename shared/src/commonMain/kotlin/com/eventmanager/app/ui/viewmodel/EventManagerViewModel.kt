@@ -124,6 +124,8 @@ import com.eventmanager.app.ui.components.shouldShowSyncError
 import com.eventmanager.app.ui.screens.photobooth.PhotoBoothSessionHolder
 import com.eventmanager.app.email.SiteMailOutcome
 import com.eventmanager.app.email.SiteMailResult
+import com.eventmanager.app.photobooth.PhotoBoothAutoDelete
+import com.eventmanager.app.photobooth.PhotoBoothConfig
 import com.eventmanager.app.photobooth.share.FirebasePhotoBoothStorage
 import com.eventmanager.app.photobooth.share.LinkMailTexts
 import com.eventmanager.app.photobooth.share.PhotoBoothLinkMail
@@ -217,6 +219,7 @@ class EventManagerViewModel(
             isSignedIn = ::isPhotoBoothShareSignedIn,
             orgName = { settings.getEmailAssociationName().trim() },
             linkUrl = settings::photoBoothLinkUrl,
+            linkLifetimeMs = { _photoBoothConfig.value.linkHours * 3_600_000L },
         )
     }
 
@@ -1206,6 +1209,38 @@ class EventManagerViewModel(
 
     private fun publishEnabledSpaces() {
         _enabledSpaces.value = EnabledSpaces.from(getActiveBackendType(), settingsManagerCached)
+    }
+
+    private val _photoBoothConfig = MutableStateFlow(PhotoBoothConfig.decode(settingsManagerCached?.getPhotoBoothConfigRaw()))
+
+    /** The organisation's booth settings, read live by the booth and shown by the admin page. */
+    val photoBoothConfig: StateFlow<PhotoBoothConfig> = _photoBoothConfig.asStateFlow()
+
+    private val _photoBoothAutoDelete = MutableStateFlow(PhotoBoothAutoDelete.decode(settingsManagerCached?.getPhotoBoothAutoDeleteRaw()))
+
+    /** How long the gallery keeps photos; null means for ever. */
+    val photoBoothAutoDelete: StateFlow<PhotoBoothAutoDelete?> = _photoBoothAutoDelete.asStateFlow()
+
+    fun setPhotoBoothConfig(config: PhotoBoothConfig) {
+        val settings = settingsManagerCached ?: return
+        if (getActiveBackendType() != BackendType.FIREBASE) return
+        settings.setPhotoBoothConfigRaw(config.encode())
+        publishPhotoBoothSettings()
+        backupInstitutionSettingsToSheets()
+    }
+
+    fun setPhotoBoothAutoDelete(value: PhotoBoothAutoDelete?) {
+        val settings = settingsManagerCached ?: return
+        if (getActiveBackendType() != BackendType.FIREBASE) return
+        settings.setPhotoBoothAutoDeleteRaw(value?.encode().orEmpty())
+        publishPhotoBoothSettings()
+        backupInstitutionSettingsToSheets()
+    }
+
+    private fun publishPhotoBoothSettings() {
+        val settings = settingsManagerCached ?: return
+        _photoBoothConfig.value = PhotoBoothConfig.decode(settings.getPhotoBoothConfigRaw())
+        _photoBoothAutoDelete.value = PhotoBoothAutoDelete.decode(settings.getPhotoBoothAutoDeleteRaw())
     }
 
     private val _posSubcategories = MutableStateFlow(
@@ -2225,7 +2260,10 @@ class EventManagerViewModel(
         // A space turned on or off on another device: the Sheets background sync writes it
         // without a full refresh, so the spaces follow this signal on every sync path.
         viewModelScope.launch {
-            SettingsManager.remoteInstitutionSettingsRevision.collect { publishEnabledSpaces() }
+            SettingsManager.remoteInstitutionSettingsRevision.collect {
+                publishEnabledSpaces()
+                publishPhotoBoothSettings()
+            }
         }
         // Ensure volunteer activity is calculated after initial data load
         viewModelScope.launch {
@@ -7853,6 +7891,7 @@ class EventManagerViewModel(
                 publishProfilePhotosUploadEnabled()
                 publishAnnouncementsBilleterieSendEnabled()
                 publishEnabledSpaces()
+                publishPhotoBoothSettings()
                 publishPosSubcategories()
                 publishTemporaryGuestSettings()
                 publishGuestFormSettings()

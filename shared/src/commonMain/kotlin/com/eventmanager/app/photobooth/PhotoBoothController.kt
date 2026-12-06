@@ -48,6 +48,8 @@ class PhotoBoothController(
     private val shareClock: () -> Long = { System.nanoTime() / 1_000_000 },
     private val shareWait: suspend (Long) -> Unit = { delay(it) },
     private val checkSessionBeforeLink: () -> Unit = {},
+    /** The timer a visit starts with: the organisation's choice, read when the controller is made and when a visit ends. */
+    private val defaultTimer: () -> Int = { CaptureSequence.DEFAULT_TIMER },
 ) {
     // One lock guards every write to the flows, [generation] and [job]. It is never held across a suspension
     // point, a callback, capture or process. A sequence writes only while its generation is still current.
@@ -55,7 +57,7 @@ class PhotoBoothController(
     private var generation = 0
     private val _screen = MutableStateFlow<BoothScreen>(BoothScreen.Capture)
     private val _mode = MutableStateFlow(DEFAULT_MODE)
-    private val _timerSeconds = MutableStateFlow(CaptureSequence.DEFAULT_TIMER)
+    private val _timerSeconds = MutableStateFlow(defaultTimer())
     private val _error = MutableStateFlow<BoothError?>(null)
     private val _shutterCount = MutableStateFlow(0)
     private val _shareReadiness = MutableStateFlow(ShareReadiness.UNKNOWN)
@@ -296,7 +298,7 @@ class PhotoBoothController(
         shareJob?.cancel()
         session.end()
         _mode.value = DEFAULT_MODE
-        _timerSeconds.value = CaptureSequence.DEFAULT_TIMER
+        _timerSeconds.value = defaultTimer()
         _error.value = null
         _screen.value = BoothScreen.Capture
     }
