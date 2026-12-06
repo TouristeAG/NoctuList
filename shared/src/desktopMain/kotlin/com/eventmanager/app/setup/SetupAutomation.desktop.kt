@@ -122,6 +122,8 @@ class SettingsManagerSetupSettings(private val s: SettingsManager) : SetupSettin
     override fun saveProgress(json: String) = s.saveSetupProgressJson(json)
     override fun enableProfilePhotos() = s.setProfilePhotosEnabled(true)
 
+    override val siteBaseUrl: String get() = s.resolveGuestFormBaseUrl()
+
     override var mailTestProject: String
         get() = s.getSetupMailTestProject()
         set(value) = s.setSetupMailTestProject(value)
