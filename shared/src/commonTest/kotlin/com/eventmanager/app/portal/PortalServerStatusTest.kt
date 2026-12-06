@@ -33,4 +33,17 @@ class PortalServerStatusTest {
     fun absentPhotoBoothRunAtStaysNull() {
         assertNull(PortalServerStatus.fromMap(base)?.photoBoothRunAt)
     }
+
+    @Test
+    fun aStatusWrittenOnlyByThePhotoBoothTaskIsRead() {
+        val status = PortalServerStatus.fromMap(mapOf("photoBoothRunAt" to 1_700_000_360_000L, "mail" to true))
+        assertEquals(1_700_000_360_000L, status?.photoBoothRunAt)
+        assertEquals(1_700_000_360_000L, status?.lastRunAt)
+        assertEquals(true, status?.mail)
+    }
+
+    @Test
+    fun aStatusWithNeitherRunIsNothing() {
+        assertNull(PortalServerStatus.fromMap(mapOf("version" to "4", "mail" to true)))
+    }
 }
