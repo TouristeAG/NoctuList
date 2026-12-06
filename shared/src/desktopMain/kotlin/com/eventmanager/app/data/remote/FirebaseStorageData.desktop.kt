@@ -236,7 +236,8 @@ internal actual suspend fun firebaseStorageObjectState(
     platformContext: PlatformContext?,
 ): StorageObjectState = withContext(Dispatchers.IO) {
     if (path.isBlank() || bucket.isBlank()) return@withContext StorageObjectState.FAILED
-    val token = desktopFirebaseIdToken(platformContext) ?: return@withContext StorageObjectState.DENIED
+    // No token means no question was asked: not an answer of the rules (the service panel would read "to publish").
+    val token = desktopFirebaseIdToken(platformContext) ?: return@withContext StorageObjectState.FAILED
     val encodedPath = URLEncoder.encode(path, Charsets.UTF_8).replace("+", "%20")
     val conn = (URL("https://firebasestorage.googleapis.com/v0/b/$bucket/o/$encodedPath").openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
