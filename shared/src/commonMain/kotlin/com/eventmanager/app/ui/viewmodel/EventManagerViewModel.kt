@@ -279,15 +279,7 @@ class EventManagerViewModel(
     fun photoBoothLinkMail(texts: (url: String, expiresAtMillis: Long) -> LinkMailTexts): PhotoBoothLinkMail? {
         if (!canSharePhotoBoothPhotos) return null
         return PhotoBoothLinkMail(
-            serverHasRun = {
-                val org = resolveActiveFirebaseOrgIdForWrites().trim()
-                val gateway = photoRequestGateway()?.takeIf { it.isAvailable() }
-                if (org.isBlank() || gateway == null || !isPhotoBoothShareSignedIn()) {
-                    false
-                } else {
-                    gateway.getDocumentFromServer(org, "portalServer", "status") != null
-                }
-            },
+            serverHasRun = { readPhotoBoothServer().mailAvailable },
             send = { to, mimeFor ->
                 val target = siteMailTarget(requirePortal = false)
                 if (target == null) {
@@ -1241,6 +1233,41 @@ class EventManagerViewModel(
         val settings = settingsManagerCached ?: return
         _photoBoothConfig.value = PhotoBoothConfig.decode(settings.getPhotoBoothConfigRaw())
         _photoBoothAutoDelete.value = PhotoBoothAutoDelete.decode(settings.getPhotoBoothAutoDeleteRaw())
+    }
+
+    private val _photoBoothServer = MutableStateFlow(com.eventmanager.app.photobooth.PhotoBoothServerState.from(null))
+
+    /** What the published server offers the booth: e-mail and the automatic deletion. */
+    val photoBoothServer: StateFlow<com.eventmanager.app.photobooth.PhotoBoothServerState> = _photoBoothServer.asStateFlow()
+
+    /**
+     * Reads the server's status again, in the background, for the admin page when it opens. The booth's e-mail check
+     * reads it itself for each link, through [photoBoothLinkMail].
+     */
+    fun refreshPhotoBoothServer() {
+        viewModelScope.launch(Dispatchers.IO) { readPhotoBoothServer() }
+    }
+
+    /**
+     * Reads the server's status from the server. Off Firebase, signed out or without an organisation nothing is
+     * offered; a failed read keeps what was known.
+     */
+    private suspend fun readPhotoBoothServer(): com.eventmanager.app.photobooth.PhotoBoothServerState {
+        val org = resolveActiveFirebaseOrgIdForWrites().trim()
+        val gateway = photoRequestGateway()?.takeIf { it.isAvailable() }
+        if (org.isBlank() || gateway == null || !isPhotoBoothShareSignedIn()) {
+            _photoBoothServer.value = com.eventmanager.app.photobooth.PhotoBoothServerState.from(null)
+        } else {
+            try {
+                val doc = gateway.getDocumentFromServer(org, PortalServerStatus.COLLECTION, PortalServerStatus.DOC)
+                _photoBoothServer.value = com.eventmanager.app.photobooth.PhotoBoothServerState.from(doc?.let(PortalServerStatus::fromMap))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Offline or refused: the last answer stands.
+            }
+        }
+        return _photoBoothServer.value
     }
 
     private val _posSubcategories = MutableStateFlow(

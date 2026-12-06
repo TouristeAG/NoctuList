@@ -99,6 +99,7 @@ import com.eventmanager.app.R
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.ui.components.KeepAwakeSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeSettingRow
+import com.eventmanager.app.resources.photobooth_mode
 import com.eventmanager.app.resources.save
 import com.eventmanager.app.resources.settings_category_spaces
 import com.eventmanager.app.resources.setup_signed_in_as
@@ -1942,6 +1943,7 @@ actual fun SettingsScreen(
     val billeterieSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
     val enabledSpaces by viewModel.enabledSpaces.collectAsState()
     var showSpacesSettings by remember { mutableStateOf(false) }
+    var showPhotoBoothAdmin by remember { mutableStateOf(false) }
 
     // Check if JSON key file exists on first load
     LaunchedEffect(Unit) {
@@ -2348,6 +2350,24 @@ actual fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+
+            if (enabledSpaces.photobooth) {
+                ExpandableSettingsCategory(
+                    title = stringResource(Res.string.photobooth_mode),
+                    icon = Icons.Default.PhotoCamera,
+                    isExpanded = showPhotoBoothAdmin,
+                    onToggleExpanded = { showPhotoBoothAdmin = !showPhotoBoothAdmin },
+                ) {
+                    com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminContent(
+                        viewModel = viewModel,
+                        canEdit = canEditInstitutionSettings,
+                        onOpenAppearance = {}, // wired in Task 11
+                        onOpenGallery = {}, // wired in Task 11
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
         }
 
         // The cloakroom keeps to its own rows, the reader, announcements, localization and app info.

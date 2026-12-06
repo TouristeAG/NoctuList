@@ -99,15 +99,30 @@ object PortalGoogleAccount {
     const val COLLECTION = "portalGoogleAccounts"
 }
 
-/** `orgs/{orgId}/portalServer/status`, written by the Cloud Functions after each run. */
-data class PortalServerStatus(val version: String, val lastRunAt: Long) {
+/**
+ * `orgs/{orgId}/portalServer/status`, written by the Cloud Functions after each run. [mail] and [photoBoothRunAt]
+ * come with the PhotoBooth's hourly task; a server published before it leaves them null.
+ */
+data class PortalServerStatus(
+    val version: String,
+    val lastRunAt: Long,
+    /** False when the server cannot send e-mail. */
+    val mail: Boolean? = null,
+    /** Last run of the PhotoBooth's hourly task. */
+    val photoBoothRunAt: Long? = null,
+) {
     companion object {
         const val COLLECTION = "portalServer"
         const val DOC = "status"
 
         fun fromMap(data: Map<String, Any?>): PortalServerStatus? {
             val at = firestoreMillisOf(data["lastRunAt"]) ?: return null
-            return PortalServerStatus(data["version"]?.toString().orEmpty(), at)
+            return PortalServerStatus(
+                version = data["version"]?.toString().orEmpty(),
+                lastRunAt = at,
+                mail = data["mail"] as? Boolean,
+                photoBoothRunAt = firestoreMillisOf(data["photoBoothRunAt"]),
+            )
         }
     }
 }

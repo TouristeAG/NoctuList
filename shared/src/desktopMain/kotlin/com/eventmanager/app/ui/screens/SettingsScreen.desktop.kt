@@ -95,6 +95,7 @@ private enum class DesktopSettingsNav {
     SyncSheets,
     Association,
     Spaces,
+    PhotoBoothAdmin,
     Email,
     Maintenance,
     Catalog,
@@ -214,6 +215,7 @@ actual fun SettingsScreen(
         isFirebaseOrgAdmin = isFirebaseOrgAdmin,
     )
 
+    val enabledSpaces by viewModel.enabledSpaces.collectAsState()
     val navItems = buildList {
         if (variant == SettingsScreenVariant.Full) {
             add(DesktopSettingsNavItem(DesktopSettingsNav.SyncConnection, stringResource(Res.string.sync_connection_page_title), Icons.Default.CloudSync))
@@ -226,6 +228,9 @@ actual fun SettingsScreen(
             }
             add(DesktopSettingsNavItem(DesktopSettingsNav.Association, stringResource(Res.string.settings_category_association), Icons.Default.Business))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Spaces, stringResource(Res.string.settings_category_spaces), Icons.Default.Apps))
+            if (enabledSpaces.photobooth) {
+                add(DesktopSettingsNavItem(DesktopSettingsNav.PhotoBoothAdmin, stringResource(Res.string.photobooth_mode), Icons.Default.PhotoCamera))
+            }
             add(DesktopSettingsNavItem(DesktopSettingsNav.Email, stringResource(Res.string.settings_category_email), Icons.Default.Email))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Maintenance, stringResource(Res.string.settings_category_maintenance), Icons.Default.Build))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Catalog, stringResource(Res.string.settings_category_catalog), Icons.Default.Category))
@@ -286,7 +291,6 @@ actual fun SettingsScreen(
     val announcementsVenues by viewModel.venues.collectAsState()
     val guestFormsEnabled by viewModel.guestFormsEnabled.collectAsState()
     val billeterieSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
-    val enabledSpaces by viewModel.enabledSpaces.collectAsState()
 
     val readerClearedToast = stringResource(Res.string.external_reader_cleared_toast)
 
@@ -506,6 +510,21 @@ actual fun SettingsScreen(
                     canEdit = canEditInstitutionSettings,
                     onChange = viewModel::setSpaceEnabled,
                 )
+            }
+            if (enabledSpaces.photobooth) {
+                DesktopSettingsCategory(
+                    section = DesktopSettingsNav.PhotoBoothAdmin,
+                    selectedSection = selectedSection,
+                    title = stringResource(Res.string.photobooth_mode),
+                    icon = Icons.Default.PhotoCamera,
+                ) {
+                    com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminContent(
+                        viewModel = viewModel,
+                        canEdit = canEditInstitutionSettings,
+                        onOpenAppearance = {}, // wired in Task 11
+                        onOpenGallery = {}, // wired in Task 11
+                    )
+                }
             }
         }
 
