@@ -26,4 +26,16 @@ class SettingsManagerPhotoBoothTest {
         assertEquals("cam-2", s.getPhotoBoothCameraId())
         assertTrue(s.isPhotoBoothExitLockEnabled())
     }
+
+    @Test
+    fun shareReadinessBelongsToOneOrganisation() {
+        val s = settings()
+        assertEquals(0, s.getPhotoBoothShareReadyVersion("org1"))
+        s.setPhotoBoothShareReadyVersion("org1", 24)
+        assertEquals(24, s.getPhotoBoothShareReadyVersion("org1"))
+        assertEquals(0, s.getPhotoBoothShareReadyVersion("org2"))
+        s.setPhotoBoothShareReadyVersion("org2", 25)
+        assertEquals(0, s.getPhotoBoothShareReadyVersion("org1"))
+        assertEquals(25, s.getPhotoBoothShareReadyVersion("org2"))
+    }
 }

@@ -117,6 +117,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_KEEP_SCREEN_ON_PHOTOBOOTH = "keep_screen_on_photobooth"
         private const val KEY_PHOTOBOOTH_CAMERA_ID = "photobooth_camera_id"
         private const val KEY_PHOTOBOOTH_EXIT_LOCK = "photobooth_exit_lock"
+        private const val KEY_PHOTOBOOTH_SHARE_READY = "photobooth_share_ready"
         private const val KEY_KEEP_SCREEN_ON_BILLETERIE = "keep_screen_on_billeterie"
         /** Legacy: was also updated on upload-only paths; still read for migration. */
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
@@ -2024,6 +2025,20 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun isPhotoBoothExitLockEnabled(): Boolean = storage.getBoolean(KEY_PHOTOBOOTH_EXIT_LOCK, false)
     fun setPhotoBoothExitLockEnabled(enabled: Boolean) = storage.putBoolean(KEY_PHOTOBOOTH_EXIT_LOCK, enabled)
+
+    /**
+     * Rules version for which photo sharing was last confirmed in service, for [orgId] only (device-local,
+     * not synced). 0 when nothing is saved or when the saved value belongs to another organisation.
+     */
+    fun getPhotoBoothShareReadyVersion(orgId: String): Int {
+        val saved = storage.getString(KEY_PHOTOBOOTH_SHARE_READY, "").orEmpty()
+        val cut = saved.indexOf(':')
+        if (cut <= 0 || saved.substring(cut + 1) != orgId) return 0
+        return saved.substring(0, cut).toIntOrNull() ?: 0
+    }
+
+    fun setPhotoBoothShareReadyVersion(orgId: String, version: Int) =
+        storage.putString(KEY_PHOTOBOOTH_SHARE_READY, "$version:$orgId")
 
     fun getCloakroomInventoryJson(): String = storage.getString(KEY_CLOAKROOM_INVENTORY, "").orEmpty()
     fun saveCloakroomInventoryJson(json: String) = storage.putString(KEY_CLOAKROOM_INVENTORY, json)
