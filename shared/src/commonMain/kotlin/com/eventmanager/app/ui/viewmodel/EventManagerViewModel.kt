@@ -254,6 +254,21 @@ class EventManagerViewModel(
             .also { photoBoothAdminStorageCached = org to it }
     }
 
+    private var photoBoothAdminRunnerCached: Pair<String, com.eventmanager.app.photobooth.admin.PhotoBoothAdminRunner>? = null
+
+    /**
+     * The runner of the admin page's deletions, closings and link creations: one per organisation, in this view
+     * model's scope, so they run to their end and their results wait for the page to come back. Null without Firebase.
+     */
+    fun photoBoothAdminRunner(): com.eventmanager.app.photobooth.admin.PhotoBoothAdminRunner? {
+        val org = photoBoothAdminOrgId().ifBlank { return null }
+        photoBoothAdminRunnerCached?.let { (cachedOrg, runner) -> if (cachedOrg == org) return runner }
+        val admin = photoBoothAdmin() ?: return null
+        return com.eventmanager.app.photobooth.admin.PhotoBoothAdminRunner(
+            viewModelScope, admin::deletePhotos, admin::closeLink, admin::createLink,
+        ).also { photoBoothAdminRunnerCached = org to it }
+    }
+
     /**
      * The admin side of the booth's photos and links for the active organisation. Null without Firebase. A new link
      * names the first bucket candidate, the one the booth's uploads try first.

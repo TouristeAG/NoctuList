@@ -56,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -212,8 +213,15 @@ internal fun PhotoBoothGalleryTab(
         val runner = actions?.runner ?: return
         state.confirmDelete = null
         // Refused while another deletion runs; the buttons are disabled then anyway.
-        runner.delete(ids) { result ->
-            if (result.failed == 0) {
+        runner.delete(ids)
+    }
+
+    // A deletion that ended without failure leaves the selection mode; seen on the main thread, from the state.
+    var deletesSeen by remember { mutableIntStateOf(run.deletesDone) }
+    LaunchedEffect(run.deletesDone) {
+        if (run.deletesDone != deletesSeen) {
+            deletesSeen = run.deletesDone
+            if (run.lastDeleteFailed == 0) {
                 state.model = state.model.clear()
                 state.selecting = false
             }
@@ -386,19 +394,22 @@ internal fun PhotoBoothGalleryTab(
         }
     }
 
-    state.linkPhotos?.let { chosen ->
+    // A creation still running or finished while the page was away comes back with its dialog.
+    val pending = run.creating || run.createOutcome != null
+    val linkChosen = if (pending) run.createPhotos else state.linkPhotos
+    if (linkChosen != null && (pending || state.linkPhotos != null)) {
         PhotoBoothAdminLinkDialog(
-            photoCount = chosen.size,
+            photoCount = linkChosen.size,
             defaultLinkHours = defaultLinkHours,
-            onCreate = { hours ->
-                actions?.createLink?.invoke(chosen, hours)
-                    ?: com.eventmanager.app.photobooth.admin.AdminLinkOutcome.Failed(com.eventmanager.app.photobooth.share.ShareFailure.OFFLINE)
-            },
+            creating = run.creating,
+            outcome = run.createOutcome,
+            onCreate = { hours -> actions?.let { it.runner.create(linkChosen, hours, it.siteKnown) } },
             mailAvailable = mailAvailable,
             onSendLink = onSendLink,
             zone = zone,
             onDismiss = { created ->
                 state.linkPhotos = null
+                actions?.runner?.dismissCreation()
                 if (created) {
                     state.openedId = null
                     state.model = state.model.clear()

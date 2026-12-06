@@ -1,6 +1,7 @@
 package com.eventmanager.app.photobooth.admin
 
 import com.eventmanager.app.photobooth.share.PhotoBoothShare
+import com.eventmanager.app.photobooth.share.ShareFailure
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -68,37 +69,53 @@ sealed interface AdminCloseProblem {
     data class PhotosLeftOpen(val link: PhotoBoothLinkRecord, val count: Int) : AdminCloseProblem
 }
 
-/** The admin page's long actions as the screen shows them. [failedDeletes] adds up until the admin dismisses it. */
+/**
+ * The admin page's long actions as the screen shows them. [failedDeletes] adds up until the admin dismisses it.
+ * [deletesDone] counts the finished deletions and [lastDeleteFailed] is the failure count of the latest one, so the
+ * page can react to an end it did not wait for. [createPhotos] are the photos of the link being made or just made,
+ * [createOutcome] its result, kept until the admin closes the dialog.
+ */
 data class AdminRunState(
     val deleting: Boolean = false,
     val failedDeletes: Int = 0,
+    val deletesDone: Int = 0,
+    val lastDeleteFailed: Int = 0,
     val closingId: String? = null,
     val closeProblem: AdminCloseProblem? = null,
+    val creating: Boolean = false,
+    val createPhotos: List<PhotoBoothPhotoRecord> = emptyList(),
+    val createOutcome: AdminLinkOutcome? = null,
 )
 
 /**
- * Runs the admin page's deletions and link closings in [scope], which outlives the page (the view model's), so a
- * tab switch or Back never stops one half-way. One deletion and one closing at a time: a second call while one runs
- * is refused (false). The busy flags are reset whatever happens.
+ * Runs the admin page's deletions, link closings and link creations in [scope], which outlives the page (the view
+ * model's), so a tab switch or Back never stops one half-way: a creation always ends with its link written or every
+ * photo put back. One of each at a time: a second call while one runs is refused (false). The busy flags are reset
+ * whatever happens. One runner per organisation, so its results wait for the page to come back.
  */
 class PhotoBoothAdminRunner(
     private val scope: CoroutineScope,
     private val deletePhotos: suspend (Collection<String>) -> AdminBatch,
-    private val closeLink: suspend (PhotoBoothLinkRecord) -> CloseOutcome,
+    private val closeLink: suspend (PhotoBoothLinkRecord, List<PhotoBoothLinkRecord>) -> CloseOutcome,
+    private val createLink: suspend (List<PhotoBoothPhotoRecord>, Int) -> AdminLinkOutcome,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val mutable = MutableStateFlow(AdminRunState())
     val state: StateFlow<AdminRunState> = mutable.asStateFlow()
 
-    /** [onDone] gets the result once the deletion has ended. */
-    fun delete(ids: Collection<String>, onDone: (AdminBatch) -> Unit = {}): Boolean {
-        if (ids.isEmpty()) return false
+    /** Sets [busy] on the state when it was free; false when the same kind of action already runs. */
+    private fun claim(free: (AdminRunState) -> Boolean, busy: (AdminRunState) -> AdminRunState): Boolean {
         var started = false
         mutable.update { current ->
-            started = !current.deleting
-            if (started) current.copy(deleting = true) else current
+            started = free(current)
+            if (started) busy(current) else current
         }
-        if (!started) return false
+        return started
+    }
+
+    fun delete(ids: Collection<String>): Boolean {
+        if (ids.isEmpty()) return false
+        if (!claim({ !it.deleting }, { it.copy(deleting = true) })) return false
         val chosen = ids.toList()
         scope.launch(dispatcher) {
             var result = AdminBatch(0, chosen.size)
@@ -107,27 +124,29 @@ class PhotoBoothAdminRunner(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Counted as failed below; no message, it could name a photo.
+                // Counted as failed; no message, it could name a photo.
             } finally {
                 val failed = result.failed
-                mutable.update { it.copy(deleting = false, failedDeletes = it.failedDeletes + failed) }
+                mutable.update {
+                    it.copy(
+                        deleting = false,
+                        failedDeletes = it.failedDeletes + failed,
+                        deletesDone = it.deletesDone + 1,
+                        lastDeleteFailed = failed,
+                    )
+                }
             }
-            onDone(result)
         }
         return true
     }
 
-    fun close(link: PhotoBoothLinkRecord): Boolean {
-        var started = false
-        mutable.update { current ->
-            started = current.closingId == null
-            if (started) current.copy(closingId = link.id, closeProblem = null) else current
-        }
-        if (!started) return false
+    /** [allLinks] is the list as the page shows it now: a photo another open link holds stays open. */
+    fun close(link: PhotoBoothLinkRecord, allLinks: List<PhotoBoothLinkRecord>): Boolean {
+        if (!claim({ it.closingId == null }, { it.copy(closingId = link.id, closeProblem = null) })) return false
         scope.launch(dispatcher) {
             var outcome = CloseOutcome(linkClosed = false, photosLeftOpen = 0)
             try {
-                outcome = closeLink(link)
+                outcome = closeLink(link, allLinks)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -144,7 +163,37 @@ class PhotoBoothAdminRunner(
         return true
     }
 
+    /**
+     * A new link over [photos]. Without the site's address ([siteKnown] false) nothing is written and the outcome is
+     * a refusal, as the booth's share does.
+     */
+    fun create(photos: List<PhotoBoothPhotoRecord>, hours: Int, siteKnown: Boolean): Boolean {
+        if (photos.isEmpty()) return false
+        if (!claim({ !it.creating }, { it.copy(creating = true, createPhotos = photos, createOutcome = null) })) return false
+        if (!siteKnown) {
+            mutable.update { it.copy(creating = false, createOutcome = AdminLinkOutcome.Failed(ShareFailure.DENIED)) }
+            return true
+        }
+        scope.launch(dispatcher) {
+            var outcome: AdminLinkOutcome = AdminLinkOutcome.Failed(ShareFailure.OFFLINE)
+            try {
+                outcome = createLink(photos, hours)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Reported as a failed creation.
+            } finally {
+                val result = outcome
+                mutable.update { it.copy(creating = false, createOutcome = result) }
+            }
+        }
+        return true
+    }
+
     fun dismissDeleteFailures() = mutable.update { it.copy(failedDeletes = 0) }
 
     fun dismissCloseProblem() = mutable.update { it.copy(closeProblem = null) }
+
+    /** The link dialog was closed: its result is forgotten. Ignored while the creation runs. */
+    fun dismissCreation() = mutable.update { if (it.creating) it else it.copy(createPhotos = emptyList(), createOutcome = null) }
 }

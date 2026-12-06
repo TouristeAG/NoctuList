@@ -76,7 +76,7 @@ import com.eventmanager.app.ui.utils.isCompactScreen
 import java.time.ZoneId
 import org.jetbrains.compose.resources.stringResource
 
-/** The link waiting for the admin's confirmation; the running closing lives in the page's runner. */
+/** The link waiting for the admin's confirmation; the running closing lives in the view model's runner. */
 @Stable
 internal class PhotoBoothLinksState(closing: PhotoBoothLinkRecord? = null) {
     var closing by mutableStateOf(closing)
@@ -102,7 +102,7 @@ internal fun PhotoBoothLinksTab(
     fun close(link: PhotoBoothLinkRecord) {
         state.closing = null
         // Refused while another closing runs; the buttons are disabled then anyway.
-        actions?.runner?.close(link)
+        actions?.runner?.close(link, links)
     }
 
     if (links.isEmpty() && run.closeProblem == null) {

@@ -30,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,18 +39,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewModelScope
 import com.eventmanager.app.data.remote.BackendType
 import com.eventmanager.app.data.remote.FirebaseOrgAdminAccess
 import com.eventmanager.app.data.sync.settingsManagerFor
-import com.eventmanager.app.photobooth.admin.AdminLinkOutcome
 import com.eventmanager.app.photobooth.admin.AdminRunState
 import com.eventmanager.app.photobooth.admin.PhotoBoothAdmin
 import com.eventmanager.app.photobooth.admin.PhotoBoothAdminRunner
 import com.eventmanager.app.photobooth.admin.PhotoBoothAdminStorage
 import com.eventmanager.app.photobooth.admin.PhotoBoothLinkRecord
 import com.eventmanager.app.photobooth.admin.PhotoBoothPhotoRecord
-import com.eventmanager.app.photobooth.share.ShareFailure
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.back
@@ -86,12 +82,12 @@ import org.jetbrains.compose.resources.stringResource
 internal enum class PhotoBoothAdminAccess { CHECKING, GRANTED, DENIED }
 
 /**
- * What the page does to the stored photos and links. Deletions and closings go through [runner], whose scope
- * outlives the page; the real calls go to [PhotoBoothAdmin].
+ * What the page does to the stored photos and links: deletions, closings and creations go through [runner], which
+ * belongs to the view model and outlives the page. [siteKnown] is false when the site's address is unknown here.
  */
 internal class PhotoBoothAdminActions(
     val runner: PhotoBoothAdminRunner,
-    val createLink: suspend (List<PhotoBoothPhotoRecord>, Int) -> AdminLinkOutcome,
+    val siteKnown: Boolean,
 )
 
 /** The state shown when there is no runner (no role, or a preview). */
@@ -113,6 +109,7 @@ fun PhotoBoothManagementScreen(
 ) {
     var access by remember { mutableStateOf(PhotoBoothAdminAccess.CHECKING) }
     var admin by remember { mutableStateOf<PhotoBoothAdmin?>(null) }
+    var runner by remember { mutableStateOf<PhotoBoothAdminRunner?>(null) }
     var storage by remember { mutableStateOf<PhotoBoothAdminStorage?>(null) }
     var siteKnown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -125,13 +122,13 @@ fun PhotoBoothManagementScreen(
         if (granted) {
             admin = viewModel.photoBoothAdmin()
             storage = viewModel.photoBoothAdminStorage()
+            runner = viewModel.photoBoothAdminRunner()
         }
-        access = if (admin != null && storage != null) PhotoBoothAdminAccess.GRANTED else PhotoBoothAdminAccess.DENIED
+        access = if (admin != null && storage != null && runner != null) PhotoBoothAdminAccess.GRANTED else PhotoBoothAdminAccess.DENIED
     }
 
     var photos by remember { mutableStateOf<List<PhotoBoothPhotoRecord>?>(null) }
     var links by remember { mutableStateOf<List<PhotoBoothLinkRecord>?>(null) }
-    val currentLinks by rememberUpdatedState(links.orEmpty())
     val current = admin
     if (access == PhotoBoothAdminAccess.GRANTED && current != null) {
         DisposableEffect(current) {
@@ -139,22 +136,8 @@ fun PhotoBoothManagementScreen(
             onDispose { handle.close() }
         }
     }
-    val actions = remember(current, siteKnown) {
-        current?.let { a ->
-            PhotoBoothAdminActions(
-                // The view model's scope: Back or a tab switch never stops a deletion or a closing half-way.
-                runner = PhotoBoothAdminRunner(
-                    scope = viewModel.viewModelScope,
-                    deletePhotos = { ids -> a.deletePhotos(ids) },
-                    closeLink = { link -> a.closeLink(link, currentLinks) },
-                ),
-                createLink = { chosen, hours ->
-                    // Without the site's address the link could not be opened: nothing is written.
-                    if (!siteKnown) AdminLinkOutcome.Failed(ShareFailure.DENIED) else a.createLink(chosen, hours)
-                },
-            )
-        }
-    }
+    // The runner is the view model's, one per organisation: a new `actions` never replaces it.
+    val actions = remember(runner, siteKnown) { runner?.let { PhotoBoothAdminActions(it, siteKnown) } }
 
     PhotoBoothManagementContent(
         access = access,

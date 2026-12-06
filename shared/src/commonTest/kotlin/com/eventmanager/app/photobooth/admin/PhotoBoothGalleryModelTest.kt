@@ -1,6 +1,7 @@
 package com.eventmanager.app.photobooth.admin
 
 import com.eventmanager.app.photobooth.share.PhotoBoothShare
+import com.eventmanager.app.photobooth.share.ShareFailure
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -112,7 +113,7 @@ class PhotoBoothGalleryModelTest {
     private val link = PhotoBoothLinkRecord("L".repeat(24), PhotoBoothShare.STATUS_OPEN, 0, 1, "b", emptyList(), null)
 
     private suspend fun PhotoBoothAdminRunner.idle() = withTimeout(5_000) {
-        state.first { !it.deleting && it.closingId == null }
+        state.first { !it.deleting && it.closingId == null && !it.creating }
     }
 
     @Test
@@ -126,7 +127,8 @@ class PhotoBoothGalleryModelTest {
                 release.await()
                 AdminBatch(done = ids.size - 1, failed = 1)
             },
-            closeLink = { CloseOutcome(true, 0) },
+            closeLink = { _, _ -> CloseOutcome(true, 0) },
+            createLink = { _, _ -> AdminLinkOutcome.Failed(ShareFailure.OFFLINE) },
         )
         assertTrue(runner.delete(listOf("a", "b", "c")))
         withTimeout(5_000) { runner.state.first { it.deleting } }
@@ -135,6 +137,8 @@ class PhotoBoothGalleryModelTest {
         val end = runner.idle()
         assertEquals(1, calls)
         assertEquals(1, end.failedDeletes)
+        assertEquals(1, end.deletesDone)
+        assertEquals(1, end.lastDeleteFailed)
         // A later run adds its failures to the ones still shown.
         assertTrue(runner.delete(listOf("e", "f")))
         assertEquals(2, runner.idle().failedDeletes)
@@ -151,7 +155,8 @@ class PhotoBoothGalleryModelTest {
                 finished.complete(ids)
                 AdminBatch(ids.size, 0)
             },
-            closeLink = { CloseOutcome(true, 0) },
+            closeLink = { _, _ -> CloseOutcome(true, 0) },
+            createLink = { _, _ -> AdminLinkOutcome.Failed(ShareFailure.OFFLINE) },
         )
         val page = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         page.launch { runner.delete(listOf("a", "b")) }.join()
@@ -168,18 +173,64 @@ class PhotoBoothGalleryModelTest {
         val runner = PhotoBoothAdminRunner(
             scope = CoroutineScope(SupervisorJob()),
             deletePhotos = { AdminBatch(it.size, 0) },
-            closeLink = {
+            closeLink = { _, _ ->
                 calls++
                 release.await()
                 CloseOutcome(linkClosed = true, photosLeftOpen = 2)
             },
+            createLink = { _, _ -> AdminLinkOutcome.Failed(ShareFailure.OFFLINE) },
         )
-        assertTrue(runner.close(link))
+        assertTrue(runner.close(link, listOf(link)))
         assertEquals(link.id, runner.state.value.closingId)
-        assertFalse(runner.close(link.copy(id = "M".repeat(24))))
+        assertFalse(runner.close(link.copy(id = "M".repeat(24)), listOf(link)))
         release.complete(Unit)
         val end = runner.idle()
         assertEquals(1, calls)
         assertEquals(AdminCloseProblem.PhotosLeftOpen(link, 2), end.closeProblem)
+    }
+
+    @Test
+    fun aCreationWhoseCallerIsCancelledStillEndsWithItsOutcomeInTheState() = runBlocking<Unit> {
+        val release = CompletableDeferred<Unit>()
+        val chosen = listOf(photo(0, at(2026, 12, 5, 21, 0)), photo(1, at(2026, 12, 5, 22, 0)))
+        val ready = AdminLinkOutcome.Ready("K".repeat(24), "https://site/b/org/x", 99, 2)
+        var asked: Pair<List<PhotoBoothPhotoRecord>, Int>? = null
+        val runner = PhotoBoothAdminRunner(
+            scope = CoroutineScope(SupervisorJob()),
+            deletePhotos = { AdminBatch(it.size, 0) },
+            closeLink = { _, _ -> CloseOutcome(true, 0) },
+            createLink = { photos, hours ->
+                asked = photos to hours
+                release.await()
+                ready
+            },
+        )
+        val page = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        page.launch { assertTrue(runner.create(chosen, 24, siteKnown = true)) }.join()
+        assertTrue(runner.state.value.creating)
+        assertFalse(runner.create(chosen, 48, siteKnown = true))
+        page.cancel()
+        release.complete(Unit)
+        val end = runner.idle()
+        assertEquals(chosen to 24, asked)
+        assertEquals(ready, end.createOutcome)
+        assertEquals(chosen, end.createPhotos)
+        runner.dismissCreation()
+        assertEquals(null, runner.state.value.createOutcome)
+    }
+
+    @Test
+    fun withoutTheSiteNoLinkIsWritten() {
+        var called = false
+        val runner = PhotoBoothAdminRunner(
+            scope = CoroutineScope(SupervisorJob()),
+            deletePhotos = { AdminBatch(it.size, 0) },
+            closeLink = { _, _ -> CloseOutcome(true, 0) },
+            createLink = { _, _ -> called = true; AdminLinkOutcome.Failed(ShareFailure.OFFLINE) },
+        )
+        assertTrue(runner.create(listOf(photo(0, 0)), 24, siteKnown = false))
+        assertFalse(runner.state.value.creating)
+        assertEquals(AdminLinkOutcome.Failed(ShareFailure.DENIED), runner.state.value.createOutcome)
+        assertFalse(called)
     }
 }

@@ -101,42 +101,33 @@ internal fun initialLinkHours(hours: Int): Int {
 
 /**
  * A new link over stored photos: the lifetime, then the QR code, the address with a copy button, the end, and the
- * e-mail field when the mail is set up. [onDismiss] tells whether a link was made. The typed address lives in this
- * dialog only.
+ * e-mail field when the mail is set up. The creation runs in the view model's runner, so it ends even when the
+ * dialog is gone; [creating] and [outcome] come from its state. [onDismiss] tells whether a link was made. The
+ * typed address lives in this dialog only.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PhotoBoothAdminLinkDialog(
     photoCount: Int,
     defaultLinkHours: Int,
-    onCreate: suspend (hours: Int) -> AdminLinkOutcome,
+    creating: Boolean,
+    outcome: AdminLinkOutcome?,
+    onCreate: (hours: Int) -> Unit,
     mailAvailable: Boolean,
     onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> Boolean)?,
     zone: ZoneId,
     onDismiss: (created: Boolean) -> Unit,
-    initialPhase: LinkPhase = LinkPhase.Choose,
 ) {
-    var phase by remember { mutableStateOf(initialPhase) }
     var hours by remember { mutableIntStateOf(initialLinkHours(defaultLinkHours)) }
-    val scope = rememberCoroutineScope()
+    val phase = when {
+        creating -> LinkPhase.Creating
+        outcome is AdminLinkOutcome.Ready -> LinkPhase.Ready(outcome.url, outcome.expiresAtMillis)
+        outcome is AdminLinkOutcome.Failed -> LinkPhase.Failed(outcome.reason)
+        else -> LinkPhase.Choose
+    }
     val created = phase is LinkPhase.Ready
 
-    fun create() {
-        phase = LinkPhase.Creating
-        scope.launch {
-            val outcome = try {
-                withContext(Dispatchers.Default) { onCreate(hours) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                AdminLinkOutcome.Failed(ShareFailure.OFFLINE)
-            }
-            phase = when (outcome) {
-                is AdminLinkOutcome.Ready -> LinkPhase.Ready(outcome.url, outcome.expiresAtMillis)
-                is AdminLinkOutcome.Failed -> LinkPhase.Failed(outcome.reason)
-            }
-        }
-    }
+    fun create() = onCreate(hours)
 
     CloakroomDialogShell(
         title = stringResource(Res.string.photobooth_admin_create_link),
