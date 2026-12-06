@@ -71,6 +71,10 @@ service firebase.storage {
       return isSignedIn() && firestore.exists(memberPath(orgId));
     }
 
+    function isOrgAdmin(orgId) {
+      return isSignedIn() && firestore.get(memberPath(orgId)).data.role == 'admin';
+    }
+
     function photoRequestPath(orgId, requestId) {
       return /databases/(default)/documents/orgs/$(orgId)/photoRequests/$(requestId);
     }
@@ -152,6 +156,32 @@ service firebase.storage {
         && request.resource.contentType.matches('image/jpeg');
       allow delete: if isMember(orgId)
         && kind in ['guests', 'volunteers'];
+    }
+
+    // PhotoBooth shared photos. Nobody lists this folder: the public read is get only, it needs the
+    // exact file name, and it ends at the openUntil written in the file's own metadata. Without
+    // openUntil, or with "0" (a closed link), the file is closed. Members only upload; reading,
+    // closing and deleting are for admins.
+    match /orgs/{orgId}/photoBooth/{fileName} {
+      allow get: if resource != null && 'openUntil' in resource.metadata
+        && request.time.toMillis() < asMillis(resource.metadata.openUntil);
+      allow get: if isOrgAdmin(orgId);
+      // resource == null: the emulator evaluates an overwrite as a create, so say it explicitly.
+      allow create: if resource == null
+        && isMember(orgId)
+        && fileName.matches('^[A-Za-z0-9_-]{21}(_t)?[.]jpg$')
+        && firestore.exists(/databases/(default)/documents/orgs/$(orgId)/photoBoothPhotos/$(fileName[0:21]))
+        && request.resource.size < 12 * 1024 * 1024
+        && request.resource.contentType.matches('image/jpeg')
+        && 'openUntil' in request.resource.metadata
+        && request.resource.metadata.openUntil.matches('^[0-9]{13}$')
+        && asMillis(request.resource.metadata.openUntil) > request.time.toMillis()
+        && asMillis(request.resource.metadata.openUntil) <= request.time.toMillis() + 31 * 24 * 60 * 60 * 1000;
+      // Metadata only (closing a link sets openUntil to "0"): the content must not change.
+      allow update: if isOrgAdmin(orgId)
+        && request.resource.md5Hash == resource.md5Hash
+        && request.resource.size == resource.size;
+      allow delete: if isOrgAdmin(orgId);
     }
   }
 }

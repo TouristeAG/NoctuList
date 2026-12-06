@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from "firebase/firestore";
+import { deleteObject, getBytes, getMetadata, listAll, ref, updateMetadata, uploadBytes } from "firebase/storage";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const ORG = "o1";
@@ -60,6 +61,7 @@ before(async () => {
   env = await initializeTestEnvironment({
     projectId: "demo-noctulist",
     firestore: { rules: readFileSync(here("../firestore.rules"), "utf8"), host: "127.0.0.1", port: 8080 },
+    storage: { rules: readFileSync(here("../storage.rules"), "utf8"), host: "127.0.0.1", port: 9199 },
   });
 });
 after(async () => {
@@ -67,6 +69,7 @@ after(async () => {
 });
 beforeEach(async () => {
   await env.clearFirestore();
+  await env.clearStorage();
   await seed(async (db) => {
     await setDoc(doc(db, path("metadata/config")), { createdAt: Date.now() });
     await setDoc(doc(db, path("members/admin1")), { role: "admin", email: "admin1@team.example" });
@@ -224,5 +227,170 @@ describe("regression: other collections unchanged", () => {
     await seed((db) => setDoc(doc(db, path("guests/x/sub/y")), { v: 1 }));
     await assertSucceeds(getDocs(collection(staff("staff1").firestore(), path("guests/x/sub"))));
     await assertSucceeds(getDoc(doc(staff("staff1").firestore(), path("guests/x/sub/y"))));
+  });
+});
+
+describe("storage", () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+  const FILE = `${PHOTO_ID}.jpg`;
+  const THUMB = `${PHOTO_ID}_t.jpg`;
+  const file = (name = FILE) => `orgs/${ORG}/photoBooth/${name}`;
+  const folder = () => `orgs/${ORG}/photoBooth`;
+  const upMeta = (openUntil, over = {}) => ({
+    contentType: "image/jpeg",
+    ...(openUntil === undefined ? {} : { customMetadata: { openUntil: String(openUntil) } }),
+    ...over,
+  });
+  const hour = () => Date.now() + 60 * 60 * 1000;
+  const upload = (ctx, name, meta) => uploadBytes(ref(ctx.storage(), file(name)), jpeg, meta);
+  const seedPhotoDoc = (id = PHOTO_ID, org = ORG) =>
+    seed((db) => setDoc(doc(db, `orgs/${org}/photoBoothPhotos/${id}`), photo()));
+  const seedFile = (openUntil, name = FILE) =>
+    env.withSecurityRulesDisabled((ctx) => uploadBytes(ref(ctx.storage(), file(name)), jpeg, upMeta(openUntil)));
+
+  beforeEach(async () => {
+    // Objects survive between tests here (a leftover file made the next upload an overwrite), so remove the two names by hand.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (const name of [FILE, THUMB]) await deleteObject(ref(ctx.storage(), file(name))).catch(() => {});
+    });
+    await seedPhotoDoc();
+  });
+
+  describe("member uploads", () => {
+    test("photoAndThumbnailAreAccepted", async () => {
+      const m = staff("staff1");
+      await assertSucceeds(upload(m, FILE, upMeta(hour())));
+      await assertSucceeds(upload(m, THUMB, upMeta(hour())));
+    });
+    test("thirtyOneDaysAheadIsAccepted", async () => {
+      await assertSucceeds(upload(staff("staff1"), FILE, upMeta(Date.now() + 30 * DAY)));
+    });
+  });
+
+  describe("refusedUploads", () => {
+    test("noPhotoDocument", async () => {
+      await env.clearFirestore();
+      await seed((db) => setDoc(doc(db, path("members/staff1")), { role: "member" }));
+      await assertFails(upload(staff("staff1"), FILE, upMeta(hour())));
+    });
+    test("photoDocumentOfAnotherOrganisation", async () => {
+      await env.clearFirestore();
+      await seed(async (db) => {
+        await setDoc(doc(db, path("members/staff1")), { role: "member" });
+        await setDoc(doc(db, `orgs/other/photoBoothPhotos/${PHOTO_ID}`), photo());
+      });
+      await assertFails(upload(staff("staff1"), FILE, upMeta(hour())));
+    });
+    test("anonymous", async () => {
+      await assertFails(upload(anon(), FILE, upMeta(hour())));
+    });
+    test("outsider", async () => {
+      await assertFails(upload(staff("nobody"), FILE, upMeta(hour())));
+    });
+    test("nameOfTwentyCharacters", async () => {
+      await assertFails(upload(staff("staff1"), `${PHOTO_ID.slice(0, 20)}.jpg`, upMeta(hour())));
+    });
+    test("pngName", async () => {
+      await assertFails(upload(staff("staff1"), `${PHOTO_ID}.png`, upMeta(hour())));
+    });
+    test("pngContentType", async () => {
+      await assertFails(upload(staff("staff1"), FILE, upMeta(hour(), { contentType: "image/png" })));
+    });
+    test("noOpenUntil", async () => {
+      await assertFails(upload(staff("staff1"), FILE, upMeta(undefined)));
+    });
+    test("openUntilInThePast", async () => {
+      await assertFails(upload(staff("staff1"), FILE, upMeta(Date.now() - 60 * 1000)));
+    });
+    test("thirtyTwoDaysAhead", async () => {
+      await assertFails(upload(staff("staff1"), FILE, upMeta(Date.now() + 32 * DAY)));
+    });
+    test("openUntilNotThirteenDigits", async () => {
+      const m = staff("staff1");
+      await assertFails(upload(m, FILE, upMeta(String(hour()).slice(0, 12))));
+      await assertFails(upload(m, FILE, upMeta(`${hour()}0`)));
+      await assertFails(upload(m, FILE, upMeta(`${hour()}.5`)));
+      await assertFails(upload(m, FILE, upMeta("tomorrow")));
+    });
+    test("secondUploadToTheSameName", async () => {
+      const m = staff("staff1");
+      await assertSucceeds(upload(m, FILE, upMeta(hour())));
+      await assertFails(upload(m, FILE, upMeta(hour())));
+    });
+  });
+
+  describe("reads", () => {
+    test("anonymousReadsWhileOpen", async () => {
+      await seedFile(hour());
+      await assertSucceeds(getBytes(ref(anon().storage(), file())));
+    });
+    test("anonymousCannotReadAnExpiredFile", async () => {
+      await seedFile(Date.now() - 60 * 1000);
+      await assertFails(getBytes(ref(anon().storage(), file())));
+    });
+    test("anonymousCannotReadWhenOpenUntilIsZero", async () => {
+      await seedFile("0");
+      await assertFails(getBytes(ref(anon().storage(), file())));
+    });
+    test("anonymousCannotReadWithoutOpenUntil", async () => {
+      await seedFile(undefined);
+      await assertFails(getBytes(ref(anon().storage(), file())));
+    });
+    test("anonymousCannotReadWithANonDigitOpenUntil", async () => {
+      await seedFile("soon");
+      await assertFails(getBytes(ref(anon().storage(), file())));
+    });
+    test("anonymousCannotListEvenWhenEveryFileIsOpen", async () => {
+      await seedFile(hour());
+      await seedFile(hour(), THUMB);
+      await assertFails(listAll(ref(anon().storage(), folder())));
+    });
+    test("memberCannotList", async () => {
+      await seedFile(hour());
+      await assertFails(listAll(ref(staff("staff1").storage(), folder())));
+    });
+    test("memberCannotReadAnExpiredFile", async () => {
+      await seedFile(Date.now() - 60 * 1000);
+      await assertFails(getBytes(ref(staff("staff1").storage(), file())));
+    });
+    test("nobodyButAdminReadsTheMetadataOfAnExpiredFile", async () => {
+      await seedFile(Date.now() - 60 * 1000);
+      await assertFails(getMetadata(ref(anon().storage(), file())));
+      await assertFails(getMetadata(ref(staff("staff1").storage(), file())));
+      await assertSucceeds(getMetadata(ref(staff("admin1").storage(), file())));
+    });
+  });
+
+  describe("admin", () => {
+    test("readsAnExpiredFile", async () => {
+      await seedFile(Date.now() - 60 * 1000);
+      await assertSucceeds(getBytes(ref(staff("admin1").storage(), file())));
+    });
+    test("closingALinkMakesTheFileUnreadable", async () => {
+      await seedFile(hour());
+      await assertSucceeds(getBytes(ref(anon().storage(), file())));
+      await assertSucceeds(updateMetadata(ref(staff("admin1").storage(), file()),
+        { customMetadata: { openUntil: "0" } }));
+      await assertFails(getBytes(ref(anon().storage(), file())));
+    });
+    test("deletes", async () => {
+      await seedFile(hour());
+      await assertSucceeds(deleteObject(ref(staff("admin1").storage(), file())));
+    });
+  });
+
+  describe("refusedChangesOfAnExistingFile", () => {
+    test("memberCannotDeleteOrUpdateMetadata", async () => {
+      await seedFile(hour());
+      const r = ref(staff("staff1").storage(), file());
+      await assertFails(deleteObject(r));
+      await assertFails(updateMetadata(r, { customMetadata: { openUntil: "0" } }));
+    });
+    test("anonymousCannotDeleteOrUpdateMetadata", async () => {
+      await seedFile(hour());
+      const r = ref(anon().storage(), file());
+      await assertFails(deleteObject(r));
+      await assertFails(updateMetadata(r, { customMetadata: { openUntil: "0" } }));
+    });
   });
 });

@@ -320,6 +320,26 @@ class FirestoreCodecAndRulesShapeTest {
     }
 
     @Test
+    fun storageRules_photoBoothFolderIsGetOnlyAndCopiesAreIdentical() {
+        val repoRules = sequenceOf(
+            File("firebase/storage.rules"),
+            File("../firebase/storage.rules"),
+        ).firstOrNull { it.exists() }?.readText()
+            ?: error("storage.rules not found via repo path")
+        val bundledRules = sequenceOf(
+            File("shared/src/commonMain/composeResources/files/storage.rules"),
+            File("src/commonMain/composeResources/files/storage.rules"),
+        ).firstOrNull { it.exists() }?.readText()
+            ?: error("bundled storage.rules not found via repo path")
+        assertEquals(repoRules, bundledRules, "the two copies of storage.rules must be identical")
+
+        val block = repoRules.substringAfter("match /orgs/{orgId}/photoBooth/{fileName} {")
+            .substringBefore("\n    }\n")
+        assertTrue(block.contains("allow get:"))
+        assertFalse(Regex("""allow (read|list|write)\b""").containsMatchIn(block), "the photo folder is never listable")
+    }
+
+    @Test
     fun storageBucketCandidates_preferStoredThenFirebaseDefaults() {
         assertEquals(
             listOf("custom.appspot.com"),
