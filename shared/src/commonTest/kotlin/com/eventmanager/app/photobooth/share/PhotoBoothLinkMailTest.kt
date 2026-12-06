@@ -32,6 +32,8 @@ class PhotoBoothLinkMailTest {
     private var serverRan = true
     private var serverCheckFailure: Throwable? = null
     private var onSend: () -> Unit = {}
+    private var clock = 1_000_000L
+    private val cap = LinkMailHourlyCap(now = { clock })
 
     private val strings = LinkMailStrings(
         subject = "Vos photos",
@@ -49,6 +51,7 @@ class PhotoBoothLinkMailTest {
         },
         texts = { url, _ -> buildLinkMailTexts(strings, url) },
         scope = detached,
+        cap = cap,
     )
 
     private val detached = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -70,6 +73,7 @@ class PhotoBoothLinkMailTest {
             },
             texts = { url, _ -> buildLinkMailTexts(strings, url) },
             scope = detached,
+            cap = cap,
         )
         runBlocking {
             val caller = launch { slow.send(session, session.epoch, "lea@mail.example", URL, 5_000L) }
@@ -121,7 +125,7 @@ class PhotoBoothLinkMailTest {
             outcome = SiteMailOutcome(result, "x")
             assertEquals(LinkMailResult.FAILED, send("lea@mail.example"))
         }
-        outcome = SiteMailOutcome(SiteMailResult.Rejected, "x")
+        outcome = SiteMailOutcome(SiteMailResult.Rejected)
         assertEquals(LinkMailResult.REJECTED_ADDRESS, send("lea@mail.example"))
         outcome = SiteMailOutcome(SiteMailResult.Unavailable)
         assertEquals(LinkMailResult.UNAVAILABLE, send("lea@mail.example"))
@@ -233,6 +237,34 @@ class PhotoBoothLinkMailTest {
     @Test fun anAdminSendReportsTheServerAnswer() {
         outcome = SiteMailOutcome(SiteMailResult.Rejected)
         assertEquals(LinkMailResult.REJECTED_ADDRESS, runBlocking { mail().sendForAdmin("lea@mail.example", URL, 5_000L) })
+    }
+
+    @Test fun aServerSendFailureIsNotBlamedOnTheAddress() {
+        outcome = SiteMailOutcome(SiteMailResult.Rejected, "smtp:535")
+        assertEquals(LinkMailResult.FAILED, send("lea@mail.example"))
+        assertEquals(LinkMailResult.FAILED, runBlocking { mail().sendForAdmin("lea@mail.example", URL, 5_000L) })
+    }
+
+    @Test fun twentyMailsAnHourPerDeviceBoothAndAdminTogether() {
+        repeat(10) { assertEquals(LinkMailResult.SENT, runBlocking { mail().sendForAdmin("lea@mail.example", URL, 5_000L) }) }
+        // Groups come and go: the per-group three never stop it, the device's twenty do.
+        repeat(10) {
+            session.end()
+            assertEquals(LinkMailResult.SENT, send("lea@mail.example"))
+        }
+        session.end()
+        assertEquals(LinkMailResult.LIMIT_REACHED, send("lea@mail.example"))
+        assertEquals(LinkMailResult.LIMIT_REACHED, runBlocking { mail().sendForAdmin("lea@mail.example", URL, 5_000L) })
+        assertEquals(20, sent.size)
+        clock += 3_600_000L
+        assertEquals(LinkMailResult.SENT, send("lea@mail.example"))
+    }
+
+    @Test fun aMailThatSurelyDidNotLeaveDoesNotCountTowardsTheHour() {
+        outcome = SiteMailOutcome(SiteMailResult.Unavailable)
+        repeat(25) { runBlocking { mail().sendForAdmin("lea@mail.example", URL, 5_000L) } }
+        outcome = SiteMailOutcome(SiteMailResult.Sent)
+        assertEquals(LinkMailResult.SENT, runBlocking { mail().sendForAdmin("lea@mail.example", URL, 5_000L) })
     }
 
     private companion object { const val URL = "https://site.example/b/org1/AbCdEf" }
