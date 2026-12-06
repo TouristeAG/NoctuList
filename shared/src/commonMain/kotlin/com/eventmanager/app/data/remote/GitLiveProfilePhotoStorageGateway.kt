@@ -55,10 +55,7 @@ class GitLiveProfilePhotoStorageGateway(
                 println("Profile photo upload failed for bucket $bucket: ${e.message}")
             }.getOrNull()
             if (!url.isNullOrBlank()) {
-                val stored = settingsManager?.getFirebaseStorageBucket().orEmpty()
-                if (normalizeFirebaseStorageBucket(stored).isBlank()) {
-                    settingsManager?.setFirebaseStorageBucket(bucket)
-                }
+                settingsManager?.rememberFirebaseStorageBucket(bucket)
                 return ProfilePhotoUploadResult(path = path, url = url)
             }
         }

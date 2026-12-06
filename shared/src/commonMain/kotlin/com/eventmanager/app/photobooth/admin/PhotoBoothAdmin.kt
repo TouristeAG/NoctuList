@@ -71,7 +71,9 @@ class PhotoBoothAdmin(
      * The link is written first, so its page closes even when the rest fails. A photo that no other open link
      * contains is closed; one that another open link contains stays open until the latest end of those links.
      * Whether those links are open is judged with the device's clock: when Storage refuses that end (it is already
-     * past for the server), the photo is closed instead. Once the link is closed the photos are reset to the end,
+     * past for the server), the photo is closed instead. Only a refusal does that: after a failure that says
+     * nothing (the network, the session) the photo is left as it was and counted as not closed, so a passing fault
+     * never takes a photo away from a link that is still open. Once the link is closed the photos are reset to the end,
      * even if the caller is cancelled meanwhile. The outcome says whether the link write worked and how many photos
      * could not be closed.
      */
@@ -91,13 +93,13 @@ class PhotoBoothAdmin(
         withContext(NonCancellable) {
             for (photo in link.photos) {
                 var latest = others.filter { o -> o.photos.any { it.id == photo.id } }.maxOfOrNull { it.expiresAtMillis }
-                var filesDone = attempt { storage.setOpenUntil(photo.id, latest?.toString() ?: "0") } == true
-                if (!filesDone && latest != null) {
+                var result = attempt { storage.setOpenUntil(photo.id, latest?.toString() ?: "0") }
+                if (result == OpenUntilResult.REFUSED && latest != null) {
                     // The device's clock may be behind: an end the server sees as past is refused. Closed is safe.
                     latest = null
-                    filesDone = attempt { storage.setOpenUntil(photo.id, "0") } == true
+                    result = attempt { storage.setOpenUntil(photo.id, "0") }
                 }
-                if (!filesDone) {
+                if (result != OpenUntilResult.DONE) {
                     leftOpen++
                     continue
                 }
@@ -144,7 +146,7 @@ class PhotoBoothAdmin(
                     if (photo.openUntil >= end) continue
                     // Recorded before the write: one file may be extended while the other fails, and both must go back.
                     extended += photo
-                    if (!storage.setOpenUntil(photo.id, end.toString())) return@attempt false
+                    if (storage.setOpenUntil(photo.id, end.toString()) != OpenUntilResult.DONE) return@attempt false
                     gateway.setPlainDocument(
                         orgId, PhotoBoothShare.PHOTOS_COLLECTION, photo.id,
                         mapOf("openUntil" to firestoreMillis(end)),
@@ -177,7 +179,7 @@ class PhotoBoothAdmin(
     private suspend fun restore(extended: List<PhotoBoothPhotoRecord>, at: Long) = withContext(NonCancellable) {
         for (photo in extended) {
             val back = if (photo.openUntil > at) photo.openUntil else 0L
-            val filesDone = attempt { storage.setOpenUntil(photo.id, back.toString()) } == true
+            val filesDone = attempt { storage.setOpenUntil(photo.id, back.toString()) } == OpenUntilResult.DONE
             if (!filesDone) continue
             attempt {
                 gateway.setPlainDocument(

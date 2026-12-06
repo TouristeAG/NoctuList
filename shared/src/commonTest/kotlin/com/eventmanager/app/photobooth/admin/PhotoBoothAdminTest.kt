@@ -47,6 +47,9 @@ class PhotoBoothAdminTest {
         var failSet = emptySet<String>()
         /** End values Storage refuses for every photo (a past end, by the server's clock). */
         var refusedValues = emptySet<String>()
+        /** End values that get no answer (the network drops on that call). */
+        var unansweredValues = emptySet<String>()
+        val attempts = mutableListOf<String>()
         var bucket: String? = "bkt"
         var beforeSet: suspend () -> Unit = {}
         override suspend fun thumbBytes(photoId: String): ByteArray? = null
@@ -56,13 +59,15 @@ class PhotoBoothAdminTest {
             events += "files-del:${photoId.first()}"
             return true
         }
-        override suspend fun setOpenUntil(photoId: String, value: String): Boolean {
+        override suspend fun setOpenUntil(photoId: String, value: String): OpenUntilResult {
             beforeSet()
             // A real call goes over the network and stops there when its coroutine is cancelled.
             currentCoroutineContext().ensureActive()
-            if (photoId in failSet || value in refusedValues) return false
+            attempts += "${photoId.first()}:$value"
+            if (photoId in failSet || value in unansweredValues) return OpenUntilResult.FAILED
+            if (value in refusedValues) return OpenUntilResult.REFUSED
             events += "files-set:${photoId.first()}:$value"
-            return true
+            return OpenUntilResult.DONE
         }
         override suspend fun state(path: String) = StorageObjectState.EXISTS
         override suspend fun bucketFor(photoIds: Collection<String>): String? = bucket
@@ -322,6 +327,24 @@ class PhotoBoothAdminTest {
         assertEquals(listOf("doc:photoBoothLinks:L", "files-set:A:0", "doc:photoBoothPhotos:A"), events)
         assertEquals(0.0, writes.last().third["openUntil"])
         assertTrue("closedAtMillis" in writes.last().third)
+    }
+
+    @Test fun aNetworkFaultOnTheOtherLinksEndDoesNotCloseThePhoto() = runBlocking<Unit> {
+        // Link M is still open and holds photo A. The call that keeps A open until M's end gets no answer.
+        val m = link('M', 'A', expires = now + 3 * hour)
+        storage.unansweredValues = setOf(m.expiresAtMillis.toString())
+        val l = link('L', 'A')
+        assertEquals(CloseOutcome(true, 1), admin.closeLink(l, listOf(l, m)))
+        // No second call that would close the photo, and its record is left alone.
+        assertEquals(listOf("A:${m.expiresAtMillis}"), storage.attempts)
+        assertEquals(listOf("doc:photoBoothLinks:L"), events)
+    }
+
+    @Test fun aNetworkFaultOnAPhotoNoOtherLinkHoldsIsCountedAsNotClosed() = runBlocking<Unit> {
+        storage.unansweredValues = setOf("0")
+        val l = link('L', 'A')
+        assertEquals(CloseOutcome(true, 1), admin.closeLink(l, listOf(l)))
+        assertEquals(listOf("doc:photoBoothLinks:L"), events)
     }
 
     @Test fun olderThanIsStrict() {

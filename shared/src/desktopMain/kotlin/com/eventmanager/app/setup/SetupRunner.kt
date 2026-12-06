@@ -166,7 +166,7 @@ class SetupRunner(
             if (rules != null) tick(SetupStepId.RULES, rules.first)
             if (rules != null) {
                 val photos = if (!rules.second) false else check(SetupStepId.PHOTOS) {
-                    requireOps(SetupStepId.PHOTOS).storageBucket(pid) != null
+                    bucketOf(requireOps(SetupStepId.PHOTOS), pid) != null
                 }
                 if (photos != null) tick(SetupStepId.PHOTOS, photos)
             }
@@ -609,7 +609,7 @@ class SetupRunner(
             }
             SetupStepId.PHOTOS -> {
                 if (!billingReady(step)) return
-                if (requireOps(step).storageBucket(projectId()) == null) {
+                if (bucketOf(requireOps(step), projectId()) == null) {
                     throw CliException(ErrorCatalog.classify(STORAGE_MISSING, step, projectId()))
                 }
                 deploy(step, "storage")
@@ -699,6 +699,10 @@ class SetupRunner(
         throw CliException(SetupError(id, step, RetryPolicy.NONE, null, null, headline, headline))
     }
 
+    /** The project's Storage bucket as Google names it, kept in the app's settings each time it is read. */
+    private suspend fun bucketOf(ops: GoogleOps, pid: String): String? =
+        ops.storageBucket(pid)?.also { settings.rememberStorageBucket(pid, it) }
+
     /**
      * Lets the public PhotoBooth page download the files itself. The page works without it (plain download
      * links), so a failure is only written to the step log, never raised.
@@ -707,7 +711,7 @@ class SetupRunner(
         try {
             val ops = requireOps(step)
             val pid = projectId()
-            val bucket = ops.storageBucket(pid) ?: throw IllegalStateException("no bucket")
+            val bucket = bucketOf(ops, pid) ?: throw IllegalStateException("no bucket")
             ops.setBucketCors(pid, bucket, corsOrigins(pid))
         } catch (e: CancellationException) {
             throw e

@@ -19,7 +19,7 @@ class PhotoBoothAdminStorageTest {
                 if (path.endsWith("_t.jpg")) StorageObjectState.EXISTS else StorageObjectState.FAILED
             },
         )
-        assertFalse(storage.setOpenUntil(photo, "0"))
+        assertEquals(OpenUntilResult.FAILED, storage.setOpenUntil(photo, "0"))
         assertEquals(listOf("full:0", "thumb:0"), calls)
     }
 
@@ -29,7 +29,31 @@ class PhotoBoothAdminStorageTest {
             bucketList = { listOf("b1") }, storedBucket = { "b1" },
             setMetadata = { _, _, _ -> StorageObjectState.EXISTS },
         )
-        assertTrue(storage.setOpenUntil(photo, "0"))
+        assertEquals(OpenUntilResult.DONE, storage.setOpenUntil(photo, "0"))
+    }
+
+    private fun answering(full: StorageObjectState, thumb: StorageObjectState) = FirebasePhotoBoothAdminStorage(
+        platformContext = null, settingsManager = null, orgId = "org1",
+        bucketList = { listOf("b1") }, storedBucket = { "b1" },
+        setMetadata = { _, path, _ -> if (path.endsWith("_t.jpg")) thumb else full },
+    )
+
+    @Test fun aRefusalIsToldApartFromAFailureWithoutAnAnswer() = runBlocking<Unit> {
+        val exists = StorageObjectState.EXISTS
+        val denied = StorageObjectState.DENIED
+        val failed = StorageObjectState.FAILED
+        val missing = StorageObjectState.MISSING
+        // The rules refused the end on a file: Storage has answered.
+        assertEquals(OpenUntilResult.REFUSED, answering(denied, denied).setOpenUntil(photo, "5"))
+        assertEquals(OpenUntilResult.REFUSED, answering(failed, denied).setOpenUntil(photo, "5"))
+        // No file left to extend.
+        assertEquals(OpenUntilResult.REFUSED, answering(missing, missing).setOpenUntil(photo, "5"))
+        // The network, the session: nothing is known.
+        assertEquals(OpenUntilResult.FAILED, answering(failed, failed).setOpenUntil(photo, "5"))
+        assertEquals(OpenUntilResult.FAILED, answering(exists, failed).setOpenUntil(photo, "5"))
+        assertEquals(OpenUntilResult.FAILED, answering(exists, missing).setOpenUntil(photo, "5"))
+        // Closing files that are not there is done.
+        assertEquals(OpenUntilResult.DONE, answering(missing, missing).setOpenUntil(photo, "0"))
     }
 
     private val full = "orgs/org1/photoBooth/$photo.jpg"
@@ -38,6 +62,7 @@ class PhotoBoothAdminStorageTest {
     /** Two candidates, no stored bucket: the photos are in "real"; "other" refuses everything. */
     private inner class Buckets(stored: String = "") {
         val calls = mutableListOf<String>()
+        val remembered = mutableListOf<String>()
         val files = mutableMapOf("real" to mutableSetOf(thumb), "other" to mutableSetOf<String>())
         val storage = FirebasePhotoBoothAdminStorage(
             platformContext = null, settingsManager = null, orgId = "org1",
@@ -68,6 +93,7 @@ class PhotoBoothAdminStorageTest {
                 calls += "get:$bucket:${path.substringAfterLast('/')}"
                 if (bucket != "other" && path in files.getValue(bucket)) byteArrayOf(1) else null
             },
+            remember = { remembered += it },
         )
     }
 
@@ -82,7 +108,7 @@ class PhotoBoothAdminStorageTest {
     @Test fun theStoredBucketIsTheOnlyOneUsed() = runBlocking<Unit> {
         val b = Buckets(stored = "gs://real/")
         assertEquals("real", b.storage.bucketFor(emptyList()))
-        assertTrue(b.storage.setOpenUntil(photo, "0"))
+        assertEquals(OpenUntilResult.DONE, b.storage.setOpenUntil(photo, "0"))
         assertEquals(StorageObjectState.MISSING, b.storage.state("orgs/org1/photoBooth/probe.jpg"))
         assertTrue(b.calls.none { ":other:" in it })
     }
@@ -92,7 +118,7 @@ class PhotoBoothAdminStorageTest {
         assertEquals("real", b.storage.bucketFor(listOf(photo)))
         b.calls.clear()
         assertEquals(StorageObjectState.MISSING, b.storage.state("orgs/org1/photoBooth/probe.jpg"))
-        assertTrue(b.storage.setOpenUntil(photo, "0"))
+        assertEquals(OpenUntilResult.DONE, b.storage.setOpenUntil(photo, "0"))
         assertTrue(b.calls.none { ":other:" in it }, b.calls.toString())
     }
 
@@ -104,12 +130,34 @@ class PhotoBoothAdminStorageTest {
         assertTrue(b.calls.isEmpty())
     }
 
+    @Test fun aBucketProvenByAFileIsRememberedOnce() = runBlocking<Unit> {
+        val found = Buckets()
+        assertEquals("real", found.storage.bucketFor(listOf(photo)))
+        found.storage.thumbBytes(photo)
+        assertEquals(listOf("real"), found.remembered)
+        val read = Buckets()
+        read.storage.thumbBytes(photo)
+        assertEquals(listOf("real"), read.remembered)
+    }
+
+    @Test fun nothingIsRememberedWithoutAProof() = runBlocking<Unit> {
+        val none = Buckets()
+        none.files.getValue("real").clear()
+        none.storage.bucketFor(listOf(photo))
+        none.storage.thumbBytes(photo)
+        assertTrue(none.remembered.isEmpty())
+        // A stored bucket is used as it is: there is nothing new to keep.
+        val stored = Buckets(stored = "real")
+        stored.storage.setOpenUntil(photo, "0")
+        assertTrue(stored.remembered.isEmpty())
+    }
+
     @Test fun withNoBucketSettledEveryActionFails() = runBlocking<Unit> {
         val b = Buckets()
         b.files.getValue("real").clear()
         assertEquals(null, b.storage.bucketFor(listOf(photo)))
         assertFalse(b.storage.delete(photo))
-        assertFalse(b.storage.setOpenUntil(photo, "0"))
+        assertEquals(OpenUntilResult.FAILED, b.storage.setOpenUntil(photo, "0"))
         assertEquals(StorageObjectState.FAILED, b.storage.state("orgs/org1/photoBooth/probe.jpg"))
         assertTrue(b.calls.none { it.startsWith("delete:") || it.startsWith("set:") })
     }

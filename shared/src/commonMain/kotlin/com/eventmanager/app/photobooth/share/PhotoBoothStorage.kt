@@ -53,7 +53,11 @@ class FirebasePhotoBoothStorage(
                 StoragePutResult.FAILED
             }
             when (result) {
-                StoragePutResult.OK -> return PhotoBoothPutOutcome.Stored(bucket)
+                StoragePutResult.OK -> {
+                    // The upload proves the bucket: the admin page's Storage check needs its name, also after a restart.
+                    settings?.rememberFirebaseStorageBucket(bucket)
+                    return PhotoBoothPutOutcome.Stored(bucket)
+                }
                 StoragePutResult.DENIED -> return PhotoBoothPutOutcome.Denied
                 StoragePutResult.FAILED -> Unit
             }

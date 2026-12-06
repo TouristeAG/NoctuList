@@ -36,6 +36,8 @@ private class FakeSettings : SetupSettings {
     override fun loadProgress() = progressJson
     override fun saveProgress(json: String) { progressJson = json }
     override fun enableProfilePhotos() { photosEnabled = true }
+    val buckets = mutableListOf<Pair<String, String>>()
+    override fun rememberStorageBucket(projectId: String, bucket: String) { buckets += projectId to bucket }
 }
 
 private class FakeCli : SetupCli {
@@ -833,6 +835,15 @@ class SetupRunnerTest {
         val cors = "setBucketCors demo-project.appspot.com https://demo-project.web.app,https://demo-project.firebaseapp.com"
         assertTrue(cors in ops.calls, ops.calls.toString())
         assertTrue(ops.calls.indexOf(cors) > ops.calls.indexOf("storageBucket"))
+    }
+
+    @Test
+    fun photosKeepsTheBucketNameForTheApp(): Unit = runBlocking {
+        ready()
+        runner.confirm(SetupStepId.PHOTOS)
+        runner.run(SetupStepId.PHOTOS)
+        awaitState(SetupStepId.PHOTOS) { it == StepState.Done }
+        assertEquals(setOf("demo-project" to "demo-project.appspot.com"), settings.buckets.toSet())
     }
 
     @Test
