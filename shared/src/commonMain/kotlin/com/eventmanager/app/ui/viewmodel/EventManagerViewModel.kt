@@ -220,8 +220,12 @@ class EventManagerViewModel(
             orgName = { settings.getEmailAssociationName().trim() },
             linkUrl = settings::photoBoothLinkUrl,
             linkLifetimeMs = { _photoBoothConfig.value.linkHours * 3_600_000L },
+            asksUse = { _photoBoothConfig.value.useQuestion.enabled },
         )
     }
+
+    /** The organisation's name as the booth writes it in the question about the use of the photos. */
+    val photoBoothOrgName: String get() = settingsManagerCached?.getEmailAssociationName()?.trim().orEmpty()
 
     private val photoBoothShareReadiness: PhotoBoothShareReadiness? by lazy {
         val gateway = photoBoothGateway ?: return@lazy null

@@ -3448,4 +3448,25 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_share_failed_too_many">%1$d photos maximum à la fois. Revenez en arrière et retirez-en quelques-unes.</string>
     <string name="photobooth_share_failed_nothing">Revenez en arrière et choisissez au moins une photo.</string>
     <string name="photobooth_retry">Réessayer</string>
+    <string name="photobooth_admin_use_block">Usage des photos</string>
+    <string name="photobooth_admin_use_ask">Demander l'accord du groupe</string>
+    <string name="photobooth_admin_use_ask_hint">La question s'affiche pendant l'envoi des photos. La réponse se lit dans la galerie.</string>
+    <string name="photobooth_admin_use_text">Texte de la question</string>
+    <string name="photobooth_use_dialog_title">Question posée au groupe</string>
+    <string name="photobooth_use_presets">Modèles</string>
+    <string name="photobooth_use_preset_communication">Communication</string>
+    <string name="photobooth_use_preset_internal">Usage interne</string>
+    <string name="photobooth_use_preset_all">Tous les usages</string>
+    <string name="photobooth_use_question_communication">Acceptez-vous que %1$s utilise ces photos pour sa communication (réseaux sociaux, site, affiches) ?</string>
+    <string name="photobooth_use_question_internal">Acceptez-vous que %1$s garde ces photos pour ses archives et ses documents internes ? Elles ne seront pas publiées.</string>
+    <string name="photobooth_use_question_all">Acceptez-vous que %1$s utilise ces photos librement : communication, documents internes et archives ?</string>
+    <string name="photobooth_use_yes_default">Oui, j'accepte</string>
+    <string name="photobooth_use_no_default">Non, usage personnel</string>
+    <string name="photobooth_use_field_question">Question</string>
+    <string name="photobooth_use_field_yes">Bouton qui accepte</string>
+    <string name="photobooth_use_field_no">Bouton qui refuse</string>
+    <string name="photobooth_use_org_fallback">l'association</string>
+    <string name="photobooth_admin_use_allowed">Usage autorisé</string>
+    <string name="photobooth_admin_use_personal">Usage personnel uniquement</string>
+    <string name="photobooth_admin_use_unanswered">Pas de réponse sur l'usage</string>
 </resources>

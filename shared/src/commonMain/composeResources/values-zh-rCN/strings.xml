@@ -3456,4 +3456,25 @@
     <string name="photobooth_share_failed_too_many">一次最多 %1$d 张照片。请返回并取消选择几张。</string>
     <string name="photobooth_share_failed_nothing">请返回并至少选择一张照片。</string>
     <string name="photobooth_retry">重试</string>
+    <string name="photobooth_admin_use_block">照片的使用</string>
+    <string name="photobooth_admin_use_ask">征求拍摄者同意</string>
+    <string name="photobooth_admin_use_ask_hint">发送照片时显示此问题，回答可在图库中查看。</string>
+    <string name="photobooth_admin_use_text">问题文字</string>
+    <string name="photobooth_use_dialog_title">向拍摄者提出的问题</string>
+    <string name="photobooth_use_presets">模板</string>
+    <string name="photobooth_use_preset_communication">宣传</string>
+    <string name="photobooth_use_preset_internal">内部使用</string>
+    <string name="photobooth_use_preset_all">所有用途</string>
+    <string name="photobooth_use_question_communication">您是否同意%1$s将这些照片用于宣传（社交媒体、网站、海报）？</string>
+    <string name="photobooth_use_question_internal">您是否同意%1$s将这些照片留作存档和内部文件使用？照片不会公开发布。</string>
+    <string name="photobooth_use_question_all">您是否同意%1$s自由使用这些照片：宣传、内部文件和存档？</string>
+    <string name="photobooth_use_yes_default">同意</string>
+    <string name="photobooth_use_no_default">不同意，仅供个人使用</string>
+    <string name="photobooth_use_field_question">问题</string>
+    <string name="photobooth_use_field_yes">同意按钮</string>
+    <string name="photobooth_use_field_no">拒绝按钮</string>
+    <string name="photobooth_use_org_fallback">本组织</string>
+    <string name="photobooth_admin_use_allowed">允许使用</string>
+    <string name="photobooth_admin_use_personal">仅供个人使用</string>
+    <string name="photobooth_admin_use_unanswered">未回答使用问题</string>
 </resources>

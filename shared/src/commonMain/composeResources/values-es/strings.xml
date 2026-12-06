@@ -3456,4 +3456,25 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_share_failed_too_many">Como máximo %1$d fotos a la vez. Vuelvan atrás y quiten algunas.</string>
     <string name="photobooth_share_failed_nothing">Vuelvan atrás y elijan al menos una foto.</string>
     <string name="photobooth_retry">Reintentar</string>
+    <string name="photobooth_admin_use_block">Uso de las fotos</string>
+    <string name="photobooth_admin_use_ask">Pedir el acuerdo del grupo</string>
+    <string name="photobooth_admin_use_ask_hint">La pregunta aparece mientras se envían las fotos. La respuesta se ve en la galería.</string>
+    <string name="photobooth_admin_use_text">Texto de la pregunta</string>
+    <string name="photobooth_use_dialog_title">Pregunta para el grupo</string>
+    <string name="photobooth_use_presets">Modelos</string>
+    <string name="photobooth_use_preset_communication">Comunicación</string>
+    <string name="photobooth_use_preset_internal">Uso interno</string>
+    <string name="photobooth_use_preset_all">Cualquier uso</string>
+    <string name="photobooth_use_question_communication">¿Aceptan que %1$s use estas fotos para su comunicación (redes sociales, web, carteles)?</string>
+    <string name="photobooth_use_question_internal">¿Aceptan que %1$s conserve estas fotos para sus archivos y documentos internos? No se publicarán.</string>
+    <string name="photobooth_use_question_all">¿Aceptan que %1$s use estas fotos libremente: comunicación, documentos internos y archivos?</string>
+    <string name="photobooth_use_yes_default">Sí, acepto</string>
+    <string name="photobooth_use_no_default">No, solo uso personal</string>
+    <string name="photobooth_use_field_question">Pregunta</string>
+    <string name="photobooth_use_field_yes">Botón que acepta</string>
+    <string name="photobooth_use_field_no">Botón que rechaza</string>
+    <string name="photobooth_use_org_fallback">la asociación</string>
+    <string name="photobooth_admin_use_allowed">Uso permitido</string>
+    <string name="photobooth_admin_use_personal">Solo uso personal</string>
+    <string name="photobooth_admin_use_unanswered">Sin respuesta sobre el uso</string>
 </resources>

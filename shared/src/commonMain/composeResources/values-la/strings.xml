@@ -3461,4 +3461,25 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_share_failed_too_many">Non plus quam %1$d imagines simul. Redi et aliquas remove.</string>
     <string name="photobooth_share_failed_nothing">Redi et saltem unam imaginem elige.</string>
     <string name="photobooth_retry">Iterum conari</string>
+    <string name="photobooth_admin_use_block">Usus imaginum</string>
+    <string name="photobooth_admin_use_ask">Consensum gregis rogare</string>
+    <string name="photobooth_admin_use_ask_hint">Quaestio ostenditur dum imagines mittuntur. Responsum in pinacotheca legitur.</string>
+    <string name="photobooth_admin_use_text">Verba quaestionis</string>
+    <string name="photobooth_use_dialog_title">Quaestio gregi proposita</string>
+    <string name="photobooth_use_presets">Exempla</string>
+    <string name="photobooth_use_preset_communication">Communicatio</string>
+    <string name="photobooth_use_preset_internal">Usus internus</string>
+    <string name="photobooth_use_preset_all">Omnis usus</string>
+    <string name="photobooth_use_question_communication">Consentisne ut %1$s his imaginibus ad communicationem suam utatur (retia socialia, situs, tabulae)?</string>
+    <string name="photobooth_use_question_internal">Consentisne ut %1$s has imagines in tabulario et documentis internis servet? Non divulgabuntur.</string>
+    <string name="photobooth_use_question_all">Consentisne ut %1$s his imaginibus libere utatur: ad communicationem, documenta interna et tabularium?</string>
+    <string name="photobooth_use_yes_default">Ita, consentio</string>
+    <string name="photobooth_use_no_default">Non, usus privatus tantum</string>
+    <string name="photobooth_use_field_question">Quaestio</string>
+    <string name="photobooth_use_field_yes">Bulla consentiens</string>
+    <string name="photobooth_use_field_no">Bulla recusans</string>
+    <string name="photobooth_use_org_fallback">societas</string>
+    <string name="photobooth_admin_use_allowed">Usus permissus</string>
+    <string name="photobooth_admin_use_personal">Usus privatus tantum</string>
+    <string name="photobooth_admin_use_unanswered">Nullum de usu responsum</string>
 </resources>

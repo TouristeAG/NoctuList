@@ -19,6 +19,12 @@ import com.eventmanager.app.photobooth.PhotoBoothMode
 import com.eventmanager.app.photobooth.PhotoBoothServerState
 import com.eventmanager.app.photobooth.VintageCameras
 import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.photobooth_admin_use_ask
+import com.eventmanager.app.resources.photobooth_admin_use_ask_hint
+import com.eventmanager.app.resources.photobooth_admin_use_block
+import com.eventmanager.app.resources.photobooth_admin_use_text
+import com.eventmanager.app.ui.screens.photobooth.PhotoBoothUseQuestionDialog
+import com.eventmanager.app.ui.screens.photobooth.useQuestionTexts
 import com.eventmanager.app.resources.photobooth_admin_appearance
 import com.eventmanager.app.resources.photobooth_admin_auto_delete_confirm
 import com.eventmanager.app.resources.photobooth_admin_auto_delete_confirm_body
@@ -75,6 +81,7 @@ fun PhotoBoothAdminContent(
         autoDelete = autoDelete,
         server = server,
         canEdit = canEdit,
+        orgName = viewModel.photoBoothOrgName,
         onConfigChange = viewModel::setPhotoBoothConfig,
         onAutoDeleteChange = viewModel::setPhotoBoothAutoDelete,
         onOpenAppearance = onOpenAppearance,
@@ -97,8 +104,11 @@ internal fun PhotoBoothAdminPage(
     onOpenGallery: () -> Unit,
     service: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
+    /** The organisation's name, written in the question about the use of the photos. */
+    orgName: String = "",
 ) {
     var confirmAutoDelete by remember { mutableStateOf(false) }
+    var editUseQuestion by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
         SettingsPage(
             title = stringResource(Res.string.photobooth_mode),
@@ -162,6 +172,24 @@ internal fun PhotoBoothAdminPage(
                     onChange = onAutoDeleteChange,
                 )
             }
+            SettingsBlock(title = stringResource(Res.string.photobooth_admin_use_block)) {
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.photobooth_admin_use_ask),
+                    subtitle = stringResource(Res.string.photobooth_admin_use_ask_hint),
+                    checked = config.useQuestion.enabled,
+                    enabled = canEdit,
+                    onCheckedChange = { onConfigChange(config.copy(useQuestion = config.useQuestion.copy(enabled = it))) },
+                )
+                if (config.useQuestion.enabled) {
+                    SettingsDivider()
+                    SettingsRow(
+                        title = stringResource(Res.string.photobooth_admin_use_text),
+                        subtitle = useQuestionTexts(config.useQuestion, orgName).question,
+                        onClick = { editUseQuestion = true },
+                        enabled = canEdit,
+                    )
+                }
+            }
             SettingsBlock(title = stringResource(Res.string.photobooth_admin_gallery)) {
                 SettingsRow(
                     title = stringResource(Res.string.photobooth_admin_gallery_open),
@@ -171,6 +199,17 @@ internal fun PhotoBoothAdminPage(
             }
             service()
         }
+    }
+    if (editUseQuestion) {
+        PhotoBoothUseQuestionDialog(
+            initial = config.useQuestion,
+            orgName = orgName,
+            onSave = {
+                editUseQuestion = false
+                onConfigChange(config.copy(useQuestion = it))
+            },
+            onDismiss = { editUseQuestion = false },
+        )
     }
     if (confirmAutoDelete) {
         val proposed = AutoDeleteInput.PROPOSED

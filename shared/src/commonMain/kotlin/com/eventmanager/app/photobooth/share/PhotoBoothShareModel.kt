@@ -22,6 +22,14 @@ object PhotoBoothShare {
     const val STATUS_CLOSED = "CLOSED"
     const val ORG_NAME_MAX = 80
 
+    /**
+     * The group's answer about the use of a photo, written on its record after the upload (rules 25): the
+     * organisation may use it, or it is for the group alone. No field means nobody answered.
+     */
+    const val USE_FIELD = "use"
+    const val USE_YES = "yes"
+    const val USE_NO = "no"
+
     private val NAME_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm", Locale.ROOT)
 
     fun photoPath(orgId: String, uploadId: String): String = "orgs/$orgId/$STORAGE_FOLDER/$uploadId.jpg"

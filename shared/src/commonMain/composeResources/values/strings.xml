@@ -3451,4 +3451,25 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_share_failed_too_many">At most %1$d photos at a time. Go back and deselect a few.</string>
     <string name="photobooth_share_failed_nothing">Go back and choose at least one photo.</string>
     <string name="photobooth_retry">Try again</string>
+    <string name="photobooth_admin_use_block">Use of the photos</string>
+    <string name="photobooth_admin_use_ask">Ask the group for its agreement</string>
+    <string name="photobooth_admin_use_ask_hint">The question shows while the photos are sent. The answer can be read in the gallery.</string>
+    <string name="photobooth_admin_use_text">Wording of the question</string>
+    <string name="photobooth_use_dialog_title">Question for the group</string>
+    <string name="photobooth_use_presets">Templates</string>
+    <string name="photobooth_use_preset_communication">Communication</string>
+    <string name="photobooth_use_preset_internal">Internal use</string>
+    <string name="photobooth_use_preset_all">Any use</string>
+    <string name="photobooth_use_question_communication">Do you agree that %1$s may use these photos for its communication (social media, website, posters)?</string>
+    <string name="photobooth_use_question_internal">Do you agree that %1$s may keep these photos for its archives and internal documents? They will not be published.</string>
+    <string name="photobooth_use_question_all">Do you agree that %1$s may use these photos freely: communication, internal documents and archives?</string>
+    <string name="photobooth_use_yes_default">Yes, I agree</string>
+    <string name="photobooth_use_no_default">No, personal use only</string>
+    <string name="photobooth_use_field_question">Question</string>
+    <string name="photobooth_use_field_yes">Button that agrees</string>
+    <string name="photobooth_use_field_no">Button that declines</string>
+    <string name="photobooth_use_org_fallback">the organisation</string>
+    <string name="photobooth_admin_use_allowed">Use allowed</string>
+    <string name="photobooth_admin_use_personal">Personal use only</string>
+    <string name="photobooth_admin_use_unanswered">No answer about use</string>
 </resources>

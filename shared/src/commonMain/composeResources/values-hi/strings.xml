@@ -3461,4 +3461,25 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_share_failed_too_many">एक बार में अधिकतम %1$d फ़ोटो। वापस जाएँ और कुछ फ़ोटो हटाएँ।</string>
     <string name="photobooth_share_failed_nothing">वापस जाएँ और कम से कम एक फ़ोटो चुनें।</string>
     <string name="photobooth_retry">दोबारा कोशिश करें</string>
+    <string name="photobooth_admin_use_block">तस्वीरों का उपयोग</string>
+    <string name="photobooth_admin_use_ask">समूह से सहमति पूछें</string>
+    <string name="photobooth_admin_use_ask_hint">तस्वीरें भेजते समय यह सवाल दिखता है। जवाब गैलरी में दिखता है।</string>
+    <string name="photobooth_admin_use_text">सवाल का पाठ</string>
+    <string name="photobooth_use_dialog_title">समूह से पूछा जाने वाला सवाल</string>
+    <string name="photobooth_use_presets">नमूने</string>
+    <string name="photobooth_use_preset_communication">प्रचार</string>
+    <string name="photobooth_use_preset_internal">आंतरिक उपयोग</string>
+    <string name="photobooth_use_preset_all">हर उपयोग</string>
+    <string name="photobooth_use_question_communication">क्या आप सहमत हैं कि %1$s इन तस्वीरों का उपयोग अपने प्रचार (सोशल मीडिया, वेबसाइट, पोस्टर) के लिए करे?</string>
+    <string name="photobooth_use_question_internal">क्या आप सहमत हैं कि %1$s इन तस्वीरों को अपने अभिलेख और आंतरिक दस्तावेज़ों के लिए रखे? इन्हें प्रकाशित नहीं किया जाएगा।</string>
+    <string name="photobooth_use_question_all">क्या आप सहमत हैं कि %1$s इन तस्वीरों का खुलकर उपयोग करे: प्रचार, आंतरिक दस्तावेज़ और अभिलेख?</string>
+    <string name="photobooth_use_yes_default">हाँ, मैं सहमत हूँ</string>
+    <string name="photobooth_use_no_default">नहीं, केवल निजी उपयोग</string>
+    <string name="photobooth_use_field_question">सवाल</string>
+    <string name="photobooth_use_field_yes">सहमति वाला बटन</string>
+    <string name="photobooth_use_field_no">मना करने वाला बटन</string>
+    <string name="photobooth_use_org_fallback">संस्था</string>
+    <string name="photobooth_admin_use_allowed">उपयोग की अनुमति है</string>
+    <string name="photobooth_admin_use_personal">केवल निजी उपयोग</string>
+    <string name="photobooth_admin_use_unanswered">उपयोग पर कोई जवाब नहीं</string>
 </resources>

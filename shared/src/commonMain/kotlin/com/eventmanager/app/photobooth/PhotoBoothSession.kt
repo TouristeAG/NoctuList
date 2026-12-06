@@ -150,7 +150,32 @@ class PhotoBoothSession(private val store: SessionPhotoStore) {
     fun markUploaded(sessionPhotoId: String, uploadId: String, epoch: Int): Boolean = synchronized(lock) {
         if (epoch != this.epoch) return false
         uploaded[sessionPhotoId] = uploadId
+        useMissing += uploadId
         true
+    }
+
+    private val _useAnswer = MutableStateFlow<Boolean?>(null)
+    private val useMissing = LinkedHashSet<String>()
+
+    /**
+     * What the group answered about the use of its photos: true allowed, false for the group alone, null not
+     * answered yet. One answer per group, for every photo it retrieves. Cleared by [end].
+     */
+    val useAnswer: StateFlow<Boolean?> = _useAnswer
+
+    /** The group answers. Refused (false) when [epoch] is stale: the answer of a group that left is never kept. */
+    fun answerUse(allowed: Boolean, epoch: Int): Boolean = synchronized(lock) {
+        if (epoch != this.epoch) return false
+        _useAnswer.value = allowed
+        true
+    }
+
+    /** Upload ids whose record does not carry the group's answer yet. */
+    val uploadsWithoutUse: List<String> get() = synchronized(lock) { useMissing.toList() }
+
+    /** The answer was written on the record of [uploadId]. */
+    fun markUseRecorded(uploadId: String, epoch: Int) = synchronized(lock) {
+        if (epoch == this.epoch) useMissing -= uploadId
     }
 
     /**
@@ -195,6 +220,8 @@ class PhotoBoothSession(private val store: SessionPhotoStore) {
         _photos.value = emptyList()
         _selectedIds.value = emptySet()
         uploaded.clear()
+        useMissing.clear()
+        _useAnswer.value = null
         _shareExpiresAtMillis = null
         _shareBucket = null
         _emailsSent = 0

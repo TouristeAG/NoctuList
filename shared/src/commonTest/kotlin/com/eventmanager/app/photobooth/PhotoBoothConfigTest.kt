@@ -3,6 +3,7 @@ package com.eventmanager.app.photobooth
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class PhotoBoothConfigTest {
@@ -94,5 +95,19 @@ class PhotoBoothConfigTest {
         assertEquals(ms("2026-02-28T12:00:00Z"), PhotoBoothAutoDelete(1, AutoDeleteUnit.MONTHS).cutoffMillis(ms("2026-03-31T12:00:00Z")))
         assertEquals(ms("2027-02-28T00:00:00Z"), PhotoBoothAutoDelete(1, AutoDeleteUnit.YEARS).cutoffMillis(ms("2028-02-29T00:00:00Z")))
         assertEquals(864_000_000L, 1_000_000_000L - PhotoBoothAutoDelete(10, AutoDeleteUnit.DAYS).cutoffMillis(1_000_000_000L))
+    }
+
+    @Test fun theUseQuestionSurvivesEncodingAndIsOffByDefault() {
+        assertFalse(PhotoBoothConfig.decode(null).useQuestion.enabled)
+        assertFalse(PhotoBoothConfig.decode(PhotoBoothConfig.DEFAULT.copy(sound = false).encode()).useQuestion.enabled)
+        val q = PhotoBoothUseQuestion(enabled = true, question = "May we?\nReally?", yes = "Yes", no = "No, mine")
+        assertEquals(q, PhotoBoothConfig.decode(PhotoBoothConfig.DEFAULT.copy(useQuestion = q).encode()).useQuestion)
+    }
+
+    @Test fun theUseQuestionTextsAreCleaned() {
+        assertEquals("a b\nc", PhotoBoothUseQuestion.cleanQuestion("  a   b \r\n c  "))
+        assertEquals(PhotoBoothUseQuestion.QUESTION_MAX, PhotoBoothUseQuestion.cleanQuestion("x".repeat(900)).length)
+        assertEquals("Yes please", PhotoBoothUseQuestion.cleanAnswer(" Yes\n please "))
+        assertEquals(PhotoBoothUseQuestion.ANSWER_MAX, PhotoBoothUseQuestion.cleanAnswer("y".repeat(90)).length)
     }
 }

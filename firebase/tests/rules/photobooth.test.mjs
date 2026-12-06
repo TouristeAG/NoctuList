@@ -130,6 +130,50 @@ describe("photoBoothPhotos", () => {
     await assertFails(setDoc(doc(staff("staff1").firestore(), PHOTO), { openUntil: 0 }, { merge: true }));
   });
 
+  describe("the group's answer about the use of a photo", () => {
+    const merge = (who, data) => setDoc(doc(staff(who).firestore(), PHOTO), data, { merge: true });
+    test("aMemberWritesYesOrNoOnAFreshRecord", async () => {
+      await seed((db) => setDoc(doc(db, PHOTO), photo()));
+      await assertSucceeds(merge("staff1", { use: "yes" }));
+      await seed((db) => setDoc(doc(db, PHOTO), photo()));
+      await assertSucceeds(merge("staff1", { use: "no" }));
+    });
+    test("theSameAnswerMayBeWrittenAgain", async () => {
+      await seed((db) => setDoc(doc(db, PHOTO), photo({ use: "no" })));
+      await assertSucceeds(merge("staff1", { use: "no" }));
+    });
+    test("aMemberCannotChangeAnAnswer", async () => {
+      await seed((db) => setDoc(doc(db, PHOTO), photo({ use: "no" })));
+      await assertFails(merge("staff1", { use: "yes" }));
+    });
+    test("aMemberCannotWriteAnotherValueOrAnotherField", async () => {
+      await seed((db) => setDoc(doc(db, PHOTO), photo()));
+      await assertFails(merge("staff1", { use: "maybe" }));
+      await assertFails(merge("staff1", { use: true }));
+      await assertFails(merge("staff1", { use: "yes", look: "x" }));
+      await assertFails(merge("staff1", { use: "yes", openUntil: Date.now() + 30 * DAY }));
+    });
+    test("aMemberCannotAnswerForAnOldRecord", async () => {
+      await seed((db) => setDoc(doc(db, PHOTO), photo({ createdAtMillis: Date.now() - 3 * 60 * 60 * 1000 })));
+      await assertFails(merge("staff1", { use: "yes" }));
+    });
+    test("anAnswerDoesNotCreateARecord", async () => {
+      await assertFails(merge("staff1", { use: "yes" }));
+    });
+    test("outsidersAndAnonymousCannotAnswer", async () => {
+      await seed((db) => setDoc(doc(db, PHOTO), photo()));
+      await assertFails(merge("outsider", { use: "yes" }));
+      await assertFails(setDoc(doc(anon().firestore(), PHOTO), { use: "yes" }, { merge: true }));
+    });
+    test("aRecordCannotBeCreatedWithAnAnswer", async () => {
+      await assertFails(setDoc(doc(staff("staff1").firestore(), PHOTO), photo({ use: "yes" })));
+    });
+    test("anAdminMayCorrectAnAnswer", async () => {
+      await seed((db) => setDoc(doc(db, PHOTO), photo({ use: "no" })));
+      await assertSucceeds(merge("admin1", { use: "yes" }));
+    });
+  });
+
   describe("refusedCreates", () => {
     const cases = {
       wrongIdLength: [`photoBoothPhotos/${PHOTO_ID}x`, photo()],

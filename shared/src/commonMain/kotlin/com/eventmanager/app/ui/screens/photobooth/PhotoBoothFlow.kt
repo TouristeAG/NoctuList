@@ -264,6 +264,7 @@ fun PhotoBoothFlow(
     }
 
     val bannerSecondsLeft by holder.bannerSecondsLeft.collectAsState()
+    val useAnswer by holder.session.useAnswer.collectAsState()
 
     // One preview for the whole booth, above the screens: it stays live through the countdown and between the shots.
     val group by holder.session.epochs.collectAsState()
@@ -417,6 +418,17 @@ fun PhotoBoothFlow(
                         null
                     },
                 )
+                // The question about the use of the photos, over the sending screen, until the group answers.
+                if (config.useQuestion.enabled && s is BoothScreen.Sharing && useAnswer == null) {
+                    val orgName = remember(viewModel) { viewModel.photoBoothOrgName }
+                    PhotoBoothUseQuestionOverlay(
+                        texts = useQuestionTexts(config.useQuestion, orgName),
+                        onAnswer = { allowed ->
+                            holder.touch()
+                            holder.session.answerUse(allowed, holder.session.epoch)
+                        },
+                    )
+                }
             }
         }
     }

@@ -1,5 +1,5 @@
 rules_version = '2';
-// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 24
+// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 25
 // Republish this exact file in Firebase Console → Firestore → Rules after every app update,
 // otherwise members that already exist cannot re-join their organization.
 service cloud.firestore {
@@ -953,7 +953,16 @@ service cloud.firestore {
         && request.resource.data.openUntil > request.time.toMillis()
         && request.resource.data.openUntil <= request.time.toMillis() + photoBoothDays31()
         && (!('json' in request.resource.data) || request.resource.data.json is string);
-      allow get, list, update, delete: if isOrgAdmin(orgId);
+      allow get, list, delete: if isOrgAdmin(orgId);
+      // The booth writes the group's answer about the use of the photo ('use') on a record it just
+      // created: that one field, one of two values, never changed once set, within two hours of the
+      // upload. It opens nothing and a member still cannot read or list the records.
+      allow update: if isOrgAdmin(orgId)
+        || (isMember(orgId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['use'])
+          && request.resource.data.use in ['yes', 'no']
+          && (!('use' in resource.data) || resource.data.use == request.resource.data.use)
+          && asMillis(resource.data.createdAtMillis) > request.time.toMillis() - 2 * 60 * 60 * 1000);
     }
 
     match /orgs/{orgId}/photoBoothLinks/{linkId} {

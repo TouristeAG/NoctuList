@@ -15,7 +15,10 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 class PhotoBoothSharerTest {
     private val events = mutableListOf<String>()
@@ -70,6 +73,7 @@ class PhotoBoothSharerTest {
     private var org = "org1"
     private val reads = mutableListOf<String>()
     private var lifetime = LIFETIME
+    private var asksUse = false
 
     @AfterTest fun cleanup() {
         dir.deleteRecursively()
@@ -88,6 +92,7 @@ class PhotoBoothSharerTest {
         readBytes = { reads += it.name; it.readBytes() },
         zone = ZoneOffset.UTC,
         linkLifetimeMs = { lifetime },
+        asksUse = { asksUse },
     )
 
     private fun add(id: String, selected: Boolean = true, taken: Long = 0L): SessionPhoto {
@@ -100,6 +105,70 @@ class PhotoBoothSharerTest {
 
     private fun share(onProgress: (Int, Int) -> Unit = { _, _ -> }) =
         runBlocking { sharer().share(session, session.epoch, onProgress) }
+
+    private fun useWrites() = gateway.writes.filter { it.data.keys == setOf("use") }
+
+    @Test fun withoutTheQuestionNoAnswerIsWritten() {
+        add("a")
+        assertTrue(share() is ShareOutcome.Ready)
+        assertTrue(useWrites().isEmpty())
+    }
+
+    @Test fun theAnswerIsWrittenOnEveryRecordBeforeTheLink() {
+        asksUse = true
+        add("a"); add("b")
+        assertTrue(session.answerUse(false, session.epoch))
+        assertTrue(share() is ShareOutcome.Ready)
+        val uses = useWrites()
+        assertEquals(listOf("up1", "up2"), uses.map { it.docId })
+        assertTrue(uses.all { it.merge && it.data["use"] == "no" && it.collection == PhotoBoothShare.PHOTOS_COLLECTION })
+        // The link is the last write: no link exists before the answer is on the records.
+        assertEquals(PhotoBoothShare.LINKS_COLLECTION, gateway.writes.last().collection)
+        assertTrue(session.uploadsWithoutUse.isEmpty())
+    }
+
+    @Test fun theLinkWaitsForTheAnswer() {
+        asksUse = true
+        add("a")
+        runBlocking {
+            val job = async { sharer().share(session, session.epoch) { _, _ -> } }
+            // The photo goes up while nobody has answered; no link yet.
+            withTimeout(5_000) { while (storage.puts.size < 2) delay(5) }
+            delay(50)
+            assertTrue(gateway.writes.none { it.collection == PhotoBoothShare.LINKS_COLLECTION })
+            assertFalse(job.isCompleted)
+            session.answerUse(true, session.epoch)
+            val out = withTimeout(5_000) { job.await() }
+            assertTrue(out is ShareOutcome.Ready)
+            assertEquals("yes", useWrites().single().data["use"])
+        }
+    }
+
+    @Test fun aSecondShareOnlyWritesTheAnswerOfItsNewPhotos() {
+        asksUse = true
+        add("a")
+        session.answerUse(true, session.epoch)
+        assertTrue(share() is ShareOutcome.Ready)
+        add("b")
+        assertTrue(share() is ShareOutcome.Ready)
+        assertEquals(listOf("up1", "up2"), useWrites().map { it.docId })
+    }
+
+    @Test fun rulesThatRefuseTheAnswerStillGiveTheLink() {
+        asksUse = true
+        add("a")
+        session.answerUse(true, session.epoch)
+        gateway.failOn = { w -> if (w.data.keys == setOf("use")) RuntimeException("PERMISSION_DENIED: Missing or insufficient permissions.") else null }
+        assertTrue(share() is ShareOutcome.Ready)
+        assertEquals(listOf("up1"), session.uploadsWithoutUse)
+    }
+
+    @Test fun anAnswerOfAGroupThatLeftIsRefused() {
+        val old = session.epoch
+        session.end()
+        assertFalse(session.answerUse(true, old))
+        assertNull(session.useAnswer.value)
+    }
 
     @Test fun theLinkLastsTheConfiguredTime() {
         lifetime = 3L * 60 * 60 * 1000

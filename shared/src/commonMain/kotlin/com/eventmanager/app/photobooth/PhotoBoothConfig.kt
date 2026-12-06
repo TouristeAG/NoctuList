@@ -34,6 +34,8 @@ data class PhotoBoothConfig(
     val fillLight: Boolean = true,
     /** One of [LINK_HOUR_CHOICES]. */
     val linkHours: Int = 24,
+    /** The question about the use of the photos, asked while they are sent. */
+    val useQuestion: PhotoBoothUseQuestion = PhotoBoothUseQuestion(),
 ) {
     fun encode(): String = buildJsonObject {
         put(K_APPEARANCE, appearance.encode())
@@ -46,6 +48,10 @@ data class PhotoBoothConfig(
         put(K_SOUND, sound)
         put(K_FILL_LIGHT, fillLight)
         put(K_LINK_HOURS, linkHours)
+        put(K_USE_ON, useQuestion.enabled)
+        put(K_USE_QUESTION, useQuestion.question)
+        put(K_USE_YES, useQuestion.yes)
+        put(K_USE_NO, useQuestion.no)
     }.toString()
 
     companion object {
@@ -63,6 +69,10 @@ data class PhotoBoothConfig(
         private const val K_SOUND = "s"
         private const val K_FILL_LIGHT = "fl"
         private const val K_LINK_HOURS = "lh"
+        private const val K_USE_ON = "uq"
+        private const val K_USE_QUESTION = "uqq"
+        private const val K_USE_YES = "uqy"
+        private const val K_USE_NO = "uqn"
 
         /** Reads a stored value. Null, blank or unreadable gives [DEFAULT]; a bad field falls back alone. */
         fun decode(raw: String?): PhotoBoothConfig {
@@ -87,6 +97,12 @@ data class PhotoBoothConfig(
                 sound = obj.flag(K_SOUND) ?: d.sound,
                 fillLight = obj.flag(K_FILL_LIGHT) ?: d.fillLight,
                 linkHours = obj.number(K_LINK_HOURS)?.takeIf { it in LINK_HOUR_CHOICES } ?: d.linkHours,
+                useQuestion = PhotoBoothUseQuestion(
+                    enabled = obj.flag(K_USE_ON) ?: false,
+                    question = obj.text(K_USE_QUESTION)?.let(PhotoBoothUseQuestion::cleanQuestion).orEmpty(),
+                    yes = obj.text(K_USE_YES)?.let(PhotoBoothUseQuestion::cleanAnswer).orEmpty(),
+                    no = obj.text(K_USE_NO)?.let(PhotoBoothUseQuestion::cleanAnswer).orEmpty(),
+                ),
             )
         }
 
@@ -102,6 +118,33 @@ data class PhotoBoothConfig(
             val array = this[key] as? JsonArray ?: return null
             return array.mapNotNull { e: JsonElement -> (e as? JsonPrimitive)?.takeIf { it.isString }?.content }
         }
+    }
+}
+
+/**
+ * The question a group answers while its photos are sent: may the organisation use them, or are they for the group
+ * alone? An empty text stands for the app's own wording, in the booth's language. Off by default.
+ */
+data class PhotoBoothUseQuestion(
+    val enabled: Boolean = false,
+    /** At most [QUESTION_MAX] characters. */
+    val question: String = "",
+    /** The answer that allows the use, at most [ANSWER_MAX] characters. */
+    val yes: String = "",
+    /** The answer that keeps the photos for the group alone, at most [ANSWER_MAX] characters. */
+    val no: String = "",
+) {
+    companion object {
+        const val QUESTION_MAX = 400
+        const val ANSWER_MAX = 48
+
+        /** Line breaks kept, runs of spaces folded, trimmed, cut at [QUESTION_MAX]. */
+        fun cleanQuestion(text: String): String =
+            text.replace("\r", "").lines().joinToString("\n") { it.replace(Regex("[ \\t]+"), " ").trim() }
+                .replace(Regex("\n{3,}"), "\n\n").trim().take(QUESTION_MAX).trimEnd()
+
+        /** One line, trimmed, cut at [ANSWER_MAX]. */
+        fun cleanAnswer(text: String): String = text.replace(Regex("\\s+"), " ").trim().take(ANSWER_MAX).trimEnd()
     }
 }
 

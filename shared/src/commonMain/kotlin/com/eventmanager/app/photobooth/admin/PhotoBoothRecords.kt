@@ -21,6 +21,8 @@ data class PhotoBoothPhotoRecord(
     val sizeBytes: Long,
     val openUntil: Long,
     val createdAtMillis: Long,
+    /** The group's answer about the use of the photo: true allowed, false for the group alone, null never answered. */
+    val useAllowed: Boolean? = null,
 ) {
     companion object {
         /** Null for a probe document, a missing or mistyped field, or an id of the wrong shape. Numbers may be Long or Double. */
@@ -36,6 +38,11 @@ data class PhotoBoothPhotoRecord(
                 sizeBytes = map["sizeBytes"].asLong() ?: return null,
                 openUntil = map["openUntil"].asLong() ?: return null,
                 createdAtMillis = map["createdAtMillis"].asLong() ?: return null,
+                useAllowed = when (map[PhotoBoothShare.USE_FIELD]) {
+                    PhotoBoothShare.USE_YES -> true
+                    PhotoBoothShare.USE_NO -> false
+                    else -> null
+                },
             )
         }
     }

@@ -9,6 +9,8 @@ import com.eventmanager.app.photobooth.PhotoBoothSession
 import java.io.File
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 enum class ShareFailure { NOT_SIGNED_IN, OFFLINE, DENIED, UPDATE_REQUIRED, TOO_MANY, NOTHING_SELECTED }
 
@@ -50,6 +52,8 @@ class PhotoBoothSharer(
     private val zone: ZoneId = ZoneId.systemDefault(),
     /** How long the link of a session's first share lasts, read at that share. */
     private val linkLifetimeMs: () -> Long = { PhotoBoothConfig.DEFAULT.linkHours * 3_600_000L },
+    /** Whether the organisation asks the group about the use of its photos; read at each share. */
+    private val asksUse: () -> Boolean = { false },
 ) {
     private class Stop(val reason: ShareFailure, val storageRefused: Boolean = false) : Exception(null, null, false, false)
 
@@ -132,6 +136,8 @@ class PhotoBoothSharer(
 
             val linkBucket = bucket ?: throw Stop(ShareFailure.OFFLINE)
             stillThere()
+            if (asksUse()) recordUse(session, epoch, org)
+            stillThere()
             val linkId = newLinkId()
             val link = PhotoBoothLinkDoc(
                 createdAtMillis = now(),
@@ -155,6 +161,28 @@ class PhotoBoothSharer(
                     else -> ShareFailure.OFFLINE
                 },
             )
+        }
+    }
+
+    /**
+     * Waits for the group's answer (the question is on screen while the photos go up), then writes it on every
+     * record of the session that has none. No link is given before the group answered. Rules older than 25 refuse
+     * the write: the link is given all the same, and the gallery shows these photos without an answer.
+     */
+    private suspend fun recordUse(session: PhotoBoothSession, epoch: Int, org: String) {
+        val allowed = session.useAnswer.filterNotNull().first()
+        val value = if (allowed) PhotoBoothShare.USE_YES else PhotoBoothShare.USE_NO
+        for (uploadId in session.uploadsWithoutUse) {
+            if (session.epoch != epoch) throw Stop(ShareFailure.OFFLINE)
+            try {
+                gateway.setPlainDocument(org, PhotoBoothShare.PHOTOS_COLLECTION, uploadId, mapOf(PhotoBoothShare.USE_FIELD to value), merge = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e !is RequiredUpdateLock.PausedException && isFirestorePermissionDenied(e)) return
+                throw e
+            }
+            session.markUseRecorded(uploadId, epoch)
         }
     }
 
