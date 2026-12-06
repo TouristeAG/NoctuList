@@ -59,6 +59,36 @@ object PhotoFrameOps {
         return PhotoFrame(width, height, out)
     }
 
+    /**
+     * Like [scale], for a picture with transparency: the colours are weighted by their opacity, so a clear pixel
+     * (whatever colour it carries) never darkens or tints the edge of the shape next to it. Always a new frame.
+     */
+    fun scaleWithAlpha(src: PhotoFrame, width: Int, height: Int): PhotoFrame {
+        if (src.argb.all { it ushr 24 == 255 }) return scale(src, width, height)
+        val premultiplied = IntArray(src.argb.size) { i ->
+            val p = src.argb[i]
+            val a = p ushr 24
+            if (a == 255) p else {
+                val r = (((p ushr 16) and 0xFF) * a + 127) / 255
+                val g = (((p ushr 8) and 0xFF) * a + 127) / 255
+                val b = ((p and 0xFF) * a + 127) / 255
+                (a shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
+        val scaled = scale(PhotoFrame(src.width, src.height, premultiplied), width, height)
+        for (i in scaled.argb.indices) {
+            val p = scaled.argb[i]
+            val a = p ushr 24
+            if (a == 0) { scaled.argb[i] = 0; continue }
+            if (a == 255) continue
+            val r = minOf(255, (((p ushr 16) and 0xFF) * 255 + a / 2) / a)
+            val g = minOf(255, (((p ushr 8) and 0xFF) * 255 + a / 2) / a)
+            val b = minOf(255, ((p and 0xFF) * 255 + a / 2) / a)
+            scaled.argb[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        return scaled
+    }
+
     /** Fits the longest edge to [maxEdge], keeping the aspect ratio. Returns [src] itself when it already fits. */
     fun scaleToMaxEdge(src: PhotoFrame, maxEdge: Int): PhotoFrame {
         require(maxEdge > 0) { "maxEdge must be positive" }

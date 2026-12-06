@@ -235,4 +235,39 @@ class PhotoComposerTest {
             assertEquals(size, out.width to out.height, "$mode")
         }
     }
+
+    private fun litIn(out: PhotoFrame, color: Int, x0: Int, y0: Int, x1: Int, y1: Int) =
+        (y0 until y1).flatMap { y -> (x0 until x1).filter { x -> out.at(x, y) == color }.map { x -> x to y } }
+
+    @Test fun aWideLogoAndATallLogoBothFitTheFooter() {
+        val magenta = 0xFFFF00FF.toInt()
+        listOf(PhotoFrameOps.filled(600, 60, magenta), PhotoFrameOps.filled(60, 600, magenta)).forEach { logo ->
+            val out = PhotoComposer.compose(PhotoBoothMode.STRIP, four, look("contax_t2"), PhotoOverlays(logo = logo), 0L, zone)
+            val lit = litIn(out, magenta, 0, 0, out.width, out.height)
+            assertTrue(lit.isNotEmpty(), "${logo.width}x${logo.height}")
+            // Inside the footer (x 50..1050, y 3170..3420), never cropped: the whole shape is there.
+            assertTrue(lit.all { (x, y) -> x in 50..1050 && y in 3170..3420 })
+            val w = lit.maxOf { it.first } - lit.minOf { it.first } + 1
+            val h = lit.maxOf { it.second } - lit.minOf { it.second } + 1
+            assertTrue(Math.abs(w * logo.height - h * logo.width) <= maxOf(logo.width, logo.height), "shape kept: ${w}x$h")
+            assertTrue(h <= 151)
+        }
+    }
+
+    @Test fun aSmallLogoIsNeverEnlarged() {
+        val magenta = 0xFFFF00FF.toInt()
+        val out = PhotoComposer.compose(PhotoBoothMode.STRIP, four, look("contax_t2"), PhotoOverlays(logo = PhotoFrameOps.filled(40, 20, magenta)), 0L, zone)
+        val lit = litIn(out, magenta, 0, 3170, out.width, out.height)
+        assertEquals(40 * 20, lit.size)
+    }
+
+    @Test fun aHalfTransparentLogoPixelBlendsWithTheFooter() {
+        // 50 % black over the white footer is mid grey; the same over the black strip stays black.
+        val logo = PhotoFrameOps.filled(40, 20, 0x80000000.toInt())
+        val onWhite = PhotoComposer.compose(PhotoBoothMode.STRIP, four, look("contax_t2"), PhotoOverlays(logo = logo), 0L, zone)
+        val grey = onWhite.at(75, 3295)
+        assertTrue((grey and 0xFF) in 0x7D..0x82 && (grey ushr 16 and 0xFF) in 0x7D..0x82 && grey ushr 24 == 255, "grey ${grey.toString(16)}")
+        val onBlack = PhotoComposer.compose(PhotoBoothMode.STRIP, four, look("leica_m3"), PhotoOverlays(logo = logo), 0L, zone)
+        assertEquals(0xFF000000.toInt(), onBlack.at(75, 3295))
+    }
 }

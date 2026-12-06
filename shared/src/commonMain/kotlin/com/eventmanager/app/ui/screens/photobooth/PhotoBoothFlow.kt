@@ -93,6 +93,8 @@ fun PhotoBoothFlow(
     val appearance = config.appearance
     val look = remember(appearance) { appearance.resolve() }
     val currentAppearance by rememberUpdatedState(appearance)
+    val logoPng by viewModel.institutionLogoPng.collectAsState()
+    val currentOverlays = rememberPhotoOverlays(config, logoPng, look.darkStrip)
     val modes = remember(look, config.modes) { PhotoComposer.availableModes(look, config.modes).ifEmpty { listOf(PhotoBoothMode.SINGLE) } }
     val cameraId = remember(settingsManager) { settingsManager.getPhotoBoothCameraId() }
     val camera = rememberPhotoBoothCamera(platformContext, cameraId)
@@ -109,7 +111,7 @@ fun PhotoBoothFlow(
             scope = scope,
             session = holder.session,
             capture = { if (currentConfig.fillLight) fillLight.during { currentCamera.capture() } else currentCamera.capture() },
-            process = { mode, shots -> composeSessionPhoto(mode, shots, currentAppearance, PhotoOverlays(), holder.store) },
+            process = { mode, shots -> composeSessionPhoto(mode, shots, currentAppearance, currentOverlays.value[mode] ?: PhotoOverlays(), holder.store) },
             onTick = { left ->
                 if (currentConfig.sound) {
                     playPhotoBoothSound(platformContext, if (left == 1) PhotoBoothSoundKind.LAST_TICK else PhotoBoothSoundKind.TICK)

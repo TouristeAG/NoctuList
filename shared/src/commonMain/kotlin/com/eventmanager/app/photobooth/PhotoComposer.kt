@@ -162,7 +162,7 @@ object PhotoComposer {
                 val logoRight = minOf(w / 3 - gap / 2, stampLeft - gap)
                 val captionLeft = w / 3 + gap / 2
                 val captionRight = minOf(2 * w / 3 - gap / 2, stampLeft - gap)
-                overlays.logo?.let { drawFitted(photo, it, inset, bottom - logoH + 1, logoRight - inset, logoH, alignRight = false) }
+                overlays.logo?.let { drawFitted(photo, it, inset, bottom - logoH + 1, logoRight - inset, logoH, alignRight = false, canEnlarge = false) }
                 overlays.caption?.let {
                     drawFitted(photo, it, captionLeft, bottom - logoH + 1, captionRight - captionLeft, logoH, alignRight = false, centered = true)
                 }
@@ -202,7 +202,7 @@ object PhotoComposer {
         }
         val half = area.w / 2 - tenthsOf(area.w, 20)
         val margin = tenthsOf(area.w, 20)
-        overlays.logo?.let { drawFitted(dst, it, area.x + margin, imagesTop, half, maxH, alignRight = false) }
+        overlays.logo?.let { drawFitted(dst, it, area.x + margin, imagesTop, half, maxH, alignRight = false, canEnlarge = false) }
         overlays.caption?.let { drawFitted(dst, it, area.x + area.w - margin - half, imagesTop, half, maxH, alignRight = true) }
         if (hasStamp) {
             val digitH = if (hasImages) tenthsOf(area.h, 200) else tenthsOf(area.h, 350)
@@ -212,16 +212,20 @@ object PhotoComposer {
         }
     }
 
-    /** Scales [img] (keeping its shape) to fit the box and draws it at the left, right or centre of the box. */
+    /**
+     * Scales [img] (keeping its shape, never cropping it) to fit the box and draws it at the left, right or centre of
+     * the box. A logo is never enlarged; the caption is rasterised for its box and may be fitted either way.
+     */
     private fun drawFitted(
         dst: PhotoFrame, img: PhotoFrame, boxX: Int, boxY: Int, boxW: Int, boxH: Int,
-        alignRight: Boolean, centered: Boolean = false,
+        alignRight: Boolean, centered: Boolean = false, canEnlarge: Boolean = true,
     ) {
         if (boxW <= 0 || boxH <= 0) return
-        val scale = minOf(boxW.toDouble() / img.width, boxH.toDouble() / img.height)
+        val fit = minOf(boxW.toDouble() / img.width, boxH.toDouble() / img.height)
+        val scale = if (canEnlarge) fit else minOf(1.0, fit)
         val w = maxOf(1, Math.round(img.width * scale).toInt())
         val h = maxOf(1, Math.round(img.height * scale).toInt())
-        val scaled = if (w == img.width && h == img.height) img else PhotoFrameOps.scale(img, w, h)
+        val scaled = if (w == img.width && h == img.height) img else PhotoFrameOps.scaleWithAlpha(img, w, h)
         val x = when {
             centered -> boxX + (boxW - w) / 2
             alignRight -> boxX + boxW - w
