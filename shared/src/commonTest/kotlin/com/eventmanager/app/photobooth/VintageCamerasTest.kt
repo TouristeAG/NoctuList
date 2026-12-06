@@ -32,4 +32,10 @@ class VintageCamerasTest {
     }
 
     @Test fun everyLookIsDistinct() { assertEquals(12, VintageCameras.ALL.map { it.look }.toSet().size) }
+
+    @Test fun everyCameraHasACardTextAndOnlyTheDigitalCompactIsApproximate() {
+        VintageCameras.ALL.forEach { assertEquals("photobooth_museum_${it.id}_text", it.textRes.key, it.id) }
+        assertEquals(12, VintageCameras.ALL.map { it.textRes.key }.toSet().size)
+        assertEquals(listOf("digicam_2002"), VintageCameras.ALL.filter { it.yearIsApproximate }.map { it.id })
+    }
 }

@@ -53,4 +53,15 @@ class PhotoFrameOpsTest {
         val out = PhotoFrameOps.scale(src, 2, 1)
         assertEquals(0xFF000000.toInt(), out.argb[0]); assertEquals(0xFFFFFFFF.toInt(), out.argb[1])
     }
+
+    @Test fun scalingWithAlphaKeepsTheColourOfTheCoveredPart() {
+        // One opaque white pixel next to one clear black pixel, reduced to one pixel: half covered white, not grey.
+        val out = PhotoFrameOps.scaleWithAlpha(PhotoFrame(2, 1, intArrayOf(-1, 0)), 1, 1)
+        val p = out.argb[0]
+        assertTrue((p ushr 24) in 127..128, "alpha ${p ushr 24}")
+        assertEquals(0xFFFFFF, p and 0xFFFFFF)
+        // An opaque picture scales as before.
+        val opaque = PhotoFrame(2, 1, intArrayOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt()))
+        assertEquals(PhotoFrameOps.scale(opaque, 1, 1).argb[0], PhotoFrameOps.scaleWithAlpha(opaque, 1, 1).argb[0])
+    }
 }

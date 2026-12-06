@@ -13,7 +13,22 @@ import com.eventmanager.app.resources.photobooth_camera_lomo_lca
 import com.eventmanager.app.resources.photobooth_camera_olympus_mju2
 import com.eventmanager.app.resources.photobooth_camera_photomaton_1925
 import com.eventmanager.app.resources.photobooth_camera_polaroid_sx70
+import com.eventmanager.app.resources.photobooth_camera_year_circa
+import com.eventmanager.app.resources.photobooth_museum_photomaton_1925_text
+import com.eventmanager.app.resources.photobooth_museum_leica_m3_text
+import com.eventmanager.app.resources.photobooth_museum_hasselblad_500c_text
+import com.eventmanager.app.resources.photobooth_museum_kodak_instamatic_text
+import com.eventmanager.app.resources.photobooth_museum_polaroid_sx70_text
+import com.eventmanager.app.resources.photobooth_museum_canon_ae1_text
+import com.eventmanager.app.resources.photobooth_museum_lomo_lca_text
+import com.eventmanager.app.resources.photobooth_museum_kodak_disposable_text
+import com.eventmanager.app.resources.photobooth_museum_contax_t2_text
+import com.eventmanager.app.resources.photobooth_museum_olympus_mju2_text
+import com.eventmanager.app.resources.photobooth_museum_fuji_instax_mini_text
+import com.eventmanager.app.resources.photobooth_museum_digicam_2002_text
+import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Shape of the printed picture, width to height. */
 enum class PrintFormat(val w: Int, val h: Int) { FOUR_THREE(4, 3), THREE_TWO(3, 2), SQUARE(1, 1), INSTANT_MINI(46, 62) }
@@ -151,7 +166,16 @@ data class VintageCamera(
     val dateStamp: DateStampStyle,
     val darkStrip: Boolean,
     val nameRes: StringResource,
+    /** The museum card text: a sentence on the real camera and one on what the booth look gives. */
+    val textRes: StringResource,
+    /** True when the year is only a rough era ("about 2002"), as for the digital compact. */
+    val yearIsApproximate: Boolean = false,
 )
+
+/** The year of [camera] as shown on its museum card. */
+@Composable
+fun cameraYearLabel(camera: VintageCamera): String =
+    if (camera.yearIsApproximate) stringResource(Res.string.photobooth_camera_year_circa, camera.year.toString()) else camera.year.toString()
 
 object VintageCameras {
     const val DEFAULT_ID = "contax_t2"
@@ -175,14 +199,17 @@ object VintageCameras {
             FilmStock.TRI_X_400.with(grain = 0.10f, vignette = 0.25f, fade = 0.04f)
                 .copy(shadowTint = 0x3A2818, highlightTint = 0xFFF0DC, tintStrength = 0.16f),
             PrintFormat.FOUR_THREE, PrintFrame.NONE, DateStampStyle.NONE, false, Res.string.photobooth_camera_photomaton_1925,
+            Res.string.photobooth_museum_photomaton_1925_text,
         ),
         VintageCamera(
             "leica_m3", 1954, FilmStock.TRI_X_400.with(grain = 0.30f, vignette = 0.15f, fade = 0f),
             PrintFormat.THREE_TWO, PrintFrame.NONE, DateStampStyle.NONE, true, Res.string.photobooth_camera_leica_m3,
+            Res.string.photobooth_museum_leica_m3_text,
         ),
         VintageCamera(
             "hasselblad_500c", 1957, FilmStock.MONOCHROM.with(grain = 0.06f, vignette = 0.10f, fade = 0.02f),
             PrintFormat.SQUARE, PrintFrame.THIN_WHITE, DateStampStyle.NONE, false, Res.string.photobooth_camera_hasselblad_500c,
+            Res.string.photobooth_museum_hasselblad_500c_text,
         ),
         // Instamatics took Kodachrome-X slides in the 126 cartridge; the fade gives the washed colour of a 60s print.
         VintageCamera(
@@ -190,30 +217,37 @@ object VintageCameras {
             FilmStock.KODACHROME_64.with(grain = 0.15f, vignette = 0.30f, fade = 0.12f)
                 .copy(saturation = 0.80f, shadowTint = 0x2A2030, highlightTint = 0xFFEBD0, tintStrength = 0.10f),
             PrintFormat.SQUARE, PrintFrame.THIN_WHITE, DateStampStyle.NONE, false, Res.string.photobooth_camera_kodak_instamatic,
+            Res.string.photobooth_museum_kodak_instamatic_text,
         ),
         VintageCamera(
             "polaroid_sx70", 1972, FilmStock.FADED_INSTANT.with(grain = 0.10f, vignette = 0.20f, fade = 0.08f),
             PrintFormat.SQUARE, PrintFrame.INSTANT_SQUARE, DateStampStyle.NONE, false, Res.string.photobooth_camera_polaroid_sx70,
+            Res.string.photobooth_museum_polaroid_sx70_text,
         ),
         VintageCamera(
             "canon_ae1", 1976, FilmStock.KODACHROME_64.with(grain = 0.08f, vignette = 0.10f, fade = 0f),
             PrintFormat.THREE_TWO, PrintFrame.NONE, DateStampStyle.NONE, true, Res.string.photobooth_camera_canon_ae1,
+            Res.string.photobooth_museum_canon_ae1_text,
         ),
         VintageCamera(
             "lomo_lca", 1984, FilmStock.VELVIA_50.with(grain = 0.15f, vignette = 0.70f, fade = 0f),
             PrintFormat.THREE_TWO, PrintFrame.NONE, DateStampStyle.NONE, true, Res.string.photobooth_camera_lomo_lca,
+            Res.string.photobooth_museum_lomo_lca_text,
         ),
         VintageCamera(
             "kodak_disposable", 1987, FilmStock.GOLD_200.with(grain = 0.22f, vignette = 0.25f, fade = 0.03f),
             PrintFormat.THREE_TWO, PrintFrame.NONE, DateStampStyle.NONE, false, Res.string.photobooth_camera_kodak_disposable,
+            Res.string.photobooth_museum_kodak_disposable_text,
         ),
         VintageCamera(
             "contax_t2", 1991, FilmStock.PORTRA_400.with(grain = 0.08f, vignette = 0.08f, fade = 0.03f),
             PrintFormat.THREE_TWO, PrintFrame.NONE, DateStampStyle.NONE, false, Res.string.photobooth_camera_contax_t2,
+            Res.string.photobooth_museum_contax_t2_text,
         ),
         VintageCamera(
             "olympus_mju2", 1997, FilmStock.SUPERIA_400.with(grain = 0.14f, vignette = 0.12f, fade = 0.02f),
             PrintFormat.THREE_TWO, PrintFrame.NONE, DateStampStyle.ORANGE_SEGMENTS, false, Res.string.photobooth_camera_olympus_mju2,
+            Res.string.photobooth_museum_olympus_mju2_text,
         ),
         // Instax colour is Fuji colour on a small, slightly flat instant print: brighter and softer than the mju-II.
         VintageCamera(
@@ -223,10 +257,12 @@ object VintageCameras {
                 saturation = 0.95f,
             ),
             PrintFormat.INSTANT_MINI, PrintFrame.INSTANT_MINI, DateStampStyle.NONE, false, Res.string.photobooth_camera_fuji_instax_mini,
+            Res.string.photobooth_museum_fuji_instax_mini_text,
         ),
         VintageCamera(
             "digicam_2002", 2002, DIGICAM_LOOK,
             PrintFormat.FOUR_THREE, PrintFrame.NONE, DateStampStyle.YELLOW_DIGITAL, false, Res.string.photobooth_camera_digicam_2002,
+            Res.string.photobooth_museum_digicam_2002_text, yearIsApproximate = true,
         ),
     )
 
