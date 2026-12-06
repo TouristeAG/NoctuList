@@ -54,6 +54,7 @@ import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.photobooth_mail_failed
 import com.eventmanager.app.resources.photobooth_mail_invalid
 import com.eventmanager.app.resources.photobooth_mail_label
+import com.eventmanager.app.resources.photobooth_mail_device_limit
 import com.eventmanager.app.resources.photobooth_mail_limit
 import com.eventmanager.app.resources.photobooth_mail_retry
 import com.eventmanager.app.resources.photobooth_mail_send
@@ -66,7 +67,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /** What the line under the field says. */
-internal enum class MailLine { IDLE, SENDING, SENT, INVALID, REJECTED, FAILED, LIMIT }
+internal enum class MailLine { IDLE, SENDING, SENT, INVALID, REJECTED, FAILED, LIMIT, DEVICE_LIMIT }
 
 /**
  * The optional "send me the link by e-mail" block of the [BoothScreen.Shared] screen. Nothing is shown (and
@@ -112,7 +113,8 @@ internal fun LinkMailSection(
                 LinkMailResult.SENT -> MailLine.SENT.also { address = "" }
                 LinkMailResult.INVALID_ADDRESS -> MailLine.INVALID
                 LinkMailResult.REJECTED_ADDRESS -> MailLine.REJECTED
-                LinkMailResult.LIMIT_REACHED -> MailLine.LIMIT
+                // Under the group's own limit, the refusal is the device's hourly cap: it says so, and a later try may work.
+                LinkMailResult.LIMIT_REACHED -> if (limitReached) MailLine.LIMIT else MailLine.DEVICE_LIMIT
                 LinkMailResult.FAILED, LinkMailResult.UNAVAILABLE -> MailLine.FAILED
             }
         }
@@ -228,6 +230,7 @@ private fun MailLineText(line: MailLine) {
         MailLine.REJECTED -> stringResource(Res.string.photobooth_mail_failed) to colors.error
         MailLine.FAILED -> stringResource(Res.string.photobooth_mail_retry) to colors.error
         MailLine.LIMIT -> stringResource(Res.string.photobooth_mail_limit, PhotoBoothShare.MAX_EMAILS_PER_SESSION) to colors.onSurfaceVariant
+        MailLine.DEVICE_LIMIT -> stringResource(Res.string.photobooth_mail_device_limit) to colors.onSurfaceVariant
     }
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {
         when (line) {
@@ -235,7 +238,7 @@ private fun MailLineText(line: MailLine) {
             else -> Icon(
                 when (line) {
                     MailLine.SENT -> Icons.Outlined.CheckCircle
-                    MailLine.LIMIT -> Icons.Outlined.Info
+                    MailLine.LIMIT, MailLine.DEVICE_LIMIT -> Icons.Outlined.Info
                     else -> Icons.Outlined.ErrorOutline
                 },
                 contentDescription = null,

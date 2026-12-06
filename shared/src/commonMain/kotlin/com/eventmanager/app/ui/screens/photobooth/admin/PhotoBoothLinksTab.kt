@@ -93,7 +93,8 @@ internal fun PhotoBoothLinksTab(
     now: () -> Long,
 ) {
     val run by (actions?.runner?.state ?: IdleAdminRunState).collectAsState()
-    val busy = run.closingId != null
+    // One closing at a time, and none while a link is being created over possibly the same photos.
+    val busy = run.closingId != null || run.creating
     val at = now()
     val (open, ended) = remember(links, at / 60_000) {
         links.sortedByDescending { it.createdAtMillis }.partition { it.isOpen(at) }

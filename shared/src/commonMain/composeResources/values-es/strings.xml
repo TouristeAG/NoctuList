@@ -3308,7 +3308,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_admin_day_one">1 día</string>
     <string name="photobooth_admin_days">%1$d días</string>
     <string name="photobooth_admin_link_failed">No se pudo crear el enlace. Comprueben la conexión y vuelvan a intentarlo.</string>
-    <string name="photobooth_admin_link_denied">El enlace fue rechazado. Vuelvan a publicar el sitio y las reglas desde el ordenador.</string>
+    <string name="photobooth_admin_link_denied">No se pudo crear el enlace. Publiquen el sitio y las reglas desde el ordenador.</string>
     <string name="photobooth_admin_section_open">Abiertos</string>
     <string name="photobooth_admin_section_ended">Cerrados o caducados</string>
     <string name="photobooth_admin_link_created">Creado el %1$s a las&#160;%2$s</string>
@@ -3405,6 +3405,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_service_rules_to_publish">Las reglas publicadas son de antes del PhotoBooth: los enlaces para compartir se rechazan.</string>
     <string name="photobooth_service_storage_to_publish">Las reglas publicadas todavía no conocen las fotos del PhotoBooth: su envío se rechaza.</string>
     <string name="photobooth_service_storage_admin_only">Solo un administrador de la organización puede comprobarlo.</string>
+    <string name="photobooth_service_storage_after_photo">Esto se comprueba cuando la galería ha mostrado una foto. Ábranla y vuelvan a comprobar.</string>
     <string name="photobooth_service_server_not_installed">Opcional. Sin servidor, el PhotoBooth, el código QR y la galería funcionan. El envío por correo y el borrado automático, no.</string>
     <string name="photobooth_service_server_to_publish">El servidor todavía no ha hecho la tarea del PhotoBooth. Si se acaba de publicar, vuelvan dentro de una hora; si no, publíquenlo de nuevo.</string>
     <string name="photobooth_service_server_late">El servidor no ha hecho su tarea horaria desde hace más de tres horas. El borrado automático está en espera.</string>
@@ -3443,6 +3444,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_mail_failed">No se pudo enviar el mensaje. Revisen la dirección e inténtenlo de nuevo.</string>
     <string name="photobooth_mail_retry">No se pudo enviar el correo. Inténtenlo de nuevo en un momento.</string>
     <string name="photobooth_mail_limit">Se alcanzó el límite de %1$d correos para este grupo.</string>
+    <string name="photobooth_mail_device_limit">Este dispositivo alcanzó su límite de correos por esta hora. Inténtenlo más tarde.</string>
     <string name="photobooth_mail_subject">Sus fotos del PhotoBooth</string>
     <string name="photobooth_mail_intro">Aquí tienen el enlace para descargar sus fotos:</string>
     <string name="photobooth_mail_kept">La asociación conserva una copia de estas fotos.</string>

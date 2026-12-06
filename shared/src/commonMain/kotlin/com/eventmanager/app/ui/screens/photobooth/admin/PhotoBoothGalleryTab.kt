@@ -234,7 +234,8 @@ internal fun PhotoBoothGalleryTab(
         if (state.selecting) {
             SelectionBar(
                 count = state.model.selected.size,
-                canLink = state.model.canCreateLink,
+                // A closing changes the end time of the same photos: a new link waits for it.
+                canLink = state.model.canCreateLink && run.closingId == null,
                 tooMany = state.model.tooManyForLink,
                 enabled = !run.deleting,
                 compact = compact,
@@ -330,6 +331,7 @@ internal fun PhotoBoothGalleryTab(
             storage = storage,
             zone = zone,
             deleteEnabled = !run.deleting,
+            linkEnabled = run.closingId == null,
             onDelete = { state.confirmDelete = listOf(photo.id) },
             onLink = { state.linkPhotos = listOf(photo) },
             onDismiss = { state.openedId = null },
@@ -601,6 +603,7 @@ private fun PhotoViewerDialog(
     storage: PhotoBoothAdminStorage?,
     zone: ZoneId,
     deleteEnabled: Boolean,
+    linkEnabled: Boolean,
     onDelete: () -> Unit,
     onLink: () -> Unit,
     onDismiss: () -> Unit,
@@ -651,7 +654,7 @@ private fun PhotoViewerDialog(
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.delete), maxLines = 1)
             }
-            Button(onClick = onLink, modifier = Modifier.weight(1.4f), shape = RoundedCornerShape(12.dp)) {
+            Button(onClick = onLink, enabled = linkEnabled, modifier = Modifier.weight(1.4f), shape = RoundedCornerShape(12.dp)) {
                 Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.photobooth_admin_create_link), maxLines = 1)

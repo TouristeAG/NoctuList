@@ -3313,7 +3313,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_admin_day_one">1 दिन</string>
     <string name="photobooth_admin_days">%1$d दिन</string>
     <string name="photobooth_admin_link_failed">लिंक नहीं बन सका। कनेक्शन जाँचें और फिर से कोशिश करें।</string>
-    <string name="photobooth_admin_link_denied">लिंक अस्वीकार हुआ। कंप्यूटर से साइट और नियम फिर से प्रकाशित करें।</string>
+    <string name="photobooth_admin_link_denied">लिंक नहीं बन सका। कंप्यूटर से साइट और नियम प्रकाशित करें।</string>
     <string name="photobooth_admin_section_open">खुले</string>
     <string name="photobooth_admin_section_ended">बंद या समाप्त</string>
     <string name="photobooth_admin_link_created">%1$s को %2$s बजे बनाया गया</string>
@@ -3410,6 +3410,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_service_rules_to_publish">प्रकाशित नियम PhotoBooth से पुराने हैं: शेयर लिंक अस्वीकार होते हैं।</string>
     <string name="photobooth_service_storage_to_publish">प्रकाशित नियम अभी PhotoBooth की फ़ोटो नहीं जानते: उन्हें भेजना अस्वीकार होता है।</string>
     <string name="photobooth_service_storage_admin_only">केवल संस्था का व्यवस्थापक इसे जाँच सकता है।</string>
+    <string name="photobooth_service_storage_after_photo">यह तब जाँचा जाता है जब गैलरी कोई फ़ोटो दिखा चुकी हो। उसे खोलें, फिर दोबारा जाँचें।</string>
     <string name="photobooth_service_server_not_installed">वैकल्पिक। सर्वर के बिना बूथ, QR कोड और गैलरी काम करते हैं। ई-मेल से भेजना और अपने-आप हटाना काम नहीं करते।</string>
     <string name="photobooth_service_server_to_publish">सर्वर ने अभी तक PhotoBooth का काम नहीं किया है। अगर इसे अभी प्रकाशित किया गया है, तो एक घंटे बाद देखें; नहीं तो इसे फिर से प्रकाशित करें।</string>
     <string name="photobooth_service_server_late">सर्वर ने तीन घंटे से अधिक समय से अपना घंटेवार काम नहीं किया है। अपने-आप हटाना रुका हुआ है।</string>
@@ -3448,6 +3449,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_mail_failed">संदेश भेजा नहीं जा सका। पता जाँचकर फिर कोशिश करें।</string>
     <string name="photobooth_mail_retry">ईमेल भेजा नहीं जा सका। थोड़ी देर बाद फिर कोशिश करें।</string>
     <string name="photobooth_mail_limit">इस समूह के लिए %1$d ईमेल की सीमा पूरी हो गई है।</string>
+    <string name="photobooth_mail_device_limit">इस डिवाइस की इस घंटे की ईमेल सीमा पूरी हो गई है। बाद में फिर कोशिश करें।</string>
     <string name="photobooth_mail_subject">आपकी PhotoBooth फ़ोटो</string>
     <string name="photobooth_mail_intro">अपनी फ़ोटो डाउनलोड करने का लिंक यह है:</string>
     <string name="photobooth_mail_kept">संस्था इन फ़ोटो की एक प्रति अपने पास रखती है।</string>

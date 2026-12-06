@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Schedule
@@ -68,6 +69,7 @@ import com.eventmanager.app.resources.photobooth_admin_link_failed
 import com.eventmanager.app.resources.photobooth_admin_link_lifetime
 import com.eventmanager.app.resources.photobooth_mail_failed
 import com.eventmanager.app.resources.photobooth_mail_retry
+import com.eventmanager.app.resources.photobooth_mail_device_limit
 import com.eventmanager.app.resources.photobooth_mail_invalid
 import com.eventmanager.app.resources.photobooth_mail_label
 import com.eventmanager.app.resources.photobooth_mail_send
@@ -95,7 +97,7 @@ internal sealed interface LinkPhase {
 }
 
 /** The line under the e-mail field. */
-private enum class SendLine { IDLE, SENDING, SENT, INVALID, REJECTED, FAILED }
+private enum class SendLine { IDLE, SENDING, SENT, INVALID, REJECTED, FAILED, LIMIT }
 
 /** The lifetime offered first: [hours] when it is one of the choices, otherwise the nearest longer one. */
 internal fun initialLinkHours(hours: Int): Int {
@@ -264,7 +266,8 @@ private fun MailField(ready: LinkPhase.Ready, send: suspend (address: String, ur
                 LinkMailResult.SENT -> SendLine.SENT
                 LinkMailResult.INVALID_ADDRESS -> SendLine.INVALID
                 LinkMailResult.REJECTED_ADDRESS -> SendLine.REJECTED
-                LinkMailResult.LIMIT_REACHED, LinkMailResult.FAILED, LinkMailResult.UNAVAILABLE -> SendLine.FAILED
+                LinkMailResult.LIMIT_REACHED -> SendLine.LIMIT
+                LinkMailResult.FAILED, LinkMailResult.UNAVAILABLE -> SendLine.FAILED
             }
             if (result == LinkMailResult.SENT) address = ""
         }
@@ -311,6 +314,7 @@ private fun MailField(ready: LinkPhase.Ready, send: suspend (address: String, ur
             SendLine.INVALID -> IconText(Icons.Outlined.ErrorOutline, stringResource(Res.string.photobooth_mail_invalid), strong = false, error = true)
             SendLine.REJECTED -> IconText(Icons.Outlined.ErrorOutline, stringResource(Res.string.photobooth_mail_failed), strong = false, error = true)
             SendLine.FAILED -> IconText(Icons.Outlined.ErrorOutline, stringResource(Res.string.photobooth_mail_retry), strong = false, error = true)
+            SendLine.LIMIT -> IconText(Icons.Outlined.Info, stringResource(Res.string.photobooth_mail_device_limit), strong = false)
         }
     }
 }

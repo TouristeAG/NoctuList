@@ -3300,7 +3300,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_admin_day_one">1 jour</string>
     <string name="photobooth_admin_days">%1$d jours</string>
     <string name="photobooth_admin_link_failed">Le lien n'a pas pu être créé. Vérifiez la connexion et réessayez.</string>
-    <string name="photobooth_admin_link_denied">Le lien a été refusé. Republiez le site et les règles depuis l'ordinateur.</string>
+    <string name="photobooth_admin_link_denied">Le lien n'a pas pu être créé. Publiez le site et les règles depuis l'ordinateur.</string>
     <string name="photobooth_admin_section_open">Ouverts</string>
     <string name="photobooth_admin_section_ended">Fermés ou expirés</string>
     <string name="photobooth_admin_link_created">Créé le %1$s à&#160;%2$s</string>
@@ -3397,6 +3397,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_service_rules_to_publish">Les règles publiées datent d'avant le PhotoBooth : les liens de partage sont refusés.</string>
     <string name="photobooth_service_storage_to_publish">Les règles publiées ne connaissent pas encore les photos du PhotoBooth : leur envoi est refusé.</string>
     <string name="photobooth_service_storage_admin_only">Seul un administrateur de l'organisation peut vérifier ce point.</string>
+    <string name="photobooth_service_storage_after_photo">Ce point se vérifie quand la galerie a affiché une photo. Ouvrez-la, puis vérifiez à nouveau.</string>
     <string name="photobooth_service_server_not_installed">Facultatif. Sans serveur, le PhotoBooth, le QR code et la galerie fonctionnent. L'envoi par e-mail et la suppression automatique, non.</string>
     <string name="photobooth_service_server_to_publish">Le serveur n'a pas encore fait la tâche du PhotoBooth. S'il vient d'être publié, revenez dans une heure ; sinon, republiez-le.</string>
     <string name="photobooth_service_server_late">Le serveur n'a pas fait sa tâche horaire depuis plus de trois heures. La suppression automatique attend.</string>
@@ -3435,8 +3436,9 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_mail_failed">Le message n'a pas pu être envoyé. Vérifiez l'adresse et réessayez.</string>
     <string name="photobooth_mail_retry">L'e-mail n'a pas pu être envoyé. Réessayez dans un instant.</string>
     <string name="photobooth_mail_limit">La limite de %1$d e-mails pour ce groupe est atteinte.</string>
+    <string name="photobooth_mail_device_limit">Cet appareil a atteint sa limite d'e-mails pour cette heure. Réessayez plus tard.</string>
     <string name="photobooth_mail_subject">Vos photos du PhotoBooth</string>
-    <string name="photobooth_mail_intro">Voici le lien pour télécharger vos photos :</string>
+    <string name="photobooth_mail_intro">Voici le lien pour télécharger vos photos&#160;:</string>
     <string name="photobooth_mail_kept">L'association garde une copie de ces photos.</string>
     <string name="photobooth_share_failed_title">L'envoi n'a pas abouti</string>
     <string name="photobooth_share_failed_offline">Pas de connexion. Vérifiez le réseau, puis réessayez.</string>

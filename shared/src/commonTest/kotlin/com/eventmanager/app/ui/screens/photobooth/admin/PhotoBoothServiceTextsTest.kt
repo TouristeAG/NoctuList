@@ -15,6 +15,7 @@ import com.eventmanager.app.resources.photobooth_service_site_to_publish
 import com.eventmanager.app.resources.photobooth_service_step
 import com.eventmanager.app.resources.photobooth_service_step_photos
 import com.eventmanager.app.resources.photobooth_service_storage_admin_only
+import com.eventmanager.app.resources.photobooth_service_storage_after_photo
 import com.eventmanager.app.resources.setup_step_photos_title
 import com.eventmanager.app.resources.setup_step_server_title
 import com.eventmanager.app.resources.setup_step_site_title
@@ -121,5 +122,23 @@ class PhotoBoothServiceTextsTest {
     fun aServerWhoseTaskNeverRanGetsTheWordsForBothCases() {
         assertEquals(Res.string.photobooth_service_server_to_publish, serviceReason(ServiceItem.SERVER, ServiceState.TO_PUBLISH, ServiceState.TO_PUBLISH, admin))
         assertEquals(Res.string.photobooth_service_mail_unknown, serviceReason(ServiceItem.MAIL, ServiceState.UNKNOWN, ServiceState.TO_PUBLISH, admin))
+    }
+
+    @Test
+    fun anAdminWhoseStorageIsUnknownWhileTheServerAnsweredIsToldToShowAPhotoFirst() {
+        // No bucket known yet: the line can only be checked once the gallery has read a photo.
+        assertEquals(
+            Res.string.photobooth_service_storage_after_photo,
+            serviceReason(ServiceItem.STORAGE_RULES, ServiceState.UNKNOWN, ServiceState.OK, admin),
+        )
+        assertEquals(
+            Res.string.photobooth_service_storage_after_photo,
+            serviceReason(ServiceItem.STORAGE_RULES, ServiceState.UNKNOWN, ServiceState.NOT_INSTALLED, admin),
+        )
+        // Nothing answered: the connection is the likely cause.
+        assertEquals(
+            Res.string.photobooth_service_no_answer,
+            serviceReason(ServiceItem.STORAGE_RULES, ServiceState.UNKNOWN, ServiceState.UNKNOWN, admin),
+        )
     }
 }

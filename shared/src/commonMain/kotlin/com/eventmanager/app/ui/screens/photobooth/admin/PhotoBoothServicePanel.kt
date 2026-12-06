@@ -54,6 +54,7 @@ import com.eventmanager.app.resources.photobooth_service_state_to_publish
 import com.eventmanager.app.resources.photobooth_service_state_unknown
 import com.eventmanager.app.resources.photobooth_service_step
 import com.eventmanager.app.resources.photobooth_service_storage_admin_only
+import com.eventmanager.app.resources.photobooth_service_storage_after_photo
 import com.eventmanager.app.resources.photobooth_service_storage_to_publish
 import com.eventmanager.app.resources.photobooth_service_mail_needs_server
 import com.eventmanager.app.resources.photobooth_service_server_closing
@@ -260,6 +261,9 @@ internal fun serviceReason(item: ServiceItem, state: ServiceState, server: Servi
         state == ServiceState.UNKNOWN && item in NEEDS_ACCOUNT && !account.signedIn -> null
         state == ServiceState.UNKNOWN && item == ServiceItem.STORAGE_RULES && !account.isOrgAdmin ->
             Res.string.photobooth_service_storage_admin_only
+        // The server answered, so the connection works: the photos' bucket is not known until the gallery read one.
+        state == ServiceState.UNKNOWN && item == ServiceItem.STORAGE_RULES && server != null && server != ServiceState.UNKNOWN ->
+            Res.string.photobooth_service_storage_after_photo
         item == ServiceItem.MAIL && state == ServiceState.NOT_INSTALLED && server == ServiceState.NOT_INSTALLED ->
             Res.string.photobooth_service_mail_needs_server
         item == ServiceItem.MAIL && state == ServiceState.NOT_INSTALLED -> Res.string.photobooth_service_mail_not_installed

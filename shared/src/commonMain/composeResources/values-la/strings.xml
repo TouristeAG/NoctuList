@@ -3313,7 +3313,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_admin_day_one">1 dies</string>
     <string name="photobooth_admin_days">%1$d dies</string>
     <string name="photobooth_admin_link_failed">Nexus creari non potuit. Conexionem inspice et iterum conare.</string>
-    <string name="photobooth_admin_link_denied">Nexus recusatus est. Situm et regulas ex computatro iterum ede.</string>
+    <string name="photobooth_admin_link_denied">Nexus creari non potuit. Situm et regulas ex computatro ede.</string>
     <string name="photobooth_admin_section_open">Aperti</string>
     <string name="photobooth_admin_section_ended">Clausi aut exspirati</string>
     <string name="photobooth_admin_link_created">Creatus: %1$s, hora %2$s</string>
@@ -3410,6 +3410,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_service_rules_to_publish">Regulae divulgatae antiquiores sunt quam PhotoBooth: nexus communicandi recusantur.</string>
     <string name="photobooth_service_storage_to_publish">Regulae divulgatae imagines PhotoBooth nondum noscunt: earum missio recusatur.</string>
     <string name="photobooth_service_storage_admin_only">Solus administrator societatis hoc inspicere potest.</string>
+    <string name="photobooth_service_storage_after_photo">Hoc probatur postquam pinacotheca imaginem ostendit. Eam aperi, deinde iterum proba.</string>
     <string name="photobooth_service_server_not_installed">Ad libitum. Sine servitore, PhotoBooth, codex QR et pinacotheca operantur. Missio per epistulam et deletio automatica non operantur.</string>
     <string name="photobooth_service_server_to_publish">Servitor munus PhotoBooth nondum fecit. Si modo divulgatus est, post horam redi; aliter iterum divulga.</string>
     <string name="photobooth_service_server_late">Servitor munus suum horarium plus quam tres horas non fecit. Deletio automatica exspectat.</string>
@@ -3448,6 +3449,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_mail_failed">Nuntius mitti non potuit. Inscriptionem inspice et iterum tempta.</string>
     <string name="photobooth_mail_retry">Epistula mitti non potuit. Paulo post iterum temptate.</string>
     <string name="photobooth_mail_limit">Modus %1$d epistularum huic coetui impletus est.</string>
+    <string name="photobooth_mail_device_limit">Hoc instrumentum modum epistularum huius horae implevit. Postea iterum temptate.</string>
     <string name="photobooth_mail_subject">Imagines tuae ex PhotoBooth</string>
     <string name="photobooth_mail_intro">Hic est nexus ad imagines tuas deferendas:</string>
     <string name="photobooth_mail_kept">Societas exemplar harum imaginum servat.</string>

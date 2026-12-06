@@ -3308,7 +3308,7 @@
     <string name="photobooth_admin_day_one">1 天</string>
     <string name="photobooth_admin_days">%1$d 天</string>
     <string name="photobooth_admin_link_failed">无法创建链接。请检查网络连接后重试。</string>
-    <string name="photobooth_admin_link_denied">链接被拒绝。请在电脑上重新发布网站和规则。</string>
+    <string name="photobooth_admin_link_denied">无法创建链接。请在电脑上发布网站和规则。</string>
     <string name="photobooth_admin_section_open">开放中</string>
     <string name="photobooth_admin_section_ended">已关闭或已过期</string>
     <string name="photobooth_admin_link_created">创建于 %1$s %2$s</string>
@@ -3405,6 +3405,7 @@
     <string name="photobooth_service_rules_to_publish">已发布的规则早于 PhotoBooth：分享链接会被拒绝。</string>
     <string name="photobooth_service_storage_to_publish">已发布的规则还不认识 PhotoBooth 的照片：上传会被拒绝。</string>
     <string name="photobooth_service_storage_admin_only">只有组织管理员才能检查此项。</string>
+    <string name="photobooth_service_storage_after_photo">图库显示过一张照片后才能检查此项。请打开图库，然后重新检查。</string>
     <string name="photobooth_service_server_not_installed">可选。没有服务器时，拍照亭、二维码和图库仍可使用。电子邮件发送和自动删除则无法使用。</string>
     <string name="photobooth_service_server_to_publish">服务器还没有执行 PhotoBooth 任务。如果刚刚发布，请一小时后再来查看；否则请重新发布。</string>
     <string name="photobooth_service_server_late">服务器已超过三小时没有执行每小时任务。自动删除正在等待。</string>
@@ -3443,6 +3444,7 @@
     <string name="photobooth_mail_failed">邮件未能发送。请检查地址后重试。</string>
     <string name="photobooth_mail_retry">邮件未能发送。请稍后再试。</string>
     <string name="photobooth_mail_limit">这一组的邮件发送次数已达上限（%1$d 封）。</string>
+    <string name="photobooth_mail_device_limit">这台设备本小时的邮件发送次数已达上限。请稍后再试。</string>
     <string name="photobooth_mail_subject">你的 PhotoBooth 照片</string>
     <string name="photobooth_mail_intro">这是下载你照片的链接：</string>
     <string name="photobooth_mail_kept">协会会保留这些照片的一份副本。</string>
