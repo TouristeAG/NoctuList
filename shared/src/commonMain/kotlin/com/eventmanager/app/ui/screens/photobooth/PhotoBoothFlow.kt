@@ -123,6 +123,8 @@ fun PhotoBoothFlow(
             } else {
                 null
             },
+            // The same look at the clock as on wake: a session that slept or ran out ends before its link shows.
+            checkSessionBeforeLink = holder::checkInactivity,
         )
     }
     // Leaving the composition (settings, admin check, configuration change) keeps the session and its photos: only

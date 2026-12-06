@@ -422,4 +422,64 @@ class PhotoBoothControllerTest {
         c.recover(); c.awaitIdle()
         assertEquals(BoothScreen.ShareFailed(ShareFailure.OFFLINE), c.screen.value)
     }
+
+    // ---- fix round 1: a stalled upload is bounded ----
+
+    /** Test time: the watchdog's wait moves it forward, so 90 seconds pass in a few milliseconds. */
+    private var fakeNow = 0L
+    private fun timedSharing(scope: CoroutineScope, share: suspend (Int, (Int, Int) -> Unit) -> ShareOutcome) =
+        PhotoBoothController(
+            scope, session, { captures++; frame }, { m, _ -> photo(m) }, waitOneSecond = {}, share = share,
+            shareClock = { fakeNow }, shareWait = { fakeNow += it; yield() },
+        )
+
+    private suspend fun PhotoBoothController.awaitScreen(test: (BoothScreen) -> Boolean) =
+        withTimeout(5_000) { while (!test(screen.value)) yield() }
+
+    @Test fun aShareWithoutProgressForNinetySecondsFailsOffline() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        // The first upload never answers until released, and ignores its cancellation; the retry works.
+        val c = timedSharing(this) { _, progress ->
+            if (++calls == 1) {
+                progress(0, 4)
+                withContext(NonCancellable) { gate.await() }
+                progress(4, 4)
+                ready
+            } else {
+                ready
+            }
+        }
+        val id = c.inGalleryWithASelection()
+        c.recover()
+        // On failure, release the upload so the test ends instead of waiting for it.
+        try { c.awaitScreen { it is BoothScreen.ShareFailed } } finally { gate.complete(Unit) }
+        assertEquals(BoothScreen.ShareFailed(ShareFailure.OFFLINE), c.screen.value)
+        assertTrue(fakeNow in 90_000L..92_000L, "cut at $fakeNow ms")
+        // The cancelled upload answers late: nothing changes.
+        c.awaitIdle()
+        assertEquals(BoothScreen.ShareFailed(ShareFailure.OFFLINE), c.screen.value)
+        assertEquals(setOf(id), session.selectedIds.value)
+        c.retryShare(); c.awaitIdle()
+        assertEquals(2, calls)
+        assertTrue(c.screen.value is BoothScreen.Shared)
+    }
+
+    @Test fun aShareThatKeepsProgressingIsNeverCut() = runBlocking {
+        val c = timedSharing(this) { _, progress ->
+            progress(0, 4)
+            for (step in 1..4) {
+                val at = step * 60_000L
+                // Test time moves only while something waits for it; never longer than 5 real seconds.
+                withTimeout(5_000) { while (fakeNow < at) yield() }
+                progress(step, 4)
+            }
+            ready
+        }
+        c.inGalleryWithASelection()
+        c.recover()
+        c.awaitScreen { it !is BoothScreen.Sharing }
+        assertTrue(c.screen.value is BoothScreen.Shared, "${c.screen.value} at $fakeNow ms")
+        c.awaitIdle()
+    }
 }

@@ -3249,7 +3249,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_recover_none">Get the photos</string>
     <string name="photobooth_recover_one">Get 1 photo</string>
     <string name="photobooth_recover_other">Get %1$d photos</string>
-    <string name="photobooth_recover_too_many">%1$d photos at most at a time. Unselect a few.</string>
+    <string name="photobooth_recover_too_many">At most %1$d photos at a time. Deselect a few.</string>
     <string name="photobooth_share_not_published">Photos cannot be retrieved yet. An administrator must republish the site and the rules from the computer.</string>
     <string name="photobooth_share_not_signed_in">To get the photos, sign in on this device with a team account.</string>
     <string name="photobooth_capture_share_not_published">Photos cannot be retrieved yet</string>
@@ -3278,7 +3278,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_share_failed_denied">Sending was refused. An administrator must republish the site and the rules from the computer.</string>
     <string name="photobooth_share_failed_update">Update the app on this device to send the photos.</string>
     <string name="photobooth_share_failed_signed_out">Sign in on this device with a team account, then try again.</string>
-    <string name="photobooth_share_failed_too_many">%1$d photos at most at a time. Go back and unselect a few.</string>
+    <string name="photobooth_share_failed_too_many">At most %1$d photos at a time. Go back and deselect a few.</string>
     <string name="photobooth_share_failed_nothing">Go back and choose at least one photo.</string>
     <string name="photobooth_retry">Try again</string>
 </resources>
