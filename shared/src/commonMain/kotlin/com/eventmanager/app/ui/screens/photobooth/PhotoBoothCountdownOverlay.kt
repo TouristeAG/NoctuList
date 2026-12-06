@@ -193,7 +193,12 @@ private fun BoothStageLayout(
             sideBand >= ringSize + 32.dp ->
                 RingLayout(ringSize, RingPlace.SideBand, Modifier.align(Alignment.CenterEnd).padding(end = (sideBand - ringSize) / 2))
             maxWidth > maxHeight ->
-                RingLayout((maxHeight * 0.2f).coerceIn(110.dp, 170.dp), RingPlace.Top, Modifier)
+                // On a short landscape screen (a phone on its side) the ring stays small, clear of the faces.
+                RingLayout(
+                    (maxHeight * 0.2f).coerceIn(110.dp, 170.dp).let { if (maxHeight < 480.dp) min(it, 96.dp) else it },
+                    RingPlace.Top,
+                    Modifier,
+                )
             else -> RingLayout(ringSize, RingPlace.Center, Modifier.align(Alignment.Center))
         }
         overlay(ring)

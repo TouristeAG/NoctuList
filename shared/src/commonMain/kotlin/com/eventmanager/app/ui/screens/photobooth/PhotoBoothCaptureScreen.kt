@@ -221,31 +221,40 @@ private fun CameraLabel(look: ResolvedLook, modifier: Modifier) {
 
 @Composable
 private fun CameraStatusMessage(status: CameraStatus, modifier: Modifier) {
-    Column(
-        modifier = modifier.padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        val tint = Color.White.copy(alpha = 0.72f)
-        when (status) {
-            CameraStatus.OPENING -> CircularProgressIndicator(color = tint, strokeWidth = 3.dp, modifier = Modifier.size(44.dp))
-            CameraStatus.DENIED -> Icon(Icons.Default.NoPhotography, null, tint = tint, modifier = Modifier.size(56.dp))
-            else -> Icon(Icons.Default.VideocamOff, null, tint = tint, modifier = Modifier.size(56.dp))
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = stringResource(
-                when (status) {
-                    CameraStatus.OPENING -> Res.string.photobooth_camera_opening
-                    CameraStatus.DENIED -> Res.string.photobooth_camera_denied
-                    else -> Res.string.photobooth_camera_unavailable
-                },
+    BoxWithConstraints(modifier) {
+        // On a narrow preview the block starts below the camera name chip and the sentence is set smaller.
+        val narrow = maxWidth < 420.dp
+        Column(
+            modifier = Modifier.fillMaxSize().then(
+                if (narrow) Modifier.padding(start = 20.dp, end = 20.dp, top = 68.dp, bottom = 20.dp) else Modifier.padding(32.dp),
             ),
-            style = boothText(MaterialTheme.typography.titleLarge, FontWeight.Bold),
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 420.dp),
-        )
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            val tint = Color.White.copy(alpha = 0.72f)
+            when (status) {
+                CameraStatus.OPENING -> CircularProgressIndicator(color = tint, strokeWidth = 3.dp, modifier = Modifier.size(44.dp))
+                CameraStatus.DENIED -> Icon(Icons.Default.NoPhotography, null, tint = tint, modifier = Modifier.size(56.dp))
+                else -> Icon(Icons.Default.VideocamOff, null, tint = tint, modifier = Modifier.size(56.dp))
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = stringResource(
+                    when (status) {
+                        CameraStatus.OPENING -> Res.string.photobooth_camera_opening
+                        CameraStatus.DENIED -> Res.string.photobooth_camera_denied
+                        else -> Res.string.photobooth_camera_unavailable
+                    },
+                ),
+                style = boothText(
+                    if (narrow) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                    FontWeight.Bold,
+                ),
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 420.dp),
+            )
+        }
     }
 }
 

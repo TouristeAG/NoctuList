@@ -32,7 +32,8 @@ class PhotoBoothSessionHolder(
 
     val store: SessionPhotoStore = SessionPhotoStore(dir)
     val session: PhotoBoothSession = PhotoBoothSession(store)
-    val inactivity: InactivityTimer = InactivityTimer(SleepAwareClock(monotonicClock, wallClock)::now)
+    private val clock = SleepAwareClock(monotonicClock, wallClock)
+    val inactivity: InactivityTimer = InactivityTimer(clock::now)
 
     private val purged = AtomicBoolean(false)
     private val lock = Any()
@@ -85,12 +86,24 @@ class PhotoBoothSessionHolder(
      */
     fun touch() = step(touched = true)
 
+    private var lastReading = clock.now()
+    private var lastHadPhotos = false
+
     private fun step(touched: Boolean) {
         val expired: Boolean
         synchronized(lock) {
+            val reading = clock.now()
+            val jumped = reading - lastReading > SLEEP_JUMP_MS
+            val hasPhotos = session.photos.value.isNotEmpty()
+            // A device that slept through a countdown or a developing must not wake with the previous group's
+            // photos: the busy pause never covers a jump. Without photos from the previous evaluation, nothing
+            // was being kept, so a long idle stretch before the first photo is no sleep to end.
+            val slept = jumped && busy.value && hasPhotos && lastHadPhotos
+            lastReading = reading
+            lastHadPhotos = hasPhotos
             val running = session.photos.value.isNotEmpty() && !busy.value
             if (running) inactivity.resume() else inactivity.pause()
-            expired = running && inactivity.expired()
+            expired = slept || (running && inactivity.expired())
             if (touched && !expired) inactivity.touch()
             _bannerSecondsLeft.value = if (running && !expired) inactivity.warningSecondsLeft() else null
         }
@@ -111,5 +124,10 @@ class PhotoBoothSessionHolder(
                     checkInactivity()
                 }
             }
+    }
+
+    private companion object {
+        /** More than this between two evaluations of the holder means the device was asleep. */
+        const val SLEEP_JUMP_MS = 30_000L
     }
 }

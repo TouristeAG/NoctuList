@@ -4,6 +4,7 @@ import com.eventmanager.app.photobooth.PhotoBoothMode
 import com.eventmanager.app.photobooth.SessionPhoto
 import com.eventmanager.app.photobooth.SessionPhotoStore
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,6 +16,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 class PhotoBoothSessionHolderTest {
     private val dir = File(System.getProperty("java.io.tmpdir"), "pb-holder-${System.nanoTime()}")
@@ -103,8 +105,11 @@ class PhotoBoothSessionHolderTest {
         holder.attachFlow { ended++ }
         holder.setBusy(true)
         holder.checkInactivity()
-        clock += holder.inactivity.timeoutMs * 2
-        holder.checkInactivity()
+        // A long countdown or developing, seen by the loop at normal pace: no single reading jumps.
+        repeat((holder.inactivity.timeoutMs * 2 / 10_000).toInt()) {
+            clock += 10_000
+            holder.checkInactivity()
+        }
         assertEquals(0, ended)
         holder.setBusy(false)
         holder.checkInactivity()
@@ -212,15 +217,45 @@ class PhotoBoothSessionHolderTest {
         assertTrue(holder.session.photos.value.isEmpty())
     }
 
-    @Test fun aBusyBoothStillPausesTheTimerAcrossAWallClockJump() {
+    @Test fun aLongSleepDuringACountdownEndsTheSession() {
+        val holder = timedHolder()
+        var ended = 0
+        val end: () -> Unit = { ended++; holder.session.end() }
+        holder.attachFlow(end)
+        holder.addPhoto()
+        holder.setBusy(true)
+        holder.checkInactivity()
+        clock += 10 * 60_000
+        holder.checkInactivity()
+        assertEquals(1, ended)
+        assertTrue(holder.session.photos.value.isEmpty())
+        assertTrue(folderIsEmpty())
+    }
+
+    @Test fun aShortPauseDuringACountdownKeepsTheSession() {
         val holder = timedHolder()
         holder.attachEndingFlow()
         holder.addPhoto()
         holder.setBusy(true)
         holder.checkInactivity()
-        clock += 10 * 60_000
+        clock += 5_000
         holder.touch()
         holder.checkInactivity()
+        assertEquals(1, holder.session.photos.value.size)
+    }
+
+    @Test fun aLongSleepWithoutPhotosEndsNothingAndDoesNotHitTheNextPhoto() {
+        val holder = timedHolder()
+        var ended = 0
+        holder.attachFlow { ended++ }
+        holder.setBusy(true)
+        holder.checkInactivity()
+        clock += 10 * 60_000
+        holder.checkInactivity()
+        assertEquals(0, ended)
+        holder.addPhoto()
+        holder.checkInactivity()
+        assertEquals(0, ended)
         assertEquals(1, holder.session.photos.value.size)
     }
 
@@ -249,22 +284,26 @@ class PhotoBoothSessionHolderTest {
 
     @Test fun theLoopStaysQuietWithoutPhotosAndTicksWithThem() = runBlocking {
         val holder = timedHolder()
-        var ticks = 0
-        val loop = launch(Dispatchers.Default) { holder.runInactivityLoop(periodMs = 5, wait = { ticks++; delay(it) }) }
-        delay(300)
-        val idleTicks = ticks
+        val ticks = AtomicInteger()
+        val loop = launch(Dispatchers.Default) {
+            holder.runInactivityLoop(periodMs = 5, wait = { ticks.incrementAndGet(); delay(it) })
+        }
+        suspend fun waitUntilTicksReach(target: Int, what: String) {
+            withTimeout(5_000) { while (ticks.get() < target) delay(5) }
+            assertTrue(ticks.get() >= target, what)
+        }
+        delay(100)
+        val idleTicks = ticks.get()
         assertTrue(idleTicks <= 1, "an empty booth ticked $idleTicks times")
         holder.addPhoto()
-        delay(300)
-        assertTrue(ticks - idleTicks >= 10, "a session with photos ticked only ${ticks - idleTicks} times")
+        waitUntilTicksReach(idleTicks + 10, "a session with photos did not tick")
         holder.session.end()
+        delay(50)
+        val afterEnd = ticks.get()
         delay(100)
-        val afterEnd = ticks
-        delay(300)
-        assertTrue(ticks - afterEnd <= 1, "the loop kept ticking after the session ended")
+        assertTrue(ticks.get() - afterEnd <= 1, "the loop kept ticking after the session ended")
         holder.setBusy(true)
-        delay(300)
-        assertTrue(ticks - afterEnd >= 10, "a busy booth did not tick")
+        waitUntilTicksReach(afterEnd + 10, "a busy booth did not tick")
         loop.cancelAndJoin()
     }
 
