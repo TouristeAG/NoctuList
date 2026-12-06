@@ -32,16 +32,31 @@ import java.time.ZoneId
 import org.jetbrains.compose.resources.stringResource
 
 /** The full-screen pages the PhotoBooth admin page opens from its rows. */
-enum class PhotoBoothAdminDialog { GALLERY }
+enum class PhotoBoothAdminDialog { GALLERY, APPEARANCE }
 
 /**
  * Shows [dialog] over the settings, as the other full-screen settings dialogs do: the whole screen on a phone, a large
- * rounded window on a tablet or a computer. Esc and Android back close it. Nothing is shown for null.
+ * rounded window on a tablet or a computer. Nothing is shown for null. The gallery closes on Esc and Android back; the
+ * appearance editor never closes by itself, because its own back arrow asks about unsaved changes first.
+ * [canEdit] is the admin page's: without it the editor only shows the look.
  */
 @Composable
-fun PhotoBoothAdminDialogHost(dialog: PhotoBoothAdminDialog?, viewModel: EventManagerViewModel, onClose: () -> Unit) {
+fun PhotoBoothAdminDialogHost(
+    dialog: PhotoBoothAdminDialog?,
+    viewModel: EventManagerViewModel,
+    canEdit: Boolean,
+    onClose: () -> Unit,
+) {
     if (dialog == null) return
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+    val closesItself = dialog == PhotoBoothAdminDialog.GALLERY
+    Dialog(
+        onDismissRequest = { if (closesItself) onClose() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = closesItself,
+            dismissOnClickOutside = false,
+        ),
+    ) {
         DialogWindowFollowsScreenSize()
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val compact = maxWidth < 600.dp
@@ -56,6 +71,8 @@ fun PhotoBoothAdminDialogHost(dialog: PhotoBoothAdminDialog?, viewModel: EventMa
             ) {
                 when (dialog) {
                     PhotoBoothAdminDialog.GALLERY -> PhotoBoothGalleryDialog(viewModel, onClose)
+                    PhotoBoothAdminDialog.APPEARANCE ->
+                        PhotoBoothAppearanceScreen(viewModel, LocalPlatformContext.current, canEdit, onClose)
                 }
             }
         }

@@ -2362,11 +2362,11 @@ actual fun SettingsScreen(
                     com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminContent(
                         viewModel = viewModel,
                         canEdit = canEditInstitutionSettings,
-                        onOpenAppearance = {}, // wired when the appearance editor lands
+                        onOpenAppearance = { photoBoothDialog = com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog.APPEARANCE },
                         onOpenGallery = { photoBoothDialog = com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog.GALLERY },
                         service = { com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothServiceSection(viewModel) },
                     )
-                    com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialogHost(photoBoothDialog, viewModel) { photoBoothDialog = null }
+                    com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialogHost(photoBoothDialog, viewModel, canEditInstitutionSettings) { photoBoothDialog = null }
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))

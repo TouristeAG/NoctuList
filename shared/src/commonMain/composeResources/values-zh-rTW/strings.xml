@@ -3400,12 +3400,15 @@
     <string name="photobooth_service_storage_to_publish">已發布的規則還不認識 PhotoBooth 的照片：上傳會被拒絕。</string>
     <string name="photobooth_service_storage_admin_only">只有組織管理員才能檢查此項。</string>
     <string name="photobooth_service_server_not_installed">可選。沒有伺服器時，拍照機、QR 碼和圖庫仍可使用。電子郵件寄送和自動刪除則無法使用。</string>
-    <string name="photobooth_service_server_to_publish">已發布的伺服器早於 PhotoBooth：自動刪除暫時無法使用。</string>
+    <string name="photobooth_service_server_to_publish">伺服器還沒有執行 PhotoBooth 任務。如果剛剛發布，請一小時後再來查看；否則請重新發布。</string>
     <string name="photobooth_service_server_late">伺服器已超過三小時沒有執行每小時任務。自動刪除正在等待。</string>
     <string name="photobooth_service_mail_not_installed">伺服器已上線，但尚未設定電子郵件寄送。</string>
-    <string name="photobooth_service_mail_unknown">伺服器首次執行後即可得知。</string>
+    <string name="photobooth_service_mail_unknown">伺服器下次執行後即可得知。</string>
     <string name="photobooth_service_no_answer">沒有回應。請檢查網路連線。</string>
     <string name="photobooth_service_step">在電腦上，進入%1$s：步驟「%2$s」。</string>
+    <string name="photobooth_service_mail_needs_server">電子郵件透過伺服器寄送，而伺服器尚未安裝。</string>
+    <string name="photobooth_service_signed_out">請用組織成員的 Google 帳號登入此裝置。</string>
+    <string name="photobooth_service_step_photos">在電腦上，進入%1$s：步驟「%2$s」（此步驟也會發布 PhotoBooth 照片的規則）。</string>
     <string name="photobooth_camera_front">前置鏡頭</string>
     <string name="photobooth_camera_back">後置鏡頭</string>
     <string name="photobooth_recover_none">取得照片</string>

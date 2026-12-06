@@ -3395,12 +3395,15 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_service_storage_to_publish">The published rules do not know the PhotoBooth photos yet: sending them is refused.</string>
     <string name="photobooth_service_storage_admin_only">Only an administrator of the organisation can check this.</string>
     <string name="photobooth_service_server_not_installed">Optional. Without the server, the booth, the QR code and the gallery work. Sending by e-mail and automatic deletion do not.</string>
-    <string name="photobooth_service_server_to_publish">The published server predates the PhotoBooth: automatic deletion does not work yet.</string>
+    <string name="photobooth_service_server_to_publish">The server has not run the PhotoBooth task yet. If it was just published, come back in an hour; otherwise, publish it again.</string>
     <string name="photobooth_service_server_late">The server has not done its hourly task for more than three hours. Automatic deletion is waiting.</string>
     <string name="photobooth_service_mail_not_installed">The server is online but e-mail sending is not set up.</string>
-    <string name="photobooth_service_mail_unknown">Known once the server has run at least once.</string>
+    <string name="photobooth_service_mail_unknown">Known after the server's next run.</string>
     <string name="photobooth_service_no_answer">No answer. Check the internet connection.</string>
     <string name="photobooth_service_step">On the computer, in %1$s: step “%2$s”.</string>
+    <string name="photobooth_service_mail_needs_server">E-mail goes through the server, which is not set up.</string>
+    <string name="photobooth_service_signed_out">Sign this device in with the Google account of a member of the organisation.</string>
+    <string name="photobooth_service_step_photos">On the computer, in %1$s: step “%2$s” (this step also publishes the rules for the PhotoBooth photos).</string>
     <string name="photobooth_camera_front">Front camera</string>
     <string name="photobooth_camera_back">Back camera</string>
     <string name="photobooth_recover_none">Get the photos</string>

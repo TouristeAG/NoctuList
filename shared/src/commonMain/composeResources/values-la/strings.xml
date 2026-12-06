@@ -3405,12 +3405,15 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_service_storage_to_publish">Regulae divulgatae imagines PhotoBooth nondum noscunt: earum missio recusatur.</string>
     <string name="photobooth_service_storage_admin_only">Solus administrator societatis hoc inspicere potest.</string>
     <string name="photobooth_service_server_not_installed">Ad libitum. Sine servitore, machina, codex QR et pinacotheca operantur. Missio per epistulam et deletio automatica non operantur.</string>
-    <string name="photobooth_service_server_to_publish">Servitor divulgatus antiquior est quam PhotoBooth: deletio automatica nondum operatur.</string>
+    <string name="photobooth_service_server_to_publish">Servitor munus PhotoBooth nondum fecit. Si modo divulgatus est, post horam redi; aliter iterum divulga.</string>
     <string name="photobooth_service_server_late">Servitor munus suum horarium plus quam tres horas non fecit. Deletio automatica exspectat.</string>
     <string name="photobooth_service_mail_not_installed">Servitor praesto est, sed missio epistularum non est instituta.</string>
-    <string name="photobooth_service_mail_unknown">Notum erit cum servitor semel cucurrerit.</string>
+    <string name="photobooth_service_mail_unknown">Notum erit post proximum cursum servitoris.</string>
     <string name="photobooth_service_no_answer">Nullum responsum. Conexum interretialem inspice.</string>
     <string name="photobooth_service_step">In computatro, in %1$s: gradus “%2$s”.</string>
+    <string name="photobooth_service_mail_needs_server">Epistulae per servitorem mittuntur, qui non est institutus.</string>
+    <string name="photobooth_service_signed_out">Hoc instrumentum ratione Google sodalis societatis conecte.</string>
+    <string name="photobooth_service_step_photos">In computatro, in %1$s: gradus “%2$s” (hic gradus etiam regulas imaginum PhotoBooth divulgat).</string>
     <string name="photobooth_camera_front">Camera anterior</string>
     <string name="photobooth_camera_back">Camera posterior</string>
     <string name="photobooth_recover_none">Imagines recipere</string>

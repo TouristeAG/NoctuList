@@ -155,6 +155,15 @@ class PhotoBoothShareReadinessTest {
     }
 
     @Test
+    fun aSiteBaseOfOnlySlashesIsUnknownLikeAnEmptyOne() {
+        for (value in listOf("/", " // ", "  ")) {
+            base = value
+            assertEquals(ShareReadiness.UNKNOWN, check(), "base '$value'")
+        }
+        assertTrue(fetched.isEmpty())
+    }
+
+    @Test
     fun aTrailingSlashDoesNotDoubleTheSlash() {
         base = "https://site.example/"
         gateway.writeFailure = denied

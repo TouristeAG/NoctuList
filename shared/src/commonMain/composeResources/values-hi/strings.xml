@@ -3405,12 +3405,15 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_service_storage_to_publish">प्रकाशित नियम अभी PhotoBooth की फ़ोटो नहीं जानते: उन्हें भेजना अस्वीकार होता है।</string>
     <string name="photobooth_service_storage_admin_only">केवल संस्था का व्यवस्थापक इसे जाँच सकता है।</string>
     <string name="photobooth_service_server_not_installed">वैकल्पिक। सर्वर के बिना बूथ, QR कोड और गैलरी काम करते हैं। ई-मेल से भेजना और अपने-आप हटाना काम नहीं करते।</string>
-    <string name="photobooth_service_server_to_publish">प्रकाशित सर्वर PhotoBooth से पुराना है: अपने-आप हटाना अभी काम नहीं करता।</string>
+    <string name="photobooth_service_server_to_publish">सर्वर ने अभी तक PhotoBooth का काम नहीं किया है। अगर इसे अभी प्रकाशित किया गया है, तो एक घंटे बाद देखें; नहीं तो इसे फिर से प्रकाशित करें।</string>
     <string name="photobooth_service_server_late">सर्वर ने तीन घंटे से अधिक समय से अपना घंटेवार काम नहीं किया है। अपने-आप हटाना रुका हुआ है।</string>
     <string name="photobooth_service_mail_not_installed">सर्वर ऑनलाइन है, पर ई-मेल भेजना सेट नहीं है।</string>
-    <string name="photobooth_service_mail_unknown">सर्वर के पहली बार चलने के बाद पता चलेगा।</string>
+    <string name="photobooth_service_mail_unknown">सर्वर के अगली बार चलने के बाद पता चलेगा।</string>
     <string name="photobooth_service_no_answer">कोई उत्तर नहीं। इंटरनेट कनेक्शन जाँचें।</string>
     <string name="photobooth_service_step">कंप्यूटर पर, %1$s में: चरण “%2$s”।</string>
+    <string name="photobooth_service_mail_needs_server">ई-मेल सर्वर से जाता है, जो सेट नहीं है।</string>
+    <string name="photobooth_service_signed_out">इस डिवाइस को संस्था के किसी सदस्य के Google खाते से साइन इन करें।</string>
+    <string name="photobooth_service_step_photos">कंप्यूटर पर, %1$s में: चरण “%2$s” (यह चरण PhotoBooth की फ़ोटो के नियम भी प्रकाशित करता है)।</string>
     <string name="photobooth_camera_front">फ्रंट कैमरा</string>
     <string name="photobooth_camera_back">बैक कैमरा</string>
     <string name="photobooth_recover_none">फ़ोटो पाएँ</string>

@@ -47,15 +47,18 @@ class PhotoBoothServiceCheck(
 
     private fun serverState(status: PortalServerStatus?): ServiceState {
         if (status == null) return ServiceState.NOT_INSTALLED
-        // A server published before the PhotoBooth's hourly task: it needs the new version.
+        // The PhotoBooth's hourly task has never run: a server published before the PhotoBooth, or one published
+        // less than an hour ago. Both show as "to do"; the panel's words cover both.
         val runAt = status.photoBoothRunAt ?: return ServiceState.TO_PUBLISH
         return if (now() - runAt <= SERVER_LATE_AFTER_MS) ServiceState.OK else ServiceState.LATE
     }
 
-    private fun mailState(status: PortalServerStatus?): ServiceState = when (status?.mail) {
-        true -> ServiceState.OK
-        false -> ServiceState.NOT_INSTALLED
-        null -> ServiceState.UNKNOWN
+    /** E-mail goes through the server: without a server it is not installed either. */
+    private fun mailState(status: PortalServerStatus?): ServiceState = when {
+        status == null -> ServiceState.NOT_INSTALLED
+        status.mail == true -> ServiceState.OK
+        status.mail == false -> ServiceState.NOT_INSTALLED
+        else -> ServiceState.UNKNOWN
     }
 
     private suspend fun <T> answer(probe: suspend () -> T, toState: (T) -> ServiceState): ServiceState =

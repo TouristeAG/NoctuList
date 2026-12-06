@@ -61,7 +61,7 @@ class PhotoBoothServiceCheckTest {
     }
 
     @Test
-    fun aServerWithoutThePhotoBoothTaskIsToPublish() {
+    fun aServerWhoseHourlyTaskNeverRanIsToDo() {
         status = status!!.copy(photoBoothRunAt = null, mail = null)
         val states = run()
         assertEquals(ServiceState.TO_PUBLISH, states[ServiceItem.SERVER])
@@ -73,7 +73,13 @@ class PhotoBoothServiceCheckTest {
         status = null
         val states = run()
         assertEquals(ServiceState.NOT_INSTALLED, states[ServiceItem.SERVER])
-        assertEquals(ServiceState.UNKNOWN, states[ServiceItem.MAIL])
+        assertEquals(ServiceState.NOT_INSTALLED, states[ServiceItem.MAIL])
+    }
+
+    @Test
+    fun aRunSlightlyInTheFutureIsOk() {
+        status = status!!.copy(photoBoothRunAt = now + 2 * 60_000L)
+        assertEquals(ServiceState.OK, run()[ServiceItem.SERVER])
     }
 
     @Test

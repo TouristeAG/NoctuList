@@ -35,7 +35,7 @@ class PhotoBoothShareReadiness(
         val org = orgId().trim()
         if (!isSignedIn() || org.isBlank()) return ShareReadiness.NOT_SIGNED_IN
         if (readyVersion() == NOCTULIST_FIRESTORE_RULES_VERSION) return ShareReadiness.READY
-        if (siteBase().isBlank()) return ShareReadiness.UNKNOWN
+        if (siteBase().trim().trimEnd('/').isEmpty()) return ShareReadiness.UNKNOWN
         when (siteHasPage()) {
             null -> return ShareReadiness.UNKNOWN
             false -> return ShareReadiness.NOT_PUBLISHED

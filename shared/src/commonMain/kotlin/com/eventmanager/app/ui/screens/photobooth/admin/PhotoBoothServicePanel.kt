@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.remote.BackendType
+import com.eventmanager.app.data.remote.FirebaseAuthBridge
 import com.eventmanager.app.data.remote.FirebaseOrgAdminAccess
 import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.photobooth.admin.ServiceItem
@@ -54,6 +55,9 @@ import com.eventmanager.app.resources.photobooth_service_state_unknown
 import com.eventmanager.app.resources.photobooth_service_step
 import com.eventmanager.app.resources.photobooth_service_storage_admin_only
 import com.eventmanager.app.resources.photobooth_service_storage_to_publish
+import com.eventmanager.app.resources.photobooth_service_mail_needs_server
+import com.eventmanager.app.resources.photobooth_service_signed_out
+import com.eventmanager.app.resources.photobooth_service_step_photos
 import com.eventmanager.app.resources.photobooth_service_title
 import com.eventmanager.app.resources.setup_step_photos_title
 import com.eventmanager.app.resources.setup_step_rules_title
@@ -81,19 +85,23 @@ fun PhotoBoothServiceSection(viewModel: EventManagerViewModel) {
     var round by remember { mutableIntStateOf(0) }
     var states by remember { mutableStateOf<Map<ServiceItem, ServiceState>?>(null) }
     var checking by remember { mutableStateOf(true) }
-    var isOrgAdmin by remember { mutableStateOf(true) }
+    var account by remember { mutableStateOf(ServiceAccount(signedIn = true, isOrgAdmin = true)) }
     var available by remember { mutableStateOf(true) }
     LaunchedEffect(viewModel, round) {
         checking = true
-        val admin = withContext(Dispatchers.Default) {
+        val current = withContext(Dispatchers.Default) {
             val settings = settingsManagerFor(platformContext)
-            settings.getBackendType() == BackendType.FIREBASE &&
-                FirebaseOrgAdminAccess.currentUserIsOrgAdmin(platformContext, settings)
+            val firebase = settings.getBackendType() == BackendType.FIREBASE
+            ServiceAccount(
+                signedIn = firebase && !FirebaseAuthBridge.currentUserId().isNullOrBlank() &&
+                    settings.resolveWritableFirebaseOrgId().isNotBlank(),
+                isOrgAdmin = firebase && FirebaseOrgAdminAccess.currentUserIsOrgAdmin(platformContext, settings),
+            )
         }
-        val check = viewModel.photoBoothServiceCheck(isOrgAdmin = admin)
+        val check = viewModel.photoBoothServiceCheck(isOrgAdmin = current.isOrgAdmin)
         available = check != null
         if (check != null) {
-            isOrgAdmin = admin
+            account = current
             states = withContext(Dispatchers.IO) { check.run() }
         }
         checking = false
@@ -103,21 +111,21 @@ fun PhotoBoothServiceSection(viewModel: EventManagerViewModel) {
         states = states,
         onRefresh = { if (!checking) round++ },
         checking = checking,
-        storageNeedsAdmin = !isOrgAdmin,
+        account = account,
     )
 }
 
 /**
  * Each part the booth relies on, with its state and, when it is not OK, why and which step of the computer's
- * Firebase setup publishes it. [states] null: the first check is running. [storageNeedsAdmin]: the storage line
- * could not be checked because this account is not an organisation admin.
+ * Firebase setup publishes it. [states] null: the first check is running. [account] tells why a line could not be
+ * checked: a device that is not signed in, or an account that is not an organisation admin.
  */
 @Composable
 fun PhotoBoothServicePanel(
     states: Map<ServiceItem, ServiceState>?,
     onRefresh: () -> Unit,
     checking: Boolean = states == null,
-    storageNeedsAdmin: Boolean = false,
+    account: ServiceAccount = ServiceAccount(signedIn = true, isOrgAdmin = true),
 ) {
     SettingsBlock(
         title = stringResource(Res.string.photobooth_service_title),
@@ -134,22 +142,17 @@ fun PhotoBoothServicePanel(
             }
         },
     ) {
+        val server = states?.get(ServiceItem.SERVER)
         ServiceItem.entries.forEachIndexed { index, item ->
             if (index > 0) SettingsDivider()
-            ServiceRow(
-                item = item,
-                state = states?.get(item),
-                serverOk = states?.get(ServiceItem.SERVER) == ServiceState.OK,
-                serverAnswered = states?.get(ServiceItem.SERVER) != ServiceState.UNKNOWN,
-                adminOnly = item == ServiceItem.STORAGE_RULES && storageNeedsAdmin,
-            )
+            ServiceRow(item, states?.get(item), server, account)
         }
     }
 }
 
 /** The title and the state on one line; why and where to republish under them, across the whole row. */
 @Composable
-private fun ServiceRow(item: ServiceItem, state: ServiceState?, serverOk: Boolean, serverAnswered: Boolean, adminOnly: Boolean) {
+private fun ServiceRow(item: ServiceItem, state: ServiceState?, server: ServiceState?, account: ServiceAccount) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -169,31 +172,30 @@ private fun ServiceRow(item: ServiceItem, state: ServiceState?, serverOk: Boolea
             // While the first check runs the header says so; the rows stay quiet.
             if (state != null) StatusPill(stringResource(stateName(state)), tone(item, state))
         }
-        if (state != null && state != ServiceState.OK) {
-            val reason = if (adminOnly) Res.string.photobooth_service_storage_admin_only else reason(item, state, serverAnswered)
+        if (state == null) return@Column
+        serviceReason(item, state, server, account)?.let { reason ->
             Text(
                 stringResource(reason),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // An unknown line has no step to name: the cause is the connection or the account, not what is published.
-            // The e-mail goes with the server: while the server line names the step, it is not repeated here.
-            val showStep = state != ServiceState.UNKNOWN && !adminOnly && (item != ServiceItem.MAIL || serverOk)
-            if (showStep) {
-                Text(
-                    stringResource(
-                        Res.string.photobooth_service_step,
-                        stringResource(Res.string.setup_title),
-                        stringResource(setupStep(item)),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+        }
+        serviceStep(item, state, server, account)?.let { step ->
+            Text(
+                stringResource(step.sentence, stringResource(Res.string.setup_title), stringResource(step.name)),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }
+
+/** What the device can check: signed in to the organisation, and with the organisation's admin role. */
+data class ServiceAccount(val signedIn: Boolean, val isOrgAdmin: Boolean)
+
+/** [sentence] takes the assistant's title and the step's [name]. */
+internal data class ServiceStep(val sentence: StringResource, val name: StringResource)
 
 private fun itemName(item: ServiceItem): StringResource = when (item) {
     ServiceItem.SITE -> Res.string.photobooth_service_item_site
@@ -219,23 +221,43 @@ private fun tone(item: ServiceItem, state: ServiceState): PillTone = when (state
     ServiceState.UNKNOWN -> PillTone.NEUTRAL
 }
 
-/** The step of the setup assistant that publishes [item]: the photos step publishes the storage rules. */
-private fun setupStep(item: ServiceItem): StringResource = when (item) {
-    ServiceItem.SITE -> Res.string.setup_step_site_title
-    ServiceItem.FIRESTORE_RULES -> Res.string.setup_step_rules_title
-    ServiceItem.STORAGE_RULES -> Res.string.setup_step_photos_title
-    ServiceItem.SERVER, ServiceItem.MAIL -> Res.string.setup_step_server_title
-}
+/** The lines that need a signed-in team account; the site page is public. */
+private val NEEDS_ACCOUNT = setOf(ServiceItem.FIRESTORE_RULES, ServiceItem.STORAGE_RULES, ServiceItem.SERVER, ServiceItem.MAIL)
 
-/** [serverAnswered] false: the server's status could not be read, so the e-mail line is unknown for that reason. */
-private fun reason(item: ServiceItem, state: ServiceState, serverAnswered: Boolean): StringResource = when {
-    item == ServiceItem.MAIL && state == ServiceState.NOT_INSTALLED -> Res.string.photobooth_service_mail_not_installed
-    item == ServiceItem.MAIL && serverAnswered -> Res.string.photobooth_service_mail_unknown
-    state == ServiceState.UNKNOWN -> Res.string.photobooth_service_no_answer
-    item == ServiceItem.SITE -> Res.string.photobooth_service_site_to_publish
-    item == ServiceItem.FIRESTORE_RULES -> Res.string.photobooth_service_rules_to_publish
-    item == ServiceItem.STORAGE_RULES -> Res.string.photobooth_service_storage_to_publish
-    state == ServiceState.NOT_INSTALLED -> Res.string.photobooth_service_server_not_installed
-    state == ServiceState.LATE -> Res.string.photobooth_service_server_late
-    else -> Res.string.photobooth_service_server_to_publish
+/** Why [item] is in [state], or null when it is OK. [server] is the server line's state. */
+internal fun serviceReason(item: ServiceItem, state: ServiceState, server: ServiceState?, account: ServiceAccount): StringResource? =
+    when {
+        state == ServiceState.OK -> null
+        state == ServiceState.UNKNOWN && item in NEEDS_ACCOUNT && !account.signedIn -> Res.string.photobooth_service_signed_out
+        state == ServiceState.UNKNOWN && item == ServiceItem.STORAGE_RULES && !account.isOrgAdmin ->
+            Res.string.photobooth_service_storage_admin_only
+        item == ServiceItem.MAIL && state == ServiceState.NOT_INSTALLED && server == ServiceState.NOT_INSTALLED ->
+            Res.string.photobooth_service_mail_needs_server
+        item == ServiceItem.MAIL && state == ServiceState.NOT_INSTALLED -> Res.string.photobooth_service_mail_not_installed
+        // The server answered without saying anything about e-mail.
+        item == ServiceItem.MAIL && server != null && server != ServiceState.UNKNOWN -> Res.string.photobooth_service_mail_unknown
+        state == ServiceState.UNKNOWN -> Res.string.photobooth_service_no_answer
+        item == ServiceItem.SITE -> Res.string.photobooth_service_site_to_publish
+        item == ServiceItem.FIRESTORE_RULES -> Res.string.photobooth_service_rules_to_publish
+        item == ServiceItem.STORAGE_RULES -> Res.string.photobooth_service_storage_to_publish
+        state == ServiceState.NOT_INSTALLED -> Res.string.photobooth_service_server_not_installed
+        state == ServiceState.LATE -> Res.string.photobooth_service_server_late
+        else -> Res.string.photobooth_service_server_to_publish
+    }
+
+/**
+ * The step of the computer's setup assistant that fixes [item], or null. An unknown line names none: the cause is
+ * the connection or the account, not what is published. The e-mail goes with the server: while the server line is
+ * not OK it names the step, and the e-mail line does not repeat it.
+ */
+internal fun serviceStep(item: ServiceItem, state: ServiceState, server: ServiceState?, account: ServiceAccount): ServiceStep? {
+    if (state == ServiceState.OK || state == ServiceState.UNKNOWN) return null
+    if (item == ServiceItem.MAIL && server != ServiceState.OK) return null
+    return when (item) {
+        ServiceItem.SITE -> ServiceStep(Res.string.photobooth_service_step, Res.string.setup_step_site_title)
+        ServiceItem.FIRESTORE_RULES -> ServiceStep(Res.string.photobooth_service_step, Res.string.setup_step_rules_title)
+        // The storage rules go out with the profile photos step: the sentence says so.
+        ServiceItem.STORAGE_RULES -> ServiceStep(Res.string.photobooth_service_step_photos, Res.string.setup_step_photos_title)
+        ServiceItem.SERVER, ServiceItem.MAIL -> ServiceStep(Res.string.photobooth_service_step, Res.string.setup_step_server_title)
+    }
 }

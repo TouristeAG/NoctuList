@@ -3400,12 +3400,15 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_service_storage_to_publish">Las reglas publicadas todavía no conocen las fotos del PhotoBooth: su envío se rechaza.</string>
     <string name="photobooth_service_storage_admin_only">Solo un administrador de la organización puede comprobarlo.</string>
     <string name="photobooth_service_server_not_installed">Opcional. Sin servidor, la cabina, el código QR y la galería funcionan. El envío por correo y el borrado automático, no.</string>
-    <string name="photobooth_service_server_to_publish">El servidor publicado es de antes del PhotoBooth: el borrado automático todavía no funciona.</string>
+    <string name="photobooth_service_server_to_publish">El servidor todavía no ha hecho la tarea del PhotoBooth. Si se acaba de publicar, vuelvan dentro de una hora; si no, publíquenlo de nuevo.</string>
     <string name="photobooth_service_server_late">El servidor no ha hecho su tarea horaria desde hace más de tres horas. El borrado automático está en espera.</string>
     <string name="photobooth_service_mail_not_installed">El servidor está en línea, pero el envío de correos no está configurado.</string>
-    <string name="photobooth_service_mail_unknown">Se sabrá en cuanto el servidor haya funcionado una primera vez.</string>
+    <string name="photobooth_service_mail_unknown">Se sabrá tras el próximo paso del servidor.</string>
     <string name="photobooth_service_no_answer">Sin respuesta. Comprueben la conexión a Internet.</string>
     <string name="photobooth_service_step">En el ordenador, en %1$s: paso «%2$s».</string>
+    <string name="photobooth_service_mail_needs_server">El envío por correo pasa por el servidor, que no está instalado.</string>
+    <string name="photobooth_service_signed_out">Conecten este dispositivo con la cuenta de Google de un miembro de la organización.</string>
+    <string name="photobooth_service_step_photos">En el ordenador, en %1$s: paso «%2$s» (este paso también publica las reglas de las fotos del PhotoBooth).</string>
     <string name="photobooth_camera_front">Cámara frontal</string>
     <string name="photobooth_camera_back">Cámara trasera</string>
     <string name="photobooth_recover_none">Recuperar las fotos</string>
