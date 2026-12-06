@@ -219,4 +219,14 @@ class PhotoBoothControllerTest {
         c.leaveMissingResult(second)
         assertEquals(BoothScreen.Capture, c.screen.value)
     }
+
+    // M12: deleting the last photo in the gallery goes back to capture instead of an empty grid.
+    @Test fun deletingTheLastPhotoInTheGalleryGoesBackToCapture() = runBlocking {
+        val c = controller(this); c.shoot(); c.awaitIdle(); c.takeAnother(); c.shoot(); c.awaitIdle(); c.showGallery()
+        val (a, b) = session.photos.value.map { it.id }
+        c.discard(a)
+        assertEquals(BoothScreen.Gallery, c.screen.value)
+        c.discard(b)
+        assertEquals(BoothScreen.Capture, c.screen.value)
+    }
 }

@@ -142,6 +142,8 @@ class PhotoBoothController(
         session.discard(photoId)
         val s = _screen.value
         if (s is BoothScreen.Result && s.photoId == photoId) _screen.value = BoothScreen.Capture
+        // The last photo gone from the gallery: back to the camera rather than an empty grid.
+        if (s == BoothScreen.Gallery && session.photos.value.isEmpty()) _screen.value = BoothScreen.Capture
     }
 
     /**
