@@ -10,22 +10,25 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
+import com.eventmanager.app.data.sync.AppLogger
 import com.eventmanager.app.photobooth.PhotoBoothConfig
 import com.eventmanager.app.photobooth.PhotoBoothMode
 import com.eventmanager.app.photobooth.PhotoFrame
 import com.eventmanager.app.photobooth.PhotoFrameOps
 import com.eventmanager.app.photobooth.PhotoOverlays
 import com.eventmanager.app.ui.components.settings.certificate.decodeBase64Image
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -39,7 +42,7 @@ object PhotoBoothOverlayFactory {
      * there is no logo or it cannot be read.
      */
     fun logoFrame(base64Png: String, maxEdge: Int = 600): PhotoFrame? {
-        val bitmap = decodeBase64Image(base64Png) ?: return null
+        val bitmap = decodeLogo(base64Png) ?: return null
         val frame = pixelsOf(bitmap) ?: return null
         val longEdge = maxOf(frame.width, frame.height)
         if (longEdge <= maxEdge) return frame
@@ -47,6 +50,56 @@ object PhotoBoothOverlayFactory {
         val h = maxOf(1, (frame.height.toLong() * maxEdge / longEdge).toInt())
         return PhotoFrameOps.scaleWithAlpha(frame, w, h)
     }
+
+    /** A logo longer than this (base64 characters) is refused before anything is decoded. */
+    const val MAX_LOGO_BASE64 = 8_000_000
+
+    /** A logo wider or taller than this (pixels) is refused before its pixels are decoded. */
+    const val MAX_LOGO_SIDE = 4096
+
+    private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+
+    /**
+     * Decodes a registered PNG once the size is known to be reasonable. The dimensions come from the PNG header, so a
+     * huge picture is never decoded. Anything that is not a readable PNG gives null (decodeBase64Image itself
+     * returns null for undecodable bytes, it never throws).
+     */
+    private fun decodeLogo(base64Png: String): ImageBitmap? {
+        if (base64Png.length > MAX_LOGO_BASE64) return null
+        val raw = base64Png.trim().substringAfter("base64,")
+        if (raw.isEmpty()) return null
+        val head = try {
+            java.util.Base64.getMimeDecoder().decode(raw.take(64))
+        } catch (_: IllegalArgumentException) {
+            // A cut in the middle of a 4-character group: decode a prefix that ends on one.
+            runCatching { java.util.Base64.getMimeDecoder().decode(raw.take(48)) }.getOrNull() ?: return null
+        }
+        if (head.size < 24 || !head.copyOfRange(0, 8).contentEquals(PNG_SIGNATURE)) return null
+        fun int(at: Int) = ((head[at].toInt() and 0xFF) shl 24) or ((head[at + 1].toInt() and 0xFF) shl 16) or
+            ((head[at + 2].toInt() and 0xFF) shl 8) or (head[at + 3].toInt() and 0xFF)
+        val w = int(16)
+        val h = int(20)
+        if (w !in 1..MAX_LOGO_SIDE || h !in 1..MAX_LOGO_SIDE) return null
+        return decodeBase64Image(base64Png)
+    }
+
+    /** The logo as [logoFrame] gives it, for the booth: a refusal or any failure is "no logo" and never an exception. */
+    internal fun logoFrameOrNull(base64Png: String): PhotoFrame? {
+        if (base64Png.isBlank()) return null
+        return try {
+            logoFrame(base64Png)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.w(LOG_TAG, "The logo could not be prepared (${e::class.simpleName})")
+            null
+        } catch (e: OutOfMemoryError) {
+            AppLogger.w(LOG_TAG, "The logo could not be prepared (${e::class.simpleName})")
+            null
+        }
+    }
+
+    internal const val LOG_TAG = "PhotoBooth"
 
     /**
      * [text] on one line, in ink on a transparent ground, with the typeface of [style]; null when it is blank.
@@ -68,6 +121,9 @@ object PhotoBoothOverlayFactory {
             softWrap = false,
             maxLines = 1,
             constraints = Constraints(),
+            // Pixels, whatever the screen: the bitmap is drawn at density 1.
+            density = Density(1f, 1f),
+            layoutDirection = LayoutDirection.Ltr,
         )
         val width = maxOf(1, layout.size.width)
         val bitmap = ImageBitmap(width, heightPx)
@@ -87,17 +143,9 @@ object PhotoBoothOverlayFactory {
         val argb = IntArray(w * h)
         for (y in 0 until h) for (x in 0 until w) {
             val c = map[x, y]
-            argb[y * w + x] = c.toArgbInt()
+            argb[y * w + x] = c.toArgb()
         }
         return PhotoFrame(w, h, argb)
-    }
-
-    private fun Color.toArgbInt(): Int {
-        val a = (alpha * 255f + 0.5f).toInt().coerceIn(0, 255)
-        val r = (red * 255f + 0.5f).toInt().coerceIn(0, 255)
-        val g = (green * 255f + 0.5f).toInt().coerceIn(0, 255)
-        val b = (blue * 255f + 0.5f).toInt().coerceIn(0, 255)
-        return (a shl 24) or (r shl 16) or (g shl 8) or b
     }
 }
 
@@ -125,17 +173,62 @@ fun photoOverlaysFor(
 }
 
 /**
+ * The overlays of every mode at once, for the booth: the logo is decoded once, the caption drawn once per ink colour
+ * and size. A mode whose build fails gets no overlays (one log line with the number of failures); a logo that is
+ * refused or broken is no logo.
+ */
+fun photoOverlaysForAllModes(
+    config: PhotoBoothConfig,
+    logoBase64: String,
+    darkStrip: Boolean,
+    measurer: TextMeasurer,
+    style: TextStyle = TextStyle.Default,
+): Map<PhotoBoothMode, PhotoOverlays> {
+    val logo = if (config.logo) PhotoBoothOverlayFactory.logoFrameOrNull(logoBase64) else null
+    val captions = HashMap<Pair<Boolean, Int>, PhotoFrame?>()
+    var failed = 0
+    val result = PhotoBoothMode.entries.associateWith { mode ->
+        try {
+            val caption = if (mode == PhotoBoothMode.SINGLE || config.caption.isBlank()) null else {
+                val key = captionKey(mode, darkStrip)
+                captions.getOrPut(key) { PhotoBoothOverlayFactory.captionFrame(config.caption, measurer, key.first, key.second, style) }
+            }
+            PhotoOverlays(logo, caption)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed++
+            PhotoOverlays()
+        }
+    }
+    if (failed > 0) AppLogger.w(PhotoBoothOverlayFactory.LOG_TAG, "Overlays could not be built for $failed modes")
+    return result
+}
+
+// Drawn at about the size it is printed at: the Polaroid footer is far taller than the strip's.
+private fun captionKey(mode: PhotoBoothMode, darkStrip: Boolean): Pair<Boolean, Int> =
+    (darkStrip && (mode == PhotoBoothMode.STRIP || mode == PhotoBoothMode.GRID)) to (if (mode == PhotoBoothMode.POLAROID) 320 else 160)
+
+/**
  * The overlays of every mode, rebuilt (off the main thread) when the logo option, the caption, the registered logo
- * or the strip colour change. The previous overlays stay in use until the new ones are ready, so a change made while
- * a group is in the booth only reaches the next photo composed.
+ * or the strip colour change. The previous overlays stay in use until the new ones are ready, and when a build fails
+ * outright, so a change made while a group is in the booth only reaches the next photo composed.
  */
 @Composable
 fun rememberPhotoOverlays(config: PhotoBoothConfig, logoBase64: String, darkStrip: Boolean): State<Map<PhotoBoothMode, PhotoOverlays>> {
-    val measurer = rememberTextMeasurer()
+    val fontResolver = LocalFontFamilyResolver.current
     val style = MaterialTheme.typography.titleMedium
     return produceState(emptyMap(), config.logo, config.caption, logoBase64, darkStrip) {
-        value = withContext(Dispatchers.Default) {
-            PhotoBoothMode.entries.associateWith { photoOverlaysFor(config, logoBase64, it, darkStrip, measurer, style) }
+        try {
+            value = withContext(Dispatchers.Default) {
+                // Its own measurer, in pixels: two builds never share one.
+                val measurer = TextMeasurer(fontResolver, Density(1f, 1f), LayoutDirection.Ltr)
+                photoOverlaysForAllModes(config, logoBase64, darkStrip, measurer, style)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            AppLogger.w(PhotoBoothOverlayFactory.LOG_TAG, "Overlays could not be built (${e::class.simpleName})")
         }
     }
 }

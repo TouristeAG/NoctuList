@@ -4,7 +4,6 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import com.eventmanager.app.photobooth.PhotoBoothAppearance
 import com.eventmanager.app.photobooth.PhotoBoothConfig
 import com.eventmanager.app.photobooth.PhotoBoothMode
 import java.awt.image.BufferedImage
@@ -99,5 +98,45 @@ class PhotoBoothOverlayFactoryTest {
         assertTrue(polaroid.argb.any { it == 0xFF1A1A1A.toInt() })
     }
 
-    @Suppress("unused") private val keepImport = PhotoBoothAppearance.DEFAULT
+
+    @Test fun theCaptionIsTheSameSizeOnAnyScreenDensity() {
+        val dense = TextMeasurer(createFontFamilyResolver(), Density(2f, 1.3f), LayoutDirection.Ltr)
+        val plain = assertNotNull(PhotoBoothOverlayFactory.captionFrame("Nuit des musées 2026", measurer, onDark = false, heightPx = 160))
+        val onDense = assertNotNull(PhotoBoothOverlayFactory.captionFrame("Nuit des musées 2026", dense, onDark = false, heightPx = 160))
+        assertEquals(plain.width, onDense.width)
+        assertEquals(160, onDense.height)
+        fun rowHasInk(f: com.eventmanager.app.photobooth.PhotoFrame, y: Int) = (0 until f.width).any { f.argb[y * f.width + it] ushr 24 != 0 }
+        assertTrue(!rowHasInk(onDense, 0) && !rowHasInk(onDense, onDense.height - 1))
+    }
+
+    @Test fun aHugeLogoIsRefusedWithoutBeingDecoded() {
+        assertNull(PhotoBoothOverlayFactory.logoFrame(png(4097, 2) { _, _ -> red }))
+        assertNull(PhotoBoothOverlayFactory.logoFrame("A".repeat(PhotoBoothOverlayFactory.MAX_LOGO_BASE64 + 1)))
+        assertNotNull(PhotoBoothOverlayFactory.logoFrame(png(4096, 2) { _, _ -> red }))
+    }
+
+    @Test fun aTruncatedLogoIsNoLogoAndNeverAnException() {
+        val full = Base64.getDecoder().decode(png(200, 200) { x, y -> (0xFF shl 24) or (x * 1234567 + y * 7654321) })
+        val cut = Base64.getEncoder().encodeToString(full.copyOf(full.size / 2))
+        // Whatever the decoder makes of half a PNG, the booth's build never throws and the other modes are intact.
+        val config = withLogoAndCaption
+        val all = photoOverlaysForAllModes(config, cut, false, measurer)
+        assertEquals(PhotoBoothMode.entries.toSet(), all.keys)
+        assertNotNull(all.getValue(PhotoBoothMode.STRIP).caption)
+        assertNull(PhotoBoothOverlayFactory.logoFrameOrNull("AAAA"))
+        assertNull(PhotoBoothOverlayFactory.logoFrameOrNull(Base64.getEncoder().encodeToString(full.copyOf(30))))
+    }
+
+    @Test fun theAllModesBuildSharesOneLogoAndKeepsTheRules() {
+        val all = photoOverlaysForAllModes(withLogoAndCaption, logo, false, measurer)
+        val logos = all.values.mapNotNull { it.logo }
+        assertEquals(4, logos.size)
+        assertTrue(logos.all { it === logos.first() })
+        assertNull(all.getValue(PhotoBoothMode.SINGLE).caption)
+        assertNotNull(all.getValue(PhotoBoothMode.POLAROID).caption)
+        val dark = photoOverlaysForAllModes(withLogoAndCaption, logo, true, measurer)
+        assertTrue(dark.getValue(PhotoBoothMode.STRIP).caption!!.argb.any { it == 0xFFF2F2F2.toInt() })
+        assertTrue(dark.getValue(PhotoBoothMode.POLAROID).caption!!.argb.any { it == 0xFF1A1A1A.toInt() })
+        assertNull(photoOverlaysForAllModes(withLogoAndCaption.copy(logo = false), logo, false, measurer).getValue(PhotoBoothMode.STRIP).logo)
+    }
 }
