@@ -1,32 +1,27 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {
-  getFirestore,
-  connectFirestoreEmulator,
-  doc,
-  getDoc,
-  setLogLevel,
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { applyStaticI18n, currentLang, setLang, t } from "./photobooth-i18n.js?v=pb-1";
-import { EMULATOR_PORTS, isLocalDev, loadConfig, parseOrgPath } from "./firebase-env.js?v=mist-1";
+import { applyStaticI18n, currentLang, setLang, t } from "./photobooth-i18n.js?v=pb-2";
+import { EMULATOR_PORTS, SDK, isLocalDev, loadConfig, parseOrgPath } from "./firebase-env.js?v=mist-1";
 import {
   asMillis,
   bucketAllowed,
+  buttonMode,
   cleanOrgName,
   cleanPhotos,
   fileNameFrom,
   formatUntil,
   linkState,
   photoUrl,
-  validLinkId,
-} from "./photobooth-common.js?v=pb-1";
+  safePath,
+} from "./photobooth-common.js?v=pb-2";
 
 // The download page of a PhotoBooth link (/b/{orgId}/{linkId}). Every failure ends on the same
 // neutral card, and nothing here ever names the link, the organisation or a photo address in the
-// console or in web storage.
+// console or in web storage. The Firebase SDK is imported inside main(), so even a failed import of
+// it ends on that card.
 
 const ROW_UNIT = 2; // px, matches grid-auto-rows in photobooth.css
 const MAX_TIMER = 60 * 60 * 1000;
 const PAUSE_BETWEEN_DOWNLOADS = 700;
+const FETCH_TIMEOUT = 45_000;
 
 const loadingEl = document.getElementById("state-loading");
 const closedEl = document.getElementById("state-closed");
@@ -45,8 +40,12 @@ const prevBtn = document.getElementById("viewer-prev");
 const nextBtn = document.getElementById("viewer-next");
 const viewerDownloadBtn = document.getElementById("viewer-download");
 const counterEl = document.getElementById("viewer-counter");
+const statusEl = document.getElementById("status");
+const viewerStatusEl = document.getElementById("viewer-status");
 
 const touch = window.matchMedia("(pointer: coarse)").matches;
+// On a phone the share sheet is what leads to the photo library.
+const canShareFiles = touch && typeof navigator.share === "function" && typeof navigator.canShare === "function";
 
 let link = null; // { orgId, bucket, host, until, photos }
 let tiles = []; // { item, button, img, missing }
@@ -55,7 +54,12 @@ let expiryTimer = 0;
 let viewerIndex = -1;
 let lastFocus = null;
 let savedScroll = 0;
-let busy = false;
+let busy = false; // the direct path is fetching and owns the button label
+let refused = false; // fetch is refused (no CORS on the bucket): files are reached by their address
+const objectUrls = new Set();
+// Full photos kept in memory so that share() can run inside the tap. All dropped by closePage().
+let viewerFile = null; // { index, file, failed } for the photo open in the full-screen view
+const all = { started: false, followed: false, files: new Map(), failed: new Set() };
 
 class HttpError extends Error {}
 
@@ -73,6 +77,11 @@ function closePage() {
   gridEl.replaceChildren();
   tiles = [];
   link = null;
+  viewerFile = null;
+  all.files.clear();
+  all.failed.clear();
+  objectUrls.forEach((url) => URL.revokeObjectURL(url));
+  objectUrls.clear();
   show(closedEl);
   refreshTitle();
 }
@@ -116,7 +125,10 @@ function renderTexts() {
   refreshTitle();
   if (!link) return;
   untilEl.textContent = t("until", { date: formatUntil(link.until, currentLang()) });
-  allBtn.textContent = t(link.photos.length > 1 ? "downloadAll" : "download");
+  renderAllButton();
+  [statusEl, viewerStatusEl].forEach((el) => {
+    if (el.dataset.key) el.textContent = t(el.dataset.key);
+  });
   tiles.forEach((tile, i) => {
     if (tile.missing) tile.missing.textContent = t("missing");
     else tile.img.alt = altFor(i);
@@ -124,6 +136,7 @@ function renderTexts() {
   if (viewerIndex >= 0) {
     viewerImg.alt = altFor(viewerIndex);
     viewerEl.setAttribute("aria-label", altFor(viewerIndex));
+    renderViewerButton();
   }
 }
 
@@ -152,6 +165,7 @@ function markMissing(i) {
   tile.missing = missing;
   tile.button.disabled = true;
   layoutGrid();
+  renderAllButton();
 }
 
 function buildGrid() {
@@ -219,6 +233,9 @@ function showViewerPhoto(i) {
   nextBtn.hidden = !several;
   prevBtn.disabled = i === 0;
   nextBtn.disabled = i === link.photos.length - 1;
+  hideStatus(viewerStatusEl);
+  prepareViewerFile(i);
+  renderViewerButton();
   if (document.activeElement && document.activeElement.disabled) viewerDownloadBtn.focus();
 }
 
@@ -237,6 +254,8 @@ function closeViewer(restoreFocus = true) {
   viewerEl.classList.add("hidden");
   viewerImg.removeAttribute("src");
   viewerIndex = -1;
+  viewerFile = null;
+  hideStatus(viewerStatusEl);
   document.documentElement.classList.remove("pb-locked");
   window.scrollTo(0, savedScroll);
   if (restoreFocus && lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
@@ -253,7 +272,7 @@ function bindViewer() {
   closeBtn.addEventListener("click", () => closeViewer());
   prevBtn.addEventListener("click", () => step(-1));
   nextBtn.addEventListener("click", () => step(1));
-  viewerDownloadBtn.addEventListener("click", () => downloadOne(viewerIndex, viewerDownloadBtn));
+  viewerDownloadBtn.addEventListener("click", onViewerDownload);
   viewerImg.addEventListener("error", () => {
     if (viewerImg.getAttribute("src")) viewerImg.classList.add("pb-failed");
   });
@@ -290,30 +309,72 @@ function bindViewer() {
 }
 
 // ---------- Downloads ----------
+//
+// The rule that makes the photo library reachable on a phone: navigator.share() is only ever called
+// synchronously inside a tap handler (shareInTap), with files already in memory. Safari refuses a
+// share() that comes after an await, because the tap has expired by then.
 
-async function fetchFile(i) {
-  // A rejected fetch (no CORS on the bucket) throws a TypeError; a refusal from Storage is an HttpError.
-  const response = await fetch(fullUrl(i), { credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
-  if (!response.ok) throw new HttpError();
-  const blob = await response.blob();
-  return new File([blob], fileNameFrom(response.headers.get("content-disposition"), i + 1), { type: "image/jpeg" });
+function showStatus(el, key) {
+  el.dataset.key = key;
+  el.textContent = t(key);
+  el.classList.remove("hidden");
 }
 
-/** On a phone, the share sheet is what leads to the photo library. */
-async function share(files) {
-  if (!touch || !navigator.canShare || !navigator.share) return false;
+function hideStatus(el) {
+  delete el.dataset.key;
+  el.textContent = "";
+  el.classList.add("hidden");
+}
+
+/** The full photo as a File. HttpError: Storage refused or the wait was too long; TypeError: fetch refused. */
+async function fetchFile(i) {
+  const url = fullUrl(i);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
+  try {
+    const response = await fetch(url, {
+      credentials: "omit",
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new HttpError();
+    const blob = await response.blob();
+    return new File([blob], fileNameFrom(response.headers.get("content-disposition"), i + 1), { type: "image/jpeg" });
+  } catch (error) {
+    if (error && error.name === "AbortError") throw new HttpError();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Records why a fetch failed: a refusal of fetch itself means every file goes by its address. */
+function noteFailure(error, failedSet, i) {
+  if (error instanceof HttpError) failedSet.add(i);
+  else refused = true;
+}
+
+/**
+ * Opens the share sheet. Call only from a tap handler, before any await: share() must run while
+ * the tap is still active. Returns false when the files cannot be shared at all.
+ */
+function shareInTap(files) {
   try {
     if (!navigator.canShare({ files })) return false;
-    await navigator.share({ files });
+    navigator.share({ files }).catch(() => {
+      // AbortError: the sheet was closed. NotAllowedError: the tap was not accepted. Either way the
+      // button stays ready and the next tap tries again; nothing goes to Files instead.
+    });
     return true;
-  } catch (error) {
-    // Closing the sheet is an answer; anything else (the tap is too old for a sheet) falls back.
-    return Boolean(error && error.name === "AbortError");
+  } catch {
+    return false;
   }
 }
 
 function saveFile(file) {
   const url = URL.createObjectURL(file);
+  objectUrls.add(url);
   const a = document.createElement("a");
   a.href = url;
   a.download = file.name;
@@ -321,11 +382,28 @@ function saveFile(file) {
   document.body.append(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+    objectUrls.delete(url);
+  }, 60_000);
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function saveFilesOneByOne(files) {
+  for (const [n, file] of files.entries()) {
+    if (!stillOpen()) return;
+    if (n > 0) await pause(PAUSE_BETWEEN_DOWNLOADS);
+    saveFile(file);
+  }
 }
 
 /** The file is stored as an attachment: following its address downloads it and stays here. */
-function followAttachment(i) {
+function followAttachment(i, status) {
+  if (navigator.onLine === false) {
+    showStatus(status, "offline");
+    return false;
+  }
   const a = document.createElement("a");
   a.href = fullUrl(i);
   a.rel = "noreferrer noopener";
@@ -333,73 +411,222 @@ function followAttachment(i) {
   document.body.append(a);
   a.click();
   a.remove();
+  return true;
 }
 
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function followAll(indexes) {
+  for (const [n, i] of indexes.entries()) {
+    if (n > 0) await pause(PAUSE_BETWEEN_DOWNLOADS);
+    if (!stillOpen() || !followAttachment(i, statusEl)) return;
+  }
+}
 
-async function withBusy(button, labelKey, work) {
+/** The direct path (no share sheet): the label says "preparing" while the files are fetched. */
+async function withBusy(button, render, work) {
   if (busy || !stillOpen()) return;
   busy = true;
   const label = button.querySelector("[data-i18n]") || button;
-  const previous = label.textContent;
   label.textContent = t("preparing");
-  button.disabled = true;
   button.setAttribute("aria-busy", "true");
   try {
     await work();
   } catch {
-    /* Nothing to say beyond what the page already shows. */
+    /* Nothing to say beyond the status line the work may have shown. */
   } finally {
     busy = false;
-    button.disabled = false;
     button.removeAttribute("aria-busy");
-    label.textContent = labelKey ? t(labelKey) : previous;
-    stillOpen();
+    if (stillOpen()) render();
   }
 }
 
-function downloadOne(i, button) {
-  return withBusy(button, "download", async () => {
+function setLabel(button, text, waiting) {
+  const label = button.querySelector("[data-i18n]") || button;
+  label.textContent = text;
+  button.classList.toggle("pb-waiting", waiting);
+  if (waiting) button.setAttribute("aria-busy", "true");
+  else button.removeAttribute("aria-busy");
+}
+
+// ---------- One photo (full-screen view) ----------
+
+function prepareViewerFile(i) {
+  viewerFile = null;
+  if (!canShareFiles || refused) return;
+  if (all.files.has(i)) {
+    viewerFile = { index: i, file: all.files.get(i), failed: false };
+    return;
+  }
+  const entry = { index: i, file: null, failed: false };
+  viewerFile = entry;
+  fetchFile(i)
+    .then(
+      (file) => {
+        if (!closed) entry.file = file;
+      },
+      (error) => {
+        if (closed) return;
+        if (error instanceof HttpError) entry.failed = true;
+        else refused = true;
+      },
+    )
+    .finally(() => {
+      if (!closed && viewerFile === entry) renderViewerButton();
+    });
+}
+
+function viewerMode() {
+  return buttonMode({
+    canShare: canShareFiles,
+    started: true,
+    total: 1,
+    ready: viewerFile && viewerFile.file ? 1 : 0,
+    failed: viewerFile && viewerFile.failed ? 1 : 0,
+    refused,
+  });
+}
+
+function renderViewerButton() {
+  if (busy || viewerIndex < 0) return;
+  const mode = viewerMode();
+  setLabel(viewerDownloadBtn, t(mode === "preparing" ? "preparing" : "download"), mode === "preparing");
+}
+
+function onViewerDownload() {
+  if (!stillOpen() || viewerIndex < 0) return;
+  const i = viewerIndex;
+  const mode = viewerMode();
+  if (mode === "preparing") return;
+  if (mode === "share") {
+    // Synchronous, inside the tap.
+    if (!shareInTap([viewerFile.file])) saveFile(viewerFile.file);
+    return;
+  }
+  if (viewerFile && viewerFile.failed) {
+    showStatus(viewerStatusEl, "notSaved");
+    return;
+  }
+  if (refused) {
+    followAttachment(i, viewerStatusEl);
+    return;
+  }
+  withBusy(viewerDownloadBtn, renderViewerButton, async () => {
     let file;
     try {
       file = await fetchFile(i);
     } catch (error) {
-      if (!(error instanceof HttpError) && stillOpen()) followAttachment(i);
-      return;
-    }
-    if (!stillOpen()) return;
-    if (!(await share([file]))) saveFile(file);
-  });
-}
-
-function downloadAll() {
-  const key = link.photos.length > 1 ? "downloadAll" : "download";
-  return withBusy(allBtn, key, async () => {
-    const wanted = tiles.map((tile, i) => (tile.missing ? -1 : i)).filter((i) => i >= 0);
-    const results = await Promise.allSettled(wanted.map((i) => fetchFile(i)));
-    if (!stillOpen()) return;
-    const refused = results.some((r) => r.status === "rejected" && !(r.reason instanceof HttpError));
-    if (refused) {
-      for (const [n, i] of wanted.entries()) {
-        if (!stillOpen()) return;
-        if (n > 0) await pause(PAUSE_BETWEEN_DOWNLOADS);
-        followAttachment(i);
+      if (!stillOpen()) return;
+      if (error instanceof HttpError) showStatus(viewerStatusEl, "notSaved");
+      else {
+        refused = true;
+        followAttachment(i, viewerStatusEl);
       }
       return;
     }
-    const files = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
-    if (!files.length || (await share(files))) return;
-    for (const [n, file] of files.entries()) {
-      if (!stillOpen()) return;
-      if (n > 0) await pause(PAUSE_BETWEEN_DOWNLOADS);
-      saveFile(file);
+    if (stillOpen()) saveFile(file);
+  });
+}
+
+// ---------- All photos ----------
+
+function wantedIndexes() {
+  return tiles.map((tile, i) => (tile.missing ? -1 : i)).filter((i) => i >= 0);
+}
+
+function allProgress() {
+  const wanted = wantedIndexes();
+  const ready = wanted.filter((i) => all.files.has(i)).length;
+  const failed = wanted.filter((i) => all.failed.has(i)).length;
+  const mode = buttonMode({ canShare: canShareFiles, started: all.started, total: wanted.length, ready, failed, refused });
+  return { mode, wanted, ready, failed, total: wanted.length };
+}
+
+function renderAllButton() {
+  if (busy || !link) return;
+  const p = allProgress();
+  let text = t(link.photos.length > 1 ? "downloadAll" : "download");
+  if (p.mode === "preparing") text = `${t("preparing")} ${t("progress", { done: p.ready + p.failed, total: p.total })}`;
+  else if (p.mode === "share") text = p.ready === 1 ? t("saveOne") : t("saveAll", { n: p.ready });
+  setLabel(allBtn, text, p.mode === "preparing");
+}
+
+/** Called each time a background fetch ends. */
+function onAllProgress() {
+  if (closed) return;
+  const p = allProgress();
+  if (refused && !all.followed) {
+    // No CORS on the bucket: the files are reached by their address, as without a share sheet.
+    all.followed = true;
+    all.files.clear();
+    followAll(p.wanted);
+  } else if (all.started && p.mode !== "preparing" && p.failed > 0) {
+    showStatus(statusEl, "someNotSaved");
+  }
+  renderAllButton();
+}
+
+function startAll() {
+  all.started = true;
+  hideStatus(statusEl);
+  for (const i of wantedIndexes()) {
+    if (all.files.has(i) || all.failed.has(i)) continue;
+    if (viewerFile && viewerFile.index === i && viewerFile.file) {
+      all.files.set(i, viewerFile.file);
+      continue;
     }
+    fetchFile(i)
+      .then(
+        (file) => {
+          if (!closed && !refused) all.files.set(i, file);
+        },
+        (error) => {
+          if (!closed) noteFailure(error, all.failed, i);
+        },
+      )
+      .finally(onAllProgress);
+  }
+  onAllProgress();
+}
+
+function onDownloadAll() {
+  if (!stillOpen() || busy) return;
+  const p = allProgress();
+  if (p.mode === "preparing") return;
+  if (p.mode === "share") {
+    const files = p.wanted.filter((i) => all.files.has(i)).map((i) => all.files.get(i));
+    // Synchronous, inside the tap. A set the sheet will not take is saved file by file.
+    if (!shareInTap(files)) saveFilesOneByOne(files);
+    return;
+  }
+  if (p.mode === "start") {
+    startAll();
+    return;
+  }
+  hideStatus(statusEl);
+  if (refused) {
+    followAll(p.wanted);
+    return;
+  }
+  withBusy(allBtn, renderAllButton, async () => {
+    const results = await Promise.allSettled(p.wanted.map((i) => fetchFile(i)));
+    if (!stillOpen()) return;
+    if (results.some((r) => r.status === "rejected" && !(r.reason instanceof HttpError))) {
+      refused = true;
+      await followAll(p.wanted);
+      return;
+    }
+    const files = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
+    await saveFilesOneByOne(files);
+    if (files.length < p.wanted.length && stillOpen()) showStatus(statusEl, "someNotSaved");
   });
 }
 
 // ---------- Start ----------
 
 async function readLink(path) {
+  const [{ initializeApp }, { getFirestore, connectFirestoreEmulator, doc, getDoc, setLogLevel }] = await Promise.all([
+    import(`${SDK}/firebase-app.js`),
+    import(`${SDK}/firebase-firestore.js`),
+  ]);
   setLogLevel("silent");
   const config = await loadConfig();
   const app = initializeApp(config);
@@ -421,16 +648,13 @@ async function readLink(path) {
 
 async function main() {
   bindLanguage();
-  const path = parseOrgPath("b");
-  if (!path || !validLinkId(path.id)) {
+  // parseOrgPath decodes the address and throws on a malformed escape: safePath turns that into null.
+  const path = safePath(() => parseOrgPath("b"));
+  if (!path) {
     closePage();
     return;
   }
-  try {
-    link = await readLink(path);
-  } catch {
-    link = null;
-  }
+  link = await readLink(path);
   if (!link) {
     closePage();
     return;
@@ -442,7 +666,7 @@ async function main() {
   hintEl.classList.toggle("hidden", !touch);
   buildGrid();
   bindViewer();
-  allBtn.addEventListener("click", downloadAll);
+  allBtn.addEventListener("click", onDownloadAll);
   renderTexts();
   show(galleryEl);
   layoutGrid();
@@ -453,4 +677,5 @@ async function main() {
   watchExpiry();
 }
 
-main();
+// Whatever goes wrong (address, network, SDK import, rules), the page ends on the closed card.
+main().catch(() => closePage());

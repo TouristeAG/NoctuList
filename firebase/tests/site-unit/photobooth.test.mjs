@@ -12,7 +12,10 @@ const {
   cleanOrgName,
   validLinkId,
   fileNameFrom,
+  buttonMode,
+  safePath,
 } = await import("../site/photobooth-common.js");
+const { parseOrgPath } = await import("../site/firebase-env.js");
 const { TRANSLATIONS } = await import("../site/photobooth-i18n.js");
 
 const site = (name) => readFileSync(new URL(`../site/${name}`, import.meta.url), "utf8");
@@ -62,6 +65,10 @@ test("linkState: closed for expired, closed, missing or malformed data", () => {
   assert.equal(linkState(link({ photos: "nope" }), NOW), "closed");
   assert.equal(linkState(link({ bucket: "" }), NOW), "closed");
   assert.equal(linkState(link({ bucket: 3 }), NOW), "closed");
+  const DAY = 24 * 60 * 60 * 1000;
+  assert.equal(linkState(link({ expiresAtMillis: NOW + 31 * DAY }), NOW), "open");
+  assert.equal(linkState(link({ expiresAtMillis: NOW + 31 * DAY + 1 }), NOW), "closed");
+  assert.equal(linkState(link({ expiresAtMillis: String(NOW + 400 * DAY) }), NOW), "closed");
   const noExpiry = link();
   delete noExpiry.expiresAtMillis;
   assert.equal(linkState(noExpiry, NOW), "closed");
@@ -80,6 +87,9 @@ test("cleanPhotos: keeps valid ids and sizes, at most 20", () => {
     photo({ h: -3 }),
     photo({ w: "1200" }),
     photo({ h: Number.NaN }),
+    photo({ w: 20001 }),
+    photo({ h: 1e9 }),
+    photo({ w: Infinity }),
     null,
     "x",
   ];
@@ -88,6 +98,7 @@ test("cleanPhotos: keeps valid ids and sizes, at most 20", () => {
   const kept = cleanPhotos({ photos: many });
   assert.equal(kept.length, 20);
   assert.equal(kept[0].id, many[0].id);
+  assert.deepEqual(cleanPhotos({ photos: [photo({ w: 20000, h: 20000 })] }), [{ id: ID, w: 20000, h: 20000 }]);
   assert.deepEqual(cleanPhotos({ photos: {} }), []);
   assert.deepEqual(cleanPhotos(null), []);
 });
@@ -110,6 +121,9 @@ test("cleanOrgName: text only, trimmed, at most 80 characters", () => {
   assert.equal(cleanOrgName({ orgName: "  Les   Noctambules \n" }), "Les Noctambules");
   assert.equal(cleanOrgName({ orgName: "x".repeat(200) }).length, 80);
   assert.equal(cleanOrgName({ orgName: "🦉".repeat(90) }), "🦉".repeat(80));
+  assert.equal(cleanOrgName({ orgName: "Les \u202eselubmatcoN\u202c" }), "Les selubmatcoN");
+  assert.equal(cleanOrgName({ orgName: "\u2066A\u2069\u200e \u200fB\u202a\u202b\u202d\u2067\u2068" }), "A B");
+  assert.equal(cleanOrgName({ orgName: "\u202e\u202e" }), "");
   assert.equal(cleanOrgName({ orgName: 12 }), "");
   assert.equal(cleanOrgName(null), "");
 });
@@ -126,6 +140,48 @@ test("fileNameFrom: the stored name when it is a photobooth name, else a numbere
   assert.equal(fileNameFrom('attachment; filename="photobooth-20261206-2215-3.jpg"', 3), "photobooth-20261206-2215-3.jpg");
   assert.equal(fileNameFrom('attachment; filename="../../evil.exe"', 2), "photobooth-2.jpg");
   assert.equal(fileNameFrom(null, 1), "photobooth-1.jpg");
+});
+
+// The page's route: parseOrgPath("b") from firebase-env.js, read through safePath.
+function pathFrom(pathname) {
+  globalThis.location = { pathname, hostname: "example.org" };
+  return safePath(() => parseOrgPath("b"));
+}
+
+test("safePath: any malformed address is null, never a throw", () => {
+  assert.deepEqual(pathFrom("/b/demo-org/abcdefghijklmnopqrstuvwx"), { orgId: "demo-org", id: "abcdefghijklmnopqrstuvwx" });
+  assert.deepEqual(pathFrom("/b/demo-org/abcdefghijklmnopqrstuvwx/"), { orgId: "demo-org", id: "abcdefghijklmnopqrstuvwx" });
+  for (const bad of [
+    "/b/%E0%A4%A/abc",
+    "/b/demo-org/%E0%A4%A",
+    "/b/%/abcdefghijklmnopqrstuvwx",
+    "/b/demo-org/short",
+    "/b/demo-org/abcdefghijklmnopqrstuvw_",
+    "/b/..%2Fx/abcdefghijklmnopqrstuvwx",
+    "/b/demo-org",
+    "/b",
+    "/",
+    "",
+  ]) {
+    assert.equal(pathFrom(bad), null, String(bad));
+  }
+  assert.equal(safePath(() => { throw new URIError("URI malformed"); }), null);
+  assert.equal(safePath(() => null), null);
+});
+
+test("buttonMode: share only once every fetchable file is in memory", () => {
+  const base = { canShare: true, started: true, total: 8, ready: 0, failed: 0, refused: false };
+  assert.equal(buttonMode({ ...base, canShare: false }), "direct");
+  assert.equal(buttonMode({ ...base, refused: true }), "direct");
+  assert.equal(buttonMode({ ...base, refused: true, ready: 3 }), "direct");
+  assert.equal(buttonMode({ ...base, started: false }), "start");
+  assert.equal(buttonMode({ ...base, ready: 3 }), "preparing");
+  assert.equal(buttonMode({ ...base, ready: 5, failed: 2 }), "preparing");
+  assert.equal(buttonMode({ ...base, ready: 6, failed: 2 }), "share");
+  assert.equal(buttonMode({ ...base, ready: 8 }), "share");
+  assert.equal(buttonMode({ ...base, failed: 8 }), "direct");
+  assert.equal(buttonMode({ ...base, total: 1, ready: 1 }), "share");
+  assert.equal(buttonMode({ ...base, total: 0 }), "direct");
 });
 
 test("formatUntil: a readable date in each language", () => {
@@ -173,6 +229,10 @@ test("page: markers, robots, referrer, the three sections", () => {
 });
 
 test("page script: no token address, no storage SDK, no innerHTML, no console, no web storage", () => {
+  const page = site("photobooth.js");
+  // The SDK is imported inside main's try, so a failed import still ends on the closed card.
+  assert.ok(!/^import .*gstatic/m.test(page), "the SDK must be imported dynamically");
+  assert.ok(/main\(\)\.catch\(/.test(page), "main() must end on the closed card whatever happens");
   for (const name of ["photobooth.js", "photobooth-common.js"]) {
     const js = site(name);
     for (const banned of ["getDownloadURL", "downloadTokens", "token=", "firebase-storage", "innerHTML", "console.", "localStorage", "sessionStorage"]) {

@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=ns-3" />
   <script src="/theme.js?v=mist-1"></script>
   <link rel="stylesheet" href="/theme.css?v=root-1" />
-  <link rel="stylesheet" href="/photobooth.css?v=pb-1" />
+  <link rel="stylesheet" href="/photobooth.css?v=pb-2" />
 </head>
 <body class="pb">
   <canvas id="topo" aria-hidden="true"></canvas>
@@ -51,6 +51,7 @@
         <p data-i18n="kept">The association keeps a copy of these photos.</p>
       </div>
       <div class="pb-bar">
+        <p class="pb-status hidden" id="status" role="status"></p>
         <button type="button" class="primary" id="download-all" data-i18n="downloadAll">Download all</button>
       </div>
     </div>
@@ -63,6 +64,7 @@
     <figure class="pb-stage" id="viewer-stage">
       <img id="viewer-img" alt="" />
     </figure>
+    <p class="pb-viewer-status hidden" id="viewer-status" role="status"></p>
     <div class="pb-viewer-bar">
       <button type="button" class="pb-round" id="viewer-prev" data-i18n-aria="previous">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
@@ -77,6 +79,6 @@
     </div>
   </div>
   <script type="module" src="/topo.js?v=topo-perf-1"></script>
-  <script type="module" src="/photobooth.js?v=pb-1"></script>
+  <script type="module" src="/photobooth.js?v=pb-2"></script>
 </body>
 </html>
