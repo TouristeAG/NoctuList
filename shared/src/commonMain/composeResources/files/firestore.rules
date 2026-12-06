@@ -1,5 +1,5 @@
 rules_version = '2';
-// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 23
+// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 24
 // Republish this exact file in Firebase Console → Firestore → Rules after every app update,
 // otherwise members that already exist cannot re-join their organization.
 service cloud.firestore {
@@ -926,9 +926,69 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // PhotoBooth sharing. Photo records and download links can be sensitive: members may only
+    // create them; reading, listing, changing and deleting is for organisation admins. The one public
+    // access is a targeted get of an open, unexpired link. The catch-all below excludes both
+    // collections, because overlapping matches are OR-ed.
+    function photoBoothDays31() {
+      return 31 * 24 * 60 * 60 * 1000;
+    }
+
+    match /orgs/{orgId}/photoBoothPhotos/{photoId} {
+      allow create: if isMember(orgId)
+        && photoId.matches('^[A-Za-z0-9_-]{21}$')
+        && request.resource.data.keys().hasOnly(['schema', 'takenAtMillis', 'mode', 'look', 'width',
+             'height', 'sizeBytes', 'openUntil', 'createdAtMillis', 'json'])
+        && request.resource.data.keys().hasAll(['schema', 'takenAtMillis', 'mode', 'look', 'width',
+             'height', 'sizeBytes', 'openUntil', 'createdAtMillis'])
+        && request.resource.data.schema == 1
+        && request.resource.data.takenAtMillis is number
+        && request.resource.data.width is number
+        && request.resource.data.height is number
+        && request.resource.data.sizeBytes is number
+        && request.resource.data.openUntil is number
+        && request.resource.data.createdAtMillis is number
+        && request.resource.data.mode is string && request.resource.data.mode.size() <= 64
+        && request.resource.data.look is string && request.resource.data.look.size() <= 200
+        && request.resource.data.openUntil > request.time.toMillis()
+        && request.resource.data.openUntil <= request.time.toMillis() + photoBoothDays31()
+        && (!('json' in request.resource.data) || request.resource.data.json is string);
+      allow get, list, update, delete: if isOrgAdmin(orgId);
+    }
+
+    match /orgs/{orgId}/photoBoothLinks/{linkId} {
+      // Targeted get only (never list), without sign-in, while the link is open and unexpired.
+      allow get: if resource.data.status == 'OPEN'
+        && request.time.toMillis() < asMillis(resource.data.expiresAtMillis);
+      allow create: if isMember(orgId)
+        && linkId.matches('^[A-Za-z0-9]{24}$')
+        && request.resource.data.keys().hasOnly(['schema', 'status', 'createdAtMillis',
+             'expiresAtMillis', 'bucket', 'orgName', 'photos', 'json'])
+        && request.resource.data.keys().hasAll(['schema', 'status', 'createdAtMillis',
+             'expiresAtMillis', 'bucket', 'orgName', 'photos'])
+        && request.resource.data.schema == 1
+        && request.resource.data.status == 'OPEN'
+        && request.resource.data.createdAtMillis is number
+        && request.resource.data.expiresAtMillis is number
+        && request.resource.data.expiresAtMillis > request.time.toMillis()
+        && request.resource.data.expiresAtMillis <= request.time.toMillis() + photoBoothDays31()
+        && request.resource.data.bucket is string && request.resource.data.bucket.size() <= 200
+        && request.resource.data.orgName is string && request.resource.data.orgName.size() <= 80
+        // Rules cannot loop, so the elements of photos are not validated one by one.
+        && request.resource.data.photos is list
+        && request.resource.data.photos.size() >= 1 && request.resource.data.photos.size() <= 20
+        && (!('json' in request.resource.data) || request.resource.data.json is string);
+      allow get, list, update, delete: if isOrgAdmin(orgId);
+    }
+
     match /orgs/{orgId}/{document=**} {
-      allow read: if isMember(orgId);
+      // request.path, not document: for a list query document is not bound in this match.
+      allow read: if isMember(orgId)
+        && request.path[5] != 'photoBoothPhotos'
+        && request.path[5] != 'photoBoothLinks';
       allow write: if isMember(orgId)
+        && document[0] != 'photoBoothPhotos'
+        && document[0] != 'photoBoothLinks'
         && document[0] != 'transfers'
         && document[0] != 'members'
         && document[0] != 'metadata'

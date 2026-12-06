@@ -363,4 +363,30 @@ class FirestoreCodecAndRulesShapeTest {
         assertTrue(rules.contains("match /orgs/{orgId}/{document=**}"))
         assertFalse(rules.contains("'cloakroomCards'"), "cloakroomCards must not be excluded from the catch-all")
     }
+
+    @Test
+    fun firestoreRules_catchAllExcludesPhotoBoothCollectionsAndCopiesAreIdentical() {
+        val repoRules = sequenceOf(
+            File("firebase/firestore.rules"),
+            File("../firebase/firestore.rules"),
+        ).firstOrNull { it.exists() }?.readText()
+            ?: error("firestore.rules not found via repo path")
+        val bundledRules = sequenceOf(
+            File("shared/src/commonMain/composeResources/files/firestore.rules"),
+            File("src/commonMain/composeResources/files/firestore.rules"),
+        ).firstOrNull { it.exists() }?.readText()
+            ?: error("bundled firestore.rules not found via repo path")
+        assertEquals(repoRules, bundledRules, "the two copies of firestore.rules must be identical")
+
+        val catchAll = Regex("""match /orgs/\{orgId\}/\{document=\*\*\} \{([\s\S]*)""")
+            .find(repoRules)?.groupValues?.get(1)
+            ?: error("catch-all match not found")
+        val read = catchAll.substringAfter("allow read:").substringBefore("allow write:")
+        val write = catchAll.substringAfter("allow write:")
+        // Reads use request.path[5] because `document` is unbound for list queries.
+        for (name in listOf("photoBoothPhotos", "photoBoothLinks")) {
+            assertTrue(read.contains("request.path[5] != '$name'"))
+            assertTrue(write.contains("document[0] != '$name'"))
+        }
+    }
 }
