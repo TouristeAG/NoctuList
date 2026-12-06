@@ -5,7 +5,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -62,12 +61,14 @@ import com.eventmanager.app.ui.screens.cloakroom.CloakroomConfirmDialog
 import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -126,6 +127,9 @@ fun PhotoBoothFlow(
         }
     }
 
+    // The booth's preview, for the capture below: it shows each shot as soon as it is taken.
+    val previewRef = remember { AtomicReference<BoothPreview?>() }
+
     // The white screen lights the faces: it is on before the frame is grabbed and fades once the camera returns.
     val fillLight = remember { BoothFillLight() }
 
@@ -136,7 +140,11 @@ fun PhotoBoothFlow(
         scope to PhotoBoothController(
             scope = scope,
             session = holder.session,
-            capture = { if (currentConfig.fillLight) fillLight.during { currentCamera.capture() } else currentCamera.capture() },
+            capture = {
+                val shot = if (currentConfig.fillLight) fillLight.during { currentCamera.capture() } else currentCamera.capture()
+                if (shot != null) previewRef.get()?.showShot(shot)
+                shot
+            },
             process = { mode, shots -> composeSessionPhoto(mode, shots, currentAppearance, currentOverlays.value[mode] ?: PhotoOverlays(), holder.store) },
             onTick = { left ->
                 if (currentConfig.sound) {
@@ -160,9 +168,11 @@ fun PhotoBoothFlow(
     LaunchedEffect(controller, config.timerSeconds) { controller.applyDefaultTimer() }
     // "Finish" asked first: the group has photos it never retrieved.
     var confirmFinish by remember { mutableStateOf(false) }
+    // The back arrow of the capture screen, exit lock off: the same question before the session ends.
+    var confirmLeave by remember { mutableStateOf(false) }
     // Every end of a group, whatever ends it: nothing of theirs stays open or ready for the next one.
     val endGroup: () -> Unit = remember(controller) {
-        { cameraSheetOpen = false; sampleFrameUsable = false; confirmFinish = false; controller.endSession() }
+        { cameraSheetOpen = false; sampleFrameUsable = false; confirmFinish = false; confirmLeave = false; previewRef.get()?.releaseShot(); controller.endSession() }
     }
     val finish: () -> Unit = { if (controller.finishNeedsConfirmation()) confirmFinish = true else endGroup() }
     DisposableEffect(controller) {
@@ -188,7 +198,13 @@ fun PhotoBoothFlow(
     }
     val exitLockOn = remember(settingsManager) { settingsManager.isPhotoBoothExitLockEnabled() }
     // With the exit lock on, the admin check is shown by the space, with this booth and its camera gone.
-    val requestExit: () -> Unit = { if (exitLockOn) onAdminCheck(PhotoBoothAuthTarget.Exit) else leave() }
+    val requestExit: () -> Unit = {
+        when {
+            exitLockOn -> onAdminCheck(PhotoBoothAuthTarget.Exit)
+            controller.finishNeedsConfirmation() -> confirmLeave = true
+            else -> leave()
+        }
+    }
     val requestSettings: () -> Unit = { if (exitLockOn) onAdminCheck(PhotoBoothAuthTarget.Settings) else onOpenSettings() }
 
     KeepScreenAwakeForSpace(KeepAwakeSpace.PhotoBooth)
@@ -210,6 +226,7 @@ fun PhotoBoothFlow(
     LaunchedEffect(screen) { holder.setBusyFor(screen) }
     LaunchedEffect(screen) { if (screen != BoothScreen.Capture) cameraSheetOpen = false }
     LaunchedEffect(screen) { if (screen != BoothScreen.Gallery) confirmFinish = false }
+    LaunchedEffect(screen) { if (screen != BoothScreen.Capture) confirmLeave = false }
 
     // Is sharing in service? Checked when the booth opens, and again when the gallery opens if it was not ready.
     // One check at a time; a failed check leaves the button, and the share then says what is wrong.
@@ -248,17 +265,37 @@ fun PhotoBoothFlow(
 
     val bannerSecondsLeft by holder.bannerSecondsLeft.collectAsState()
 
-    // One preview moved between the screens, so its last rendered frame survives a change of screen.
-    val preview = remember(camera, look) {
-        movableContentOf { modifier: Modifier, previewMode: PhotoBoothMode, frozen: Boolean ->
-            val live by camera.preview.collectAsState()
-            val group by holder.session.epochs.collectAsState()
-            // The frame shown when the shots were taken, kept still while the photo develops.
-            val still = remember { LastValue<PhotoFrame>() }
-            if (!frozen && live != null) still.value = live
-            PhotoBoothPreview(if (frozen) still.value ?: live else live, look, previewMode, modifier, group)
+    // One preview for the whole booth, above the screens: it stays live through the countdown and between the shots.
+    val group by holder.session.epochs.collectAsState()
+    val boothPreview = rememberBoothPreview(
+        frames = camera.preview,
+        look = look,
+        mode = mode,
+        feed = when (screen) {
+            BoothScreen.Capture, is BoothScreen.Countdown -> BoothPreviewFeed.LIVE
+            // The shot that was just taken stays while the photo develops.
+            BoothScreen.Developing -> BoothPreviewFeed.STILL
+            else -> BoothPreviewFeed.OFF
+        },
+        group = group,
+    )
+    val currentPreview by rememberUpdatedState(boothPreview)
+    DisposableEffect(boothPreview) {
+        previewRef.set(boothPreview)
+        onDispose { previewRef.compareAndSet(boothPreview, null) }
+    }
+    // Between two shots of a strip or a grid the group sees the shot it just took, then the camera again.
+    val shownShot by boothPreview.shot.collectAsState()
+    val shotPhase = when (screen) { is BoothScreen.Countdown -> 0; BoothScreen.Developing -> 1; else -> 2 }
+    LaunchedEffect(boothPreview, shownShot, shotPhase) {
+        if (shownShot == null) return@LaunchedEffect
+        when (shotPhase) {
+            0 -> { delay(SHOT_REVIEW_MS); currentPreview.releaseShot() }
+            1 -> Unit
+            else -> currentPreview.releaseShot()
         }
     }
+    val preview: @Composable (Modifier) -> Unit = { BoothPreviewImage(boothPreview, it) }
     val flash = rememberFillLightAlpha(fillLight)
 
     val captureScreen: @Composable () -> Unit = {
@@ -275,7 +312,7 @@ fun PhotoBoothFlow(
             onOpenSettings = requestSettings,
             photoCount = photos.size,
             onOpenGallery = controller::showGallery,
-            preview = { preview(it, mode, false) },
+            preview = preview,
             sharingNotPublished = canShare && shareReadiness == ShareReadiness.NOT_PUBLISHED,
             cameraChoice = if (offeredCameras.isEmpty()) null else PhotoBoothCameraChoice(
                 cameras = offeredCameras,
@@ -328,12 +365,12 @@ fun PhotoBoothFlow(
                 look = look,
                 mode = mode,
                 onCancel = controller::cancelCountdown,
-                preview = { preview(it, mode, false) },
+                preview = preview,
             )
             BoothScreen.Developing -> PhotoBoothDevelopingScreen(
                 look = look,
                 mode = mode,
-                preview = { preview(it, mode, true) },
+                preview = preview,
             )
             is BoothScreen.Result -> {
                 // The session's current list, not only the collected one: the photo is added before the screen
@@ -384,13 +421,13 @@ fun PhotoBoothFlow(
         }
     }
 
-    if (confirmFinish) {
+    if (confirmFinish || confirmLeave) {
         CloakroomConfirmDialog(
             title = stringResource(Res.string.photobooth_finish_confirm_title),
             message = stringResource(Res.string.photobooth_finish_confirm_body),
             confirmLabel = stringResource(Res.string.photobooth_finish),
-            onConfirm = endGroup,
-            onDismiss = { confirmFinish = false },
+            onConfirm = if (confirmLeave) leave else endGroup,
+            onDismiss = { confirmFinish = false; confirmLeave = false },
             destructive = true,
         )
     }
@@ -417,6 +454,9 @@ private fun rememberBoothLinkMail(viewModel: EventManagerViewModel, shared: Boot
 }
 
 private const val PHOTOBOOTH_LOG_TAG = "PhotoBooth"
+
+/** How long a shot stays on screen before the camera comes back for the next one. */
+private const val SHOT_REVIEW_MS = 900L
 
 /** Where the admin check leads when the exit lock is on. */
 enum class PhotoBoothAuthTarget { Exit, Settings }
