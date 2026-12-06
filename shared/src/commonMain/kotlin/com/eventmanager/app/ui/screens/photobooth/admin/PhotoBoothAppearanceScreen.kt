@@ -1,6 +1,18 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import com.eventmanager.app.data.sync.AppLogger
+import com.eventmanager.app.photobooth.FilmLook
+import com.eventmanager.app.photobooth.camera.photoBoothCameraPermissionGranted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -142,6 +154,11 @@ private const val PREVIEW_SOURCE_EDGE = 640
 /** Long edge of the preview print, enough for a sharp picture on a large window. */
 private const val PREVIEW_PRINT_EDGE = 1100
 
+/** At most about six camera frames a second reach the preview. */
+private const val LIVE_FRAME_INTERVAL_NANOS = 160_000_000L
+
+private const val PREVIEW_LOG_TAG = "PhotoBooth"
+
 /** Below this width, or on a window taller than wide, the preview sits above the settings. */
 private val SideBySideMinWidth = 840.dp
 
@@ -166,6 +183,9 @@ fun PhotoBoothAppearanceScreen(
         logoBase64 = logo,
         canEdit = canEdit,
         liveCamera = { onFrame, onStatus -> LiveCamera(platformContext, cameraId, onFrame, onStatus) },
+        // Without the permission the screen opens on the sample: the request comes only when the admin turns the
+        // camera on.
+        cameraOnAtStart = remember(platformContext) { photoBoothCameraPermissionGranted(platformContext) },
         onSave = { draft ->
             // Over the settings as they are now: a timer or a mode changed elsewhere meanwhile stays.
             viewModel.setPhotoBoothConfig(draft.applyTo(viewModel.photoBoothConfig.value))
@@ -196,6 +216,7 @@ internal fun PhotoBoothAppearanceContent(
     logoBase64: String,
     canEdit: Boolean,
     liveCamera: AppearanceLiveCamera?,
+    cameraOnAtStart: Boolean,
     onSave: (AppearanceDraft) -> Unit,
     onClose: () -> Unit,
     zone: ZoneId = ZoneId.systemDefault(),
@@ -208,13 +229,28 @@ internal fun PhotoBoothAppearanceContent(
     PlatformBackHandler(onBack = requestClose)
 
     // ---- Preview sources ----
-    var cameraOn by remember { mutableStateOf(true) }
+    var cameraOn by remember { mutableStateOf(cameraOnAtStart) }
     var cameraStatus by remember { mutableStateOf<CameraStatus?>(null) }
     var liveFrame by remember { mutableStateOf<PhotoFrame?>(null) }
-    if (liveCamera != null && cameraOn) liveCamera({ liveFrame = it }, { cameraStatus = it })
+    // The camera feeds the preview at about six frames a second: enough to frame a face, far from a busy core.
+    val lastLiveAt = remember { longArrayOf(Long.MIN_VALUE / 2) }
+    if (liveCamera != null && cameraOn) {
+        liveCamera(
+            { frame ->
+                val t = System.nanoTime()
+                if (frame == null || t - lastLiveAt[0] >= LIVE_FRAME_INTERVAL_NANOS) {
+                    lastLiveAt[0] = t
+                    liveFrame = frame
+                }
+            },
+            { cameraStatus = it },
+        )
+    }
     val sample by produceState<PhotoFrame?>(null) { value = withContext(Dispatchers.Default) { PhotoBoothSampleImage.frame() } }
-    // Read by the print's own loop, not by the composition: the camera's 30 frames a second redraw nothing else.
-    val sourceOf: () -> PhotoFrame? = { liveFrame?.takeIf { cameraOn && cameraStatus == CameraStatus.READY } ?: sample }
+    // Read by the print's own loop, not by the composition: the camera's frames redraw nothing else.
+    val sourceOf: () -> PhotoFrame? = remember {
+        { liveFrame?.takeIf { cameraOn && cameraStatus == CameraStatus.READY } ?: sample }
+    }
     val showingLive by remember { derivedStateOf { cameraOn && cameraStatus == CameraStatus.READY && liveFrame != null } }
     // The switch is offered only for a camera that opens; one that is absent or refused leaves the sample, quietly.
     val cameraUsable = liveCamera != null && cameraStatus != CameraStatus.DENIED && cameraStatus != CameraStatus.UNAVAILABLE
@@ -230,9 +266,26 @@ internal fun PhotoBoothAppearanceContent(
     var chosenMode by remember { mutableStateOf(initialMode) }
     val mode = if (chosenMode in modes) chosenMode else modes.first()
     val overlays = rememberPreviewOverlays(draft.config, logoBase64, mode, look.darkStrip)
-    val print = rememberPreviewPrint(sourceOf, mode, look, overlays, zone, now)
+    val preview = rememberPreviewPrint(sourceOf, mode, look, overlays, zone, now)
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    // Esc goes through the same question as the back arrow, so the dialog around this screen never closes by itself.
+    val rootFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
+    Surface(
+        Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                    requestClose()
+                    true
+                } else {
+                    false
+                }
+            }
+            .focusRequester(rootFocus)
+            .focusable(),
+        color = MaterialTheme.colorScheme.background,
+    ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 600.dp
             Column(Modifier.fillMaxSize().padding(getResponsivePadding())) {
@@ -243,7 +296,9 @@ internal fun PhotoBoothAppearanceContent(
                     val stackedPreviewHeight = maxHeight * 0.45f
                     val preview: @Composable (Modifier) -> Unit = { m ->
                         PreviewPanel(
-                            print = print,
+                            print = preview.print,
+                            failed = preview.failed,
+                            footerOnStage = !sideBySide,
                             modes = modes,
                             mode = mode,
                             onMode = { chosenMode = it },
@@ -339,9 +394,20 @@ private fun rememberPreviewOverlays(config: PhotoBoothConfig, logoBase64: String
     return overlays
 }
 
+/** What the preview shows: the latest print, and whether the first one could not be made. */
+private class PreviewState {
+    var print: ImageBitmap? by mutableStateOf(null)
+    var failed: Boolean by mutableStateOf(false)
+}
+
+/** One preview to make: everything it depends on, read together. */
+private class PreviewInput(val source: PhotoFrame, val look: ResolvedLook, val mode: PhotoBoothMode, val overlays: PhotoOverlays)
+
 /**
  * The picture of [sourceOf] printed as the booth prints [mode] with [look] and [overlays], the same picture for every
- * shot. One print is made at a time off the main thread; while one is made only the newest source is kept.
+ * shot. A single loop lives as long as the screen: it makes one print at a time off the main thread, and while one is
+ * made only the newest input is kept, whatever changed (a slider, the mode, the caption, a camera frame). A print that
+ * cannot be made is logged once, by the kind of failure only: the picture may be the live camera.
  */
 @Composable
 private fun rememberPreviewPrint(
@@ -351,26 +417,43 @@ private fun rememberPreviewPrint(
     overlays: PhotoOverlays,
     zone: ZoneId,
     now: () -> Long,
-): ImageBitmap? {
-    var print by remember { mutableStateOf<ImageBitmap?>(null) }
-    val latest by rememberUpdatedState(sourceOf)
-    LaunchedEffect(look, mode, overlays) {
-        val renderer = LookRenderer(look.look)
-        snapshotFlow { latest() }.filterNotNull().conflate().collect { raw ->
-            val made = withContext(Dispatchers.Default) {
-                try {
-                    PhotoFrameCodec.toImageBitmap(previewPrint(raw, mode, look, renderer, overlays, now(), zone))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Throwable) {
-                    // Nothing about the picture is logged: it may be the live camera.
-                    null
+): PreviewState {
+    val state = remember { PreviewState() }
+    val currentSource by rememberUpdatedState(sourceOf)
+    val currentMode by rememberUpdatedState(mode)
+    val currentLook by rememberUpdatedState(look)
+    val currentOverlays by rememberUpdatedState(overlays)
+    LaunchedEffect(Unit) {
+        var renderer: Pair<FilmLook, LookRenderer>? = null
+        var loggedFailure = false
+        snapshotFlow { currentSource()?.let { PreviewInput(it, currentLook, currentMode, currentOverlays) } }
+            .filterNotNull()
+            .conflate()
+            .collect { input ->
+                val made = withContext(Dispatchers.Default) {
+                    try {
+                        val r = renderer?.takeIf { it.first == input.look.look }?.second
+                            ?: LookRenderer(input.look.look).also { renderer = input.look.look to it }
+                        PhotoFrameCodec.toImageBitmap(previewPrint(input.source, input.mode, input.look, r, input.overlays, now(), zone))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        if (!loggedFailure) {
+                            loggedFailure = true
+                            AppLogger.w(PREVIEW_LOG_TAG, "Appearance preview could not be rendered (${e::class.simpleName})")
+                        }
+                        null
+                    }
+                }
+                if (made != null) {
+                    state.print = made
+                    state.failed = false
+                } else if (state.print == null) {
+                    state.failed = true
                 }
             }
-            if (made != null) print = made
-        }
     }
-    return print
+    return state
 }
 
 /** The print of [raw] for the preview, its long edge reduced to [PREVIEW_PRINT_EDGE]. */
@@ -392,6 +475,8 @@ internal fun previewPrint(
 @Composable
 private fun PreviewPanel(
     print: ImageBitmap?,
+    failed: Boolean,
+    footerOnStage: Boolean,
     modes: List<PhotoBoothMode>,
     mode: PhotoBoothMode,
     onMode: (PhotoBoothMode) -> Unit,
@@ -402,6 +487,25 @@ private fun PreviewPanel(
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val hasFooter = usingSample || showCameraSwitch
+    // On a phone the label and the switch sit on the stage's bottom edge, so that the print gets the room.
+    val footer: @Composable (onStage: Boolean) -> Unit = { onStage ->
+        val muted = if (onStage) Color.White.copy(alpha = 0.78f) else colors.onSurfaceVariant
+        val strong = if (onStage) Color.White else colors.onSurface
+        Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (usingSample) stringResource(Res.string.photobooth_appearance_sample) else "",
+                style = MaterialTheme.typography.labelLarge,
+                color = muted,
+                modifier = Modifier.weight(1f).padding(start = 4.dp),
+            )
+            if (showCameraSwitch) {
+                Text(stringResource(Res.string.photobooth_appearance_live_camera), style = MaterialTheme.typography.labelLarge, color = strong)
+                Spacer(Modifier.width(10.dp))
+                Switch(checked = cameraOn, onCheckedChange = onCameraOn)
+            }
+        }
+    }
     Surface(modifier, shape = RoundedCornerShape(20.dp), color = colors.surfaceContainerLow) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (modes.size > 1) {
@@ -416,51 +520,56 @@ private fun PreviewPanel(
                     }
                 }
             }
-            PrintStage(print, Modifier.fillMaxWidth().weight(1f))
-            Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (usingSample) stringResource(Res.string.photobooth_appearance_sample) else "",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).padding(start = 4.dp),
-                )
-                if (showCameraSwitch) {
-                    Text(
-                        stringResource(Res.string.photobooth_appearance_live_camera),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.onSurface,
+            PrintStage(
+                print = print,
+                failed = failed,
+                footer = if (hasFooter && footerOnStage) ({ footer(true) }) else null,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+            if (hasFooter && !footerOnStage) footer(false)
+        }
+    }
+}
+
+/**
+ * The print on a dark ground, as large as it fits, with a soft shadow like a print on a table. [footer] sits in a thin
+ * band along the bottom edge of the stage, under the print and never over it. A first print that failed leaves the
+ * stage empty rather than spinning for ever.
+ */
+@Composable
+private fun PrintStage(print: ImageBitmap?, failed: Boolean, footer: (@Composable () -> Unit)?, modifier: Modifier) {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    Box(modifier.clip(RoundedCornerShape(14.dp)).background(if (dark) StageColorDark else StageColor)) {
+        val inset = if (footer != null) PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = StageFooterHeight) else PaddingValues(18.dp)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(inset), contentAlignment = Alignment.Center) {
+            when {
+                print != null -> {
+                    val ratio = print.width.toFloat() / print.height
+                    val (w, h) = fit(ratio, maxWidth, maxHeight)
+                    Image(
+                        bitmap = print,
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.size(w, h).shadow(12.dp, RoundedCornerShape(2.dp)).clip(RoundedCornerShape(2.dp)),
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Switch(checked = cameraOn, onCheckedChange = onCameraOn)
                 }
+                !failed -> CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(32.dp))
             }
         }
-    }
-}
-
-/** The print on a dark ground, as large as it fits, with a soft shadow like a print on a table. */
-@Composable
-private fun PrintStage(print: ImageBitmap?, modifier: Modifier) {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    BoxWithConstraints(
-        modifier.clip(RoundedCornerShape(14.dp)).background(if (dark) StageColorDark else StageColor).padding(18.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (print == null) {
-            CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(32.dp))
-        } else {
-            val ratio = print.width.toFloat() / print.height
-            val (w, h) = fit(ratio, maxWidth, maxHeight)
-            Image(
-                bitmap = print,
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.size(w, h).shadow(12.dp, RoundedCornerShape(2.dp)).clip(RoundedCornerShape(2.dp)),
-            )
+        if (footer != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(StageFooterHeight)
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { footer() }
         }
     }
 }
 
+private val StageFooterHeight = 40.dp
 private val StageColor = Color(0xFF23201E)
 private val StageColorDark = Color(0xFF0E0D0C)
 
@@ -599,7 +708,13 @@ private fun LookTabLabel(text: String, selected: Boolean, enabled: Boolean, onCl
         selected = selected,
         onClick = onClick,
         enabled = enabled || selected,
-        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Read-only: the other tabs read as disabled text.
+        unselectedContentColor = if (enabled) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            // Material's disabled text.
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        },
         text = { Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1) },
     )
 }

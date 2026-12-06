@@ -41,3 +41,9 @@ expect fun listPhotoBoothCameras(platformContext: PlatformContext): List<CameraD
  */
 fun selectedPhotoBoothCamera(cameras: List<CameraDevice>, storedId: String): CameraDevice? =
     if (cameras.size < 2) null else cameras.firstOrNull { it.id == storedId } ?: cameras.first()
+
+/**
+ * True when opening the camera will not ask the person for the permission first. Android checks the camera
+ * permission without asking; the desktop has no permission of its own to check here.
+ */
+expect fun photoBoothCameraPermissionGranted(platformContext: PlatformContext): Boolean

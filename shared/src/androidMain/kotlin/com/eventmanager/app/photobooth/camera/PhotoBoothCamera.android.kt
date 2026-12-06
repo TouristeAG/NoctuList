@@ -414,3 +414,6 @@ actual fun listPhotoBoothCameras(platformContext: PlatformContext): List<CameraD
             if (CameraMetadata.LENS_FACING_BACK in facings) add(CameraDevice(BACK, "Back camera"))
         }
     }.getOrDefault(emptyList())
+
+actual fun photoBoothCameraPermissionGranted(platformContext: PlatformContext): Boolean =
+    hasCameraPermission(platformContext.androidContext)

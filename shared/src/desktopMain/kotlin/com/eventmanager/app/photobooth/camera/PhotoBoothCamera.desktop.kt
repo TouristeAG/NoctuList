@@ -341,3 +341,5 @@ actual fun listPhotoBoothCameras(platformContext: PlatformContext): List<CameraD
         DesktopWebcamSupport.ensureInitialized()
         Webcam.getWebcams().map { CameraDevice(id = it.name, label = it.name) }
     }.getOrDefault(emptyList())
+
+actual fun photoBoothCameraPermissionGranted(platformContext: PlatformContext): Boolean = true
