@@ -65,10 +65,29 @@ private const val FRONT = "front"
 private const val BACK = "back"
 
 /**
- * Lenses whose still capture failed while their frames kept coming (a USB webcam on a TV box, for one). Until the app
- * is closed, their photos are taken from the frames without trying the still capture again.
+ * Lenses whose still capture failed while their frames kept coming. On some devices (a Shield Tablet on Android 8.1,
+ * a USB webcam on a TV box) asking for a still does worse than fail: it leaves the system's camera service blocked
+ * until a restart, for every app. So the failure is written down on the device and the still is never asked again:
+ * the photos of that lens are taken from the frames.
  */
-private val frameCaptureLenses: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+private const val FRAME_CAPTURE_PREFS = "photobooth_camera"
+private const val FRAME_CAPTURE_KEY = "frames_"
+
+private fun framesOnly(context: Context, lens: String): Boolean =
+    runCatching { context.getSharedPreferences(FRAME_CAPTURE_PREFS, Context.MODE_PRIVATE).getBoolean(FRAME_CAPTURE_KEY + lens, false) }
+        .getOrDefault(false)
+
+// Written at once (commit): the app may be closed right after a camera that stopped answering.
+private fun rememberFramesOnly(context: Context, lens: String) {
+    runCatching { context.getSharedPreferences(FRAME_CAPTURE_PREFS, Context.MODE_PRIVATE).edit().putBoolean(FRAME_CAPTURE_KEY + lens, true).commit() }
+}
+
+private fun forgetFramesOnly(context: Context, lens: String) {
+    runCatching { context.getSharedPreferences(FRAME_CAPTURE_PREFS, Context.MODE_PRIVATE).edit().remove(FRAME_CAPTURE_KEY + lens).apply() }
+}
+
+/** Before Android 9 the camera drivers of tablets are too often broken on stills: there, photos come from the frames. */
+private val oldCameraStack: Boolean = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P
 
 /**
  * Preview frame from one RGBA_8888 plane: rows may be padded ([rowStride]) and pixels spaced
@@ -165,7 +184,7 @@ internal class AndroidPhotoBoothCamera(
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val pending = HashSet<CompletableDeferred<ByteArray?>>()
 
-    // Photos taken from the frames instead of a still capture: see [frameCaptureLenses].
+    // Photos taken from the frames instead of a still capture: see [framesOnly].
     @Volatile private var frameCapture = false
     private val frameRequest = AtomicReference<CompletableDeferred<PhotoFrame?>?>(null)
     private var boundOwner: LifecycleOwner? = null
@@ -250,7 +269,7 @@ internal class AndroidPhotoBoothCamera(
         }
         boundOwner = lifecycleOwner
         boundSelector = selector
-        frameCapture = cameraId in frameCaptureLenses || isExternalCamera(cameraProvider, selector)
+        frameCapture = oldCameraStack || framesOnly(appContext, cameraId) || isExternalCamera(cameraProvider, selector)
         if (!bindUseCases(cameraProvider, lifecycleOwner, selector)) {
             _status.value = CameraStatus.UNAVAILABLE
             return
@@ -336,7 +355,6 @@ internal class AndroidPhotoBoothCamera(
         analysis = null
         imageCapture = null
         frameCapture = true
-        frameCaptureLenses.add(cameraId)
         lastFrameAtMs = SystemClock.elapsedRealtime()
         if (!bindUseCases(cameraProvider, owner, selector)) {
             _preview.value = null
@@ -385,8 +403,12 @@ internal class AndroidPhotoBoothCamera(
 
     override suspend fun capture(): PhotoFrame? {
         if (!frameCapture) {
+            // Written down before the still is asked and erased when it comes: a still that blocks the camera for good
+            // (the app is then closed or the device restarted) is not asked a second time.
+            withContext(Dispatchers.IO) { rememberFramesOnly(appContext, cameraId) }
             val bytes = captureStill()
             if (bytes != null) {
+                withContext(Dispatchers.IO) { forgetFramesOnly(appContext, cameraId) }
                 // The JPEG's EXIF orientation, applied by the codec, makes the photo upright.
                 return withContext(Dispatchers.Default) { PhotoFrameCodec.decode(bytes, CAPTURE_MAX_EDGE) }
             }
