@@ -43,9 +43,17 @@ object PhotoComposer {
         PhotoBoothMode.SINGLE, PhotoBoothMode.POLAROID -> null
     }
 
-    fun prepareShot(raw: PhotoFrame, mode: PhotoBoothMode, look: ResolvedLook, renderer: LookRenderer, seed: Int): PhotoFrame {
+    /**
+     * [scale] below 1 makes a small print for a live preview (see [compose]): the cell of a strip or a grid shrinks
+     * with it. A single or a Polaroid shot already follows the size of [raw].
+     */
+    fun prepareShot(
+        raw: PhotoFrame, mode: PhotoBoothMode, look: ResolvedLook, renderer: LookRenderer, seed: Int, scale: Float = 1f,
+    ): PhotoFrame {
         // Strip and grid: brought to the cell first, so the look is rendered once at the size that is printed.
-        cellSize(mode)?.let { (cw, ch) ->
+        cellSize(mode)?.let { (fullW, fullH) ->
+            val cw = scaled(fullW, scale)
+            val ch = scaled(fullH, scale)
             val sameShape = raw.width.toLong() * ch == raw.height.toLong() * cw
             val cell = if (sameShape) raw else PhotoFrameOps.centerCrop(raw, cw, ch)
             val sized = if (cell.width == cw && cell.height == ch) cell else PhotoFrameOps.scale(cell, cw, ch)
@@ -101,35 +109,46 @@ object PhotoComposer {
         zone: ZoneId,
         /** The caller hands the shots over: a single is drawn on its shot in place instead of on a copy. */
         shotsAreHandedOver: Boolean = false,
+        /**
+         * 1 for a photo. Below 1 the strip, the grid and the Polaroid card are laid out that much smaller, for a live
+         * preview that costs a fraction of the photo; a single always has the size of its shot.
+         */
+        scale: Float = 1f,
     ): PhotoFrame {
+        fun s(v: Int) = scaled(v, scale)
         require(shots.size == mode.shots) { "$mode needs ${mode.shots} shots, got ${shots.size}" }
         val stamp = DateStampRenderer.text(takenAtMillis, zone, look.dateStamp)
         return when (mode) {
             PhotoBoothMode.SINGLE -> single(shots[0], look, overlays, stamp, inPlace = shotsAreHandedOver)
             PhotoBoothMode.STRIP -> {
-                val out = PhotoFrameOps.filled(STRIP_WIDTH, STRIP_HEIGHT, background(look))
-                shots.forEachIndexed { i, s -> placeFilled(out, s, 50, 50 + i * 790, STRIP_CELL_WIDTH, STRIP_CELL_HEIGHT) }
-                drawFooter(out, Rect(50, 3170, 1000, 250), overlays, stamp, look.dateStamp)
+                val out = PhotoFrameOps.filled(s(STRIP_WIDTH), s(STRIP_HEIGHT), background(look))
+                shots.forEachIndexed { i, shot ->
+                    placeFilled(out, shot, s(50), s(50 + i * 790), s(STRIP_CELL_WIDTH), s(STRIP_CELL_HEIGHT))
+                }
+                drawFooter(out, Rect(s(50), s(3170), s(1000), s(250)), overlays, stamp, look.dateStamp)
                 out
             }
             PhotoBoothMode.GRID -> {
-                val out = PhotoFrameOps.filled(GRID_WIDTH, GRID_HEIGHT, background(look))
-                shots.forEachIndexed { i, s ->
-                    placeFilled(out, s, if (i % 2 == 0) 60 else 1230, if (i < 2) 60 else 952, GRID_CELL_WIDTH, GRID_CELL_HEIGHT)
+                val out = PhotoFrameOps.filled(s(GRID_WIDTH), s(GRID_HEIGHT), background(look))
+                shots.forEachIndexed { i, shot ->
+                    placeFilled(out, shot, s(if (i % 2 == 0) 60 else 1230), s(if (i < 2) 60 else 952), s(GRID_CELL_WIDTH), s(GRID_CELL_HEIGHT))
                 }
-                drawFooter(out, Rect(60, 1784, 2280, 260), overlays, stamp, look.dateStamp)
+                drawFooter(out, Rect(s(60), s(1784), s(2280), s(260)), overlays, stamp, look.dateStamp)
                 out
             }
             PhotoBoothMode.POLAROID -> {
-                val out = PhotoFrameOps.filled(POLAROID_WIDTH, POLAROID_HEIGHT, WHITE)
-                placeFilled(out, shots[0], 120, 120, 1760, 1760)
-                drawFooter(out, Rect(120, 1880, 1760, POLAROID_HEIGHT - 1880), overlays, stamp, look.dateStamp)
+                val out = PhotoFrameOps.filled(s(POLAROID_WIDTH), s(POLAROID_HEIGHT), WHITE)
+                placeFilled(out, shots[0], s(120), s(120), s(1760), s(1760))
+                drawFooter(out, Rect(s(120), s(1880), s(1760), s(POLAROID_HEIGHT - 1880)), overlays, stamp, look.dateStamp)
                 out
             }
         }
     }
 
     private class Rect(val x: Int, val y: Int, val w: Int, val h: Int)
+
+    // A length of the full-size layout at [scale], rounded, at least one pixel.
+    private fun scaled(value: Int, scale: Float): Int = if (scale == 1f) value else maxOf(1, Math.round(value * scale))
 
     private fun background(look: ResolvedLook) = if (look.darkStrip) BLACK else WHITE
 

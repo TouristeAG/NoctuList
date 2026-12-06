@@ -3262,7 +3262,7 @@
     <string name="photobooth_appearance_stamp_orange">橙色，90 年代</string>
     <string name="photobooth_appearance_stamp_yellow">黃色，數位</string>
     <string name="photobooth_appearance_live_camera">攝影機</string>
-    <string name="photobooth_appearance_sample">範例圖片</string>
+    <string name="photobooth_appearance_sample">空白相片，未開啟相機</string>
     <string name="photobooth_appearance_prints">照片上</string>
     <string name="photobooth_appearance_logo">協會標誌</string>
     <string name="photobooth_appearance_logo_missing">請先在「協會」頁面新增標誌，才能將其印在照片上。</string>

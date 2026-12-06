@@ -32,6 +32,24 @@ class PhotoComposerTest {
         val out = PhotoComposer.prepareShot(shot(-1, 4000, 3000), PhotoBoothMode.SINGLE, look("contax_t2"), LookRenderer(FilmLook.NONE), 0)
         assertEquals(2400, out.width); assertEquals(1600, out.height)
     }
+    @Test fun aScaledPrintIsTheSameLayoutSmaller() {
+        val look = look("contax_t2")
+        val grid = PhotoComposer.compose(PhotoBoothMode.GRID, four, look, PhotoOverlays(), 0L, zone, scale = 0.5f)
+        assertEquals(1200, grid.width); assertEquals(1022, grid.height)
+        assertEquals(0xFFFFFFFF.toInt(), grid.at(5, 5))
+        assertEquals(0xFFFF0000.toInt(), grid.at(300, 240)); assertEquals(0xFF00FF00.toInt(), grid.at(900, 240))
+        assertEquals(0xFF0000FF.toInt(), grid.at(300, 690)); assertEquals(0xFFFFFF00.toInt(), grid.at(900, 690))
+        val strip = PhotoComposer.compose(PhotoBoothMode.STRIP, four, look, PhotoOverlays(), 0L, zone, scale = 0.5f)
+        assertEquals(550, strip.width); assertEquals(1710, strip.height)
+        assertEquals(0xFFFF0000.toInt(), strip.at(275, 200)); assertEquals(0xFFFFFF00.toInt(), strip.at(275, 1385))
+        val card = PhotoComposer.compose(PhotoBoothMode.POLAROID, listOf(four[0]), look, PhotoOverlays(), 0L, zone, scale = 0.5f)
+        assertEquals(1000, card.width); assertEquals(1200, card.height)
+        assertEquals(0xFFFF0000.toInt(), card.at(500, 500)); assertEquals(0xFFFFFFFF.toInt(), card.at(500, 1100))
+    }
+    @Test fun aScaledCellIsPreparedAtItsPrintedSize() {
+        val cell = PhotoComposer.prepareShot(shot(-1, 640, 480), PhotoBoothMode.GRID, look("contax_t2"), LookRenderer(FilmLook.NONE), 0, scale = 0.5f)
+        assertEquals(555, cell.width); assertEquals(416, cell.height)
+    }
     @Test fun stripPlacesFourShotsTopToBottom() {
         val out = PhotoComposer.compose(PhotoBoothMode.STRIP, four, look("contax_t2"), PhotoOverlays(), 0L, zone)
         assertEquals(1100, out.width); assertEquals(3420, out.height)

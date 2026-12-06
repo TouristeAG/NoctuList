@@ -3262,7 +3262,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_appearance_stamp_orange">Naranja, años 90</string>
     <string name="photobooth_appearance_stamp_yellow">Amarillo, digital</string>
     <string name="photobooth_appearance_live_camera">Cámara</string>
-    <string name="photobooth_appearance_sample">Imagen de ejemplo</string>
+    <string name="photobooth_appearance_sample">Copia en blanco, sin cámara</string>
     <string name="photobooth_appearance_prints">En las fotos</string>
     <string name="photobooth_appearance_logo">Logotipo de la asociación</string>
     <string name="photobooth_appearance_logo_missing">Agreguen un logotipo en la página Asociación para imprimirlo en las fotos.</string>

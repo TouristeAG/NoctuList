@@ -3267,7 +3267,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_appearance_stamp_orange">नारंगी, 90 का दशक</string>
     <string name="photobooth_appearance_stamp_yellow">पीला, डिजिटल</string>
     <string name="photobooth_appearance_live_camera">कैमरा</string>
-    <string name="photobooth_appearance_sample">नमूना तस्वीर</string>
+    <string name="photobooth_appearance_sample">कैमरे के बिना खाली प्रिंट</string>
     <string name="photobooth_appearance_prints">फ़ोटो पर</string>
     <string name="photobooth_appearance_logo">संस्था का लोगो</string>
     <string name="photobooth_appearance_logo_missing">फ़ोटो पर छापने के लिए संस्था पेज में लोगो जोड़ें।</string>

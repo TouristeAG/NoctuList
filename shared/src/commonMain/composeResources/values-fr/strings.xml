@@ -3254,7 +3254,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_appearance_stamp_orange">Orange, années 90</string>
     <string name="photobooth_appearance_stamp_yellow">Jaune, numérique</string>
     <string name="photobooth_appearance_live_camera">Caméra</string>
-    <string name="photobooth_appearance_sample">Image d'exemple</string>
+    <string name="photobooth_appearance_sample">Tirage vide, sans caméra</string>
     <string name="photobooth_appearance_prints">Sur les photos</string>
     <string name="photobooth_appearance_logo">Logo de l'association</string>
     <string name="photobooth_appearance_logo_missing">Ajoutez un logo dans la page Association pour l'imprimer sur les photos.</string>

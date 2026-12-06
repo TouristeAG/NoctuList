@@ -93,7 +93,7 @@ import com.eventmanager.app.photobooth.LookRenderer
 import com.eventmanager.app.photobooth.PhotoBoothAppearance
 import com.eventmanager.app.photobooth.PhotoBoothConfig
 import com.eventmanager.app.photobooth.PhotoBoothMode
-import com.eventmanager.app.photobooth.PhotoBoothSampleImage
+import com.eventmanager.app.photobooth.PhotoBoothBlankFrame
 import com.eventmanager.app.photobooth.PhotoComposer
 import com.eventmanager.app.photobooth.PhotoFrame
 import com.eventmanager.app.photobooth.PhotoFrameCodec
@@ -141,6 +141,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.withContext
@@ -155,8 +156,11 @@ private const val PREVIEW_SOURCE_EDGE = 640
 /** Long edge of the preview print, enough for a sharp picture on a large window. */
 private const val PREVIEW_PRINT_EDGE = 1100
 
-/** At most about six camera frames a second reach the preview. */
-private const val LIVE_FRAME_INTERVAL_NANOS = 160_000_000L
+/** At most thirty camera frames a second reach the preview; while one print is made only the newest frame waits. */
+private const val LIVE_FRAME_INTERVAL_NANOS = 33_000_000L
+
+/** How often the museum's cards take a new picture from the live camera. */
+private const val MUSEUM_REFRESH_MS = 700L
 
 private const val PREVIEW_LOG_TAG = "PhotoBooth"
 
@@ -240,7 +244,6 @@ internal fun PhotoBoothAppearanceContent(
     }
     var cameraStatus by remember { mutableStateOf<CameraStatus?>(null) }
     var liveFrame by remember { mutableStateOf<PhotoFrame?>(null) }
-    // The camera feeds the preview at about six frames a second: enough to frame a face, far from a busy core.
     val lastLiveAt = remember { longArrayOf(Long.MIN_VALUE / 2) }
     if (liveCamera != null && cameraOn) {
         liveCamera(
@@ -254,17 +257,28 @@ internal fun PhotoBoothAppearanceContent(
             { cameraStatus = it },
         )
     }
-    val sample by produceState<PhotoFrame?>(null) { value = withContext(Dispatchers.Default) { PhotoBoothSampleImage.frame() } }
+    // Without a camera the print is shown unexposed: its paper, frame, logo, caption and date, and no picture.
+    val blank = remember { PhotoBoothBlankFrame.frame() }
     // Read by the print's own loop, not by the composition: the camera's frames redraw nothing else.
     val sourceOf: () -> PhotoFrame? = remember {
-        { liveFrame?.takeIf { cameraOn && cameraStatus == CameraStatus.READY } ?: sample }
+        { liveFrame?.takeIf { cameraOn && cameraStatus == CameraStatus.READY } ?: blank }
     }
     val showingLive by remember { derivedStateOf { cameraOn && cameraStatus == CameraStatus.READY && liveFrame != null } }
     // The switch is offered only for a camera that opens; one that is absent or refused leaves the sample, quietly.
     val cameraUsable = liveCamera != null && cameraStatus != CameraStatus.DENIED && cameraStatus != CameraStatus.UNAVAILABLE
 
-    val museumSamples by produceState(emptyMap<String, ImageBitmap>(), sample) {
-        sample?.let { value = renderMuseumSamples(it, VintageCameras.ALL) }
+    // The museum's cards show the live camera through each period camera, renewed a little more than once a second.
+    val museumSamples by produceState(emptyMap<String, ImageBitmap>()) {
+        snapshotFlow { showingLive }.collectLatest { live ->
+            if (!live) {
+                value = renderMuseumSamples(blank, VintageCameras.ALL)
+            } else {
+                while (true) {
+                    liveFrame?.let { value = renderMuseumSamples(it, VintageCameras.ALL) }
+                    delay(MUSEUM_REFRESH_MS)
+                }
+            }
+        }
     }
 
     // ---- The print ----
@@ -438,6 +452,7 @@ private fun rememberPreviewPrint(
     val currentOverlays by rememberUpdatedState(overlays)
     LaunchedEffect(Unit) {
         var renderer: Pair<FilmLook, LookRenderer>? = null
+        var smallOverlays: Pair<PhotoOverlays, PhotoOverlays>? = null
         var loggedFailure = false
         snapshotFlow { currentSource()?.let { PreviewInput(it, currentLook, currentMode, currentOverlays) } }
             .filterNotNull()
@@ -447,7 +462,10 @@ private fun rememberPreviewPrint(
                     try {
                         val r = renderer?.takeIf { it.first == input.look.look }?.second
                             ?: LookRenderer(input.look.look).also { renderer = input.look.look to it }
-                        PhotoFrameCodec.toImageBitmap(previewPrint(input.source, input.mode, input.look, r, input.overlays, now(), zone))
+                        // The logo and the caption are brought to the preview's size once, not at every frame.
+                        val o = smallOverlays?.takeIf { it.first === input.overlays }?.second
+                            ?: previewOverlays(input.overlays).also { smallOverlays = input.overlays to it }
+                        PhotoFrameCodec.toImageBitmap(previewPrint(input.source, input.mode, input.look, r, o, now(), zone))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {
@@ -469,7 +487,10 @@ private fun rememberPreviewPrint(
     return state
 }
 
-/** The print of [raw] for the preview, its long edge reduced to [PREVIEW_PRINT_EDGE]. */
+/**
+ * The print of [raw] for the preview, laid out directly at a long edge of about [PREVIEW_PRINT_EDGE]: the same
+ * drawing as a photo, at a fraction of its cost. [overlays] are those of [previewOverlays].
+ */
 internal fun previewPrint(
     raw: PhotoFrame,
     mode: PhotoBoothMode,
@@ -480,10 +501,35 @@ internal fun previewPrint(
     zone: ZoneId,
 ): PhotoFrame {
     val small = PhotoFrameOps.scaleToMaxEdge(raw, PREVIEW_SOURCE_EDGE)
-    val shot = PhotoComposer.prepareShot(small, mode, look, renderer, 1)
-    val print = PhotoComposer.compose(mode, List(mode.shots) { shot }, look, overlays, takenAtMillis, zone, shotsAreHandedOver = true)
+    val scale = previewScale(mode)
+    val shot = PhotoComposer.prepareShot(small, mode, look, renderer, 1, scale)
+    val print = PhotoComposer.compose(mode, List(mode.shots) { shot }, look, overlays, takenAtMillis, zone, shotsAreHandedOver = true, scale = scale)
     return PhotoFrameOps.scaleToMaxEdge(print, PREVIEW_PRINT_EDGE)
 }
+
+/** How much smaller than a photo the preview lays out a strip, a grid or a Polaroid card. A single follows its shot. */
+private fun previewScale(mode: PhotoBoothMode): Float = when (mode) {
+    PhotoBoothMode.SINGLE -> 1f
+    PhotoBoothMode.STRIP -> PREVIEW_PRINT_EDGE.toFloat() / PhotoComposer.STRIP_HEIGHT
+    PhotoBoothMode.GRID -> PREVIEW_PRINT_EDGE.toFloat() / PhotoComposer.GRID_WIDTH
+    PhotoBoothMode.POLAROID -> PREVIEW_PRINT_EDGE.toFloat() / PhotoComposer.POLAROID_HEIGHT
+}
+
+/**
+ * [overlays] at about the size the preview prints them, so that a logo keeps the place it has on a photo and no large
+ * picture is resized at every frame.
+ */
+internal fun previewOverlays(overlays: PhotoOverlays): PhotoOverlays {
+    fun small(frame: PhotoFrame?): PhotoFrame? = frame?.let {
+        val w = maxOf(1, Math.round(it.width * PREVIEW_OVERLAY_SCALE))
+        val h = maxOf(1, Math.round(it.height * PREVIEW_OVERLAY_SCALE))
+        PhotoFrameOps.scaleWithAlpha(it, w, h)
+    }
+    return PhotoOverlays(small(overlays.logo), small(overlays.caption))
+}
+
+/** The preview's size against a photo's, both by their long edge. */
+private const val PREVIEW_OVERLAY_SCALE = PREVIEW_PRINT_EDGE.toFloat() / PhotoComposer.MAX_EDGE
 
 @Composable
 private fun PreviewPanel(

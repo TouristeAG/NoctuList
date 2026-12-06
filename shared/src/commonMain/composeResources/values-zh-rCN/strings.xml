@@ -3262,7 +3262,7 @@
     <string name="photobooth_appearance_stamp_orange">橙色，90 年代</string>
     <string name="photobooth_appearance_stamp_yellow">黄色，数码</string>
     <string name="photobooth_appearance_live_camera">摄像头</string>
-    <string name="photobooth_appearance_sample">示例图片</string>
+    <string name="photobooth_appearance_sample">空白相片，未开启相机</string>
     <string name="photobooth_appearance_prints">照片上</string>
     <string name="photobooth_appearance_logo">协会标志</string>
     <string name="photobooth_appearance_logo_missing">请先在“协会”页面添加标志，才能将其印在照片上。</string>
