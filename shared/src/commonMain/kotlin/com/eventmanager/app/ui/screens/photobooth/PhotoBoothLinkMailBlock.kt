@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -205,8 +208,11 @@ internal fun LinkMailBlock(
                 limitReached && line != MailLine.SENDING -> listOf(MailLine.LIMIT)
                 else -> listOf(line)
             }
-            // One line's height is kept, so a message coming in never moves what is above or around it.
-            Column(Modifier.fillMaxWidth().heightIn(min = 30.dp)) { lines.forEach { MailLineText(it) } }
+            // One line's height is kept, so a message coming in never moves what is above or around it. On a phone
+            // the line may sit below the fold: it is scrolled into view, so "Lien envoyé" is seen.
+            val resultLine = remember { BringIntoViewRequester() }
+            LaunchedEffect(lines) { if (lines != listOf(MailLine.IDLE)) resultLine.bringIntoView() }
+            Column(Modifier.fillMaxWidth().heightIn(min = 30.dp).bringIntoViewRequester(resultLine)) { lines.forEach { MailLineText(it) } }
         }
     }
 }

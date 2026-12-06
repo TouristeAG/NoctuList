@@ -26,7 +26,8 @@ fun PhotoBoothSpace(
     platformContext: PlatformContext,
     onExit: () -> Unit,
 ) {
-    var inSettings by rememberSaveable { mutableStateOf(false) }
+    // Not saved: a booth brought back by the system opens on the booth, never on its settings without the check.
+    var inSettings by remember { mutableStateOf(false) }
     var pendingAuth by rememberSaveable { mutableStateOf<PhotoBoothAuthTarget?>(null) }
 
     val lockIn = remember(platformContext) {

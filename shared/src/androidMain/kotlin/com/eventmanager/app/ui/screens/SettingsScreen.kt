@@ -1,6 +1,7 @@
 
 package com.eventmanager.app.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.net.Uri
 import android.content.Intent
 import androidx.core.content.FileProvider
@@ -2358,7 +2359,8 @@ actual fun SettingsScreen(
                     isExpanded = showPhotoBoothAdmin,
                     onToggleExpanded = { showPhotoBoothAdmin = !showPhotoBoothAdmin },
                 ) {
-                    var photoBoothDialog by remember { mutableStateOf<com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog?>(null) }
+                    // Saved: after the system ends the app, the editor or the gallery opens again where it was.
+                    var photoBoothDialog by rememberSaveable { mutableStateOf<com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog?>(null) }
                     com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminContent(
                         viewModel = viewModel,
                         canEdit = canEditInstitutionSettings,
