@@ -527,14 +527,14 @@ private fun NoteLine(icon: ImageVector?, text: String, color: Color, strong: Boo
 }
 
 /** Height over width of the print holding the QR code: a square, its margins and a caption strip below. */
-private const val QR_PRINT_RATIO = 1.18f
+internal const val QR_PRINT_RATIO = 1.18f
 
 /**
  * The QR code on a white instant print, as the booth's photos are shown: white whatever the theme, so it scans
  * in the dark, with a quiet margin of several modules all around and the booth's name in the strip below.
  */
 @Composable
-private fun QrPrint(url: String, modifier: Modifier) {
+internal fun QrPrint(url: String, modifier: Modifier) {
     val bitmap by produceState<ImageBitmap?>(null, url) {
         value = withContext(Dispatchers.Default) { QRCodeUtils.generateQrImageBitmap(url, QR_SIZE_PX) }
     }

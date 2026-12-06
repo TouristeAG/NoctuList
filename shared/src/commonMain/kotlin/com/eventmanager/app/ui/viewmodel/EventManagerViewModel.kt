@@ -236,6 +236,50 @@ class EventManagerViewModel(
     /** True when this device can try to share booth photos at all; false only without a platform (previews). */
     val canSharePhotoBoothPhotos: Boolean get() = platformContext != null && settingsManagerCached != null
 
+    /** The admin storage of the active organisation, kept while the organisation stays the same. */
+    private var photoBoothAdminStorageCached: Pair<String, com.eventmanager.app.photobooth.admin.PhotoBoothAdminStorage>? = null
+
+    /** Organisation for the PhotoBooth admin page; blank without Firebase or without a platform. */
+    private fun photoBoothAdminOrgId(): String {
+        val settings = settingsManagerCached ?: return ""
+        if (platformContext == null || settings.getBackendType() != BackendType.FIREBASE) return ""
+        return resolveActiveFirebaseOrgIdForWrites()
+    }
+
+    /** The stored files of the booth's photos, for the admin page. Null without Firebase. */
+    fun photoBoothAdminStorage(): com.eventmanager.app.photobooth.admin.PhotoBoothAdminStorage? {
+        val org = photoBoothAdminOrgId().ifBlank { return null }
+        photoBoothAdminStorageCached?.let { (cachedOrg, storage) -> if (cachedOrg == org) return storage }
+        return com.eventmanager.app.photobooth.admin.FirebasePhotoBoothAdminStorage(platformContext, settingsManagerCached, org)
+            .also { photoBoothAdminStorageCached = org to it }
+    }
+
+    /**
+     * The admin side of the booth's photos and links for the active organisation. Null without Firebase. A new link
+     * names the first bucket candidate, the one the booth's uploads try first.
+     */
+    fun photoBoothAdmin(): com.eventmanager.app.photobooth.admin.PhotoBoothAdmin? {
+        val org = photoBoothAdminOrgId().ifBlank { return null }
+        val settings = settingsManagerCached ?: return null
+        val gateway = photoBoothGateway ?: return null
+        val storage = photoBoothAdminStorage() ?: return null
+        return com.eventmanager.app.photobooth.admin.PhotoBoothAdmin(
+            gateway = gateway,
+            storage = storage,
+            orgId = org,
+            now = System::currentTimeMillis,
+            newLinkId = NanoIdGenerator::generatePhotoBoothLinkId,
+            linkUrl = { linkId -> settings.photoBoothLinkUrl(org, linkId) },
+            orgName = { settings.getEmailAssociationName().trim() },
+            bucket = {
+                com.eventmanager.app.data.remote.firebaseStorageBucketCandidates(
+                    settings.getFirebaseStorageBucket(),
+                    settings.getFirebaseProjectId(),
+                ).firstOrNull().orEmpty()
+            },
+        )
+    }
+
     /**
      * Whether booth sharing is in service for the active organisation. Logs nothing. A device that is not signed
      * in is answered at once, without starting Firebase.
