@@ -487,6 +487,9 @@ actual fun AppRootContent(
                         ) {
                             showWelcome = false
                             showPhotoBooth = true
+                        } else if (settingsManager.isPhotoBoothLockedIn()) {
+                            // A flag left over from a lock or a space switched off since: it must not bring the booth back later.
+                            settingsManager.setPhotoBoothLockedIn(false)
                         }
                     }
                 }
@@ -1904,12 +1907,13 @@ if (pageAnimationsEnabled) {
             )
         }
 
-        // Join an org an admin added for every device of this org.
-        com.eventmanager.app.ui.components.FirebaseOrgInvitationHost(viewModel)
+        // Join an org an admin added for every device of this org. Not over the booth, left alone with the public:
+        // the invitation and the announcements wait until the booth is left.
+        if (!showPhotoBooth) com.eventmanager.app.ui.components.FirebaseOrgInvitationHost(viewModel)
 
         // Announcement Receive Popup
         val currentAnnouncement = pendingAnnouncements.firstOrNull()
-        if (currentAnnouncement != null) {
+        if (currentAnnouncement != null && !showPhotoBooth) {
             AnnouncementPopup(
                 announcement = currentAnnouncement,
                 onDismiss = { viewModel.dismissCurrentAnnouncement() }
@@ -1936,8 +1940,9 @@ if (pageAnimationsEnabled) {
                 )
             }
 
-            // Shown on every screen, main menu included; a mandatory update cannot be dismissed.
-            if ((updateRequired || (!showAdminAuth && showUpdateDialog)) && updateCheckResult is UpdateCheckResult.UpdateAvailable) {
+            // Shown on every screen, main menu included; a mandatory update cannot be dismissed. An optional one
+            // waits until the booth is left.
+            if ((updateRequired || (!showAdminAuth && !showPhotoBooth && showUpdateDialog)) && updateCheckResult is UpdateCheckResult.UpdateAvailable) {
                 val manifest = (updateCheckResult as UpdateCheckResult.UpdateAvailable).manifest
                 val isRequired = (updateCheckResult as UpdateCheckResult.UpdateAvailable).isRequired
                 val currentDownloadState = updateDownloadState

@@ -365,6 +365,9 @@ actual fun AppRootContent(
                     ) {
                         showWelcome = false
                         showPhotoBooth = true
+                    } else if (settingsManager.isPhotoBoothLockedIn()) {
+                        // A flag left over from a lock or a space switched off since: it must not bring the booth back later.
+                        settingsManager.setPhotoBoothLockedIn(false)
                     }
                 }
             }
@@ -985,7 +988,9 @@ actual fun AppRootContent(
                     )
                 }
 
-                pendingAnnouncements.firstOrNull()?.let { announcement ->
+                // Not over the booth, left alone with the public: the announcements and the invitation wait until
+                // the booth is left.
+                pendingAnnouncements.firstOrNull()?.takeIf { !showPhotoBooth }?.let { announcement ->
                     AnnouncementPopup(
                         announcement = announcement,
                         onDismiss = { viewModel.dismissCurrentAnnouncement() }
@@ -993,7 +998,7 @@ actual fun AppRootContent(
                 }
 
                 // Join an org an admin added for every device of this org.
-                com.eventmanager.app.ui.components.FirebaseOrgInvitationHost(viewModel)
+                if (!showPhotoBooth) com.eventmanager.app.ui.components.FirebaseOrgInvitationHost(viewModel)
 
             }
         }
@@ -1016,7 +1021,8 @@ actual fun AppRootContent(
         }
 
         AppUpdateFlowDialog(
-            visible = (showUpdateDialog || updateRequired) && updateCheckResult is UpdateCheckResult.UpdateAvailable,
+            // An optional update waits until the booth is left; a mandatory one still shows.
+            visible = ((showUpdateDialog && !showPhotoBooth) || updateRequired) && updateCheckResult is UpdateCheckResult.UpdateAvailable,
             updateResult = updateCheckResult,
             downloadState = updateDownloadState,
             fallbackStoreUrl = settingsManager.getUpdateStoreUrl(),
