@@ -7,6 +7,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import com.eventmanager.app.data.sync.settingsManagerFor
+import com.eventmanager.app.photobooth.PhotoBoothLockIn
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.ui.screens.AdminAuthRoute
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -26,9 +29,19 @@ fun PhotoBoothSpace(
     var inSettings by rememberSaveable { mutableStateOf(false) }
     var pendingAuth by rememberSaveable { mutableStateOf<PhotoBoothAuthTarget?>(null) }
 
+    val lockIn = remember(platformContext) {
+        val settings = settingsManagerFor(platformContext)
+        PhotoBoothLockIn(
+            isExitLockOn = settings::isPhotoBoothExitLockEnabled,
+            read = settings::isPhotoBoothLockedIn,
+            write = settings::setPhotoBoothLockedIn,
+        )
+    }
+
     val spaces by viewModel.enabledSpaces.collectAsState()
     LaunchedEffect(spaces.photobooth) {
         if (!spaces.photobooth) {
+            lockIn.onSpaceOff()
             viewModel.photoBoothSessionHolder.endSessionNow()
             onExit()
         }
@@ -43,6 +56,7 @@ fun PhotoBoothSpace(
                 pendingAuth = null
                 when (authTarget) {
                     PhotoBoothAuthTarget.Exit -> {
+                        lockIn.onAdminExit()
                         viewModel.photoBoothSessionHolder.endSessionNow()
                         onExit()
                     }
@@ -52,12 +66,19 @@ fun PhotoBoothSpace(
             onBack = { pendingAuth = null },
         )
         inSettings -> PhotoBoothSettingsScreen(viewModel, platformContext, onBack = { inSettings = false })
-        else -> PhotoBoothFlow(
+        else -> {
+            // The booth is on screen, also when coming back from its settings or the admin check.
+            LaunchedEffect(Unit) { lockIn.onBoothShown() }
+            PhotoBoothFlow(
             viewModel,
             platformContext,
-            onExit = onExit,
+            onExit = {
+                lockIn.onFreeExit()
+                onExit()
+            },
             onOpenSettings = { inSettings = true },
             onAdminCheck = { pendingAuth = it },
-        )
+            )
+        }
     }
 }

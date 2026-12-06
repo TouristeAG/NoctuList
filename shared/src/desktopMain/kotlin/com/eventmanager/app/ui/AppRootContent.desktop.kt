@@ -149,6 +149,8 @@ actual fun AppRootContent(
         var showPos by nav::showPos
         var showCloakroom by nav::showCloakroom
         var showPhotoBooth by nav::showPhotoBooth
+        // The launch decision is taken once, where the welcome screen would first open.
+        var launchRouteDecided by remember { mutableStateOf(false) }
         var selectedTab by nav::selectedTab
         var previousTab by nav::previousTab
         var showJobTypeManagement by nav::showJobTypeManagement
@@ -349,6 +351,22 @@ actual fun AppRootContent(
                     onComplete = { showAdminSetup = false },
                     onSkip = { showAdminSetup = false }
                 )
+            }
+            showWelcome && !launchRouteDecided -> {
+                // A device that was in the booth with the exit lock on reopens in the booth.
+                LaunchedEffect(Unit) {
+                    launchRouteDecided = true
+                    if (
+                        com.eventmanager.app.photobooth.shouldReopenInPhotoBooth(
+                            lockedIn = settingsManager.isPhotoBoothLockedIn(),
+                            exitLockOn = settingsManager.isPhotoBoothExitLockEnabled(),
+                            photoBoothEnabled = viewModel.enabledSpaces.value.photobooth,
+                        )
+                    ) {
+                        showWelcome = false
+                        showPhotoBooth = true
+                    }
+                }
             }
             showWelcome -> {
                 DesktopDramaticSpaceEntrance(

@@ -117,6 +117,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_KEEP_SCREEN_ON_PHOTOBOOTH = "keep_screen_on_photobooth"
         private const val KEY_PHOTOBOOTH_CAMERA_ID = "photobooth_camera_id"
         private const val KEY_PHOTOBOOTH_EXIT_LOCK = "photobooth_exit_lock"
+        private const val KEY_PHOTOBOOTH_LOCKED_IN = "photobooth_locked_in"
         private const val KEY_PHOTOBOOTH_SHARE_READY = "photobooth_share_ready"
         private const val KEY_KEEP_SCREEN_ON_BILLETERIE = "keep_screen_on_billeterie"
         /** Legacy: was also updated on upload-only paths; still read for migration. */
@@ -2025,6 +2026,10 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun isPhotoBoothExitLockEnabled(): Boolean = storage.getBoolean(KEY_PHOTOBOOTH_EXIT_LOCK, false)
     fun setPhotoBoothExitLockEnabled(enabled: Boolean) = storage.putBoolean(KEY_PHOTOBOOTH_EXIT_LOCK, enabled)
+
+    /** Device-local: the booth was on screen with the exit lock on, so a relaunch reopens it. */
+    fun isPhotoBoothLockedIn(): Boolean = storage.getBoolean(KEY_PHOTOBOOTH_LOCKED_IN, false)
+    fun setPhotoBoothLockedIn(value: Boolean) = storage.putBoolean(KEY_PHOTOBOOTH_LOCKED_IN, value)
 
     /**
      * Rules version for which photo sharing was last confirmed in service, for [orgId] only (device-local,
