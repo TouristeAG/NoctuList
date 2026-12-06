@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import com.eventmanager.app.data.sync.AppLogger
+import com.eventmanager.app.data.sync.InstitutionLogoStore
 import com.eventmanager.app.photobooth.PhotoBoothConfig
 import com.eventmanager.app.photobooth.PhotoBoothMode
 import com.eventmanager.app.photobooth.PhotoFrame
@@ -59,28 +60,85 @@ object PhotoBoothOverlayFactory {
 
     private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
 
+    // Enough of the file for a JPEG's frame header; 87384 base64 characters are 64 KiB.
+    private const val SNIFF_BYTES = 65_536
+    private const val SNIFF_CHARS = 87_384
+
+    /** What the first bytes of a picture say about its size. */
+    private sealed interface Sniffed {
+        data class Size(val width: Int, val height: Int) : Sniffed
+        data object Unknown : Sniffed
+        data object Malformed : Sniffed
+    }
+
     /**
-     * Decodes a registered PNG once the size is known to be reasonable. The dimensions come from the PNG header, so a
-     * huge picture is never decoded. Anything that is not a readable PNG gives null (decodeBase64Image itself
-     * returns null for undecodable bytes, it never throws).
+     * Decodes a registered logo once its size is known to be reasonable. PNG, JPEG and GIF say their size in their
+     * header, so a huge picture is refused before it is decoded; any other format is decoded only when its base64
+     * string is within the size the settings accept, and its decoded size is checked. A refusal logs one reason word.
      */
-    private fun decodeLogo(base64Png: String): ImageBitmap? {
-        if (base64Png.length > MAX_LOGO_BASE64) return null
-        val raw = base64Png.trim().substringAfter("base64,")
+    private fun decodeLogo(base64Image: String): ImageBitmap? {
+        if (base64Image.length > MAX_LOGO_BASE64) return refused("too large")
+        val raw = base64Image.trim().substringAfter("base64,")
         if (raw.isEmpty()) return null
+        val prefix = raw.take(SNIFF_CHARS).let { it.substring(0, it.length - it.length % 4) }
         val head = try {
-            java.util.Base64.getMimeDecoder().decode(raw.take(64))
+            java.util.Base64.getMimeDecoder().decode(prefix)
         } catch (_: IllegalArgumentException) {
-            // A cut in the middle of a 4-character group: decode a prefix that ends on one.
-            runCatching { java.util.Base64.getMimeDecoder().decode(raw.take(48)) }.getOrNull() ?: return null
+            return refused("unreadable")
         }
-        if (head.size < 24 || !head.copyOfRange(0, 8).contentEquals(PNG_SIGNATURE)) return null
-        fun int(at: Int) = ((head[at].toInt() and 0xFF) shl 24) or ((head[at + 1].toInt() and 0xFF) shl 16) or
-            ((head[at + 2].toInt() and 0xFF) shl 8) or (head[at + 3].toInt() and 0xFF)
-        val w = int(16)
-        val h = int(20)
-        if (w !in 1..MAX_LOGO_SIDE || h !in 1..MAX_LOGO_SIDE) return null
-        return decodeBase64Image(base64Png)
+        when (val sniffed = sniff(head)) {
+            is Sniffed.Size -> if (sniffed.width !in 1..MAX_LOGO_SIDE || sniffed.height !in 1..MAX_LOGO_SIDE) return refused("too large")
+            Sniffed.Malformed -> return refused("unreadable")
+            Sniffed.Unknown -> if (raw.length > InstitutionLogoStore.MAX_BASE64_LENGTH) return refused("too large")
+        }
+        val bitmap = decodeBase64Image(base64Image) ?: return refused("unreadable")
+        if (bitmap.width > MAX_LOGO_SIDE || bitmap.height > MAX_LOGO_SIDE) return refused("too large")
+        return bitmap
+    }
+
+    private fun refused(reason: String): ImageBitmap? {
+        AppLogger.w(LOG_TAG, "A logo was refused ($reason)")
+        return null
+    }
+
+    private fun sniff(b: ByteArray): Sniffed {
+        fun u8(at: Int) = b[at].toInt() and 0xFF
+        fun be16(at: Int) = (u8(at) shl 8) or u8(at + 1)
+        fun le16(at: Int) = u8(at) or (u8(at + 1) shl 8)
+        fun be32(at: Int) = (u8(at) shl 24) or (u8(at + 1) shl 16) or (u8(at + 2) shl 8) or u8(at + 3)
+        if (b.size >= 8 && b.copyOfRange(0, 8).contentEquals(PNG_SIGNATURE)) {
+            if (b.size < 24) return Sniffed.Malformed
+            return Sniffed.Size(be32(16), be32(20))
+        }
+        if (b.size >= 10 && b[0] == 'G'.code.toByte() && b[1] == 'I'.code.toByte() && b[2] == 'F'.code.toByte() &&
+            b[3] == '8'.code.toByte() && (b[4] == '7'.code.toByte() || b[4] == '9'.code.toByte()) && b[5] == 'a'.code.toByte()
+        ) {
+            return Sniffed.Size(le16(6), le16(8))
+        }
+        if (b.size >= 3 && u8(0) == 0xFF && u8(1) == 0xD8 && u8(2) == 0xFF) {
+            var pos = 2
+            while (true) {
+                if (pos + 1 >= b.size) return Sniffed.Unknown
+                if (u8(pos) != 0xFF) return Sniffed.Malformed
+                val marker = u8(pos + 1)
+                if (marker == 0xFF) { pos++; continue }
+                pos += 2
+                // Markers without a length.
+                if (marker == 0xD8 || marker == 0x01 || marker in 0xD0..0xD7) continue
+                // The picture's data starts or ends before any frame header: size unknown.
+                if (marker == 0xD9 || marker == 0xDA) return Sniffed.Unknown
+                if (pos + 1 >= b.size) return Sniffed.Unknown
+                val length = be16(pos)
+                if (length < 2) return Sniffed.Malformed
+                if (marker in 0xC0..0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC) {
+                    if (length < 8) return Sniffed.Malformed
+                    if (pos + 6 >= b.size) return Sniffed.Unknown
+                    return Sniffed.Size(width = be16(pos + 5), height = be16(pos + 3))
+                }
+                pos += length
+            }
+        }
+        return Sniffed.Unknown
     }
 
     /** The logo as [logoFrame] gives it, for the booth: a refusal or any failure is "no logo" and never an exception. */
