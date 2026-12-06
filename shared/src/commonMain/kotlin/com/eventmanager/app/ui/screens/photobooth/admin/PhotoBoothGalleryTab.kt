@@ -203,6 +203,7 @@ internal fun PhotoBoothGalleryTab(
 ) {
     val compact = isCompactScreen()
     val run by (actions?.runner?.state ?: IdleAdminRunState).collectAsState()
+    val download = rememberGalleryDownload(actions?.runner?.downloads, zone)
     val days = remember(photos, zone) { state.model.days(photos, zone) }
     val byId = remember(photos) { photos.associateBy { it.id } }
     // A photo deleted elsewhere leaves the selection, and the large view if it was open.
@@ -239,6 +240,9 @@ internal fun PhotoBoothGalleryTab(
                 tooMany = state.model.tooManyForLink,
                 enabled = !run.deleting,
                 compact = compact,
+                download = {
+                    SelectionDownloadButton(download, { photos.filter { it.id in state.model.selected } }, state.model.selected.size, compact)
+                },
                 onDelete = { state.confirmDelete = state.model.selected.toList() },
                 onLink = { state.linkPhotos = photos.filter { it.id in state.model.selected } },
                 onDone = {
@@ -285,6 +289,7 @@ internal fun PhotoBoothGalleryTab(
                 onDismiss = { actions?.runner?.dismissDeleteFailures() },
             )
         }
+        GalleryDownloadStatus(download)
         Spacer(Modifier.height(16.dp))
 
         if (photos.isEmpty()) {
@@ -332,6 +337,7 @@ internal fun PhotoBoothGalleryTab(
             zone = zone,
             deleteEnabled = !run.deleting,
             linkEnabled = run.closingId == null,
+            download = download,
             onDelete = { state.confirmDelete = listOf(photo.id) },
             onLink = { state.linkPhotos = listOf(photo) },
             onDismiss = { state.openedId = null },
@@ -431,6 +437,7 @@ private fun SelectionBar(
     tooMany: Boolean,
     enabled: Boolean,
     compact: Boolean,
+    download: @Composable () -> Unit,
     onDelete: () -> Unit,
     onLink: () -> Unit,
     onDone: () -> Unit,
@@ -468,7 +475,9 @@ private fun SelectionBar(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
+                download()
                 if (!compact) {
+                    Spacer(Modifier.width(10.dp))
                     delete(Modifier)
                     Spacer(Modifier.width(10.dp))
                     link(Modifier)
@@ -604,6 +613,7 @@ private fun PhotoViewerDialog(
     zone: ZoneId,
     deleteEnabled: Boolean,
     linkEnabled: Boolean,
+    download: GalleryDownload,
     onDelete: () -> Unit,
     onLink: () -> Unit,
     onDismiss: () -> Unit,
@@ -641,7 +651,12 @@ private fun PhotoViewerDialog(
                 }
             }
         }
+        // Three buttons do not fit side by side on a phone: there the download takes its own line.
+        val compact = isCompactScreen()
+        ViewerDownloadProblem(download)
+        if (compact) ViewerDownloadButton(download, photo, Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!compact) ViewerDownloadButton(download, photo, Modifier.weight(1.2f))
             OutlinedButton(
                 onClick = onDelete,
                 enabled = deleteEnabled,

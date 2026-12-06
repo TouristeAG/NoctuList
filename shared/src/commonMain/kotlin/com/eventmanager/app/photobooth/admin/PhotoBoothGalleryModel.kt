@@ -102,6 +102,8 @@ class PhotoBoothAdminRunner(
     /** The site carries the download page (true), not (false) or did not answer (null). */
     private val sitePublished: suspend () -> Boolean? = { true },
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Saves photos on this device; it has its own state, a save never waits for the actions above. */
+    val downloads: PhotoBoothDownloadRunner? = null,
 ) {
     private val mutable = MutableStateFlow(AdminRunState())
     val state: StateFlow<AdminRunState> = mutable.asStateFlow()

@@ -3319,6 +3319,15 @@
     <string name="photobooth_admin_close_failed">無法關閉連結。請檢查網路連線後重試。</string>
     <string name="photobooth_admin_close_left_one">連結已關閉，但有 1 張照片在原定結束前仍可存取。</string>
     <string name="photobooth_admin_close_left_other">連結已關閉，但有 %1$d 張照片在原定結束前仍可存取。</string>
+    <string name="photobooth_admin_download">下載</string>
+    <string name="photobooth_admin_downloading">正在儲存</string>
+    <string name="photobooth_admin_download_done_one">照片已儲存</string>
+    <string name="photobooth_admin_download_done_other">已儲存 %1$d 張照片</string>
+    <string name="photobooth_admin_download_failed_one">有 1 張照片無法儲存。請檢查網路連線和可用空間後重試。</string>
+    <string name="photobooth_admin_download_failed_other">有 %1$d 張照片無法儲存。請檢查網路連線和可用空間後重試。</string>
+    <string name="photobooth_admin_download_permission">沒有儲存空間權限，無法儲存照片。請在裝置的設定中允許。</string>
+    <string name="photobooth_admin_download_save_title">儲存照片</string>
+    <string name="photobooth_admin_download_folder_title">選擇儲存照片的資料夾</string>
     <string name="photobooth_camera_change">更換相機</string>
     <string name="photobooth_camera_change_short">更換</string>
     <string name="photobooth_camera_sheet_title">選擇你們的相機</string>

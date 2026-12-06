@@ -3311,6 +3311,15 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_admin_close_failed">Le lien n'a pas pu être fermé. Vérifiez la connexion et réessayez.</string>
     <string name="photobooth_admin_close_left_one">Le lien est fermé, mais 1 photo reste accessible jusqu'à la fin prévue.</string>
     <string name="photobooth_admin_close_left_other">Le lien est fermé, mais %1$d photos restent accessibles jusqu'à la fin prévue.</string>
+    <string name="photobooth_admin_download">Télécharger</string>
+    <string name="photobooth_admin_downloading">Enregistrement en cours</string>
+    <string name="photobooth_admin_download_done_one">Photo enregistrée</string>
+    <string name="photobooth_admin_download_done_other">%1$d photos enregistrées</string>
+    <string name="photobooth_admin_download_failed_one">1 photo n'a pas pu être enregistrée. Vérifiez la connexion et l'espace libre, puis réessayez.</string>
+    <string name="photobooth_admin_download_failed_other">%1$d photos n'ont pas pu être enregistrées. Vérifiez la connexion et l'espace libre, puis réessayez.</string>
+    <string name="photobooth_admin_download_permission">Sans l'accès au stockage, les photos ne peuvent pas être enregistrées. Autorisez-le dans les réglages de l'appareil.</string>
+    <string name="photobooth_admin_download_save_title">Enregistrer la photo</string>
+    <string name="photobooth_admin_download_folder_title">Dossier où enregistrer les photos</string>
     <string name="photobooth_camera_change">Changer d'appareil</string>
     <string name="photobooth_camera_change_short">Changer</string>
     <string name="photobooth_camera_sheet_title">Choisissez votre appareil</string>

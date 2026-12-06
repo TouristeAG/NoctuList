@@ -3324,6 +3324,15 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_admin_close_failed">लिंक बंद नहीं हो सका। कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="photobooth_admin_close_left_one">लिंक बंद है, पर 1 फ़ोटो तय समय तक खुली रहेगी।</string>
     <string name="photobooth_admin_close_left_other">लिंक बंद है, पर %1$d फ़ोटो तय समय तक खुली रहेंगी।</string>
+    <string name="photobooth_admin_download">डाउनलोड करें</string>
+    <string name="photobooth_admin_downloading">सेव हो रहा है</string>
+    <string name="photobooth_admin_download_done_one">फ़ोटो सेव हो गई</string>
+    <string name="photobooth_admin_download_done_other">%1$d फ़ोटो सेव हो गईं</string>
+    <string name="photobooth_admin_download_failed_one">1 फ़ोटो सेव नहीं हो सकी। कनेक्शन और खाली जगह जाँचें, फिर से कोशिश करें।</string>
+    <string name="photobooth_admin_download_failed_other">%1$d फ़ोटो सेव नहीं हो सकीं। कनेक्शन और खाली जगह जाँचें, फिर से कोशिश करें।</string>
+    <string name="photobooth_admin_download_permission">स्टोरेज की अनुमति के बिना फ़ोटो सेव नहीं हो सकतीं। डिवाइस की सेटिंग में अनुमति दें।</string>
+    <string name="photobooth_admin_download_save_title">फ़ोटो सेव करें</string>
+    <string name="photobooth_admin_download_folder_title">फ़ोटो के लिए फ़ोल्डर</string>
     <string name="photobooth_camera_change">कैमरा बदलें</string>
     <string name="photobooth_camera_change_short">बदलें</string>
     <string name="photobooth_camera_sheet_title">अपना कैमरा चुनें</string>

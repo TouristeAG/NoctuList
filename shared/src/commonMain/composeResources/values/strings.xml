@@ -3314,6 +3314,15 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_admin_close_failed">The link could not be closed. Check the connection and try again.</string>
     <string name="photobooth_admin_close_left_one">The link is closed, but 1 photo stays reachable until the planned end.</string>
     <string name="photobooth_admin_close_left_other">The link is closed, but %1$d photos stay reachable until the planned end.</string>
+    <string name="photobooth_admin_download">Download</string>
+    <string name="photobooth_admin_downloading">Saving</string>
+    <string name="photobooth_admin_download_done_one">Photo saved</string>
+    <string name="photobooth_admin_download_done_other">%1$d photos saved</string>
+    <string name="photobooth_admin_download_failed_one">1 photo could not be saved. Check the connection and the free space, then try again.</string>
+    <string name="photobooth_admin_download_failed_other">%1$d photos could not be saved. Check the connection and the free space, then try again.</string>
+    <string name="photobooth_admin_download_permission">Photos cannot be saved without access to the storage. Allow it in the settings of the device.</string>
+    <string name="photobooth_admin_download_save_title">Save the photo</string>
+    <string name="photobooth_admin_download_folder_title">Folder for the photos</string>
     <string name="photobooth_camera_change">Change camera</string>
     <string name="photobooth_camera_change_short">Change</string>
     <string name="photobooth_camera_sheet_title">Choose your camera</string>

@@ -3319,6 +3319,15 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_admin_close_failed">No se pudo cerrar el enlace. Comprueben la conexión y vuelvan a intentarlo.</string>
     <string name="photobooth_admin_close_left_one">El enlace está cerrado, pero 1 foto sigue accesible hasta el final previsto.</string>
     <string name="photobooth_admin_close_left_other">El enlace está cerrado, pero %1$d fotos siguen accesibles hasta el final previsto.</string>
+    <string name="photobooth_admin_download">Descargar</string>
+    <string name="photobooth_admin_downloading">Guardando</string>
+    <string name="photobooth_admin_download_done_one">Foto guardada</string>
+    <string name="photobooth_admin_download_done_other">%1$d fotos guardadas</string>
+    <string name="photobooth_admin_download_failed_one">No se pudo guardar 1 foto. Comprueben la conexión y el espacio libre, y vuelvan a intentarlo.</string>
+    <string name="photobooth_admin_download_failed_other">No se pudieron guardar %1$d fotos. Comprueben la conexión y el espacio libre, y vuelvan a intentarlo.</string>
+    <string name="photobooth_admin_download_permission">Sin acceso al almacenamiento no se pueden guardar las fotos. Permítanlo en los ajustes del dispositivo.</string>
+    <string name="photobooth_admin_download_save_title">Guardar la foto</string>
+    <string name="photobooth_admin_download_folder_title">Carpeta para las fotos</string>
     <string name="photobooth_camera_change">Cambiar de cámara</string>
     <string name="photobooth_camera_change_short">Cambiar</string>
     <string name="photobooth_camera_sheet_title">Elijan su cámara</string>
