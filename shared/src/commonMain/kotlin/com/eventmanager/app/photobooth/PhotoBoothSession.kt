@@ -98,7 +98,7 @@ class PhotoBoothSession(private val store: SessionPhotoStore) {
         _selectedIds.value = if (id in s) s - id else if (_photos.value.any { it.id == id }) s + id else s
     }
 
-    fun end() = synchronized(lock) {
+    fun end(): Unit = synchronized(lock) {
         _photos.value = emptyList()
         _selectedIds.value = emptySet()
         store.clear()

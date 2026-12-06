@@ -44,7 +44,8 @@ class PhotoBoothController(
     private val _timerSeconds = MutableStateFlow(CaptureSequence.DEFAULT_TIMER)
     private val _error = MutableStateFlow<BoothError?>(null)
     private val _shutterCount = MutableStateFlow(0)
-    private var job: Job? = null
+    // Written under [lock], read without it by [awaitIdle] on another thread.
+    @Volatile private var job: Job? = null
 
     val screen: StateFlow<BoothScreen> = _screen
     val mode: StateFlow<PhotoBoothMode> = _mode
@@ -110,8 +111,11 @@ class PhotoBoothController(
         } catch (_: Exception) {
             fail(phase)
         } finally {
-            // Never leave the screen stuck when the sequence ends abnormally.
-            write(gen) { if (_screen.value !is BoothScreen.Result) _screen.value = BoothScreen.Capture }
+            // Never leave the screen stuck on a sequence's own screens when it ends abnormally.
+            write(gen) {
+                val s = _screen.value
+                if (s is BoothScreen.Countdown || s == BoothScreen.Developing) _screen.value = BoothScreen.Capture
+            }
         }
     }
 
@@ -138,6 +142,15 @@ class PhotoBoothController(
         session.discard(photoId)
         val s = _screen.value
         if (s is BoothScreen.Result && s.photoId == photoId) _screen.value = BoothScreen.Capture
+    }
+
+    /**
+     * The Result of [photoId] is on screen but its photo is gone: to the gallery if the group has photos, else to
+     * capture. Does nothing once the screen has moved on, so a late call never pulls the group back.
+     */
+    fun leaveMissingResult(photoId: String) = synchronized(lock) {
+        if (_screen.value != BoothScreen.Result(photoId)) return@synchronized
+        _screen.value = if (session.photos.value.isNotEmpty()) BoothScreen.Gallery else BoothScreen.Capture
     }
 
     fun clearError() = synchronized(lock) { _error.value = null }

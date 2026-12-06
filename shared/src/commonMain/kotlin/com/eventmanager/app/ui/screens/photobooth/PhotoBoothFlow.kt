@@ -246,7 +246,7 @@ fun PhotoBoothFlow(
                 } else {
                     // Discarded or gone: never a blank screen.
                     val hasPhotos = holder.session.photos.value.isNotEmpty()
-                    LaunchedEffect(s.photoId) { if (hasPhotos) controller.showGallery() else controller.backToCapture() }
+                    LaunchedEffect(s.photoId) { controller.leaveMissingResult(s.photoId) }
                     if (hasPhotos) galleryScreen() else captureScreen()
                 }
             }

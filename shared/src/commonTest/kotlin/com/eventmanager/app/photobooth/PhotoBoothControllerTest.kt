@@ -197,4 +197,26 @@ class PhotoBoothControllerTest {
         }
         scope.cancel()
     }
+
+    // M6: the way out of a Result whose photo is gone only acts while that Result is still on screen.
+    @Test fun aMissingResultFallsBackOnlyWhileItIsStillShown() = runBlocking {
+        val c = controller(this); c.shoot(); c.awaitIdle()
+        val first = (c.screen.value as BoothScreen.Result).photoId
+        c.takeAnother(); c.shoot(); c.awaitIdle()
+        // The group has moved on to capture; a late fallback for the first photo must not pull it to the gallery.
+        c.takeAnother()
+        c.leaveMissingResult(first)
+        assertEquals(BoothScreen.Capture, c.screen.value)
+    }
+    @Test fun aMissingResultGoesToTheGalleryOrToCapture() = runBlocking {
+        val c = controller(this); c.shoot(); c.awaitIdle()
+        val id = (c.screen.value as BoothScreen.Result).photoId
+        c.leaveMissingResult(id)
+        assertEquals(BoothScreen.Gallery, c.screen.value)
+        c.backToCapture(); c.shoot(); c.awaitIdle()
+        val second = (c.screen.value as BoothScreen.Result).photoId
+        session.end()
+        c.leaveMissingResult(second)
+        assertEquals(BoothScreen.Capture, c.screen.value)
+    }
 }
