@@ -9,6 +9,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 
@@ -34,7 +37,7 @@ class PhotoBoothSessionHolder(
     private val purged = AtomicBoolean(false)
     private val lock = Any()
     private var flowEnd: (() -> Unit)? = null
-    private var busy = false
+    private val busy = MutableStateFlow(false)
     private val _bannerSecondsLeft = MutableStateFlow<Int?>(null)
 
     /** Seconds left in the last minute of inactivity, else null. */
@@ -54,7 +57,7 @@ class PhotoBoothSessionHolder(
     fun detachFlow(endSession: () -> Unit) = synchronized(lock) {
         if (flowEnd === endSession) {
             flowEnd = null
-            busy = false
+            busy.value = false
         }
     }
 
@@ -71,7 +74,7 @@ class PhotoBoothSessionHolder(
     fun endSessionOnQuit() = session.end()
 
     /** The booth reports a countdown or a developing under way: the timer stands still. */
-    fun setBusy(value: Boolean) = synchronized(lock) { busy = value }
+    fun setBusy(value: Boolean) = synchronized(lock) { busy.value = value }
 
     /** One step of the expiry: resumes or pauses the timer, ends the session when it ran out, updates the banner. */
     fun checkInactivity() = step(touched = false)
@@ -85,7 +88,7 @@ class PhotoBoothSessionHolder(
     private fun step(touched: Boolean) {
         val expired: Boolean
         synchronized(lock) {
-            val running = session.photos.value.isNotEmpty() && !busy
+            val running = session.photos.value.isNotEmpty() && !busy.value
             if (running) inactivity.resume() else inactivity.pause()
             expired = running && inactivity.expired()
             if (touched && !expired) inactivity.touch()
@@ -94,11 +97,19 @@ class PhotoBoothSessionHolder(
         if (expired) endSessionNow()
     }
 
-    /** Runs [checkInactivity] for as long as the caller's scope lives. */
-    suspend fun runInactivityLoop(periodMs: Long = 250) {
-        while (currentCoroutineContext().isActive) {
-            checkInactivity()
-            delay(periodMs)
-        }
+    /**
+     * Runs [checkInactivity] every [periodMs] for as long as the caller's scope lives, but only while the session
+     * has photos or a countdown or developing is under way: a device that never opens the booth never ticks.
+     */
+    suspend fun runInactivityLoop(periodMs: Long = 250, wait: suspend (Long) -> Unit = { delay(it) }) {
+        combine(session.photos, busy) { photos, isBusy -> photos.isNotEmpty() || isBusy }
+            .distinctUntilChanged()
+            .collectLatest { active ->
+                checkInactivity()
+                while (active && currentCoroutineContext().isActive) {
+                    wait(periodMs)
+                    checkInactivity()
+                }
+            }
     }
 }

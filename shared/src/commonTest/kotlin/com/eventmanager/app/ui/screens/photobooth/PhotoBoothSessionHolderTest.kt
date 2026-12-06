@@ -10,6 +10,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class PhotoBoothSessionHolderTest {
     private val dir = File(System.getProperty("java.io.tmpdir"), "pb-holder-${System.nanoTime()}")
@@ -238,5 +243,40 @@ class PhotoBoothSessionHolderTest {
         val (f, t) = holder.store.save("late", byteArrayOf(1), byteArrayOf(2))!!
         assertTrue(!holder.session.add(SessionPhoto("late", PhotoBoothMode.SINGLE, f, t, 1, 1, 0L), epoch))
         assertTrue(folderIsEmpty())
+    }
+
+    // M2: the loop only runs while there is something to expire.
+
+    @Test fun theLoopStaysQuietWithoutPhotosAndTicksWithThem() = runBlocking {
+        val holder = timedHolder()
+        var ticks = 0
+        val loop = launch(Dispatchers.Default) { holder.runInactivityLoop(periodMs = 5, wait = { ticks++; delay(it) }) }
+        delay(300)
+        val idleTicks = ticks
+        assertTrue(idleTicks <= 1, "an empty booth ticked $idleTicks times")
+        holder.addPhoto()
+        delay(300)
+        assertTrue(ticks - idleTicks >= 10, "a session with photos ticked only ${ticks - idleTicks} times")
+        holder.session.end()
+        delay(100)
+        val afterEnd = ticks
+        delay(300)
+        assertTrue(ticks - afterEnd <= 1, "the loop kept ticking after the session ended")
+        holder.setBusy(true)
+        delay(300)
+        assertTrue(ticks - afterEnd >= 10, "a busy booth did not tick")
+        loop.cancelAndJoin()
+    }
+
+    @Test fun theLoopTicksWhileBusyAndExpiresASessionOnItsOwn() = runBlocking {
+        val holder = timedHolder()
+        holder.addPhoto()
+        val loop = launch(Dispatchers.Default) { holder.runInactivityLoop(periodMs = 5) }
+        delay(50)
+        clock += holder.inactivity.timeoutMs + 1
+        var waited = 0
+        while (holder.session.photos.value.isNotEmpty() && waited < 2_000) { delay(10); waited += 10 }
+        assertTrue(holder.session.photos.value.isEmpty())
+        loop.cancelAndJoin()
     }
 }
