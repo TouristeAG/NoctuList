@@ -110,4 +110,24 @@ class PhotoBoothConfigTest {
         assertEquals("Yes please", PhotoBoothUseQuestion.cleanAnswer(" Yes\n please "))
         assertEquals(PhotoBoothUseQuestion.ANSWER_MAX, PhotoBoothUseQuestion.cleanAnswer("y".repeat(90)).length)
     }
+
+    @Test fun theLogoPlacementsSurviveEncodingAndDefaultsAreNotStored() {
+        val place = LogoPlacement(LogoPosition.TOP_RIGHT, 150)
+        val config = PhotoBoothConfig().withLogoPlacement(PhotoBoothMode.STRIP, place).withLogoPlacement(PhotoBoothMode.GRID, LogoPlacement.DEFAULT)
+        assertEquals(mapOf(PhotoBoothMode.STRIP to place), config.logoPlacements)
+        val read = PhotoBoothConfig.decode(config.encode())
+        assertEquals(config, read)
+        assertEquals(place, read.logoPlacement(PhotoBoothMode.STRIP))
+        assertEquals(LogoPlacement.DEFAULT, read.logoPlacement(PhotoBoothMode.SINGLE))
+        assertEquals(PhotoBoothConfig(), config.withLogoPlacement(PhotoBoothMode.STRIP, LogoPlacement.DEFAULT))
+    }
+
+    @Test fun aBadLogoPlacementFallsBackAlone() {
+        assertEquals(null, LogoPlacement.decode("XX:100"))
+        assertEquals(null, LogoPlacement.decode("TL"))
+        assertEquals(LogoPlacement(LogoPosition.TOP_LEFT, LogoPlacement.SIZE_MAX), LogoPlacement.decode("TL:999"))
+        assertEquals(LogoPlacement(LogoPosition.BOTTOM_CENTER, 120), LogoPlacement.decode("BC:123"))
+        val read = PhotoBoothConfig.decode("""{"lg":true,"lp":{"STRIP":"nope","GRID":"TC:80","WHAT":"TL:100"}}""")
+        assertEquals(mapOf(PhotoBoothMode.GRID to LogoPlacement(LogoPosition.TOP_CENTER, 80)), read.logoPlacements)
+    }
 }

@@ -3271,6 +3271,14 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_appearance_prints">In imaginibus</string>
     <string name="photobooth_appearance_logo">Signum societatis</string>
     <string name="photobooth_appearance_logo_missing">Signum in pagina Societas addite ut in imaginibus imprimatur.</string>
+    <string name="photobooth_appearance_logo_format">Pro forma %1$s. Aliam formam in praevisione elige ut ceteras componas.</string>
+    <string name="photobooth_appearance_logo_size">Magnitudo</string>
+    <string name="photobooth_appearance_logo_top_left">Sursum ad sinistram</string>
+    <string name="photobooth_appearance_logo_top_center">Sursum in medio</string>
+    <string name="photobooth_appearance_logo_top_right">Sursum ad dextram</string>
+    <string name="photobooth_appearance_logo_bottom_left">Deorsum ad sinistram</string>
+    <string name="photobooth_appearance_logo_bottom_center">Deorsum in medio</string>
+    <string name="photobooth_appearance_logo_bottom_right">Deorsum ad dextram</string>
     <string name="photobooth_appearance_caption">Inscriptio</string>
     <string name="photobooth_appearance_caption_hint">In taeniis, craticulis et Polaroid imprimitur.</string>
     <string name="photobooth_appearance_public_choice">Hospites cameram eligunt</string>

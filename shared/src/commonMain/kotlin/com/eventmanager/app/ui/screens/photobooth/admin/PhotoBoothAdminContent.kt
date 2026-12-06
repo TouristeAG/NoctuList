@@ -117,6 +117,13 @@ internal fun PhotoBoothAdminPage(
             // The host (desktop header, Android category card) already shows the space's name.
             showTitle = false,
         ) {
+            SettingsBlock(title = stringResource(Res.string.photobooth_admin_gallery)) {
+                SettingsRow(
+                    title = stringResource(Res.string.photobooth_admin_gallery_open),
+                    onClick = onOpenGallery,
+                    enabled = canEdit,
+                )
+            }
             SettingsBlock(title = stringResource(Res.string.photobooth_admin_appearance)) {
                 SettingsRow(
                     title = stringResource(Res.string.photobooth_admin_look),
@@ -189,13 +196,6 @@ internal fun PhotoBoothAdminPage(
                         enabled = canEdit,
                     )
                 }
-            }
-            SettingsBlock(title = stringResource(Res.string.photobooth_admin_gallery)) {
-                SettingsRow(
-                    title = stringResource(Res.string.photobooth_admin_gallery_open),
-                    onClick = onOpenGallery,
-                    enabled = canEdit,
-                )
             }
             service()
         }

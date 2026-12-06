@@ -24,6 +24,8 @@ data class PhotoBoothConfig(
     /** Camera ids the public may choose from, in the museum's order, known ids only. */
     val publicCameras: List<String> = emptyList(),
     val logo: Boolean = false,
+    /** The logo's place and size per format; a format that is not here has [LogoPlacement.DEFAULT]. */
+    val logoPlacements: Map<PhotoBoothMode, LogoPlacement> = emptyMap(),
     /** At most [CAPTION_MAX] characters, one line. */
     val caption: String = "",
     /** Never empty. */
@@ -37,11 +39,18 @@ data class PhotoBoothConfig(
     /** The question about the use of the photos, asked while they are sent. */
     val useQuestion: PhotoBoothUseQuestion = PhotoBoothUseQuestion(),
 ) {
+    fun logoPlacement(mode: PhotoBoothMode): LogoPlacement = logoPlacements[mode] ?: LogoPlacement.DEFAULT
+
+    /** This configuration with [placement] for [mode]; the default placement is not stored. */
+    fun withLogoPlacement(mode: PhotoBoothMode, placement: LogoPlacement): PhotoBoothConfig =
+        copy(logoPlacements = if (placement == LogoPlacement.DEFAULT) logoPlacements - mode else logoPlacements + (mode to placement))
+
     fun encode(): String = buildJsonObject {
         put(K_APPEARANCE, appearance.encode())
         put(K_PUBLIC_CHOICE, publicChoice)
         put(K_PUBLIC_CAMERAS, buildJsonArray { publicCameras.forEach { add(JsonPrimitive(it)) } })
         put(K_LOGO, logo)
+        put(K_LOGO_PLACES, buildJsonObject { logoPlacements.forEach { (mode, place) -> put(mode.name, place.encode()) } })
         put(K_CAPTION, caption)
         put(K_MODES, buildJsonArray { modes.forEach { add(JsonPrimitive(it.name)) } })
         put(K_TIMER, timerSeconds)
@@ -63,6 +72,7 @@ data class PhotoBoothConfig(
         private const val K_PUBLIC_CHOICE = "pc"
         private const val K_PUBLIC_CAMERAS = "pcs"
         private const val K_LOGO = "lg"
+        private const val K_LOGO_PLACES = "lp"
         private const val K_CAPTION = "cp"
         private const val K_MODES = "m"
         private const val K_TIMER = "t"
@@ -89,6 +99,12 @@ data class PhotoBoothConfig(
                 publicCameras = obj.strings(K_PUBLIC_CAMERAS)
                     ?.filter { VintageCameras.byId(it) != null }?.distinct() ?: d.publicCameras,
                 logo = obj.flag(K_LOGO) ?: d.logo,
+                logoPlacements = (obj[K_LOGO_PLACES] as? JsonObject)?.let { places ->
+                    PhotoBoothMode.entries.mapNotNull { mode ->
+                        val place = places.text(mode.name)?.let(LogoPlacement::decode)
+                        if (place == null || place == LogoPlacement.DEFAULT) null else mode to place
+                    }.toMap()
+                } ?: d.logoPlacements,
                 caption = obj.text(K_CAPTION)?.let(::cleanCaption) ?: d.caption,
                 modes = obj.strings(K_MODES)
                     ?.mapNotNull { name -> PhotoBoothMode.entries.firstOrNull { it.name == name } }

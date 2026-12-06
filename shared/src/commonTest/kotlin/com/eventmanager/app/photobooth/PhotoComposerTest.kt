@@ -288,4 +288,50 @@ class PhotoComposerTest {
         val onBlack = PhotoComposer.compose(PhotoBoothMode.STRIP, four, look("leica_m3"), PhotoOverlays(logo = logo), 0L, zone)
         assertEquals(0xFF000000.toInt(), onBlack.at(75, 3295))
     }
+
+    @Test fun everyLogoPlaceStaysOnThePrintAndClearOfCaptionAndStamp() {
+        val sizes = listOf(LogoPlacement.SIZE_MIN, 100, LogoPlacement.SIZE_MAX)
+        val black = listOf(shot(0xFF000000.toInt(), 1200, 800))
+        val prints = footers().map { (name, f) -> Triple(name, f.mode, f.shots to f.look) } +
+            Triple("single", PhotoBoothMode.SINGLE, black to look("contax_t2"))
+        prints.forEach { (name, mode, sl) ->
+            val (shots, look) = sl
+            val stamped = look.copy(dateStamp = DateStampStyle.YELLOW_DIGITAL)
+            LogoPosition.entries.forEach { position ->
+                sizes.forEach { size ->
+                    val place = LogoPlacement(position, size)
+                    val tag = "$name $position $size"
+                    val t = 1_000_000_000_000L
+                    val l = PhotoComposer.compose(mode, shots, stamped, PhotoOverlays(logo = solid(900, 300, logoColor), logoPlacement = place), t, zone).boxOf(logoColor)
+                    assertTrue(l != null, "$tag logo missing")
+                    val both = PhotoOverlays(logo = solid(900, 300, logoColor), caption = solid(5000, 20, captionColor), logoPlacement = place)
+                    val out = PhotoComposer.compose(mode, shots, stamped, both, t, zone)
+                    // Drawn before the logo's overlap could hide it: both are opaque and of their own colour.
+                    val c = out.boxOf(captionColor)
+                    if (mode != PhotoBoothMode.SINGLE || name == "instant") assertTrue(c != null, "$tag caption missing")
+                    val l2 = out.boxOf(logoColor)
+                    assertTrue(l2 != null, "$tag logo missing beside a caption")
+                    if (c != null) assertFalse(l2.overlaps(c), "$tag logo/caption")
+                    if (!position.top) {
+                        val s = out.boxOf(yellowStamp)
+                        if (s != null) assertFalse(l2.overlaps(s), "$tag logo/stamp")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun aTopLogoIsPrintedOverThePictureAndABottomOneInTheFooter() {
+        val f = footers().getValue(footers().keys.first())
+        val top = PhotoComposer.compose(f.mode, f.shots, f.look, PhotoOverlays(logo = solid(300, 100, logoColor), logoPlacement = LogoPlacement(LogoPosition.TOP_RIGHT)), 0L, zone).boxOf(logoColor)!!
+        val bottom = PhotoComposer.compose(f.mode, f.shots, f.look, PhotoOverlays(logo = solid(300, 100, logoColor), logoPlacement = LogoPlacement(LogoPosition.BOTTOM_RIGHT)), 0L, zone).boxOf(logoColor)!!
+        assertTrue(top.y1 < f.y, "top logo above the footer")
+        assertTrue(bottom.inside(f.x, f.y, f.w, f.h), "bottom logo in the footer")
+    }
+
+    @Test fun aLargerLogoIsPrintedLarger() {
+        val black = listOf(shot(0xFF000000.toInt(), 1200, 800))
+        fun height(size: Int) = PhotoComposer.compose(PhotoBoothMode.SINGLE, black, look("contax_t2"), PhotoOverlays(logo = solid(900, 300, logoColor), logoPlacement = LogoPlacement(LogoPosition.TOP_LEFT, size)), 0L, zone).boxOf(logoColor)!!.let { it.y1 - it.y0 }
+        assertTrue(height(50) < height(100) && height(100) < height(200))
+    }
 }

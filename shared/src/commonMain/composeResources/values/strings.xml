@@ -3261,6 +3261,14 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_appearance_prints">On the prints</string>
     <string name="photobooth_appearance_logo">Association logo</string>
     <string name="photobooth_appearance_logo_missing">Add a logo in the Association page to print it on the photos.</string>
+    <string name="photobooth_appearance_logo_format">For the %1$s format. Choose another format in the preview to set its logo.</string>
+    <string name="photobooth_appearance_logo_size">Size</string>
+    <string name="photobooth_appearance_logo_top_left">Top left</string>
+    <string name="photobooth_appearance_logo_top_center">Top centre</string>
+    <string name="photobooth_appearance_logo_top_right">Top right</string>
+    <string name="photobooth_appearance_logo_bottom_left">Bottom left</string>
+    <string name="photobooth_appearance_logo_bottom_center">Bottom centre</string>
+    <string name="photobooth_appearance_logo_bottom_right">Bottom right</string>
     <string name="photobooth_appearance_caption">Caption</string>
     <string name="photobooth_appearance_caption_hint">Printed on strips, grids and Polaroids.</string>
     <string name="photobooth_appearance_public_choice">Guests choose the camera</string>

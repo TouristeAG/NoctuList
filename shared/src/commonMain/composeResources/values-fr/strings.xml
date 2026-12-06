@@ -3258,6 +3258,14 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_appearance_prints">Sur les photos</string>
     <string name="photobooth_appearance_logo">Logo de l'association</string>
     <string name="photobooth_appearance_logo_missing">Ajoutez un logo dans la page Association pour l'imprimer sur les photos.</string>
+    <string name="photobooth_appearance_logo_format">Pour le format %1$s. Changez de format dans l'aperçu pour régler les autres.</string>
+    <string name="photobooth_appearance_logo_size">Taille</string>
+    <string name="photobooth_appearance_logo_top_left">En haut à gauche</string>
+    <string name="photobooth_appearance_logo_top_center">En haut au centre</string>
+    <string name="photobooth_appearance_logo_top_right">En haut à droite</string>
+    <string name="photobooth_appearance_logo_bottom_left">En bas à gauche</string>
+    <string name="photobooth_appearance_logo_bottom_center">En bas au centre</string>
+    <string name="photobooth_appearance_logo_bottom_right">En bas à droite</string>
     <string name="photobooth_appearance_caption">Texte imprimé</string>
     <string name="photobooth_appearance_caption_hint">Imprimé sur les bandes, les grilles et les Polaroid.</string>
     <string name="photobooth_appearance_public_choice">Le public choisit l'appareil</string>

@@ -3271,6 +3271,14 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_appearance_prints">फ़ोटो पर</string>
     <string name="photobooth_appearance_logo">संस्था का लोगो</string>
     <string name="photobooth_appearance_logo_missing">फ़ोटो पर छापने के लिए संस्था पेज में लोगो जोड़ें।</string>
+    <string name="photobooth_appearance_logo_format">%1$s फ़ॉर्मैट के लिए। बाकी फ़ॉर्मैट के लिए पूर्वावलोकन में फ़ॉर्मैट बदलें।</string>
+    <string name="photobooth_appearance_logo_size">आकार</string>
+    <string name="photobooth_appearance_logo_top_left">ऊपर बाएँ</string>
+    <string name="photobooth_appearance_logo_top_center">ऊपर बीच में</string>
+    <string name="photobooth_appearance_logo_top_right">ऊपर दाएँ</string>
+    <string name="photobooth_appearance_logo_bottom_left">नीचे बाएँ</string>
+    <string name="photobooth_appearance_logo_bottom_center">नीचे बीच में</string>
+    <string name="photobooth_appearance_logo_bottom_right">नीचे दाएँ</string>
     <string name="photobooth_appearance_caption">छपा हुआ पाठ</string>
     <string name="photobooth_appearance_caption_hint">पट्टी, ग्रिड और पोलरॉइड पर छपता है।</string>
     <string name="photobooth_appearance_public_choice">मेहमान कैमरा चुनें</string>

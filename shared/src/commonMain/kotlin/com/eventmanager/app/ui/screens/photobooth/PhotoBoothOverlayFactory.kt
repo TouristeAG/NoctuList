@@ -42,7 +42,7 @@ object PhotoBoothOverlayFactory {
      * The registered logo with its transparency, reduced to [maxEdge] on its long side and never enlarged; null when
      * there is no logo or it cannot be read.
      */
-    fun logoFrame(base64Png: String, maxEdge: Int = 600): PhotoFrame? {
+    fun logoFrame(base64Png: String, maxEdge: Int = 1000): PhotoFrame? {
         val bitmap = decodeLogo(base64Png) ?: return null
         val frame = pixelsOf(bitmap) ?: return null
         val longEdge = maxOf(frame.width, frame.height)
@@ -234,7 +234,7 @@ fun photoOverlaysFor(
         val heightPx = if (mode == PhotoBoothMode.POLAROID) 320 else 160
         PhotoBoothOverlayFactory.captionFrame(config.caption, measurer, onDark, heightPx, style)
     }
-    return PhotoOverlays(logo, caption)
+    return PhotoOverlays(logo, caption, config.logoPlacement(mode))
 }
 
 /**
@@ -258,7 +258,7 @@ fun photoOverlaysForAllModes(
                 val key = captionKey(mode, darkStrip)
                 captions.getOrPut(key) { PhotoBoothOverlayFactory.captionFrame(config.caption, measurer, key.first, key.second, style) }
             }
-            PhotoOverlays(logo, caption)
+            PhotoOverlays(logo, caption, config.logoPlacement(mode))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -283,7 +283,7 @@ private fun captionKey(mode: PhotoBoothMode, darkStrip: Boolean): Pair<Boolean, 
 fun rememberPhotoOverlays(config: PhotoBoothConfig, logoBase64: String, darkStrip: Boolean): State<Map<PhotoBoothMode, PhotoOverlays>> {
     val fontResolver = LocalFontFamilyResolver.current
     val style = MaterialTheme.typography.titleMedium
-    return produceState(emptyMap(), config.logo, config.caption, logoBase64, darkStrip) {
+    return produceState(emptyMap(), config.logo, config.logoPlacements, config.caption, logoBase64, darkStrip) {
         try {
             value = withContext(Dispatchers.Default) {
                 // Its own measurer, in pixels: two builds never share one.

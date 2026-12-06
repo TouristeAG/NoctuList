@@ -5,7 +5,11 @@ import java.time.ZoneId
 enum class PhotoBoothMode(val shots: Int) { SINGLE(1), STRIP(4), GRID(4), POLAROID(1) }
 
 /** Pre-rendered pictures printed on the final image. */
-class PhotoOverlays(val logo: PhotoFrame? = null, val caption: PhotoFrame? = null)
+class PhotoOverlays(
+    val logo: PhotoFrame? = null,
+    val caption: PhotoFrame? = null,
+    val logoPlacement: LogoPlacement = LogoPlacement.DEFAULT,
+)
 
 /** Turns the shots of a sequence into the final picture. */
 object PhotoComposer {
@@ -125,6 +129,7 @@ object PhotoComposer {
                 shots.forEachIndexed { i, shot ->
                     placeFilled(out, shot, s(50), s(50 + i * 790), s(STRIP_CELL_WIDTH), s(STRIP_CELL_HEIGHT))
                 }
+                drawLogoOverPicture(out, overlays, Rect(s(50), s(50), s(STRIP_CELL_WIDTH), s(STRIP_CELL_HEIGHT)))
                 drawFooter(out, Rect(s(50), s(3170), s(1000), s(250)), overlays, stamp, look.dateStamp)
                 out
             }
@@ -133,12 +138,14 @@ object PhotoComposer {
                 shots.forEachIndexed { i, shot ->
                     placeFilled(out, shot, s(if (i % 2 == 0) 60 else 1230), s(if (i < 2) 60 else 952), s(GRID_CELL_WIDTH), s(GRID_CELL_HEIGHT))
                 }
+                drawLogoOverPicture(out, overlays, Rect(s(60), s(60), s(2280), s(GRID_CELL_HEIGHT)))
                 drawFooter(out, Rect(s(60), s(1784), s(2280), s(260)), overlays, stamp, look.dateStamp)
                 out
             }
             PhotoBoothMode.POLAROID -> {
                 val out = PhotoFrameOps.filled(s(POLAROID_WIDTH), s(POLAROID_HEIGHT), WHITE)
                 placeFilled(out, shots[0], s(120), s(120), s(1760), s(1760))
+                drawLogoOverPicture(out, overlays, Rect(s(120), s(120), s(1760), s(1760)))
                 drawFooter(out, Rect(s(120), s(1880), s(1760), s(POLAROID_HEIGHT - 1880)), overlays, stamp, look.dateStamp)
                 out
             }
@@ -181,7 +188,21 @@ object PhotoComposer {
                 val logoRight = minOf(w / 3 - gap / 2, stampLeft - gap)
                 val captionLeft = w / 3 + gap / 2
                 val captionRight = minOf(2 * w / 3 - gap / 2, stampLeft - gap)
-                overlays.logo?.let { drawFitted(photo, it, inset, bottom - logoH + 1, logoRight - inset, logoH, alignRight = false, canEnlarge = false) }
+                val place = overlays.logoPlacement
+                overlays.logo?.let {
+                    if (place == LogoPlacement.DEFAULT) {
+                        drawFitted(photo, it, inset, bottom - logoH + 1, logoRight - inset, logoH, alignRight = false, canEnlarge = false)
+                    } else {
+                        // A bottom logo that would reach the date or the caption is printed above them.
+                        val bottomPlace = !place.position.top
+                        val larger = place.sizePercent > 100
+                        val meetsStamp = bottomPlace && stamp.isNotEmpty() &&
+                            (place.position.side == LogoSide.RIGHT || (place.position.side == LogoSide.CENTER && larger))
+                        val meetsCaption = bottomPlace && overlays.caption != null && (place.position.side == LogoSide.CENTER || larger)
+                        val lift = maxOf(if (meetsStamp) digitH + inset / 2 else 0, if (meetsCaption) logoH + inset / 2 else 0)
+                        drawLogoIn(photo, it, Rect(0, 0, w, h), place, lift)
+                    }
+                }
                 overlays.caption?.let {
                     drawFitted(photo, it, captionLeft, bottom - logoH + 1, captionRight - captionLeft, logoH, alignRight = false, centered = true)
                 }
@@ -201,6 +222,7 @@ object PhotoComposer {
                 val (ow, oh) = framedSize(w, h, look.frame)
                 val out = PhotoFrameOps.filled(ow, oh, WHITE)
                 PhotoFrameOps.blit(out, photo, side, top)
+                drawLogoOverPicture(out, overlays, Rect(side, top, w, h))
                 drawFooter(out, Rect(0, top + h, out.width, bottomMargin), overlays, stamp, look.dateStamp)
                 return out
             }
@@ -212,7 +234,11 @@ object PhotoComposer {
      * Without a logo or caption the stamp is centred in the footer; without a stamp they are centred vertically.
      */
     private fun drawFooter(dst: PhotoFrame, area: Rect, overlays: PhotoOverlays, stamp: String, style: DateStampStyle) {
-        val hasImages = overlays.logo != null || overlays.caption != null
+        val place = overlays.logoPlacement
+        // A logo placed at the top is printed over the picture, not here.
+        val logo = overlays.logo.takeUnless { place.position.top }
+        val caption = overlays.caption
+        val hasImages = logo != null || caption != null
         val hasStamp = stamp.isNotEmpty()
         val maxH = tenthsOf(area.h, 600)
         val imagesTop = when {
@@ -221,14 +247,70 @@ object PhotoComposer {
         }
         val half = area.w / 2 - tenthsOf(area.w, 20)
         val margin = tenthsOf(area.w, 20)
-        overlays.logo?.let { drawFitted(dst, it, area.x + margin, imagesTop, half, maxH, alignRight = false, canEnlarge = false) }
-        overlays.caption?.let { drawFitted(dst, it, area.x + area.w - margin - half, imagesTop, half, maxH, alignRight = true) }
+        val third = area.w / 3 - margin
+        val side = if (logo == null) LogoSide.LEFT else place.position.side
+        logo?.let {
+            // Larger than usual, it grows around its usual place and stops at the date and at the footer's edges.
+            val boxH = minOf(percentOf(maxH, place.sizePercent), tenthsOf(area.h, if (hasStamp) 700 else 960))
+            val boxTop = imagesTop - (boxH - maxH) / 2
+            val wide = minOf(area.w - 2 * margin, percentOf(half, maxOf(100, place.sizePercent)))
+            when (side) {
+                LogoSide.LEFT -> {
+                    val boxW = if (caption != null) half else wide
+                    drawFitted(dst, it, area.x + margin, boxTop, boxW, boxH, alignRight = false, canEnlarge = false)
+                }
+                LogoSide.RIGHT -> {
+                    val boxW = if (caption != null) half else wide
+                    drawFitted(dst, it, area.x + area.w - margin - boxW, boxTop, boxW, boxH, alignRight = true, canEnlarge = false)
+                }
+                LogoSide.CENTER -> {
+                    val boxW = if (caption != null) third else area.w - 2 * margin
+                    drawFitted(dst, it, area.x + (area.w - boxW) / 2, boxTop, boxW, boxH, alignRight = false, centered = true, canEnlarge = false)
+                }
+            }
+        }
+        caption?.let {
+            when (side) {
+                LogoSide.LEFT -> drawFitted(dst, it, area.x + area.w - margin - half, imagesTop, half, maxH, alignRight = true)
+                LogoSide.RIGHT -> drawFitted(dst, it, area.x + margin, imagesTop, half, maxH, alignRight = false)
+                LogoSide.CENTER -> drawFitted(dst, it, area.x + area.w - margin - third, imagesTop, third, maxH, alignRight = true)
+            }
+        }
         if (hasStamp) {
             val digitH = if (hasImages) tenthsOf(area.h, 200) else tenthsOf(area.h, 350)
             val bottom = if (hasImages) area.y + tenthsOf(area.h, 940) else area.y + (area.h + digitH) / 2 - 1
             val right = area.x + (area.w + DateStampRenderer.width(stamp, digitH)) / 2 - 1
             DateStampRenderer.draw(dst, stamp, style, right, bottom, digitH)
         }
+    }
+
+    private fun percentOf(value: Int, percent: Int): Int = maxOf(1, ((value.toLong() * percent + 50) / 100).toInt())
+
+    /** The logo over the picture in [region], when its placement is a top one. */
+    private fun drawLogoOverPicture(dst: PhotoFrame, overlays: PhotoOverlays, region: Rect) {
+        val place = overlays.logoPlacement
+        if (place.position.top) overlays.logo?.let { drawLogoIn(dst, it, region, place, 0) }
+    }
+
+    /**
+     * The logo near the top or bottom edge of [region], at the left, centre or right, sized from the region's short
+     * side. [lift] raises a bottom logo by that many pixels.
+     */
+    private fun drawLogoIn(dst: PhotoFrame, logo: PhotoFrame, region: Rect, place: LogoPlacement, lift: Int) {
+        val short = minOf(region.w, region.h)
+        val inset = tenthsOf(short, 40)
+        val boxH = minOf(percentOf(tenthsOf(short, 70), place.sizePercent), region.h - 2 * inset - lift)
+        val boxW = minOf(region.w - 2 * inset, percentOf(region.w / 3 - inset, maxOf(100, place.sizePercent)))
+        val x = when (place.position.side) {
+            LogoSide.LEFT -> region.x + inset
+            LogoSide.CENTER -> region.x + (region.w - boxW) / 2
+            LogoSide.RIGHT -> region.x + region.w - inset - boxW
+        }
+        val y = if (place.position.top) region.y + inset else region.y + region.h - inset - boxH - lift
+        drawFitted(
+            dst, logo, x, y, boxW, boxH,
+            alignRight = place.position.side == LogoSide.RIGHT, centered = place.position.side == LogoSide.CENTER, canEnlarge = false,
+        )
     }
 
     /**

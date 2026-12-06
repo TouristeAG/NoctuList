@@ -35,6 +35,10 @@ class AppearanceDraft(stored: PhotoBoothConfig) {
     private var logoState: Boolean by mutableStateOf(initial.logo)
     val logo: Boolean get() = logoState
 
+    private var logoPlacementsState: Map<PhotoBoothMode, LogoPlacement> by mutableStateOf(initial.logoPlacements)
+
+    fun logoPlacement(mode: PhotoBoothMode): LogoPlacement = logoPlacementsState[mode] ?: LogoPlacement.DEFAULT
+
     /** The caption field as typed: one line, at most [PhotoBoothConfig.CAPTION_MAX] characters, not yet trimmed. */
     var captionInput: String by mutableStateOf(initial.caption)
         private set
@@ -54,6 +58,7 @@ class AppearanceDraft(stored: PhotoBoothConfig) {
     fun applyTo(current: PhotoBoothConfig): PhotoBoothConfig = current.copy(
         appearance = appearance,
         logo = logo,
+        logoPlacements = logoPlacementsState,
         caption = PhotoBoothConfig.cleanCaption(captionInput),
         publicChoice = publicChoice,
         publicCameras = if (publicChoice) selection else current.publicCameras,
@@ -81,6 +86,11 @@ class AppearanceDraft(stored: PhotoBoothConfig) {
 
     fun setLogo(on: Boolean) {
         logoState = on
+    }
+
+    fun setLogoPlacement(mode: PhotoBoothMode, placement: LogoPlacement) {
+        val clean = placement.copy(sizePercent = LogoPlacement.cleanSize(placement.sizePercent))
+        logoPlacementsState = if (clean == LogoPlacement.DEFAULT) logoPlacementsState - mode else logoPlacementsState + (mode to clean)
     }
 
     fun setCaption(text: String) {

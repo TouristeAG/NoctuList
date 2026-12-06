@@ -338,7 +338,7 @@ internal fun PhotoBoothAppearanceContent(
                     }
                     val settings: @Composable (Modifier) -> Unit = { m ->
                         Column(m.verticalScroll(rememberScrollState())) {
-                            Settings(draft, canEdit, logoBase64.isNotBlank(), museumSamples)
+                            Settings(draft, canEdit, logoBase64.isNotBlank(), museumSamples, mode)
                             Spacer(Modifier.height(24.dp))
                         }
                     }
@@ -406,7 +406,7 @@ private fun rememberPreviewOverlays(config: PhotoBoothConfig, logoBase64: String
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.titleMedium
     val lastCaption = remember { arrayOf(config.caption) }
-    val overlays by produceState(PhotoOverlays(), config.logo, config.caption, logoBase64, mode, darkStrip) {
+    val overlays by produceState(PhotoOverlays(), config.logo, config.logoPlacements, config.caption, logoBase64, mode, darkStrip) {
         // While the caption is typed, one picture for a pause in the typing rather than one per letter.
         if (config.caption != lastCaption[0]) delay(150)
         lastCaption[0] = config.caption
@@ -526,7 +526,7 @@ internal fun previewOverlays(overlays: PhotoOverlays): PhotoOverlays {
         val h = maxOf(1, Math.round(it.height * PREVIEW_OVERLAY_SCALE))
         PhotoFrameOps.scaleWithAlpha(it, w, h)
     }
-    return PhotoOverlays(small(overlays.logo), small(overlays.caption))
+    return PhotoOverlays(small(overlays.logo), small(overlays.caption), overlays.logoPlacement)
 }
 
 /** The preview's size against a photo's, both by their long edge. */
@@ -641,7 +641,7 @@ private fun fit(ratio: Float, maxW: Dp, maxH: Dp): Pair<Dp, Dp> =
 private enum class LookTab { MUSEUM, MANUAL, NONE }
 
 @Composable
-private fun Settings(draft: AppearanceDraft, canEdit: Boolean, hasLogo: Boolean, museumSamples: Map<String, ImageBitmap>) {
+private fun Settings(draft: AppearanceDraft, canEdit: Boolean, hasLogo: Boolean, museumSamples: Map<String, ImageBitmap>, mode: PhotoBoothMode) {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(SettingsKitDefaults.BlockSpacing)) {
         if (!canEdit) {
@@ -711,6 +711,15 @@ private fun Settings(draft: AppearanceDraft, canEdit: Boolean, hasLogo: Boolean,
                 checked = draft.logo && hasLogo,
                 enabled = canEdit && hasLogo,
                 onCheckedChange = draft::setLogo,
+                // For the format the preview shows: each format has its own place and size.
+                expanded = {
+                    PhotoBoothLogoPlacementEditor(
+                        formatName = stringResource(mode.labelRes()),
+                        placement = draft.logoPlacement(mode),
+                        enabled = canEdit,
+                        onChange = { draft.setLogoPlacement(mode, it) },
+                    )
+                },
             )
             SettingsDivider()
             OutlinedTextField(

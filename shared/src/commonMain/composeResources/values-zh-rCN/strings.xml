@@ -3266,6 +3266,14 @@
     <string name="photobooth_appearance_prints">照片上</string>
     <string name="photobooth_appearance_logo">协会标志</string>
     <string name="photobooth_appearance_logo_missing">请先在“协会”页面添加标志，才能将其印在照片上。</string>
+    <string name="photobooth_appearance_logo_format">适用于“%1$s”格式。在预览中切换格式即可设置其他格式。</string>
+    <string name="photobooth_appearance_logo_size">大小</string>
+    <string name="photobooth_appearance_logo_top_left">左上</string>
+    <string name="photobooth_appearance_logo_top_center">上方居中</string>
+    <string name="photobooth_appearance_logo_top_right">右上</string>
+    <string name="photobooth_appearance_logo_bottom_left">左下</string>
+    <string name="photobooth_appearance_logo_bottom_center">下方居中</string>
+    <string name="photobooth_appearance_logo_bottom_right">右下</string>
     <string name="photobooth_appearance_caption">印刷文字</string>
     <string name="photobooth_appearance_caption_hint">印在胶片条、网格和拍立得上。</string>
     <string name="photobooth_appearance_public_choice">由来宾选择相机</string>

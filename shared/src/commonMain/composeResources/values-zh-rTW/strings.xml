@@ -3266,6 +3266,14 @@
     <string name="photobooth_appearance_prints">照片上</string>
     <string name="photobooth_appearance_logo">協會標誌</string>
     <string name="photobooth_appearance_logo_missing">請先在「協會」頁面新增標誌，才能將其印在照片上。</string>
+    <string name="photobooth_appearance_logo_format">適用於「%1$s」格式。在預覽中切換格式即可設定其他格式。</string>
+    <string name="photobooth_appearance_logo_size">大小</string>
+    <string name="photobooth_appearance_logo_top_left">左上</string>
+    <string name="photobooth_appearance_logo_top_center">上方置中</string>
+    <string name="photobooth_appearance_logo_top_right">右上</string>
+    <string name="photobooth_appearance_logo_bottom_left">左下</string>
+    <string name="photobooth_appearance_logo_bottom_center">下方置中</string>
+    <string name="photobooth_appearance_logo_bottom_right">右下</string>
     <string name="photobooth_appearance_caption">印刷文字</string>
     <string name="photobooth_appearance_caption_hint">印在底片條、網格和拍立得上。</string>
     <string name="photobooth_appearance_public_choice">由來賓選擇相機</string>
