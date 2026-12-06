@@ -141,7 +141,7 @@ internal fun PhotoBoothCaptureScreen(
                     horizontalArrangement = Arrangement.spacedBy(28.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PreviewArea(look, mode, cameraStatus, preview, changeCamera, compact, Modifier.weight(1f).fillMaxHeight())
+                    PreviewArea(look, mode, cameraStatus, preview, changeCamera, compact, labelOnPreview = true, Modifier.weight(1f).fillMaxHeight())
                     ControlsCard(
                         modes = modes, mode = mode, timerSeconds = timerSeconds, canShoot = canShoot,
                         onSelectMode = onSelectMode, onSelectTimer = onSelectTimer, onShoot = onShoot,
@@ -156,7 +156,24 @@ internal fun PhotoBoothCaptureScreen(
                     modifier = Modifier.fillMaxSize().padding(start = side, end = side, bottom = side, top = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(if (compact) 20.dp else 32.dp, Alignment.CenterVertically),
                 ) {
-                    PreviewArea(look, mode, cameraStatus, preview, changeCamera, compact, Modifier.weight(1f, fill = false).fillMaxWidth())
+                    if (compact) {
+                        // A phone has room above the preview and little inside it: the camera's name goes on top.
+                        Column(
+                            modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CameraLabel(look, changeCamera, compact = true, onPreview = false, Modifier.fillMaxWidth())
+                            PreviewArea(
+                                look, mode, cameraStatus, preview, changeCamera, compact,
+                                labelOnPreview = false, Modifier.weight(1f, fill = false).fillMaxWidth(),
+                            )
+                        }
+                    } else {
+                        PreviewArea(
+                            look, mode, cameraStatus, preview, changeCamera, compact,
+                            labelOnPreview = true, Modifier.weight(1f, fill = false).fillMaxWidth(),
+                        )
+                    }
                     ControlsCard(
                         modes = modes, mode = mode, timerSeconds = timerSeconds, canShoot = canShoot,
                         onSelectMode = onSelectMode, onSelectTimer = onSelectTimer, onShoot = onShoot,
@@ -220,6 +237,7 @@ private fun PreviewArea(
     preview: @Composable (Modifier) -> Unit,
     onChangeCamera: (() -> Unit)?,
     compact: Boolean,
+    labelOnPreview: Boolean,
     modifier: Modifier,
 ) {
     val (aw, ah) = PhotoComposer.shotAspect(mode, look)
@@ -237,9 +255,11 @@ private fun PreviewArea(
             if (cameraStatus == CameraStatus.READY) {
                 preview(Modifier.fillMaxSize())
             } else {
-                CameraStatusMessage(cameraStatus, Modifier.fillMaxSize())
+                CameraStatusMessage(cameraStatus, labelOnPreview, Modifier.fillMaxSize())
             }
-            CameraLabel(look, onChangeCamera, compact, Modifier.align(Alignment.TopStart).padding(16.dp))
+            if (labelOnPreview) {
+                CameraLabel(look, onChangeCamera, compact, onPreview = true, Modifier.align(Alignment.TopStart).padding(16.dp))
+            }
         }
     }
 }
@@ -247,56 +267,69 @@ private fun PreviewArea(
 /**
  * A discreet tag naming the look the preview shows: the period camera and its year, or, when the guests may choose,
  * "the event's look" for the organisation's own look. With [onChange] the whole tag is a button that opens the
- * choice, ending in a light "change camera" part, shorter on a [compact] screen.
+ * choice, ending in a "change camera" part, shorter on a [compact] screen. [onPreview] is the dark tag laid over the
+ * picture; without it the tag is a bar of the screen's own surface, as wide as its [modifier], for above the preview.
  */
 @Composable
-private fun CameraLabel(look: ResolvedLook, onChange: (() -> Unit)?, compact: Boolean, modifier: Modifier) {
+private fun CameraLabel(look: ResolvedLook, onChange: (() -> Unit)?, compact: Boolean, onPreview: Boolean, modifier: Modifier) {
     val camera = look.cameraId?.let { VintageCameras.byId(it) }
     if (camera == null && onChange == null) return
+    val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(50)
+    val container = if (onPreview) Color.Black.copy(alpha = 0.48f) else colors.surface
+    val ink = if (onPreview) Color.White else colors.onSurface
+    val soft = if (onPreview) Color.White.copy(alpha = 0.75f) else colors.onSurfaceVariant
+    val border = if (onPreview) null else BorderStroke(1.dp, colors.outline.copy(alpha = 0.28f))
     val content: @Composable () -> Unit = {
         Row(
             modifier = if (onChange != null) {
-                Modifier.heightIn(min = 46.dp).padding(start = 14.dp, end = 5.dp)
+                Modifier.heightIn(min = if (onPreview) 46.dp else 52.dp).padding(start = if (onPreview) 14.dp else 18.dp, end = if (onPreview) 5.dp else 7.dp)
             } else {
-                Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                Modifier.padding(horizontal = if (onPreview) 14.dp else 18.dp, vertical = if (onPreview) 8.dp else 12.dp)
             },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
+            Icon(
+                Icons.Default.PhotoCamera, contentDescription = null,
+                tint = if (onPreview) ink else colors.primary, modifier = Modifier.size(if (onPreview) 16.dp else 18.dp),
+            )
             Spacer(Modifier.width(8.dp))
             Text(
                 text = if (camera != null) stringResource(camera.nameRes) else stringResource(Res.string.photobooth_camera_house),
-                style = boothText(MaterialTheme.typography.labelLarge, FontWeight.Bold, 0.4f),
+                style = boothText(if (onPreview) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall, FontWeight.Bold, 0.4f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (camera != null) {
                 Spacer(Modifier.width(8.dp))
-                BoothDot(Color.White.copy(alpha = 0.6f))
+                BoothDot(soft.copy(alpha = 0.6f))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = cameraYearLabel(camera),
-                    style = boothText(MaterialTheme.typography.labelLarge, FontWeight.Medium, 0.8f),
-                    color = Color.White.copy(alpha = 0.75f),
+                    style = boothText(if (onPreview) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall, FontWeight.Medium, 0.8f),
+                    color = soft,
                     maxLines = 1,
                     softWrap = false,
                 )
             }
+            // Above the preview the bar is as wide as the picture: the button sits at its far end.
+            if (!onPreview) Spacer(Modifier.weight(1f)) else if (onChange != null) Spacer(Modifier.width(12.dp))
             if (onChange != null) {
-                Spacer(Modifier.width(12.dp))
+                if (!onPreview) Spacer(Modifier.width(12.dp))
                 Row(
-                    modifier = Modifier.clip(shape).background(Color.White).heightIn(min = 36.dp)
+                    modifier = Modifier.clip(shape).background(if (onPreview) Color.White else colors.primary)
+                        .heightIn(min = if (onPreview) 36.dp else 38.dp)
                         .padding(start = 12.dp, end = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                    val onButton = if (onPreview) Color.Black else colors.onPrimary
+                    Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = onButton, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(if (compact) Res.string.photobooth_camera_change_short else Res.string.photobooth_camera_change),
                         style = boothText(MaterialTheme.typography.labelLarge, FontWeight.ExtraBold, 0.3f),
-                        color = Color.Black,
+                        color = onButton,
                         maxLines = 1,
                         softWrap = false,
                     )
@@ -305,24 +338,24 @@ private fun CameraLabel(look: ResolvedLook, onChange: (() -> Unit)?, compact: Bo
         }
     }
     if (onChange != null) {
-        Surface(onClick = onChange, shape = shape, color = Color.Black.copy(alpha = 0.48f), contentColor = Color.White, modifier = modifier) {
+        Surface(onClick = onChange, shape = shape, color = container, contentColor = ink, border = border, shadowElevation = if (onPreview) 0.dp else 2.dp, modifier = modifier) {
             content()
         }
     } else {
-        Surface(shape = shape, color = Color.Black.copy(alpha = 0.48f), contentColor = Color.White, modifier = modifier) {
+        Surface(shape = shape, color = container, contentColor = ink, border = border, shadowElevation = if (onPreview) 0.dp else 2.dp, modifier = modifier) {
             content()
         }
     }
 }
 
 @Composable
-private fun CameraStatusMessage(status: CameraStatus, modifier: Modifier) {
+private fun CameraStatusMessage(status: CameraStatus, underLabel: Boolean, modifier: Modifier) {
     BoxWithConstraints(modifier) {
         // On a narrow preview the block starts below the camera name chip and the sentence is set smaller.
         val narrow = maxWidth < 420.dp
         Column(
             modifier = Modifier.fillMaxSize().then(
-                if (narrow) Modifier.padding(start = 20.dp, end = 20.dp, top = 68.dp, bottom = 20.dp) else Modifier.padding(32.dp),
+                if (narrow) Modifier.padding(start = 20.dp, end = 20.dp, top = if (underLabel) 68.dp else 20.dp, bottom = 20.dp) else Modifier.padding(32.dp),
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
