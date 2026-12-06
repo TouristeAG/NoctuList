@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -82,35 +83,52 @@ internal fun PhotoBoothCountdownOverlay(
             indication = null,
             onClick = onCancel,
         ),
-    ) { ringSize, ringModifier ->
-        Column(
-            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 28.dp, start = 24.dp, end = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val step = countdown.step
-            if (step.shotCount > 1) {
-                Surface(shape = RoundedCornerShape(50), color = Color.White, contentColor = BoothStage) {
-                    Text(
-                        text = stringResource(Res.string.photobooth_shot_progress, step.shotIndex + 1, step.shotCount),
-                        style = boothText(MaterialTheme.typography.titleMedium, FontWeight.ExtraBold, 0.6f),
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                    )
+    ) { ring ->
+        val step = countdown.step
+        val texts: @Composable (Modifier, Alignment.Horizontal) -> Unit = { modifier, alignment ->
+            Column(modifier, horizontalAlignment = alignment, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (step.shotCount > 1) {
+                    Surface(shape = RoundedCornerShape(50), color = Color.White, contentColor = BoothStage) {
+                        Text(
+                            text = stringResource(Res.string.photobooth_shot_progress, step.shotIndex + 1, step.shotCount),
+                            style = boothText(MaterialTheme.typography.titleMedium, FontWeight.ExtraBold, 0.6f),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                        )
+                    }
                 }
+                Text(
+                    text = stringResource(Res.string.photobooth_look_at_camera),
+                    style = boothText(MaterialTheme.typography.headlineMedium, FontWeight.ExtraBold, 0.4f),
+                    color = Color.White,
+                    textAlign = if (alignment == Alignment.Start) TextAlign.Start else TextAlign.Center,
+                )
             }
-            Text(
-                text = stringResource(Res.string.photobooth_look_at_camera),
-                style = boothText(MaterialTheme.typography.headlineMedium, FontWeight.ExtraBold, 0.4f),
-                color = Color.White,
-                textAlign = TextAlign.Center,
+        }
+        val countdownRing: @Composable (Modifier) -> Unit = { modifier ->
+            CountdownRing(
+                secondsLeft = countdown.secondsLeft,
+                stepKey = countdown.step.shotIndex,
+                diameter = ring.size,
+                modifier = modifier,
             )
         }
-        CountdownRing(
-            secondsLeft = countdown.secondsLeft,
-            stepKey = countdown.step.shotIndex,
-            diameter = ringSize,
-            modifier = ringModifier,
-        )
+        if (ring.place == RingPlace.Top) {
+            // Landscape with no room beside the preview: ring and words share the top edge, above the faces.
+            Row(
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 20.dp, start = 24.dp, end = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                countdownRing(Modifier)
+                texts(Modifier, Alignment.Start)
+            }
+        } else {
+            texts(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 28.dp, start = 24.dp, end = 24.dp),
+                Alignment.CenterHorizontally,
+            )
+            countdownRing(ring.modifier)
+        }
     }
 }
 
@@ -121,15 +139,23 @@ internal fun PhotoBoothDevelopingScreen(
     mode: PhotoBoothMode,
     preview: @Composable (Modifier) -> Unit,
 ) {
-    BoothStageLayout(look = look, mode = mode, preview = preview, previewAlpha = 0.32f) { ringSize, ringModifier ->
-        DevelopingRing(ringSize, ringModifier)
+    BoothStageLayout(look = look, mode = mode, preview = preview, previewAlpha = 0.32f) { ring ->
+        val modifier = if (ring.place == RingPlace.Top) Modifier.align(Alignment.TopCenter).padding(top = 32.dp) else ring.modifier
+        DevelopingRing(ring.size, modifier)
     }
 }
 
+/** Where the ring goes so it never hides a face. */
+private enum class RingPlace { BottomBand, SideBand, Top, Center }
+
+/** The ring's size, its place and, except for [RingPlace.Top], the modifier that puts it there. */
+private class RingLayout(val size: Dp, val place: RingPlace, val modifier: Modifier)
+
 /**
  * The dark stage with the preview as large as possible at the shape of one shot, and a top scrim for the text.
- * The ring goes in the free band under the preview when there is one (portrait, phones), so it never hides a face;
- * otherwise it sits in the middle of the preview.
+ * The ring goes in a free band beside the preview when there is one: under it (portrait, phones) or at its side
+ * (wide screens). In landscape without such a band it goes to the top edge, smaller, next to the words; only a
+ * portrait screen with no band left keeps it in the middle.
  */
 @Composable
 private fun BoothStageLayout(
@@ -138,7 +164,7 @@ private fun BoothStageLayout(
     preview: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
     previewAlpha: Float = 1f,
-    overlay: @Composable BoxScope.(ringSize: Dp, ringModifier: Modifier) -> Unit,
+    overlay: @Composable BoxScope.(ring: RingLayout) -> Unit,
 ) {
     val (aw, ah) = PhotoComposer.shotAspect(mode, look)
     BoxWithConstraints(modifier.fillMaxSize().background(BoothStage), contentAlignment = Alignment.Center) {
@@ -158,13 +184,19 @@ private fun BoothStageLayout(
                 ),
         )
         val previewHeight = min(maxHeight, maxWidth * ah.toFloat() / aw)
+        val previewWidth = min(maxWidth, maxHeight * aw.toFloat() / ah)
         val band = (maxHeight - previewHeight) / 2
-        val ringModifier = if (band >= ringSize + 32.dp) {
-            Modifier.align(Alignment.BottomCenter).padding(bottom = (band - ringSize) / 2)
-        } else {
-            Modifier.align(Alignment.Center)
+        val sideBand = (maxWidth - previewWidth) / 2
+        val ring = when {
+            band >= ringSize + 32.dp ->
+                RingLayout(ringSize, RingPlace.BottomBand, Modifier.align(Alignment.BottomCenter).padding(bottom = (band - ringSize) / 2))
+            sideBand >= ringSize + 32.dp ->
+                RingLayout(ringSize, RingPlace.SideBand, Modifier.align(Alignment.CenterEnd).padding(end = (sideBand - ringSize) / 2))
+            maxWidth > maxHeight ->
+                RingLayout((maxHeight * 0.2f).coerceIn(110.dp, 170.dp), RingPlace.Top, Modifier)
+            else -> RingLayout(ringSize, RingPlace.Center, Modifier.align(Alignment.Center))
         }
-        overlay(ringSize, ringModifier)
+        overlay(ring)
     }
 }
 
