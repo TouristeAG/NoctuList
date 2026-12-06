@@ -298,20 +298,27 @@ internal fun BoothButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     contentColor: Color? = null,
     height: Dp = 64.dp,
+    enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, tween(120), label = "booth_button_scale")
     val shape = RoundedCornerShape(20.dp)
+    val content = contentColor ?: if (primary) colors.onPrimary else colors.onSurface
     Surface(
         onClick = onClick,
+        enabled = enabled,
         interactionSource = interaction,
         shape = shape,
-        color = if (primary) colors.primary else colors.surface,
-        contentColor = contentColor ?: if (primary) colors.onPrimary else colors.onSurface,
+        color = when {
+            !enabled && primary -> colors.onSurface.copy(alpha = 0.12f)
+            primary -> colors.primary
+            else -> colors.surface
+        },
+        contentColor = if (enabled) content else colors.onSurface.copy(alpha = 0.38f),
         border = if (primary) null else androidx.compose.foundation.BorderStroke(1.dp, colors.outline.copy(alpha = 0.45f)),
-        shadowElevation = if (primary) 6.dp else 0.dp,
+        shadowElevation = if (primary && enabled) 6.dp else 0.dp,
         modifier = modifier.heightIn(min = height).scale(scale),
     ) {
         Row(

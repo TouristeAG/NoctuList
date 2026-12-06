@@ -1,8 +1,10 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.photobooth.BoothScreen
 import com.eventmanager.app.photobooth.PhotoBoothMode
 import com.eventmanager.app.photobooth.SessionPhoto
 import com.eventmanager.app.photobooth.SessionPhotoStore
+import com.eventmanager.app.photobooth.share.ShareFailure
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
@@ -117,6 +119,55 @@ class PhotoBoothSessionHolderTest {
         clock += holder.inactivity.timeoutMs + 1
         holder.checkInactivity()
         assertEquals(1, ended)
+    }
+
+    @Test fun uploadPausesTheInactivityTimer() {
+        val holder = timedHolder()
+        holder.addPhoto()
+        var ended = 0
+        holder.attachFlow { ended++ }
+        holder.setBusyFor(BoothScreen.Sharing(1, 4))
+        holder.checkInactivity()
+        // A long upload, seen by the loop at normal pace.
+        repeat((holder.inactivity.timeoutMs * 2 / 10_000).toInt()) {
+            clock += 10_000
+            holder.checkInactivity()
+        }
+        assertEquals(0, ended)
+        assertNull(holder.bannerSecondsLeft.value)
+        // The QR code on screen: the timer runs again, with its banner, and ends the session.
+        holder.setBusyFor(BoothScreen.Shared("u", 1L, 1))
+        holder.checkInactivity()
+        clock += holder.inactivity.timeoutMs - 30_000
+        holder.checkInactivity()
+        assertEquals(30, holder.bannerSecondsLeft.value)
+        clock += 30_001
+        holder.checkInactivity()
+        assertEquals(1, ended)
+    }
+
+    @Test fun aFailedShareLetsTheTimerRun() {
+        val holder = timedHolder()
+        holder.addPhoto()
+        var ended = 0
+        holder.attachFlow { ended++ }
+        holder.setBusyFor(BoothScreen.Sharing(0, 2))
+        holder.setBusyFor(BoothScreen.ShareFailed(ShareFailure.OFFLINE))
+        holder.checkInactivity()
+        clock += holder.inactivity.timeoutMs + 1
+        holder.checkInactivity()
+        assertEquals(1, ended)
+    }
+
+    @Test fun aLongSleepDuringAnUploadEndsTheSession() {
+        val holder = timedHolder()
+        holder.attachEndingFlow()
+        holder.addPhoto()
+        holder.setBusyFor(BoothScreen.Sharing(1, 4))
+        holder.checkInactivity()
+        clock += 10 * 60_000
+        holder.checkInactivity()
+        assertTrue(holder.session.photos.value.isEmpty())
     }
 
     @Test fun theBannerShowsInTheLastMinuteOnly() {

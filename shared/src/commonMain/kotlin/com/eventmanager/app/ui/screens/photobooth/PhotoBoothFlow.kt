@@ -34,6 +34,7 @@ import com.eventmanager.app.photobooth.SessionPhoto
 import com.eventmanager.app.photobooth.SessionPhotoStore
 import com.eventmanager.app.photobooth.VintageCameras
 import com.eventmanager.app.photobooth.camera.rememberPhotoBoothCamera
+import com.eventmanager.app.photobooth.share.ShareReadiness
 import com.eventmanager.app.photobooth.resolve
 import com.eventmanager.app.platform.PhotoBoothSoundKind
 import com.eventmanager.app.platform.PlatformBackHandler
@@ -50,6 +51,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -61,7 +64,7 @@ private val CURRENT_PHOTOBOOTH_APPEARANCE: PhotoBoothAppearance = PhotoBoothAppe
 fun currentPhotoBoothLook(): ResolvedLook = CURRENT_PHOTOBOOTH_APPEARANCE.resolve()
 
 /**
- * The PhotoBooth space: capture, countdown, developing, result and gallery. The session lives in the view model's
+ * The PhotoBooth space: capture, countdown, developing, result, gallery and the retrieval of the selection. The session lives in the view model's
  * [PhotoBoothSessionHolder] and survives this composable leaving the composition. It ends on "Finish", on
  * inactivity, when the group leaves the booth ([onExit]) and when the space is turned off; each deletes its photos.
  */
@@ -104,6 +107,11 @@ fun PhotoBoothFlow(
                 playPhotoBoothSound(platformContext, if (left == 1) PhotoBoothSoundKind.LAST_TICK else PhotoBoothSoundKind.TICK)
             },
             onShutter = { playPhotoBoothSound(platformContext, PhotoBoothSoundKind.SHUTTER) },
+            share = if (viewModel.canSharePhotoBoothPhotos) {
+                { epoch, onProgress -> viewModel.sharePhotoBoothSelection(epoch, onProgress) }
+            } else {
+                null
+            },
         )
     }
     // Leaving the composition (settings, admin check, configuration change) keeps the session and its photos: only
@@ -143,9 +151,31 @@ fun PhotoBoothFlow(
     val photos by holder.session.photos.collectAsState()
     val selectedIds by holder.session.selectedIds.collectAsState()
     val cameraStatus by camera.status.collectAsState()
+    val shareReadiness by controller.shareReadiness.collectAsState()
+    val canShare = viewModel.canSharePhotoBoothPhotos
 
-    // Countdown and developing stand the inactivity timer still.
-    LaunchedEffect(screen) { holder.setBusy(screen is BoothScreen.Countdown || screen == BoothScreen.Developing) }
+    // Countdown, developing and an upload stand the inactivity timer still.
+    LaunchedEffect(screen) { holder.setBusyFor(screen) }
+
+    // Is sharing in service? Checked when the booth opens, and again when the gallery opens if it was not ready.
+    // One check at a time; a failed check leaves the button, and the share then says what is wrong.
+    val readinessCheck = remember(controller) { Mutex() }
+    suspend fun checkReadiness(onlyIfNotReady: Boolean) = readinessCheck.withLock {
+        if (onlyIfNotReady && controller.shareReadiness.value == ShareReadiness.READY) return@withLock
+        val result = try {
+            viewModel.checkPhotoBoothShareReadiness()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            ShareReadiness.UNKNOWN
+        }
+        controller.setShareReadiness(result)
+    }
+    if (canShare) {
+        LaunchedEffect(controller) { checkReadiness(onlyIfNotReady = false) }
+        val inGallery = screen == BoothScreen.Gallery
+        LaunchedEffect(controller, inGallery) { if (inGallery) checkReadiness(onlyIfNotReady = true) }
+    }
 
     // The photo shown large in the gallery; back closes it before leaving the gallery.
     var galleryOpenedId by remember { mutableStateOf<String?>(null) }
@@ -158,6 +188,7 @@ fun PhotoBoothFlow(
             is BoothScreen.Countdown -> controller.cancelCountdown()
             BoothScreen.Developing -> Unit
             BoothScreen.Capture -> requestExit()
+            is BoothScreen.Sharing, is BoothScreen.Shared, is BoothScreen.ShareFailed -> controller.backToGallery()
         }
     }
 
@@ -190,6 +221,7 @@ fun PhotoBoothFlow(
             photoCount = photos.size,
             onOpenGallery = controller::showGallery,
             preview = { preview(it, mode, false) },
+            sharingNotPublished = canShare && shareReadiness == ShareReadiness.NOT_PUBLISHED,
         )
     }
     val galleryScreen: @Composable () -> Unit = {
@@ -203,6 +235,8 @@ fun PhotoBoothFlow(
             onTakeMore = controller::backToCapture,
             onFinish = controller::endSession,
             onBack = controller::backToCapture,
+            shareReadiness = if (canShare) shareReadiness else null,
+            onRecover = controller::recover,
         )
     }
 
@@ -255,6 +289,14 @@ fun PhotoBoothFlow(
                 }
             }
             BoothScreen.Gallery -> galleryScreen()
+            is BoothScreen.Sharing, is BoothScreen.Shared, is BoothScreen.ShareFailed -> PhotoBoothShareScreen(
+                state = s,
+                onAddPhotos = controller::backToGallery,
+                onFinish = controller::endSession,
+                onRetry = controller::retryShare,
+                onBack = controller::backToGallery,
+                sending = if (s is BoothScreen.Sharing) photos.filter { it.id in selectedIds } else emptyList(),
+            )
         }
     }
 }

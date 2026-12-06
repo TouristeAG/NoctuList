@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NoPhotography
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.VideocamOff
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,6 +63,7 @@ import com.eventmanager.app.photobooth.VintageCameras
 import com.eventmanager.app.photobooth.camera.CameraStatus
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.photobooth_camera_denied
+import com.eventmanager.app.resources.photobooth_capture_share_not_published
 import com.eventmanager.app.resources.photobooth_camera_opening
 import com.eventmanager.app.resources.photobooth_camera_unavailable
 import com.eventmanager.app.resources.photobooth_gallery_title
@@ -102,6 +104,7 @@ internal fun PhotoBoothCaptureScreen(
     photoCount: Int,
     onOpenGallery: () -> Unit,
     preview: @Composable (Modifier) -> Unit,
+    sharingNotPublished: Boolean = false,
 ) {
     val canShoot = cameraStatus == CameraStatus.READY
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -119,6 +122,7 @@ internal fun PhotoBoothCaptureScreen(
                 },
                 actions = { BoothDeviceActions(onOpenSettings) },
             )
+            if (sharingNotPublished) SharingNotPublishedLine(Modifier.align(Alignment.CenterHorizontally))
             if (wide) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, bottom = 28.dp, top = 4.dp),
@@ -151,6 +155,29 @@ internal fun PhotoBoothCaptureScreen(
                 }
             }
         }
+    }
+}
+
+/** A discreet line under the top bar: shooting works, retrieving the photos does not yet. */
+@Composable
+private fun SharingNotPublishedLine(modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+            .clip(RoundedCornerShape(50))
+            .background(colors.surfaceVariant.copy(alpha = 0.7f))
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(Res.string.photobooth_capture_share_not_published),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

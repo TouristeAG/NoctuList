@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -36,6 +38,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,19 +62,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.photobooth.SessionPhoto
+import com.eventmanager.app.photobooth.share.PhotoBoothShare
+import com.eventmanager.app.photobooth.share.ShareReadiness
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.close
 import com.eventmanager.app.resources.photobooth_discard
 import com.eventmanager.app.resources.photobooth_finish
 import com.eventmanager.app.resources.photobooth_gallery_title
 import com.eventmanager.app.resources.photobooth_open_photo
+import com.eventmanager.app.resources.photobooth_recover_none
+import com.eventmanager.app.resources.photobooth_recover_one
+import com.eventmanager.app.resources.photobooth_recover_other
+import com.eventmanager.app.resources.photobooth_recover_too_many
+import com.eventmanager.app.resources.photobooth_share_not_published
+import com.eventmanager.app.resources.photobooth_share_not_signed_in
 import com.eventmanager.app.resources.photobooth_selected_count
 import com.eventmanager.app.resources.photobooth_take_more
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Screen 5: the photos of this session. A tap selects a photo; the corner button opens it large, where it can be
- * discarded. The count and the two actions stay at the bottom while the grid scrolls.
+ * discarded. The count and the actions stay at the bottom while the grid scrolls. [shareReadiness] is null when the
+ * booth cannot share at all: the bar is then the stage 1 one.
  */
 @Composable
 internal fun PhotoBoothGalleryScreen(
@@ -83,6 +96,8 @@ internal fun PhotoBoothGalleryScreen(
     onTakeMore: () -> Unit,
     onFinish: () -> Unit,
     onBack: () -> Unit,
+    shareReadiness: ShareReadiness? = null,
+    onRecover: () -> Unit = {},
 ) {
     // Decoded thumbnails, kept while the gallery is open and released with it.
     val cache = remember { mutableMapOf<String, ImageBitmap>() }
@@ -95,6 +110,7 @@ internal fun PhotoBoothGalleryScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 600.dp
+        val wideBar = maxWidth >= 900.dp
         Column(Modifier.fillMaxSize()) {
             BoothTopBar(
                 onBack = onBack,
@@ -131,7 +147,7 @@ internal fun PhotoBoothGalleryScreen(
                     )
                 }
             }
-            GalleryBottomBar(selectedIds.size, onTakeMore, onFinish, compact)
+            GalleryBottomBar(selectedIds.size, onTakeMore, onFinish, onRecover, shareReadiness, wideBar = wideBar, compact = compact)
         }
         AnimatedVisibility(visible = opened != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
             rememberLastNonNull(opened)?.let { photo ->
@@ -227,9 +243,36 @@ private fun SelectionBadge(selected: Boolean, modifier: Modifier) {
     }
 }
 
+/**
+ * The count and the actions. With sharing in service (or not known yet) "Get N photos" is the main action; when it
+ * is known to be out of service, one sentence says why and the bar is the stage 1 one.
+ */
 @Composable
-private fun GalleryBottomBar(selectedCount: Int, onTakeMore: () -> Unit, onFinish: () -> Unit, compact: Boolean) {
+private fun GalleryBottomBar(
+    selectedCount: Int,
+    onTakeMore: () -> Unit,
+    onFinish: () -> Unit,
+    onRecover: () -> Unit,
+    shareReadiness: ShareReadiness?,
+    wideBar: Boolean,
+    compact: Boolean,
+) {
     val colors = MaterialTheme.colorScheme
+    val unavailable = when (shareReadiness) {
+        ShareReadiness.NOT_PUBLISHED -> stringResource(Res.string.photobooth_share_not_published)
+        ShareReadiness.NOT_SIGNED_IN -> stringResource(Res.string.photobooth_share_not_signed_in)
+        else -> null
+    }
+    val canOffer = shareReadiness != null && unavailable == null
+    val tooMany = canOffer && selectedCount > PhotoBoothShare.MAX_PHOTOS_PER_LINK
+    val notice = unavailable
+        ?: if (tooMany) stringResource(Res.string.photobooth_recover_too_many, PhotoBoothShare.MAX_PHOTOS_PER_LINK) else null
+    val recoverLabel = when (selectedCount) {
+        0 -> stringResource(Res.string.photobooth_recover_none)
+        1 -> stringResource(Res.string.photobooth_recover_one)
+        else -> stringResource(Res.string.photobooth_recover_other, selectedCount)
+    }
+    val recoverEnabled = selectedCount in 1..PhotoBoothShare.MAX_PHOTOS_PER_LINK
     Surface(
         color = colors.surface,
         shadowElevation = 12.dp,
@@ -238,25 +281,68 @@ private fun GalleryBottomBar(selectedCount: Int, onTakeMore: () -> Unit, onFinis
         modifier = Modifier.fillMaxWidth(),
     ) {
         val count = stringResource(Res.string.photobooth_selected_count, selectedCount)
-        if (compact) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SelectedCount(count)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BoothButton(stringResource(Res.string.photobooth_take_more), onTakeMore, Modifier.weight(1f), height = 60.dp)
-                    BoothButton(stringResource(Res.string.photobooth_finish), onFinish, Modifier.weight(1f), primary = true, height = 60.dp)
+        val side = if (compact) 16.dp else 28.dp
+        Column(Modifier.padding(horizontal = side, vertical = if (compact) 16.dp else 18.dp)) {
+            if (notice != null) {
+                GalleryNotice(notice, warning = tooMany)
+                Spacer(Modifier.height(if (compact) 12.dp else 14.dp))
+            }
+            when {
+                wideBar -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    SelectedCount(count, Modifier.weight(1f))
+                    BoothButton(stringResource(Res.string.photobooth_take_more), onTakeMore, icon = Icons.Default.PhotoCamera)
+                    if (canOffer) {
+                        BoothButton(stringResource(Res.string.photobooth_finish), onFinish, Modifier.widthIn(min = 160.dp))
+                        BoothButton(
+                            recoverLabel, onRecover, Modifier.widthIn(min = 280.dp), primary = true,
+                            icon = Icons.Outlined.QrCode2, enabled = recoverEnabled,
+                        )
+                    } else {
+                        BoothButton(stringResource(Res.string.photobooth_finish), onFinish, Modifier.width(220.dp), primary = true)
+                    }
+                }
+                canOffer -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SelectedCount(count)
+                    BoothButton(
+                        recoverLabel, onRecover, Modifier.fillMaxWidth(), primary = true,
+                        icon = Icons.Outlined.QrCode2, height = 60.dp, enabled = recoverEnabled,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BoothButton(stringResource(Res.string.photobooth_take_more), onTakeMore, Modifier.weight(1f), height = 60.dp)
+                        BoothButton(stringResource(Res.string.photobooth_finish), onFinish, Modifier.weight(1f), height = 60.dp)
+                    }
+                }
+                else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SelectedCount(count)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BoothButton(stringResource(Res.string.photobooth_take_more), onTakeMore, Modifier.weight(1f), height = 60.dp)
+                        BoothButton(stringResource(Res.string.photobooth_finish), onFinish, Modifier.weight(1f), primary = true, height = 60.dp)
+                    }
                 }
             }
-        } else {
-            Row(
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                SelectedCount(count, Modifier.weight(1f))
-                BoothButton(stringResource(Res.string.photobooth_take_more), onTakeMore, icon = Icons.Default.PhotoCamera)
-                BoothButton(stringResource(Res.string.photobooth_finish), onFinish, Modifier.width(220.dp), primary = true)
-            }
         }
+    }
+}
+
+/** One line above the actions: why the photos cannot be retrieved, or that the selection is too large. */
+@Composable
+private fun GalleryNotice(text: String, warning: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (warning) colors.tertiaryContainer else colors.surfaceVariant.copy(alpha = 0.7f))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val tint = if (warning) colors.onTertiaryContainer else colors.onSurfaceVariant
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(text = text, style = MaterialTheme.typography.bodyLarge, color = tint)
     }
 }
 

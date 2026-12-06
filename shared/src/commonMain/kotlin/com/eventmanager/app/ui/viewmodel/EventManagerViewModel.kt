@@ -122,6 +122,12 @@ import com.eventmanager.app.ui.components.PeopleCounterUiHint
 import com.eventmanager.app.ui.components.ScannerMatch
 import com.eventmanager.app.ui.components.shouldShowSyncError
 import com.eventmanager.app.ui.screens.photobooth.PhotoBoothSessionHolder
+import com.eventmanager.app.photobooth.share.FirebasePhotoBoothStorage
+import com.eventmanager.app.photobooth.share.PhotoBoothShareReadiness
+import com.eventmanager.app.photobooth.share.PhotoBoothSharer
+import com.eventmanager.app.photobooth.share.ShareFailure
+import com.eventmanager.app.photobooth.share.ShareOutcome
+import com.eventmanager.app.photobooth.share.ShareReadiness
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.*
@@ -185,6 +191,74 @@ class EventManagerViewModel(
         }
     }
     val photoBoothSessionHolder: PhotoBoothSessionHolder by photoBoothSessionHolderLazy
+
+    /** Signed in for sharing: the Firebase backend and a team account on this device. */
+    private fun isPhotoBoothShareSignedIn(): Boolean =
+        settingsManagerCached?.getBackendType() == BackendType.FIREBASE &&
+            !com.eventmanager.app.data.remote.FirebaseAuthBridge.currentUserId().isNullOrBlank()
+
+    private val photoBoothGateway: FirestoreGateway? by lazy {
+        val ctx = platformContext ?: return@lazy null
+        val settings = settingsManagerCached ?: return@lazy null
+        createFirestoreGateway(ctx, settings)
+    }
+
+    private val photoBoothSharer: PhotoBoothSharer? by lazy {
+        val gateway = photoBoothGateway ?: return@lazy null
+        val settings = settingsManagerCached ?: return@lazy null
+        PhotoBoothSharer(
+            gateway = gateway,
+            storage = FirebasePhotoBoothStorage(platformContext, settings),
+            orgId = ::resolveActiveFirebaseOrgIdForWrites,
+            isSignedIn = ::isPhotoBoothShareSignedIn,
+            orgName = { settings.getEmailAssociationName().trim() },
+            linkUrl = settings::photoBoothLinkUrl,
+        )
+    }
+
+    private val photoBoothShareReadiness: PhotoBoothShareReadiness? by lazy {
+        val gateway = photoBoothGateway ?: return@lazy null
+        val settings = settingsManagerCached ?: return@lazy null
+        PhotoBoothShareReadiness(
+            gateway = gateway,
+            orgId = ::resolveActiveFirebaseOrgIdForWrites,
+            isSignedIn = ::isPhotoBoothShareSignedIn,
+            siteBase = settings::resolveGuestFormBaseUrl,
+            readyVersion = { settings.getPhotoBoothShareReadyVersion(resolveActiveFirebaseOrgIdForWrites()) },
+            saveReadyVersion = { settings.setPhotoBoothShareReadyVersion(resolveActiveFirebaseOrgIdForWrites(), it) },
+        )
+    }
+
+    /** True when this device can try to share booth photos at all; false only without a platform (previews). */
+    val canSharePhotoBoothPhotos: Boolean get() = platformContext != null && settingsManagerCached != null
+
+    /**
+     * Whether booth sharing is in service for the active organisation. Logs nothing. A device that is not signed
+     * in is answered at once, without starting Firebase.
+     */
+    suspend fun checkPhotoBoothShareReadiness(): ShareReadiness {
+        if (!isPhotoBoothShareSignedIn() || resolveActiveFirebaseOrgIdForWrites().isBlank()) return ShareReadiness.NOT_SIGNED_IN
+        return photoBoothShareReadiness?.check() ?: ShareReadiness.UNKNOWN
+    }
+
+    /**
+     * Sends the selection of the booth's session [epoch] and creates its link. The outcome goes straight to the
+     * booth's screen: the link is never kept here. A refusal forgets that sharing was confirmed ready, so the next
+     * check probes the rules again.
+     */
+    suspend fun sharePhotoBoothSelection(epoch: Int, onProgress: (Int, Int) -> Unit): ShareOutcome {
+        if (!isPhotoBoothShareSignedIn()) return ShareOutcome.Failed(ShareFailure.NOT_SIGNED_IN)
+        val sharer = photoBoothSharer ?: return ShareOutcome.Failed(ShareFailure.NOT_SIGNED_IN)
+        val settings = settingsManagerCached ?: return ShareOutcome.Failed(ShareFailure.NOT_SIGNED_IN)
+        // Without the site's address a link could not be opened: nothing is sent.
+        if (settings.resolveGuestFormBaseUrl().isBlank()) return ShareOutcome.Failed(ShareFailure.DENIED)
+        val outcome = sharer.share(photoBoothSessionHolder.session, epoch, onProgress)
+        if (outcome is ShareOutcome.Failed && outcome.reason == ShareFailure.DENIED) {
+            val org = resolveActiveFirebaseOrgIdForWrites()
+            if (org.isNotBlank()) settings.setPhotoBoothShareReadyVersion(org, 0)
+        }
+        return outcome
+    }
 
     private val profilePhotoStorage: ProfilePhotoStorageGateway =
         GitLiveProfilePhotoStorageGateway(platformContext, settingsManagerCached)

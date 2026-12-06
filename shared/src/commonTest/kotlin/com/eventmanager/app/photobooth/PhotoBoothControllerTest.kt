@@ -1,19 +1,28 @@
 package com.eventmanager.app.photobooth
 
+import com.eventmanager.app.photobooth.share.ShareFailure
+import com.eventmanager.app.photobooth.share.ShareOutcome
+import com.eventmanager.app.photobooth.share.ShareReadiness
 import java.io.File
+import java.util.Collections
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.cancelChildren
 
 class PhotoBoothControllerTest {
     private val dir = File(System.getProperty("java.io.tmpdir"), "pb-ctrl-${System.nanoTime()}")
@@ -228,5 +237,189 @@ class PhotoBoothControllerTest {
         assertEquals(BoothScreen.Gallery, c.screen.value)
         c.discard(b)
         assertEquals(BoothScreen.Capture, c.screen.value)
+    }
+
+    // ---- stage 2: retrieving the selected photos ----
+
+    private val ready = ShareOutcome.Ready("link", "https://site.example/b/org/link", 86_400_000L, 1)
+
+    private fun sharing(scope: CoroutineScope, share: suspend (Int, (Int, Int) -> Unit) -> ShareOutcome) =
+        PhotoBoothController(scope, session, { captures++; frame }, { m, _ -> photo(m) }, waitOneSecond = {}, share = share)
+
+    /** Two photos taken, the gallery open, the first one selected. */
+    private suspend fun PhotoBoothController.inGalleryWithASelection(): String {
+        shoot(); awaitIdle(); takeAnother(); shoot(); awaitIdle(); showGallery()
+        val id = session.photos.value.first().id
+        session.toggleSelected(id)
+        return id
+    }
+
+    /** Every screen the controller publishes from now on, including those set from another thread. */
+    private fun CoroutineScope.recordScreens(c: PhotoBoothController): MutableList<BoothScreen> {
+        val seen = Collections.synchronizedList(mutableListOf<BoothScreen>())
+        launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { c.screen.collect { seen += it } }
+        return seen
+    }
+
+    @Test fun recoverGoesThroughSharingToShared() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        var epochSeen = -1
+        val c = sharing(this) { epoch, progress ->
+            epochSeen = epoch
+            progress(0, 2); progress(1, 2); gate.await(); progress(2, 2)
+            ready
+        }
+        c.inGalleryWithASelection()
+        c.recover(); yield()
+        assertEquals(BoothScreen.Sharing(1, 2), c.screen.value)
+        gate.complete(Unit); c.awaitIdle()
+        assertEquals(BoothScreen.Shared(ready.url, ready.expiresAtMillis, ready.photoCount), c.screen.value)
+        assertEquals(session.epoch, epochSeen)
+    }
+
+    @Test fun recoverNeedsASelection() = runBlocking {
+        var calls = 0
+        val c = sharing(this) { _, _ -> calls++; ready }
+        c.shoot(); c.awaitIdle(); c.showGallery()
+        c.recover(); c.awaitIdle()
+        assertEquals(BoothScreen.Gallery, c.screen.value); assertEquals(0, calls)
+        // Not from another screen either.
+        session.toggleSelected(session.photos.value.single().id)
+        c.backToCapture(); c.recover(); c.awaitIdle()
+        assertEquals(BoothScreen.Capture, c.screen.value); assertEquals(0, calls)
+        // And never without a way to share.
+        val plain = controller(this); plain.showGallery(); plain.recover(); plain.awaitIdle()
+        assertEquals(BoothScreen.Gallery, plain.screen.value)
+    }
+
+    @Test fun aFailedShareCanBeRetriedAndKeepsTheSelection() = runBlocking {
+        var calls = 0
+        val c = sharing(this) { _, _ -> if (++calls == 1) ShareOutcome.Failed(ShareFailure.OFFLINE) else ready }
+        val id = c.inGalleryWithASelection()
+        c.recover(); c.awaitIdle()
+        assertEquals(BoothScreen.ShareFailed(ShareFailure.OFFLINE), c.screen.value)
+        assertEquals(setOf(id), session.selectedIds.value)
+        c.retryShare(); c.awaitIdle()
+        assertEquals(2, calls)
+        assertTrue(c.screen.value is BoothScreen.Shared)
+        assertEquals(setOf(id), session.selectedIds.value)
+    }
+
+    @Test fun aDoubleTapUploadsOnce() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        val c = sharing(this) { _, _ -> calls++; gate.await(); ShareOutcome.Failed(ShareFailure.OFFLINE) }
+        c.inGalleryWithASelection()
+        c.recover(); c.recover(); yield(); c.recover(); c.retryShare()
+        gate.complete(Unit); c.awaitIdle()
+        assertEquals(1, calls)
+        c.retryShare(); c.retryShare(); c.awaitIdle()
+        assertEquals(2, calls)
+    }
+
+    @Test fun endingTheSessionDuringAnUploadShowsNoLink() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        // An upload that ignores its cancellation and still answers Ready, as a slow network call would.
+        val c = sharing(this) { _, progress ->
+            progress(0, 2); started.complete(Unit)
+            withContext(NonCancellable) { gate.await() }
+            progress(2, 2)
+            ready
+        }
+        c.inGalleryWithASelection()
+        c.recover(); withTimeout(5_000) { started.await() }
+        val seen = recordScreens(c)
+        c.endSession()
+        gate.complete(Unit); c.awaitIdle()
+        assertEquals(BoothScreen.Capture, c.screen.value)
+        // The first entry is the upload on screen when the recording started.
+        assertTrue(seen.drop(1).none { it is BoothScreen.Sharing || it is BoothScreen.Shared || it is BoothScreen.ShareFailed }, "$seen")
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun aLinkReturnedAfterTheSessionEndedElsewhereIsNeverShown() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val c = sharing(this) { _, _ -> started.complete(Unit); gate.await(); ready }
+        c.inGalleryWithASelection()
+        c.recover(); withTimeout(5_000) { started.await() }
+        val seen = recordScreens(c)
+        // Quit or a sleep with the booth gone: the session ends without going through the controller.
+        session.end()
+        gate.complete(Unit); c.awaitIdle()
+        assertTrue(seen.none { it is BoothScreen.Shared || it is BoothScreen.ShareFailed }, "$seen")
+        assertEquals(BoothScreen.Capture, c.screen.value)
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun theNextSessionStartsWithoutAnyShareState() = runBlocking {
+        val epochs = mutableListOf<Int>()
+        val c = sharing(this) { epoch, _ -> epochs += epoch; ready }
+        c.inGalleryWithASelection()
+        c.recover(); c.awaitIdle()
+        assertTrue(c.screen.value is BoothScreen.Shared)
+        val seen = recordScreens(c)
+        c.endSession()
+        assertEquals(BoothScreen.Capture, c.screen.value)
+        // The next group: its gallery, its own selection, its own share.
+        c.inGalleryWithASelection()
+        assertEquals(BoothScreen.Gallery, c.screen.value)
+        assertTrue(seen.drop(1).none { it is BoothScreen.Shared || it is BoothScreen.ShareFailed }, "$seen")
+        c.recover(); c.awaitIdle()
+        assertEquals(listOf(epochs.first(), session.epoch), epochs)
+        assertFalse(epochs.first() == session.epoch)
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun backToGalleryFromSharedKeepsTheSelection() = runBlocking {
+        val c = sharing(this) { _, _ -> ready }
+        val id = c.inGalleryWithASelection()
+        c.recover(); c.awaitIdle()
+        c.backToGallery()
+        assertEquals(BoothScreen.Gallery, c.screen.value)
+        assertEquals(setOf(id), session.selectedIds.value)
+        assertEquals(2, session.photos.value.size)
+    }
+
+    @Test fun leavingAnUploadGoesBackToTheGalleryAndSendsNothingMore() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val c = sharing(this) { _, _ -> started.complete(Unit); CompletableDeferred<Unit>().await(); ready }
+        val id = c.inGalleryWithASelection()
+        c.recover(); withTimeout(5_000) { started.await() }
+        c.backToGallery(); c.awaitIdle()
+        assertEquals(BoothScreen.Gallery, c.screen.value)
+        assertEquals(setOf(id), session.selectedIds.value)
+    }
+
+    @Test fun recoverIsUnavailableWhenSharingIsNotPublished() = runBlocking {
+        var calls = 0
+        val c = sharing(this) { _, _ -> calls++; ready }
+        c.inGalleryWithASelection()
+        for (r in listOf(ShareReadiness.NOT_PUBLISHED, ShareReadiness.NOT_SIGNED_IN)) {
+            c.setShareReadiness(r)
+            c.recover(); c.awaitIdle()
+            assertEquals(BoothScreen.Gallery, c.screen.value); assertEquals(0, calls)
+        }
+        // Not known yet (no network at opening): the button stays and the share says what went wrong.
+        c.setShareReadiness(ShareReadiness.UNKNOWN)
+        c.recover(); c.awaitIdle()
+        assertEquals(1, calls)
+    }
+
+    @Test fun aRefusedShareForgetsThatSharingWasReady() = runBlocking {
+        val c = sharing(this) { _, _ -> ShareOutcome.Failed(ShareFailure.DENIED) }
+        c.setShareReadiness(ShareReadiness.READY)
+        c.inGalleryWithASelection()
+        c.recover(); c.awaitIdle()
+        assertEquals(BoothScreen.ShareFailed(ShareFailure.DENIED), c.screen.value)
+        assertEquals(ShareReadiness.UNKNOWN, c.shareReadiness.value)
+    }
+
+    @Test fun aShareThatThrowsIsAFailureNotACrash() = runBlocking {
+        val c = sharing(this) { _, _ -> error("boom") }
+        c.inGalleryWithASelection()
+        c.recover(); c.awaitIdle()
+        assertEquals(BoothScreen.ShareFailed(ShareFailure.OFFLINE), c.screen.value)
     }
 }

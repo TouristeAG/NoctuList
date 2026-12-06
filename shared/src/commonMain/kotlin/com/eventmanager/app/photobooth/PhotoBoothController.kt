@@ -1,5 +1,8 @@
 package com.eventmanager.app.photobooth
 
+import com.eventmanager.app.photobooth.share.ShareFailure
+import com.eventmanager.app.photobooth.share.ShareOutcome
+import com.eventmanager.app.photobooth.share.ShareReadiness
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -16,6 +19,9 @@ sealed interface BoothScreen {
     data object Developing : BoothScreen
     data class Result(val photoId: String) : BoothScreen
     data object Gallery : BoothScreen
+    data class Sharing(val done: Int, val total: Int) : BoothScreen
+    data class Shared(val url: String, val expiresAtMillis: Long, val photoCount: Int) : BoothScreen
+    data class ShareFailed(val reason: ShareFailure) : BoothScreen
 }
 
 enum class BoothError { CAMERA, SAVE, SESSION_FULL }
@@ -25,6 +31,9 @@ enum class BoothError { CAMERA, SAVE, SESSION_FULL }
  * A photo belongs to the group that started its shot sequence: the session epoch is read once when the
  * sequence starts and handed to [PhotoBoothSession.add], so a photo still being processed when the group
  * leaves is deleted instead of reaching the next group.
+ *
+ * Retrieving the selection ([recover]) follows the same rule: its job writes only while its generation is current,
+ * and [endSession] cancels it, so no progress, link or failure of a group that has left is ever shown.
  */
 class PhotoBoothController(
     private val scope: CoroutineScope,
@@ -34,6 +43,7 @@ class PhotoBoothController(
     private val waitOneSecond: suspend () -> Unit = { delay(1000) },
     private val onTick: (secondsLeft: Int) -> Unit = {},
     private val onShutter: () -> Unit = {},
+    private val share: (suspend (epoch: Int, onProgress: (Int, Int) -> Unit) -> ShareOutcome)? = null,
 ) {
     // One lock guards every write to the flows, [generation] and [job]. It is never held across a suspension
     // point, a callback, capture or process. A sequence writes only while its generation is still current.
@@ -44,14 +54,19 @@ class PhotoBoothController(
     private val _timerSeconds = MutableStateFlow(CaptureSequence.DEFAULT_TIMER)
     private val _error = MutableStateFlow<BoothError?>(null)
     private val _shutterCount = MutableStateFlow(0)
+    private val _shareReadiness = MutableStateFlow(ShareReadiness.UNKNOWN)
     // Written under [lock], read without it by [awaitIdle] on another thread.
     @Volatile private var job: Job? = null
+    // The share runs apart from the shot sequence: a share stopped by the end of a session never holds up the
+    // next group's first photo.
+    @Volatile private var shareJob: Job? = null
 
     val screen: StateFlow<BoothScreen> = _screen
     val mode: StateFlow<PhotoBoothMode> = _mode
     val timerSeconds: StateFlow<Int> = _timerSeconds
     val error: StateFlow<BoothError?> = _error
     val shutterCount: StateFlow<Int> = _shutterCount
+    val shareReadiness: StateFlow<ShareReadiness> = _shareReadiness
 
     fun selectMode(mode: PhotoBoothMode) = synchronized(lock) { _mode.value = mode }
 
@@ -155,11 +170,92 @@ class PhotoBoothController(
         _screen.value = if (session.photos.value.isNotEmpty()) BoothScreen.Gallery else BoothScreen.Capture
     }
 
+    /**
+     * Whether sharing is in service on this device, as last checked by the booth. A group can still shoot and see
+     * its photos whatever this says; only [recover] depends on it.
+     */
+    fun setShareReadiness(readiness: ShareReadiness) = synchronized(lock) { _shareReadiness.value = readiness }
+
+    /** Sends the selected photos and shows their link. Only from the gallery, with a selection, when sharing exists. */
+    fun recover() = startShare { it == BoothScreen.Gallery && session.selectedIds.value.isNotEmpty() }
+
+    /** Tries the same selection again after a failure. */
+    fun retryShare() = startShare { it is BoothScreen.ShareFailed }
+
+    /**
+     * Back to the gallery from the link or from a failure, the selection kept. During an upload the job is stopped
+     * first: nothing more is sent and no link is created.
+     */
+    fun backToGallery() = synchronized(lock) {
+        when (_screen.value) {
+            is BoothScreen.Sharing -> {
+                generation++
+                shareJob?.cancel()
+                _screen.value = BoothScreen.Gallery
+            }
+            is BoothScreen.Shared, is BoothScreen.ShareFailed -> _screen.value = BoothScreen.Gallery
+            else -> Unit
+        }
+    }
+
+    /**
+     * One share at a time: the screen leaves [from] under the lock, so a second tap finds it gone. A share stopped a
+     * moment ago may still be winding down; the new one waits for it before it sends anything.
+     */
+    private fun startShare(from: (BoothScreen) -> Boolean) { synchronized(lock) {
+        val share = share ?: return@synchronized
+        if (!from(_screen.value)) return@synchronized
+        val readiness = _shareReadiness.value
+        if (readiness == ShareReadiness.NOT_PUBLISHED || readiness == ShareReadiness.NOT_SIGNED_IN) return@synchronized
+        val epoch = session.epoch
+        val gen = ++generation
+        val previous = shareJob
+        _screen.value = BoothScreen.Sharing(0, 0)
+        shareJob = scope.launch { runShare(share, previous, epoch, gen) }
+    } }
+
+    private suspend fun runShare(
+        share: suspend (Int, (Int, Int) -> Unit) -> ShareOutcome,
+        previous: Job?,
+        epoch: Int,
+        gen: Int,
+    ) {
+        // A screen of this share is published only while its generation is current and its group is still there:
+        // the session may also end without the controller (app quitting), and then nothing of it is shown.
+        fun publish(screen: BoothScreen) = write(gen) {
+            _screen.value = if (session.epoch == epoch) screen else BoothScreen.Capture
+        }
+        try {
+            previous?.join()
+            val outcome = share(epoch) { done, total -> publish(BoothScreen.Sharing(done, total)) }
+            when (outcome) {
+                is ShareOutcome.Ready -> publish(BoothScreen.Shared(outcome.url, outcome.expiresAtMillis, outcome.photoCount))
+                is ShareOutcome.Failed -> write(gen) {
+                    // Refused: what said sharing was ready is no longer trusted, the gallery checks again.
+                    if (outcome.reason == ShareFailure.DENIED) _shareReadiness.value = ShareReadiness.UNKNOWN
+                    _screen.value = if (session.epoch == epoch) BoothScreen.ShareFailed(outcome.reason) else BoothScreen.Capture
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            publish(BoothScreen.ShareFailed(ShareFailure.OFFLINE))
+        } finally {
+            // Never left on the progress screen when the share ends abnormally.
+            write(gen) {
+                if (_screen.value is BoothScreen.Sharing) {
+                    _screen.value = if (session.epoch == epoch) BoothScreen.Gallery else BoothScreen.Capture
+                }
+            }
+        }
+    }
+
     fun clearError() = synchronized(lock) { _error.value = null }
 
     fun endSession() = synchronized(lock) {
         generation++
         job?.cancel()
+        shareJob?.cancel()
         session.end()
         _mode.value = DEFAULT_MODE
         _timerSeconds.value = CaptureSequence.DEFAULT_TIMER
@@ -167,8 +263,8 @@ class PhotoBoothController(
         _screen.value = BoothScreen.Capture
     }
 
-    /** Waits for the running sequence, if any. */
-    suspend fun awaitIdle() { job?.join() }
+    /** Waits for the running sequence and share, if any. */
+    suspend fun awaitIdle() { job?.join(); shareJob?.join() }
 
     private companion object { val DEFAULT_MODE = PhotoBoothMode.SINGLE }
 }

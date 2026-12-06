@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.photobooth.BoothScreen
 import com.eventmanager.app.photobooth.InactivityTimer
 import com.eventmanager.app.photobooth.PhotoBoothSession
 import com.eventmanager.app.photobooth.SessionPhotoStore
@@ -78,11 +79,16 @@ class PhotoBoothSessionHolder(
      */
     fun endSessionOnQuit() = session.end()
 
-    /** The booth reports a countdown or a developing under way: the timer stands still. */
+    /** The booth reports a countdown, a developing or an upload under way: the timer stands still. */
     fun setBusy(value: Boolean) {
         val slept = synchronized(lock) { changeBusy(value) }
         if (slept) endSessionNow()
     }
+
+    /** A countdown, a developing photo or an upload stands the timer still; every other screen lets it run. */
+    fun setBusyFor(screen: BoothScreen) = setBusy(
+        screen is BoothScreen.Countdown || screen == BoothScreen.Developing || screen is BoothScreen.Sharing,
+    )
 
     /**
      * Every change of the busy state first looks at the clock while the old state still holds, so a sleep that
