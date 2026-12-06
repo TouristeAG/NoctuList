@@ -41,6 +41,21 @@ internal object MacCameraAuthorization {
         return MacCameraAccessResult.fromNative(lib.requestCameraAccess())
     }
 
+    /**
+     * True when the camera is already authorised, read without ever showing the system prompt. False when access is
+     * denied, restricted or not decided yet, and when the native helper cannot be loaded or the call fails. Always
+     * true off macOS, where there is no such authorisation. The first call may load the native helper: call it off
+     * the main thread.
+     */
+    fun alreadyAuthorized(): Boolean {
+        if (!macOs) return true
+        val lib = MacCameraNative.libOrNull() ?: return false
+        return runCatching { isAuthorizedStatus(lib.cameraAuthorizationStatus()) }.getOrDefault(false)
+    }
+
+    /** Only the native "authorised" code counts; denied, restricted, not determined and unknown codes do not. */
+    internal fun isAuthorizedStatus(code: Int): Boolean = MacCameraAccessResult.fromNative(code) == MacCameraAccessResult.Authorized
+
     fun deviceCount(): Int {
         if (!macOs) return 0
         val lib = MacCameraNative.libOrNull() ?: return 0

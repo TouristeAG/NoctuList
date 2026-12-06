@@ -131,4 +131,21 @@ class AppearanceDraftTest {
             draft.applyTo(meanwhile),
         )
     }
+
+    @Test fun aStoredListOutOfMuseumOrderIsNotAChange() {
+        val draft = AppearanceDraft(PhotoBoothConfig(publicChoice = true, publicCameras = listOf("digicam_2002", "leica_m3")))
+        assertFalse(draft.changed)
+        assertEquals(listOf("leica_m3", "digicam_2002"), draft.config.publicCameras)
+        val off = AppearanceDraft(PhotoBoothConfig(publicChoice = false, publicCameras = listOf("digicam_2002", "leica_m3")))
+        assertFalse(off.changed)
+    }
+
+    @Test fun aStoredPublicChoiceWithNoCameraOpensWithEveryCameraCheckedAndUnchanged() {
+        val draft = AppearanceDraft(PhotoBoothConfig(publicChoice = true, publicCameras = emptyList()))
+        assertFalse(draft.changed)
+        assertEquals(allIds, draft.publicCameras)
+        assertEquals(allIds, draft.config.publicCameras)
+        draft.togglePublicCamera("leica_m3")
+        assertTrue(draft.changed)
+    }
 }
