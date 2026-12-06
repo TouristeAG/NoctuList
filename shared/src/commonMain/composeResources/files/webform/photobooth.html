@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!-- noctulist-photobooth-page 1 -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Photos</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#f4f7fb" />
+  <link rel="icon" href="/favicon.ico?v=ns-3" sizes="any" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=ns-3" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=ns-3" />
+  <script src="/theme.js?v=mist-1"></script>
+  <link rel="stylesheet" href="/theme.css?v=root-1" />
+  <link rel="stylesheet" href="/photobooth.css?v=pb-1" />
+</head>
+<body class="pb">
+  <canvas id="topo" aria-hidden="true"></canvas>
+  <header class="topbar">
+    <div class="topbar-actions">
+      <button type="button" class="icon-btn" data-theme-toggle></button>
+      <label class="sr-only" for="lang" data-i18n="lang">Language</label>
+      <select id="lang" class="lang-select" aria-label="Language">
+        <option value="fr">FR</option>
+        <option value="en">EN</option>
+        <option value="es">ES</option>
+        <option value="de">DE</option>
+        <option value="it">IT</option>
+      </select>
+    </div>
+  </header>
+  <main class="page">
+    <section class="card pb-narrow" id="state-loading">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="muted" data-i18n="loading">Loading…</p>
+    </section>
+    <section class="card pb-narrow hidden" id="state-closed">
+      <h1 data-i18n="closedTitle">Link unavailable</h1>
+      <p class="muted" data-i18n="closedBody">This link has expired or is not valid.</p>
+    </section>
+    <div class="hidden" id="gallery">
+      <section class="pb-head">
+        <p class="pb-org hidden" id="org"></p>
+        <h1 data-i18n="title">Your photos</h1>
+        <p class="pb-until" id="until"></p>
+      </section>
+      <ul class="pb-grid" id="grid"></ul>
+      <div class="pb-notes">
+        <p class="hidden" id="hint" data-i18n="hint">Open a photo, then press and hold it to save it to your phone.</p>
+        <p data-i18n="kept">The association keeps a copy of these photos.</p>
+      </div>
+      <div class="pb-bar">
+        <button type="button" class="primary" id="download-all" data-i18n="downloadAll">Download all</button>
+      </div>
+    </div>
+  </main>
+  <div class="pb-viewer hidden" id="viewer" role="dialog" aria-modal="true">
+    <p class="pb-counter" id="viewer-counter" aria-hidden="true"></p>
+    <button type="button" class="pb-round pb-close" id="viewer-close" data-i18n-aria="close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+    <figure class="pb-stage" id="viewer-stage">
+      <img id="viewer-img" alt="" />
+    </figure>
+    <div class="pb-viewer-bar">
+      <button type="button" class="pb-round" id="viewer-prev" data-i18n-aria="previous">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </button>
+      <button type="button" class="primary pb-viewer-download" id="viewer-download">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+        <span data-i18n="download">Download</span>
+      </button>
+      <button type="button" class="pb-round" id="viewer-next" data-i18n-aria="next">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+      </button>
+    </div>
+  </div>
+  <script type="module" src="/topo.js?v=topo-perf-1"></script>
+  <script type="module" src="/photobooth.js?v=pb-1"></script>
+</body>
+</html>
