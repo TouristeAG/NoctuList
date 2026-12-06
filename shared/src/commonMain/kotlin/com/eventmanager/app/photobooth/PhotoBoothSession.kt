@@ -155,7 +155,17 @@ class PhotoBoothSession(private val store: SessionPhotoStore) {
         true
     }
 
+    private val _chosenCamera = MutableStateFlow<String?>(null)
+
+    /** The period camera this group picked at the booth, null for the organisation's look. Cleared by [end]. */
+    val chosenCamera: StateFlow<String?> = _chosenCamera
+    val chosenCameraId: String? get() = _chosenCamera.value
+
+    /** The group's choice of camera for the photos it takes next; null goes back to the organisation's look. */
+    fun chooseCamera(id: String?) = synchronized(lock) { _chosenCamera.value = id }
+
     fun end(): Unit = synchronized(lock) {
+        _chosenCamera.value = null
         _photos.value = emptyList()
         _selectedIds.value = emptySet()
         uploaded.clear()
@@ -167,4 +177,14 @@ class PhotoBoothSession(private val store: SessionPhotoStore) {
     }
 
     companion object { const val MAX_PHOTOS = 30 }
+}
+
+/** The cameras the guests may pick from, in the museum's order; empty when the organisation does not offer the choice. */
+fun camerasOffered(config: PhotoBoothConfig): List<VintageCamera> =
+    if (!config.publicChoice) emptyList() else VintageCameras.ALL.filter { it.id in config.publicCameras }
+
+/** The look of the next photo: the group's camera while it is still offered, else the organisation's appearance. */
+fun activeAppearance(config: PhotoBoothConfig, chosenCameraId: String?): PhotoBoothAppearance {
+    val chosen = chosenCameraId ?: return config.appearance
+    return if (camerasOffered(config).any { it.id == chosen }) PhotoBoothAppearance.Camera(chosen) else config.appearance
 }

@@ -3289,6 +3289,10 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_admin_close_failed">No se pudo cerrar el enlace. Comprueben la conexión y vuelvan a intentarlo.</string>
     <string name="photobooth_admin_close_left_one">El enlace está cerrado, pero 1 foto todavía no se pudo cerrar.</string>
     <string name="photobooth_admin_close_left_other">El enlace está cerrado, pero %1$d fotos todavía no se pudieron cerrar.</string>
+    <string name="photobooth_camera_change">Cambiar de cámara</string>
+    <string name="photobooth_camera_change_short">Cambiar</string>
+    <string name="photobooth_camera_sheet_title">Elijan su cámara</string>
+    <string name="photobooth_camera_house">El estilo de la fiesta</string>
     <string name="photobooth_timer">Temporizador</string>
     <string name="photobooth_timer_seconds">%1$d s</string>
     <string name="photobooth_shoot">Hacer la foto</string>

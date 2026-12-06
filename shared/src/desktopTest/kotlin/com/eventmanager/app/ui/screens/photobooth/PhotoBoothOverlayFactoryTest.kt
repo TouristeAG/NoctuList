@@ -139,4 +139,44 @@ class PhotoBoothOverlayFactoryTest {
         assertTrue(dark.getValue(PhotoBoothMode.POLAROID).caption!!.argb.any { it == 0xFF1A1A1A.toInt() })
         assertNull(photoOverlaysForAllModes(withLogoAndCaption.copy(logo = false), logo, false, measurer).getValue(PhotoBoothMode.STRIP).logo)
     }
+
+    private fun jpegBytes(w: Int, h: Int): ByteArray {
+        val image = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until h) for (x in 0 until w) image.setRGB(x, y, 0xC02020)
+        val out = ByteArrayOutputStream(); ImageIO.write(image, "jpg", out); return out.toByteArray()
+    }
+    private fun b64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
+
+    @Test fun aJpegLogoPrintsToo() {
+        val frame = assertNotNull(PhotoBoothOverlayFactory.logoFrame(b64(jpegBytes(64, 32))))
+        assertEquals(64, frame.width); assertEquals(32, frame.height)
+        assertTrue(frame.argb.all { it ushr 24 == 255 })
+    }
+
+    @Test fun aJpegWhoseHeaderSaysItIsHugeIsRefused() {
+        val bytes = jpegBytes(64, 32)
+        val sof = (0 until bytes.size - 1).first { (bytes[it].toInt() and 0xFF) == 0xFF && (bytes[it + 1].toInt() and 0xFF) == 0xC0 }
+        bytes[sof + 7] = (5000 shr 8).toByte(); bytes[sof + 8] = (5000 and 0xFF).toByte()
+        assertNull(PhotoBoothOverlayFactory.logoFrame(b64(bytes)))
+        assertNull(PhotoBoothOverlayFactory.logoFrame(b64(jpegBytes(64, 32).copyOf(10))))
+    }
+
+    @Test fun aGifLogoIsReadAndAHugeGifIsRefused() {
+        val image = BufferedImage(20, 10, BufferedImage.TYPE_INT_ARGB)
+        for (y in 0 until 10) for (x in 0 until 20) image.setRGB(x, y, red)
+        val out = ByteArrayOutputStream(); ImageIO.write(image, "gif", out)
+        val gif = out.toByteArray()
+        val frame = assertNotNull(PhotoBoothOverlayFactory.logoFrame(b64(gif)))
+        assertEquals(20, frame.width)
+        val huge = gif.copyOf(); huge[6] = (5000 and 0xFF).toByte(); huge[7] = (5000 shr 8).toByte()
+        assertNull(PhotoBoothOverlayFactory.logoFrame(b64(huge)))
+    }
+
+    @Test fun anUnknownFormatNeverThrows() {
+        val webpLike = "RIFF".toByteArray() + byteArrayOf(40, 0, 0, 0) + "WEBPVP8 ".toByteArray() + ByteArray(40) { it.toByte() }
+        assertNull(PhotoBoothOverlayFactory.logoFrame(b64(webpLike)))
+        assertNull(PhotoBoothOverlayFactory.logoFrameOrNull(b64(webpLike)))
+        // A string longer than the settings accept, in a format whose size cannot be read from the header.
+        assertNull(PhotoBoothOverlayFactory.logoFrame(b64(webpLike + ByteArray(400_000))))
+    }
 }

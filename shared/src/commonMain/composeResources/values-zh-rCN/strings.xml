@@ -3289,6 +3289,10 @@
     <string name="photobooth_admin_close_failed">无法关闭链接。请检查网络连接后重试。</string>
     <string name="photobooth_admin_close_left_one">链接已关闭，但还有 1 张照片未能关闭。</string>
     <string name="photobooth_admin_close_left_other">链接已关闭，但还有 %1$d 张照片未能关闭。</string>
+    <string name="photobooth_camera_change">更换相机</string>
+    <string name="photobooth_camera_change_short">更换</string>
+    <string name="photobooth_camera_sheet_title">选择你们的相机</string>
+    <string name="photobooth_camera_house">本场活动的风格</string>
     <string name="photobooth_timer">倒计时</string>
     <string name="photobooth_timer_seconds">%1$d 秒</string>
     <string name="photobooth_shoot">拍照</string>
