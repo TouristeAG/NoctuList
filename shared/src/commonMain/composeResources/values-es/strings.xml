@@ -3221,7 +3221,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_camera_digicam_2002">Compacta digital</string>
     <string name="photobooth_museum_photomaton_1925_text">El Photomaton de Anatol Josepho era una cabina de monedas en Broadway, en Nueva York. Por veinticinco centavos entregaba una tira de ocho fotos. El acabado de la cabina añade un contraste fuerte y un tono plata cálido.</string>
     <string name="photobooth_museum_leica_m3_text">Ernst Leitz fabricó la Leica M3, una cámara telemétrica de 35 mm con montura de bayoneta y una sola ventana para visor y telémetro. El acabado de la cabina da un blanco y negro de reportaje con grano marcado.</string>
-    <string name="photobooth_museum_hasselblad_500c_text">La Hasselblad 500C era una cámara réflex 6×6 sueca. Su obturador estaba en cada objetivo, de modo que objetivos y respaldos de película eran intercambiables. El acabado de la cabina da un blanco y negro cuadrado, fino y suave, con un borde blanco delgado.</string>
+    <string name="photobooth_museum_hasselblad_500c_text">La Hasselblad 500C era una cámara réflex 6×6 sueca. Su obturador estaba en cada objetivo, y sus respaldos de película se podían cambiar a mitad de rollo. El acabado de la cabina da un blanco y negro cuadrado, fino y suave, con un borde blanco delgado.</string>
     <string name="photobooth_museum_kodak_instamatic_text">La Instamatic de Kodak usaba un cartucho de película 126 que se insertaba sin enhebrar el rollo. El acabado de la cabina da los colores desvaídos de los años sesenta, en formato cuadrado con un borde blanco delgado.</string>
     <string name="photobooth_museum_polaroid_sx70_text">La Polaroid SX-70 era una cámara réflex plegable. Sus copias cuadradas salían solas y se revelaban en pocos minutos. El acabado de la cabina da una copia instantánea suave y lechosa, con marco blanco.</string>
     <string name="photobooth_museum_canon_ae1_text">La Canon AE-1 era una réflex de 35 mm con exposición automática electrónica. Muchos aficionados la eligieron como su primera réflex. El acabado de la cabina da colores saturados de diapositiva, al estilo Kodachrome 64.</string>
@@ -3242,6 +3242,8 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_film_faded_instant">Instantánea desvaída</string>
     <string name="photobooth_film_none">Sin acabado de película</string>
     <string name="photobooth_camera_year_circa">hacia %1$s</string>
+    <string name="photobooth_museum_previous">Anterior</string>
+    <string name="photobooth_museum_next">Siguiente</string>
     <string name="photobooth_mode">PhotoBooth</string>
     <string name="photobooth_mode_single">Única</string>
     <string name="photobooth_mode_strip">Tira</string>

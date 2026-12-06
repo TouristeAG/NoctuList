@@ -3216,7 +3216,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_camera_digicam_2002">Digital compact</string>
     <string name="photobooth_museum_photomaton_1925_text">Anatol Josepho's Photomaton was a coin-operated booth on Broadway in New York. For a quarter it gave a strip of eight photos. The booth look adds strong contrast and a warm silver tone.</string>
     <string name="photobooth_museum_leica_m3_text">Ernst Leitz made the Leica M3, a 35 mm rangefinder camera with a bayonet lens mount and a single window for viewfinder and rangefinder. The booth look gives reportage black and white with marked grain.</string>
-    <string name="photobooth_museum_hasselblad_500c_text">The Hasselblad 500C was a 6×6 reflex camera from Sweden. Its leaf shutter sat in each lens, so lenses and film magazines were interchangeable. The booth look gives a square, fine and soft black and white with a thin white border.</string>
+    <string name="photobooth_museum_hasselblad_500c_text">The Hasselblad 500C was a 6×6 reflex camera from Sweden. Its leaf shutter sat in each lens, and its film magazines could be swapped mid-roll. The booth look gives a square, fine and soft black and white with a thin white border.</string>
     <string name="photobooth_museum_kodak_instamatic_text">Kodak's Instamatic took a drop-in 126 film cartridge, so loading no longer meant threading a roll. The booth look gives faded colours of the sixties in a square frame with a thin white border.</string>
     <string name="photobooth_museum_polaroid_sx70_text">The Polaroid SX-70 was a folding single-lens reflex camera. Its square prints came out by themselves and developed in a few minutes. The booth look gives a soft, milky instant print with a white frame.</string>
     <string name="photobooth_museum_canon_ae1_text">The Canon AE-1 was a 35 mm SLR with electronic automatic exposure. Many amateurs chose it as their first SLR. The booth look gives saturated slide colours in the style of Kodachrome 64.</string>
@@ -3237,6 +3237,8 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_film_faded_instant">Faded instant</string>
     <string name="photobooth_film_none">No film look</string>
     <string name="photobooth_camera_year_circa">about %1$s</string>
+    <string name="photobooth_museum_previous">Previous</string>
+    <string name="photobooth_museum_next">Next</string>
     <string name="photobooth_mode">PhotoBooth</string>
     <string name="photobooth_mode_single">Single</string>
     <string name="photobooth_mode_strip">Strip</string>

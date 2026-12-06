@@ -3226,7 +3226,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_camera_digicam_2002">Machina digitalis compacta</string>
     <string name="photobooth_museum_photomaton_1925_text">Photomaton Anatoli Josepho erat cella nummis mota in via Broadway, Novi Eboraci. Pro viginti quinque centesimis dollarii octo imagines in una taenia praebebat. Species cellae contrastum validum et colorem argenti tepidum addit.</string>
     <string name="photobooth_museum_leica_m3_text">Ernst Leitz Leica M3 fecit, cameram telemetricam 35 mm, cum coniunctione obiectivorum bayoneta et una fenestra pro conspectu et telemetro. Species cellae album et nigrum nuntiatorium cum grano insigni praebet.</string>
-    <string name="photobooth_museum_hasselblad_500c_text">Hasselblad 500C erat camera reflexa Suecica formae 6×6. Obturaculum eius in singulis obiectivis erat, itaque obiectiva et pellicularum capsae mutari poterant. Species cellae album et nigrum quadratum, subtile et molle cum margine albo tenui praebet.</string>
+    <string name="photobooth_museum_hasselblad_500c_text">Hasselblad 500C erat camera reflexa Suecica formae 6×6. Obturaculum eius in singulis obiectivis erat, et pellicularum capsae in medio rotulo mutari poterant. Species cellae album et nigrum quadratum, subtile et molle cum margine albo tenui praebet.</string>
     <string name="photobooth_museum_kodak_instamatic_text">Kodak Instamatic cartam pelliculae 126 recipiebat, quae sine rotulae inserendae labore immittebatur. Species cellae colores evanidos annorum sexagesimorum praebet, in forma quadrata cum margine albo tenui.</string>
     <string name="photobooth_museum_polaroid_sx70_text">Polaroid SX-70 erat camera reflexa plicatilis unius obiectivi. Imagines eius quadratae per se exibant et intra paucas minutas explicabantur. Species cellae imaginem instantaneam mollem et lacteam cum margine albo praebet.</string>
     <string name="photobooth_museum_canon_ae1_text">Canon AE-1 erat camera reflexa 35 mm cum expositione automatica electronica. Multi amatores eam primam reflexam suam elegerunt. Species cellae colores diapositivarum saturatos praebet, ad modum Kodachrome 64.</string>
@@ -3247,6 +3247,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_film_faded_instant">Imago instantanea evanida</string>
     <string name="photobooth_film_none">Sine specie pelliculae</string>
     <string name="photobooth_camera_year_circa">circa %1$s</string>
+    <string name="photobooth_museum_previous">Prior</string>
+    <string name="photobooth_museum_next">Proximus</string>
     <string name="photobooth_mode">PhotoBooth</string>
     <string name="photobooth_mode_single">Singula</string>
     <string name="photobooth_mode_strip">Taenia</string>

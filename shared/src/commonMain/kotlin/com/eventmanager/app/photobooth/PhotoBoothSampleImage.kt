@@ -6,8 +6,10 @@ import kotlin.math.sqrt
 
 /**
  * A picture drawn in code, used wherever the admin needs to see a look without a camera: a soft warm-to-cool
- * background, a small group of people with different skin tones, a few bright lights on a dark corner and a discreet
- * grey ramp along the bottom edge. Nothing is random, so the same size always gives the same pixels.
+ * background, a small group of people with different skin tones, a garland of six saturated pennants behind them and a few
+ * bright lights on a dark corner. The background runs from a bright, warm side to a deep shadow, so a look shows what
+ * it does to highlights, blacks, skin and saturated colours. Everything that matters stays inside the central zone, so
+ * that no print crop or date stamp covers it. Nothing is random, so the same size always gives the same pixels.
  */
 object PhotoBoothSampleImage {
 
@@ -26,23 +28,25 @@ object PhotoBoothSampleImage {
     )
 
     private val lights = listOf(
-        Triple(0.915f, 0.075f, 0xFFF2C8), Triple(0.855f, 0.150f, 0xFFB38A), Triple(0.955f, 0.185f, 0xBFE0FF),
-        Triple(0.800f, 0.060f, 0xFFE9A8), Triple(0.900f, 0.275f, 0xFFC6E0),
+        Triple(0.900f, 0.105f, 0xFFF2C8), Triple(0.925f, 0.200f, 0xBFE0FF), Triple(0.870f, 0.215f, 0xFFB38A),
+        Triple(0.910f, 0.310f, 0xFFC6E0), Triple(0.890f, 0.400f, 0xFFE9A8),
     )
+
+    private val pennants = intArrayOf(0xE03C31, 0xF28C28, 0xF7D23E, 0x3FA34D, 0x2F6FD0, 0x8A4FBF)
 
     fun frame(width: Int = 960, height: Int = 720): PhotoFrame {
         require(width > 0 && height > 0) { "the size must be positive" }
         val px = IntArray(width * height)
         background(px, width, height)
         lights.forEachIndexed { i, (fx, fy, color) -> glow(px, width, height, fx * width, fy * height, if (i % 2 == 0) 0.016f else 0.011f, color) }
+        garland(px, width, height)
         for (p in people) person(px, width, height, p)
-        ramp(px, width, height)
         return PhotoFrame(width, height, px)
     }
 
     private fun background(px: IntArray, w: Int, h: Int) {
-        val warm = intArrayOf(0xF3, 0xC9, 0x9E)
-        val cool = intArrayOf(0x86, 0xA6, 0xC8)
+        val warm = intArrayOf(0xFF, 0xEE, 0xD6)
+        val cool = intArrayOf(0x5E, 0x78, 0x9C)
         val reach = 0.62f * w
         for (y in 0 until h) {
             val fy = y.toFloat() / h
@@ -94,7 +98,12 @@ object PhotoBoothSampleImage {
         // Two soft cheeks and a quiet mouth keep the face from looking like an egg.
         ellipse(px, w, h, cx - 0.030f * u, headY + 0.028f * u, 0.014f * u, 0.011f * u, shade(p.skin, 1.06f), 0f, 0.55f)
         ellipse(px, w, h, cx + 0.030f * u, headY + 0.028f * u, 0.014f * u, 0.011f * u, shade(p.skin, 1.06f), 0f, 0.55f)
-        ellipse(px, w, h, cx, headY + 0.048f * u, 0.016f * u, 0.0055f * u, shade(p.skin, 0.62f), 0f, 0.8f)
+        for (side in intArrayOf(-1, 1)) ellipse(px, w, h, cx + side * 0.026f * u, headY - 0.004f * u, 0.0075f * u, 0.0095f * u, 0x2A1A14, 0f, 0.9f)
+        // A small smile: nine dots along a shallow curve.
+        for (i in -4..4) {
+            val t = i / 4f
+            disc(px, w, h, cx + t * 0.022f * u, headY + (0.052f - 0.010f * t * t) * u, 0.0042f * u + 0.4f, shade(p.skin, 0.50f), 0.85f)
+        }
     }
 
     /**
@@ -128,17 +137,63 @@ object PhotoBoothSampleImage {
         }
     }
 
-    private fun ramp(px: IntArray, w: Int, h: Int) {
-        val steps = 11
-        val x0 = (0.20f * w).toInt()
-        val x1 = (0.80f * w).toInt()
-        val y0 = (0.955f * h).toInt()
-        val y1 = (0.985f * h).toInt()
-        for (i in 0 until steps) {
-            val level = 255f * i / (steps - 1)
-            val sx0 = x0 + (x1 - x0) * i / steps
-            val sx1 = x0 + (x1 - x0) * (i + 1) / steps
-            for (y in y0 until y1) for (x in sx0 until sx1) mix(px, y * w + x, level, level, level, 0.85f)
+    /** Six pennants on a sagging string across the upper middle, drawn before the people so nobody is covered. */
+    private fun garland(px: IntArray, w: Int, h: Int) {
+        fun stringY(t: Float) = (0.14f + 0.07f * (1f - (2f * t - 1f) * (2f * t - 1f))) * h
+        fun stringX(t: Float) = (0.17f + 0.66f * t) * w
+        val steps = w * 2
+        for (i in 0..steps) {
+            val t = i.toFloat() / steps
+            disc(px, w, h, stringX(t), stringY(t), 1.1f, 0x3A2F2A, 0.75f)
+        }
+        val halfWidth = 0.034f * w
+        val drop = 0.075f * h
+        pennants.forEachIndexed { i, color ->
+            val t = (i + 0.5f) / pennants.size
+            val cx = stringX(t)
+            val ax = cx - halfWidth
+            val bx = cx + halfWidth
+            val ay = stringY((ax / w - 0.17f) / 0.66f)
+            val by = stringY((bx / w - 0.17f) / 0.66f)
+            triangle(px, w, h, ax, ay, bx, by, cx, (ay + by) / 2f + drop, color)
+        }
+    }
+
+    /** A triangle with a one pixel soft edge and a light that is a little stronger at the top. */
+    private fun triangle(px: IntArray, w: Int, h: Int, ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float, color: Int) {
+        val x0 = max(0, minOf(ax, bx, cx).toInt() - 1)
+        val x1 = min(w - 1, maxOf(ax, bx, cx).toInt() + 1)
+        val y0 = max(0, minOf(ay, by, cy).toInt() - 1)
+        val y1 = min(h - 1, maxOf(ay, by, cy).toInt() + 1)
+        val r = ((color shr 16) and 0xFF).toFloat()
+        val g = ((color shr 8) and 0xFF).toFloat()
+        val b = (color and 0xFF).toFloat()
+        fun edge(px0: Float, py0: Float, px1: Float, py1: Float, x: Float, y: Float): Float {
+            val len = sqrt((px1 - px0) * (px1 - px0) + (py1 - py0) * (py1 - py0))
+            return ((px1 - px0) * (y - py0) - (py1 - py0) * (x - px0)) / len
+        }
+        for (y in y0..y1) for (x in x0..x1) {
+            val fx = x + 0.5f
+            val fy = y + 0.5f
+            val d = min(edge(ax, ay, bx, by, fx, fy), min(edge(bx, by, cx, cy, fx, fy), edge(cx, cy, ax, ay, fx, fy)))
+            val cover = (d + 0.5f).coerceIn(0f, 1f)
+            if (cover <= 0f) continue
+            val k = 1.06f - 0.16f * ((fy - minOf(ay, by)) / (cy - minOf(ay, by))).coerceIn(0f, 1f)
+            mix(px, y * w + x, r * k, g * k, b * k, cover)
+        }
+    }
+
+    private fun disc(px: IntArray, w: Int, h: Int, cx: Float, cy: Float, radius: Float, color: Int, opacity: Float) {
+        val r = ((color shr 16) and 0xFF).toFloat()
+        val g = ((color shr 8) and 0xFF).toFloat()
+        val b = (color and 0xFF).toFloat()
+        for (y in max(0, (cy - radius - 1f).toInt())..min(h - 1, (cy + radius + 1f).toInt())) {
+            for (x in max(0, (cx - radius - 1f).toInt())..min(w - 1, (cx + radius + 1f).toInt())) {
+                val dx = x + 0.5f - cx
+                val dy = y + 0.5f - cy
+                val cover = (radius + 0.5f - sqrt(dx * dx + dy * dy)).coerceIn(0f, 1f) * opacity
+                if (cover > 0f) mix(px, y * w + x, r, g, b, cover)
+            }
         }
     }
 

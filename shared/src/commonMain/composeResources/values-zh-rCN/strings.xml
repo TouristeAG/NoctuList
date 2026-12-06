@@ -3221,7 +3221,7 @@
     <string name="photobooth_camera_digicam_2002">数码卡片机</string>
     <string name="photobooth_museum_photomaton_1925_text">Anatol Josepho 的 Photomaton 是纽约百老汇的投币式拍照亭。投入二十五美分，即可得到一条八张照片的相纸。拍照亭的效果带来强烈的对比和温暖的银色调。</string>
     <string name="photobooth_museum_leica_m3_text">Ernst Leitz 制造了 Leica M3，这是一台 35 毫米旁轴取景相机，采用卡口镜头接环，取景和测距共用一个窗口。拍照亭的效果呈现纪实风格的黑白影像和明显的颗粒。</string>
-    <string name="photobooth_museum_hasselblad_500c_text">Hasselblad 500C 是瑞典的 6×6 反光相机。快门装在每支镜头里，因此镜头和胶片后背都可以更换。拍照亭的效果呈现方形、细腻柔和的黑白影像，并带有细白边。</string>
+    <string name="photobooth_museum_hasselblad_500c_text">Hasselblad 500C 是瑞典的 6×6 反光相机。快门装在每支镜头里，胶片后背也可以在拍摄中途更换。拍照亭的效果呈现方形、细腻柔和的黑白影像，并带有细白边。</string>
     <string name="photobooth_museum_kodak_instamatic_text">Kodak Instamatic 使用可直接放入的 126 胶片盒，不必再手工穿片。拍照亭的效果呈现六十年代褪色的色彩，方形画幅，带细白边。</string>
     <string name="photobooth_museum_polaroid_sx70_text">Polaroid SX-70 是一台可折叠的单镜头反光相机。方形相纸会自动退出，几分钟内显影。拍照亭的效果呈现柔和、乳白的即时成像，并带白色相框。</string>
     <string name="photobooth_museum_canon_ae1_text">Canon AE-1 是一台带电子自动曝光的 35 毫米单反相机。许多业余爱好者选它作为第一台单反。拍照亭的效果呈现饱和的幻灯片色彩，风格近似 Kodachrome 64。</string>
@@ -3242,6 +3242,8 @@
     <string name="photobooth_film_faded_instant">褪色即时成像</string>
     <string name="photobooth_film_none">无胶片效果</string>
     <string name="photobooth_camera_year_circa">约 %1$s</string>
+    <string name="photobooth_museum_previous">上一个</string>
+    <string name="photobooth_museum_next">下一个</string>
     <string name="photobooth_mode">PhotoBooth</string>
     <string name="photobooth_mode_single">单张</string>
     <string name="photobooth_mode_strip">胶片条</string>

@@ -21,6 +21,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import com.eventmanager.app.data.sync.AppLogger
+import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.photobooth_museum_next
+import com.eventmanager.app.resources.photobooth_museum_previous
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
@@ -130,7 +148,9 @@ fun PhotoBoothMuseumCard(
 
 /**
  * The museum as a row of cards the admin scrolls sideways, in the order of [cameras]. Every card has the height of
- * the tallest one. When first shown, the row scrolls to the selected card.
+ * the tallest one. When first shown, and whenever [selectedId] changes, the row scrolls so that the selected card is
+ * in view. On a window of 600 dp or more, arrows at the two ends move the row by about one screen, and a vertical
+ * mouse wheel over the row scrolls it sideways.
  */
 @Composable
 fun PhotoBoothMuseumCarousel(
@@ -142,19 +162,48 @@ fun PhotoBoothMuseumCarousel(
 ) {
     val scroll = rememberScrollState()
     val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val viewport = with(density) { maxWidth.toPx() }
-        LaunchedEffect(Unit) {
+        val currentViewport by rememberUpdatedState(viewport)
+        val card = with(density) { CardWidth.toPx() }
+        val gap = with(density) { CardGap.toPx() }
+        var placed by remember { mutableStateOf(false) }
+        LaunchedEffect(selectedId) {
             val index = cameras.indexOfFirst { it.id == selectedId }
             if (index < 0) return@LaunchedEffect
             // The scroll range is only known after the first measure.
             withTimeoutOrNull(1_000) { snapshotFlow { scroll.maxValue }.first { it > 0 } }
-            val card = with(density) { CardWidth.toPx() }
-            val gap = with(density) { CardGap.toPx() }
-            scroll.scrollTo((index * (card + gap) + card / 2 - viewport / 2).toInt().coerceAtLeast(0))
+            val left = index * (card + gap)
+            val view = currentViewport
+            if (!placed) {
+                placed = true
+                scroll.scrollTo((left + card / 2 - view / 2).toInt().coerceAtLeast(0))
+            } else if (left < scroll.value || left + card > scroll.value + view) {
+                scroll.animateScrollTo((left + card / 2 - view / 2).toInt().coerceIn(0, scroll.maxValue))
+            }
         }
+        val wheelStep = with(density) { 72.dp.toPx() }
         Row(
-            Modifier.horizontalScroll(scroll).height(IntrinsicSize.Max).padding(horizontal = 2.dp, vertical = 2.dp),
+            Modifier
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type != PointerEventType.Scroll) continue
+                            val delta = event.changes.firstOrNull()?.scrollDelta ?: continue
+                            val canMove = if (delta.y > 0f) scroll.value < scroll.maxValue else scroll.value > 0
+                            if (delta.x == 0f && delta.y != 0f && canMove) {
+                                event.changes.forEach { it.consume() }
+                                scope.launch { scroll.scrollBy(delta.y * wheelStep) }
+                            }
+                        }
+                    }
+                }
+                .horizontalScroll(scroll)
+                .selectableGroup()
+                .height(IntrinsicSize.Max)
+                .padding(horizontal = 2.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(CardGap),
         ) {
             cameras.forEach { camera ->
@@ -166,6 +215,43 @@ fun PhotoBoothMuseumCarousel(
                     modifier = Modifier.fillMaxHeight(),
                 )
             }
+        }
+        if (maxWidth >= 600.dp) {
+            val shift = (viewport - card - gap).coerceAtLeast(card)
+            // Vertically centred on the pictures: 2 dp padding, 12 dp card padding, half of the picture area.
+            val arrowTop = 2.dp + 12.dp + SampleAreaHeight / 2 - 20.dp
+            if (scroll.value > 0) {
+                CarouselArrow(
+                    forward = false,
+                    onClick = { scope.launch { scroll.animateScrollTo((scroll.value - shift).toInt().coerceAtLeast(0)) } },
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = arrowTop, start = 6.dp),
+                )
+            }
+            if (scroll.value < scroll.maxValue) {
+                CarouselArrow(
+                    forward = true,
+                    onClick = { scope.launch { scroll.animateScrollTo((scroll.value + shift).toInt().coerceAtMost(scroll.maxValue)) } },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = arrowTop, end = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarouselArrow(forward: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shadowElevation = 4.dp,
+        modifier = modifier.size(40.dp),
+    ) {
+        IconButton(onClick = onClick) {
+            Icon(
+                if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                contentDescription = stringResource(if (forward) Res.string.photobooth_museum_next else Res.string.photobooth_museum_previous),
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }
@@ -179,6 +265,8 @@ suspend fun renderMuseumSamples(source: PhotoFrame, cameras: List<VintageCamera>
     withContext(Dispatchers.Default) {
         val small = PhotoFrameOps.scaleToMaxEdge(source, edge)
         val result = LinkedHashMap<String, ImageBitmap>()
+        var failed = 0
+        var failure: String? = null
         cameras.forEachIndexed { index, camera ->
             currentCoroutineContext().ensureActive()
             runCatching {
@@ -189,7 +277,9 @@ suspend fun renderMuseumSamples(source: PhotoFrame, cameras: List<VintageCamera>
                     shotsAreHandedOver = true,
                 )
                 PhotoFrameCodec.toImageBitmap(print)
-            }.getOrNull()?.let { result[camera.id] = it }
+            }.onFailure { failed++; if (failure == null) failure = it::class.simpleName }
+                .getOrNull()?.let { result[camera.id] = it }
         }
+        if (failed > 0) AppLogger.w("PhotoBooth", "Museum samples: $failed camera(s) could not be rendered ($failure)")
         result
     }

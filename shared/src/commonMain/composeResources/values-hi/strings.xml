@@ -3226,7 +3226,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_camera_digicam_2002">डिजिटल कॉम्पैक्ट कैमरा</string>
     <string name="photobooth_museum_photomaton_1925_text">Anatol Josepho का Photomaton न्यूयॉर्क के ब्रॉडवे पर लगा सिक्के से चलने वाला बूथ था। पच्चीस सेंट में वह आठ तस्वीरों की एक पट्टी देता था। बूथ का रूप तीखा कंट्रास्ट और गर्म चाँदी जैसा रंग जोड़ता है।</string>
     <string name="photobooth_museum_leica_m3_text">Ernst Leitz ने Leica M3 बनाया, जो 35 मिमी का रेंजफ़ाइंडर कैमरा था। इसमें बेयोनेट लेंस माउंट और व्यूफ़ाइंडर तथा रेंजफ़ाइंडर के लिए एक ही खिड़की थी। बूथ का रूप रिपोर्ताज़ वाला श्वेत-श्याम और स्पष्ट ग्रेन देता है।</string>
-    <string name="photobooth_museum_hasselblad_500c_text">Hasselblad 500C स्वीडन का 6×6 रिफ़्लेक्स कैमरा था। इसका लीफ़ शटर हर लेंस में लगा था, इसलिए लेंस और फ़िल्म मैगज़ीन बदले जा सकते थे। बूथ का रूप चौकोर, महीन और कोमल श्वेत-श्याम तथा पतली सफ़ेद किनारी देता है।</string>
+    <string name="photobooth_museum_hasselblad_500c_text">Hasselblad 500C स्वीडन का 6×6 रिफ़्लेक्स कैमरा था। इसका लीफ़ शटर हर लेंस में लगा था, और इसके फ़िल्म मैगज़ीन रोल के बीच में बदले जा सकते थे। बूथ का रूप चौकोर, महीन और कोमल श्वेत-श्याम तथा पतली सफ़ेद किनारी देता है।</string>
     <string name="photobooth_museum_kodak_instamatic_text">Kodak के Instamatic में 126 फ़िल्म कार्ट्रिज सीधे डाला जाता था, इसलिए रोल चढ़ाने की ज़रूरत नहीं पड़ती थी। बूथ का रूप साठ के दशक के फीके रंग देता है, चौकोर फ़्रेम और पतली सफ़ेद किनारी के साथ।</string>
     <string name="photobooth_museum_polaroid_sx70_text">Polaroid SX-70 एक तह होने वाला सिंगल-लेंस रिफ़्लेक्स कैमरा था। इसके चौकोर प्रिंट अपने आप बाहर आते थे और कुछ मिनटों में उभर जाते थे। बूथ का रूप कोमल, दूधिया इंस्टैंट प्रिंट और सफ़ेद फ़्रेम देता है।</string>
     <string name="photobooth_museum_canon_ae1_text">Canon AE-1 इलेक्ट्रॉनिक स्वचालित एक्सपोज़र वाला 35 मिमी SLR कैमरा था। कई शौकिया फ़ोटोग्राफ़रों ने इसे अपने पहले SLR के रूप में चुना। बूथ का रूप Kodachrome 64 शैली के गाढ़े स्लाइड रंग देता है।</string>
@@ -3247,6 +3247,8 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_film_faded_instant">फीका इंस्टैंट</string>
     <string name="photobooth_film_none">बिना फ़िल्म रूप</string>
     <string name="photobooth_camera_year_circa">लगभग %1$s</string>
+    <string name="photobooth_museum_previous">पिछला</string>
+    <string name="photobooth_museum_next">अगला</string>
     <string name="photobooth_mode">PhotoBooth</string>
     <string name="photobooth_mode_single">एकल</string>
     <string name="photobooth_mode_strip">पट्टी</string>
