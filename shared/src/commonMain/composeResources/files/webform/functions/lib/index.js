@@ -3,7 +3,7 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import * as logger7 from "firebase-functions/logger";
+import * as logger8 from "firebase-functions/logger";
 import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { defineSecret, defineString } from "firebase-functions/params";
 
@@ -255,7 +255,7 @@ async function claim(ref, isClaimable5) {
   });
 }
 async function touchStatus(db, orgId) {
-  await db.doc(`orgs/${orgId}/portalServer/status`).set({ version: SERVER_VERSION, lastRunAt: Date.now() });
+  await db.doc(`orgs/${orgId}/portalServer/status`).set({ version: SERVER_VERSION, lastRunAt: Date.now() }, { merge: true });
 }
 function minimalProjection(v, now = Date.now()) {
   const hasPhoto = v.photoVersion !== "";
@@ -1847,7 +1847,7 @@ async function onOutboxDocument(db, mail, orgId, id, current) {
     answer = await sendClaimed(mail, claimed);
     const { reason, failure } = answer;
     await ref.set(
-      { status: reason === "" ? "DONE" : "REJECTED", reason, failure, processedAt: Date.now(), raw: FieldValue2.delete() },
+      { status: reason === "" ? "DONE" : "REJECTED", reason, failure, processedAt: Date.now(), raw: FieldValue2.delete(), to: FieldValue2.delete() },
       { merge: true }
     );
   } catch (e) {
@@ -2414,7 +2414,217 @@ async function sendForRequest(db, mail, orgId, ref, approvalId, raw) {
   }
 }
 
+// src/photobooth.ts
+import * as logger7 from "firebase-functions/logger";
+var HOUR = 36e5;
+var DAY = 864e5;
+var LINK_GRACE = 7 * DAY;
+var MAX_DELETIONS = 500;
+var RUN_BUDGET_MS = 24e4;
+var RULE2 = /^([1-9][0-9]{0,2}):([DMY])$/;
+var TOKEN_KEY = "firebaseStorageDownloadTokens";
+var FILE_NAME = /^([A-Za-z0-9_-]{21})(_t)?\.jpg$/;
+function parseAutoDelete(raw) {
+  if (typeof raw !== "string") return null;
+  const m = RULE2.exec(raw);
+  return m === null ? null : { amount: Number(m[1]), unit: m[2] };
+}
+function autoDeleteCutoff(nowMillis, rule) {
+  if (rule.unit === "D") return nowMillis - rule.amount * DAY;
+  const d = new Date(nowMillis);
+  const months = rule.unit === "M" ? rule.amount : rule.amount * 12;
+  const total = d.getUTCFullYear() * 12 + d.getUTCMonth() - months;
+  const year = Math.floor(total / 12);
+  const month = total - year * 12;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return Date.UTC(year, month, Math.min(d.getUTCDate(), lastDay), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds());
+}
+function mailIsConfigured(mail) {
+  if (safeRecipient(mail.user().trim()) === null) return false;
+  if (mail.mode() === "workspace") return mail.sa().trim() !== "";
+  const password = mail.password().replace(/\s+/g, "");
+  return password !== "" && password !== "unused";
+}
+var num = (v) => typeof v === "number" && Number.isFinite(v) ? v : null;
+var errorName = (e) => e instanceof Error ? e.constructor.name : typeof e;
+var isNotFound = (e) => e?.code === 404;
+var photos = (r) => r.db.collection(`orgs/${r.orgId}/photoBoothPhotos`);
+var links = (r) => r.db.collection(`orgs/${r.orgId}/photoBoothLinks`);
+var filePath = (r, id, thumb) => `orgs/${r.orgId}/photoBooth/${id}${thumb ? "_t" : ""}.jpg`;
+var hasTime = (r) => Date.now() < r.deadline;
+var canDelete = (r) => r.budget > 0 && hasTime(r);
+async function deleteFiles(r, id) {
+  for (const thumb of [false, true]) await r.bucket.file(filePath(r, id, thumb)).delete({ ignoreNotFound: true });
+}
+async function autoDelete(r) {
+  const rule = parseAutoDelete(await institutionSetting(r.db, r.orgId, "photobooth_auto_delete"));
+  if (rule === null) return;
+  const cutoff = autoDeleteCutoff(r.now, rule);
+  const snap = await photos(r).select("takenAtMillis").get();
+  for (const doc of snap.docs) {
+    const taken = num(doc.get("takenAtMillis"));
+    if (taken === null) {
+      r.result.errors++;
+      continue;
+    }
+    if (taken >= cutoff) continue;
+    if (!canDelete(r)) break;
+    try {
+      await deleteFiles(r, doc.id);
+      await doc.ref.delete();
+      r.budget--;
+      r.result.photosDeleted++;
+    } catch (e) {
+      r.result.errors++;
+      logger7.warn("photobooth photo not deleted", { exception: errorName(e) });
+    }
+  }
+}
+async function cleanLinks(r) {
+  const records = new Set((await photos(r).listDocuments()).map((d) => d.id));
+  const snap = await links(r).get();
+  for (const doc of snap.docs) {
+    if (!canDelete(r)) break;
+    try {
+      if (!linkIsDead(r, doc.data(), doc.createTime.toMillis(), records)) continue;
+      await doc.ref.delete();
+      r.budget--;
+      r.result.linksDeleted++;
+    } catch (e) {
+      r.result.errors++;
+      logger7.warn("photobooth link not deleted", { exception: errorName(e) });
+    }
+  }
+}
+function linkIsDead(r, data, createdMillis, records) {
+  if (data.probe === true) return createdMillis < r.now - HOUR;
+  const expires = num(data.expiresAtMillis);
+  if (expires !== null && expires + LINK_GRACE < r.now) return true;
+  const closed = num(data.closedAtMillis);
+  if (data.status === "CLOSED" && closed !== null && closed + LINK_GRACE < r.now) return true;
+  const list = data.photos;
+  if (!Array.isArray(list) || list.length === 0) return false;
+  const ids = list.map((p) => p?.id);
+  if (!ids.every((id) => typeof id === "string")) return false;
+  return !ids.some((id) => records.has(id));
+}
+async function removeDownloadTokens(bucket, orgId, id) {
+  for (const thumb of [false, true]) {
+    try {
+      await bucket.file(`orgs/${orgId}/photoBooth/${id}${thumb ? "_t" : ""}.jpg`).setMetadata({ metadata: { [TOKEN_KEY]: null } });
+    } catch (e) {
+      if (!isNotFound(e)) throw e;
+    }
+  }
+}
+async function seal(r) {
+  const snap = await photos(r).where("openUntil", "<=", r.now).get();
+  for (const doc of snap.docs) {
+    if (!hasTime(r)) break;
+    const openUntil = num(doc.get("openUntil"));
+    if (openUntil === null) continue;
+    const closed = num(doc.get("closedAtMillis")) ?? 0;
+    const sealed = num(doc.get("sealedAtMillis")) ?? 0;
+    if (sealed >= Math.max(openUntil, closed, 1)) continue;
+    try {
+      await removeDownloadTokens(r.bucket, r.orgId, doc.id);
+      await doc.ref.update({ sealedAtMillis: r.now });
+      r.result.sealed++;
+    } catch (e) {
+      r.result.errors++;
+      logger7.warn("photobooth photo not sealed", { exception: errorName(e) });
+    }
+  }
+}
+async function orphans(r) {
+  const recent = r.now - HOUR;
+  const snap = await photos(r).select("createdAtMillis", "filesCheckedAtMillis").get();
+  const known = new Set(snap.docs.map((d) => d.id));
+  for (const doc of snap.docs) {
+    if (!hasTime(r)) return;
+    const created = num(doc.get("createdAtMillis"));
+    if (created === null || created >= recent || doc.get("filesCheckedAtMillis") !== void 0) continue;
+    try {
+      const [present] = await r.bucket.file(filePath(r, doc.id, false)).exists();
+      if (present) {
+        await doc.ref.update({ filesCheckedAtMillis: r.now });
+        continue;
+      }
+      if (r.budget <= 0) continue;
+      await r.bucket.file(filePath(r, doc.id, true)).delete({ ignoreNotFound: true });
+      await doc.ref.delete();
+      known.delete(doc.id);
+      r.budget--;
+      r.result.orphans++;
+    } catch (e) {
+      r.result.errors++;
+      logger7.warn("photobooth record not checked", { exception: errorName(e) });
+    }
+  }
+  const prefix = `orgs/${r.orgId}/photoBooth/`;
+  const [files] = await r.bucket.getFiles({ prefix });
+  for (const file of files) {
+    if (!canDelete(r)) return;
+    const m = FILE_NAME.exec(file.name.slice(prefix.length));
+    if (m === null || known.has(m[1])) continue;
+    const born = Date.parse(String(file.metadata.timeCreated ?? ""));
+    if (!Number.isFinite(born) || born >= recent) continue;
+    try {
+      await file.delete({ ignoreNotFound: true });
+      r.budget--;
+      r.result.orphans++;
+    } catch (e) {
+      r.result.errors++;
+      logger7.warn("photobooth file not deleted", { exception: errorName(e) });
+    }
+  }
+}
+async function maintainPhotoBoothOrganisation(db, bucket, orgId, nowMillis, mailReady) {
+  const result = { orgs: 1, photosDeleted: 0, linksDeleted: 0, sealed: 0, orphans: 0, errors: 0 };
+  const run = { db, bucket, orgId, now: nowMillis, deadline: Date.now() + RUN_BUDGET_MS, budget: MAX_DELETIONS, result };
+  const steps = [
+    ["deletion", autoDelete],
+    ["links", cleanLinks],
+    ["sealing", seal],
+    ["orphans", orphans],
+    [
+      "status",
+      async (r) => {
+        await r.db.doc(`orgs/${r.orgId}/portalServer/status`).set({ photoBoothRunAt: r.now, mail: mailReady }, { merge: true });
+      }
+    ]
+  ];
+  const failed2 = [];
+  for (const [name, step] of steps) {
+    try {
+      await step(run);
+    } catch (e) {
+      result.errors++;
+      failed2.push(`${name}:${errorName(e)}`);
+    }
+  }
+  logger7.info("photobooth run", {
+    photosDeleted: result.photosDeleted,
+    linksDeleted: result.linksDeleted,
+    sealed: result.sealed,
+    orphans: result.orphans,
+    errors: result.errors,
+    failedSteps: failed2
+  });
+  return result;
+}
+async function runPhotoBoothMaintenance(db, bucket, nowMillis, mailReady) {
+  const total = { orgs: 0, photosDeleted: 0, linksDeleted: 0, sealed: 0, orphans: 0, errors: 0 };
+  const orgs = await db.collection("orgs").listDocuments();
+  for (const org of orgs) {
+    const one = await maintainPhotoBoothOrganisation(db, bucket, org.id, nowMillis, mailReady);
+    for (const key of Object.keys(total)) total[key] += one[key];
+  }
+  return total;
+}
+
 // src/index.ts
+import { onSchedule } from "firebase-functions/v2/scheduler";
 var REGION = defineString("REGION", { default: "europe-west1" });
 var GMAIL_USER = defineString("GMAIL_USER");
 var MAIL_MODE = defineString("MAIL_MODE", { default: "app_password" });
@@ -2427,7 +2637,7 @@ function transport(db) {
     mode: () => {
       const mode = MAIL_MODE.value().trim().toLowerCase();
       if (mode === "workspace" || mode === "app_password") return mode;
-      logger7.warn("unknown MAIL_MODE, using app_password", { length: mode.length });
+      logger8.warn("unknown MAIL_MODE, using app_password", { length: mode.length });
       return "app_password";
     },
     user: () => GMAIL_USER.value(),
@@ -2447,7 +2657,7 @@ async function findEmailAccount(email) {
     return { uid: user.uid, password: user.providerData.some((p) => p.providerId === "password") };
   } catch (e) {
     const code2 = String(e?.code ?? "");
-    if (code2 !== "auth/user-not-found") logger7.error("account lookup failed", { code: code2 });
+    if (code2 !== "auth/user-not-found") logger8.error("account lookup failed", { code: code2 });
     return null;
   }
 }
@@ -2517,11 +2727,27 @@ var onPortalGoogleClaimWritten = onDocumentWritten(
     await onGoogleClaimDocument(db, event.params.orgId, event.params.googleUid, after.data(), findEmailAccount);
   }
 );
+var photoBoothHourly = onSchedule(
+  {
+    schedule: "every 60 minutes",
+    region: REGION,
+    timeoutSeconds: 300,
+    retryCount: 0,
+    // Read only to tell the app whether e-mail is set up (mailIsConfigured).
+    secrets: [GMAIL_APP_PASSWORD]
+  },
+  async () => {
+    const { db, bucket } = admin();
+    const result = await runPhotoBoothMaintenance(db, bucket, Date.now(), mailIsConfigured(transport(db)));
+    logger8.info("photobooth hourly done", result);
+  }
+);
 export {
   MAX_RAW_LENGTH,
   MAX_SIGNER_IMAGE,
   MAX_TEXT_JSON,
   MailSendError,
+  autoDeleteCutoff,
   buildCertificateMail,
   buildQrMail,
   certificateFileName,
@@ -2532,6 +2758,8 @@ export {
   domainAllowed,
   gmailSendRaw,
   layoutParagraphs,
+  mailIsConfigured,
+  maintainPhotoBoothOrganisation,
   onApprovalCreated,
   onCertificateApprovalCreated,
   onMailOutboxWritten,
@@ -2540,6 +2768,7 @@ export {
   onPortalRequestWritten,
   onSignupWritten,
   parseApproval,
+  parseAutoDelete,
   parseDomains,
   parseGoogleClaim,
   parseMailTemplate,
@@ -2547,10 +2776,14 @@ export {
   parseRequest,
   parseSignup,
   parseTemplate,
+  photoBoothHourly,
+  removeDownloadTokens,
   renderCertificatePdf,
   rewriteHeaders,
+  runPhotoBoothMaintenance,
   safeRecipient,
   sendMail,
   sendRawMail,
-  smtpOptions
+  smtpOptions,
+  touchStatus
 };
