@@ -40,13 +40,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewModelScope
 import com.eventmanager.app.data.remote.BackendType
 import com.eventmanager.app.data.remote.FirebaseOrgAdminAccess
 import com.eventmanager.app.data.sync.settingsManagerFor
-import com.eventmanager.app.photobooth.admin.AdminBatch
 import com.eventmanager.app.photobooth.admin.AdminLinkOutcome
-import com.eventmanager.app.photobooth.admin.CloseOutcome
+import com.eventmanager.app.photobooth.admin.AdminRunState
 import com.eventmanager.app.photobooth.admin.PhotoBoothAdmin
+import com.eventmanager.app.photobooth.admin.PhotoBoothAdminRunner
 import com.eventmanager.app.photobooth.admin.PhotoBoothAdminStorage
 import com.eventmanager.app.photobooth.admin.PhotoBoothLinkRecord
 import com.eventmanager.app.photobooth.admin.PhotoBoothPhotoRecord
@@ -76,17 +77,25 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class PhotoBoothAdminAccess { CHECKING, GRANTED, DENIED }
 
-/** What the page does to the stored photos and links. The real one goes to [PhotoBoothAdmin]. */
+/**
+ * What the page does to the stored photos and links. Deletions and closings go through [runner], whose scope
+ * outlives the page; the real calls go to [PhotoBoothAdmin].
+ */
 internal class PhotoBoothAdminActions(
-    val deletePhotos: suspend (Collection<String>) -> AdminBatch,
-    val closeLink: suspend (PhotoBoothLinkRecord) -> CloseOutcome,
+    val runner: PhotoBoothAdminRunner,
     val createLink: suspend (List<PhotoBoothPhotoRecord>, Int) -> AdminLinkOutcome,
 )
+
+/** The state shown when there is no runner (no role, or a preview). */
+internal val IdleAdminRunState: StateFlow<AdminRunState> = MutableStateFlow(AdminRunState()).asStateFlow()
 
 /**
  * The organisation's PhotoBooth photos and their links, for its administrators. The role is checked first; a device
@@ -133,8 +142,12 @@ fun PhotoBoothManagementScreen(
     val actions = remember(current, siteKnown) {
         current?.let { a ->
             PhotoBoothAdminActions(
-                deletePhotos = { ids -> a.deletePhotos(ids) },
-                closeLink = { link -> a.closeLink(link, currentLinks) },
+                // The view model's scope: Back or a tab switch never stops a deletion or a closing half-way.
+                runner = PhotoBoothAdminRunner(
+                    scope = viewModel.viewModelScope,
+                    deletePhotos = { ids -> a.deletePhotos(ids) },
+                    closeLink = { link -> a.closeLink(link, currentLinks) },
+                ),
                 createLink = { chosen, hours ->
                     // Without the site's address the link could not be opened: nothing is written.
                     if (!siteKnown) AdminLinkOutcome.Failed(ShareFailure.DENIED) else a.createLink(chosen, hours)

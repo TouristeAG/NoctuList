@@ -38,10 +38,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.eventmanager.app.photobooth.admin.AdminCloseProblem
 import com.eventmanager.app.photobooth.admin.PhotoBoothLinkRecord
 import com.eventmanager.app.photobooth.share.PhotoBoothShare
 import com.eventmanager.app.resources.Res
@@ -73,22 +74,12 @@ import com.eventmanager.app.ui.utils.getResponsiveCardElevation
 import com.eventmanager.app.ui.utils.getResponsiveCardPadding
 import com.eventmanager.app.ui.utils.isCompactScreen
 import java.time.ZoneId
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
-/** What went wrong with the last "close the link". */
-internal sealed interface CloseProblem {
-    data object LinkNotClosed : CloseProblem
-    data class PhotosLeftOpen(val link: PhotoBoothLinkRecord, val count: Int) : CloseProblem
-}
-
+/** The link waiting for the admin's confirmation; the running closing lives in the page's runner. */
 @Stable
-internal class PhotoBoothLinksState(closing: PhotoBoothLinkRecord? = null, problem: CloseProblem? = null) {
+internal class PhotoBoothLinksState(closing: PhotoBoothLinkRecord? = null) {
     var closing by mutableStateOf(closing)
-    var busyId by mutableStateOf<String?>(null)
-    var problem by mutableStateOf(problem)
 }
 
 /** Open links first, newest first; below, the closed and expired ones, greyed, until the server removes them. */
@@ -101,29 +92,20 @@ internal fun PhotoBoothLinksTab(
     zone: ZoneId,
     now: () -> Long,
 ) {
-    val scope = rememberCoroutineScope()
+    val run by (actions?.runner?.state ?: IdleAdminRunState).collectAsState()
+    val busy = run.closingId != null
     val at = now()
     val (open, ended) = remember(links, at / 60_000) {
         links.sortedByDescending { it.createdAtMillis }.partition { it.isOpen(at) }
     }
 
     fun close(link: PhotoBoothLinkRecord) {
-        val run = actions ?: return
         state.closing = null
-        state.problem = null
-        state.busyId = link.id
-        scope.launch {
-            val outcome = withContext(Dispatchers.Default) { run.closeLink(link) }
-            state.busyId = null
-            state.problem = when {
-                !outcome.linkClosed -> CloseProblem.LinkNotClosed
-                outcome.photosLeftOpen > 0 -> CloseProblem.PhotosLeftOpen(link, outcome.photosLeftOpen)
-                else -> null
-            }
-        }
+        // Refused while another closing runs; the buttons are disabled then anyway.
+        actions?.runner?.close(link)
     }
 
-    if (links.isEmpty() && state.problem == null) {
+    if (links.isEmpty() && run.closeProblem == null) {
         EmptyState(Icons.Outlined.LinkOff, stringResource(Res.string.photobooth_admin_no_link))
         return
     }
@@ -133,21 +115,21 @@ internal fun PhotoBoothLinksTab(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
-            state.problem?.let { problem ->
+            run.closeProblem?.let { problem ->
                 item(key = "problem") {
                     when (problem) {
-                        CloseProblem.LinkNotClosed -> ProblemBanner(
+                        AdminCloseProblem.LinkNotClosed -> ProblemBanner(
                             text = stringResource(Res.string.photobooth_admin_close_failed),
-                            onDismiss = { state.problem = null },
+                            onDismiss = { actions?.runner?.dismissCloseProblem() },
                         )
-                        is CloseProblem.PhotosLeftOpen -> ProblemBanner(
+                        is AdminCloseProblem.PhotosLeftOpen -> ProblemBanner(
                             text = if (problem.count == 1) stringResource(Res.string.photobooth_admin_close_left_one)
                             else stringResource(Res.string.photobooth_admin_close_left_other, problem.count),
-                            onDismiss = { state.problem = null },
+                            onDismiss = { actions?.runner?.dismissCloseProblem() },
                             action = {
                                 TextButton(
                                     onClick = { close(problem.link) },
-                                    enabled = state.busyId == null,
+                                    enabled = !busy,
                                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
                                 ) {
                                     Text(stringResource(Res.string.photobooth_retry), fontWeight = FontWeight.Bold)
@@ -160,13 +142,13 @@ internal fun PhotoBoothLinksTab(
             if (open.isNotEmpty()) {
                 item(key = "open") { SectionTitle(stringResource(Res.string.photobooth_admin_section_open), open.size, first = true) }
                 items(open, key = { it.id }) { link ->
-                    LinkCard(link, open = true, busy = state.busyId == link.id, thumbnails, zone, onClose = { state.closing = link })
+                    LinkCard(link, open = true, closing = run.closingId == link.id, enabled = !busy, thumbnails, zone, onClose = { state.closing = link })
                 }
             }
             if (ended.isNotEmpty()) {
                 item(key = "ended") { SectionTitle(stringResource(Res.string.photobooth_admin_section_ended), ended.size, first = open.isEmpty()) }
                 items(ended, key = { it.id }) { link ->
-                    LinkCard(link, open = false, busy = false, thumbnails, zone, onClose = {})
+                    LinkCard(link, open = false, closing = false, enabled = false, thumbnails, zone, onClose = {})
                 }
             }
         }
@@ -201,7 +183,8 @@ private fun SectionTitle(text: String, count: Int, first: Boolean) {
 private fun LinkCard(
     link: PhotoBoothLinkRecord,
     open: Boolean,
-    busy: Boolean,
+    closing: Boolean,
+    enabled: Boolean,
     thumbnails: ThumbnailCache,
     zone: ZoneId,
     onClose: () -> Unit,
@@ -220,12 +203,12 @@ private fun LinkCard(
     val button: @Composable (Modifier) -> Unit = { m ->
         OutlinedButton(
             onClick = onClose,
-            enabled = !busy,
+            enabled = enabled,
             modifier = m,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
-            border = BorderStroke(1.dp, colors.error.copy(alpha = if (busy) 0.25f else 0.6f)),
+            border = BorderStroke(1.dp, colors.error.copy(alpha = if (enabled) 0.6f else 0.25f)),
         ) {
-            if (busy) {
+            if (closing) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.error)
             } else {
                 Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(18.dp))

@@ -1,8 +1,18 @@
 package com.eventmanager.app.photobooth.admin
 
+import com.eventmanager.app.photobooth.share.PhotoBoothShare
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -90,5 +100,86 @@ class PhotoBoothGalleryModelTest {
         val emptied = full.selectDay(day)
         assertEquals(setOf(other.id), emptied.selected)
         assertFalse(emptied.isDaySelected(day))
+    }
+
+    @Test
+    fun keepOnlyForgetsPhotosThatAreGone() {
+        val model = PhotoBoothGalleryModel(setOf("a", "b", "c"))
+        assertEquals(setOf("a", "c"), model.keepOnly(setOf("a", "c", "d")).selected)
+        assertTrue(model.keepOnly(setOf("a", "b", "c", "d")) === model)
+    }
+
+    private val link = PhotoBoothLinkRecord("L".repeat(24), PhotoBoothShare.STATUS_OPEN, 0, 1, "b", emptyList(), null)
+
+    private suspend fun PhotoBoothAdminRunner.idle() = withTimeout(5_000) {
+        state.first { !it.deleting && it.closingId == null }
+    }
+
+    @Test
+    fun aSecondDeleteWhileOneRunsIsRefusedAndTheFirstFailuresSurvive() = runBlocking<Unit> {
+        val release = CompletableDeferred<Unit>()
+        var calls = 0
+        val runner = PhotoBoothAdminRunner(
+            scope = CoroutineScope(SupervisorJob()),
+            deletePhotos = { ids ->
+                calls++
+                release.await()
+                AdminBatch(done = ids.size - 1, failed = 1)
+            },
+            closeLink = { CloseOutcome(true, 0) },
+        )
+        assertTrue(runner.delete(listOf("a", "b", "c")))
+        withTimeout(5_000) { runner.state.first { it.deleting } }
+        assertFalse(runner.delete(listOf("d")))
+        release.complete(Unit)
+        val end = runner.idle()
+        assertEquals(1, calls)
+        assertEquals(1, end.failedDeletes)
+        // A later run adds its failures to the ones still shown.
+        assertTrue(runner.delete(listOf("e", "f")))
+        assertEquals(2, runner.idle().failedDeletes)
+    }
+
+    @Test
+    fun aRunWhoseCallerIsCancelledStillEndsAndResetsTheFlag() = runBlocking<Unit> {
+        val release = CompletableDeferred<Unit>()
+        val finished = CompletableDeferred<Collection<String>>()
+        val runner = PhotoBoothAdminRunner(
+            scope = CoroutineScope(SupervisorJob()),
+            deletePhotos = { ids ->
+                release.await()
+                finished.complete(ids)
+                AdminBatch(ids.size, 0)
+            },
+            closeLink = { CloseOutcome(true, 0) },
+        )
+        val page = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        page.launch { runner.delete(listOf("a", "b")) }.join()
+        page.cancel()
+        release.complete(Unit)
+        assertEquals(listOf("a", "b"), withTimeout(5_000) { finished.await() }.toList())
+        assertFalse(runner.idle().deleting)
+    }
+
+    @Test
+    fun aSecondCloseWhileOneIsBusyIsRefused() = runBlocking<Unit> {
+        val release = CompletableDeferred<Unit>()
+        var calls = 0
+        val runner = PhotoBoothAdminRunner(
+            scope = CoroutineScope(SupervisorJob()),
+            deletePhotos = { AdminBatch(it.size, 0) },
+            closeLink = {
+                calls++
+                release.await()
+                CloseOutcome(linkClosed = true, photosLeftOpen = 2)
+            },
+        )
+        assertTrue(runner.close(link))
+        assertEquals(link.id, runner.state.value.closingId)
+        assertFalse(runner.close(link.copy(id = "M".repeat(24))))
+        release.complete(Unit)
+        val end = runner.idle()
+        assertEquals(1, calls)
+        assertEquals(AdminCloseProblem.PhotosLeftOpen(link, 2), end.closeProblem)
     }
 }

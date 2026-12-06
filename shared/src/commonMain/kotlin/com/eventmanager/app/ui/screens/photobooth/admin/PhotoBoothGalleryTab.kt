@@ -53,13 +53,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.eventmanager.app.photobooth.admin.PhotoBoothAdmin
 import com.eventmanager.app.photobooth.admin.PhotoBoothAdminStorage
 import com.eventmanager.app.photobooth.admin.PhotoBoothGalleryModel
 import com.eventmanager.app.photobooth.admin.PhotoBoothPhotoRecord
@@ -109,7 +109,6 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -133,8 +132,6 @@ internal class PhotoBoothGalleryState(
     var pickingPurgeDate by mutableStateOf(false)
     var purgeDate by mutableStateOf(purgeDate)
     var linkPhotos by mutableStateOf<List<PhotoBoothPhotoRecord>?>(null)
-    var deleting by mutableStateOf(false)
-    var failedDeletes by mutableIntStateOf(0)
 }
 
 /** A thumbnail as the gallery shows it: still loading, there, or unreadable (a neutral tile). */
@@ -202,7 +199,7 @@ internal fun PhotoBoothGalleryTab(
     zone: ZoneId,
 ) {
     val compact = isCompactScreen()
-    val scope = rememberCoroutineScope()
+    val run by (actions?.runner?.state ?: IdleAdminRunState).collectAsState()
     val days = remember(photos, zone) { state.model.days(photos, zone) }
     val byId = remember(photos) { photos.associateBy { it.id } }
     // A photo deleted elsewhere leaves the selection, and the large view if it was open.
@@ -212,14 +209,10 @@ internal fun PhotoBoothGalleryTab(
     }
 
     fun delete(ids: List<String>) {
-        val run = actions ?: return
+        val runner = actions?.runner ?: return
         state.confirmDelete = null
-        state.deleting = true
-        state.failedDeletes = 0
-        scope.launch {
-            val result = withContext(Dispatchers.Default) { run.deletePhotos(ids) }
-            state.failedDeletes = result.failed
-            state.deleting = false
+        // Refused while another deletion runs; the buttons are disabled then anyway.
+        runner.delete(ids) { result ->
             if (result.failed == 0) {
                 state.model = state.model.clear()
                 state.selecting = false
@@ -233,7 +226,7 @@ internal fun PhotoBoothGalleryTab(
                 count = state.model.selected.size,
                 canLink = state.model.canCreateLink,
                 tooMany = state.model.tooManyForLink,
-                enabled = !state.deleting,
+                enabled = !run.deleting,
                 compact = compact,
                 onDelete = { state.confirmDelete = state.model.selected.toList() },
                 onLink = { state.linkPhotos = photos.filter { it.id in state.model.selected } },
@@ -246,14 +239,14 @@ internal fun PhotoBoothGalleryTab(
             // On a phone the second button takes the rest of the row, so its label stays on one line.
             val padding = if (compact) PaddingValues(horizontal = 12.dp, vertical = 8.dp) else ButtonDefaults.ContentPadding
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
-                OutlinedButton(onClick = { state.selecting = true }, enabled = !state.deleting, contentPadding = padding) {
+                OutlinedButton(onClick = { state.selecting = true }, enabled = !run.deleting, contentPadding = padding) {
                     Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.photobooth_admin_select))
                 }
                 OutlinedButton(
                     onClick = { state.pickingPurgeDate = true },
-                    enabled = !state.deleting,
+                    enabled = !run.deleting,
                     contentPadding = padding,
                     modifier = if (compact) Modifier.weight(1f) else Modifier,
                 ) {
@@ -263,7 +256,7 @@ internal fun PhotoBoothGalleryTab(
                 }
             }
         }
-        if (state.deleting) {
+        if (run.deleting) {
             Spacer(Modifier.height(12.dp))
             Text(
                 stringResource(Res.string.photobooth_admin_deleting),
@@ -273,12 +266,12 @@ internal fun PhotoBoothGalleryTab(
             Spacer(Modifier.height(6.dp))
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        if (state.failedDeletes > 0) {
+        if (run.failedDeletes > 0) {
             Spacer(Modifier.height(12.dp))
             ProblemBanner(
-                text = if (state.failedDeletes == 1) stringResource(Res.string.photobooth_admin_delete_failed_one)
-                else stringResource(Res.string.photobooth_admin_delete_failed_other, state.failedDeletes),
-                onDismiss = { state.failedDeletes = 0 },
+                text = if (run.failedDeletes == 1) stringResource(Res.string.photobooth_admin_delete_failed_one)
+                else stringResource(Res.string.photobooth_admin_delete_failed_other, run.failedDeletes),
+                onDismiss = { actions?.runner?.dismissDeleteFailures() },
             )
         }
         Spacer(Modifier.height(16.dp))
@@ -326,6 +319,7 @@ internal fun PhotoBoothGalleryTab(
             photo = photo,
             storage = storage,
             zone = zone,
+            deleteEnabled = !run.deleting,
             onDelete = { state.confirmDelete = listOf(photo.id) },
             onLink = { state.linkPhotos = listOf(photo) },
             onDismiss = { state.openedId = null },
@@ -361,8 +355,9 @@ internal fun PhotoBoothGalleryTab(
 
     state.purgeDate?.let { date ->
         val cutoff = PhotoBoothGalleryModel.startOfDay(date, zone)
-        val concerned = remember(photos, cutoff) { photos.filter { it.takenAtMillis < cutoff }.map { it.id } }
-        val count = state.model.purgeCount(photos, cutoff)
+        // The photos counted are the very ones deleted.
+        val concerned = remember(photos, cutoff) { PhotoBoothAdmin.olderThan(photos, cutoff).map { it.id } }
+        val count = concerned.size
         val dateText = shortDate(date, appLocale())
         val title = stringResource(Res.string.photobooth_admin_purge_title, dateText)
         if (count == 0) {
@@ -585,6 +580,7 @@ private fun PhotoViewerDialog(
     photo: PhotoBoothPhotoRecord,
     storage: PhotoBoothAdminStorage?,
     zone: ZoneId,
+    deleteEnabled: Boolean,
     onDelete: () -> Unit,
     onLink: () -> Unit,
     onDismiss: () -> Unit,
@@ -625,9 +621,10 @@ private fun PhotoViewerDialog(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = onDelete,
+                enabled = deleteEnabled,
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = if (deleteEnabled) 0.6f else 0.25f)),
                 shape = RoundedCornerShape(12.dp),
             ) {
                 Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
