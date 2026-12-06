@@ -33,4 +33,16 @@ class PhotoBoothLinkEndTest {
         assertEquals("samedi 12 décembre 2026", parts("fr", today = LocalDate.of(2025, 12, 30)).first)
         assertEquals("Saturni dies, 12 Decembris 2026", parts("la", today = LocalDate.of(2025, 12, 30)).first)
     }
+
+    @Test fun frenchWritesTheFirstOfTheMonthAsAnOrdinal() {
+        val first = ZonedDateTime.of(2027, 1, 1, 18, 0, 0, 0, zone).toInstant().toEpochMilli()
+        fun day(tag: String, today: LocalDate) = linkEndParts(first, Locale.forLanguageTag(tag), zone, today).first
+        assertEquals("vendredi 1er janvier", day("fr", LocalDate.of(2027, 1, 1)))
+        assertEquals("vendredi 1er janvier 2027", day("fr", LocalDate.of(2026, 12, 28)))
+        assertEquals("Friday 1 January", day("en", LocalDate.of(2027, 1, 1)))
+        assertEquals("viernes 1 de enero", day("es", LocalDate.of(2027, 1, 1)))
+        // The 11th, the 21st and the 31st stay plain numbers.
+        val eleventh = ZonedDateTime.of(2027, 1, 11, 18, 0, 0, 0, zone).toInstant().toEpochMilli()
+        assertEquals("lundi 11 janvier", linkEndParts(eleventh, Locale.FRENCH, zone, LocalDate.of(2027, 1, 1)).first)
+    }
 }

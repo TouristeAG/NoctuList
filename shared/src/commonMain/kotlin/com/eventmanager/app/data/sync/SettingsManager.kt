@@ -234,6 +234,23 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_FIREBASE_APPLICATION_ID = "firebase_application_id"
         private const val KEY_FIREBASE_GCM_SENDER_ID = "firebase_gcm_sender_id"
         private const val KEY_FIREBASE_STORAGE_BUCKET = "firebase_storage_bucket"
+        private const val KEY_FIREBASE_STORAGE_BUCKET_PROJECT = "firebase_storage_bucket_project"
+
+        /**
+         * Whether a stored bucket may be used for [projectId]. [learntFor] is the project it was stored with; older
+         * versions stored none, and then only a default bucket name ("other-project.appspot.com") can show that
+         * the bucket is another project's.
+         */
+        internal fun storedBucketFitsProject(bucket: String, learntFor: String, projectId: String): Boolean {
+            val pid = projectId.trim()
+            if (bucket.isBlank() || pid.isBlank()) return true
+            if (learntFor.isNotBlank()) return learntFor == pid
+            val name = bucket.removePrefix("gs://").trim().trimEnd('/')
+            val owner = DEFAULT_BUCKET_SUFFIXES.firstOrNull { name.endsWith(it) }?.let { name.removeSuffix(it) }
+            return owner == null || owner == pid
+        }
+
+        private val DEFAULT_BUCKET_SUFFIXES = listOf(".firebasestorage.app", ".appspot.com")
         private const val KEY_PROFILE_PHOTOS_ENABLED = "profile_photos_enabled"
         private const val KEY_DRIVE_IMPORT_ENABLED = "drive_import_enabled"
         private const val KEY_DRIVE_IMPORT_GRANTED_SCOPES = "drive_import_granted_scopes"
@@ -412,8 +429,30 @@ class SettingsManager(private val storage: AppStorage) {
     fun getFirebaseGcmSenderId(): String = storage.getString(KEY_FIREBASE_GCM_SENDER_ID, "") ?: ""
     fun setFirebaseGcmSenderId(value: String) = storage.putString(KEY_FIREBASE_GCM_SENDER_ID, value)
 
-    fun getFirebaseStorageBucket(): String = storage.getString(KEY_FIREBASE_STORAGE_BUCKET, "") ?: ""
-    fun setFirebaseStorageBucket(value: String) = storage.putString(KEY_FIREBASE_STORAGE_BUCKET, value)
+    /**
+     * The Storage bucket of the current Firebase project, "" when none is stored. A bucket that was stored for
+     * another project (the device was moved without a reset) is not returned: its answers say nothing about this one.
+     */
+    fun getFirebaseStorageBucket(): String {
+        val bucket = storage.getString(KEY_FIREBASE_STORAGE_BUCKET, "") ?: ""
+        val learntFor = storage.getString(KEY_FIREBASE_STORAGE_BUCKET_PROJECT, "") ?: ""
+        return if (storedBucketFitsProject(bucket, learntFor, getFirebaseProjectId())) bucket else ""
+    }
+
+    /** Stores the bucket with the project it belongs to ([projectId]; by default the current one). */
+    fun setFirebaseStorageBucket(value: String, projectId: String = getFirebaseProjectId()) {
+        storage.putString(KEY_FIREBASE_STORAGE_BUCKET, value)
+        storage.putString(KEY_FIREBASE_STORAGE_BUCKET_PROJECT, projectId.trim())
+    }
+
+    /**
+     * Keeps a bucket that just proved to be the project's (a file was written or read there) when none is stored,
+     * so the next start knows it without a photo.
+     */
+    fun rememberFirebaseStorageBucket(bucket: String) {
+        if (bucket.isBlank() || getFirebaseProjectId().isBlank()) return
+        if (getFirebaseStorageBucket().removePrefix("gs://").trim().trimEnd('/').isBlank()) setFirebaseStorageBucket(bucket)
+    }
 
     /**
      * Opt-in for profile photo uploads (Firebase Storage). Default off so skipping Storage

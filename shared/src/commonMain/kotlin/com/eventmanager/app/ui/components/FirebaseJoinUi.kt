@@ -169,7 +169,7 @@ fun FirebaseAdminProjectConfigCard(
                                 settingsManager.setFirebaseGcmSenderId(cfg.gcmSenderId)
                             }
                             if (cfg.storageBucket.isNotBlank()) {
-                                settingsManager.setFirebaseStorageBucket(cfg.storageBucket)
+                                settingsManager.setFirebaseStorageBucket(cfg.storageBucket, cfg.projectId)
                             }
                             settingsManager.setFirebaseProjectId(cfg.projectId)
                             settingsManager.setFirebaseApplicationId(cfg.applicationId)

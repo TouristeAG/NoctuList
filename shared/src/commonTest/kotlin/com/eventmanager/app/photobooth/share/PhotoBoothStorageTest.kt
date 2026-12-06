@@ -65,6 +65,27 @@ class PhotoBoothStorageTest {
     }
 
     @Test
+    fun theFirstUploadThatWorksStoresTheBucket() = runBlocking {
+        val s = settings(bucket = "")
+        storage(mapOf("proj.appspot.com" to StoragePutResult.OK), s).put("p.jpg", bytes, 5L, null)
+        assertEquals("proj.appspot.com", s.getFirebaseStorageBucket())
+    }
+
+    @Test
+    fun aFailedUploadStoresNoBucket() = runBlocking {
+        val s = settings(bucket = "")
+        storage(mapOf("proj.firebasestorage.app" to StoragePutResult.DENIED), s).put("p.jpg", bytes, 5L, null)
+        assertEquals("", s.getFirebaseStorageBucket())
+    }
+
+    @Test
+    fun aStoredBucketIsNotReplacedByAnUpload() = runBlocking {
+        val s = settings()
+        storage(mapOf("proj.firebasestorage.app" to StoragePutResult.OK), s).put("p.jpg", bytes, 5L, null)
+        assertEquals("stored.example", s.getFirebaseStorageBucket())
+    }
+
+    @Test
     fun putReportsARefusalWithoutTryingFurther() = runBlocking {
         val out = storage(mapOf("stored.example" to StoragePutResult.DENIED)).put("p.jpg", bytes, 5L, null)
         assertEquals(PhotoBoothPutOutcome.Denied, out)

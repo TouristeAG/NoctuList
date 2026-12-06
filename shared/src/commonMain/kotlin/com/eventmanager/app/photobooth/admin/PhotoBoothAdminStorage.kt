@@ -15,6 +15,12 @@ import kotlinx.coroutines.CancellationException
 
 enum class StorageObjectState { EXISTS, MISSING, DENIED, FAILED }
 
+/**
+ * What became of a new end on the two files of a photo. [REFUSED]: Storage answered and did not take it (its
+ * rules said no, or neither file is there). [FAILED]: no answer to rely on (network, no session, no known bucket).
+ */
+enum class OpenUntilResult { DONE, REFUSED, FAILED }
+
 /** Admin view of the stored files of the photos. Never throws (except cancellation); never builds a token address. */
 interface PhotoBoothAdminStorage {
     suspend fun thumbBytes(photoId: String): ByteArray?
@@ -23,8 +29,8 @@ interface PhotoBoothAdminStorage {
     /** Deletes both files of the photo; a missing file counts as deleted. */
     suspend fun delete(photoId: String): Boolean
 
-    /** Sets the `openUntil` metadata of both files; "0" closes them. */
-    suspend fun setOpenUntil(photoId: String, value: String): Boolean
+    /** Sets the `openUntil` metadata of both files; "0" closes them. Only [OpenUntilResult.DONE] changed both. */
+    suspend fun setOpenUntil(photoId: String, value: String): OpenUntilResult
 
     suspend fun state(path: String): StorageObjectState
 
@@ -39,7 +45,8 @@ internal const val PHOTO_READ_MAX_BYTES = 12L * 1024 * 1024
  * Talks to one bucket only, settled once and kept for the life of this object: the stored bucket of the
  * organisation's set-up; without one, the candidate where a photo of the organisation is found. Before it is
  * settled the photo reads try each candidate (a file read there settles it); a write, a state or a new link
- * with no settled bucket fails, instead of trusting the answer of a bucket that may not exist.
+ * with no settled bucket fails, instead of trusting the answer of a bucket that may not exist. A bucket settled by
+ * a file is saved when none is stored, so the next start knows it at once.
  */
 class FirebasePhotoBoothAdminStorage(
     private val platformContext: PlatformContext?,
@@ -56,8 +63,19 @@ class FirebasePhotoBoothAdminStorage(
         { bucket, path -> firebaseStorageDeleteObject(bucket, path, platformContext) },
     private val getBytes: suspend (bucket: String, path: String) -> ByteArray? =
         { bucket, path -> firebaseStorageGetBytes(bucket, path, platformContext, PHOTO_READ_MAX_BYTES, quiet = true) },
+    private val remember: (bucket: String) -> Unit = { settingsManager?.rememberFirebaseStorageBucket(it) },
 ) : PhotoBoothAdminStorage {
     @Volatile private var settled: String? = null
+
+    /** A file of the organisation was found in [bucket]: it is the bucket of the photos, now and after a restart. */
+    private fun settle(bucket: String) {
+        if (settled == bucket) return
+        settled = bucket
+        try {
+            remember(bucket)
+        } catch (_: Exception) {
+        }
+    }
 
     private fun candidates(): List<String> {
         bucketList?.let { return it() }
@@ -84,7 +102,7 @@ class FirebasePhotoBoothAdminStorage(
         for (bucket in candidates()) {
             for (path in listOf(PhotoBoothShare.photoPath(orgId, photoId), PhotoBoothShare.thumbPath(orgId, photoId))) {
                 if (stateIn(bucket, path) == StorageObjectState.EXISTS) {
-                    settled = bucket
+                    settle(bucket)
                     return bucket
                 }
             }
@@ -114,7 +132,7 @@ class FirebasePhotoBoothAdminStorage(
             }
             if (result != null) {
                 // The file was read there: this is the bucket of the photos.
-                settled = bucket
+                settle(bucket)
                 return result
             }
         }
@@ -139,9 +157,10 @@ class FirebasePhotoBoothAdminStorage(
         }
     }
 
-    override suspend fun setOpenUntil(photoId: String, value: String): Boolean {
-        val bucket = resolve(photoId) ?: return false
-        return bothFiles(photoId) { path ->
+    override suspend fun setOpenUntil(photoId: String, value: String): OpenUntilResult {
+        val bucket = resolve(photoId) ?: return OpenUntilResult.FAILED
+        val answers = mutableListOf<StorageObjectState>()
+        val done = bothFiles(photoId) { path ->
             val result = try {
                 setMetadata(bucket, path, value)
             } catch (e: CancellationException) {
@@ -149,12 +168,19 @@ class FirebasePhotoBoothAdminStorage(
             } catch (e: Exception) {
                 StorageObjectState.FAILED
             }
+            answers += result
             when (result) {
                 StorageObjectState.EXISTS -> true
                 // A file that is not there is already closed; it cannot be extended.
                 StorageObjectState.MISSING -> value == "0"
                 else -> false
             }
+        }
+        return when {
+            done -> OpenUntilResult.DONE
+            // The rules said no to this end, or there is no file left to give it to: Storage has answered.
+            StorageObjectState.DENIED in answers || answers.all { it == StorageObjectState.MISSING } -> OpenUntilResult.REFUSED
+            else -> OpenUntilResult.FAILED
         }
     }
 

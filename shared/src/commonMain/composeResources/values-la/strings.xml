@@ -3379,7 +3379,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_admin_auto_delete_off_hint">Imagines servatae in pinacotheca manent</string>
     <string name="photobooth_admin_auto_delete_on_hint">Imagines servatae post missionem delentur (%1$s)</string>
     <string name="photobooth_admin_auto_delete_unavailable">Ut eam incipias, primum servitorem ex computatro ede</string>
-    <string name="photobooth_admin_auto_delete_waiting">Nihil adhuc deletur: servitor id nondum curat</string>
+    <string name="photobooth_admin_auto_delete_waiting">Nihil deletur dum servitor non currit</string>
     <string name="photobooth_admin_auto_delete_age">Aetas maxima</string>
     <string name="photobooth_admin_age">%1$d %2$s</string>
     <string name="photobooth_admin_unit_days_one">dies</string>
@@ -3410,7 +3410,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_service_rules_to_publish">Regulae divulgatae antiquiores sunt quam PhotoBooth: nexus communicandi recusantur.</string>
     <string name="photobooth_service_storage_to_publish">Regulae divulgatae imagines PhotoBooth nondum noscunt: earum missio recusatur.</string>
     <string name="photobooth_service_storage_admin_only">Solus administrator societatis hoc inspicere potest.</string>
-    <string name="photobooth_service_storage_after_photo">Hoc probatur postquam pinacotheca imaginem ostendit. Eam aperi, deinde iterum proba.</string>
+    <string name="photobooth_service_storage_after_photo">Hoc probatur postquam pinacotheca imaginem ostendit. Pinacothecam aperi, deinde iterum proba.</string>
     <string name="photobooth_service_server_not_installed">Ad libitum. Sine servitore, PhotoBooth, codex QR et pinacotheca operantur. Missio per epistulam et deletio automatica non operantur.</string>
     <string name="photobooth_service_server_to_publish">Servitor munus PhotoBooth nondum fecit. Si modo divulgatus est, post horam redi; aliter iterum divulga.</string>
     <string name="photobooth_service_server_late">Servitor munus suum horarium plus quam tres horas non fecit. Deletio automatica exspectat.</string>

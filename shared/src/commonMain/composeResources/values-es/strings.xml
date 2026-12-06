@@ -3374,7 +3374,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_admin_auto_delete_off_hint">Las fotos conservadas quedan en la galería</string>
     <string name="photobooth_admin_auto_delete_on_hint">Las fotos conservadas se borran %1$s después de su envío</string>
     <string name="photobooth_admin_auto_delete_unavailable">Para activarlo, publiquen primero el servidor desde el ordenador</string>
-    <string name="photobooth_admin_auto_delete_waiting">Por ahora no se borra nada: el servidor todavía no se encarga de ello</string>
+    <string name="photobooth_admin_auto_delete_waiting">No se borra nada mientras el servidor no funcione</string>
     <string name="photobooth_admin_auto_delete_age">Antigüedad máxima</string>
     <string name="photobooth_admin_age">%1$d %2$s</string>
     <string name="photobooth_admin_unit_days_one">día</string>
@@ -3405,7 +3405,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_service_rules_to_publish">Las reglas publicadas son de antes del PhotoBooth: los enlaces para compartir se rechazan.</string>
     <string name="photobooth_service_storage_to_publish">Las reglas publicadas todavía no conocen las fotos del PhotoBooth: su envío se rechaza.</string>
     <string name="photobooth_service_storage_admin_only">Solo un administrador de la organización puede comprobarlo.</string>
-    <string name="photobooth_service_storage_after_photo">Esto se comprueba cuando la galería ha mostrado una foto. Ábranla y vuelvan a comprobar.</string>
+    <string name="photobooth_service_storage_after_photo">Esto se comprueba cuando la galería ha mostrado una foto. Abran la galería y vuelvan a comprobar.</string>
     <string name="photobooth_service_server_not_installed">Opcional. Sin servidor, el PhotoBooth, el código QR y la galería funcionan. El envío por correo y el borrado automático, no.</string>
     <string name="photobooth_service_server_to_publish">El servidor todavía no ha hecho la tarea del PhotoBooth. Si se acaba de publicar, vuelvan dentro de una hora; si no, publíquenlo de nuevo.</string>
     <string name="photobooth_service_server_late">El servidor no ha hecho su tarea horaria desde hace más de tres horas. El borrado automático está en espera.</string>

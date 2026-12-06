@@ -3374,7 +3374,7 @@
     <string name="photobooth_admin_auto_delete_off_hint">保存的照片会一直留在图库中</string>
     <string name="photobooth_admin_auto_delete_on_hint">保存的照片在上传 %1$s 后删除</string>
     <string name="photobooth_admin_auto_delete_unavailable">要开启此功能，请先在电脑上发布服务器</string>
-    <string name="photobooth_admin_auto_delete_waiting">目前不会删除任何照片：服务器尚未处理此项</string>
+    <string name="photobooth_admin_auto_delete_waiting">服务器运行之前不会删除任何照片</string>
     <string name="photobooth_admin_auto_delete_age">最长保存时间</string>
     <string name="photobooth_admin_age">%1$d %2$s</string>
     <string name="photobooth_admin_unit_days_one">天</string>

@@ -124,6 +124,11 @@ class SettingsManagerSetupSettings(private val s: SettingsManager) : SetupSettin
 
     override val siteBaseUrl: String get() = s.resolveGuestFormBaseUrl()
 
+    override fun rememberStorageBucket(projectId: String, bucket: String) {
+        // Only for the project the app is set on: the assistant can be looking at another one.
+        if (bucket.isNotBlank() && projectId == s.getFirebaseProjectId()) s.setFirebaseStorageBucket(bucket, projectId)
+    }
+
     override var mailTestProject: String
         get() = s.getSetupMailTestProject()
         set(value) = s.setSetupMailTestProject(value)
