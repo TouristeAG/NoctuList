@@ -216,4 +216,13 @@ describe("regression: other collections unchanged", () => {
     await seed((db) => setDoc(doc(db, path("institutionSettings/x")), { value: "1" }));
     await assertSucceeds(getDoc(doc(staff("staff1").firestore(), path("institutionSettings/x"))));
   });
+  test("aMemberStillReadsTheOrganisationDocumentItself", async () => {
+    await seed((db) => setDoc(doc(db, `orgs/${ORG}`), { name: "Org" }));
+    await assertSucceeds(getDoc(doc(staff("staff1").firestore(), `orgs/${ORG}`)));
+  });
+  test("memberStillListsANestedSubcollection", async () => {
+    await seed((db) => setDoc(doc(db, path("guests/x/sub/y")), { v: 1 }));
+    await assertSucceeds(getDocs(collection(staff("staff1").firestore(), path("guests/x/sub"))));
+    await assertSucceeds(getDoc(doc(staff("staff1").firestore(), path("guests/x/sub/y"))));
+  });
 });

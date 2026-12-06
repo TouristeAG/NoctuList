@@ -982,10 +982,10 @@ service cloud.firestore {
     }
 
     match /orgs/{orgId}/{document=**} {
-      // request.path, not document: for a list query document is not bound in this match.
+      // The request path, not document: for a list query or a get of the organisation document
+      // itself, document is not bound in this match.
       allow read: if isMember(orgId)
-        && request.path[5] != 'photoBoothPhotos'
-        && request.path[5] != 'photoBoothLinks';
+        && !string(request.path).matches('.*/orgs/[^/]+/photoBooth(Photos|Links)(/.*)?');
       allow write: if isMember(orgId)
         && document[0] != 'photoBoothPhotos'
         && document[0] != 'photoBoothLinks'

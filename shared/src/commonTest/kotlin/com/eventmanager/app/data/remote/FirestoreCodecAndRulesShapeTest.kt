@@ -383,9 +383,9 @@ class FirestoreCodecAndRulesShapeTest {
             ?: error("catch-all match not found")
         val read = catchAll.substringAfter("allow read:").substringBefore("allow write:")
         val write = catchAll.substringAfter("allow write:")
-        // Reads use request.path[5] because `document` is unbound for list queries.
+        // Reads match the request path because `document` is unbound for list queries.
+        assertTrue(read.contains("photoBooth(Photos|Links)"))
         for (name in listOf("photoBoothPhotos", "photoBoothLinks")) {
-            assertTrue(read.contains("request.path[5] != '$name'"))
             assertTrue(write.contains("document[0] != '$name'"))
         }
     }
