@@ -3281,6 +3281,10 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_admin_close_failed">Le lien n'a pas pu être fermé. Vérifiez la connexion et réessayez.</string>
     <string name="photobooth_admin_close_left_one">Le lien est fermé, mais 1 photo n'a pas encore pu être fermée.</string>
     <string name="photobooth_admin_close_left_other">Le lien est fermé, mais %1$d photos n'ont pas encore pu être fermées.</string>
+    <string name="photobooth_camera_change">Changer d'appareil</string>
+    <string name="photobooth_camera_change_short">Changer</string>
+    <string name="photobooth_camera_sheet_title">Choisissez votre appareil</string>
+    <string name="photobooth_camera_house">Rendu de la soirée</string>
     <string name="photobooth_timer">Retardateur</string>
     <string name="photobooth_timer_seconds">%1$d s</string>
     <string name="photobooth_shoot">Prendre la photo</string>

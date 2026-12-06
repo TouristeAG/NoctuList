@@ -3289,6 +3289,10 @@
     <string name="photobooth_admin_close_failed">無法關閉連結。請檢查網路連線後重試。</string>
     <string name="photobooth_admin_close_left_one">連結已關閉，但還有 1 張照片未能關閉。</string>
     <string name="photobooth_admin_close_left_other">連結已關閉，但還有 %1$d 張照片未能關閉。</string>
+    <string name="photobooth_camera_change">更換相機</string>
+    <string name="photobooth_camera_change_short">更換</string>
+    <string name="photobooth_camera_sheet_title">選擇你們的相機</string>
+    <string name="photobooth_camera_house">本場活動的風格</string>
     <string name="photobooth_timer">倒數計時</string>
     <string name="photobooth_timer_seconds">%1$d 秒</string>
     <string name="photobooth_shoot">拍照</string>

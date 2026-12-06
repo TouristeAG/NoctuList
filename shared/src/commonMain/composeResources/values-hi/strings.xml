@@ -3294,6 +3294,10 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_admin_close_failed">लिंक बंद नहीं हो सका। कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="photobooth_admin_close_left_one">लिंक बंद है, पर 1 फ़ोटो अभी बंद नहीं हो सकी।</string>
     <string name="photobooth_admin_close_left_other">लिंक बंद है, पर %1$d फ़ोटो अभी बंद नहीं हो सकीं।</string>
+    <string name="photobooth_camera_change">कैमरा बदलें</string>
+    <string name="photobooth_camera_change_short">बदलें</string>
+    <string name="photobooth_camera_sheet_title">अपना कैमरा चुनें</string>
+    <string name="photobooth_camera_house">आज के कार्यक्रम का अंदाज़</string>
     <string name="photobooth_timer">टाइमर</string>
     <string name="photobooth_timer_seconds">%1$d से.</string>
     <string name="photobooth_shoot">फ़ोटो लें</string>

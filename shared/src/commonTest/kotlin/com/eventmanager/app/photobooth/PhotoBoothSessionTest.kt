@@ -36,6 +36,14 @@ class PhotoBoothSessionTest {
         assertTrue(session.photos.value.isEmpty()); assertTrue(session.selectedIds.value.isEmpty())
         assertTrue(dir.listFiles().isNullOrEmpty())
     }
+    @Test fun theChoiceIsClearedWhenTheSessionEnds() {
+        assertNull(session.chosenCameraId)
+        session.chooseCamera("leica_m3")
+        assertEquals("leica_m3", session.chosenCameraId); assertEquals("leica_m3", session.chosenCamera.value)
+        session.chooseCamera(null); assertNull(session.chosenCameraId)
+        session.chooseCamera("polaroid_sx70"); session.end()
+        assertNull(session.chosenCameraId); assertNull(session.chosenCamera.value)
+    }
     @Test fun purgeDeletesLeftovers() {
         store.save("old", byteArrayOf(1), byteArrayOf(1)); SessionPhotoStore.purge(dir)
         assertTrue(dir.listFiles().isNullOrEmpty())

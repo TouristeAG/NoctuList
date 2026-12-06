@@ -29,6 +29,8 @@ import com.eventmanager.app.photobooth.PhotoFrame
 import com.eventmanager.app.photobooth.PhotoFrameCodec
 import com.eventmanager.app.photobooth.PhotoFrameOps
 import com.eventmanager.app.photobooth.PhotoOverlays
+import com.eventmanager.app.photobooth.activeAppearance
+import com.eventmanager.app.photobooth.camerasOffered
 import com.eventmanager.app.photobooth.SessionPhoto
 import com.eventmanager.app.photobooth.SessionPhotoStore
 import com.eventmanager.app.photobooth.camera.rememberPhotoBoothCamera
@@ -90,7 +92,11 @@ fun PhotoBoothFlow(
     // white screen and the next share without leaving the booth. The look is read here and nowhere else.
     val config by viewModel.photoBoothConfig.collectAsState()
     val currentConfig by rememberUpdatedState(config)
-    val appearance = config.appearance
+    // The group's own camera when the organisation lets the guests choose; a new session starts without one.
+    val chosenCameraId by holder.session.chosenCamera.collectAsState()
+    val appearance = activeAppearance(config, chosenCameraId)
+    val offeredCameras = remember(config) { camerasOffered(config) }
+    var cameraSheetOpen by remember { mutableStateOf(false) }
     val look = remember(appearance) { appearance.resolve() }
     val currentAppearance by rememberUpdatedState(appearance)
     val logoPng by viewModel.institutionLogoPng.collectAsState()
@@ -131,7 +137,7 @@ fun PhotoBoothFlow(
     // Leaving the composition (settings, admin check, configuration change) keeps the session and its photos: only
     // what belongs to this composable stops here.
     DisposableEffect(controller) {
-        val endThroughFlow: () -> Unit = { controller.endSession() }
+        val endThroughFlow: () -> Unit = { cameraSheetOpen = false; controller.endSession() }
         holder.attachFlow(endThroughFlow)
         onDispose {
             holder.detachFlow(endThroughFlow)
@@ -173,6 +179,7 @@ fun PhotoBoothFlow(
 
     // Countdown, developing and an upload stand the inactivity timer still.
     LaunchedEffect(screen) { holder.setBusyFor(screen) }
+    LaunchedEffect(screen) { if (screen != BoothScreen.Capture) cameraSheetOpen = false }
 
     // Is sharing in service? Checked when the booth opens, and again when the gallery opens if it was not ready.
     // One check at a time; a failed check leaves the button, and the share then says what is wrong.
@@ -204,7 +211,7 @@ fun PhotoBoothFlow(
             is BoothScreen.Result -> controller.backToCapture()
             is BoothScreen.Countdown -> controller.cancelCountdown()
             BoothScreen.Developing -> Unit
-            BoothScreen.Capture -> requestExit()
+            BoothScreen.Capture -> if (cameraSheetOpen) cameraSheetOpen = false else requestExit()
             is BoothScreen.Sharing, is BoothScreen.Shared, is BoothScreen.ShareFailed -> controller.backToGallery()
         }
     }
@@ -239,6 +246,16 @@ fun PhotoBoothFlow(
             onOpenGallery = controller::showGallery,
             preview = { preview(it, mode, false) },
             sharingNotPublished = canShare && shareReadiness == ShareReadiness.NOT_PUBLISHED,
+            cameraChoice = if (offeredCameras.isEmpty()) null else PhotoBoothCameraChoice(
+                cameras = offeredCameras,
+                house = config.appearance,
+                chosenId = chosenCameraId,
+                sheetOpen = cameraSheetOpen,
+                onOpenSheet = { cameraSheetOpen = true },
+                onCloseSheet = { cameraSheetOpen = false },
+                onChoose = holder.session::chooseCamera,
+                latestFrame = { camera.preview.value },
+            ),
         )
     }
     val galleryScreen: @Composable () -> Unit = {

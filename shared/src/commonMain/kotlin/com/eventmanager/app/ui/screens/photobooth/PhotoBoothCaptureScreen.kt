@@ -1,6 +1,10 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -29,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NoPhotography
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -60,9 +65,13 @@ import com.eventmanager.app.photobooth.PhotoBoothMode
 import com.eventmanager.app.photobooth.PhotoComposer
 import com.eventmanager.app.photobooth.ResolvedLook
 import com.eventmanager.app.photobooth.VintageCameras
+import com.eventmanager.app.photobooth.cameraYearLabel
 import com.eventmanager.app.photobooth.camera.CameraStatus
 import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.photobooth_camera_change
+import com.eventmanager.app.resources.photobooth_camera_change_short
 import com.eventmanager.app.resources.photobooth_camera_denied
+import com.eventmanager.app.resources.photobooth_camera_house
 import com.eventmanager.app.resources.photobooth_capture_share_not_published
 import com.eventmanager.app.resources.photobooth_camera_opening
 import com.eventmanager.app.resources.photobooth_camera_unavailable
@@ -105,6 +114,7 @@ internal fun PhotoBoothCaptureScreen(
     onOpenGallery: () -> Unit,
     preview: @Composable (Modifier) -> Unit,
     sharingNotPublished: Boolean = false,
+    cameraChoice: PhotoBoothCameraChoice? = null,
 ) {
     val canShoot = cameraStatus == CameraStatus.READY
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -129,7 +139,7 @@ internal fun PhotoBoothCaptureScreen(
                     horizontalArrangement = Arrangement.spacedBy(28.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PreviewArea(look, mode, cameraStatus, preview, Modifier.weight(1f).fillMaxHeight())
+                    PreviewArea(look, mode, cameraStatus, preview, cameraChoice?.onOpenSheet, compact, Modifier.weight(1f).fillMaxHeight())
                     ControlsCard(
                         modes = modes, mode = mode, timerSeconds = timerSeconds, canShoot = canShoot,
                         onSelectMode = onSelectMode, onSelectTimer = onSelectTimer, onShoot = onShoot,
@@ -144,7 +154,7 @@ internal fun PhotoBoothCaptureScreen(
                     modifier = Modifier.fillMaxSize().padding(start = side, end = side, bottom = side, top = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(if (compact) 20.dp else 32.dp, Alignment.CenterVertically),
                 ) {
-                    PreviewArea(look, mode, cameraStatus, preview, Modifier.weight(1f, fill = false).fillMaxWidth())
+                    PreviewArea(look, mode, cameraStatus, preview, cameraChoice?.onOpenSheet, compact, Modifier.weight(1f, fill = false).fillMaxWidth())
                     ControlsCard(
                         modes = modes, mode = mode, timerSeconds = timerSeconds, canShoot = canShoot,
                         onSelectMode = onSelectMode, onSelectTimer = onSelectTimer, onShoot = onShoot,
@@ -153,6 +163,22 @@ internal fun PhotoBoothCaptureScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+            }
+        }
+        if (cameraChoice != null) {
+            AnimatedVisibility(
+                visible = cameraChoice.sheetOpen,
+                enter = fadeIn(tween(180)) + slideInVertically(tween(260)) { it / 4 },
+                exit = fadeOut(tween(160)),
+            ) {
+                PhotoBoothCameraSheet(
+                    cameras = cameraChoice.cameras,
+                    house = cameraChoice.house,
+                    chosenId = cameraChoice.chosenId,
+                    latestFrame = cameraChoice.latestFrame,
+                    onChoose = cameraChoice.onChoose,
+                    onClose = cameraChoice.onCloseSheet,
+                )
             }
         }
     }
@@ -188,6 +214,8 @@ private fun PreviewArea(
     mode: PhotoBoothMode,
     cameraStatus: CameraStatus,
     preview: @Composable (Modifier) -> Unit,
+    onChangeCamera: (() -> Unit)?,
+    compact: Boolean,
     modifier: Modifier,
 ) {
     val (aw, ah) = PhotoComposer.shotAspect(mode, look)
@@ -207,41 +235,78 @@ private fun PreviewArea(
             } else {
                 CameraStatusMessage(cameraStatus, Modifier.fillMaxSize())
             }
-            CameraLabel(look, Modifier.align(Alignment.TopStart).padding(16.dp))
+            CameraLabel(look, onChangeCamera, compact, Modifier.align(Alignment.TopStart).padding(16.dp))
         }
     }
 }
 
-/** A discreet tag naming the period camera whose look the preview shows. */
+/**
+ * A discreet tag naming the look the preview shows: the period camera and its year, or, when the guests may choose,
+ * "the event's look" for the organisation's own look. With [onChange] the whole tag is a button that opens the
+ * choice, ending in a light "change camera" part, shorter on a [compact] screen.
+ */
 @Composable
-private fun CameraLabel(look: ResolvedLook, modifier: Modifier) {
-    val camera = look.cameraId?.let { VintageCameras.byId(it) } ?: return
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = Color.Black.copy(alpha = 0.48f),
-        contentColor = Color.White,
-        modifier = modifier,
-    ) {
+private fun CameraLabel(look: ResolvedLook, onChange: (() -> Unit)?, compact: Boolean, modifier: Modifier) {
+    val camera = look.cameraId?.let { VintageCameras.byId(it) }
+    if (camera == null && onChange == null) return
+    val shape = RoundedCornerShape(50)
+    val content: @Composable () -> Unit = {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = if (onChange != null) {
+                Modifier.heightIn(min = 46.dp).padding(start = 14.dp, end = 5.dp)
+            } else {
+                Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                text = stringResource(camera.nameRes),
+                text = if (camera != null) stringResource(camera.nameRes) else stringResource(Res.string.photobooth_camera_house),
                 style = boothText(MaterialTheme.typography.labelLarge, FontWeight.Bold, 0.4f),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
-            Spacer(Modifier.width(8.dp))
-            BoothDot(Color.White.copy(alpha = 0.6f))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = camera.year.toString(),
-                style = boothText(MaterialTheme.typography.labelLarge, FontWeight.Medium, 0.8f),
-                color = Color.White.copy(alpha = 0.75f),
-                maxLines = 1,
-            )
+            if (camera != null) {
+                Spacer(Modifier.width(8.dp))
+                BoothDot(Color.White.copy(alpha = 0.6f))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = cameraYearLabel(camera),
+                    style = boothText(MaterialTheme.typography.labelLarge, FontWeight.Medium, 0.8f),
+                    color = Color.White.copy(alpha = 0.75f),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            if (onChange != null) {
+                Spacer(Modifier.width(12.dp))
+                Row(
+                    modifier = Modifier.clip(shape).background(Color.White).heightIn(min = 36.dp)
+                        .padding(start = 12.dp, end = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(if (compact) Res.string.photobooth_camera_change_short else Res.string.photobooth_camera_change),
+                        style = boothText(MaterialTheme.typography.labelLarge, FontWeight.ExtraBold, 0.3f),
+                        color = Color.Black,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+    }
+    if (onChange != null) {
+        Surface(onClick = onChange, shape = shape, color = Color.Black.copy(alpha = 0.48f), contentColor = Color.White, modifier = modifier) {
+            content()
+        }
+    } else {
+        Surface(shape = shape, color = Color.Black.copy(alpha = 0.48f), contentColor = Color.White, modifier = modifier) {
+            content()
         }
     }
 }
