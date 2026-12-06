@@ -3239,12 +3239,12 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_take_another_no">Non, imagines videre</string>
     <string name="photobooth_discard">Hanc imaginem abice</string>
     <string name="photobooth_gallery_title">Imagines vestrae</string>
-    <string name="photobooth_selected_count">%1$d delectae</string>
+    <string name="photobooth_selected_count">Delectus: %1$d</string>
     <string name="photobooth_take_more">Plures imagines capere</string>
     <string name="photobooth_finish">Finire</string>
     <string name="photobooth_session_ends_in">Sessio delebitur post %1$s</string>
     <string name="photobooth_camera_opening">Machina aperitur</string>
-    <string name="photobooth_camera_denied">Aditus ad machinam negatus est</string>
+    <string name="photobooth_camera_denied">Aditum ad machinam NoctuList in optionibus instrumenti permitte</string>
     <string name="photobooth_camera_unavailable">Nulla machina praesto est</string>
     <string name="photobooth_error_camera">Machina non respondet</string>
     <string name="photobooth_error_save">Imago servari non potuit</string>

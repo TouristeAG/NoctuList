@@ -3234,12 +3234,12 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_take_another_no">No, ver las fotos</string>
     <string name="photobooth_discard">Descartar esta foto</string>
     <string name="photobooth_gallery_title">Sus fotos</string>
-    <string name="photobooth_selected_count">%1$d seleccionadas</string>
+    <string name="photobooth_selected_count">Selección: %1$d</string>
     <string name="photobooth_take_more">Hacer más fotos</string>
     <string name="photobooth_finish">Terminar</string>
     <string name="photobooth_session_ends_in">Sesión borrada en %1$s</string>
     <string name="photobooth_camera_opening">Abriendo la cámara</string>
-    <string name="photobooth_camera_denied">El acceso a la cámara está denegado</string>
+    <string name="photobooth_camera_denied">Permite el acceso a la cámara para NoctuList en los ajustes del dispositivo</string>
     <string name="photobooth_camera_unavailable">No hay ninguna cámara disponible</string>
     <string name="photobooth_error_camera">La cámara no responde</string>
     <string name="photobooth_error_save">No se ha podido guardar la foto</string>

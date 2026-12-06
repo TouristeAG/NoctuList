@@ -3234,7 +3234,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_finish">Finish</string>
     <string name="photobooth_session_ends_in">Session erased in %1$s</string>
     <string name="photobooth_camera_opening">Opening the camera</string>
-    <string name="photobooth_camera_denied">Camera access is denied</string>
+    <string name="photobooth_camera_denied">Allow camera access for NoctuList in the device settings</string>
     <string name="photobooth_camera_unavailable">No camera available</string>
     <string name="photobooth_error_camera">The camera is not responding</string>
     <string name="photobooth_error_save">The photo could not be saved</string>

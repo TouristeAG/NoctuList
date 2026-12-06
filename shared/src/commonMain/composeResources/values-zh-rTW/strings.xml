@@ -3239,7 +3239,7 @@
     <string name="photobooth_finish">完成</string>
     <string name="photobooth_session_ends_in">工作階段將於 %1$s 後清除</string>
     <string name="photobooth_camera_opening">正在開啟相機</string>
-    <string name="photobooth_camera_denied">相機存取遭拒</string>
+    <string name="photobooth_camera_denied">請在裝置設定中允許 NoctuList 存取相機</string>
     <string name="photobooth_camera_unavailable">沒有可用的相機</string>
     <string name="photobooth_error_camera">相機沒有回應</string>
     <string name="photobooth_error_save">照片無法儲存</string>

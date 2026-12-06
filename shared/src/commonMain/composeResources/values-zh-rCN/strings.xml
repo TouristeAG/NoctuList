@@ -3239,7 +3239,7 @@
     <string name="photobooth_finish">完成</string>
     <string name="photobooth_session_ends_in">会话将在 %1$s 后清除</string>
     <string name="photobooth_camera_opening">正在打开相机</string>
-    <string name="photobooth_camera_denied">相机访问被拒绝</string>
+    <string name="photobooth_camera_denied">请在设备设置中允许 NoctuList 访问相机</string>
     <string name="photobooth_camera_unavailable">没有可用的相机</string>
     <string name="photobooth_error_camera">相机没有响应</string>
     <string name="photobooth_error_save">照片无法保存</string>
