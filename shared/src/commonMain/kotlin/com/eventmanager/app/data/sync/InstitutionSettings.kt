@@ -70,6 +70,12 @@ object InstitutionSettingsKeys {
     /** PhotoBooth space (Firebase only). Off by default. */
     const val SPACE_PHOTOBOOTH_ENABLED = "space_photobooth_enabled"
 
+    /** The booth's configuration, one JSON object (`PhotoBoothConfig`). Firebase only. */
+    const val PHOTOBOOTH_CONFIG = "photobooth_config"
+
+    /** How long the gallery keeps photos, like "30:D" (`PhotoBoothAutoDelete`); empty means never. Firebase only. */
+    const val PHOTOBOOTH_AUTO_DELETE = "photobooth_auto_delete"
+
     /** JSON list of [{category, name}] — admin-defined POS sub-categories (Firebase backend only). */
     const val POS_SUBCATEGORIES = "pos_subcategories"
 
@@ -247,6 +253,8 @@ object InstitutionSettingsKeys {
         SPACE_POS_ENABLED,
         SPACE_CLOAKROOM_ENABLED,
         SPACE_PHOTOBOOTH_ENABLED,
+        PHOTOBOOTH_CONFIG,
+        PHOTOBOOTH_AUTO_DELETE,
         POS_SUBCATEGORIES,
         DRIVE_IMPORT_ENABLED,
         VOLUNTEER_PORTAL_ENABLED,
@@ -275,6 +283,8 @@ object InstitutionSettingsKeys {
         // The Vestiaire only exists on Firebase.
         SPACE_CLOAKROOM_ENABLED,
         SPACE_PHOTOBOOTH_ENABLED,
+        PHOTOBOOTH_CONFIG,
+        PHOTOBOOTH_AUTO_DELETE,
         POS_SUBCATEGORIES,
         DRIVE_IMPORT_ENABLED,
         VOLUNTEER_PORTAL_ENABLED,

@@ -36,6 +36,15 @@ class PhotoBoothControllerTest {
         PhotoBoothController(scope, session, capture, process, waitOneSecond = {}, onTick = { ticks += it }, onShutter = { shutters++ })
     @AfterTest fun cleanup() { dir.deleteRecursively() }
 
+    @Test fun theTimerStartsAtTheConfiguredDefault() = runBlocking {
+        var configured = 10
+        val c = PhotoBoothController(this, session, { frame }, { m, _ -> photo(m) }, waitOneSecond = {}, defaultTimer = { configured })
+        assertEquals(10, c.timerSeconds.value)
+        c.selectTimer(3)
+        configured = 5
+        c.endSession()
+        assertEquals(5, c.timerSeconds.value)
+    }
     @Test fun singleShotCountsDownThenShowsTheResult() = runBlocking {
         val c = controller(this); c.selectTimer(3); c.shoot(); c.awaitIdle()
         assertEquals(listOf(3, 2, 1), ticks); assertEquals(1, captures); assertEquals(1, shutters)

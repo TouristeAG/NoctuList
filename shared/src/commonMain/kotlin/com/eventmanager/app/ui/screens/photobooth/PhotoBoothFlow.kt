@@ -29,10 +29,8 @@ import com.eventmanager.app.photobooth.PhotoFrame
 import com.eventmanager.app.photobooth.PhotoFrameCodec
 import com.eventmanager.app.photobooth.PhotoFrameOps
 import com.eventmanager.app.photobooth.PhotoOverlays
-import com.eventmanager.app.photobooth.ResolvedLook
 import com.eventmanager.app.photobooth.SessionPhoto
 import com.eventmanager.app.photobooth.SessionPhotoStore
-import com.eventmanager.app.photobooth.VintageCameras
 import com.eventmanager.app.photobooth.camera.rememberPhotoBoothCamera
 import com.eventmanager.app.photobooth.share.LinkMailStrings
 import com.eventmanager.app.photobooth.share.PhotoBoothLinkMail
@@ -67,14 +65,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * The look the booth uses. Stage 1 has no admin setting yet: the default period camera. Stage 3 reads the
- * organisation's appearance here and nowhere else.
- */
-private val CURRENT_PHOTOBOOTH_APPEARANCE: PhotoBoothAppearance = PhotoBoothAppearance.Camera(VintageCameras.DEFAULT_ID)
-
-fun currentPhotoBoothLook(): ResolvedLook = CURRENT_PHOTOBOOTH_APPEARANCE.resolve()
-
-/**
  * The PhotoBooth space: capture, countdown, developing, result, gallery and the retrieval of the selection. The session lives in the view model's
  * [PhotoBoothSessionHolder] and survives this composable leaving the composition. It ends on "Finish", on
  * inactivity, when the group leaves the booth ([onExit]) and when the space is turned off; each deletes its photos.
@@ -96,8 +86,14 @@ fun PhotoBoothFlow(
     val windowFocused = LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(windowFocused) { if (windowFocused) holder.checkInactivity() }
     val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
-    val look = remember { currentPhotoBoothLook() }
-    val modes = remember(look) { PhotoComposer.availableModes(look, PhotoBoothMode.entries.toSet()) }
+    // The organisation's settings, live: a change reaches the preview, the next photo, the modes, the sounds, the
+    // white screen and the next share without leaving the booth. The look is read here and nowhere else.
+    val config by viewModel.photoBoothConfig.collectAsState()
+    val currentConfig by rememberUpdatedState(config)
+    val appearance = config.appearance
+    val look = remember(appearance) { appearance.resolve() }
+    val currentAppearance by rememberUpdatedState(appearance)
+    val modes = remember(look, config.modes) { PhotoComposer.availableModes(look, config.modes).ifEmpty { listOf(PhotoBoothMode.SINGLE) } }
     val cameraId = remember(settingsManager) { settingsManager.getPhotoBoothCameraId() }
     val camera = rememberPhotoBoothCamera(platformContext, cameraId)
     val currentCamera by rememberUpdatedState(camera)
@@ -112,12 +108,14 @@ fun PhotoBoothFlow(
         scope to PhotoBoothController(
             scope = scope,
             session = holder.session,
-            capture = { fillLight.during { currentCamera.capture() } },
-            process = { mode, shots -> composeSessionPhoto(mode, shots, look, holder.store) },
+            capture = { if (currentConfig.fillLight) fillLight.during { currentCamera.capture() } else currentCamera.capture() },
+            process = { mode, shots -> composeSessionPhoto(mode, shots, currentAppearance, PhotoOverlays(), holder.store) },
             onTick = { left ->
-                playPhotoBoothSound(platformContext, if (left == 1) PhotoBoothSoundKind.LAST_TICK else PhotoBoothSoundKind.TICK)
+                if (currentConfig.sound) {
+                    playPhotoBoothSound(platformContext, if (left == 1) PhotoBoothSoundKind.LAST_TICK else PhotoBoothSoundKind.TICK)
+                }
             },
-            onShutter = { playPhotoBoothSound(platformContext, PhotoBoothSoundKind.SHUTTER) },
+            onShutter = { if (currentConfig.sound) playPhotoBoothSound(platformContext, PhotoBoothSoundKind.SHUTTER) },
             share = if (viewModel.canSharePhotoBoothPhotos) {
                 { epoch, onProgress -> viewModel.sharePhotoBoothSelection(epoch, onProgress) }
             } else {
@@ -125,6 +123,7 @@ fun PhotoBoothFlow(
             },
             // The same look at the clock as on wake: a session that slept or ran out ends before its link shows.
             checkSessionBeforeLink = holder::checkInactivity,
+            defaultTimer = { currentConfig.timerSeconds },
         )
     }
     // Leaving the composition (settings, admin check, configuration change) keeps the session and its photos: only
@@ -158,7 +157,10 @@ fun PhotoBoothFlow(
     KeepScreenAwakeForSpace(KeepAwakeSpace.PhotoBooth)
 
     val screen by controller.screen.collectAsState()
-    val mode by controller.mode.collectAsState()
+    val selectedMode by controller.mode.collectAsState()
+    // A mode the organisation no longer offers gives way to the first one offered.
+    val mode = if (selectedMode in modes) selectedMode else modes.first()
+    LaunchedEffect(mode, selectedMode) { if (mode != selectedMode) controller.selectMode(mode) }
     val timerSeconds by controller.timerSeconds.collectAsState()
     val error by controller.error.collectAsState()
     val photos by holder.session.photos.collectAsState()
@@ -365,19 +367,20 @@ enum class PhotoBoothAuthTarget { Exit, Settings }
 internal suspend fun composeSessionPhoto(
     mode: PhotoBoothMode,
     shots: List<PhotoFrame>,
-    look: ResolvedLook,
+    appearance: PhotoBoothAppearance,
+    overlays: PhotoOverlays,
     store: SessionPhotoStore,
     zone: ZoneId = ZoneId.systemDefault(),
-    appearance: PhotoBoothAppearance = CURRENT_PHOTOBOOTH_APPEARANCE,
 ): SessionPhoto? = withContext(Dispatchers.Default) {
     try {
+        val look = appearance.resolve()
         val renderer = LookRenderer(look.look)
         val seed = Random.nextInt()
         val prepared = shots.mapIndexed { i, shot -> PhotoComposer.prepareShot(shot, mode, look, renderer, seed + i) }
         // One instant for the file and for the date stamp printed on it.
         val takenAt = System.currentTimeMillis()
         // The prepared shots are this step's own: nothing else reads them.
-        val print = PhotoComposer.compose(mode, prepared, look, PhotoOverlays(), takenAt, zone, shotsAreHandedOver = true)
+        val print = PhotoComposer.compose(mode, prepared, look, overlays, takenAt, zone, shotsAreHandedOver = true)
         val jpeg = PhotoFrameCodec.encodeJpeg(print)
         val thumb = PhotoFrameCodec.encodeJpeg(PhotoFrameOps.scaleToMaxEdge(print, PhotoComposer.THUMB_EDGE))
         val id = NanoIdGenerator.generatePhotoBoothPhotoId()

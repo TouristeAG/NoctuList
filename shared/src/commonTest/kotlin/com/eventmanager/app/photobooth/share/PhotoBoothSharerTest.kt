@@ -69,6 +69,7 @@ class PhotoBoothSharerTest {
     private var signedIn = true
     private var org = "org1"
     private val reads = mutableListOf<String>()
+    private var lifetime = LIFETIME
 
     @AfterTest fun cleanup() {
         dir.deleteRecursively()
@@ -86,6 +87,7 @@ class PhotoBoothSharerTest {
         newLinkId = { "link${++linkIds}" },
         readBytes = { reads += it.name; it.readBytes() },
         zone = ZoneOffset.UTC,
+        linkLifetimeMs = { lifetime },
     )
 
     private fun add(id: String, selected: Boolean = true, taken: Long = 0L): SessionPhoto {
@@ -99,11 +101,18 @@ class PhotoBoothSharerTest {
     private fun share(onProgress: (Int, Int) -> Unit = { _, _ -> }) =
         runBlocking { sharer().share(session, session.epoch, onProgress) }
 
+    @Test fun theLinkLastsTheConfiguredTime() {
+        lifetime = 3L * 60 * 60 * 1000
+        add("a")
+        val out = share() as ShareOutcome.Ready
+        assertEquals(clock + 10_800_000L, out.expiresAtMillis)
+    }
+
     @Test fun sharesSelectedPhotosInOrderAndReturnsTheLink() {
         add("a", selected = false, taken = 1_000_000_000_000L); add("skip", selected = false); add("b", selected = false, taken = 1_000_000_060_000L)
         session.toggleSelected("b"); session.toggleSelected("a")
         val out = share()
-        val end = 1_000_000L + PhotoBoothShare.LINK_LIFETIME_MS
+        val end = 1_000_000L + LIFETIME
         assertEquals(ShareOutcome.Ready("link1", "https://x.example/p/org1/link1", end, 2), out)
         assertEquals(
             listOf(
@@ -303,7 +312,7 @@ class PhotoBoothSharerTest {
     @Test fun aSessionPastItsEndTimeSharesNothing() {
         add("a", selected = true)
         share()
-        clock += PhotoBoothShare.LINK_LIFETIME_MS + 1
+        clock += LIFETIME + 1
         val writes = gateway.writes.size
         assertEquals(ShareOutcome.Failed(ShareFailure.OFFLINE), share())
         assertEquals(writes, gateway.writes.size)
@@ -324,5 +333,9 @@ class PhotoBoothSharerTest {
         assertTrue(session.uploadedIds.isEmpty())
         assertNull(session.shareExpiresAtMillis); assertNull(session.shareBucket)
         assertFalse(session.markUploaded("a", "x", 0))
+    }
+
+    private companion object {
+        const val LIFETIME = 24L * 60 * 60 * 1000
     }
 }

@@ -246,6 +246,8 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_SPACE_POS_ENABLED = "space_pos_enabled"
         private const val KEY_SPACE_CLOAKROOM_ENABLED = "space_cloakroom_enabled"
         private const val KEY_SPACE_PHOTOBOOTH_ENABLED = "space_photobooth_enabled"
+        private const val KEY_PHOTOBOOTH_CONFIG = "photobooth_config"
+        private const val KEY_PHOTOBOOTH_AUTO_DELETE = "photobooth_auto_delete"
         private const val KEY_VOLUNTEER_PORTAL_ENABLED = "volunteer_portal_enabled"
         private const val KEY_VOLUNTEER_PORTAL_GOOGLE_ENABLED = "volunteer_portal_google_enabled"
         private const val KEY_VOLUNTEER_PORTAL_SHOW_LOGO = "volunteer_portal_show_logo"
@@ -515,6 +517,22 @@ class SettingsManager(private val storage: AppStorage) {
     fun setPhotoBoothSpaceEnabled(enabled: Boolean) {
         storage.putBoolean(KEY_SPACE_PHOTOBOOTH_ENABLED, enabled)
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED)
+    }
+
+    /** The booth's configuration as stored (`PhotoBoothConfig.encode()`); empty means the defaults. */
+    fun getPhotoBoothConfigRaw(): String = storage.getString(KEY_PHOTOBOOTH_CONFIG, "") ?: ""
+
+    fun setPhotoBoothConfigRaw(raw: String) {
+        storage.putString(KEY_PHOTOBOOTH_CONFIG, raw)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.PHOTOBOOTH_CONFIG)
+    }
+
+    /** The gallery's auto-delete period as stored (`PhotoBoothAutoDelete.encode()`); empty means never. */
+    fun getPhotoBoothAutoDeleteRaw(): String = storage.getString(KEY_PHOTOBOOTH_AUTO_DELETE, "") ?: ""
+
+    fun setPhotoBoothAutoDeleteRaw(raw: String) {
+        storage.putString(KEY_PHOTOBOOTH_AUTO_DELETE, raw)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.PHOTOBOOTH_AUTO_DELETE)
     }
 
     /** Opt-in: off by default, so no public form surface exists unless the admin turns it on. */
@@ -1516,6 +1534,8 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.SPACE_POS_ENABLED -> isPosSpaceEnabled().toString()
             InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED -> isCloakroomSpaceEnabled().toString()
             InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED -> isPhotoBoothSpaceEnabled().toString()
+            InstitutionSettingsKeys.PHOTOBOOTH_CONFIG -> getPhotoBoothConfigRaw()
+            InstitutionSettingsKeys.PHOTOBOOTH_AUTO_DELETE -> getPhotoBoothAutoDeleteRaw()
             InstitutionSettingsKeys.POS_SUBCATEGORIES ->
                 storage.getString(KEY_POS_SUBCATEGORIES, "") ?: ""
             InstitutionSettingsKeys.TEMP_GUEST_VENUE_ACCESSES ->
@@ -1723,6 +1743,8 @@ class SettingsManager(private val storage: AppStorage) {
                     KEY_SPACE_PHOTOBOOTH_ENABLED,
                     value.trim().equals("true", ignoreCase = true),
                 )
+            InstitutionSettingsKeys.PHOTOBOOTH_CONFIG -> storage.putString(KEY_PHOTOBOOTH_CONFIG, value)
+            InstitutionSettingsKeys.PHOTOBOOTH_AUTO_DELETE -> storage.putString(KEY_PHOTOBOOTH_AUTO_DELETE, value)
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_ENABLED ->
                 storage.putBoolean(
                     KEY_VOLUNTEER_PORTAL_ENABLED,

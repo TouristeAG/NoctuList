@@ -14,7 +14,6 @@ object PhotoBoothShare {
     const val PHOTOS_COLLECTION = "photoBoothPhotos"
     const val LINKS_COLLECTION = "photoBoothLinks"
     const val STORAGE_FOLDER = "photoBooth"
-    const val LINK_LIFETIME_MS = 24L * 60 * 60 * 1000
     const val MAX_LIFETIME_MS = 31L * 24 * 60 * 60 * 1000
     const val MAX_PHOTOS_PER_LINK = 20
     const val MAX_EMAILS_PER_SESSION = 3
