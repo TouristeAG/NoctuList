@@ -75,6 +75,13 @@ service firebase.storage {
       return isSignedIn() && firestore.get(memberPath(orgId)).data.role == 'admin';
     }
 
+    // A 13-digit millisecond value, after now and at most 31 days ahead.
+    function validOpenUntil(value) {
+      return value is string && value.matches('^[0-9]{13}$')
+        && asMillis(value) > request.time.toMillis()
+        && asMillis(value) <= request.time.toMillis() + 31 * 24 * 60 * 60 * 1000;
+    }
+
     function photoRequestPath(orgId, requestId) {
       return /databases/(default)/documents/orgs/$(orgId)/photoRequests/$(requestId);
     }
@@ -167,20 +174,26 @@ service firebase.storage {
         && request.time.toMillis() < asMillis(resource.metadata.openUntil);
       allow get: if isOrgAdmin(orgId);
       // resource == null: the emulator evaluates an overwrite as a create, so say it explicitly.
+      // Two Firestore reads: the member document and the photo record. The file never outlives its
+      // record; a missing record is an error in firestore.get, which refuses.
       allow create: if resource == null
         && isMember(orgId)
         && fileName.matches('^[A-Za-z0-9_-]{21}(_t)?[.]jpg$')
-        && firestore.exists(/databases/(default)/documents/orgs/$(orgId)/photoBoothPhotos/$(fileName[0:21]))
         && request.resource.size < 12 * 1024 * 1024
         && request.resource.contentType.matches('image/jpeg')
         && 'openUntil' in request.resource.metadata
-        && request.resource.metadata.openUntil.matches('^[0-9]{13}$')
-        && asMillis(request.resource.metadata.openUntil) > request.time.toMillis()
-        && asMillis(request.resource.metadata.openUntil) <= request.time.toMillis() + 31 * 24 * 60 * 60 * 1000;
-      // Metadata only (closing a link sets openUntil to "0"): the content must not change.
+        && validOpenUntil(request.resource.metadata.openUntil)
+        && asMillis(request.resource.metadata.openUntil)
+             <= asMillis(firestore.get(/databases/(default)/documents/orgs/$(orgId)/photoBoothPhotos/$(fileName[0:21])).data.openUntil);
+      // Metadata only: the content and its type stay. openUntil is "0" (close) or a new end time inside
+      // the same 31-day window as an upload (an admin re-opens a file when a link is recreated).
       allow update: if isOrgAdmin(orgId)
         && request.resource.md5Hash == resource.md5Hash
-        && request.resource.size == resource.size;
+        && request.resource.size == resource.size
+        && request.resource.contentType == resource.contentType
+        && 'openUntil' in request.resource.metadata
+        && (request.resource.metadata.openUntil == '0'
+          || validOpenUntil(request.resource.metadata.openUntil));
       allow delete: if isOrgAdmin(orgId);
     }
   }

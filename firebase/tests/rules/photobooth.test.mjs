@@ -243,8 +243,8 @@ describe("storage", () => {
   });
   const hour = () => Date.now() + 60 * 60 * 1000;
   const upload = (ctx, name, meta) => uploadBytes(ref(ctx.storage(), file(name)), jpeg, meta);
-  const seedPhotoDoc = (id = PHOTO_ID, org = ORG) =>
-    seed((db) => setDoc(doc(db, `orgs/${org}/photoBoothPhotos/${id}`), photo()));
+  const seedPhotoDoc = (id = PHOTO_ID, org = ORG, over = {}) =>
+    seed((db) => setDoc(doc(db, `orgs/${org}/photoBoothPhotos/${id}`), photo(over)));
   const seedFile = (openUntil, name = FILE) =>
     env.withSecurityRulesDisabled((ctx) => uploadBytes(ref(ctx.storage(), file(name)), jpeg, upMeta(openUntil)));
 
@@ -262,8 +262,19 @@ describe("storage", () => {
       await assertSucceeds(upload(m, FILE, upMeta(hour())));
       await assertSucceeds(upload(m, THUMB, upMeta(hour())));
     });
-    test("thirtyOneDaysAheadIsAccepted", async () => {
-      await assertSucceeds(upload(staff("staff1"), FILE, upMeta(Date.now() + 30 * DAY)));
+    test("justUnderThirtyOneDaysIsAccepted", async () => {
+      const until = Date.now() + 31 * DAY - 60 * 1000;
+      await seedPhotoDoc(PHOTO_ID, ORG, { openUntil: until });
+      await assertSucceeds(upload(staff("staff1"), FILE, upMeta(until)));
+    });
+    test("fileEndEqualToTheRecordIsAccepted", async () => {
+      const until = hour();
+      await seedPhotoDoc(PHOTO_ID, ORG, { openUntil: until });
+      await assertSucceeds(upload(staff("staff1"), FILE, upMeta(until)));
+    });
+    test("fileEndEarlierThanTheRecordIsAccepted", async () => {
+      await seedPhotoDoc(PHOTO_ID, ORG, { openUntil: Date.now() + 2 * 60 * 60 * 1000 });
+      await assertSucceeds(upload(staff("staff1"), FILE, upMeta(hour())));
     });
   });
 
@@ -287,7 +298,13 @@ describe("storage", () => {
     test("outsider", async () => {
       await assertFails(upload(staff("nobody"), FILE, upMeta(hour())));
     });
+    test("fileEndLaterThanTheRecord", async () => {
+      await seedPhotoDoc(PHOTO_ID, ORG, { openUntil: hour() });
+      await assertFails(upload(staff("staff1"), FILE, upMeta(Date.now() + 2 * 60 * 60 * 1000)));
+    });
     test("nameOfTwentyCharacters", async () => {
+      // A record exists under the 20-character id too, so only the name pattern can refuse.
+      await seedPhotoDoc(PHOTO_ID.slice(0, 20));
       await assertFails(upload(staff("staff1"), `${PHOTO_ID.slice(0, 20)}.jpg`, upMeta(hour())));
     });
     test("pngName", async () => {
@@ -307,9 +324,15 @@ describe("storage", () => {
     });
     test("openUntilNotThirteenDigits", async () => {
       const m = staff("staff1");
+      // Each value is inside the window and below the record's end, so only the 13-digit pattern refuses
+      // (asMillis would read each of them as a valid number). A 14-digit value is necessarily out of the
+      // window as well; it is kept as a plain refusal.
+      await assertFails(upload(m, FILE, upMeta(`${hour()}.5`)));
+      await assertFails(upload(m, FILE, upMeta(`+${hour()}`)));
+      await assertFails(upload(m, FILE, upMeta(` ${hour()}`)));
+      await assertFails(upload(m, FILE, upMeta(`${hour()} `)));
       await assertFails(upload(m, FILE, upMeta(String(hour()).slice(0, 12))));
       await assertFails(upload(m, FILE, upMeta(`${hour()}0`)));
-      await assertFails(upload(m, FILE, upMeta(`${hour()}.5`)));
       await assertFails(upload(m, FILE, upMeta("tomorrow")));
     });
     test("secondUploadToTheSameName", async () => {
@@ -359,6 +382,12 @@ describe("storage", () => {
       await assertFails(getMetadata(ref(staff("staff1").storage(), file())));
       await assertSucceeds(getMetadata(ref(staff("admin1").storage(), file())));
     });
+    test("aSignedInOutsiderAndAnAdminOfAnotherOrganisationCannotReadAnExpiredFile", async () => {
+      await seedFile(Date.now() - 60 * 1000);
+      await seed((db) => setDoc(doc(db, "orgs/other/members/admin2"), { role: "admin" }));
+      await assertFails(getBytes(ref(staff("nobody").storage(), file())));
+      await assertFails(getBytes(ref(staff("admin2").storage(), file())));
+    });
   });
 
   describe("admin", () => {
@@ -376,6 +405,42 @@ describe("storage", () => {
     test("deletes", async () => {
       await seedFile(hour());
       await assertSucceeds(deleteObject(ref(staff("admin1").storage(), file())));
+    });
+  });
+
+  describe("adminMetadataChange", () => {
+    const change = (customMetadata, extra = {}) =>
+      updateMetadata(ref(staff("admin1").storage(), file()), { customMetadata, ...extra });
+    beforeEach(async () => {
+      await seedFile(hour());
+    });
+    test("reopenFromZeroWithinTheWindow", async () => {
+      await assertSucceeds(change({ openUntil: "0" }));
+      await assertSucceeds(change({ openUntil: String(hour()) }));
+      await assertSucceeds(getBytes(ref(anon().storage(), file())));
+    });
+    test("nearTheEndOfTheWindowIsAccepted", async () => {
+      await assertSucceeds(change({ openUntil: String(Date.now() + 31 * DAY - 60 * 1000) }));
+    });
+    test("fortyDaysAheadIsRefused", async () => {
+      await assertFails(change({ openUntil: String(Date.now() + 40 * DAY) }));
+    });
+    test("anOversizedThirteenDigitValueIsRefused", async () => {
+      await assertFails(change({ openUntil: "9999999999999" }));
+    });
+    test("decimalAndExponentValuesAreRefused", async () => {
+      await assertFails(change({ openUntil: "100000000000000000000.0" }));
+      await assertFails(change({ openUntil: "1e20" }));
+      await assertFails(change({ openUntil: `${hour()}.5` }));
+    });
+    test("aValueInThePastIsRefused", async () => {
+      await assertFails(change({ openUntil: String(Date.now() - 60 * 1000) }));
+    });
+    test("aChangedContentTypeIsRefused", async () => {
+      await assertFails(change({ openUntil: "0" }, { contentType: "text/html" }));
+    });
+    test("removingOpenUntilIsRefused", async () => {
+      await assertFails(change({ openUntil: null }));
     });
   });
 
