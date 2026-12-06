@@ -5,11 +5,13 @@ import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageException
 import com.google.firebase.storage.StorageMetadata
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.auth
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -93,3 +95,31 @@ private suspend fun <T> Task<T>.awaitStorage(): T =
             }
         }
     }
+
+internal actual suspend fun firebaseStoragePutJpegWithMetadata(
+    bucket: String,
+    path: String,
+    jpegBytes: ByteArray,
+    customMetadata: Map<String, String>,
+    contentDisposition: String?,
+    platformContext: PlatformContext?,
+): StoragePutResult = withContext(Dispatchers.IO) {
+    if (jpegBytes.isEmpty() || path.isBlank() || bucket.isBlank()) return@withContext StoragePutResult.FAILED
+    try {
+        val builder = StorageMetadata.Builder().setContentType("image/jpeg")
+        customMetadata.forEach { (k, v) -> builder.setCustomMetadata(k, v) }
+        if (contentDisposition != null) builder.setContentDisposition(contentDisposition)
+        storageForBucket(bucket).getReference(path).putBytes(jpegBytes, builder.build()).awaitStorage()
+        StoragePutResult.OK
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: StorageException) {
+        val denied = e.errorCode == StorageException.ERROR_NOT_AUTHORIZED ||
+            e.errorCode == StorageException.ERROR_NOT_AUTHENTICATED
+        println("PhotoBooth upload failed (${if (denied) "denied" else "code ${e.errorCode}"})")
+        if (denied) StoragePutResult.DENIED else StoragePutResult.FAILED
+    } catch (e: Exception) {
+        println("PhotoBooth upload failed (${e.javaClass.simpleName})")
+        StoragePutResult.FAILED
+    }
+}

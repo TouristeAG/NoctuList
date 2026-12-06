@@ -2,6 +2,7 @@ package com.eventmanager.app.data.remote
 
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.platform.PlatformContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.UUID
 
 /**
  * GitLive JVM Storage is a stub ([Data] has no payload). Upload via Firebase Storage REST
@@ -124,4 +126,55 @@ internal actual suspend fun firebaseStorageGetBytes(
     if (path.isBlank() || bucket.isBlank()) return@withContext null
     val token = desktopFirebaseIdToken(platformContext) ?: return@withContext null
     firebaseStorageDownloadJpegRest(bucket, path, token)
+}
+
+/**
+ * Multipart upload (object data and metadata in one request). Only the HTTP status is read: the response body
+ * carries a download token, which this path never keeps, parses or logs.
+ */
+internal actual suspend fun firebaseStoragePutJpegWithMetadata(
+    bucket: String,
+    path: String,
+    jpegBytes: ByteArray,
+    customMetadata: Map<String, String>,
+    contentDisposition: String?,
+    platformContext: PlatformContext?,
+): StoragePutResult = withContext(Dispatchers.IO) {
+    if (jpegBytes.isEmpty() || path.isBlank() || bucket.isBlank()) return@withContext StoragePutResult.FAILED
+    val token = desktopFirebaseIdToken(platformContext)
+        ?: return@withContext StoragePutResult.DENIED.also { println("PhotoBooth upload failed (not signed in)") }
+    val body = storageMultipartBody(
+        objectName = path,
+        jpegBytes = jpegBytes,
+        customMetadata = customMetadata,
+        contentDisposition = contentDisposition,
+        boundary = "nl" + UUID.randomUUID().toString().replace("-", ""),
+    )
+    val encodedName = URLEncoder.encode(path, Charsets.UTF_8).replace("+", "%20")
+    val conn = (URL("https://firebasestorage.googleapis.com/v0/b/$bucket/o?name=$encodedName").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        doOutput = true
+        setFixedLengthStreamingMode(body.bytes.size)
+        setRequestProperty("X-Goog-Upload-Protocol", "multipart")
+        setRequestProperty("Authorization", "Firebase $token")
+        setRequestProperty("Content-Type", body.contentType)
+        connectTimeout = 30_000
+        readTimeout = 60_000
+    }
+    try {
+        conn.outputStream.use { it.write(body.bytes) }
+        val code = conn.responseCode
+        when (code) {
+            in 200..299 -> StoragePutResult.OK
+            401, 403 -> StoragePutResult.DENIED.also { println("PhotoBooth upload failed (HTTP $code)") }
+            else -> StoragePutResult.FAILED.also { println("PhotoBooth upload failed (HTTP $code)") }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        println("PhotoBooth upload failed (${e.javaClass.simpleName})")
+        StoragePutResult.FAILED
+    } finally {
+        conn.disconnect()
+    }
 }
