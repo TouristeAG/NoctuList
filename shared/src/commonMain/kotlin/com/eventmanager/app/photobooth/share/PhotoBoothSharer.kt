@@ -23,6 +23,10 @@ sealed interface ShareOutcome {
  * its record). Every upload attempt uses a fresh upload id, because the rules refuse to overwrite a file: a photo
  * that failed halfway is retried under a new id and the old record and thumbnail stay behind.
  *
+ * The number in a download name is the count of photos already uploaded in the session plus one, so names are
+ * unique within a session whatever the links. Nothing is sent once the session has ended, and a link written
+ * while the group left is not returned.
+ *
  * All links of a session end at the same time, fixed by the first share. A session cannot share past its own
  * end time (files already up carry it): such a call fails with [ShareFailure.OFFLINE]. In practice a session
  * ends after 3 minutes idle, far below the 24 hours of a link.
@@ -71,7 +75,10 @@ class PhotoBoothSharer(
                 throw Stop(ShareFailure.OFFLINE)
             }
 
+            fun stillThere() { if (session.epoch != epoch) throw Stop(ShareFailure.OFFLINE) }
+
             suspend fun put(path: String, bytes: ByteArray, name: String?) {
+                stillThere()
                 val outcome = try {
                     storage.put(path, bytes, end, name)
                 } catch (e: CancellationException) {
@@ -107,16 +114,17 @@ class PhotoBoothSharer(
                     openUntil = end,
                     createdAtMillis = now(),
                 )
+                stillThere()
                 gateway.setPlainDocument(org, PhotoBoothShare.PHOTOS_COLLECTION, uploadId, record.toFirestoreMap(), merge = false)
                 put(PhotoBoothShare.thumbPath(org, uploadId), thumbBytes, null)
-                val index = chosen.indexOf(photo) + 1
+                val index = session.uploadedIds.size + 1
                 put(PhotoBoothShare.photoPath(org, uploadId), photoBytes, PhotoBoothShare.downloadName(photo.takenAtMillis, index, zone))
                 if (!session.markUploaded(photo.id, uploadId, epoch)) throw Stop(ShareFailure.OFFLINE)
                 ids[photo.id] = uploadId
             }
 
             val linkBucket = bucket ?: throw Stop(ShareFailure.OFFLINE)
-            if (session.epoch != epoch) throw Stop(ShareFailure.OFFLINE)
+            stillThere()
             val linkId = newLinkId()
             val link = PhotoBoothLinkDoc(
                 createdAtMillis = now(),
@@ -126,6 +134,7 @@ class PhotoBoothSharer(
                 photos = chosen.map { PhotoBoothLinkPhoto(ids.getValue(it.id), it.width, it.height) },
             )
             gateway.setPlainDocument(org, PhotoBoothShare.LINKS_COLLECTION, linkId, link.toFirestoreMap(), merge = false)
+            stillThere()
             ShareOutcome.Ready(linkId, linkUrl(org, linkId), end, chosen.size)
         } catch (e: CancellationException) {
             throw e

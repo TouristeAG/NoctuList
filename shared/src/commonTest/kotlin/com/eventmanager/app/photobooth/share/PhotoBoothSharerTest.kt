@@ -11,6 +11,7 @@ import java.time.ZoneOffset
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -24,12 +25,14 @@ class PhotoBoothSharerTest {
     private inner class FakeGateway : NoOpFirestoreGateway() {
         val writes = mutableListOf<Write>()
         var failOn: (Write) -> Throwable? = { null }
+        var onWrite: (Write) -> Unit = {}
 
         override fun isAvailable(): Boolean = true
 
         override suspend fun setPlainDocument(orgId: String, collection: String, docId: String, data: Map<String, Any?>, merge: Boolean) {
             assertEquals("org1", orgId)
             val w = Write(collection, docId, data, merge)
+            onWrite(w)
             failOn(w)?.let { throw it }
             writes += w
             events += "doc:$collection"
@@ -65,10 +68,10 @@ class PhotoBoothSharerTest {
     private var linkIds = 0
     private var signedIn = true
     private var org = "org1"
+    private val reads = mutableListOf<String>()
 
     @AfterTest fun cleanup() {
         dir.deleteRecursively()
-        RequiredUpdateLock.javaClass // lock is never engaged by these tests
     }
 
     private fun sharer() = PhotoBoothSharer(
@@ -81,6 +84,7 @@ class PhotoBoothSharerTest {
         now = { clock },
         newPhotoId = { "up${++photoIds}" },
         newLinkId = { "link${++linkIds}" },
+        readBytes = { reads += it.name; it.readBytes() },
         zone = ZoneOffset.UTC,
     )
 
@@ -96,7 +100,8 @@ class PhotoBoothSharerTest {
         runBlocking { sharer().share(session, session.epoch, onProgress) }
 
     @Test fun sharesSelectedPhotosInOrderAndReturnsTheLink() {
-        add("a", taken = 1_000_000_000_000L); add("skip", selected = false); add("b", taken = 1_000_000_060_000L)
+        add("a", selected = false, taken = 1_000_000_000_000L); add("skip", selected = false); add("b", selected = false, taken = 1_000_000_060_000L)
+        session.toggleSelected("b"); session.toggleSelected("a")
         val out = share()
         val end = 1_000_000L + PhotoBoothShare.LINK_LIFETIME_MS
         assertEquals(ShareOutcome.Ready("link1", "https://x.example/p/org1/link1", end, 2), out)
@@ -123,7 +128,52 @@ class PhotoBoothSharerTest {
         assertEquals(end, (link.data["expiresAtMillis"] as Number).toLong())
         val photos = link.data["photos"] as List<*>
         assertEquals(listOf("up1", "up2"), photos.map { (it as Map<*, *>)["id"] })
+        assertEquals(listOf(800L to 600L, 800L to 600L), photos.map { (it as Map<*, *>).let { m -> (m["w"] as Number).toLong() to (m["h"] as Number).toLong() } })
         assertEquals(mapOf("a" to "up1", "b" to "up2"), session.uploadedIds)
+    }
+
+    @Test fun unselectedFilesAreNeverRead() {
+        add("a"); add("skip", selected = false)
+        share()
+        assertTrue(reads.isNotEmpty()); assertTrue(reads.none { it.startsWith("skip") })
+    }
+
+    @Test fun cancellationIsNotSwallowed() {
+        add("a")
+        storage.onPut = { throw kotlinx.coroutines.CancellationException("stop") }
+        assertFailsWith<kotlinx.coroutines.CancellationException> { share() }
+        storage.onPut = {}
+        gateway.failOn = { throw kotlinx.coroutines.CancellationException("stop") }
+        assertFailsWith<kotlinx.coroutines.CancellationException> { share() }
+    }
+
+    @Test fun aSessionEndedWhileTheLinkIsWrittenGetsNoLink() {
+        add("a")
+        gateway.onWrite = { if (it.collection == PhotoBoothShare.LINKS_COLLECTION) session.end() }
+        assertEquals(ShareOutcome.Failed(ShareFailure.OFFLINE), share())
+    }
+
+    @Test fun nothingMoreGoesUpOnceTheSessionHasEnded() {
+        add("a")
+        gateway.onWrite = { if (it.collection == PhotoBoothShare.PHOTOS_COLLECTION) session.end() }
+        assertEquals(ShareOutcome.Failed(ShareFailure.OFFLINE), share())
+        assertTrue(storage.puts.isEmpty())
+
+        gateway.onWrite = {}
+        add("b")
+        storage.onPut = { if (it.path.endsWith("_t.jpg")) session.end() }
+        assertEquals(ShareOutcome.Failed(ShareFailure.OFFLINE), share())
+        assertTrue(storage.puts.none { !it.path.endsWith("_t.jpg") })
+    }
+
+    @Test fun downloadNamesStayUniqueAcrossTwoLinksOfASession() {
+        add("a", selected = false, taken = 1_000_000_000_000L); add("b", taken = 1_000_000_000_000L)
+        share()
+        session.toggleSelected("a")
+        share()
+        val names = storage.puts.mapNotNull { it.name }
+        assertEquals(names.toSet().size, names.size)
+        assertEquals(listOf("photobooth-20010909-0146-1.jpg", "photobooth-20010909-0146-2.jpg"), names)
     }
 
     @Test fun aFailedUploadLeavesNoLinkAndCanBeRetried() {
