@@ -260,6 +260,18 @@ actual fun AppRootContent(
         LaunchedEffect(viewModel) {
             withContext(Dispatchers.IO) { viewModel.photoBoothSessionHolder.purgeLeftoversOnce() }
         }
+        // Quitting ends the booth session: closing the window, the Quit menu and any other JVM shutdown.
+        DisposableEffect(viewModel) {
+            val holder = viewModel.photoBoothSessionHolder
+            val endSession: () -> Unit = { holder.endSessionOnQuit() }
+            val hook = Thread(endSession, "photobooth-session-end")
+            Runtime.getRuntime().addShutdownHook(hook)
+            DesktopNavigationHooks.endPhotoBoothSession = endSession
+            onDispose {
+                if (DesktopNavigationHooks.endPhotoBoothSession === endSession) DesktopNavigationHooks.endPhotoBoothSession = null
+                runCatching { Runtime.getRuntime().removeShutdownHook(hook) }
+            }
+        }
 
         var showAdminSetup by nav::showAdminSetup
         var adminCheckDone by nav::adminCheckDone

@@ -176,7 +176,7 @@ class EventManagerViewModel(
     private val settingsManagerCached = platformContext?.let { SettingsManager(it) }
 
     /** The PhotoBooth session lives here so a rotation or a recomposition of the booth never loses it. */
-    val photoBoothSessionHolder: PhotoBoothSessionHolder by lazy {
+    private val photoBoothSessionHolderLazy = lazy {
         val cacheDir = platformContext?.let { PlatformFileManager(it).getCacheDirectory() }
             ?: File(System.getProperty("java.io.tmpdir"), "noctulist")
         PhotoBoothSessionHolder(cacheDir).also { holder ->
@@ -184,6 +184,7 @@ class EventManagerViewModel(
             viewModelScope.launch(Dispatchers.Default) { holder.runInactivityLoop() }
         }
     }
+    val photoBoothSessionHolder: PhotoBoothSessionHolder by photoBoothSessionHolderLazy
 
     private val profilePhotoStorage: ProfilePhotoStorageGateway =
         GitLiveProfilePhotoStorageGateway(platformContext, settingsManagerCached)
@@ -2235,6 +2236,8 @@ class EventManagerViewModel(
     
     override fun onCleared() {
         super.onCleared()
+        // The app is going away: no booth photo outlives it.
+        if (photoBoothSessionHolderLazy.isInitialized()) photoBoothSessionHolder.endSessionOnQuit()
         com.eventmanager.app.email.SiteMailRelay.install(null)
         volunteerPortalService?.stop()
         volunteerPortalService = null

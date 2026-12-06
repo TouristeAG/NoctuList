@@ -95,9 +95,14 @@ fun main() {
             )
         }
         val windowState = rememberWindowState(width = 1280.dp, height = 900.dp)
+        // No PhotoBooth photo outlives the app.
+        val quit: () -> Unit = {
+            runCatching { DesktopNavigationHooks.endPhotoBoothSession?.invoke() }
+            exitApplication()
+        }
 
         Window(
-            onCloseRequest = ::exitApplication,
+            onCloseRequest = quit,
             title = "NoctuList",
             state = windowState
         ) {
@@ -133,7 +138,7 @@ fun main() {
                                 androidx.compose.ui.input.key.Key.Q,
                                 meta = true,
                             ),
-                            onClick = ::exitApplication,
+                            onClick = quit,
                         )
                     }
                     Menu("Help") {

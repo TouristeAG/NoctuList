@@ -64,6 +64,12 @@ class PhotoBoothSessionHolder(
         (end ?: session::end)()
     }
 
+    /**
+     * The app is quitting: the session ends here and its photos are deleted, directly, since the booth screen may
+     * already be gone and this may run on a shutdown thread. The purge at the next start stays the net for a kill.
+     */
+    fun endSessionOnQuit() = session.end()
+
     /** The booth reports a countdown or a developing under way: the timer stands still. */
     fun setBusy(value: Boolean) = synchronized(lock) { busy = value }
 

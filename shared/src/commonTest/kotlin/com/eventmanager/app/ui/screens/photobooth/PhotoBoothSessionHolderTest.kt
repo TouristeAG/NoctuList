@@ -218,4 +218,25 @@ class PhotoBoothSessionHolderTest {
         holder.checkInactivity()
         assertEquals(1, holder.session.photos.value.size)
     }
+
+    // I3: quitting the app wipes the session; the composed booth may already be gone or on another thread.
+
+    @Test fun quittingEndsTheSessionDirectlyAndEmptiesTheFolder() {
+        val holder = timedHolder()
+        holder.attachFlow { } // a booth whose screen can no longer reset
+        holder.addPhoto()
+        holder.addPhoto()
+        holder.endSessionOnQuit()
+        assertTrue(holder.session.photos.value.isEmpty())
+        assertTrue(folderIsEmpty())
+    }
+
+    @Test fun aPhotoDevelopingWhenTheAppQuitsIsRefused() {
+        val holder = timedHolder()
+        val epoch = holder.session.epoch
+        holder.endSessionOnQuit()
+        val (f, t) = holder.store.save("late", byteArrayOf(1), byteArrayOf(2))!!
+        assertTrue(!holder.session.add(SessionPhoto("late", PhotoBoothMode.SINGLE, f, t, 1, 1, 0L), epoch))
+        assertTrue(folderIsEmpty())
+    }
 }
