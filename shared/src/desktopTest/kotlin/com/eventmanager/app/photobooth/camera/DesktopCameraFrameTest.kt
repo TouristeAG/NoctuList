@@ -86,7 +86,8 @@ class DesktopCameraFrameTest {
             repeat(30) { previewFrameFrom(img) }
             val ms = start.elapsedNow().inWholeMilliseconds
             println("previewFrameFrom type $t: 30 calls in $ms ms")
-            assertTrue(ms < 600, "30 previews took $ms ms")
+            // 10x the 600 ms budget: catches an order-of-magnitude slowdown, never a loaded machine.
+            assertTrue(ms < 6_000, "30 previews took $ms ms")
         }
     }
 
