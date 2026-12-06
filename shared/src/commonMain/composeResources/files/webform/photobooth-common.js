@@ -102,6 +102,14 @@ export function buttonMode({ canShare, started, total, ready, failed, refused })
   return ready > 0 ? "share" : "direct";
 }
 
+/**
+ * The page closes on missing thumbnails only when none of them could be shown: a photo deleted by the
+ * association, or one request lost on a weak network, leaves a placeholder and the others stay.
+ */
+export function everyPhotoMissing(missing, total) {
+  return total > 0 && missing >= total;
+}
+
 /** The name the app stored with the photo when the server exposes it, else a numbered name. */
 export function fileNameFrom(disposition, n) {
   const match = /filename="(photobooth-[0-9]{8}-[0-9]{4}-[0-9]{1,2}\.jpg)"/.exec(String(disposition || ""));

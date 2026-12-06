@@ -53,6 +53,41 @@ fun isPlausibleEmail(value: String): Boolean {
 }
 
 /**
+ * The e-mails one device may send in an hour, booth and admin page together: a person left alone at a tablet
+ * cannot turn the association's mailbox into a sender of links to any address. In memory only.
+ */
+class LinkMailHourlyCap(
+    private val limit: Int = DEFAULT_LIMIT,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val sent = ArrayDeque<Long>()
+
+    /** Takes a slot when one is free in the last hour. */
+    @Synchronized
+    fun tryTake(): Boolean {
+        val at = now()
+        while (sent.isNotEmpty() && at - sent.first() >= HOUR_MS) sent.removeFirst()
+        if (sent.size >= limit) return false
+        sent.addLast(at)
+        return true
+    }
+
+    /** Gives back the last slot taken: the message surely did not leave. */
+    @Synchronized
+    fun giveBack() {
+        if (sent.isNotEmpty()) sent.removeLast()
+    }
+
+    companion object {
+        const val DEFAULT_LIMIT = 20
+        private const val HOUR_MS = 3_600_000L
+
+        /** The one cap of this device. */
+        val DEVICE = LinkMailHourlyCap()
+    }
+}
+
+/**
  * Sends the link of the shared photos to an address the group types. The address goes to [send] and nowhere else:
  * not into the session (which only counts), not into a log, not into the result.
  */
@@ -63,6 +98,7 @@ class PhotoBoothLinkMail(
     private val texts: (url: String, expiresAtMillis: Long) -> LinkMailTexts,
     /** Outlives the screen and the session: a send that has begun always runs to its end (and cleans up after itself). */
     private val scope: CoroutineScope,
+    private val cap: LinkMailHourlyCap = LinkMailHourlyCap.DEVICE,
 ) {
     private val busy = Mutex()
 
@@ -83,40 +119,54 @@ class PhotoBoothLinkMail(
         if (!isPlausibleEmail(recipient)) return LinkMailResult.INVALID_ADDRESS
         // One at a time; the screen already ignores a second tap, this keeps the limit exact whatever calls us.
         if (!busy.tryLock()) return LinkMailResult.FAILED
+        if (!cap.tryTake()) {
+            busy.unlock()
+            return LinkMailResult.LIMIT_REACHED
+        }
         // The count is made inside the delivery for the same reason the delivery is detached.
         return deliver(recipient, url, expiresAtMillis) { session.noteEmailSent(epoch) }
     }
 
     /**
-     * Sends a link an administrator created to the address typed on the admin page. No group, so no per-group limit;
-     * the address goes the same way as the booth's and is kept nowhere.
+     * Sends a link an administrator created to the address typed on the admin page. No group, so no per-group limit,
+     * only the device's hourly one; the address goes the same way as the booth's and is kept nowhere.
      */
     suspend fun sendForAdmin(to: String, url: String, expiresAtMillis: Long): LinkMailResult {
         val recipient = to.trim()
         if (!isPlausibleEmail(recipient)) return LinkMailResult.INVALID_ADDRESS
         if (!busy.tryLock()) return LinkMailResult.FAILED
+        if (!cap.tryTake()) {
+            busy.unlock()
+            return LinkMailResult.LIMIT_REACHED
+        }
         return deliver(recipient, url, expiresAtMillis) { true }
     }
 
     /**
      * Runs with [busy] held and releases it. Not a child of the caller: when the screen goes away the send still
      * reaches the end of the outbox's own clean-up, so the address is never left in the outbox. [counted] is asked
-     * once the server took the message.
+     * once the server took the message. The slot of the hourly cap is given back when the message surely did not
+     * leave; an unanswered one keeps it (it may have gone). A refusal that carries a send failure is the server's
+     * own trouble, not the address's.
      */
     private suspend fun deliver(recipient: String, url: String, expiresAtMillis: Long, counted: () -> Boolean): LinkMailResult =
         scope.async {
+            var left = false
             try {
                 val message = texts(url, expiresAtMillis)
                 val outcome = send(recipient) {
                     MimeEmailBuilder.buildMultipartRelatedEmail(recipient, message.subject, message.plain, message.html, emptyList())
                 }
+                left = outcome.result == SiteMailResult.Sent || outcome.result == SiteMailResult.NoAnswer
                 when (outcome.result) {
                     SiteMailResult.Sent -> if (counted()) LinkMailResult.SENT else LinkMailResult.FAILED
                     SiteMailResult.Unavailable -> LinkMailResult.UNAVAILABLE
-                    SiteMailResult.Rejected -> LinkMailResult.REJECTED_ADDRESS
+                    SiteMailResult.Rejected ->
+                        if (outcome.failure.isEmpty()) LinkMailResult.REJECTED_ADDRESS else LinkMailResult.FAILED
                     SiteMailResult.NoAnswer, SiteMailResult.TooLarge -> LinkMailResult.FAILED
                 }
             } finally {
+                if (!left) cap.giveBack()
                 busy.unlock()
             }
         }.await()

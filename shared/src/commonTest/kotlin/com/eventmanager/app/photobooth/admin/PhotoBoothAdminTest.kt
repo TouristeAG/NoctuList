@@ -8,6 +8,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 class PhotoBoothAdminTest {
@@ -39,6 +45,10 @@ class PhotoBoothAdminTest {
     private inner class FakeStorage : PhotoBoothAdminStorage {
         var failDelete = emptySet<String>()
         var failSet = emptySet<String>()
+        /** End values Storage refuses for every photo (a past end, by the server's clock). */
+        var refusedValues = emptySet<String>()
+        var bucket: String? = "bkt"
+        var beforeSet: suspend () -> Unit = {}
         override suspend fun thumbBytes(photoId: String): ByteArray? = null
         override suspend fun photoBytes(photoId: String): ByteArray? = null
         override suspend fun delete(photoId: String): Boolean {
@@ -47,18 +57,22 @@ class PhotoBoothAdminTest {
             return true
         }
         override suspend fun setOpenUntil(photoId: String, value: String): Boolean {
-            if (photoId in failSet) return false
+            beforeSet()
+            // A real call goes over the network and stops there when its coroutine is cancelled.
+            currentCoroutineContext().ensureActive()
+            if (photoId in failSet || value in refusedValues) return false
             events += "files-set:${photoId.first()}:$value"
             return true
         }
         override suspend fun state(path: String) = StorageObjectState.EXISTS
+        override suspend fun bucketFor(photoIds: Collection<String>): String? = bucket
     }
 
     private val gateway = FakeGateway()
     private val storage = FakeStorage()
     private val admin = PhotoBoothAdmin(
         gateway = gateway, storage = storage, orgId = "org1", now = { now },
-        newLinkId = { linkId('n') }, linkUrl = { "https://x/b/org1/$it" }, orgName = { "Club" }, bucket = { "bkt" },
+        newLinkId = { linkId('n') }, linkUrl = { "https://x/b/org1/$it" }, orgName = { "Club" },
     )
 
     private fun photo(c: Char, openUntil: Long = now + hour, taken: Long = 100L) =
@@ -233,7 +247,7 @@ class PhotoBoothAdminTest {
         val calls = mutableListOf<String>()
         val realStorage = FirebasePhotoBoothAdminStorage(
             platformContext = null, settingsManager = null, orgId = "org1",
-            bucketList = { listOf("b1") },
+            bucketList = { listOf("b1") }, storedBucket = { "b1" },
             setMetadata = { _, path, value ->
                 calls += "${if (path.endsWith("_t.jpg")) "thumb" else "full"}:$value"
                 if (path.endsWith("_t.jpg") && value == end.toString()) StorageObjectState.FAILED else StorageObjectState.EXISTS
@@ -241,13 +255,73 @@ class PhotoBoothAdminTest {
         )
         val a = PhotoBoothAdmin(
             gateway = gateway, storage = realStorage, orgId = "org1", now = { now },
-            newLinkId = { linkId('n') }, linkUrl = { "u" }, orgName = { "Club" }, bucket = { "bkt" },
+            newLinkId = { linkId('n') }, linkUrl = { "u" }, orgName = { "Club" },
         )
         val outcome = a.createLink(listOf(photo('A', openUntil = 0)), 24)
         assertIs<AdminLinkOutcome.Failed>(outcome)
         assertEquals(listOf("full:$end", "thumb:$end", "full:0", "thumb:0"), calls)
         assertEquals(0.0, writes.single().third["openUntil"])
         assertTrue(writes.none { it.first == "photoBoothLinks" })
+    }
+
+    @Test fun withoutAKnownBucketNoLinkIsCreatedAndNothingIsWritten() = runBlocking<Unit> {
+        storage.bucket = null
+        val outcome = admin.createLink(listOf(photo('A', openUntil = 0)), 24)
+        assertEquals(ShareFailure.OFFLINE, assertIs<AdminLinkOutcome.Failed>(outcome).reason)
+        assertTrue(events.isEmpty())
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun aCreationCancelledBeforeItsLinkStillPutsThePhotosBack() = runBlocking<Unit> {
+        val linkWriteStarted = CompletableDeferred<Unit>()
+        val never = CompletableDeferred<Unit>()
+        val blocking = object : NoOpFirestoreGateway() {
+            override fun isAvailable() = true
+            override suspend fun setPlainDocument(orgId: String, collection: String, docId: String, data: Map<String, Any?>, merge: Boolean) {
+                events += "doc:$collection:${docId.first()}"
+                if (collection == "photoBoothLinks") {
+                    linkWriteStarted.complete(Unit)
+                    never.await()
+                }
+            }
+        }
+        val a = PhotoBoothAdmin(
+            gateway = blocking, storage = storage, orgId = "org1", now = { now },
+            newLinkId = { linkId('n') }, linkUrl = { "u" }, orgName = { "Club" },
+        )
+        val end = now + 24 * hour
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { a.createLink(listOf(photo('A', openUntil = 0)), 24) }
+        linkWriteStarted.await()
+        job.cancel()
+        job.join()
+        assertEquals(
+            listOf("files-set:A:$end", "doc:photoBoothPhotos:A", "doc:photoBoothLinks:n", "files-set:A:0", "doc:photoBoothPhotos:A"),
+            events,
+        )
+    }
+
+    @Test fun aClosingCancelledAfterItsLinkStillResetsEveryPhoto() = runBlocking<Unit> {
+        lateinit var job: Job
+        storage.beforeSet = { job.cancel() }
+        val l = link('L', 'A', 'B')
+        job = launch(start = CoroutineStart.LAZY) { admin.closeLink(l, listOf(l)) }
+        job.start()
+        job.join()
+        assertEquals(
+            listOf("doc:photoBoothLinks:L", "files-set:A:0", "doc:photoBoothPhotos:A", "files-set:B:0", "doc:photoBoothPhotos:B"),
+            events,
+        )
+    }
+
+    @Test fun anOtherLinkEndTheServerRefusesClosesThePhotoInstead() = runBlocking<Unit> {
+        // The device's clock is behind: the other link looks open here, its end is already past for the server.
+        val m = link('M', 'A', expires = now + 3 * hour)
+        storage.refusedValues = setOf(m.expiresAtMillis.toString())
+        val l = link('L', 'A')
+        assertEquals(CloseOutcome(true, 0), admin.closeLink(l, listOf(l, m)))
+        assertEquals(listOf("doc:photoBoothLinks:L", "files-set:A:0", "doc:photoBoothPhotos:A"), events)
+        assertEquals(0.0, writes.last().third["openUntil"])
+        assertTrue("closedAtMillis" in writes.last().third)
     }
 
     @Test fun olderThanIsStrict() {

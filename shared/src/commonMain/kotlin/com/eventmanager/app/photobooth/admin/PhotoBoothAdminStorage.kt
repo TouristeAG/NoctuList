@@ -7,6 +7,7 @@ import com.eventmanager.app.data.remote.firebaseStorageDeleteObject
 import com.eventmanager.app.data.remote.firebaseStorageGetBytes
 import com.eventmanager.app.data.remote.firebaseStorageObjectState
 import com.eventmanager.app.data.remote.firebaseStorageSetOpenUntil
+import com.eventmanager.app.data.remote.normalizeFirebaseStorageBucket
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.photobooth.share.PhotoBoothShare
 import com.eventmanager.app.platform.PlatformContext
@@ -26,45 +27,74 @@ interface PhotoBoothAdminStorage {
     suspend fun setOpenUntil(photoId: String, value: String): Boolean
 
     suspend fun state(path: String): StorageObjectState
+
+    /** The bucket that holds the photos, found with the help of [photoIds] if needed; null when it cannot be told. */
+    suspend fun bucketFor(photoIds: Collection<String>): String?
 }
 
 /** Largest full-size photo the admin reads (the upload rule refuses 12 MiB and more). */
 internal const val PHOTO_READ_MAX_BYTES = 12L * 1024 * 1024
 
+/**
+ * Talks to one bucket only, settled once and kept for the life of this object: the stored bucket of the
+ * organisation's set-up; without one, the candidate where a photo of the organisation is found. Before it is
+ * settled the photo reads try each candidate (a file read there settles it); a write, a state or a new link
+ * with no settled bucket fails, instead of trusting the answer of a bucket that may not exist.
+ */
 class FirebasePhotoBoothAdminStorage(
     private val platformContext: PlatformContext?,
     private val settingsManager: SettingsManager?,
     private val orgId: String,
+    /** Tests: the candidates and the stored bucket ("" when none). */
     private val bucketList: (() -> List<String>)? = null,
+    private val storedBucket: (() -> String)? = null,
     private val setMetadata: suspend (bucket: String, path: String, value: String) -> StorageObjectState =
         { bucket, path, value -> firebaseStorageSetOpenUntil(bucket, path, value, platformContext) },
+    private val objectState: suspend (bucket: String, path: String) -> StorageObjectState =
+        { bucket, path -> firebaseStorageObjectState(bucket, path, platformContext) },
+    private val deleteObject: suspend (bucket: String, path: String) -> Boolean =
+        { bucket, path -> firebaseStorageDeleteObject(bucket, path, platformContext) },
+    private val getBytes: suspend (bucket: String, path: String) -> ByteArray? =
+        { bucket, path -> firebaseStorageGetBytes(bucket, path, platformContext, PHOTO_READ_MAX_BYTES, quiet = true) },
 ) : PhotoBoothAdminStorage {
-    private var known: String? = null
+    @Volatile private var settled: String? = null
 
-    private fun buckets(): List<String> {
+    private fun candidates(): List<String> {
         bucketList?.let { return it() }
         val settings = settingsManager ?: return emptyList()
         val context = platformContext
         if (context != null) FirebaseBootstrap.ensureInitialized(context, FirebaseOptionsReader.fromSettings(settings))
-        val all = firebaseStorageBucketCandidates(settings.getFirebaseStorageBucket(), settings.getFirebaseProjectId())
-        val first = known
-        return if (first != null && first in all) listOf(first) + (all - first) else all
+        return firebaseStorageBucketCandidates(settings.getFirebaseStorageBucket(), settings.getFirebaseProjectId())
     }
 
-    private suspend fun <T : Any> firstAnswer(block: suspend (String) -> T?): T? {
-        for (bucket in buckets()) {
-            val result = try {
-                block(bucket)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
-            if (result != null) {
-                known = bucket
-                return result
+    private fun stored(): String {
+        storedBucket?.let { return normalizeFirebaseStorageBucket(it()) }
+        return normalizeFirebaseStorageBucket(settingsManager?.getFirebaseStorageBucket().orEmpty())
+    }
+
+    /** The settled bucket, or the stored one (which then settles it). */
+    private fun known(): String? {
+        settled?.let { return it }
+        return stored().ifBlank { null }?.also { settled = it }
+    }
+
+    /** Settles the bucket on the candidate where one of the files of [photoId] exists. */
+    private suspend fun resolve(photoId: String): String? {
+        known()?.let { return it }
+        for (bucket in candidates()) {
+            for (path in listOf(PhotoBoothShare.photoPath(orgId, photoId), PhotoBoothShare.thumbPath(orgId, photoId))) {
+                if (stateIn(bucket, path) == StorageObjectState.EXISTS) {
+                    settled = bucket
+                    return bucket
+                }
             }
         }
+        return null
+    }
+
+    override suspend fun bucketFor(photoIds: Collection<String>): String? {
+        known()?.let { return it }
+        for (id in photoIds) resolve(id)?.let { return it }
         return null
     }
 
@@ -72,35 +102,46 @@ class FirebasePhotoBoothAdminStorage(
 
     override suspend fun photoBytes(photoId: String): ByteArray? = bytes(PhotoBoothShare.photoPath(orgId, photoId))
 
-    private suspend fun bytes(path: String): ByteArray? =
-        firstAnswer { firebaseStorageGetBytes(it, path, platformContext, PHOTO_READ_MAX_BYTES, quiet = true) }
-
-    override suspend fun delete(photoId: String): Boolean = bothFiles(photoId) { path ->
-        // A delete on the wrong bucket also answers "gone", so the bucket that holds the file is found first.
-        var unsure = false
-        for (bucket in buckets()) {
-            when (stateIn(bucket, path)) {
-                StorageObjectState.EXISTS -> {
-                    val ok = try {
-                        firebaseStorageDeleteObject(bucket, path, platformContext)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        false
-                    }
-                    if (ok) known = bucket
-                    return@bothFiles ok
-                }
-                StorageObjectState.MISSING -> Unit
-                else -> unsure = true
+    private suspend fun bytes(path: String): ByteArray? {
+        val known = known()
+        for (bucket in if (known != null) listOf(known) else candidates()) {
+            val result = try {
+                getBytes(bucket, path)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (result != null) {
+                // The file was read there: this is the bucket of the photos.
+                settled = bucket
+                return result
             }
         }
-        !unsure
+        return null
     }
 
-    override suspend fun setOpenUntil(photoId: String, value: String): Boolean = bothFiles(photoId) { path ->
-        var unsure = false
-        for (bucket in buckets()) {
+    override suspend fun delete(photoId: String): Boolean {
+        val bucket = resolve(photoId) ?: return false
+        return bothFiles(photoId) { path ->
+            // A delete answers "gone" for a file that was never there, so the file's state is asked first.
+            when (stateIn(bucket, path)) {
+                StorageObjectState.EXISTS -> try {
+                    deleteObject(bucket, path)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    false
+                }
+                StorageObjectState.MISSING -> true
+                else -> false
+            }
+        }
+    }
+
+    override suspend fun setOpenUntil(photoId: String, value: String): Boolean {
+        val bucket = resolve(photoId) ?: return false
+        return bothFiles(photoId) { path ->
             val result = try {
                 setMetadata(bucket, path, value)
             } catch (e: CancellationException) {
@@ -109,13 +150,12 @@ class FirebasePhotoBoothAdminStorage(
                 StorageObjectState.FAILED
             }
             when (result) {
-                StorageObjectState.EXISTS -> { known = bucket; return@bothFiles true }
-                StorageObjectState.MISSING -> Unit
-                else -> unsure = true
+                StorageObjectState.EXISTS -> true
+                // A file that is not there is already closed; it cannot be extended.
+                StorageObjectState.MISSING -> value == "0"
+                else -> false
             }
         }
-        // A file that is nowhere is already closed; it cannot be extended.
-        !unsure && value == "0"
     }
 
     /**
@@ -129,28 +169,16 @@ class FirebasePhotoBoothAdminStorage(
     }
 
     private suspend fun stateIn(bucket: String, path: String): StorageObjectState = try {
-        firebaseStorageObjectState(bucket, path, platformContext)
+        objectState(bucket, path)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         StorageObjectState.FAILED
     }
 
+    /** The state in the settled bucket; unknown (FAILED) while no bucket is settled. */
     override suspend fun state(path: String): StorageObjectState {
-        var denied = false
-        var failed = false
-        for (bucket in buckets()) {
-            when (stateIn(bucket, path)) {
-                StorageObjectState.EXISTS -> { known = bucket; return StorageObjectState.EXISTS }
-                StorageObjectState.DENIED -> denied = true
-                StorageObjectState.FAILED -> failed = true
-                StorageObjectState.MISSING -> Unit
-            }
-        }
-        return when {
-            denied -> StorageObjectState.DENIED
-            failed -> StorageObjectState.FAILED
-            else -> StorageObjectState.MISSING
-        }
+        val bucket = known() ?: return StorageObjectState.FAILED
+        return stateIn(bucket, path)
     }
 }

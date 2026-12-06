@@ -271,14 +271,17 @@ class EventManagerViewModel(
         val org = photoBoothAdminOrgId().ifBlank { return null }
         photoBoothAdminRunnerCached?.let { (cachedOrg, runner) -> if (cachedOrg == org) return runner }
         val admin = photoBoothAdmin() ?: return null
+        val readiness = photoBoothShareReadiness
         return com.eventmanager.app.photobooth.admin.PhotoBoothAdminRunner(
             viewModelScope, admin::deletePhotos, admin::closeLink, admin::createLink,
+            // A link is only made when its QR code leads to the download page.
+            sitePublished = { readiness?.siteHasPage() },
         ).also { photoBoothAdminRunnerCached = org to it }
     }
 
     /**
      * The admin side of the booth's photos and links for the active organisation. Null without Firebase. A new link
-     * names the first bucket candidate, the one the booth's uploads try first.
+     * names the bucket the admin storage has settled on (the one that holds the photos).
      */
     fun photoBoothAdmin(): com.eventmanager.app.photobooth.admin.PhotoBoothAdmin? {
         val org = photoBoothAdminOrgId().ifBlank { return null }
@@ -293,12 +296,6 @@ class EventManagerViewModel(
             newLinkId = NanoIdGenerator::generatePhotoBoothLinkId,
             linkUrl = { linkId -> settings.photoBoothLinkUrl(org, linkId) },
             orgName = { settings.getEmailAssociationName().trim() },
-            bucket = {
-                com.eventmanager.app.data.remote.firebaseStorageBucketCandidates(
-                    settings.getFirebaseStorageBucket(),
-                    settings.getFirebaseProjectId(),
-                ).firstOrNull().orEmpty()
-            },
         )
     }
 
@@ -343,7 +340,7 @@ class EventManagerViewModel(
     /**
      * Sends the selection of the booth's session [epoch] and creates its link. The outcome goes straight to the
      * booth's screen: the link is never kept here. A refusal forgets that sharing was confirmed ready, so the next
-     * check probes the rules again.
+     * check probes the rules again; a Storage refusal also makes that check answer "not in service" for ten minutes.
      */
     suspend fun sharePhotoBoothSelection(epoch: Int, onProgress: (Int, Int) -> Unit): ShareOutcome {
         if (!isPhotoBoothShareSignedIn()) return ShareOutcome.Failed(ShareFailure.NOT_SIGNED_IN)
@@ -355,6 +352,8 @@ class EventManagerViewModel(
         if (outcome is ShareOutcome.Failed && outcome.reason == ShareFailure.DENIED) {
             val org = resolveActiveFirebaseOrgIdForWrites()
             if (org.isNotBlank()) settings.setPhotoBoothShareReadyVersion(org, 0)
+            // The next groups are told before they shoot, for a while, instead of at the QR code.
+            if (outcome.storageRefused) photoBoothShareReadiness?.noteStorageRefused()
         }
         return outcome
     }

@@ -404,7 +404,10 @@ class FirestoreCodecAndRulesShapeTest {
         val read = catchAll.substringAfter("allow read:").substringBefore("allow write:")
         val write = catchAll.substringAfter("allow write:")
         // Reads match the request path because `document` is unbound for list queries.
+        // The leading `!` makes it an exclusion: without it both collections would open to every member.
+        assertTrue(read.contains("!string(request.path).matches('(?s)"), "the read is an exclusion over the whole path")
         assertTrue(read.contains("photoBooth(Photos|Links)"))
+        assertTrue(read.contains("mailOutbox"), "pending mails are never listed by members")
         for (name in listOf("photoBoothPhotos", "photoBoothLinks")) {
             assertTrue(write.contains("document[0] != '$name'"))
         }

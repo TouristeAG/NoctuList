@@ -233,4 +233,51 @@ class PhotoBoothGalleryModelTest {
         assertEquals(AdminLinkOutcome.Failed(ShareFailure.DENIED), runner.state.value.createOutcome)
         assertFalse(called)
     }
+
+    @Test
+    fun aCreationAndAClosingNeverRunTogether() = runBlocking<Unit> {
+        val release = CompletableDeferred<Unit>()
+        val runner = PhotoBoothAdminRunner(
+            scope = CoroutineScope(SupervisorJob()),
+            deletePhotos = { AdminBatch(it.size, 0) },
+            closeLink = { _, _ -> release.await(); CloseOutcome(true, 0) },
+            createLink = { _, _ -> release.await(); AdminLinkOutcome.Failed(ShareFailure.OFFLINE) },
+        )
+        assertTrue(runner.close(link, listOf(link)))
+        assertFalse(runner.create(listOf(photo(0, 0)), 24, siteKnown = true), "no creation while a closing runs")
+        release.complete(Unit)
+        runner.idle()
+        val second = CompletableDeferred<Unit>()
+        val other = PhotoBoothAdminRunner(
+            scope = CoroutineScope(SupervisorJob()),
+            deletePhotos = { AdminBatch(it.size, 0) },
+            closeLink = { _, _ -> CloseOutcome(true, 0) },
+            createLink = { _, _ -> second.await(); AdminLinkOutcome.Failed(ShareFailure.OFFLINE) },
+        )
+        assertTrue(other.create(listOf(photo(0, 0)), 24, siteKnown = true))
+        assertFalse(other.close(link, listOf(link)), "no closing while a creation runs")
+        second.complete(Unit)
+        other.idle()
+        assertTrue(other.close(link, listOf(link)))
+        other.idle()
+    }
+
+    @Test
+    fun aSiteWithoutTheDownloadPageGetsNoLink() = runBlocking<Unit> {
+        var called = false
+        var published: Boolean? = false
+        val runner = PhotoBoothAdminRunner(
+            scope = CoroutineScope(SupervisorJob()),
+            deletePhotos = { AdminBatch(it.size, 0) },
+            closeLink = { _, _ -> CloseOutcome(true, 0) },
+            createLink = { _, _ -> called = true; AdminLinkOutcome.Failed(ShareFailure.OFFLINE) },
+            sitePublished = { published },
+        )
+        assertTrue(runner.create(listOf(photo(0, 0)), 24, siteKnown = true))
+        assertEquals(AdminLinkOutcome.Failed(ShareFailure.DENIED), runner.idle().createOutcome)
+        published = null
+        assertTrue(runner.create(listOf(photo(0, 0)), 24, siteKnown = true))
+        assertEquals(AdminLinkOutcome.Failed(ShareFailure.OFFLINE), runner.idle().createOutcome)
+        assertFalse(called)
+    }
 }

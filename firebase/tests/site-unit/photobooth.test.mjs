@@ -14,6 +14,7 @@ const {
   fileNameFrom,
   buttonMode,
   safePath,
+  everyPhotoMissing,
 } = await import("../site/photobooth-common.js");
 const { parseOrgPath } = await import("../site/firebase-env.js");
 const { TRANSLATIONS } = await import("../site/photobooth-i18n.js");
@@ -182,6 +183,21 @@ test("buttonMode: share only once every fetchable file is in memory", () => {
   assert.equal(buttonMode({ ...base, failed: 8 }), "direct");
   assert.equal(buttonMode({ ...base, total: 1, ready: 1 }), "share");
   assert.equal(buttonMode({ ...base, total: 0 }), "direct");
+});
+
+test("everyPhotoMissing: the page closes only when no thumbnail could be shown", () => {
+  assert.equal(everyPhotoMissing(1, 5), false, "the first photo deleted: the four others stay");
+  assert.equal(everyPhotoMissing(4, 5), false);
+  assert.equal(everyPhotoMissing(5, 5), true);
+  assert.equal(everyPhotoMissing(1, 1), true);
+  assert.equal(everyPhotoMissing(0, 0), false);
+});
+
+test("page script: the first photo is treated like the others", () => {
+  const page = site("photobooth.js");
+  const body = page.slice(page.indexOf("function markMissing("), page.indexOf("function buildGrid("));
+  assert.ok(!/i === 0/.test(body), "no special case for the first thumbnail");
+  assert.ok(/everyPhotoMissing\(/.test(body), "the closed card only when every thumbnail failed");
 });
 
 test("formatUntil: a readable date in each language", () => {

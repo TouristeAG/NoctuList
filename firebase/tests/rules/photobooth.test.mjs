@@ -1,5 +1,6 @@
 // Security rules for the PhotoBooth shared photo records and download links. Run with `npm run test:rules`.
 import { after, before, beforeEach, describe, test } from "node:test";
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
@@ -256,6 +257,36 @@ describe("regression: other collections unchanged", () => {
   });
 });
 
+describe("the exclusion of the catch-all read", () => {
+  test("anIdWithALineBreakDoesNotEscapeIt", async () => {
+    // Only the Admin SDK could create such an id; the record must stay admin-only all the same.
+    const odd = "abcdefghij\nklmnopqrs";
+    await seed(async (db) => {
+      await setDoc(doc(db, path(`photoBoothPhotos/${odd}`)), photo());
+      await setDoc(doc(db, path(`photoBoothPhotos/${PHOTO_ID}/sub/a\nb`)), { v: 1 });
+    });
+    const db = staff("staff1").firestore();
+    await assertFails(getDoc(doc(db, path(`photoBoothPhotos/${odd}`))));
+    await assertFails(getDoc(doc(db, path(`photoBoothPhotos/${PHOTO_ID}/sub/a\nb`))));
+    await assertSucceeds(getDoc(doc(staff("admin1").firestore(), path(`photoBoothPhotos/${odd}`))));
+  });
+
+  test("membersGetAPendingMailByIdButNeverListTheOutbox", async () => {
+    const mail = {
+      schema: 1, status: "PENDING", to: "lea@mail.example", raw: "From: x@y.example\r\n\r\nbody",
+      fromName: "Asso", createdBy: "staff1", createdAt: Date.now(),
+    };
+    await seed((db) => setDoc(doc(db, path("mailOutbox/m1")), mail));
+    for (const uid of ["staff1", "admin1"]) {
+      const db = staff(uid).firestore();
+      await assertSucceeds(getDoc(doc(db, path("mailOutbox/m1"))));
+      await assertFails(getDocs(collection(db, path("mailOutbox"))));
+    }
+    await assertSucceeds(setDoc(doc(staff("staff1").firestore(), path("mailOutbox/m2")), mail));
+    await assertSucceeds(deleteDoc(doc(staff("staff1").firestore(), path("mailOutbox/m2"))));
+  });
+});
+
 describe("storage", () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46]);
   const FILE = `${PHOTO_ID}.jpg`;
@@ -287,6 +318,14 @@ describe("storage", () => {
       const m = staff("staff1");
       await assertSucceeds(upload(m, FILE, upMeta(hour())));
       await assertSucceeds(upload(m, THUMB, upMeta(hour())));
+    });
+    test("theAppsCacheControlIsAcceptedAndAnAdminStillClosesTheFile", async () => {
+      const noStore = { cacheControl: "private, max-age=0, no-store" };
+      await assertSucceeds(upload(staff("staff1"), FILE, upMeta(hour(), noStore)));
+      const fileRef = ref(staff("admin1").storage(), file(FILE));
+      await assertSucceeds(updateMetadata(fileRef, { customMetadata: { openUntil: "0" } }));
+      assert.equal((await getMetadata(fileRef)).cacheControl, noStore.cacheControl);
+      await assertFails(getBytes(ref(anon().storage(), file(FILE))));
     });
     test("justUnderThirtyOneDaysIsAccepted", async () => {
       const until = Date.now() + 31 * DAY - 60 * 1000;

@@ -6,12 +6,13 @@ import {
   buttonMode,
   cleanOrgName,
   cleanPhotos,
+  everyPhotoMissing,
   fileNameFrom,
   formatUntil,
   linkState,
   photoUrl,
   safePath,
-} from "./photobooth-common.js?v=pb-2";
+} from "./photobooth-common.js?v=pb-3";
 
 // The download page of a PhotoBooth link (/b/{orgId}/{linkId}). Every failure ends on the same
 // neutral card, and nothing here ever names the link, the organisation or a photo address in the
@@ -154,16 +155,17 @@ function bindLanguage() {
 function markMissing(i) {
   const tile = tiles[i];
   if (!tile || tile.missing) return;
-  if (i === 0) {
-    closePage();
-    return;
-  }
   const missing = document.createElement("span");
   missing.className = "pb-missing";
   missing.textContent = t("missing");
   tile.img.replaceWith(missing);
   tile.missing = missing;
   tile.button.disabled = true;
+  // Files closed while the link document is open: every thumbnail is refused, the closed card shows.
+  if (everyPhotoMissing(tiles.filter((x) => x.missing).length, tiles.length)) {
+    closePage();
+    return;
+  }
   layoutGrid();
   renderAllButton();
 }

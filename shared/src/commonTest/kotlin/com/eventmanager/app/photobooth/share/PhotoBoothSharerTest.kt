@@ -254,10 +254,10 @@ class PhotoBoothSharerTest {
     @Test fun aRulesRefusalIsReportedAsDenied() {
         add("a")
         gateway.failOn = { IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions") }
-        assertEquals(ShareOutcome.Failed(ShareFailure.DENIED), share())
+        assertEquals(ShareOutcome.Failed(ShareFailure.DENIED, storageRefused = false), share())
         gateway.failOn = { null }
         storage.answer = { PhotoBoothPutOutcome.Denied }
-        assertEquals(ShareOutcome.Failed(ShareFailure.DENIED), share())
+        assertEquals(ShareOutcome.Failed(ShareFailure.DENIED, storageRefused = true), share())
     }
 
     @Test fun pausedAndTheUpdateLockReportUpdateRequired() {

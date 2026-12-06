@@ -900,8 +900,8 @@ service cloud.firestore {
     }
 
     // QR e-mails a team device hands to the Cloud Functions when it has no Gmail account of its
-    // own (SiteMailRelay). Only the server answers (Admin SDK); the device reads the answer and
-    // deletes the document.
+    // own (SiteMailRelay). Only the server answers (Admin SDK); the device reads the answer by id
+    // and deletes the document. Never listed: the catch-all below excludes it from reads.
     match /orgs/{orgId}/mailOutbox/{mailId} {
       allow get, delete: if isMember(orgId);
       allow create: if isMember(orgId)
@@ -983,9 +983,11 @@ service cloud.firestore {
 
     match /orgs/{orgId}/{document=**} {
       // The request path, not document: for a list query or a get of the organisation document
-      // itself, document is not bound in this match.
+      // itself, document is not bound in this match. (?s): a line break in an id must not end the
+      // match early. The outbox holds a guest's address while a mail waits: members only get it by
+      // id through its own match.
       allow read: if isMember(orgId)
-        && !string(request.path).matches('.*/orgs/[^/]+/photoBooth(Photos|Links)(/.*)?');
+        && !string(request.path).matches('(?s).*/orgs/[^/]+/(photoBooth(Photos|Links)|mailOutbox)(/.*)?');
       allow write: if isMember(orgId)
         && document[0] != 'photoBoothPhotos'
         && document[0] != 'photoBoothLinks'

@@ -64,19 +64,46 @@ after(async () => {
 });
 
 describe("automatic deletion", () => {
+  // A record's age is the server's creation time: the tests move `now`, not a field.
   test("autoDeleteRemovesOldPhotosAndTheirFiles", async () => {
     const org = newOrg();
-    const now = Date.now();
+    const real = Date.now();
     await db.doc(`orgs/${org}/institutionSettings/photobooth_auto_delete`).set({ value: "30:D" });
-    const old = await addPhoto(org, { takenAtMillis: now - 31 * DAY, openUntil: 0 });
-    const young = await addPhoto(org, { takenAtMillis: now - 29 * DAY });
-    const result = await run(org, now);
-    assert.equal(result.photosDeleted >= 1, true);
-    assert.equal((await record(org, old).get()).exists, false);
-    assert.equal(await exists(pathOf(org, old)), false);
-    assert.equal(await exists(pathOf(org, old, true)), false);
-    assert.equal((await record(org, young).get()).exists, true);
-    assert.equal(await exists(pathOf(org, young)), true);
+    const id = await addPhoto(org, { openUntil: 0 });
+    assert.equal((await run(org, real + 29 * DAY)).photosDeleted, 0);
+    assert.equal((await record(org, id).get()).exists, true, "29 days old: kept");
+    assert.equal(await exists(pathOf(org, id)), true);
+    const result = await run(org, real + 31 * DAY);
+    assert.equal(result.photosDeleted, 1);
+    assert.equal((await record(org, id).get()).exists, false);
+    assert.equal(await exists(pathOf(org, id)), false);
+    assert.equal(await exists(pathOf(org, id, true)), false);
+  });
+
+  test("aPhotoStillOpenThroughALinkIsKeptUntilTheLinkHasEnded", async () => {
+    const org = newOrg();
+    const real = Date.now();
+    await db.doc(`orgs/${org}/institutionSettings/photobooth_auto_delete`).set({ value: "1:D" });
+    // Re-shared by a link that ends in ten days.
+    const id = await addPhoto(org, { openUntil: real + 10 * DAY });
+    await run(org, real + 5 * DAY);
+    assert.equal((await record(org, id).get()).exists, true, "open: kept past its age");
+    assert.equal(await exists(pathOf(org, id)), true);
+    await run(org, real + 10 * DAY + HOUR);
+    assert.equal((await record(org, id).get()).exists, false, "deleted once the link has ended");
+    assert.equal(await exists(pathOf(org, id)), false);
+  });
+
+  test("theAgeComesFromTheServerNotFromTheDeviceClock", async () => {
+    const org = newOrg();
+    const real = Date.now();
+    await db.doc(`orgs/${org}/institutionSettings/photobooth_auto_delete`).set({ value: "1:D" });
+    // A booth whose clock is three days late.
+    const id = await addPhoto(org, { takenAtMillis: real - 3 * DAY, createdAtMillis: real - 3 * DAY, openUntil: 0 });
+    await run(org, real + HOUR);
+    assert.equal((await record(org, id).get()).exists, true, "taken an hour ago by the server's clock");
+    await run(org, real + DAY + HOUR);
+    assert.equal((await record(org, id).get()).exists, false);
   });
 
   test("autoDeleteOffTouchesNothing", async () => {
@@ -93,9 +120,9 @@ describe("automatic deletion", () => {
 
   test("a record is removed even when its files are already gone", async () => {
     const org = newOrg();
-    const now = Date.now();
+    const now = Date.now() + 5 * DAY;
     await db.doc(`orgs/${org}/institutionSettings/photobooth_auto_delete`).set({ value: "1:D" });
-    const old = await addPhoto(org, { takenAtMillis: now - 5 * DAY }, { files: false });
+    const old = await addPhoto(org, {}, { files: false });
     await run(org, now);
     assert.equal((await record(org, old).get()).exists, false);
   });
@@ -137,13 +164,24 @@ describe("links", () => {
 
   test("aLinkWithoutAnyPhotoLeftIsDeleted", async () => {
     const org = newOrg();
-    const now = Date.now();
+    const now = Date.now() + 2 * HOUR;
     const alive = await addPhoto(org);
     await link(org, "orphan").set({ status: "OPEN", expiresAtMillis: now + DAY, photos: [{ id: photoId(), width: 1, height: 1 }] });
     await link(org, "partial").set({ status: "OPEN", expiresAtMillis: now + DAY, photos: [{ id: photoId(), width: 1, height: 1 }, { id: alive, width: 1, height: 1 }] });
     await run(org, now);
     assert.equal((await link(org, "orphan").get()).exists, false);
     assert.equal((await link(org, "partial").get()).exists, true);
+  });
+
+  test("aLinkYoungerThanAnHourIsNeverJudgedEmpty", async () => {
+    const org = newOrg();
+    const real = Date.now();
+    // Its photo was recorded after the run read the records.
+    await link(org, "fresh").set({ status: "OPEN", expiresAtMillis: real + DAY, photos: [{ id: photoId(), width: 1, height: 1 }] });
+    await run(org, real + 30 * 60_000);
+    assert.equal((await link(org, "fresh").get()).exists, true, "young: kept");
+    await run(org, real + 2 * HOUR);
+    assert.equal((await link(org, "fresh").get()).exists, false, "an hour later the empty list counts");
   });
 });
 
@@ -270,7 +308,43 @@ describe("orphans", () => {
   });
 });
 
+describe("outbox", () => {
+  test("anOutboxMailOlderThanAnHourIsDeletedAndAYoungOneIsKept", async () => {
+    const org = newOrg();
+    const real = Date.now();
+    const ref = db.doc(`orgs/${org}/mailOutbox/m1`);
+    await ref.set({ schema: 1, status: "PENDING", to: "lea@mail.example", raw: "x" });
+    await run(org, real + 30 * 60_000);
+    assert.equal((await ref.get()).exists, true, "young: kept");
+    const result = await run(org, real + 2 * HOUR);
+    assert.equal(result.outboxDeleted, 1);
+    assert.equal((await ref.get()).exists, false);
+  });
+});
+
 describe("status and robustness", () => {
+  test("aServerThatOnlyRanTheHourlyTaskWritesItsStatus", async () => {
+    const org = newOrg();
+    const now = Date.now();
+    await run(org, now, true);
+    const data = (await db.doc(`orgs/${org}/portalServer/status`).get()).data();
+    assert.equal(data.photoBoothRunAt, now);
+    assert.equal(data.mail, true);
+    assert.equal(data.lastRunAt, undefined, "lastRunAt stays the portal's own");
+  });
+
+  test("theStatusIsWrittenEvenWhenTheRunIsCutShort", async () => {
+    const org = newOrg();
+    const now = Date.now();
+    const order = [];
+    // The time is already up: the status is still written, and it is written before any other step.
+    await maintainPhotoBoothOrganisation(db, bucket, org, now, false, Date.now() - 1, {
+      beforeStep: (_org, step) => order.push(step),
+    });
+    assert.equal(order[0], "status");
+    assert.equal((await db.doc(`orgs/${org}/portalServer/status`).get()).get("photoBoothRunAt"), now);
+  });
+
   test("theStatusKeepsItsOtherFields", async () => {
     const org = newOrg();
     await touchStatus(db, org);
@@ -296,10 +370,10 @@ describe("status and robustness", () => {
   test("oneFailingOrganisationDoesNotStopTheOthers", async () => {
     const bad = newOrg();
     const good = newOrg();
-    const now = Date.now();
+    const now = Date.now() + 3 * DAY;
     for (const org of [bad, good]) await db.doc(`orgs/${org}/institutionSettings/photobooth_auto_delete`).set({ value: "1:D" });
-    const badOld = await addPhoto(bad, { takenAtMillis: now - 3 * DAY });
-    const old = await addPhoto(good, { takenAtMillis: now - 3 * DAY });
+    const badOld = await addPhoto(bad);
+    const old = await addPhoto(good);
     const result = await runPhotoBoothMaintenance(db, bucket, now, false, {
       beforeStep: (org, step) => {
         if (org === bad && step === "deletion") throw new Error("injected");
@@ -313,10 +387,11 @@ describe("status and robustness", () => {
 
   test("aSecondRunChangesNothing", async () => {
     const org = newOrg();
-    const now = Date.now();
+    const now = Date.now() + 11 * DAY;
     await db.doc(`orgs/${org}/institutionSettings/photobooth_auto_delete`).set({ value: "10:D" });
-    await addPhoto(org, { takenAtMillis: now - 20 * DAY, openUntil: 0 });
-    const kept = await addPhoto(org, { openUntil: now - 5, createdAtMillis: now - 3 * HOUR });
+    await addPhoto(org, { openUntil: 0 });
+    // Still open through a link: kept by the deletion, checked by the orphan step.
+    const kept = await addPhoto(org, { openUntil: now + HOUR });
     await link(org, "l1").set({ status: "OPEN", expiresAtMillis: now - 9 * DAY, photos: [{ id: photoId(), width: 1, height: 1 }] });
     await run(org, now);
     const snapshot = async () => ({
@@ -328,6 +403,6 @@ describe("status and robustness", () => {
     const second = await run(org, now);
     assert.deepEqual(await snapshot(), before);
     assert.equal(second.photosDeleted + second.linksDeleted + second.sealed + second.orphans, 0);
-    assert.equal((await record(org, kept).get()).get("sealedAtMillis"), now);
+    assert.equal((await record(org, kept).get()).get("filesCheckedAtMillis"), now);
   });
 });

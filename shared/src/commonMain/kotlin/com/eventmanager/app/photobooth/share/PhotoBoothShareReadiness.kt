@@ -5,7 +5,7 @@ import com.eventmanager.app.data.remote.NOCTULIST_FIRESTORE_RULES_VERSION
 import com.eventmanager.app.data.remote.isFirestorePermissionDenied
 import com.eventmanager.app.data.utils.NanoIdGenerator
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,6 +19,10 @@ enum class ShareReadiness { READY, NOT_PUBLISHED, NOT_SIGNED_IN, UNKNOWN }
  * The rules are tested with a probe: under the current rules a member's write of a document that is not
  * a valid link into the links collection is refused; under the previous rules the general member rule
  * accepts it (the probe is then removed). Logs nothing: no organisation, probe id or address.
+ *
+ * The Storage rules cannot be probed by a member without writing a photo, so a refusal of a real upload is
+ * remembered ([noteStorageRefused]), in memory only: for [STORAGE_REFUSAL_HOLD_MS] the check answers
+ * NOT_PUBLISHED, so the next groups are told before they shoot; then one share is let through again.
  */
 class PhotoBoothShareReadiness(
     private val gateway: FirestoreGateway,
@@ -30,10 +34,26 @@ class PhotoBoothShareReadiness(
     private val readyVersion: () -> Int,
     private val saveReadyVersion: (Int) -> Unit,
     private val newProbeId: () -> String = NanoIdGenerator::generatePhotoBoothLinkId,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
+    /** Organisation and time of the last Storage refusal of an upload. */
+    @Volatile private var storageRefused: Pair<String, Long>? = null
+
+    /** A photo upload of the active organisation was refused by the Storage rules. */
+    fun noteStorageRefused() {
+        val org = orgId().trim()
+        if (org.isNotBlank()) storageRefused = org to now()
+    }
+
     suspend fun check(): ShareReadiness {
         val org = orgId().trim()
         if (!isSignedIn() || org.isBlank()) return ShareReadiness.NOT_SIGNED_IN
+        storageRefused?.let { (refusedOrg, at) ->
+            if (refusedOrg == org) {
+                if (now() - at in 0 until STORAGE_REFUSAL_HOLD_MS) return ShareReadiness.NOT_PUBLISHED
+                storageRefused = null
+            }
+        }
         if (readyVersion() == NOCTULIST_FIRESTORE_RULES_VERSION) return ShareReadiness.READY
         if (siteBase().trim().trimEnd('/').isEmpty()) return ShareReadiness.UNKNOWN
         when (siteHasPage()) {
@@ -97,6 +117,7 @@ class PhotoBoothShareReadiness(
     companion object {
         const val SITE_MARKER = "noctulist-photobooth-page 1"
         const val PAGE = "/photobooth.html"
+        const val STORAGE_REFUSAL_HOLD_MS = 10 * 60_000L
     }
 }
 
@@ -107,7 +128,7 @@ private const val FETCH_MAX_BYTES = 64 * 1024
 suspend fun photoBoothFetchText(url: String): String? = withContext(Dispatchers.IO) {
     var connection: HttpURLConnection? = null
     try {
-        connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        connection = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = FETCH_TIMEOUT_MS
             readTimeout = FETCH_TIMEOUT_MS

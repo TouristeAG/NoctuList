@@ -6,6 +6,12 @@ import kotlinx.serialization.json.put
 class StorageMultipartBody(val contentType: String, val bytes: ByteArray)
 
 /**
+ * Cache-Control of every booth upload: no shared cache may keep a photo, and a browser keeps no copy on disk, so a
+ * photo is only ever served while the Storage rules still allow it.
+ */
+const val PHOTO_BOOTH_CACHE_CONTROL = "private, max-age=0, no-store"
+
+/**
  * Body of a Firebase Storage REST upload that sets the object's metadata in the same request
  * (`X-Goog-Upload-Protocol: multipart`): a JSON part, then the JPEG part.
  * Throws [IllegalArgumentException] if [boundary] occurs in the JSON or in the JPEG; the caller picks another one.
@@ -21,6 +27,7 @@ fun storageMultipartBody(
     val json = buildJsonObject {
         put("name", objectName)
         put("contentType", "image/jpeg")
+        put("cacheControl", PHOTO_BOOTH_CACHE_CONTROL)
         if (contentDisposition != null) put("contentDisposition", contentDisposition)
         put("metadata", buildJsonObject { customMetadata.forEach { (k, v) -> put(k, v) } })
     }.toString().toByteArray(Charsets.UTF_8)
