@@ -3369,7 +3369,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_admin_auto_delete_off_hint">Kept photos stay in the gallery</string>
     <string name="photobooth_admin_auto_delete_on_hint">Kept photos are deleted %1$s after they were sent</string>
     <string name="photobooth_admin_auto_delete_unavailable">To turn it on, first publish the server from the computer</string>
-    <string name="photobooth_admin_auto_delete_waiting">Nothing is deleted for now: the server does not handle it yet</string>
+    <string name="photobooth_admin_auto_delete_waiting">Nothing is deleted until the server is running</string>
     <string name="photobooth_admin_auto_delete_age">Maximum age</string>
     <string name="photobooth_admin_age">%1$d %2$s</string>
     <string name="photobooth_admin_unit_days_one">day</string>
@@ -3400,7 +3400,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_service_rules_to_publish">The published rules predate the PhotoBooth: sharing links are refused.</string>
     <string name="photobooth_service_storage_to_publish">The published rules do not know the PhotoBooth photos yet: sending them is refused.</string>
     <string name="photobooth_service_storage_admin_only">Only an administrator of the organisation can check this.</string>
-    <string name="photobooth_service_storage_after_photo">This is checked once the gallery has shown a photo. Open it, then check again.</string>
+    <string name="photobooth_service_storage_after_photo">This is checked once the gallery has shown a photo. Open the gallery, then check again.</string>
     <string name="photobooth_service_server_not_installed">Optional. Without the server, the PhotoBooth, the QR code and the gallery work. Sending by e-mail and automatic deletion do not.</string>
     <string name="photobooth_service_server_to_publish">The server has not run the PhotoBooth task yet. If it was just published, come back in an hour; otherwise, publish it again.</string>
     <string name="photobooth_service_server_late">The server has not done its hourly task for more than three hours. Automatic deletion is waiting.</string>

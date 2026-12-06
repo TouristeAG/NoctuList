@@ -3366,7 +3366,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_admin_auto_delete_off_hint">Les photos gardées restent dans la galerie</string>
     <string name="photobooth_admin_auto_delete_on_hint">Les photos gardées sont supprimées %1$s après leur envoi</string>
     <string name="photobooth_admin_auto_delete_unavailable">Pour l'activer, publiez d'abord le serveur depuis l'ordinateur</string>
-    <string name="photobooth_admin_auto_delete_waiting">Rien n'est supprimé pour l'instant&#160;: le serveur ne s'en occupe pas encore</string>
+    <string name="photobooth_admin_auto_delete_waiting">Rien n'est supprimé tant que le serveur ne tourne pas</string>
     <string name="photobooth_admin_auto_delete_age">Âge maximum</string>
     <string name="photobooth_admin_age">%1$d %2$s</string>
     <string name="photobooth_admin_unit_days_one">jour</string>
@@ -3397,7 +3397,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_service_rules_to_publish">Les règles publiées datent d'avant le PhotoBooth : les liens de partage sont refusés.</string>
     <string name="photobooth_service_storage_to_publish">Les règles publiées ne connaissent pas encore les photos du PhotoBooth : leur envoi est refusé.</string>
     <string name="photobooth_service_storage_admin_only">Seul un administrateur de l'organisation peut vérifier ce point.</string>
-    <string name="photobooth_service_storage_after_photo">Ce point se vérifie quand la galerie a affiché une photo. Ouvrez-la, puis vérifiez à nouveau.</string>
+    <string name="photobooth_service_storage_after_photo">Ce point se vérifie quand la galerie a affiché une photo. Ouvrez la galerie, puis vérifiez à nouveau.</string>
     <string name="photobooth_service_server_not_installed">Facultatif. Sans serveur, le PhotoBooth, le QR code et la galerie fonctionnent. L'envoi par e-mail et la suppression automatique, non.</string>
     <string name="photobooth_service_server_to_publish">Le serveur n'a pas encore fait la tâche du PhotoBooth. S'il vient d'être publié, revenez dans une heure ; sinon, republiez-le.</string>
     <string name="photobooth_service_server_late">Le serveur n'a pas fait sa tâche horaire depuis plus de trois heures. La suppression automatique attend.</string>

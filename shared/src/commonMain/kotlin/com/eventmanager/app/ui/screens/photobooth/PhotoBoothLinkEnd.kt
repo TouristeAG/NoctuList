@@ -23,14 +23,18 @@ internal fun linkEndParts(
     val day = if (locale.language == "la") {
         latinDay(at.toLocalDate(), withYear)
     } else {
-        DateTimeFormatter.ofPattern(dayPattern(locale.language, withYear), locale).format(at)
+        DateTimeFormatter.ofPattern(dayPattern(locale.language, withYear, at.dayOfMonth == 1), locale).format(at)
     }
     val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
     return day to time
 }
 
-/** Weekday, day and month in the order and with the words each language uses; the year only when asked. */
-private fun dayPattern(language: String, withYear: Boolean): String = when (language) {
+/**
+ * Weekday, day and month in the order and with the words each language uses; the year only when asked. French
+ * writes the first of the month "1er".
+ */
+private fun dayPattern(language: String, withYear: Boolean, firstOfMonth: Boolean): String = when (language) {
+    "fr" -> (if (firstOfMonth) "EEEE d'er' MMMM" else "EEEE d MMMM") + if (withYear) " y" else ""
     "es" -> if (withYear) "EEEE d 'de' MMMM 'de' y" else "EEEE d 'de' MMMM"
     "hi" -> if (withYear) "EEEE, d MMMM y" else "EEEE, d MMMM"
     "zh" -> if (withYear) "y年M月d日EEEE" else "M月d日EEEE"
