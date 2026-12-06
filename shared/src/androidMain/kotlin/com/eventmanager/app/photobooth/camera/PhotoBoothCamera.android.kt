@@ -20,6 +20,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -209,8 +210,18 @@ internal class AndroidPhotoBoothCamera(
             .setTargetRotation(rotation)
             .build()
         // In-memory captures are never mirrored by CameraX, front lens included.
+        // About the size the photo is made at (2400 px long edge), 4:3: the decode never has to bring a 12 MP
+        // JPEG down, which a tablet's heap may not afford with four shots in memory.
         val captureUseCase = ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setResolutionSelector(
+                ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                    .setResolutionStrategy(
+                        ResolutionStrategy(Size(2400, 1800), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                    )
+                    .build()
+            )
             .setTargetRotation(rotation)
             .build()
         analysisUseCase.setAnalyzer(analysisExecutor, ::analyze)
@@ -247,6 +258,8 @@ internal class AndroidPhotoBoothCamera(
             _status.value = CameraStatus.READY
         } catch (_: Exception) {
             // A malformed frame is skipped; the next one replaces it.
+        } catch (_: OutOfMemoryError) {
+            // A tight heap (a photo developing) drops a preview frame instead of ending the app.
         } finally {
             image.close()
         }

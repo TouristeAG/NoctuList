@@ -26,7 +26,7 @@ private fun curve(vararg points: Pair<Float, Float>) = ToneCurve(points.toList()
 
 /**
  * Colour looks "in the manner of" known film stocks. Every curve ends at 0.94..0.98 so highlights roll off instead of
- * clipping, and tints stay weak (at most 0.14) so skin keeps its colour.
+ * clipping, and tints stay weak (at most 0.14 here, 0.16 for the Photomaton's sepia) so skin keeps its colour.
  */
 enum class FilmStock(val look: FilmLook) {
     // Soft contrast, warm peach highlights, low saturation: the classic flattering portrait negative.

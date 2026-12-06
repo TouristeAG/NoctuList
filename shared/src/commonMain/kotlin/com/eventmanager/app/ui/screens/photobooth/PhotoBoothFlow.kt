@@ -275,7 +275,8 @@ internal suspend fun composeSessionPhoto(
         val prepared = shots.mapIndexed { i, shot -> PhotoComposer.prepareShot(shot, mode, look, renderer, seed + i) }
         // One instant for the file and for the date stamp printed on it.
         val takenAt = System.currentTimeMillis()
-        val print = PhotoComposer.compose(mode, prepared, look, PhotoOverlays(), takenAt, zone)
+        // The prepared shots are this step's own: nothing else reads them.
+        val print = PhotoComposer.compose(mode, prepared, look, PhotoOverlays(), takenAt, zone, shotsAreHandedOver = true)
         val jpeg = PhotoFrameCodec.encodeJpeg(print)
         val thumb = PhotoFrameCodec.encodeJpeg(PhotoFrameOps.scaleToMaxEdge(print, PhotoComposer.THUMB_EDGE))
         val id = NanoIdGenerator.generatePhotoBoothPhotoId()

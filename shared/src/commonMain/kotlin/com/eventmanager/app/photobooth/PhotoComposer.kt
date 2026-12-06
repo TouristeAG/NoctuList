@@ -17,6 +17,10 @@ object PhotoComposer {
     const val POLAROID_WIDTH = 2000
     const val POLAROID_HEIGHT = 2400
     const val THUMB_EDGE = 400
+    const val STRIP_CELL_WIDTH = 1000
+    const val STRIP_CELL_HEIGHT = 750
+    const val GRID_CELL_WIDTH = 1110
+    const val GRID_CELL_HEIGHT = 832
 
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val BLACK = 0xFF000000.toInt()
@@ -32,7 +36,21 @@ object PhotoComposer {
         PhotoBoothMode.POLAROID -> 1 to 1
     }
 
+    /** The size a strip or grid shot is printed at; null for the modes whose shot is not a cell. */
+    fun cellSize(mode: PhotoBoothMode): Pair<Int, Int>? = when (mode) {
+        PhotoBoothMode.STRIP -> STRIP_CELL_WIDTH to STRIP_CELL_HEIGHT
+        PhotoBoothMode.GRID -> GRID_CELL_WIDTH to GRID_CELL_HEIGHT
+        PhotoBoothMode.SINGLE, PhotoBoothMode.POLAROID -> null
+    }
+
     fun prepareShot(raw: PhotoFrame, mode: PhotoBoothMode, look: ResolvedLook, renderer: LookRenderer, seed: Int): PhotoFrame {
+        // Strip and grid: brought to the cell first, so the look is rendered once at the size that is printed.
+        cellSize(mode)?.let { (cw, ch) ->
+            val sameShape = raw.width.toLong() * ch == raw.height.toLong() * cw
+            val cell = if (sameShape) raw else PhotoFrameOps.centerCrop(raw, cw, ch)
+            val sized = if (cell.width == cw && cell.height == ch) cell else PhotoFrameOps.scale(cell, cw, ch)
+            return renderer.render(sized, RenderQuality.FINAL, seed)
+        }
         val (aw, ah) = shotAspect(mode, look)
         val cropped = PhotoFrameOps.centerCrop(raw, aw, ah)
         // The limit binds the delivered file: a framed single is capped so that the shot plus its frame fits.
@@ -81,20 +99,24 @@ object PhotoComposer {
         overlays: PhotoOverlays,
         takenAtMillis: Long,
         zone: ZoneId,
+        /** The caller hands the shots over: a single is drawn on its shot in place instead of on a copy. */
+        shotsAreHandedOver: Boolean = false,
     ): PhotoFrame {
         require(shots.size == mode.shots) { "$mode needs ${mode.shots} shots, got ${shots.size}" }
         val stamp = DateStampRenderer.text(takenAtMillis, zone, look.dateStamp)
         return when (mode) {
-            PhotoBoothMode.SINGLE -> single(shots[0], look, overlays, stamp)
+            PhotoBoothMode.SINGLE -> single(shots[0], look, overlays, stamp, inPlace = shotsAreHandedOver)
             PhotoBoothMode.STRIP -> {
                 val out = PhotoFrameOps.filled(STRIP_WIDTH, STRIP_HEIGHT, background(look))
-                shots.forEachIndexed { i, s -> placeFilled(out, s, 50, 50 + i * 790, 1000, 750) }
+                shots.forEachIndexed { i, s -> placeFilled(out, s, 50, 50 + i * 790, STRIP_CELL_WIDTH, STRIP_CELL_HEIGHT) }
                 drawFooter(out, Rect(50, 3170, 1000, 250), overlays, stamp, look.dateStamp)
                 out
             }
             PhotoBoothMode.GRID -> {
                 val out = PhotoFrameOps.filled(GRID_WIDTH, GRID_HEIGHT, background(look))
-                shots.forEachIndexed { i, s -> placeFilled(out, s, if (i % 2 == 0) 60 else 1230, if (i < 2) 60 else 952, 1110, 832) }
+                shots.forEachIndexed { i, s ->
+                    placeFilled(out, s, if (i % 2 == 0) 60 else 1230, if (i < 2) 60 else 952, GRID_CELL_WIDTH, GRID_CELL_HEIGHT)
+                }
                 drawFooter(out, Rect(60, 1784, 2280, 260), overlays, stamp, look.dateStamp)
                 out
             }
@@ -114,7 +136,7 @@ object PhotoComposer {
     // Percent of [value], rounded to the nearest pixel. [tenths] is in tenths of a percent.
     private fun tenthsOf(value: Int, tenths: Int): Int = ((value.toLong() * tenths + 500) / 1000).toInt()
 
-    /** Crops [shot] to the cell's shape when needed, scales it to exactly fill the cell and draws it. */
+    /** Draws [shot] in the cell: copied as is when prepared at the cell's size, else cropped and scaled to fill it. */
     private fun placeFilled(dst: PhotoFrame, shot: PhotoFrame, x: Int, y: Int, w: Int, h: Int) {
         val fitted = if (shot.width == w && shot.height == h) shot else {
             PhotoFrameOps.scale(PhotoFrameOps.centerCrop(shot, w, h), w, h)
@@ -122,11 +144,11 @@ object PhotoComposer {
         PhotoFrameOps.blit(dst, fitted, x, y)
     }
 
-    private fun single(shot: PhotoFrame, look: ResolvedLook, overlays: PhotoOverlays, stamp: String): PhotoFrame {
+    private fun single(shot: PhotoFrame, look: ResolvedLook, overlays: PhotoOverlays, stamp: String, inPlace: Boolean): PhotoFrame {
         val w = shot.width
         val h = shot.height
         val short = minOf(w, h)
-        val photo = PhotoFrame(w, h, shot.argb.copyOf())
+        val photo = if (inPlace) shot else PhotoFrame(w, h, shot.argb.copyOf())
         when (look.frame) {
             PrintFrame.NONE, PrintFrame.THIN_WHITE -> {
                 val inset = tenthsOf(short, 40)

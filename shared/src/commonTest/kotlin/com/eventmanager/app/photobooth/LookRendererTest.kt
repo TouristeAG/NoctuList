@@ -61,4 +61,12 @@ class LookRendererTest {
         val times = (0 until 15).map { val t = System.nanoTime(); rr.render(src, RenderQuality.PREVIEW, it); (System.nanoTime() - t) / 1_000_000 }
         assertTrue(times.sorted()[7] < 50, "median ${times.sorted()[7]} ms")
     }
+
+    // M13: the grain cell follows the frame's long edge (2400 px is the reference), never below 1 px.
+    @Test fun grainCellScalesWithTheLongEdge() {
+        assertEquals(listOf(1, 1, 2), listOf(640, 1000, 2400).map { LookRenderer.grainCell(2, it) })
+        assertEquals(listOf(2, 3, 6), listOf(640, 1000, 2400).map { LookRenderer.grainCell(6, it) })
+        assertEquals(listOf(1, 1, 1), listOf(640, 1000, 2400).map { LookRenderer.grainCell(1, it) })
+        assertEquals(4, LookRenderer.grainCell(2, 4800))
+    }
 }

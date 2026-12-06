@@ -197,4 +197,42 @@ class PhotoComposerTest {
         val p = PhotoComposer.prepareShot(shot(-1, 1000, 1000), PhotoBoothMode.SINGLE, l, LookRenderer(FilmLook.NONE), 0)
         assertEquals(1000, p.width); assertEquals(1000, p.height)
     }
+
+    // I1: strip and grid shots are rendered at the size of their cell, never at full size and shrunk afterwards.
+
+    @Test fun stripAndGridShotsAreRenderedAtCellSize() {
+        val raw = shot(0xFF808080.toInt(), 2400, 1800)
+        val renderer = LookRenderer(look("contax_t2").look)
+        val strip = PhotoComposer.prepareShot(raw, PhotoBoothMode.STRIP, look("contax_t2"), renderer, 0)
+        assertEquals(1000 to 750, strip.width to strip.height)
+        val grid = PhotoComposer.prepareShot(raw, PhotoBoothMode.GRID, look("contax_t2"), renderer, 0)
+        assertEquals(1110 to 832, grid.width to grid.height)
+    }
+
+    @Test fun smallRawFramesAreBroughtUpToTheCellBeforeTheLook() {
+        val raw = shot(0xFF808080.toInt(), 640, 480)
+        val p = PhotoComposer.prepareShot(raw, PhotoBoothMode.STRIP, look("contax_t2"), LookRenderer(FilmLook.NONE), 0)
+        assertEquals(1000 to 750, p.width to p.height)
+    }
+
+    @Test fun aCellSizedShotIsPlacedWithoutResampling() {
+        val cell = PhotoFrame(1000, 750, IntArray(1000 * 750) { i -> if ((i % 1000 + i / 1000) % 2 == 0) -1 else 0xFF000000.toInt() })
+        val out = PhotoComposer.compose(PhotoBoothMode.STRIP, List(4) { cell }, look("contax_t2"), PhotoOverlays(), 0L, zone)
+        for ((x, y) in listOf(0 to 0, 1 to 0, 0 to 1, 517 to 333, 999 to 749)) {
+            assertEquals(cell.at(x, y), out.at(50 + x, 50 + y), "pixel $x,$y")
+        }
+    }
+
+    @Test fun finalSizesStayTheSameWithFullSizeRawFrames() {
+        val raw = shot(0xFF808080.toInt(), 2400, 1800)
+        val l = look("contax_t2")
+        val r = LookRenderer(FilmLook.NONE)
+        for ((mode, size) in listOf(
+            PhotoBoothMode.STRIP to (1100 to 3420), PhotoBoothMode.GRID to (2400 to 2044), PhotoBoothMode.POLAROID to (2000 to 2400),
+        )) {
+            val prepared = List(mode.shots) { PhotoComposer.prepareShot(raw, mode, l, r, it) }
+            val out = PhotoComposer.compose(mode, prepared, l, PhotoOverlays(), 0L, zone)
+            assertEquals(size, out.width to out.height, "$mode")
+        }
+    }
 }

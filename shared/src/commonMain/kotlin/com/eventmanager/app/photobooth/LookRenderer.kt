@@ -97,7 +97,8 @@ class LookRenderer(private val look: FilmLook) {
         val useVignette = look.vignette > 0f
         val useGrain = look.grain > 0f
         val vignette = look.vignette
-        val cell = look.grainSize.coerceAtLeast(1)
+        // The same film at any size: a strip cell, the preview and a single show grain of the same relative size.
+        val cell = grainCell(look.grainSize, maxOf(w, h))
 
         val colD = FloatArray(if (useVignette) w else 0)
         var invNorm = 0f
@@ -244,22 +245,29 @@ class LookRenderer(private val look: FilmLook) {
         }
     }
 
-    private companion object {
-        const val OPAQUE = -0x1000000 // 0xFF000000
-        const val MIX_SHIFT = 10
-        const val MIX_SCALE = 1 shl MIX_SHIFT
-        const val MIX_HALF = MIX_SCALE / 2
-        const val GRAIN_PEAK = 64f
-        const val HALATION_THRESHOLD = 217 // 0.85 * 255
-        const val HALATION_PEAK = 320f
+    companion object {
+        /** Long edge at which a look's grain size is used as is. */
+        const val GRAIN_REFERENCE_EDGE = 2400
 
-        fun clamp(v: Int): Int = if (v < 0) 0 else if (v > 255) 255 else v
+        /** Grain cell in pixels for a frame of [longEdge]: [grainSize] scaled to the edge, rounded, at least 1. */
+        fun grainCell(grainSize: Int, longEdge: Int): Int =
+            maxOf(1, ((grainSize.toLong() * longEdge + GRAIN_REFERENCE_EDGE / 2) / GRAIN_REFERENCE_EDGE).toInt())
+
+        private const val OPAQUE = -0x1000000 // 0xFF000000
+        private const val MIX_SHIFT = 10
+        private const val MIX_SCALE = 1 shl MIX_SHIFT
+        private const val MIX_HALF = MIX_SCALE / 2
+        private const val GRAIN_PEAK = 64f
+        private const val HALATION_THRESHOLD = 217 // 0.85 * 255
+        private const val HALATION_PEAK = 320f
+
+        private fun clamp(v: Int): Int = if (v < 0) 0 else if (v > 255) 255 else v
 
         // Rec. 601 luma, weights 0.299 / 0.587 / 0.114 in 1/1024ths
-        fun luma(r: Int, g: Int, b: Int): Int = (306 * r + 601 * g + 117 * b + 512) shr 10
+        private fun luma(r: Int, g: Int, b: Int): Int = (306 * r + 601 * g + 117 * b + 512) shr 10
 
         // 0..255. The cheap variant (one multiply round) is enough for the live preview.
-        fun hash(cx: Int, cy: Int, seed: Int, strong: Boolean): Int {
+        private fun hash(cx: Int, cy: Int, seed: Int, strong: Boolean): Int {
             var h = cx * 0x27d4eb2d + cy * 0x165667b1 + seed * -0x61c88647
             h = h xor (h ushr 15)
             h *= -0x7a143595
