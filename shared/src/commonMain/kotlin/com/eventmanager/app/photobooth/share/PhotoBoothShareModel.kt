@@ -20,6 +20,7 @@ object PhotoBoothShare {
     const val MAX_EMAILS_PER_SESSION = 3
     const val SCHEMA = 1L
     const val STATUS_OPEN = "OPEN"
+    const val STATUS_CLOSED = "CLOSED"
     const val ORG_NAME_MAX = 80
 
     private val NAME_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm", Locale.ROOT)
