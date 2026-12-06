@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.shape.CircleShape
@@ -84,7 +85,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-private enum class DesktopSettingsNav {
+internal enum class DesktopSettingsNav {
     // Sync & data, one entry per page. Firebase: Connexion, Équipe, Fonctions en ligne, Sauvegarde.
     // Google Sheets: Connexion, Synchronisation. The selection is not persisted, so no old value
     // ("Sync") needs migrating.
@@ -107,7 +108,7 @@ private enum class DesktopSettingsNav {
     Cloakroom,
 }
 
-private data class DesktopSettingsNavItem(
+internal data class DesktopSettingsNavItem(
     val id: DesktopSettingsNav,
     val title: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -2675,18 +2676,19 @@ private fun DesktopLogViewerDialog(content: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun DesktopSettingsSidebar(
+internal fun DesktopSettingsSidebar(
     items: List<DesktopSettingsNavItem>,
     selected: DesktopSettingsNav,
     onSelect: (DesktopSettingsNav) -> Unit,
     subtitle: String?,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     Column(
         modifier = Modifier
             .width(252.dp)
             .fillMaxHeight()
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(vertical = 20.dp, horizontal = 12.dp),
+            .padding(top = 20.dp, start = 12.dp, end = 12.dp),
     ) {
         Text(
             text = stringResource(Res.string.settings_title),
@@ -2704,43 +2706,52 @@ private fun DesktopSettingsSidebar(
             )
         }
         Spacer(Modifier.height(18.dp))
-        items.forEach { item ->
-            val isSelected = item.id == selected
-            val container = if (isSelected) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                Color.Transparent
+        // The categories no longer fit a short window: they scroll under the fixed title.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(bottom = 20.dp),
+        ) {
+            items.forEach { item ->
+                val isSelected = item.id == selected
+                val container = if (isSelected) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    Color.Transparent
+                }
+                val content = if (isSelected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(container)
+                        .clickable { onSelect(item.id) }
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = null,
+                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = content,
+                        maxLines = 2,
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
             }
-            val content = if (isSelected) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(container)
-                    .clickable { onSelect(item.id) }
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = item.icon,
-                    contentDescription = null,
-                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = content,
-                    maxLines = 2,
-                )
-            }
-            Spacer(Modifier.height(2.dp))
         }
     }
 }
