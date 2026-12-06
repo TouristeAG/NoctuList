@@ -1,5 +1,6 @@
 package com.eventmanager.app.photobooth
 
+import com.eventmanager.app.data.sync.AppLogger
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,18 +41,24 @@ class SessionPhotoStore(private val dir: File) {
     }
 
     fun delete(photo: SessionPhoto) {
-        runCatching { photo.file.delete() }
-        runCatching { photo.thumbFile.delete() }
+        val left = listOf(photo.file, photo.thumbFile).count { f -> !runCatching { f.delete() || !f.exists() }.getOrDefault(false) }
+        // Never the path or the name: one count, so a file that stays on the device can be noticed afterwards.
+        if (left > 0) AppLogger.w(LOG_TAG, "Session photo delete failed: $left file(s) left")
     }
 
     fun clear() = purge(dir)
 
     companion object {
         const val DIR_NAME = "photobooth-session"
+        private const val LOG_TAG = "PhotoBooth"
 
-        /** Deletes everything in the folder (also leftovers of a crashed session). */
+        /**
+         * Deletes everything in the folder (also leftovers of a crashed session). What could not be deleted is
+         * logged as a count and tried again at the next end of session, which purges the whole folder.
+         */
         fun purge(dir: File) {
-            dir.listFiles()?.forEach { runCatching { it.deleteRecursively() } }
+            val left = dir.listFiles()?.count { !runCatching { it.deleteRecursively() }.getOrDefault(false) } ?: 0
+            if (left > 0) AppLogger.w(LOG_TAG, "Session folder purge failed: $left item(s) left")
         }
     }
 }

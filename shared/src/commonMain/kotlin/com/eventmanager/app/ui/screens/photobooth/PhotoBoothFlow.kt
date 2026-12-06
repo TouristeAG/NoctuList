@@ -16,6 +16,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.eventmanager.app.data.sync.AppLogger
 import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.data.utils.NanoIdGenerator
 import com.eventmanager.app.photobooth.BoothScreen
@@ -43,6 +44,7 @@ import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import java.time.ZoneId
 import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -255,12 +257,15 @@ fun PhotoBoothFlow(
     }
 }
 
+private const val PHOTOBOOTH_LOG_TAG = "PhotoBooth"
+
 /** Where the admin check leads when the exit lock is on. */
 enum class PhotoBoothAuthTarget { Exit, Settings }
 
 /**
  * The controller's `process`: prepares each shot with the look, composes the print, encodes it and its thumbnail
- * and saves both in the session folder. Null on any failure; never throws.
+ * and saves both in the session folder. Null on any failure, logged without path, name or id; throws only
+ * [CancellationException].
  */
 internal suspend fun composeSessionPhoto(
     mode: PhotoBoothMode,
@@ -280,9 +285,17 @@ internal suspend fun composeSessionPhoto(
         val jpeg = PhotoFrameCodec.encodeJpeg(print)
         val thumb = PhotoFrameCodec.encodeJpeg(PhotoFrameOps.scaleToMaxEdge(print, PhotoComposer.THUMB_EDGE))
         val id = NanoIdGenerator.generatePhotoBoothPhotoId()
-        val (file, thumbFile) = store.save(id, jpeg, thumb) ?: return@withContext null
-        SessionPhoto(id, mode, file, thumbFile, print.width, print.height, takenAt)
-    } catch (_: Throwable) {
+        val saved = store.save(id, jpeg, thumb)
+        if (saved == null) {
+            AppLogger.w(PHOTOBOOTH_LOG_TAG, "Session photo could not be saved")
+            return@withContext null
+        }
+        SessionPhoto(id, mode, saved.first, saved.second, print.width, print.height, takenAt)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        // The kind of failure only: an exception message may carry a path.
+        AppLogger.w(PHOTOBOOTH_LOG_TAG, "Session photo could not be composed (${e::class.simpleName})")
         null
     }
 }

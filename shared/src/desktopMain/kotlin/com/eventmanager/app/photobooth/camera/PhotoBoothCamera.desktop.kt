@@ -3,6 +3,7 @@ package com.eventmanager.app.photobooth.camera
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import com.eventmanager.app.data.sync.AppLogger
 import com.eventmanager.app.photobooth.PhotoFrame
 import com.eventmanager.app.photobooth.PhotoFrameOps
 import com.eventmanager.app.platform.PlatformContext
@@ -44,6 +45,7 @@ import java.util.concurrent.atomic.AtomicLong
 private const val CAPTURE_MAX_EDGE = 2400
 private const val CAPTURE_TIMEOUT_MS = 2_000L
 private const val NO_FRAME_TIMEOUT_MS = 5_000L
+private const val LOG_TAG = "PhotoBooth"
 private const val PREVIEW_MIN_INTERVAL_MS = 33L
 
 /**
@@ -218,7 +220,8 @@ internal class DesktopPhotoBoothCamera(private val cameraId: String) : PhotoBoot
                 grabLoop(session)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                AppLogger.w(LOG_TAG, "Booth camera stopped (${e::class.simpleName})")
                 _status.value = CameraStatus.UNAVAILABLE
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) {
@@ -258,6 +261,7 @@ internal class DesktopPhotoBoothCamera(private val cameraId: String) : PhotoBoot
             }
             grabber.close()
         }
+        AppLogger.w(LOG_TAG, "Booth camera could not be opened (${webcams.size} camera(s) listed)")
         _status.value = CameraStatus.UNAVAILABLE
         return null
     }
