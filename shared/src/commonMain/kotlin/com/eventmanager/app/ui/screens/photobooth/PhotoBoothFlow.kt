@@ -378,7 +378,7 @@ fun PhotoBoothFlow(
 private fun rememberBoothLinkMail(viewModel: EventManagerViewModel, shared: BoothScreen.Shared): PhotoBoothLinkMail? {
     val locale = Locale.forLanguageTag(LocalAppLocale.current)
     val zone = remember { ZoneId.systemDefault() }
-    val (day, time) = remember(shared.expiresAtMillis, locale, zone) { shareEndParts(shared.expiresAtMillis, locale, zone) }
+    val (day, time) = remember(shared.expiresAtMillis, locale, zone) { linkEndParts(shared.expiresAtMillis, locale, zone) }
     val strings = LinkMailStrings(
         subject = stringResource(Res.string.photobooth_mail_subject),
         intro = stringResource(Res.string.photobooth_mail_intro),

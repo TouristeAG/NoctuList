@@ -94,10 +94,7 @@ import com.eventmanager.app.resources.photobooth_sharing_stay
 import com.eventmanager.app.resources.photobooth_sharing_title
 import com.eventmanager.app.ui.platform.LocalAppLocale
 import com.eventmanager.app.utils.QRCodeUtils
-import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -509,7 +506,7 @@ private fun SharedText(state: BoothScreen.Shared, zone: ZoneId, alignStart: Bool
     CardTitle(stringResource(Res.string.photobooth_shared_title), alignStart, compact)
     Spacer(Modifier.height(if (compact) 16.dp else 22.dp))
     val locale = Locale.forLanguageTag(LocalAppLocale.current)
-    val (day, time) = remember(state.expiresAtMillis, locale, zone) { shareEndParts(state.expiresAtMillis, locale, zone) }
+    val (day, time) = remember(state.expiresAtMillis, locale, zone) { linkEndParts(state.expiresAtMillis, locale, zone) }
     // An icon beside each line where the text is left-aligned; centred text reads better without.
     NoteLine(
         icon = Icons.Outlined.Schedule.takeIf { alignStart },
@@ -625,14 +622,3 @@ private fun PrintCaption(title: String, sizeSp: Float) {
 
 private val PrintInk = Color(0xFF1E1B18)
 private const val QR_SIZE_PX = 720
-
-/**
- * The end of a link as a weekday and a time in [locale]: a link lasts 24 hours, so the weekday names the day
- * without ambiguity.
- */
-internal fun shareEndParts(millis: Long, locale: Locale, zone: ZoneId): Pair<String, String> {
-    val at = Instant.ofEpochMilli(millis).atZone(zone)
-    val day = DateTimeFormatter.ofPattern("EEEE", locale).format(at)
-    val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
-    return day to time
-}

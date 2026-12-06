@@ -301,6 +301,7 @@ internal fun photoCountText(count: Int): String =
     if (count == 1) stringResource(Res.string.photobooth_admin_photo_count_one)
     else stringResource(Res.string.photobooth_admin_photo_count_other, count)
 
+/** A link's lifetime as every PhotoBooth screen writes it: "1 jour", "3 jours", else in hours. */
 @Composable
 internal fun linkHoursText(hours: Int): String = when {
     hours == 24 -> stringResource(Res.string.photobooth_admin_day_one)
@@ -312,13 +313,6 @@ internal fun linkHoursText(hours: Int): String = when {
 internal fun dayTitle(date: LocalDate, locale: Locale): String =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(date)
         .replaceFirstChar { it.titlecase(locale) }
-
-/** "5 December 2026" and "23:41": a link can last a week, so the date carries no weekday but is never ambiguous. */
-internal fun dateAndTime(millis: Long, locale: Locale, zone: ZoneId): Pair<String, String> {
-    val at = Instant.ofEpochMilli(millis).atZone(zone)
-    return DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).format(at) to
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
-}
 
 internal fun shortDate(date: LocalDate, locale: Locale): String =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).format(date)

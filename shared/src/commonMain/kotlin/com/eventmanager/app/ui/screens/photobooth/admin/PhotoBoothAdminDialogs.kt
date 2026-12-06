@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.ui.screens.photobooth.linkEndParts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -110,7 +111,7 @@ private fun rememberAdminLinkSender(
     val untilPattern = stringResource(Res.string.photobooth_shared_until, DAY_MARK, TIME_MARK)
     val mail = remember(viewModel, locale, subject, intro, kept, untilPattern) {
         viewModel.photoBoothLinkMail { url, expiresAtMillis ->
-            val (day, time) = dateAndTime(expiresAtMillis, locale, zone)
+            val (day, time) = linkEndParts(expiresAtMillis, locale, zone)
             val until = untilPattern.replace(DAY_MARK, day).replace(TIME_MARK, time)
             buildLinkMailTexts(LinkMailStrings(subject, intro, until, kept), url)
         }

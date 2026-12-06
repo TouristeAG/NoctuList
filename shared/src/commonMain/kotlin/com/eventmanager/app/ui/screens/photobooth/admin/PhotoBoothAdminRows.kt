@@ -35,8 +35,6 @@ import com.eventmanager.app.resources.photobooth_admin_auto_delete_age
 import com.eventmanager.app.resources.photobooth_admin_auto_delete_off_hint
 import com.eventmanager.app.resources.photobooth_admin_auto_delete_on_hint
 import com.eventmanager.app.resources.photobooth_admin_auto_delete_unavailable
-import com.eventmanager.app.resources.photobooth_admin_days
-import com.eventmanager.app.resources.photobooth_admin_hours
 import com.eventmanager.app.resources.photobooth_admin_link_hours
 import com.eventmanager.app.resources.photobooth_admin_link_hours_hint
 import com.eventmanager.app.resources.photobooth_admin_timer
@@ -75,19 +73,10 @@ internal fun LinkHoursRow(hours: Int, enabled: Boolean, onPick: (Int) -> Unit) {
         options = PhotoBoothConfig.LINK_HOUR_CHOICES,
         selected = hours,
         enabled = enabled,
-        label = { linkHoursLabel(it) },
+        label = { linkHoursText(it) },
         onPick = onPick,
     )
 }
-
-/** Up to a day in hours, beyond in days. */
-@Composable
-private fun linkHoursLabel(hours: Int): String =
-    if (hours <= 24) {
-        stringResource(Res.string.photobooth_admin_hours, hours)
-    } else {
-        stringResource(Res.string.photobooth_admin_days, hours / 24)
-    }
 
 /**
  * The rules of the automatic deletion's controls, without Compose. The switch can always turn a stored value off,

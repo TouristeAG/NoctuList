@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.ui.screens.photobooth.linkEndParts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -199,7 +200,7 @@ private fun ReadyContent(
     val colors = MaterialTheme.colorScheme
     val clipboard = LocalClipboardManager.current
     var copied by remember(ready.url) { mutableStateOf(false) }
-    val (day, time) = dateAndTime(ready.expiresAtMillis, appLocale(), zone)
+    val (day, time) = linkEndParts(ready.expiresAtMillis, appLocale(), zone)
 
     Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
         QrPrint(ready.url, Modifier.width(210.dp).aspectRatio(1f / QR_PRINT_RATIO))

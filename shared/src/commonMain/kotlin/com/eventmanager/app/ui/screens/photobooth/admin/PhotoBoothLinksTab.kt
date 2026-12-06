@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.ui.screens.photobooth.linkEndParts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -192,8 +193,8 @@ private fun LinkCard(
     val compact = isCompactScreen()
     val locale = appLocale()
     val colors = MaterialTheme.colorScheme
-    val (endDay, endTime) = dateAndTime(link.closedAtMillis?.takeIf { !open } ?: link.expiresAtMillis, locale, zone)
-    val (createdDay, createdTime) = dateAndTime(link.createdAtMillis, locale, zone)
+    val (endDay, endTime) = linkEndParts(link.closedAtMillis?.takeIf { !open } ?: link.expiresAtMillis, locale, zone)
+    val (createdDay, createdTime) = linkEndParts(link.createdAtMillis, locale, zone)
     val statusLine = when {
         open -> stringResource(Res.string.photobooth_shared_until, endDay, endTime)
         link.closedAtMillis != null || link.status == PhotoBoothShare.STATUS_CLOSED ->
