@@ -2538,12 +2538,11 @@ async function seal(r) {
 }
 async function orphans(r) {
   const recent = r.now - HOUR;
-  const snap = await photos(r).select("createdAtMillis", "filesCheckedAtMillis").get();
+  const snap = await photos(r).select("filesCheckedAtMillis").get();
   const known = new Set(snap.docs.map((d) => d.id));
   for (const doc of snap.docs) {
     if (!hasTime(r)) return;
-    const created = num(doc.get("createdAtMillis"));
-    if (created === null || created >= recent || doc.get("filesCheckedAtMillis") !== void 0) continue;
+    if (doc.createTime.toMillis() >= recent || doc.get("filesCheckedAtMillis") !== void 0) continue;
     try {
       const [present] = await r.bucket.file(filePath(r, doc.id, false)).exists();
       if (present) {
@@ -2579,9 +2578,9 @@ async function orphans(r) {
     }
   }
 }
-async function maintainPhotoBoothOrganisation(db, bucket, orgId, nowMillis, mailReady) {
+async function maintainPhotoBoothOrganisation(db, bucket, orgId, nowMillis, mailReady, deadline = Date.now() + RUN_BUDGET_MS, hooks = {}) {
   const result = { orgs: 1, photosDeleted: 0, linksDeleted: 0, sealed: 0, orphans: 0, errors: 0 };
-  const run = { db, bucket, orgId, now: nowMillis, deadline: Date.now() + RUN_BUDGET_MS, budget: MAX_DELETIONS, result };
+  const run = { db, bucket, orgId, now: nowMillis, deadline, budget: MAX_DELETIONS, result };
   const steps = [
     ["deletion", autoDelete],
     ["links", cleanLinks],
@@ -2597,6 +2596,7 @@ async function maintainPhotoBoothOrganisation(db, bucket, orgId, nowMillis, mail
   const failed2 = [];
   for (const [name, step] of steps) {
     try {
+      hooks.beforeStep?.(orgId, name);
       await step(run);
     } catch (e) {
       result.errors++;
@@ -2613,11 +2613,12 @@ async function maintainPhotoBoothOrganisation(db, bucket, orgId, nowMillis, mail
   });
   return result;
 }
-async function runPhotoBoothMaintenance(db, bucket, nowMillis, mailReady) {
+async function runPhotoBoothMaintenance(db, bucket, nowMillis, mailReady, hooks = {}) {
+  const deadline = Date.now() + RUN_BUDGET_MS;
   const total = { orgs: 0, photosDeleted: 0, linksDeleted: 0, sealed: 0, orphans: 0, errors: 0 };
   const orgs = await db.collection("orgs").listDocuments();
   for (const org of orgs) {
-    const one = await maintainPhotoBoothOrganisation(db, bucket, org.id, nowMillis, mailReady);
+    const one = await maintainPhotoBoothOrganisation(db, bucket, org.id, nowMillis, mailReady, deadline, hooks);
     for (const key of Object.keys(total)) total[key] += one[key];
   }
   return total;

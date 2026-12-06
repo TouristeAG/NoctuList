@@ -187,12 +187,12 @@ async function seal(r: Run): Promise<void> {
 /** Step 4. */
 async function orphans(r: Run): Promise<void> {
   const recent = r.now - HOUR;
-  const snap = await photos(r).select("createdAtMillis", "filesCheckedAtMillis").get();
+  const snap = await photos(r).select("filesCheckedAtMillis").get();
   const known = new Set(snap.docs.map((d) => d.id));
   for (const doc of snap.docs) {
     if (!hasTime(r)) return;
-    const created = num(doc.get("createdAtMillis"));
-    if (created === null || created >= recent || doc.get("filesCheckedAtMillis") !== undefined) continue;
+    // The server's clock: a device with a late clock must not lose a photo that is still uploading.
+    if (doc.createTime.toMillis() >= recent || doc.get("filesCheckedAtMillis") !== undefined) continue;
     try {
       const [present] = await r.bucket.file(filePath(r, doc.id, false)).exists();
       if (present) {
@@ -229,6 +229,11 @@ async function orphans(r: Run): Promise<void> {
   }
 }
 
+/** For tests: called before each step of an organisation, may throw to make that step fail. */
+export interface MaintenanceHooks {
+  beforeStep?: (orgId: string, step: string) => void;
+}
+
 /** Runs one organisation; each step on its own, so a failing one never stops the others. */
 export async function maintainPhotoBoothOrganisation(
   db: Firestore,
@@ -236,9 +241,11 @@ export async function maintainPhotoBoothOrganisation(
   orgId: string,
   nowMillis: number,
   mailReady: boolean,
+  deadline: number = Date.now() + RUN_BUDGET_MS,
+  hooks: MaintenanceHooks = {},
 ): Promise<MaintenanceResult> {
   const result: MaintenanceResult = { orgs: 1, photosDeleted: 0, linksDeleted: 0, sealed: 0, orphans: 0, errors: 0 };
-  const run: Run = { db, bucket, orgId, now: nowMillis, deadline: Date.now() + RUN_BUDGET_MS, budget: MAX_DELETIONS, result };
+  const run: Run = { db, bucket, orgId, now: nowMillis, deadline, budget: MAX_DELETIONS, result };
   const steps: Array<[string, (r: Run) => Promise<void>]> = [
     ["deletion", autoDelete],
     ["links", cleanLinks],
@@ -254,6 +261,7 @@ export async function maintainPhotoBoothOrganisation(
   const failed: string[] = [];
   for (const [name, step] of steps) {
     try {
+      hooks.beforeStep?.(orgId, name);
       await step(run);
     } catch (e) {
       result.errors++;
@@ -277,11 +285,14 @@ export async function runPhotoBoothMaintenance(
   bucket: PhotoBucket,
   nowMillis: number,
   mailReady: boolean,
+  hooks: MaintenanceHooks = {},
 ): Promise<MaintenanceResult> {
+  // One deadline for the whole run, shared by every organisation.
+  const deadline = Date.now() + RUN_BUDGET_MS;
   const total: MaintenanceResult = { orgs: 0, photosDeleted: 0, linksDeleted: 0, sealed: 0, orphans: 0, errors: 0 };
   const orgs: DocumentReference[] = await db.collection("orgs").listDocuments();
   for (const org of orgs) {
-    const one = await maintainPhotoBoothOrganisation(db, bucket, org.id, nowMillis, mailReady);
+    const one = await maintainPhotoBoothOrganisation(db, bucket, org.id, nowMillis, mailReady, deadline, hooks);
     for (const key of Object.keys(total) as Array<keyof MaintenanceResult>) total[key] += one[key];
   }
   return total;

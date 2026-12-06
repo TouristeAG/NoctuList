@@ -211,28 +211,35 @@ describe("sealing", () => {
 });
 
 describe("orphans", () => {
+  // Records are aged by the server's creation time: the tests move `now`, not a field.
   test("aRecordWithoutItsFileIsRemovedAfterAnHour", async () => {
     const org = newOrg();
-    const now = Date.now();
-    const id = await addPhoto(org, { createdAtMillis: now - 2 * HOUR }, { files: false });
+    const real = Date.now();
+    const id = await addPhoto(org, {}, { files: false });
     await bucket.file(pathOf(org, id, true)).save(JPEG, { resumable: false });
-    await run(org, now);
+    await run(org, real + 2 * HOUR);
     assert.equal((await record(org, id).get()).exists, false);
     assert.equal(await exists(pathOf(org, id, true)), false, "thumbnail removed too");
   });
 
   test("aYoungRecordWithoutFileIsKept", async () => {
     const org = newOrg();
-    const now = Date.now();
-    const id = await addPhoto(org, { createdAtMillis: now - 10 * 60_000 }, { files: false });
-    await run(org, now);
+    const id = await addPhoto(org, {}, { files: false });
+    await run(org, Date.now());
+    assert.equal((await record(org, id).get()).exists, true);
+  });
+
+  test("aRecordFromADeviceWithALateClockIsKeptWhileYoung", async () => {
+    const org = newOrg();
+    const id = await addPhoto(org, { createdAtMillis: Date.now() - 2 * HOUR }, { files: false });
+    await run(org, Date.now());
     assert.equal((await record(org, id).get()).exists, true);
   });
 
   test("an old record with its file is checked once", async () => {
     const org = newOrg();
-    const now = Date.now();
-    const id = await addPhoto(org, { createdAtMillis: now - 2 * HOUR });
+    const now = Date.now() + 2 * HOUR;
+    const id = await addPhoto(org);
     await run(org, now);
     assert.equal((await record(org, id).get()).get("filesCheckedAtMillis"), now);
     await run(org, now + 1000);
@@ -291,15 +298,17 @@ describe("status and robustness", () => {
     const good = newOrg();
     const now = Date.now();
     for (const org of [bad, good]) await db.doc(`orgs/${org}/institutionSettings/photobooth_auto_delete`).set({ value: "1:D" });
-    await addPhoto(bad, { takenAtMillis: "yesterday" });
+    const badOld = await addPhoto(bad, { takenAtMillis: now - 3 * DAY });
     const old = await addPhoto(good, { takenAtMillis: now - 3 * DAY });
-    const result = await run(good, now);
-    assert.equal((await record(good, old).get()).exists, false);
-    assert.equal(result.errors, 0);
-    const all = await runPhotoBoothMaintenance(db, bucket, now, false);
-    assert.equal(all.errors >= 1, true, "the bad record is counted");
-    assert.equal(all.orgs >= 2, true);
-    assert.equal((await db.doc(`orgs/${bad}/portalServer/status`).get()).get("photoBoothRunAt"), now, "the bad organisation still gets its status");
+    const result = await runPhotoBoothMaintenance(db, bucket, now, false, {
+      beforeStep: (org, step) => {
+        if (org === bad && step === "deletion") throw new Error("injected");
+      },
+    });
+    assert.equal(result.errors >= 1, true);
+    assert.equal((await record(good, old).get()).exists, false, "the good organisation is processed");
+    assert.equal((await record(bad, badOld).get()).exists, true, "the failing step did nothing");
+    assert.equal((await db.doc(`orgs/${bad}/portalServer/status`).get()).get("photoBoothRunAt"), now, "later steps of the bad organisation still run");
   });
 
   test("aSecondRunChangesNothing", async () => {
