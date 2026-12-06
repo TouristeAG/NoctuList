@@ -140,12 +140,14 @@ class AppearanceDraftTest {
         assertFalse(off.changed)
     }
 
-    @Test fun aStoredPublicChoiceWithNoCameraOpensWithEveryCameraCheckedAndUnchanged() {
-        val draft = AppearanceDraft(PhotoBoothConfig(publicChoice = true, publicCameras = emptyList()))
+    @Test fun aStoredPublicChoiceWithNoCameraOpensAsTheBoothReadsItOffAndUnchanged() {
+        val stored = PhotoBoothConfig(publicChoice = true, publicCameras = emptyList())
+        assertTrue(camerasOffered(stored).isEmpty())
+        val draft = AppearanceDraft(stored)
+        assertFalse(draft.publicChoice)
         assertFalse(draft.changed)
-        assertEquals(allIds, draft.publicCameras)
+        draft.setPublicChoice(true)
         assertEquals(allIds, draft.config.publicCameras)
-        draft.togglePublicCamera("leica_m3")
         assertTrue(draft.changed)
     }
 }

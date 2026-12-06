@@ -12,9 +12,9 @@ import androidx.compose.runtime.setValue
  * The manual look and the last camera are kept while another tab is chosen, so going back finds them as they were.
  * The public's selection is written only while the choice is on; switched off, the stored selection stays.
  *
- * [stored] is read as the booth reads it: a public list out of museum order, or a public choice that is on with no
- * camera (the booth then offers them all), opens as the same setting in its written form, so opening and closing the
- * editor is never a change.
+ * [stored] is read as the booth reads it ([camerasOffered]): a public list out of museum order opens in museum order,
+ * and a public choice that is on with no camera (the booth then offers none) opens switched off, so opening and
+ * closing the editor is never a change.
  */
 class AppearanceDraft(stored: PhotoBoothConfig) {
     private val initial: PhotoBoothConfig = normalized(stored)
@@ -118,8 +118,8 @@ class AppearanceDraft(stored: PhotoBoothConfig) {
 
         private fun normalized(config: PhotoBoothConfig): PhotoBoothConfig {
             val ordered = museumOrder(config.publicCameras)
-            val cameras = if (config.publicChoice && ordered.isEmpty()) VintageCameras.ALL.map { it.id } else ordered
-            return config.copy(publicCameras = cameras)
+            val offersNone = config.publicChoice && camerasOffered(config).isEmpty()
+            return config.copy(publicChoice = config.publicChoice && !offersNone, publicCameras = ordered)
         }
 
         private fun museumOrder(ids: List<String>): List<String> {
