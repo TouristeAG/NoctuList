@@ -221,6 +221,35 @@ class PhotoBoothAdminTest {
         assertIs<AdminLinkOutcome.Ready>(admin.createLink(List(21) { photo('A') }, 24))
     }
 
+    @Test fun aCoveredPhotoThatCouldNotBeUpdatedIsCounted() = runBlocking<Unit> {
+        storage.failSet = setOf(id('A'))
+        val l = link('L', 'A')
+        val m = link('M', 'A', expires = now + 3 * hour)
+        assertEquals(CloseOutcome(true, 1), admin.closeLink(l, listOf(l, m)))
+    }
+
+    @Test fun aPhotoExtendedOnOneFileOnlyIsRestored() = runBlocking<Unit> {
+        val end = now + 24 * hour
+        val calls = mutableListOf<String>()
+        val realStorage = FirebasePhotoBoothAdminStorage(
+            platformContext = null, settingsManager = null, orgId = "org1",
+            bucketList = { listOf("b1") },
+            setMetadata = { _, path, value ->
+                calls += "${if (path.endsWith("_t.jpg")) "thumb" else "full"}:$value"
+                if (path.endsWith("_t.jpg") && value == end.toString()) StorageObjectState.FAILED else StorageObjectState.EXISTS
+            },
+        )
+        val a = PhotoBoothAdmin(
+            gateway = gateway, storage = realStorage, orgId = "org1", now = { now },
+            newLinkId = { linkId('n') }, linkUrl = { "u" }, orgName = { "Club" }, bucket = { "bkt" },
+        )
+        val outcome = a.createLink(listOf(photo('A', openUntil = 0)), 24)
+        assertIs<AdminLinkOutcome.Failed>(outcome)
+        assertEquals(listOf("full:$end", "thumb:$end", "full:0", "thumb:0"), calls)
+        assertEquals(0.0, writes.single().third["openUntil"])
+        assertTrue(writes.none { it.first == "photoBoothLinks" })
+    }
+
     @Test fun olderThanIsStrict() {
         val photos = listOf(photo('A', taken = 100), photo('B', taken = 200), photo('C', taken = 300))
         assertEquals(listOf(id('A')), PhotoBoothAdmin.olderThan(photos, 200).map { it.id })

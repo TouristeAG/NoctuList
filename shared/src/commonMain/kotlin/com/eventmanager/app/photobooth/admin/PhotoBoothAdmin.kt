@@ -11,7 +11,7 @@ import kotlinx.coroutines.CancellationException
 
 data class AdminBatch(val done: Int, val failed: Int)
 
-/** [photosLeftOpen]: photos whose files could not be closed (counted only when the link itself was closed). */
+/** [photosLeftOpen]: photos whose files could not be updated (counted only when the link itself was closed). */
 data class CloseOutcome(val linkClosed: Boolean, val photosLeftOpen: Int)
 
 sealed interface AdminLinkOutcome {
@@ -88,7 +88,7 @@ class PhotoBoothAdmin(
             val latest = others.filter { o -> o.photos.any { it.id == photo.id } }.maxOfOrNull { it.expiresAtMillis }
             val filesDone = attempt { storage.setOpenUntil(photo.id, latest?.toString() ?: "0") } == true
             if (!filesDone) {
-                if (latest == null) leftOpen++
+                leftOpen++
                 continue
             }
             attempt {
@@ -121,8 +121,9 @@ class PhotoBoothAdmin(
         val written = attempt({ denied = true }) {
             for (photo in unique) {
                 if (photo.openUntil >= end) continue
-                if (!storage.setOpenUntil(photo.id, end.toString())) return@attempt false
+                // Recorded before the write: one file may be extended while the other fails, and both must go back.
                 extended += photo
+                if (!storage.setOpenUntil(photo.id, end.toString())) return@attempt false
                 gateway.setPlainDocument(
                     orgId, PhotoBoothShare.PHOTOS_COLLECTION, photo.id,
                     mapOf("openUntil" to firestoreMillis(end)),
