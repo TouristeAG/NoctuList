@@ -1,7 +1,8 @@
-// The PhotoBooth hourly task: automatic deletion, ended links, download tokens, orphans.
+// The PhotoBooth hourly task: automatic deletion, ended links, download tokens, orphans, old outbox mail.
 // Photos of people are sensitive: every deletion rule here is exact, and nothing outside
 // `orgs/{org}/photoBooth/` of the bucket is ever listed or touched. Logs carry counts and exception
 // class names only, never an id, a path or an address.
+import type { File, GetFilesOptions } from "@google-cloud/storage";
 import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import { institutionSetting } from "./common";
@@ -19,6 +20,7 @@ export interface MaintenanceResult {
   linksDeleted: number;
   sealed: number;
   orphans: number;
+  outboxDeleted: number;
   errors: number;
 }
 
@@ -32,6 +34,8 @@ const MAX_DELETIONS = 500;
 const RUN_BUDGET_MS = 240_000;
 const RULE = /^([1-9][0-9]{0,2}):([DMY])$/;
 const TOKEN_KEY = "firebaseStorageDownloadTokens";
+/** Objects per page of the folder listing: the whole folder is never held in memory at once. */
+const LISTING_PAGE = 500;
 /** `{id}.jpg` or `{id}_t.jpg`, directly in the folder. */
 const FILE_NAME = /^([A-Za-z0-9_-]{21})(_t)?\.jpg$/;
 
@@ -82,6 +86,7 @@ interface Run {
 
 const photos = (r: Run) => r.db.collection(`orgs/${r.orgId}/photoBoothPhotos`);
 const links = (r: Run) => r.db.collection(`orgs/${r.orgId}/photoBoothLinks`);
+const outbox = (r: Run) => r.db.collection(`orgs/${r.orgId}/mailOutbox`);
 const filePath = (r: Run, id: string, thumb: boolean) => `orgs/${r.orgId}/photoBooth/${id}${thumb ? "_t" : ""}.jpg`;
 const hasTime = (r: Run) => Date.now() < r.deadline;
 const canDelete = (r: Run) => r.budget > 0 && hasTime(r);
@@ -90,20 +95,19 @@ async function deleteFiles(r: Run, id: string): Promise<void> {
   for (const thumb of [false, true]) await r.bucket.file(filePath(r, id, thumb)).delete({ ignoreNotFound: true });
 }
 
-/** Step 1. Both files first, then the record: a record never outlives its photo's absence silently. */
+/**
+ * Step 1. Both files first, then the record: a record never outlives its photo's absence silently.
+ * A photo whose link is still open is kept until that link has ended (the end time the guests were
+ * given is kept), and the age is the server's creation time of the record, never the device's clock.
+ */
 async function autoDelete(r: Run): Promise<void> {
   const rule = parseAutoDelete(await institutionSetting(r.db, r.orgId, "photobooth_auto_delete"));
   if (rule === null) return;
   const cutoff = autoDeleteCutoff(r.now, rule);
-  const snap = await photos(r).select("takenAtMillis").get();
+  // Open photos never match: only ended or closed ones are read.
+  const snap = await photos(r).where("openUntil", "<=", r.now).select().get();
   for (const doc of snap.docs) {
-    const taken = num(doc.get("takenAtMillis"));
-    if (taken === null) {
-      // Unreadable: keep it, and say so, rather than guess.
-      r.result.errors++;
-      continue;
-    }
-    if (taken >= cutoff) continue;
+    if (doc.createTime.toMillis() >= cutoff) continue;
     if (!canDelete(r)) break;
     try {
       await deleteFiles(r, doc.id);
@@ -136,11 +140,15 @@ async function cleanLinks(r: Run): Promise<void> {
 }
 
 function linkIsDead(r: Run, data: Data, createdMillis: number, records: Set<string>): boolean {
-  if (data.probe === true) return createdMillis < r.now - HOUR;
+  const young = createdMillis >= r.now - HOUR;
+  if (data.probe === true) return !young;
   const expires = num(data.expiresAtMillis);
   if (expires !== null && expires + LINK_GRACE < r.now) return true;
   const closed = num(data.closedAtMillis);
   if (data.status === "CLOSED" && closed !== null && closed + LINK_GRACE < r.now) return true;
+  // The records were read before the links: a link written during this run may name a photo
+  // recorded after that read. A young link is never judged empty.
+  if (young) return false;
   // Only a well-formed, non-empty list can be found empty of photos.
   const list = data.photos;
   if (!Array.isArray(list) || list.length === 0) return false;
@@ -211,20 +219,45 @@ async function orphans(r: Run): Promise<void> {
     }
   }
   const prefix = `orgs/${r.orgId}/photoBooth/`;
-  const [files] = await r.bucket.getFiles({ prefix });
-  for (const file of files) {
+  let query: GetFilesOptions | null = { prefix, autoPaginate: false, maxResults: LISTING_PAGE };
+  while (query !== null) {
     if (!canDelete(r)) return;
-    const m = FILE_NAME.exec(file.name.slice(prefix.length));
-    if (m === null || known.has(m[1]!)) continue;
-    const born = Date.parse(String(file.metadata.timeCreated ?? ""));
-    if (!Number.isFinite(born) || born >= recent) continue;
+    const [files, next]: [File[], unknown, unknown] = await r.bucket.getFiles(query);
+    for (const file of files) {
+      if (!canDelete(r)) return;
+      const m = FILE_NAME.exec(file.name.slice(prefix.length));
+      if (m === null || known.has(m[1]!)) continue;
+      const born = Date.parse(String(file.metadata.timeCreated ?? ""));
+      if (!Number.isFinite(born) || born >= recent) continue;
+      try {
+        await file.delete({ ignoreNotFound: true });
+        r.budget--;
+        r.result.orphans++;
+      } catch (e) {
+        r.result.errors++;
+        logger.warn("photobooth file not deleted", { exception: errorName(e) });
+      }
+    }
+    query = (next as GetFilesOptions | null | undefined) ?? null;
+  }
+}
+
+/**
+ * Step 5. An e-mail waiting in the outbox holds a guest's address and a link. A device deletes it
+ * once answered or after a minute; one older than an hour was left behind (app closed, server down)
+ * and is removed here, so the address is never kept.
+ */
+async function oldOutbox(r: Run): Promise<void> {
+  const snap = await outbox(r).select().get();
+  for (const doc of snap.docs) {
+    if (!hasTime(r)) return;
+    if (doc.createTime.toMillis() >= r.now - HOUR) continue;
     try {
-      await file.delete({ ignoreNotFound: true });
-      r.budget--;
-      r.result.orphans++;
+      await doc.ref.delete();
+      r.result.outboxDeleted++;
     } catch (e) {
       r.result.errors++;
-      logger.warn("photobooth file not deleted", { exception: errorName(e) });
+      logger.warn("photobooth outbox mail not deleted", { exception: errorName(e) });
     }
   }
 }
@@ -244,19 +277,21 @@ export async function maintainPhotoBoothOrganisation(
   deadline: number = Date.now() + RUN_BUDGET_MS,
   hooks: MaintenanceHooks = {},
 ): Promise<MaintenanceResult> {
-  const result: MaintenanceResult = { orgs: 1, photosDeleted: 0, linksDeleted: 0, sealed: 0, orphans: 0, errors: 0 };
+  const result: MaintenanceResult = { orgs: 1, photosDeleted: 0, linksDeleted: 0, sealed: 0, orphans: 0, outboxDeleted: 0, errors: 0 };
   const run: Run = { db, bucket, orgId, now: nowMillis, deadline, budget: MAX_DELETIONS, result };
   const steps: Array<[string, (r: Run) => Promise<void>]> = [
-    ["deletion", autoDelete],
-    ["links", cleanLinks],
-    ["sealing", seal],
-    ["orphans", orphans],
+    // First: a run cut short (time limit, memory) still tells the app that the server is there.
     [
       "status",
       async (r) => {
         await r.db.doc(`orgs/${r.orgId}/portalServer/status`).set({ photoBoothRunAt: r.now, mail: mailReady }, { merge: true });
       },
     ],
+    ["deletion", autoDelete],
+    ["links", cleanLinks],
+    ["sealing", seal],
+    ["orphans", orphans],
+    ["outbox", oldOutbox],
   ];
   const failed: string[] = [];
   for (const [name, step] of steps) {
@@ -273,6 +308,7 @@ export async function maintainPhotoBoothOrganisation(
     linksDeleted: result.linksDeleted,
     sealed: result.sealed,
     orphans: result.orphans,
+    outboxDeleted: result.outboxDeleted,
     errors: result.errors,
     failedSteps: failed,
   });
@@ -289,7 +325,7 @@ export async function runPhotoBoothMaintenance(
 ): Promise<MaintenanceResult> {
   // One deadline for the whole run, shared by every organisation.
   const deadline = Date.now() + RUN_BUDGET_MS;
-  const total: MaintenanceResult = { orgs: 0, photosDeleted: 0, linksDeleted: 0, sealed: 0, orphans: 0, errors: 0 };
+  const total: MaintenanceResult = { orgs: 0, photosDeleted: 0, linksDeleted: 0, sealed: 0, orphans: 0, outboxDeleted: 0, errors: 0 };
   const orgs: DocumentReference[] = await db.collection("orgs").listDocuments();
   for (const org of orgs) {
     const one = await maintainPhotoBoothOrganisation(db, bucket, org.id, nowMillis, mailReady, deadline, hooks);

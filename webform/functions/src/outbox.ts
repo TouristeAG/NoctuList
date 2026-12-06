@@ -124,6 +124,13 @@ export async function onOutboxDocument(
     );
   } catch (e) {
     logger.error("outbox mail failed", { orgId, id, code: errorCode(e) });
+    // Not answered: the address and the message still go. `update` never recreates a document
+    // the device has already deleted.
+    try {
+      await ref.update({ raw: FieldValue.delete(), to: FieldValue.delete() });
+    } catch {
+      // Already gone, or Firestore unreachable: the hourly task removes it after an hour.
+    }
     return;
   }
   try {
