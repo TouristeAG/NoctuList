@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.resources.photobooth_appearance_unsaved_title
+import com.eventmanager.app.ui.screens.cloakroom.CloakroomConfirmDialog
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -40,7 +42,6 @@ import androidx.compose.material.icons.outlined.HideImage
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,7 +57,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -109,7 +109,6 @@ import com.eventmanager.app.platform.PlatformBackHandler
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.back
-import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.photobooth_appearance_caption
 import com.eventmanager.app.resources.photobooth_appearance_caption_hint
 import com.eventmanager.app.resources.photobooth_appearance_leave
@@ -347,16 +346,16 @@ internal fun PhotoBoothAppearanceContent(
     }
 
     if (askLeave) {
-        AlertDialog(
-            onDismissRequest = { askLeave = false },
-            text = { Text(stringResource(Res.string.photobooth_appearance_unsaved)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    askLeave = false
-                    onClose()
-                }) { Text(stringResource(Res.string.photobooth_appearance_leave)) }
+        CloakroomConfirmDialog(
+            title = stringResource(Res.string.photobooth_appearance_unsaved_title),
+            message = stringResource(Res.string.photobooth_appearance_unsaved),
+            confirmLabel = stringResource(Res.string.photobooth_appearance_leave),
+            onConfirm = {
+                askLeave = false
+                onClose()
             },
-            dismissButton = { TextButton(onClick = { askLeave = false }) { Text(stringResource(Res.string.cancel)) } },
+            onDismiss = { askLeave = false },
+            destructive = true,
         )
     }
 }

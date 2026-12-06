@@ -3252,7 +3252,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_appearance_title">फ़ोटो का रूप</string>
     <string name="photobooth_appearance_tab_museum">संग्रहालय</string>
     <string name="photobooth_appearance_tab_manual">मैनुअल</string>
-    <string name="photobooth_appearance_tab_none">कोई फ़िल्टर नहीं</string>
+    <string name="photobooth_appearance_tab_none">बिना फ़िल्टर</string>
     <string name="photobooth_appearance_none_text">फ़ोटो वैसी ही निकलती हैं जैसी कैमरा उन्हें लेता है, बिना फ़िल्म के रंग, बिना ग्रेन और बिना फ़्रेम के।</string>
     <string name="photobooth_appearance_film">फ़िल्म</string>
     <string name="photobooth_appearance_grain">ग्रेन</string>
@@ -3275,7 +3275,8 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_appearance_caption_hint">पट्टी, ग्रिड और पोलरॉइड पर छपता है।</string>
     <string name="photobooth_appearance_public_choice">मेहमान कैमरा चुनें</string>
     <string name="photobooth_appearance_public_cameras">उपलब्ध कैमरे</string>
-    <string name="photobooth_appearance_unsaved">बिना सहेजे बाहर निकलें? यहाँ किए गए बदलाव खो जाएँगे।</string>
+    <string name="photobooth_appearance_unsaved">यहाँ किए गए बदलाव खो जाएँगे।</string>
+    <string name="photobooth_appearance_unsaved_title">बिना सहेजे बाहर निकलें?</string>
     <string name="photobooth_appearance_leave">बाहर निकलें</string>
     <string name="photobooth_mode">PhotoBooth</string>
     <string name="photobooth_mode_single">एकल</string>
@@ -3304,10 +3305,11 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_admin_delete_failed_one">1 फ़ोटो हटाई नहीं जा सकी। कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="photobooth_admin_delete_failed_other">%1$d फ़ोटो हटाई नहीं जा सकीं। कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="photobooth_admin_no_photo">अभी कोई फ़ोटो नहीं है। समूह फ़ोटोबूथ पर जो फ़ोटो लेते हैं, वे यहाँ दिखती हैं।</string>
-    <string name="photobooth_admin_no_link">अभी कोई लिंक नहीं है। फ़ोटोबूथ पर या यहाँ की फ़ोटो से बने लिंक इस सूची में दिखते हैं।</string>
+    <string name="photobooth_admin_no_link">अभी कोई लिंक नहीं है। फ़ोटोबूथ पर या फ़ोटो टैब से बने लिंक इस सूची में दिखते हैं।</string>
     <string name="photobooth_admin_photo_failed">यह फ़ोटो लोड नहीं हो सकी</string>
     <string name="photobooth_admin_link_lifetime">लिंक कितनी देर उपलब्ध रहे</string>
     <string name="photobooth_admin_hours">%1$d घंटे</string>
+    <string name="photobooth_admin_hour_one">1 घंटा</string>
     <string name="photobooth_admin_day_one">1 दिन</string>
     <string name="photobooth_admin_days">%1$d दिन</string>
     <string name="photobooth_admin_link_failed">लिंक नहीं बन सका। कनेक्शन जाँचें और फिर से कोशिश करें।</string>
@@ -3320,8 +3322,8 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_admin_close_link">लिंक बंद करें</string>
     <string name="photobooth_admin_close_link_confirm">डाउनलोड पेज अब नहीं खुलेगा। फ़ोटो गैलरी में बनी रहेंगी।</string>
     <string name="photobooth_admin_close_failed">लिंक बंद नहीं हो सका। कनेक्शन जाँचें और फिर से कोशिश करें।</string>
-    <string name="photobooth_admin_close_left_one">लिंक बंद है, पर 1 फ़ोटो अभी बंद नहीं हो सकी।</string>
-    <string name="photobooth_admin_close_left_other">लिंक बंद है, पर %1$d फ़ोटो अभी बंद नहीं हो सकीं।</string>
+    <string name="photobooth_admin_close_left_one">लिंक बंद है, पर 1 फ़ोटो तय समय तक खुली रहेगी।</string>
+    <string name="photobooth_admin_close_left_other">लिंक बंद है, पर %1$d फ़ोटो तय समय तक खुली रहेंगी।</string>
     <string name="photobooth_camera_change">कैमरा बदलें</string>
     <string name="photobooth_camera_change_short">बदलें</string>
     <string name="photobooth_camera_sheet_title">अपना कैमरा चुनें</string>
@@ -3358,9 +3360,8 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_admin_appearance">रूप</string>
     <string name="photobooth_admin_look">फ़ोटो का रूप</string>
     <string name="photobooth_admin_look_manual">मैनुअल</string>
-    <string name="photobooth_admin_look_none">कोई फ़िल्टर नहीं</string>
+    <string name="photobooth_admin_look_none">बिना फ़िल्टर</string>
     <string name="photobooth_admin_modes">उपलब्ध फ़ॉर्मेट</string>
-    <string name="photobooth_admin_mode_single_hint">एक फ़ोटो</string>
     <string name="photobooth_admin_mode_strip_hint">पट्टी में चार फ़ोटो</string>
     <string name="photobooth_admin_mode_grid_hint">ग्रिड पर चार फ़ोटो</string>
     <string name="photobooth_admin_mode_polaroid_hint">इंस्टेंट प्रिंट जैसी एक फ़ोटो</string>
@@ -3373,11 +3374,12 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_admin_fill_light">स्क्रीन फ़्लैश</string>
     <string name="photobooth_admin_fill_light_hint">फ़ोटो के समय स्क्रीन सफ़ेद होकर चेहरों पर रोशनी डालती है</string>
     <string name="photobooth_admin_link_hours">लिंक की अवधि</string>
-    <string name="photobooth_admin_link_hours_hint">कितने समय तक लिंक से फ़ोटो मिल सकती हैं</string>
+    <string name="photobooth_admin_link_hours_hint">इस समय के बाद डाउनलोड पेज बंद हो जाता है</string>
     <string name="photobooth_admin_auto_delete">अपने आप मिटाना</string>
     <string name="photobooth_admin_auto_delete_off_hint">रखी गई फ़ोटो गैलरी में रहती हैं</string>
-    <string name="photobooth_admin_auto_delete_on_hint">%1$s से पुरानी रखी गई फ़ोटो मिटा दी जाती हैं</string>
+    <string name="photobooth_admin_auto_delete_on_hint">रखी गई फ़ोटो भेजे जाने के %1$s बाद मिटा दी जाती हैं</string>
     <string name="photobooth_admin_auto_delete_unavailable">इसे चालू करने के लिए पहले कंप्यूटर से सर्वर प्रकाशित करें</string>
+    <string name="photobooth_admin_auto_delete_waiting">अभी कुछ नहीं मिटाया जाता: सर्वर अभी यह काम नहीं करता</string>
     <string name="photobooth_admin_auto_delete_age">अधिकतम उम्र</string>
     <string name="photobooth_admin_age">%1$d %2$s</string>
     <string name="photobooth_admin_unit_days_one">दिन</string>
@@ -3387,7 +3389,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_admin_unit_years_one">साल</string>
     <string name="photobooth_admin_unit_years_other">साल</string>
     <string name="photobooth_admin_auto_delete_confirm_title">अपने आप मिटाना चालू करें?</string>
-    <string name="photobooth_admin_auto_delete_confirm_body">संस्था द्वारा रखी गई %1$s से पुरानी फ़ोटो अपने लिंक के साथ मिटा दी जाएँगी। इसमें गैलरी में पहले से मौजूद फ़ोटो भी शामिल हैं। मिटाई गई फ़ोटो वापस नहीं मिल सकती।</string>
+    <string name="photobooth_admin_auto_delete_confirm_body">संस्था द्वारा रखी गई फ़ोटो भेजे जाने के %1$s बाद अपने लिंक के साथ मिटा दी जाएँगी। इसमें गैलरी में पहले से मौजूद फ़ोटो भी शामिल हैं। मिटाई गई फ़ोटो वापस नहीं लाई जा सकती।</string>
     <string name="photobooth_admin_auto_delete_confirm">चालू करें</string>
     <string name="photobooth_admin_gallery">गैलरी और लिंक</string>
     <string name="photobooth_admin_gallery_open">गैलरी खोलें</string>
@@ -3411,6 +3413,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_service_server_not_installed">वैकल्पिक। सर्वर के बिना बूथ, QR कोड और गैलरी काम करते हैं। ई-मेल से भेजना और अपने-आप हटाना काम नहीं करते।</string>
     <string name="photobooth_service_server_to_publish">सर्वर ने अभी तक PhotoBooth का काम नहीं किया है। अगर इसे अभी प्रकाशित किया गया है, तो एक घंटे बाद देखें; नहीं तो इसे फिर से प्रकाशित करें।</string>
     <string name="photobooth_service_server_late">सर्वर ने तीन घंटे से अधिक समय से अपना घंटेवार काम नहीं किया है। अपने-आप हटाना रुका हुआ है।</string>
+    <string name="photobooth_service_server_closing">बंद या समाप्त लिंक सर्वर के चलने के बाद ही पूरी तरह बंद होता है।</string>
     <string name="photobooth_service_mail_not_installed">सर्वर ऑनलाइन है, पर ई-मेल भेजना सेट नहीं है।</string>
     <string name="photobooth_service_mail_unknown">सर्वर के अगली बार चलने के बाद पता चलेगा।</string>
     <string name="photobooth_service_no_answer">कोई उत्तर नहीं। इंटरनेट कनेक्शन जाँचें।</string>

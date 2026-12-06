@@ -56,6 +56,7 @@ import com.eventmanager.app.resources.photobooth_service_step
 import com.eventmanager.app.resources.photobooth_service_storage_admin_only
 import com.eventmanager.app.resources.photobooth_service_storage_to_publish
 import com.eventmanager.app.resources.photobooth_service_mail_needs_server
+import com.eventmanager.app.resources.photobooth_service_server_closing
 import com.eventmanager.app.resources.photobooth_service_signed_out
 import com.eventmanager.app.resources.photobooth_service_step_photos
 import com.eventmanager.app.resources.photobooth_service_title
@@ -143,6 +144,20 @@ fun PhotoBoothServicePanel(
         },
     ) {
         val server = states?.get(ServiceItem.SERVER)
+        // Signed out, one sentence at the top says why; the lines then keep only their pill.
+        serviceNotice(account)?.let { notice ->
+            Text(
+                stringResource(notice),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(
+                    horizontal = SettingsKitDefaults.RowHorizontalPadding,
+                    vertical = SettingsKitDefaults.RowVerticalPadding,
+                ),
+            )
+            SettingsDivider()
+        }
         ServiceItem.entries.forEachIndexed { index, item ->
             if (index > 0) SettingsDivider()
             ServiceRow(item, states?.get(item), server, account)
@@ -173,7 +188,7 @@ private fun ServiceRow(item: ServiceItem, state: ServiceState?, server: ServiceS
             if (state != null) StatusPill(stringResource(stateName(state)), tone(item, state))
         }
         if (state == null) return@Column
-        serviceReason(item, state, server, account)?.let { reason ->
+        listOfNotNull(serviceReason(item, state, server, account), serviceNote(item, state)).forEach { reason ->
             Text(
                 stringResource(reason),
                 style = MaterialTheme.typography.bodyMedium,
@@ -224,11 +239,25 @@ private fun tone(item: ServiceItem, state: ServiceState): PillTone = when (state
 /** The lines that need a signed-in team account; the site page is public. */
 private val NEEDS_ACCOUNT = setOf(ServiceItem.FIRESTORE_RULES, ServiceItem.STORAGE_RULES, ServiceItem.SERVER, ServiceItem.MAIL)
 
+/** The sentence above every line, or null: a signed-out device cannot check four of them, said once. */
+internal fun serviceNotice(account: ServiceAccount): StringResource? =
+    if (account.signedIn) null else Res.string.photobooth_service_signed_out
+
+/**
+ * What a server line not in service also means: without its hourly run, a closed or expired link is not entirely
+ * closed. Null on the other lines and states.
+ */
+internal fun serviceNote(item: ServiceItem, state: ServiceState): StringResource? =
+    if (item == ServiceItem.SERVER && state in NOT_RUNNING) Res.string.photobooth_service_server_closing else null
+
+private val NOT_RUNNING = setOf(ServiceState.NOT_INSTALLED, ServiceState.TO_PUBLISH, ServiceState.LATE)
+
 /** Why [item] is in [state], or null when it is OK. [server] is the server line's state. */
 internal fun serviceReason(item: ServiceItem, state: ServiceState, server: ServiceState?, account: ServiceAccount): StringResource? =
     when {
         state == ServiceState.OK -> null
-        state == ServiceState.UNKNOWN && item in NEEDS_ACCOUNT && !account.signedIn -> Res.string.photobooth_service_signed_out
+        // Said once above the lines (see [serviceNotice]).
+        state == ServiceState.UNKNOWN && item in NEEDS_ACCOUNT && !account.signedIn -> null
         state == ServiceState.UNKNOWN && item == ServiceItem.STORAGE_RULES && !account.isOrgAdmin ->
             Res.string.photobooth_service_storage_admin_only
         item == ServiceItem.MAIL && state == ServiceState.NOT_INSTALLED && server == ServiceState.NOT_INSTALLED ->

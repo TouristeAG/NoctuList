@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.photobooth.share.LinkMailResult
+import androidx.compose.material3.SelectableDates
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -196,7 +198,7 @@ internal fun PhotoBoothGalleryTab(
     actions: PhotoBoothAdminActions?,
     defaultLinkHours: Int,
     mailAvailable: Boolean,
-    onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> Boolean)?,
+    onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> LinkMailResult)?,
     zone: ZoneId,
 ) {
     val compact = isCompactScreen()
@@ -504,16 +506,23 @@ private fun DayHeader(
         modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(top = if (first) 0.dp else 16.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // One text, so on a phone the count follows the date instead of standing in a column of its own.
-        Text(
-            buildAnnotatedString {
-                append(title)
-                withStyle(countStyle) { append("  ·  $countText") }
-            },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f),
-        )
+        if (isCompactScreen()) {
+            // On a phone the date takes the width: the count goes on its own line, without the dot.
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(countText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            Text(
+                buildAnnotatedString {
+                    append(title)
+                    withStyle(countStyle) { append("  ·  $countText") }
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+        }
         if (selecting) {
             Spacer(Modifier.width(8.dp))
             FilterChip(
@@ -651,6 +660,14 @@ private fun PhotoViewerDialog(
     }
 }
 
+/** Days up to [last] included, in the picker's UTC days. */
+@OptIn(ExperimentalMaterial3Api::class)
+private class UpToDay(private val last: LocalDate) : SelectableDates {
+    private val lastMillis = last.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis <= lastMillis
+    override fun isSelectableYear(year: Int): Boolean = year <= last.year
+}
+
 /** The calendar of "delete before…"; the day picked is a local day of [zone]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -660,6 +677,8 @@ private fun PurgeDatePicker(zone: ZoneId, onPicked: (LocalDate) -> Unit, onDismi
         // The Material picker works in UTC days.
         initialSelectedDateMillis = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         yearRange = IntRange(today.year - 5, today.year),
+        // A later day would mean "every photo" under a title that does not say so: the calendar stops at today.
+        selectableDates = remember(today) { UpToDay(today) },
     )
     EventDatePickerDialog(
         onDismissRequest = onDismiss,

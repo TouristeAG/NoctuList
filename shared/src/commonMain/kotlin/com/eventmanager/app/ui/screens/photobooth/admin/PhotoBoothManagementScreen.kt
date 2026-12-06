@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.photobooth.share.LinkMailResult
+import com.eventmanager.app.resources.photobooth_admin_hour_one
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,7 +106,7 @@ fun PhotoBoothManagementScreen(
     platformContext: PlatformContext,
     defaultLinkHours: Int,
     mailAvailable: Boolean,
-    onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> Boolean)?,
+    onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> LinkMailResult)?,
     onBack: () -> Unit,
 ) {
     var access by remember { mutableStateOf(PhotoBoothAdminAccess.CHECKING) }
@@ -162,7 +164,7 @@ internal fun PhotoBoothManagementContent(
     actions: PhotoBoothAdminActions?,
     defaultLinkHours: Int,
     mailAvailable: Boolean,
-    onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> Boolean)?,
+    onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> LinkMailResult)?,
     onBack: () -> Unit,
     zone: ZoneId = ZoneId.systemDefault(),
     now: () -> Long = System::currentTimeMillis,
@@ -304,6 +306,7 @@ internal fun photoCountText(count: Int): String =
 /** A link's lifetime as every PhotoBooth screen writes it: "1 jour", "3 jours", else in hours. */
 @Composable
 internal fun linkHoursText(hours: Int): String = when {
+    hours == 1 -> stringResource(Res.string.photobooth_admin_hour_one)
     hours == 24 -> stringResource(Res.string.photobooth_admin_day_one)
     hours > 24 && hours % 24 == 0 -> stringResource(Res.string.photobooth_admin_days, hours / 24)
     else -> stringResource(Res.string.photobooth_admin_hours, hours)

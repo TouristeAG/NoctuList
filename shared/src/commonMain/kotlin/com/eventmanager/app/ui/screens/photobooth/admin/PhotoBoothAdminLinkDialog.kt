@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.ui.platform.NoPersonalizedKeyboardLearning
+import com.eventmanager.app.photobooth.share.LinkMailResult
 import com.eventmanager.app.ui.screens.photobooth.linkEndParts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +67,7 @@ import com.eventmanager.app.resources.photobooth_admin_link_denied
 import com.eventmanager.app.resources.photobooth_admin_link_failed
 import com.eventmanager.app.resources.photobooth_admin_link_lifetime
 import com.eventmanager.app.resources.photobooth_mail_failed
+import com.eventmanager.app.resources.photobooth_mail_retry
 import com.eventmanager.app.resources.photobooth_mail_invalid
 import com.eventmanager.app.resources.photobooth_mail_label
 import com.eventmanager.app.resources.photobooth_mail_send
@@ -92,7 +95,7 @@ internal sealed interface LinkPhase {
 }
 
 /** The line under the e-mail field. */
-private enum class SendLine { IDLE, SENDING, SENT, INVALID, FAILED }
+private enum class SendLine { IDLE, SENDING, SENT, INVALID, REJECTED, FAILED }
 
 /** The lifetime offered first: [hours] when it is one of the choices, otherwise the nearest longer one. */
 internal fun initialLinkHours(hours: Int): Int {
@@ -115,7 +118,7 @@ internal fun PhotoBoothAdminLinkDialog(
     outcome: AdminLinkOutcome?,
     onCreate: (hours: Int) -> Unit,
     mailAvailable: Boolean,
-    onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> Boolean)?,
+    onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> LinkMailResult)?,
     zone: ZoneId,
     onDismiss: (created: Boolean) -> Unit,
 ) {
@@ -195,7 +198,7 @@ private fun ReadyContent(
     ready: LinkPhase.Ready,
     zone: ZoneId,
     mailAvailable: Boolean,
-    onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> Boolean)?,
+    onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> LinkMailResult)?,
 ) {
     val colors = MaterialTheme.colorScheme
     val clipboard = LocalClipboardManager.current
@@ -236,7 +239,7 @@ private fun ReadyContent(
 
 /** The address goes to [send] and nowhere else; it is forgotten once the dialog closes. */
 @Composable
-private fun MailField(ready: LinkPhase.Ready, send: suspend (address: String, url: String, expiresAtMillis: Long) -> Boolean) {
+private fun MailField(ready: LinkPhase.Ready, send: suspend (address: String, url: String, expiresAtMillis: Long) -> LinkMailResult) {
     var address by remember(ready.url) { mutableStateOf("") }
     var line by remember(ready.url) { mutableStateOf(SendLine.IDLE) }
     val scope = rememberCoroutineScope()
@@ -249,20 +252,27 @@ private fun MailField(ready: LinkPhase.Ready, send: suspend (address: String, ur
         }
         line = SendLine.SENDING
         scope.launch {
-            val ok = try {
+            val result = try {
                 withContext(Dispatchers.Default) { send(to, ready.url, ready.expiresAtMillis) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                false
+                LinkMailResult.FAILED
             }
-            line = if (ok) SendLine.SENT else SendLine.FAILED
-            if (ok) address = ""
+            // The booth's sentences: only a refused address asks to check it, any other failure to try again.
+            line = when (result) {
+                LinkMailResult.SENT -> SendLine.SENT
+                LinkMailResult.INVALID_ADDRESS -> SendLine.INVALID
+                LinkMailResult.REJECTED_ADDRESS -> SendLine.REJECTED
+                LinkMailResult.LIMIT_REACHED, LinkMailResult.FAILED, LinkMailResult.UNAVAILABLE -> SendLine.FAILED
+            }
+            if (result == LinkMailResult.SENT) address = ""
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
+            // A guest's address typed here is not learned by the keyboard, as at the booth.
+            NoPersonalizedKeyboardLearning { OutlinedTextField(
                 value = address,
                 onValueChange = {
                     address = it
@@ -271,7 +281,7 @@ private fun MailField(ready: LinkPhase.Ready, send: suspend (address: String, ur
                 modifier = Modifier.weight(1f),
                 enabled = line != SendLine.SENDING,
                 singleLine = true,
-                isError = line == SendLine.INVALID || line == SendLine.FAILED,
+                isError = line == SendLine.INVALID || line == SendLine.REJECTED,
                 label = { Text(stringResource(Res.string.photobooth_mail_label)) },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
@@ -280,7 +290,7 @@ private fun MailField(ready: LinkPhase.Ready, send: suspend (address: String, ur
                     imeAction = ImeAction.Send,
                 ),
                 keyboardActions = KeyboardActions(onSend = { submit() }),
-            )
+            ) }
             Button(
                 onClick = submit,
                 enabled = line != SendLine.SENDING && address.isNotBlank(),
@@ -299,7 +309,8 @@ private fun MailField(ready: LinkPhase.Ready, send: suspend (address: String, ur
             }
             SendLine.SENT -> IconText(Icons.Outlined.CheckCircle, stringResource(Res.string.photobooth_mail_sent), strong = false, accent = true)
             SendLine.INVALID -> IconText(Icons.Outlined.ErrorOutline, stringResource(Res.string.photobooth_mail_invalid), strong = false, error = true)
-            SendLine.FAILED -> IconText(Icons.Outlined.ErrorOutline, stringResource(Res.string.photobooth_mail_failed), strong = false, error = true)
+            SendLine.REJECTED -> IconText(Icons.Outlined.ErrorOutline, stringResource(Res.string.photobooth_mail_failed), strong = false, error = true)
+            SendLine.FAILED -> IconText(Icons.Outlined.ErrorOutline, stringResource(Res.string.photobooth_mail_retry), strong = false, error = true)
         }
     }
 }

@@ -3270,7 +3270,8 @@
     <string name="photobooth_appearance_caption_hint">印在底片條、網格和拍立得上。</string>
     <string name="photobooth_appearance_public_choice">由來賓選擇相機</string>
     <string name="photobooth_appearance_public_cameras">可選相機</string>
-    <string name="photobooth_appearance_unsaved">不儲存就離開？這裡的修改將會遺失。</string>
+    <string name="photobooth_appearance_unsaved">這裡的修改將會遺失。</string>
+    <string name="photobooth_appearance_unsaved_title">不儲存就離開？</string>
     <string name="photobooth_appearance_leave">離開</string>
     <string name="photobooth_mode">PhotoBooth</string>
     <string name="photobooth_mode_single">單張</string>
@@ -3299,10 +3300,11 @@
     <string name="photobooth_admin_delete_failed_one">有 1 張照片無法刪除。請檢查網路連線後重試。</string>
     <string name="photobooth_admin_delete_failed_other">有 %1$d 張照片無法刪除。請檢查網路連線後重試。</string>
     <string name="photobooth_admin_no_photo">還沒有照片。各組在 PhotoBooth 取得的照片會顯示在這裡。</string>
-    <string name="photobooth_admin_no_link">還沒有連結。在 PhotoBooth 或從這裡的照片建立的連結會顯示在此清單中。</string>
+    <string name="photobooth_admin_no_link">還沒有連結。在 PhotoBooth 或從「照片」分頁建立的連結會顯示在此清單中。</string>
     <string name="photobooth_admin_photo_failed">無法載入這張照片</string>
     <string name="photobooth_admin_link_lifetime">連結有效期</string>
     <string name="photobooth_admin_hours">%1$d 小時</string>
+    <string name="photobooth_admin_hour_one">1 小時</string>
     <string name="photobooth_admin_day_one">1 天</string>
     <string name="photobooth_admin_days">%1$d 天</string>
     <string name="photobooth_admin_link_failed">無法建立連結。請檢查網路連線後重試。</string>
@@ -3315,8 +3317,8 @@
     <string name="photobooth_admin_close_link">關閉連結</string>
     <string name="photobooth_admin_close_link_confirm">下載頁面將無法再開啟。照片仍保留在相簿中。</string>
     <string name="photobooth_admin_close_failed">無法關閉連結。請檢查網路連線後重試。</string>
-    <string name="photobooth_admin_close_left_one">連結已關閉，但還有 1 張照片未能關閉。</string>
-    <string name="photobooth_admin_close_left_other">連結已關閉，但還有 %1$d 張照片未能關閉。</string>
+    <string name="photobooth_admin_close_left_one">連結已關閉，但有 1 張照片在原定結束前仍可存取。</string>
+    <string name="photobooth_admin_close_left_other">連結已關閉，但有 %1$d 張照片在原定結束前仍可存取。</string>
     <string name="photobooth_camera_change">更換相機</string>
     <string name="photobooth_camera_change_short">更換</string>
     <string name="photobooth_camera_sheet_title">選擇你們的相機</string>
@@ -3355,7 +3357,6 @@
     <string name="photobooth_admin_look_manual">手動</string>
     <string name="photobooth_admin_look_none">無濾鏡</string>
     <string name="photobooth_admin_modes">提供的格式</string>
-    <string name="photobooth_admin_mode_single_hint">一張照片</string>
     <string name="photobooth_admin_mode_strip_hint">底片條上的四張照片</string>
     <string name="photobooth_admin_mode_grid_hint">四宮格中的四張照片</string>
     <string name="photobooth_admin_mode_polaroid_hint">拍立得風格的一張照片</string>
@@ -3368,11 +3369,12 @@
     <string name="photobooth_admin_fill_light">螢幕閃光</string>
     <string name="photobooth_admin_fill_light_hint">拍照時螢幕變白，照亮臉孔</string>
     <string name="photobooth_admin_link_hours">連結有效期</string>
-    <string name="photobooth_admin_link_hours_hint">連結可用於取得照片的時長</string>
+    <string name="photobooth_admin_link_hours_hint">超過這個時間後，下載頁面會關閉</string>
     <string name="photobooth_admin_auto_delete">自動刪除</string>
     <string name="photobooth_admin_auto_delete_off_hint">保存的照片會一直留在圖庫中</string>
-    <string name="photobooth_admin_auto_delete_on_hint">超過 %1$s 的保存照片會被刪除</string>
+    <string name="photobooth_admin_auto_delete_on_hint">保存的照片在上傳 %1$s 後刪除</string>
     <string name="photobooth_admin_auto_delete_unavailable">要開啟此功能，請先在電腦上發布伺服器</string>
+    <string name="photobooth_admin_auto_delete_waiting">目前不會刪除任何照片：伺服器尚未處理此項</string>
     <string name="photobooth_admin_auto_delete_age">最長保存時間</string>
     <string name="photobooth_admin_age">%1$d %2$s</string>
     <string name="photobooth_admin_unit_days_one">天</string>
@@ -3382,7 +3384,7 @@
     <string name="photobooth_admin_unit_years_one">年</string>
     <string name="photobooth_admin_unit_years_other">年</string>
     <string name="photobooth_admin_auto_delete_confirm_title">開啟自動刪除？</string>
-    <string name="photobooth_admin_auto_delete_confirm_body">協會保存的超過 %1$s 的照片將連同其連結一起刪除，包括圖庫中已有的照片。刪除的照片無法復原。</string>
+    <string name="photobooth_admin_auto_delete_confirm_body">協會保存的照片將在上傳 %1$s 後連同其連結一起刪除，包括圖庫中已有的照片。刪除的照片無法復原。</string>
     <string name="photobooth_admin_auto_delete_confirm">開啟</string>
     <string name="photobooth_admin_gallery">圖庫和連結</string>
     <string name="photobooth_admin_gallery_open">開啟圖庫</string>
@@ -3403,9 +3405,10 @@
     <string name="photobooth_service_rules_to_publish">已發布的規則早於 PhotoBooth：分享連結會被拒絕。</string>
     <string name="photobooth_service_storage_to_publish">已發布的規則還不認識 PhotoBooth 的照片：上傳會被拒絕。</string>
     <string name="photobooth_service_storage_admin_only">只有組織管理員才能檢查此項。</string>
-    <string name="photobooth_service_server_not_installed">可選。沒有伺服器時，拍照機、QR 碼和圖庫仍可使用。電子郵件寄送和自動刪除則無法使用。</string>
+    <string name="photobooth_service_server_not_installed">可選。沒有伺服器時，拍照亭、QR 碼和圖庫仍可使用。電子郵件寄送和自動刪除則無法使用。</string>
     <string name="photobooth_service_server_to_publish">伺服器還沒有執行 PhotoBooth 任務。如果剛剛發布，請一小時後再來查看；否則請重新發布。</string>
     <string name="photobooth_service_server_late">伺服器已超過三小時沒有執行每小時任務。自動刪除正在等待。</string>
+    <string name="photobooth_service_server_closing">已關閉或已過期的連結要等伺服器執行後才會完全關閉。</string>
     <string name="photobooth_service_mail_not_installed">伺服器已上線，但尚未設定電子郵件寄送。</string>
     <string name="photobooth_service_mail_unknown">伺服器下次執行後即可得知。</string>
     <string name="photobooth_service_no_answer">沒有回應。請檢查網路連線。</string>

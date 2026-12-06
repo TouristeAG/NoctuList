@@ -71,7 +71,6 @@ import com.eventmanager.app.resources.photobooth_admin_section_open
 import com.eventmanager.app.resources.photobooth_retry
 import com.eventmanager.app.resources.photobooth_shared_until
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomConfirmDialog
-import com.eventmanager.app.ui.utils.getResponsiveCardElevation
 import com.eventmanager.app.ui.utils.getResponsiveCardPadding
 import com.eventmanager.app.ui.utils.isCompactScreen
 import java.time.ZoneId
@@ -220,8 +219,9 @@ private fun LinkCard(
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (open) minOf(getResponsiveCardElevation(), 2.dp) else 0.dp),
-        colors = if (open) CardDefaults.cardColors() else CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
+        // Flat, in the settings blocks' colour, like the rest of the PhotoBooth's admin screens.
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
     ) {
         Column(Modifier.padding(getResponsiveCardPadding())) {
             Row(verticalAlignment = Alignment.CenterVertically) {

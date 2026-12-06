@@ -1,11 +1,9 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.ui.screens.cloakroom.CloakroomConfirmDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -21,7 +19,6 @@ import com.eventmanager.app.photobooth.PhotoBoothMode
 import com.eventmanager.app.photobooth.PhotoBoothServerState
 import com.eventmanager.app.photobooth.VintageCameras
 import com.eventmanager.app.resources.Res
-import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.photobooth_admin_appearance
 import com.eventmanager.app.resources.photobooth_admin_auto_delete_confirm
 import com.eventmanager.app.resources.photobooth_admin_auto_delete_confirm_body
@@ -37,7 +34,6 @@ import com.eventmanager.app.resources.photobooth_admin_look_none
 import com.eventmanager.app.resources.photobooth_admin_mode_grid_hint
 import com.eventmanager.app.resources.photobooth_admin_mode_keep_one
 import com.eventmanager.app.resources.photobooth_admin_mode_polaroid_hint
-import com.eventmanager.app.resources.photobooth_admin_mode_single_hint
 import com.eventmanager.app.resources.photobooth_admin_mode_strip_hint
 import com.eventmanager.app.resources.photobooth_admin_modes
 import com.eventmanager.app.resources.photobooth_admin_sound
@@ -127,7 +123,7 @@ internal fun PhotoBoothAdminPage(
                     val last = on && config.modes.size == 1
                     SettingsSwitchRow(
                         title = stringResource(modeName(mode)),
-                        subtitle = stringResource(if (last) Res.string.photobooth_admin_mode_keep_one else modeHint(mode)),
+                        subtitle = (if (last) Res.string.photobooth_admin_mode_keep_one else modeHint(mode))?.let { stringResource(it) },
                         checked = on,
                         enabled = canEdit && !last,
                         onCheckedChange = { checked ->
@@ -192,16 +188,13 @@ internal fun PhotoBoothAdminPage(
 /** Says what the automatic deletion will delete before it is turned on: nothing deleted can come back. */
 @Composable
 internal fun AutoDeleteConfirmDialog(proposed: PhotoBoothAutoDelete, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.photobooth_admin_auto_delete_confirm_title)) },
-        text = { Text(stringResource(Res.string.photobooth_admin_auto_delete_confirm_body, autoDeleteAge(proposed))) },
-        confirmButton = {
-            Button(onClick = onConfirm) { Text(stringResource(Res.string.photobooth_admin_auto_delete_confirm)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-        },
+    CloakroomConfirmDialog(
+        title = stringResource(Res.string.photobooth_admin_auto_delete_confirm_title),
+        message = stringResource(Res.string.photobooth_admin_auto_delete_confirm_body, autoDeleteAge(proposed)),
+        confirmLabel = stringResource(Res.string.photobooth_admin_auto_delete_confirm),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
     )
 }
 
@@ -219,8 +212,9 @@ private fun modeName(mode: PhotoBoothMode): StringResource = when (mode) {
     PhotoBoothMode.POLAROID -> Res.string.photobooth_mode_polaroid
 }
 
-private fun modeHint(mode: PhotoBoothMode): StringResource = when (mode) {
-    PhotoBoothMode.SINGLE -> Res.string.photobooth_admin_mode_single_hint
+/** What a format holds; a single photo needs no words. */
+private fun modeHint(mode: PhotoBoothMode): StringResource? = when (mode) {
+    PhotoBoothMode.SINGLE -> null
     PhotoBoothMode.STRIP -> Res.string.photobooth_admin_mode_strip_hint
     PhotoBoothMode.GRID -> Res.string.photobooth_admin_mode_grid_hint
     PhotoBoothMode.POLAROID -> Res.string.photobooth_admin_mode_polaroid_hint

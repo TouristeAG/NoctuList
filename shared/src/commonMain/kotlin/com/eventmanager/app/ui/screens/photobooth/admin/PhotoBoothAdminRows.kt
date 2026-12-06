@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.resources.photobooth_admin_auto_delete_waiting
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -146,6 +147,8 @@ internal fun AutoDeleteRows(
     SettingsSwitchRow(
         title = stringResource(Res.string.photobooth_admin_auto_delete),
         subtitle = when {
+            // On without a server that deletes: the age is greyed out and nothing happens, the screen says why.
+            value != null && !available -> stringResource(Res.string.photobooth_admin_auto_delete_waiting)
             // While it is on, the screen always says what is being deleted.
             value != null -> stringResource(Res.string.photobooth_admin_auto_delete_on_hint, autoDeleteAge(value))
             !available -> stringResource(Res.string.photobooth_admin_auto_delete_unavailable)

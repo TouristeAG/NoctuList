@@ -101,7 +101,7 @@ private fun PhotoBoothGalleryDialog(viewModel: EventManagerViewModel, onClose: (
 @Composable
 private fun rememberAdminLinkSender(
     viewModel: EventManagerViewModel,
-): (suspend (address: String, url: String, expiresAtMillis: Long) -> Boolean)? {
+): (suspend (address: String, url: String, expiresAtMillis: Long) -> LinkMailResult)? {
     val locale = appLocale()
     val zone = remember { ZoneId.systemDefault() }
     val subject = stringResource(Res.string.photobooth_mail_subject)
@@ -117,7 +117,7 @@ private fun rememberAdminLinkSender(
         }
     } ?: return null
     return remember(mail) {
-        { address, url, expiresAtMillis -> mail.sendForAdmin(address, url, expiresAtMillis) == LinkMailResult.SENT }
+        { address, url, expiresAtMillis -> mail.sendForAdmin(address, url, expiresAtMillis) }
     }
 }
 

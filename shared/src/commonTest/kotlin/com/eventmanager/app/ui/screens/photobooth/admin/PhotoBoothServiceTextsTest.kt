@@ -7,6 +7,7 @@ import com.eventmanager.app.resources.photobooth_service_mail_needs_server
 import com.eventmanager.app.resources.photobooth_service_mail_not_installed
 import com.eventmanager.app.resources.photobooth_service_mail_unknown
 import com.eventmanager.app.resources.photobooth_service_no_answer
+import com.eventmanager.app.resources.photobooth_service_server_closing
 import com.eventmanager.app.resources.photobooth_service_server_not_installed
 import com.eventmanager.app.resources.photobooth_service_server_to_publish
 import com.eventmanager.app.resources.photobooth_service_signed_out
@@ -61,12 +62,25 @@ class PhotoBoothServiceTextsTest {
     }
 
     @Test
-    fun aSignedOutDeviceIsToldToSignInNotToCheckTheConnection() {
+    fun aSignedOutDeviceIsToldOnceToSignInAndTheLinesKeepOnlyTheirPill() {
+        assertEquals(Res.string.photobooth_service_signed_out, serviceNotice(signedOut))
+        assertNull(serviceNotice(admin))
+        assertNull(serviceNotice(member))
         listOf(ServiceItem.FIRESTORE_RULES, ServiceItem.STORAGE_RULES, ServiceItem.SERVER, ServiceItem.MAIL).forEach { item ->
-            assertEquals(Res.string.photobooth_service_signed_out, serviceReason(item, ServiceState.UNKNOWN, ServiceState.UNKNOWN, signedOut))
+            assertNull(serviceReason(item, ServiceState.UNKNOWN, ServiceState.UNKNOWN, signedOut))
         }
         // The site page is public: its line still points at the connection.
         assertEquals(Res.string.photobooth_service_no_answer, serviceReason(ServiceItem.SITE, ServiceState.UNKNOWN, ServiceState.UNKNOWN, signedOut))
+    }
+
+    @Test
+    fun aServerNotInServiceSaysClosingWaitsForIt() {
+        listOf(ServiceState.NOT_INSTALLED, ServiceState.TO_PUBLISH, ServiceState.LATE).forEach { state ->
+            assertEquals(Res.string.photobooth_service_server_closing, serviceNote(ServiceItem.SERVER, state))
+        }
+        assertNull(serviceNote(ServiceItem.SERVER, ServiceState.OK))
+        assertNull(serviceNote(ServiceItem.SERVER, ServiceState.UNKNOWN))
+        assertNull(serviceNote(ServiceItem.MAIL, ServiceState.NOT_INSTALLED))
     }
 
     @Test
