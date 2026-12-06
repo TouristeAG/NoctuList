@@ -8,11 +8,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.eventmanager.app.platform.PlatformContext
+import com.eventmanager.app.ui.screens.AdminAuthRoute
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 
 /**
- * The PhotoBooth as the welcome screen opens it: the booth, or its settings. The session is kept while the
- * settings are open. It ends when the group leaves ([PhotoBoothFlow]) or when an administrator turns the space off,
+ * The PhotoBooth as the welcome screen opens it: the booth, its settings, or the admin check the exit lock asks for
+ * before either. The session is kept while the settings or the admin check are open; the booth and its camera
+ * leave the composition meanwhile, so the badge scanner of the admin check has the camera to itself. It ends when the group leaves ([PhotoBoothFlow]) or when an administrator turns the space off,
  * here or on another device, which also sends the device back through [onExit].
  */
 @Composable
@@ -22,6 +24,7 @@ fun PhotoBoothSpace(
     onExit: () -> Unit,
 ) {
     var inSettings by rememberSaveable { mutableStateOf(false) }
+    var pendingAuth by rememberSaveable { mutableStateOf<PhotoBoothAuthTarget?>(null) }
 
     val spaces by viewModel.enabledSpaces.collectAsState()
     LaunchedEffect(spaces.photobooth) {
@@ -31,9 +34,30 @@ fun PhotoBoothSpace(
         }
     }
 
-    if (inSettings) {
-        PhotoBoothSettingsScreen(viewModel, platformContext, onBack = { inSettings = false })
-    } else {
-        PhotoBoothFlow(viewModel, platformContext, onExit = onExit, onOpenSettings = { inSettings = true })
+    val authTarget = pendingAuth
+    when {
+        authTarget != null -> AdminAuthRoute(
+            platformContext = platformContext,
+            viewModel = viewModel,
+            onAuthSuccess = {
+                pendingAuth = null
+                when (authTarget) {
+                    PhotoBoothAuthTarget.Exit -> {
+                        viewModel.photoBoothSessionHolder.endSessionNow()
+                        onExit()
+                    }
+                    PhotoBoothAuthTarget.Settings -> inSettings = true
+                }
+            },
+            onBack = { pendingAuth = null },
+        )
+        inSettings -> PhotoBoothSettingsScreen(viewModel, platformContext, onBack = { inSettings = false })
+        else -> PhotoBoothFlow(
+            viewModel,
+            platformContext,
+            onExit = onExit,
+            onOpenSettings = { inSettings = true },
+            onAdminCheck = { pendingAuth = it },
+        )
     }
 }

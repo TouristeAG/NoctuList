@@ -39,7 +39,6 @@ import com.eventmanager.app.platform.PlatformBackHandler
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.platform.playPhotoBoothSound
 import com.eventmanager.app.ui.components.KeepAwakeSpace
-import com.eventmanager.app.ui.screens.AdminAuthRoute
 import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import java.time.ZoneId
@@ -68,6 +67,7 @@ fun PhotoBoothFlow(
     platformContext: PlatformContext,
     onExit: () -> Unit,
     onOpenSettings: () -> Unit,
+    onAdminCheck: (PhotoBoothAuthTarget) -> Unit,
 ) {
     val holder = viewModel.photoBoothSessionHolder
     // Before anything of the session is drawn: a session that ran out while the booth was away (asleep, in the
@@ -126,9 +126,9 @@ fun PhotoBoothFlow(
         onExit()
     }
     val exitLockOn = remember(settingsManager) { settingsManager.isPhotoBoothExitLockEnabled() }
-    var pendingAuth by remember { mutableStateOf<PhotoBoothAuthTarget?>(null) }
-    val requestExit: () -> Unit = { if (exitLockOn) pendingAuth = PhotoBoothAuthTarget.Exit else leave() }
-    val requestSettings: () -> Unit = { if (exitLockOn) pendingAuth = PhotoBoothAuthTarget.Settings else onOpenSettings() }
+    // With the exit lock on, the admin check is shown by the space, with this booth and its camera gone.
+    val requestExit: () -> Unit = { if (exitLockOn) onAdminCheck(PhotoBoothAuthTarget.Exit) else leave() }
+    val requestSettings: () -> Unit = { if (exitLockOn) onAdminCheck(PhotoBoothAuthTarget.Settings) else onOpenSettings() }
 
     KeepScreenAwakeForSpace(KeepAwakeSpace.PhotoBooth)
 
@@ -147,7 +147,7 @@ fun PhotoBoothFlow(
     var galleryOpenedId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(screen) { if (screen != BoothScreen.Gallery) galleryOpenedId = null }
 
-    PlatformBackHandler(enabled = pendingAuth == null) {
+    PlatformBackHandler {
         when (screen) {
             BoothScreen.Gallery -> if (galleryOpenedId != null) galleryOpenedId = null else controller.backToCapture()
             is BoothScreen.Result -> controller.backToCapture()
@@ -170,23 +170,6 @@ fun PhotoBoothFlow(
         }
     }
     val flash = rememberFillLightAlpha(fillLight)
-
-    val authTarget = pendingAuth
-    if (authTarget != null) {
-        AdminAuthRoute(
-            platformContext = platformContext,
-            viewModel = viewModel,
-            onAuthSuccess = {
-                pendingAuth = null
-                when (authTarget) {
-                    PhotoBoothAuthTarget.Exit -> leave()
-                    PhotoBoothAuthTarget.Settings -> onOpenSettings()
-                }
-            },
-            onBack = { pendingAuth = null },
-        )
-        return
-    }
 
     val captureScreen: @Composable () -> Unit = {
         PhotoBoothCaptureScreen(
@@ -273,7 +256,7 @@ fun PhotoBoothFlow(
 }
 
 /** Where the admin check leads when the exit lock is on. */
-private enum class PhotoBoothAuthTarget { Exit, Settings }
+enum class PhotoBoothAuthTarget { Exit, Settings }
 
 /**
  * The controller's `process`: prepares each shot with the look, composes the print, encodes it and its thumbnail
