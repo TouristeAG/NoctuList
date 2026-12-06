@@ -194,6 +194,7 @@ internal class DesktopPhotoBoothCamera(private val cameraId: String) : PhotoBoot
     /** Stops the loop and closes the device in the background. Returns at once. */
     fun release() {
         job?.cancel()
+        _preview.value = null
         synchronized(waiters) { waiters.toList().also { waiters.clear() } }.forEach { it.result.complete(null) }
     }
 
@@ -276,7 +277,11 @@ internal class DesktopPhotoBoothCamera(private val cameraId: String) : PhotoBoot
             currentCoroutineContext().ensureActive()
             val now = System.currentTimeMillis()
             if (image == null) {
-                if (now - lastFrameAtMs >= NO_FRAME_TIMEOUT_MS) _status.value = CameraStatus.UNAVAILABLE
+                if (now - lastFrameAtMs >= NO_FRAME_TIMEOUT_MS) {
+                    // A stalled camera keeps no picture of whoever stood in front of it last.
+                    _preview.value = null
+                    _status.value = CameraStatus.UNAVAILABLE
+                }
                 delay(8)
                 continue
             }

@@ -3288,6 +3288,8 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_camera_change_short">Change</string>
     <string name="photobooth_camera_sheet_title">Choose your camera</string>
     <string name="photobooth_camera_house">The event's look</string>
+    <string name="photobooth_camera_house_custom">Custom look</string>
+    <string name="photobooth_camera_house_none">No filter</string>
     <string name="photobooth_timer">Timer</string>
     <string name="photobooth_timer_seconds">%1$d s</string>
     <string name="photobooth_shoot">Take the photo</string>

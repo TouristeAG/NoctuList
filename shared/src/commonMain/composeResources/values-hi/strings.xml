@@ -3298,6 +3298,8 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_camera_change_short">बदलें</string>
     <string name="photobooth_camera_sheet_title">अपना कैमरा चुनें</string>
     <string name="photobooth_camera_house">आज के कार्यक्रम का अंदाज़</string>
+    <string name="photobooth_camera_house_custom">अपनी पसंद का अंदाज़</string>
+    <string name="photobooth_camera_house_none">बिना फ़िल्टर</string>
     <string name="photobooth_timer">टाइमर</string>
     <string name="photobooth_timer_seconds">%1$d से.</string>
     <string name="photobooth_shoot">फ़ोटो लें</string>

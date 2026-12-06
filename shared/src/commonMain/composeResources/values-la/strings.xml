@@ -3298,6 +3298,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_camera_change_short">Muta</string>
     <string name="photobooth_camera_sheet_title">Machinam vestram eligite</string>
     <string name="photobooth_camera_house">Species convivii</string>
+    <string name="photobooth_camera_house_custom">Species propria</string>
+    <string name="photobooth_camera_house_none">Sine filtro</string>
     <string name="photobooth_timer">Mora</string>
     <string name="photobooth_timer_seconds">%1$d s</string>
     <string name="photobooth_shoot">Imaginem cape</string>

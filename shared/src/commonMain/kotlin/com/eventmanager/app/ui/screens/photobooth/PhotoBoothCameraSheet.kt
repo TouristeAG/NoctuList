@@ -1,37 +1,23 @@
 package com.eventmanager.app.ui.screens.photobooth
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,26 +25,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.eventmanager.app.data.sync.AppLogger
 import com.eventmanager.app.photobooth.LookRenderer
 import com.eventmanager.app.photobooth.PhotoBoothAppearance
 import com.eventmanager.app.photobooth.PhotoBoothMode
@@ -74,30 +54,23 @@ import com.eventmanager.app.photobooth.resolve
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.close
 import com.eventmanager.app.resources.photobooth_camera_house
+import com.eventmanager.app.resources.photobooth_camera_house_custom
+import com.eventmanager.app.resources.photobooth_camera_house_none
 import com.eventmanager.app.resources.photobooth_camera_sheet_title
-import com.eventmanager.app.resources.photobooth_museum_next
-import com.eventmanager.app.resources.photobooth_museum_previous
-import com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothMuseumCard
+import com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothMuseumCardShell
+import com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothMuseumCarousel
 import com.eventmanager.app.ui.screens.photobooth.admin.renderMuseumSamples
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
-
-/** The museum card's measures, so the organisation's own entry sits in the row as one of them. */
-private val CardWidth = 260.dp
-private val CardGap = 12.dp
-private val SampleAreaHeight = 150.dp
-private const val HOUSE_KEY = "\u0000house"
 
 /**
  * What the capture screen needs to let the guests pick the camera: the offered [cameras] (never empty), the
- * organisation's look ([house]), the group's current choice, whether the panel is open, and the latest live frame
- * for the samples.
+ * organisation's look ([house]), the group's current choice, whether the panel is open, and the live frame for the
+ * samples: [latestFrame] gives only a frame of this session taken while the camera is ready, and [frameUsable] says
+ * whether there is one.
  */
 internal class PhotoBoothCameraChoice(
     val cameras: List<VintageCamera>,
@@ -107,6 +80,7 @@ internal class PhotoBoothCameraChoice(
     val onOpenSheet: () -> Unit,
     val onCloseSheet: () -> Unit,
     val onChoose: (String?) -> Unit,
+    val frameUsable: Boolean,
     val latestFrame: () -> PhotoFrame?,
 )
 
@@ -114,11 +88,14 @@ internal class PhotoBoothCameraChoice(
  * The guests pick the period camera of their photos: a panel rising from the bottom of the capture screen, over a
  * scrim, with the offered [cameras] as museum cards. When the organisation's own look ([house]) is not one of them,
  * it comes first as "the event's look"; choosing it clears the choice (null). [chosenId] is the group's current
- * choice. The samples are drawn once, when the panel opens, from [latestFrame], small and in memory only: they go
- * when the panel leaves the composition.
+ * choice. The samples are drawn once per opening, as soon as [frameUsable], from [latestFrame], small and in memory
+ * only: they go when the camera stops being usable and when the panel leaves the composition. Until then the cards
+ * show their empty picture area. Once [open] turns false (the panel is closing) the cards no longer react.
  */
 @Composable
 internal fun PhotoBoothCameraSheet(
+    open: Boolean,
+    frameUsable: Boolean,
     cameras: List<VintageCamera>,
     house: PhotoBoothAppearance,
     chosenId: String?,
@@ -129,18 +106,28 @@ internal fun PhotoBoothCameraSheet(
 ) {
     val houseCameraId = (house as? PhotoBoothAppearance.Camera)?.id
     val houseIsOffered = houseCameraId != null && cameras.any { it.id == houseCameraId }
-    // The group's choice when it is still offered, else the organisation's look.
-    val selectedKey = chosenId?.takeIf { id -> cameras.any { it.id == id } }
-        ?: if (houseIsOffered) houseCameraId else HOUSE_KEY
-    val samples by produceState<Map<String, ImageBitmap>>(emptyMap(), Unit) {
+    // The group's choice when it is still offered, else the organisation's camera if offered, else (null) the
+    // leading card of the organisation's look.
+    val selectedId = chosenId?.takeIf { id -> cameras.any { it.id == id } } ?: houseCameraId?.takeIf { houseIsOffered }
+    val samples by produceState(SheetSamples(), frameUsable) {
+        if (!frameUsable) {
+            value = SheetSamples()
+            return@produceState
+        }
+        if (value.rendered) return@produceState
         val frame = latestFrame() ?: return@produceState
         val houseSample = if (houseIsOffered) null else renderHouseSample(frame, house)
-        val cameraSamples = renderMuseumSamples(frame, cameras)
-        value = if (houseSample != null) cameraSamples + (HOUSE_KEY to houseSample) else cameraSamples
+        value = SheetSamples(renderMuseumSamples(frame, cameras), houseSample, rendered = true)
     }
-    val choose: (String) -> Unit = { key ->
-        onChoose(if (key == HOUSE_KEY || key == houseCameraId) null else key)
-        onClose()
+    val isOpen by rememberUpdatedState(open)
+    var chosen by remember { mutableStateOf(false) }
+    val choose: (String?) -> Unit = { id ->
+        // One choice per opening, and none while the panel goes away.
+        if (isOpen && !chosen) {
+            chosen = true
+            onChoose(if (id == houseCameraId) null else id)
+            onClose()
+        }
     }
     val colors = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize()) {
@@ -149,17 +136,14 @@ internal fun PhotoBoothCameraSheet(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.5f))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (isOpen) onClose() },
         )
         Surface(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             color = colors.surface,
             border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.22f)),
             shadowElevation = 8.dp,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .widthIn(max = 1240.dp)
-                .fillMaxWidth(),
+            modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 1240.dp).fillMaxWidth(),
         ) {
             BoxWithConstraints(Modifier.navigationBarsPadding()) {
                 val compact = maxWidth < 600.dp
@@ -180,134 +164,42 @@ internal fun PhotoBoothCameraSheet(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                        IconButton(onClick = { if (isOpen) onClose() }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close), tint = colors.onSurfaceVariant)
                         }
                     }
                     Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
-                    CameraRow(
-                        keys = buildList { if (!houseIsOffered) add(HOUSE_KEY); cameras.forEach { add(it.id) } },
-                        selectedKey = selectedKey,
-                        sidePadding = side,
-                        showArrows = !compact,
-                    ) { key, cardModifier ->
-                        val camera = cameras.firstOrNull { it.id == key }
-                        if (camera != null) {
-                            PhotoBoothMuseumCard(
-                                camera = camera,
-                                sample = samples[key],
-                                selected = key == selectedKey,
-                                onClick = { choose(key) },
-                                modifier = cardModifier,
-                            )
+                    PhotoBoothMuseumCarousel(
+                        cameras = cameras,
+                        samples = samples.cameras,
+                        selectedId = selectedId,
+                        onSelect = choose,
+                        modifier = Modifier.padding(horizontal = side - 2.dp),
+                        leading = if (houseIsOffered) {
+                            null
                         } else {
-                            HouseLookCard(
-                                house = house,
-                                sample = samples[HOUSE_KEY],
-                                selected = key == selectedKey,
-                                onClick = { choose(HOUSE_KEY) },
-                                modifier = cardModifier,
-                            )
-                        }
-                    }
+                            { cardModifier ->
+                                HouseLookCard(house, samples.house, selected = selectedId == null, onClick = { choose(null) }, cardModifier)
+                            }
+                        },
+                    )
                 }
             }
         }
     }
 }
+
+/** The pictures of one opening of the panel. */
+private class SheetSamples(
+    val cameras: Map<String, ImageBitmap> = emptyMap(),
+    val house: ImageBitmap? = null,
+    val rendered: Boolean = false,
+)
 
 /**
- * The cards in a row the guests swipe sideways; it opens on the selected card. With a mouse, arrows at both ends
- * and the vertical wheel move it.
+ * The organisation's own look in the museum card's shell: "the event's look", then what it is: its camera and year,
+ * a custom look, or no filter.
  */
-@Composable
-private fun CameraRow(
-    keys: List<String>,
-    selectedKey: String,
-    sidePadding: Dp,
-    showArrows: Boolean,
-    card: @Composable (key: String, modifier: Modifier) -> Unit,
-) {
-    val scroll = rememberScrollState()
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val viewport = with(density) { maxWidth.toPx() }
-        val cardPx = with(density) { CardWidth.toPx() }
-        val gapPx = with(density) { CardGap.toPx() }
-        val padPx = with(density) { sidePadding.toPx() }
-        LaunchedEffect(Unit) {
-            val index = keys.indexOf(selectedKey)
-            if (index <= 0) return@LaunchedEffect
-            withTimeoutOrNull(1_000) { snapshotFlow { scroll.maxValue }.first { it > 0 } }
-            val left = padPx + index * (cardPx + gapPx)
-            scroll.scrollTo((left + cardPx / 2 - viewport / 2).toInt().coerceIn(0, scroll.maxValue))
-        }
-        val wheelStep = with(density) { 72.dp.toPx() }
-        Row(
-            Modifier
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            if (event.type != PointerEventType.Scroll) continue
-                            val delta = event.changes.firstOrNull()?.scrollDelta ?: continue
-                            if (delta.x == 0f && delta.y != 0f) {
-                                event.changes.forEach { it.consume() }
-                                scope.launch { scroll.scrollBy(delta.y * wheelStep) }
-                            }
-                        }
-                    }
-                }
-                .horizontalScroll(scroll)
-                .selectableGroup()
-                .height(IntrinsicSize.Max)
-                .padding(horizontal = sidePadding, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(CardGap),
-        ) {
-            keys.forEach { key -> card(key, Modifier.fillMaxHeight()) }
-        }
-        if (showArrows) {
-            val shift = (viewport - cardPx - gapPx).coerceAtLeast(cardPx)
-            val arrowTop = 2.dp + 12.dp + SampleAreaHeight / 2 - 22.dp
-            if (scroll.value > 0) {
-                RowArrow(
-                    forward = false,
-                    onClick = { scope.launch { scroll.animateScrollTo((scroll.value - shift).toInt().coerceAtLeast(0)) } },
-                    modifier = Modifier.align(Alignment.TopStart).padding(top = arrowTop, start = 10.dp),
-                )
-            }
-            if (scroll.value < scroll.maxValue) {
-                RowArrow(
-                    forward = true,
-                    onClick = { scope.launch { scroll.animateScrollTo((scroll.value + shift).toInt().coerceAtMost(scroll.maxValue)) } },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = arrowTop, end = 10.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RowArrow(forward: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 4.dp,
-        modifier = modifier.size(44.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                contentDescription = stringResource(if (forward) Res.string.photobooth_museum_next else Res.string.photobooth_museum_previous),
-            )
-        }
-    }
-}
-
-/** The organisation's own look, drawn like a museum card: its sample, "the event's look" and its camera if it has one. */
 @Composable
 private fun HouseLookCard(
     house: PhotoBoothAppearance,
@@ -316,55 +208,30 @@ private fun HouseLookCard(
     onClick: () -> Unit,
     modifier: Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(16.dp)
-    val camera = (house as? PhotoBoothAppearance.Camera)?.let { VintageCameras.byId(it.id) }
-    Surface(
-        shape = shape,
-        color = if (selected) colors.primaryContainer.copy(alpha = 0.35f) else colors.surfaceContainer,
-        border = if (selected) BorderStroke(3.dp, colors.primary) else BorderStroke(1.dp, colors.outlineVariant),
-        modifier = modifier
-            .width(CardWidth)
-            .clip(shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier.fillMaxWidth().height(SampleAreaHeight).clip(RoundedCornerShape(10.dp)).background(colors.surfaceContainerHighest),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (sample != null) {
-                    Image(bitmap = sample, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                }
-                if (selected) {
-                    Box(
-                        Modifier.align(Alignment.TopEnd).padding(6.dp).size(26.dp).clip(CircleShape).background(colors.primary),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-            Text(
-                stringResource(Res.string.photobooth_camera_house),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onSurface,
-            )
-            if (camera != null) {
-                Text(
-                    "${stringResource(camera.nameRes)} · ${cameraYearLabel(camera)}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.primary,
-                )
-            }
-        }
+    PhotoBoothMuseumCardShell(sample, selected, onClick, modifier) {
+        val colors = MaterialTheme.colorScheme
+        Text(
+            stringResource(Res.string.photobooth_camera_house),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurface,
+        )
+        val camera = (house as? PhotoBoothAppearance.Camera)?.let { VintageCameras.byId(it.id) }
+        Text(
+            when {
+                camera != null -> "${stringResource(camera.nameRes)} · ${cameraYearLabel(camera)}"
+                house is PhotoBoothAppearance.Manual -> stringResource(Res.string.photobooth_camera_house_custom)
+                else -> stringResource(Res.string.photobooth_camera_house_none)
+            },
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.primary,
+        )
     }
 }
 
 /**
  * [source] as the organisation's look prints it, long edge at [edge] pixels, off the main thread. Null when it
- * fails: the card then shows no picture. Nothing is logged: the source shows the guests.
+ * fails, logged like the museum's samples: the kind of failure only.
  */
 private suspend fun renderHouseSample(source: PhotoFrame, house: PhotoBoothAppearance, edge: Int = 320): ImageBitmap? =
     withContext(Dispatchers.Default) {
@@ -379,7 +246,8 @@ private suspend fun renderHouseSample(source: PhotoFrame, house: PhotoBoothAppea
             PhotoFrameCodec.toImageBitmap(print)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            AppLogger.w("PhotoBooth", "House look sample could not be rendered (${e::class.simpleName})")
             null
         }
     }
