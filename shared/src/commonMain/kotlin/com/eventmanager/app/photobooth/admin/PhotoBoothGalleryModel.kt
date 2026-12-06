@@ -90,14 +90,17 @@ data class AdminRunState(
 /**
  * Runs the admin page's deletions, link closings and link creations in [scope], which outlives the page (the view
  * model's), so a tab switch or Back never stops one half-way: a creation always ends with its link written or every
- * photo put back. One of each at a time: a second call while one runs is refused (false). The busy flags are reset
- * whatever happens. One runner per organisation, so its results wait for the page to come back.
+ * photo put back. One of each at a time: a second call while one runs is refused (false). A creation and a closing
+ * never run together either (both change the end time of the same photos). The busy flags are reset whatever
+ * happens. One runner per organisation, so its results wait for the page to come back.
  */
 class PhotoBoothAdminRunner(
     private val scope: CoroutineScope,
     private val deletePhotos: suspend (Collection<String>) -> AdminBatch,
     private val closeLink: suspend (PhotoBoothLinkRecord, List<PhotoBoothLinkRecord>) -> CloseOutcome,
     private val createLink: suspend (List<PhotoBoothPhotoRecord>, Int) -> AdminLinkOutcome,
+    /** The site carries the download page (true), not (false) or did not answer (null). */
+    private val sitePublished: suspend () -> Boolean? = { true },
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val mutable = MutableStateFlow(AdminRunState())
@@ -142,7 +145,7 @@ class PhotoBoothAdminRunner(
 
     /** [allLinks] is the list as the page shows it now: a photo another open link holds stays open. */
     fun close(link: PhotoBoothLinkRecord, allLinks: List<PhotoBoothLinkRecord>): Boolean {
-        if (!claim({ it.closingId == null }, { it.copy(closingId = link.id, closeProblem = null) })) return false
+        if (!claim({ it.closingId == null && !it.creating }, { it.copy(closingId = link.id, closeProblem = null) })) return false
         scope.launch(dispatcher) {
             var outcome = CloseOutcome(linkClosed = false, photosLeftOpen = 0)
             try {
@@ -164,12 +167,13 @@ class PhotoBoothAdminRunner(
     }
 
     /**
-     * A new link over [photos]. Without the site's address ([siteKnown] false) nothing is written and the outcome is
-     * a refusal, as the booth's share does.
+     * A new link over [photos]. Without the site's address ([siteKnown] false), or when the site does not carry the
+     * download page, nothing is written and the outcome is a refusal, as the booth's share does; a site that does not
+     * answer gives the "offline" outcome.
      */
     fun create(photos: List<PhotoBoothPhotoRecord>, hours: Int, siteKnown: Boolean): Boolean {
         if (photos.isEmpty()) return false
-        if (!claim({ !it.creating }, { it.copy(creating = true, createPhotos = photos, createOutcome = null) })) return false
+        if (!claim({ !it.creating && it.closingId == null }, { it.copy(creating = true, createPhotos = photos, createOutcome = null) })) return false
         if (!siteKnown) {
             mutable.update { it.copy(creating = false, createOutcome = AdminLinkOutcome.Failed(ShareFailure.DENIED)) }
             return true
@@ -177,7 +181,11 @@ class PhotoBoothAdminRunner(
         scope.launch(dispatcher) {
             var outcome: AdminLinkOutcome = AdminLinkOutcome.Failed(ShareFailure.OFFLINE)
             try {
-                outcome = createLink(photos, hours)
+                outcome = when (sitePublished()) {
+                    true -> createLink(photos, hours)
+                    false -> AdminLinkOutcome.Failed(ShareFailure.DENIED)
+                    null -> AdminLinkOutcome.Failed(ShareFailure.OFFLINE)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
