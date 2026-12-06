@@ -83,16 +83,35 @@ class PhotoBoothLinkMail(
         if (!isPlausibleEmail(recipient)) return LinkMailResult.INVALID_ADDRESS
         // One at a time; the screen already ignores a second tap, this keeps the limit exact whatever calls us.
         if (!busy.tryLock()) return LinkMailResult.FAILED
-        // Not a child of the caller: when the screen goes away the send still reaches the end of the outbox's own
-        // clean-up, so the address is never left in the outbox. The count is made here for the same reason.
-        return scope.async {
+        // The count is made inside the delivery for the same reason the delivery is detached.
+        return deliver(recipient, url, expiresAtMillis) { session.noteEmailSent(epoch) }
+    }
+
+    /**
+     * Sends a link an administrator created to the address typed on the admin page. No group, so no per-group limit;
+     * the address goes the same way as the booth's and is kept nowhere.
+     */
+    suspend fun sendForAdmin(to: String, url: String, expiresAtMillis: Long): LinkMailResult {
+        val recipient = to.trim()
+        if (!isPlausibleEmail(recipient)) return LinkMailResult.INVALID_ADDRESS
+        if (!busy.tryLock()) return LinkMailResult.FAILED
+        return deliver(recipient, url, expiresAtMillis) { true }
+    }
+
+    /**
+     * Runs with [busy] held and releases it. Not a child of the caller: when the screen goes away the send still
+     * reaches the end of the outbox's own clean-up, so the address is never left in the outbox. [counted] is asked
+     * once the server took the message.
+     */
+    private suspend fun deliver(recipient: String, url: String, expiresAtMillis: Long, counted: () -> Boolean): LinkMailResult =
+        scope.async {
             try {
                 val message = texts(url, expiresAtMillis)
                 val outcome = send(recipient) {
                     MimeEmailBuilder.buildMultipartRelatedEmail(recipient, message.subject, message.plain, message.html, emptyList())
                 }
                 when (outcome.result) {
-                    SiteMailResult.Sent -> if (session.noteEmailSent(epoch)) LinkMailResult.SENT else LinkMailResult.FAILED
+                    SiteMailResult.Sent -> if (counted()) LinkMailResult.SENT else LinkMailResult.FAILED
                     SiteMailResult.Unavailable -> LinkMailResult.UNAVAILABLE
                     SiteMailResult.Rejected -> LinkMailResult.REJECTED_ADDRESS
                     SiteMailResult.NoAnswer, SiteMailResult.TooLarge -> LinkMailResult.FAILED
@@ -101,5 +120,4 @@ class PhotoBoothLinkMail(
                 busy.unlock()
             }
         }.await()
-    }
 }

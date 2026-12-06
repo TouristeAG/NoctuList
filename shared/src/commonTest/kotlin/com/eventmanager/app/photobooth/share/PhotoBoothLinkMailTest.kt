@@ -217,5 +217,23 @@ class PhotoBoothLinkMailTest {
         assertFalse(isPlausibleEmail("a$atLimit"))
     }
 
+    @Test fun anAdminSendNeedsNoSessionAndKeepsNoCount() {
+        val result = runBlocking { mail().sendForAdmin(" lea@mail.example ", URL, 5_000L) }
+        assertEquals(LinkMailResult.SENT, result)
+        assertEquals("lea@mail.example", sent.single().to)
+        assertTrue(sent.single().mime.contains(URL))
+        assertEquals(0, session.emailsSent)
+    }
+
+    @Test fun anAdminSendRefusesABadAddressWithoutSending() {
+        assertEquals(LinkMailResult.INVALID_ADDRESS, runBlocking { mail().sendForAdmin("lea@", URL, 5_000L) })
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun anAdminSendReportsTheServerAnswer() {
+        outcome = SiteMailOutcome(SiteMailResult.Rejected)
+        assertEquals(LinkMailResult.REJECTED_ADDRESS, runBlocking { mail().sendForAdmin("lea@mail.example", URL, 5_000L) })
+    }
+
     private companion object { const val URL = "https://site.example/b/org1/AbCdEf" }
 }

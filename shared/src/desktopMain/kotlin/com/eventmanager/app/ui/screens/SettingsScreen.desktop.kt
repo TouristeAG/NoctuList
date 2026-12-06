@@ -518,12 +518,15 @@ actual fun SettingsScreen(
                     title = stringResource(Res.string.photobooth_mode),
                     icon = Icons.Default.PhotoCamera,
                 ) {
+                    var photoBoothDialog by remember { mutableStateOf<com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog?>(null) }
                     com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminContent(
                         viewModel = viewModel,
                         canEdit = canEditInstitutionSettings,
-                        onOpenAppearance = {}, // wired in Task 11
-                        onOpenGallery = {}, // wired in Task 11
+                        onOpenAppearance = {}, // wired when the appearance editor lands
+                        onOpenGallery = { photoBoothDialog = com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog.GALLERY },
+                        service = { com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothServiceSection(viewModel) },
                     )
+                    com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialogHost(photoBoothDialog, viewModel) { photoBoothDialog = null }
                 }
             }
         }

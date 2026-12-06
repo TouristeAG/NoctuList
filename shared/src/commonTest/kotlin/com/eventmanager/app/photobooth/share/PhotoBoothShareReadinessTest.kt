@@ -62,6 +62,26 @@ class PhotoBoothShareReadinessTest {
     private val denied = IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions")
 
     @Test
+    fun theSiteAndTheRulesCanBeAskedOneByOneIgnoringTheSavedVersion() {
+        saved = NOCTULIST_FIRESTORE_RULES_VERSION
+        gateway.writeFailure = denied
+        assertEquals(true, runBlocking { readiness().siteHasPage() })
+        assertEquals(true, runBlocking { readiness().rulesKnowLinks() })
+        pageText = "<html>old</html>"
+        assertEquals(false, runBlocking { readiness().siteHasPage() })
+        pageText = null
+        assertEquals(null, runBlocking { readiness().siteHasPage() })
+        base = " "
+        assertEquals(false, runBlocking { readiness().siteHasPage() })
+        gateway.writeFailure = null
+        assertEquals(false, runBlocking { readiness().rulesKnowLinks() })
+        gateway.writeFailure = IllegalStateException("UNAVAILABLE")
+        assertEquals(null, runBlocking { readiness().rulesKnowLinks() })
+        signedIn = false
+        assertEquals(null, runBlocking { readiness().rulesKnowLinks() })
+    }
+
+    @Test
     fun readyWhenThePageIsThereAndTheProbeIsRefused() {
         gateway.writeFailure = denied
         assertEquals(ShareReadiness.READY, check())

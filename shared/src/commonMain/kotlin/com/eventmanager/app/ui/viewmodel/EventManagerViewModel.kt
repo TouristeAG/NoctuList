@@ -303,6 +303,34 @@ class EventManagerViewModel(
     }
 
     /**
+     * The checks of the admin page's "Mise en service" panel for the active organisation, or null without Firebase.
+     * The storage probe reads a file name no photo has, and only for [isOrgAdmin]; otherwise that line is unknown.
+     */
+    fun photoBoothServiceCheck(isOrgAdmin: Boolean): com.eventmanager.app.photobooth.admin.PhotoBoothServiceCheck? {
+        val org = photoBoothAdminOrgId().ifBlank { return null }
+        val readiness = photoBoothShareReadiness ?: return null
+        return com.eventmanager.app.photobooth.admin.PhotoBoothServiceCheck(
+            site = readiness::siteHasPage,
+            rules = readiness::rulesKnowLinks,
+            storage = {
+                val storage = photoBoothAdminStorage()?.takeIf { isOrgAdmin }
+                storage?.state(com.eventmanager.app.photobooth.admin.PhotoBoothServiceCheck.probePath(org))
+                    ?: com.eventmanager.app.photobooth.admin.StorageObjectState.FAILED
+            },
+            status = {
+                // Throws when the status cannot be read, so the panel says "unknown" rather than "not installed".
+                val gateway = photoRequestGateway()?.takeIf { it.isAvailable() && isPhotoBoothShareSignedIn() }
+                    ?: throw IllegalStateException("not connected")
+                val doc = gateway.getDocumentFromServer(org, PortalServerStatus.COLLECTION, PortalServerStatus.DOC)
+                doc?.let(PortalServerStatus::fromMap).also {
+                    _photoBoothServer.value = com.eventmanager.app.photobooth.PhotoBoothServerState.from(it)
+                }
+            },
+            now = System::currentTimeMillis,
+        )
+    }
+
+    /**
      * Whether booth sharing is in service for the active organisation. Logs nothing. A device that is not signed
      * in is answered at once, without starting Firebase.
      */

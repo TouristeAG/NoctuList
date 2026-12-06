@@ -35,27 +35,53 @@ class PhotoBoothShareReadiness(
         val org = orgId().trim()
         if (!isSignedIn() || org.isBlank()) return ShareReadiness.NOT_SIGNED_IN
         if (readyVersion() == NOCTULIST_FIRESTORE_RULES_VERSION) return ShareReadiness.READY
+        if (siteBase().isBlank()) return ShareReadiness.UNKNOWN
+        when (siteHasPage()) {
+            null -> return ShareReadiness.UNKNOWN
+            false -> return ShareReadiness.NOT_PUBLISHED
+            true -> Unit
+        }
+        return when (rulesKnowLinks()) {
+            true -> {
+                saveReadyVersion(NOCTULIST_FIRESTORE_RULES_VERSION)
+                ShareReadiness.READY
+            }
+            false -> ShareReadiness.NOT_PUBLISHED
+            null -> ShareReadiness.UNKNOWN
+        }
+    }
 
+    /**
+     * The site carries the download page (true), an older page or no site address (false), or the site did not
+     * answer (null). Ignores the saved version.
+     */
+    suspend fun siteHasPage(): Boolean? {
         val base = siteBase().trim().trimEnd('/')
-        if (base.isEmpty()) return ShareReadiness.UNKNOWN
+        if (base.isEmpty()) return false
         val page = try {
             fetchText(base + PAGE)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             null
-        } ?: return ShareReadiness.UNKNOWN
-        if (!page.contains(SITE_MARKER)) return ShareReadiness.NOT_PUBLISHED
+        } ?: return null
+        return page.contains(SITE_MARKER)
+    }
 
+    /**
+     * The Firestore rules know photo links (true), older rules (false), or no answer (null, also when signed out or
+     * without an organisation). Ignores the saved version.
+     */
+    suspend fun rulesKnowLinks(): Boolean? {
+        val org = orgId().trim()
+        if (!isSignedIn() || org.isBlank()) return null
         val probeId = newProbeId()
         try {
             gateway.setPlainDocument(org, PhotoBoothShare.LINKS_COLLECTION, probeId, mapOf("probe" to true), merge = false)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (!isFirestorePermissionDenied(e)) return ShareReadiness.UNKNOWN
-            saveReadyVersion(NOCTULIST_FIRESTORE_RULES_VERSION)
-            return ShareReadiness.READY
+            return if (isFirestorePermissionDenied(e)) true else null
         }
         // The previous rules took the probe: they do not know photo links yet.
         try {
@@ -65,7 +91,7 @@ class PhotoBoothShareReadiness(
         } catch (_: Exception) {
             // The probe holds nothing sensitive; the answer does not depend on its removal.
         }
-        return ShareReadiness.NOT_PUBLISHED
+        return false
     }
 
     companion object {
