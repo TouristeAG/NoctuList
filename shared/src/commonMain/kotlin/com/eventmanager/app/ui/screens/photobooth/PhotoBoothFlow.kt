@@ -13,6 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.data.utils.NanoIdGenerator
 import com.eventmanager.app.photobooth.BoothScreen
@@ -67,6 +70,13 @@ fun PhotoBoothFlow(
     onOpenSettings: () -> Unit,
 ) {
     val holder = viewModel.photoBoothSessionHolder
+    // Before anything of the session is drawn: a session that ran out while the booth was away (asleep, in the
+    // background, behind the settings) ends here instead of showing its photos; otherwise the 3 minutes restart.
+    remember(holder) { holder.touch() }
+    // Back in the foreground: the same check, without counting as a touch.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { holder.checkInactivity() }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowFocused) { if (windowFocused) holder.checkInactivity() }
     val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
     val look = remember { currentPhotoBoothLook() }
     val modes = remember(look) { PhotoComposer.availableModes(look, PhotoBoothMode.entries.toSet()) }
@@ -95,7 +105,6 @@ fun PhotoBoothFlow(
     // Leaving the composition (settings, admin check, configuration change) keeps the session and its photos: only
     // what belongs to this composable stops here.
     DisposableEffect(controller) {
-        holder.inactivity.touch()
         val endThroughFlow: () -> Unit = { controller.endSession() }
         holder.attachFlow(endThroughFlow)
         onDispose {
@@ -220,7 +229,7 @@ fun PhotoBoothFlow(
             awaitPointerEventScope {
                 while (true) {
                     awaitPointerEvent(PointerEventPass.Initial)
-                    holder.inactivity.touch()
+                    holder.touch()
                 }
             }
         },

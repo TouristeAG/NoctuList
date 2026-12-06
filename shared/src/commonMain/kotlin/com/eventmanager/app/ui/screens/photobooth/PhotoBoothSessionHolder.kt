@@ -3,6 +3,7 @@ package com.eventmanager.app.ui.screens.photobooth
 import com.eventmanager.app.photobooth.InactivityTimer
 import com.eventmanager.app.photobooth.PhotoBoothSession
 import com.eventmanager.app.photobooth.SessionPhotoStore
+import com.eventmanager.app.photobooth.SleepAwareClock
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
@@ -16,18 +17,19 @@ import kotlinx.coroutines.isActive
  * booth's settings or the admin check never lose them. The folder is `photobooth-session` inside [cacheDir].
  *
  * The inactivity expiry lives here, driven by [runInactivityLoop] from the view model's scope, so a session that
- * is kept while no booth screen is composed still expires.
+ * is kept while no booth screen is composed still expires. Its clock counts the time the device spent asleep
+ * ([SleepAwareClock]): the monotonic clock alone stops in deep sleep.
  */
 class PhotoBoothSessionHolder(
     private val cacheDir: File,
-    /** Monotonic clock: a change of the wall clock never shortens or extends a session. */
-    clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    monotonicClock: () -> Long = { System.nanoTime() / 1_000_000 },
+    wallClock: () -> Long = { System.currentTimeMillis() },
 ) {
     private val dir: File get() = File(cacheDir, SessionPhotoStore.DIR_NAME)
 
     val store: SessionPhotoStore = SessionPhotoStore(dir)
     val session: PhotoBoothSession = PhotoBoothSession(store)
-    val inactivity: InactivityTimer = InactivityTimer(clock)
+    val inactivity: InactivityTimer = InactivityTimer(SleepAwareClock(monotonicClock, wallClock)::now)
 
     private val purged = AtomicBoolean(false)
     private val lock = Any()
@@ -66,12 +68,21 @@ class PhotoBoothSessionHolder(
     fun setBusy(value: Boolean) = synchronized(lock) { busy = value }
 
     /** One step of the expiry: resumes or pauses the timer, ends the session when it ran out, updates the banner. */
-    fun checkInactivity() {
+    fun checkInactivity() = step(touched = false)
+
+    /**
+     * The group touched the booth. A timer that has already run out is not revived: the session ends instead, so
+     * a device woken after a long sleep never hands the previous group's photos to the next one.
+     */
+    fun touch() = step(touched = true)
+
+    private fun step(touched: Boolean) {
         val expired: Boolean
         synchronized(lock) {
             val running = session.photos.value.isNotEmpty() && !busy
             if (running) inactivity.resume() else inactivity.pause()
             expired = running && inactivity.expired()
+            if (touched && !expired) inactivity.touch()
             _bannerSecondsLeft.value = if (running && !expired) inactivity.warningSecondsLeft() else null
         }
         if (expired) endSessionNow()

@@ -40,8 +40,22 @@ class PhotoBoothSessionHolderTest {
         assertTrue(current.exists())
     }
 
-    private var clock = 0L
-    private fun timedHolder() = PhotoBoothSessionHolder(dir, clock = { clock })
+    // Two sources moved together by default: the monotonic clock (stops in deep sleep) and the wall clock.
+    private var mono = 0L
+    private var wall = 1_700_000_000_000L
+    private var clock: Long
+        get() = mono
+        set(value) { wall += value - mono; mono = value }
+    private fun timedHolder() = PhotoBoothSessionHolder(dir, monotonicClock = { mono }, wallClock = { wall })
+
+    private fun folderIsEmpty() = File(dir, SessionPhotoStore.DIR_NAME).listFiles().isNullOrEmpty()
+
+    /** A composed booth whose end wipes the session, as the controller's does. */
+    private fun PhotoBoothSessionHolder.attachEndingFlow(): () -> Unit {
+        val end: () -> Unit = { session.end() }
+        attachFlow(end)
+        return end
+    }
 
     private fun PhotoBoothSessionHolder.addPhoto() {
         val (f, t) = store.save("p${session.photos.value.size}", byteArrayOf(1), byteArrayOf(2))!!
@@ -114,5 +128,94 @@ class PhotoBoothSessionHolderTest {
         clock += holder.inactivity.timeoutMs + 1
         holder.checkInactivity()
         assertTrue(holder.session.photos.value.isEmpty())
+    }
+
+    // C1: a device asleep keeps no session alive, and a touch on an expired timer never revives it.
+
+    @Test fun bothClocksJumpTenMinutesThenATouchEndsTheSession() {
+        val holder = timedHolder()
+        holder.attachEndingFlow()
+        holder.addPhoto()
+        holder.checkInactivity()
+        clock += 10 * 60_000
+        holder.touch()
+        holder.checkInactivity()
+        assertTrue(holder.session.photos.value.isEmpty())
+        assertTrue(folderIsEmpty())
+    }
+
+    @Test fun deepSleepCountsEvenWhenOnlyTheWallClockMoved() {
+        val holder = timedHolder()
+        holder.attachEndingFlow()
+        holder.addPhoto()
+        holder.checkInactivity()
+        wall += 10 * 60_000 // monotonic clock frozen, as in deep sleep
+        holder.touch()
+        holder.checkInactivity()
+        assertTrue(holder.session.photos.value.isEmpty())
+        assertTrue(folderIsEmpty())
+    }
+
+    @Test fun deepSleepWhileDetachedFromTheFlowEndsTheSession() {
+        val holder = timedHolder()
+        val end = holder.attachEndingFlow()
+        holder.addPhoto()
+        holder.checkInactivity()
+        holder.detachFlow(end)
+        wall += 10 * 60_000
+        holder.touch()
+        holder.checkInactivity()
+        assertTrue(holder.session.photos.value.isEmpty())
+        assertTrue(folderIsEmpty())
+    }
+
+    @Test fun aTouchAloneOnAnExpiredTimerEndsTheSession() {
+        val holder = timedHolder()
+        holder.attachEndingFlow()
+        holder.addPhoto()
+        holder.checkInactivity()
+        clock += holder.inactivity.timeoutMs + 1
+        holder.touch()
+        assertTrue(holder.session.photos.value.isEmpty())
+    }
+
+    @Test fun aWallClockMovedBackwardNeitherExtendsNorEndsTheSession() {
+        val holder = timedHolder()
+        holder.attachEndingFlow()
+        holder.addPhoto()
+        holder.checkInactivity()
+        mono += 100_000; wall -= 3_600_000
+        holder.checkInactivity()
+        assertEquals(1, holder.session.photos.value.size)
+        clock += holder.inactivity.timeoutMs - 100_000 + 1
+        holder.checkInactivity()
+        assertTrue(holder.session.photos.value.isEmpty())
+    }
+
+    @Test fun aTouchBeforeExpiryStillGivesThreeMinutes() {
+        val holder = timedHolder()
+        holder.attachEndingFlow()
+        holder.addPhoto()
+        holder.checkInactivity()
+        clock += holder.inactivity.timeoutMs - 10_000
+        holder.touch()
+        clock += holder.inactivity.timeoutMs - 10_000
+        holder.checkInactivity()
+        assertEquals(1, holder.session.photos.value.size)
+        clock += 10_001
+        holder.checkInactivity()
+        assertTrue(holder.session.photos.value.isEmpty())
+    }
+
+    @Test fun aBusyBoothStillPausesTheTimerAcrossAWallClockJump() {
+        val holder = timedHolder()
+        holder.attachEndingFlow()
+        holder.addPhoto()
+        holder.setBusy(true)
+        holder.checkInactivity()
+        clock += 10 * 60_000
+        holder.touch()
+        holder.checkInactivity()
+        assertEquals(1, holder.session.photos.value.size)
     }
 }
