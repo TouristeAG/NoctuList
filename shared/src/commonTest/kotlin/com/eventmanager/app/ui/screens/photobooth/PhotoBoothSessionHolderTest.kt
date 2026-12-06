@@ -259,6 +259,58 @@ class PhotoBoothSessionHolderTest {
         assertEquals(1, holder.session.photos.value.size)
     }
 
+    @Test fun aSleepThatEndsWithBusyClearedStillEndsTheSession() {
+        val holder = timedHolder()
+        holder.attachEndingFlow()
+        holder.addPhoto()
+        holder.setBusy(true)
+        holder.checkInactivity()
+        clock += 10 * 60_000
+        holder.setBusy(false)
+        holder.checkInactivity()
+        assertTrue(holder.session.photos.value.isEmpty())
+        assertTrue(folderIsEmpty())
+    }
+
+    @Test fun aSleepThatEndsWithTheFlowDetachedStillEndsTheSession() {
+        val holder = timedHolder()
+        val end = holder.attachEndingFlow()
+        holder.addPhoto()
+        holder.setBusy(true)
+        holder.checkInactivity()
+        clock += 10 * 60_000
+        holder.detachFlow(end)
+        holder.checkInactivity()
+        assertTrue(holder.session.photos.value.isEmpty())
+        assertTrue(folderIsEmpty())
+    }
+
+    @Test fun aJumpBeforeTheBoothTurnedBusyIsNoSleepDuringACountdown() {
+        val holder = timedHolder()
+        holder.attachEndingFlow()
+        holder.addPhoto()
+        holder.checkInactivity()
+        clock += 60_000
+        holder.setBusy(true)
+        holder.checkInactivity()
+        assertEquals(1, holder.session.photos.value.size)
+    }
+
+    @Test fun theSleepRuleStartsAboveThirtySeconds() {
+        fun photosAfterJump(ms: Long): Int {
+            val holder = timedHolder()
+            holder.attachEndingFlow()
+            holder.addPhoto()
+            holder.setBusy(true)
+            holder.checkInactivity()
+            clock += ms
+            holder.checkInactivity()
+            return holder.session.photos.value.size
+        }
+        assertEquals(1, photosAfterJump(30_000))
+        assertEquals(0, photosAfterJump(30_001))
+    }
+
     // I3: quitting the app wipes the session; the composed booth may already be gone or on another thread.
 
     @Test fun quittingEndsTheSessionDirectlyAndEmptiesTheFolder() {

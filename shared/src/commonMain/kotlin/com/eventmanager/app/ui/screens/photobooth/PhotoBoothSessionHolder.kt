@@ -55,11 +55,15 @@ class PhotoBoothSessionHolder(
     /** A composed booth hands over how to end the session so its screen resets too. */
     fun attachFlow(endSession: () -> Unit) = synchronized(lock) { flowEnd = endSession }
 
-    fun detachFlow(endSession: () -> Unit) = synchronized(lock) {
-        if (flowEnd === endSession) {
+    fun detachFlow(endSession: () -> Unit) {
+        val slept: Boolean
+        synchronized(lock) {
+            if (flowEnd !== endSession) return
+            slept = changeBusy(false)
             flowEnd = null
-            busy.value = false
         }
+        // The flow is gone: a session that slept through its countdown ends directly.
+        if (slept) session.end()
     }
 
     /** Ends the session now: through the composed booth if there is one, so its screen resets, else directly. */
@@ -75,7 +79,34 @@ class PhotoBoothSessionHolder(
     fun endSessionOnQuit() = session.end()
 
     /** The booth reports a countdown or a developing under way: the timer stands still. */
-    fun setBusy(value: Boolean) = synchronized(lock) { busy.value = value }
+    fun setBusy(value: Boolean) {
+        val slept = synchronized(lock) { changeBusy(value) }
+        if (slept) endSessionNow()
+    }
+
+    /**
+     * Every change of the busy state first looks at the clock while the old state still holds, so a sleep that
+     * happened while busy is caught whichever way the busy state ends, and one that happened before it began is
+     * not charged to it. Call under [lock]; true means the session slept and must end.
+     */
+    private fun changeBusy(value: Boolean): Boolean {
+        if (busy.value == value) return false
+        val slept = evaluateSleep()
+        busy.value = value
+        return slept
+    }
+
+    /** True when, with photos kept since the last evaluation, the clock jumped past [SLEEP_JUMP_MS] while busy. */
+    private fun evaluateSleep(): Boolean {
+        val reading = clock.now()
+        val hasPhotos = session.photos.value.isNotEmpty()
+        // The busy pause never covers a jump. Without photos at the previous evaluation nothing was being kept,
+        // so a long idle stretch before the first photo is no sleep to end.
+        val slept = reading - lastReading > SLEEP_JUMP_MS && busy.value && hasPhotos && lastHadPhotos
+        lastReading = reading
+        lastHadPhotos = hasPhotos
+        return slept
+    }
 
     /** One step of the expiry: resumes or pauses the timer, ends the session when it ran out, updates the banner. */
     fun checkInactivity() = step(touched = false)
@@ -92,15 +123,7 @@ class PhotoBoothSessionHolder(
     private fun step(touched: Boolean) {
         val expired: Boolean
         synchronized(lock) {
-            val reading = clock.now()
-            val jumped = reading - lastReading > SLEEP_JUMP_MS
-            val hasPhotos = session.photos.value.isNotEmpty()
-            // A device that slept through a countdown or a developing must not wake with the previous group's
-            // photos: the busy pause never covers a jump. Without photos from the previous evaluation, nothing
-            // was being kept, so a long idle stretch before the first photo is no sleep to end.
-            val slept = jumped && busy.value && hasPhotos && lastHadPhotos
-            lastReading = reading
-            lastHadPhotos = hasPhotos
+            val slept = evaluateSleep()
             val running = session.photos.value.isNotEmpty() && !busy.value
             if (running) inactivity.resume() else inactivity.pause()
             expired = slept || (running && inactivity.expired())
