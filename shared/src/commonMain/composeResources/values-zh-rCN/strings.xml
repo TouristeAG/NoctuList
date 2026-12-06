@@ -3336,6 +3336,8 @@
     <string name="photobooth_selected_count">已选 %1$d 张</string>
     <string name="photobooth_take_more">继续拍照</string>
     <string name="photobooth_finish">完成</string>
+    <string name="photobooth_finish_confirm_title">不获取照片就完成？</string>
+    <string name="photobooth_finish_confirm_body">照片将从这台设备上删除。</string>
     <string name="photobooth_session_ends_in">会话将在 %1$s 后清除</string>
     <string name="photobooth_camera_opening">正在打开相机</string>
     <string name="photobooth_camera_denied">请在设备设置中允许 NoctuList 访问相机</string>

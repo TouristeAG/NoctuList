@@ -178,9 +178,14 @@ internal class AndroidPhotoBoothCamera(
         }
     }
 
-    // Frames stop while the app is in the background: back in the foreground, the camera gets its 5 s again.
+    // Frames stop while the app is in the background: back in the foreground, the camera gets its 5 s again. The
+    // last frame goes when the app stops (screen off, another app): after a wake it would show whoever stood there.
     private val foregroundObserver = LifecycleEventObserver { _, event ->
-        if (event == Lifecycle.Event.ON_START) lastFrameAtMs = SystemClock.elapsedRealtime()
+        when (event) {
+            Lifecycle.Event.ON_START -> lastFrameAtMs = SystemClock.elapsedRealtime()
+            Lifecycle.Event.ON_STOP -> _preview.value = null
+            else -> Unit
+        }
     }
 
     private val displayListener = object : DisplayManager.DisplayListener {

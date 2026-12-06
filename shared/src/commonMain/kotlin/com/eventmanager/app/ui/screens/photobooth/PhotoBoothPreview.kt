@@ -25,6 +25,7 @@ import com.eventmanager.app.photobooth.PhotoFrameOps
 import com.eventmanager.app.photobooth.RenderQuality
 import com.eventmanager.app.photobooth.ResolvedLook
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.withContext
@@ -35,11 +36,23 @@ import kotlinx.coroutines.withContext
  *
  * One frame is rendered at a time on a background thread; while a render runs only the newest camera frame is
  * kept, so the preview never falls behind the camera.
+ *
+ * The last picture never outlives its group: it goes as soon as the camera has no frame (asleep, stopped, stalled),
+ * and when [group] changes (a session ended) unless a new frame replaces it within [GROUP_CHANGE_GRACE_MS], so a
+ * live camera shows no black flash and a silent one shows nobody.
  */
 @Composable
-fun PhotoBoothPreview(frame: PhotoFrame?, look: ResolvedLook, mode: PhotoBoothMode, modifier: Modifier) {
+fun PhotoBoothPreview(frame: PhotoFrame?, look: ResolvedLook, mode: PhotoBoothMode, modifier: Modifier, group: Int = 0) {
     val latest by rememberUpdatedState(frame)
+    val currentGroup by rememberUpdatedState(group)
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
+    var imageGroup by remember { mutableStateOf(group) }
+    val noFrame = frame == null
+    LaunchedEffect(noFrame) { if (noFrame) image = null }
+    LaunchedEffect(group) {
+        delay(GROUP_CHANGE_GRACE_MS)
+        if (imageGroup != group) image = null
+    }
     val (aspectW, aspectH) = PhotoComposer.shotAspect(mode, look)
     val renderer = remember(look.look) { LookRenderer(look.look) }
 
@@ -53,7 +66,11 @@ fun PhotoBoothPreview(frame: PhotoFrame?, look: ResolvedLook, mode: PhotoBoothMo
                 val rendered = withContext(Dispatchers.Default) {
                     runCatching { renderPreview(raw, renderer, aspectW, aspectH, seed) }.getOrNull()
                 }
-                if (rendered != null) image = rendered
+                // A render that ends after the camera went silent is not shown.
+                if (rendered != null && latest != null) {
+                    image = rendered
+                    imageGroup = currentGroup
+                }
             }
     }
 
@@ -68,6 +85,9 @@ fun PhotoBoothPreview(frame: PhotoFrame?, look: ResolvedLook, mode: PhotoBoothMo
         }
     }
 }
+
+/** Time a new frame has to replace the picture of the group before, once a session ended. */
+private const val GROUP_CHANGE_GRACE_MS = 400L
 
 private fun renderPreview(raw: PhotoFrame, renderer: LookRenderer, aspectW: Int, aspectH: Int, seed: Int): ImageBitmap {
     val cropped = PhotoFrameOps.centerCrop(raw, aspectW, aspectH)

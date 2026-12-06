@@ -3328,6 +3328,8 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_selected_count">Sélection : %1$d</string>
     <string name="photobooth_take_more">Reprendre des photos</string>
     <string name="photobooth_finish">Terminer</string>
+    <string name="photobooth_finish_confirm_title">Terminer sans récupérer les photos&#160;?</string>
+    <string name="photobooth_finish_confirm_body">Elles seront effacées de cet appareil.</string>
     <string name="photobooth_session_ends_in">Session effacée dans %1$s</string>
     <string name="photobooth_camera_opening">Ouverture de la caméra</string>
     <string name="photobooth_camera_denied">Autorisez l'accès à la caméra pour NoctuList dans les réglages de l'appareil</string>

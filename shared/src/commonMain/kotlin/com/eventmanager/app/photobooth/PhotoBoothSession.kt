@@ -75,9 +75,35 @@ class PhotoBoothSession(private val store: SessionPhotoStore) {
     val selectedIds: StateFlow<Set<String>> = _selectedIds
     val isFull: Boolean get() = _photos.value.size >= MAX_PHOTOS
 
+    private val _epochs = MutableStateFlow(0)
+
     /** Number of groups that have left; +1 at each [end]. Readable from any thread. */
-    @Volatile var epoch: Int = 0
-        private set
+    val epoch: Int get() = _epochs.value
+
+    /** [epoch] as a flow, for a screen that must drop what it shows of the group before. */
+    val epochs: StateFlow<Int> = _epochs
+
+    private val _visited = MutableStateFlow(false)
+
+    /**
+     * True once the group touched the booth, photos or not: from then on something of theirs may be on screen (a
+     * camera, a format, the open camera cards), so the inactivity clock runs. Cleared by [end].
+     */
+    val visited: StateFlow<Boolean> = _visited
+
+    fun noteVisit() { if (!_visited.value) _visited.value = true }
+
+    private var _retrieved = false
+
+    /** True once a link of this group was shown: its photos are out. Cleared by [end]. */
+    val retrieved: Boolean get() = synchronized(lock) { _retrieved }
+
+    /** The group was shown a link. Refused (false) when [epoch] is stale. */
+    fun noteRetrieved(epoch: Int): Boolean = synchronized(lock) {
+        if (epoch != this.epoch) return false
+        _retrieved = true
+        true
+    }
 
     /**
      * Adds a photo to the current group. A saving thread should read [epoch] when its shot sequence starts and
@@ -172,8 +198,10 @@ class PhotoBoothSession(private val store: SessionPhotoStore) {
         _shareExpiresAtMillis = null
         _shareBucket = null
         _emailsSent = 0
+        _retrieved = false
+        _visited.value = false
         store.clear()
-        epoch++
+        _epochs.value = _epochs.value + 1
     }
 
     companion object { const val MAX_PHOTOS = 30 }

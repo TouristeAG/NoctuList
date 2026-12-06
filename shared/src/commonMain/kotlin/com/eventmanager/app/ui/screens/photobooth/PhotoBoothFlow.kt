@@ -42,6 +42,9 @@ import com.eventmanager.app.photobooth.share.PhotoBoothLinkMail
 import com.eventmanager.app.photobooth.share.ShareReadiness
 import com.eventmanager.app.photobooth.share.buildLinkMailTexts
 import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.photobooth_finish
+import com.eventmanager.app.resources.photobooth_finish_confirm_body
+import com.eventmanager.app.resources.photobooth_finish_confirm_title
 import com.eventmanager.app.resources.photobooth_mail_intro
 import com.eventmanager.app.resources.photobooth_mail_kept
 import com.eventmanager.app.resources.photobooth_mail_subject
@@ -55,6 +58,7 @@ import com.eventmanager.app.platform.PlatformBackHandler
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.platform.playPhotoBoothSound
 import com.eventmanager.app.ui.components.KeepAwakeSpace
+import com.eventmanager.app.ui.screens.cloakroom.CloakroomConfirmDialog
 import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import java.time.ZoneId
@@ -85,7 +89,7 @@ fun PhotoBoothFlow(
     val holder = viewModel.photoBoothSessionHolder
     // Before anything of the session is drawn: a session that ran out while the booth was away (asleep, in the
     // background, behind the settings) ends here instead of showing its photos; otherwise the 3 minutes restart.
-    remember(holder) { holder.touch() }
+    remember(holder) { holder.arrive() }
     // Back in the foreground: the same check, without counting as a touch.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { holder.checkInactivity() }
     val windowFocused = LocalWindowInfo.current.isWindowFocused
@@ -152,8 +156,17 @@ fun PhotoBoothFlow(
     }
     // Leaving the composition (settings, admin check, configuration change) keeps the session and its photos: only
     // what belongs to this composable stops here.
+    // A new default timer reaches a booth whose group has not picked one yet.
+    LaunchedEffect(controller, config.timerSeconds) { controller.applyDefaultTimer() }
+    // "Finish" asked first: the group has photos it never retrieved.
+    var confirmFinish by remember { mutableStateOf(false) }
+    // Every end of a group, whatever ends it: nothing of theirs stays open or ready for the next one.
+    val endGroup: () -> Unit = remember(controller) {
+        { cameraSheetOpen = false; sampleFrameUsable = false; confirmFinish = false; controller.endSession() }
+    }
+    val finish: () -> Unit = { if (controller.finishNeedsConfirmation()) confirmFinish = true else endGroup() }
     DisposableEffect(controller) {
-        val endThroughFlow: () -> Unit = { cameraSheetOpen = false; sampleFrameUsable = false; controller.endSession() }
+        val endThroughFlow = endGroup
         holder.attachFlow(endThroughFlow)
         onDispose {
             holder.detachFlow(endThroughFlow)
@@ -170,7 +183,7 @@ fun PhotoBoothFlow(
 
     // The real exit: the group presses back on the capture screen. Ends the session.
     val leave: () -> Unit = {
-        controller.endSession()
+        endGroup()
         onExit()
     }
     val exitLockOn = remember(settingsManager) { settingsManager.isPhotoBoothExitLockEnabled() }
@@ -196,6 +209,7 @@ fun PhotoBoothFlow(
     // Countdown, developing and an upload stand the inactivity timer still.
     LaunchedEffect(screen) { holder.setBusyFor(screen) }
     LaunchedEffect(screen) { if (screen != BoothScreen.Capture) cameraSheetOpen = false }
+    LaunchedEffect(screen) { if (screen != BoothScreen.Gallery) confirmFinish = false }
 
     // Is sharing in service? Checked when the booth opens, and again when the gallery opens if it was not ready.
     // One check at a time; a failed check leaves the button, and the share then says what is wrong.
@@ -238,10 +252,11 @@ fun PhotoBoothFlow(
     val preview = remember(camera, look) {
         movableContentOf { modifier: Modifier, previewMode: PhotoBoothMode, frozen: Boolean ->
             val live by camera.preview.collectAsState()
+            val group by holder.session.epochs.collectAsState()
             // The frame shown when the shots were taken, kept still while the photo develops.
             val still = remember { LastValue<PhotoFrame>() }
             if (!frozen && live != null) still.value = live
-            PhotoBoothPreview(if (frozen) still.value ?: live else live, look, previewMode, modifier)
+            PhotoBoothPreview(if (frozen) still.value ?: live else live, look, previewMode, modifier, group)
         }
     }
     val flash = rememberFillLightAlpha(fillLight)
@@ -284,7 +299,7 @@ fun PhotoBoothFlow(
             onToggleSelected = holder.session::toggleSelected,
             onDiscard = controller::discard,
             onTakeMore = controller::backToCapture,
-            onFinish = controller::endSession,
+            onFinish = finish,
             onBack = controller::backToCapture,
             shareReadiness = if (canShare) shareReadiness else null,
             onRecover = controller::recover,
@@ -345,7 +360,7 @@ fun PhotoBoothFlow(
                 PhotoBoothShareScreen(
                     state = s,
                     onAddPhotos = controller::backToGallery,
-                    onFinish = controller::endSession,
+                    onFinish = endGroup,
                     onRetry = controller::retryShare,
                     onBack = controller::backToGallery,
                     sending = if (s is BoothScreen.Sharing) photos.filter { it.id in selectedIds } else emptyList(),
@@ -367,6 +382,17 @@ fun PhotoBoothFlow(
                 )
             }
         }
+    }
+
+    if (confirmFinish) {
+        CloakroomConfirmDialog(
+            title = stringResource(Res.string.photobooth_finish_confirm_title),
+            message = stringResource(Res.string.photobooth_finish_confirm_body),
+            confirmLabel = stringResource(Res.string.photobooth_finish),
+            onConfirm = endGroup,
+            onDismiss = { confirmFinish = false },
+            destructive = true,
+        )
     }
 }
 

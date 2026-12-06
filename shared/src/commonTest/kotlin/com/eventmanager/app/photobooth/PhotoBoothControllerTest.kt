@@ -45,6 +45,27 @@ class PhotoBoothControllerTest {
         c.endSession()
         assertEquals(5, c.timerSeconds.value)
     }
+    @Test fun aChangedDefaultTimerReachesTheBoothUntilAGroupPicksOne() = runBlocking {
+        var configured = 10
+        val c = PhotoBoothController(this, session, { frame }, { m, _ -> photo(m) }, waitOneSecond = {}, defaultTimer = { configured })
+        configured = 5
+        c.applyDefaultTimer()
+        assertEquals(5, c.timerSeconds.value)
+        c.selectTimer(3)
+        configured = 7
+        c.applyDefaultTimer()
+        assertEquals(3, c.timerSeconds.value)
+        c.endSession()
+        assertEquals(7, c.timerSeconds.value)
+    }
+    @Test fun aGroupWithPhotosKeepsItsTimerWhenTheDefaultChanges() = runBlocking {
+        var configured = 10
+        val c = PhotoBoothController(this, session, { frame }, { m, _ -> photo(m) }, waitOneSecond = {}, defaultTimer = { configured })
+        c.shoot(); c.awaitIdle()
+        configured = 5
+        c.applyDefaultTimer()
+        assertEquals(10, c.timerSeconds.value)
+    }
     @Test fun singleShotCountsDownThenShowsTheResult() = runBlocking {
         val c = controller(this); c.selectTimer(3); c.shoot(); c.awaitIdle()
         assertEquals(listOf(3, 2, 1), ticks); assertEquals(1, captures); assertEquals(1, shutters)
@@ -284,6 +305,26 @@ class PhotoBoothControllerTest {
         gate.complete(Unit); c.awaitIdle()
         assertEquals(BoothScreen.Shared(ready.url, ready.expiresAtMillis, ready.photoCount), c.screen.value)
         assertEquals(session.epoch, epochSeen)
+    }
+
+    @Test fun finishingAsksOnlyWhilePhotosWereNeverRetrieved() = runBlocking {
+        val c = sharing(this) { _, _ -> ready }
+        assertFalse(c.finishNeedsConfirmation())
+        c.inGalleryWithASelection()
+        assertTrue(c.finishNeedsConfirmation())
+        c.recover(); c.awaitIdle()
+        assertTrue(c.screen.value is BoothScreen.Shared)
+        assertFalse(c.finishNeedsConfirmation())
+        c.endSession()
+        c.shoot(); c.awaitIdle()
+        assertTrue(c.finishNeedsConfirmation())
+    }
+
+    @Test fun aFailedShareLeavesThePhotosUnretrieved() = runBlocking {
+        val c = sharing(this) { _, _ -> ShareOutcome.Failed(ShareFailure.OFFLINE) }
+        c.inGalleryWithASelection()
+        c.recover(); c.awaitIdle()
+        assertTrue(c.finishNeedsConfirmation())
     }
 
     @Test fun recoverNeedsASelection() = runBlocking {

@@ -55,6 +55,8 @@ class PhotoBoothController(
     // point, a callback, capture or process. A sequence writes only while its generation is still current.
     private val lock = Any()
     private var generation = 0
+    // The group picked its own timer: a new default from the organisation waits for the next group.
+    private var timerChosen = false
     private val _screen = MutableStateFlow<BoothScreen>(BoothScreen.Capture)
     private val _mode = MutableStateFlow(DEFAULT_MODE)
     private val _timerSeconds = MutableStateFlow(defaultTimer())
@@ -76,7 +78,21 @@ class PhotoBoothController(
 
     fun selectMode(mode: PhotoBoothMode) = synchronized(lock) { _mode.value = mode }
 
-    fun selectTimer(seconds: Int) = synchronized(lock) { _timerSeconds.value = seconds }
+    fun selectTimer(seconds: Int) = synchronized(lock) {
+        timerChosen = true
+        _timerSeconds.value = seconds
+    }
+
+    /**
+     * The organisation changed its default timer: it reaches the booth at once while the group has neither picked a
+     * timer nor taken a photo, else at the next group.
+     */
+    fun applyDefaultTimer() = synchronized(lock) {
+        if (!timerChosen && session.photos.value.isEmpty()) _timerSeconds.value = defaultTimer()
+    }
+
+    /** "Finish" erases the photos: it asks first while the group has photos and was never shown a link. */
+    fun finishNeedsConfirmation(): Boolean = session.photos.value.isNotEmpty() && !session.retrieved
 
     fun shoot() { synchronized(lock) {
         // A cancelled sequence may still be winding down (non-cancellable work): no new one until it is complete.
@@ -256,7 +272,14 @@ class PhotoBoothController(
                     // same check as on wake runs first, and ends the session if needed, so no QR code reaches
                     // whoever stands there now.
                     checkSessionBeforeLink()
-                    publish(BoothScreen.Shared(outcome.url, outcome.expiresAtMillis, outcome.photoCount))
+                    write(gen) {
+                        // Only the group that asked sees its link, and from then on its photos count as retrieved.
+                        _screen.value = if (session.noteRetrieved(epoch)) {
+                            BoothScreen.Shared(outcome.url, outcome.expiresAtMillis, outcome.photoCount)
+                        } else {
+                            BoothScreen.Capture
+                        }
+                    }
                 }
                 is ShareOutcome.Failed -> write(gen) {
                     // Refused: what said sharing was ready is no longer trusted, the gallery checks again.
@@ -298,6 +321,7 @@ class PhotoBoothController(
         shareJob?.cancel()
         session.end()
         _mode.value = DEFAULT_MODE
+        timerChosen = false
         _timerSeconds.value = defaultTimer()
         _error.value = null
         _screen.value = BoothScreen.Capture

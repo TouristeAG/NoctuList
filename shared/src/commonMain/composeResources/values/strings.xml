@@ -3331,6 +3331,8 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_selected_count">%1$d selected</string>
     <string name="photobooth_take_more">Take more photos</string>
     <string name="photobooth_finish">Finish</string>
+    <string name="photobooth_finish_confirm_title">Finish without getting the photos?</string>
+    <string name="photobooth_finish_confirm_body">They will be erased from this device.</string>
     <string name="photobooth_session_ends_in">Session erased in %1$s</string>
     <string name="photobooth_camera_opening">Opening the camera</string>
     <string name="photobooth_camera_denied">Allow camera access for NoctuList in the device settings</string>

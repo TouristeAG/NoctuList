@@ -3341,6 +3341,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="photobooth_selected_count">Delectus: %1$d</string>
     <string name="photobooth_take_more">Plures imagines capere</string>
     <string name="photobooth_finish">Finire</string>
+    <string name="photobooth_finish_confirm_title">Finire sine imaginibus receptis?</string>
+    <string name="photobooth_finish_confirm_body">Ex hoc instrumento delebuntur.</string>
     <string name="photobooth_session_ends_in">Sessio delebitur post %1$s</string>
     <string name="photobooth_camera_opening">Machina aperitur</string>
     <string name="photobooth_camera_denied">Aditum ad machinam NoctuList in optionibus instrumenti permitte</string>

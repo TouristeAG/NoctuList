@@ -23,6 +23,10 @@ import kotlinx.coroutines.isActive
  * The inactivity expiry lives here, driven by [runInactivityLoop] from the view model's scope, so a session that
  * is kept while no booth screen is composed still expires. Its clock counts the time the device spent asleep
  * ([SleepAwareClock]): the monotonic clock alone stops in deep sleep.
+ *
+ * The same clock resets a booth that a group touched without taking a photo ([PhotoBoothSession.visited]): its
+ * camera, format, timer and open camera cards must not wait for the next group. A booth nobody touched has nothing
+ * of anyone on it, so its clock stands still and it is never reset.
  */
 class PhotoBoothSessionHolder(
     private val cacheDir: File,
@@ -121,30 +125,44 @@ class PhotoBoothSessionHolder(
      * The group touched the booth. A timer that has already run out is not revived: the session ends instead, so
      * a device woken after a long sleep never hands the previous group's photos to the next one.
      */
-    fun touch() = step(touched = true)
+    fun touch() = step(touched = true, visit = true)
+
+    /**
+     * The booth is shown again (launch, back from its settings or the admin check): the same look at the clock as a
+     * touch, but nobody touched it, so a booth without photos is not counted as visited.
+     */
+    fun arrive() = step(touched = true, visit = false)
 
     private var lastReading = clock.now()
     private var lastHadPhotos = false
 
-    private fun step(touched: Boolean) {
+    private fun step(touched: Boolean, visit: Boolean = false) {
         val expired: Boolean
         synchronized(lock) {
             val slept = evaluateSleep()
-            val running = session.photos.value.isNotEmpty() && !busy.value
+            val hasPhotos = session.photos.value.isNotEmpty()
+            if (visit && !session.visited.value) {
+                session.noteVisit()
+                // A first touch starts the clock now: the time the booth stood untouched before is nobody's.
+                if (!hasPhotos) inactivity.touch()
+            }
+            val running = (hasPhotos || session.visited.value) && !busy.value
             if (running) inactivity.resume() else inactivity.pause()
             expired = slept || (running && inactivity.expired())
             if (touched && !expired) inactivity.touch()
-            _bannerSecondsLeft.value = if (running && !expired) inactivity.warningSecondsLeft() else null
+            // The banner announces photos about to be erased; a booth without photos goes back quietly.
+            _bannerSecondsLeft.value = if (hasPhotos && running && !expired) inactivity.warningSecondsLeft() else null
         }
         if (expired) endSessionNow()
     }
 
     /**
      * Runs [checkInactivity] every [periodMs] for as long as the caller's scope lives, but only while the session
-     * has photos or a countdown or developing is under way: a device that never opens the booth never ticks.
+     * has photos, a group touched the booth, or a countdown or developing is under way: a device that never opens
+     * the booth never ticks, and neither does a booth nobody touched.
      */
     suspend fun runInactivityLoop(periodMs: Long = 250, wait: suspend (Long) -> Unit = { delay(it) }) {
-        combine(session.photos, busy) { photos, isBusy -> photos.isNotEmpty() || isBusy }
+        combine(session.photos, session.visited, busy) { photos, visited, isBusy -> photos.isNotEmpty() || visited || isBusy }
             .distinctUntilChanged()
             .collectLatest { active ->
                 checkInactivity()

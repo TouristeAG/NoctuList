@@ -3341,6 +3341,8 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_selected_count">चयनित: %1$d</string>
     <string name="photobooth_take_more">और फ़ोटो लें</string>
     <string name="photobooth_finish">समाप्त करें</string>
+    <string name="photobooth_finish_confirm_title">फ़ोटो पाए बिना समाप्त करें?</string>
+    <string name="photobooth_finish_confirm_body">वे इस डिवाइस से मिटा दी जाएँगी।</string>
     <string name="photobooth_session_ends_in">सत्र %1$s में मिटेगा</string>
     <string name="photobooth_camera_opening">कैमरा खुल रहा है</string>
     <string name="photobooth_camera_denied">डिवाइस की सेटिंग में NoctuList के लिए कैमरे की अनुमति दें</string>

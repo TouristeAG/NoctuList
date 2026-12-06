@@ -488,4 +488,78 @@ class PhotoBoothSessionHolderTest {
         assertTrue(holder.session.photos.value.isEmpty())
         loop.cancelAndJoin()
     }
+
+    // A booth that a group touched without taking a photo goes back to its first state after the same delay.
+
+    @Test fun aTouchedBoothWithoutPhotosResetsAfterTheDelay() {
+        val holder = timedHolder()
+        var ended = 0
+        holder.attachFlow { ended++ }
+        holder.touch()
+        clock += holder.inactivity.timeoutMs - 1_000
+        holder.checkInactivity()
+        assertEquals(0, ended)
+        clock += 1_001
+        holder.checkInactivity()
+        assertEquals(1, ended)
+    }
+
+    @Test fun theirTouchesKeepAPhotolessBoothAsItIs() {
+        val holder = timedHolder()
+        var ended = 0
+        holder.attachFlow { ended++ }
+        holder.touch()
+        repeat(5) {
+            clock += holder.inactivity.timeoutMs - 1_000
+            holder.touch()
+        }
+        holder.checkInactivity()
+        assertEquals(0, ended)
+    }
+
+    @Test fun aResetBoothStaysQuietUntilTheNextTouch() {
+        val holder = timedHolder()
+        holder.attachEndingFlow()
+        holder.touch()
+        clock += holder.inactivity.timeoutMs + 1
+        holder.checkInactivity()
+        val epoch = holder.session.epoch
+        clock += holder.inactivity.timeoutMs * 5
+        holder.checkInactivity()
+        assertEquals(epoch, holder.session.epoch)
+    }
+
+    @Test fun theBoothShownAgainIsNoVisit() {
+        val holder = timedHolder()
+        var ended = 0
+        holder.attachFlow { ended++ }
+        holder.arrive()
+        clock += holder.inactivity.timeoutMs * 2
+        holder.checkInactivity()
+        assertEquals(0, ended)
+    }
+
+    @Test fun aPhotolessBoothShowsNoBanner() {
+        val holder = timedHolder()
+        holder.attachFlow { }
+        holder.touch()
+        clock += holder.inactivity.timeoutMs - 30_000
+        holder.checkInactivity()
+        assertNull(holder.bannerSecondsLeft.value)
+    }
+
+    @Test fun theLoopResetsATouchedBoothOnItsOwn() = runBlocking {
+        val holder = timedHolder()
+        holder.attachEndingFlow()
+        val epoch = holder.session.epoch
+        val loop = launch(Dispatchers.Default) { holder.runInactivityLoop(periodMs = 5) }
+        delay(50)
+        holder.touch()
+        delay(50)
+        clock += holder.inactivity.timeoutMs + 1
+        var waited = 0
+        while (holder.session.epoch == epoch && waited < 2_000) { delay(10); waited += 10 }
+        assertEquals(epoch + 1, holder.session.epoch)
+        loop.cancelAndJoin()
+    }
 }
