@@ -20,12 +20,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddAPhoto
@@ -54,10 +57,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,12 +117,14 @@ internal fun PhotoBoothShareScreen(
     onBack: () -> Unit,
     sending: List<SessionPhoto> = emptyList(),
     zone: ZoneId = ZoneId.systemDefault(),
+    /** The optional e-mail block of the [BoothScreen.Shared] screen; it draws nothing until it is known to be usable. */
+    mail: (@Composable (compact: Boolean) -> Unit)? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > maxHeight && maxWidth >= 720.dp
         val compact = maxWidth < 600.dp
         when (state) {
-            is BoothScreen.Shared -> SharedLayout(state, wide, compact, zone, onAddPhotos, onFinish)
+            is BoothScreen.Shared -> SharedLayout(state, wide, compact, zone, onAddPhotos, onFinish, mail)
             is BoothScreen.Sharing -> CenteredCard(compact) { SendingContent(state, sending, compact, onBack) }
             is BoothScreen.ShareFailed -> CenteredCard(compact) { FailedContent(state.reason, compact, onRetry, onBack) }
             else -> Unit
@@ -351,7 +358,8 @@ private fun ActionPair(
 
 /**
  * The card is measured first and the print takes whatever height is left, so the QR code is as large as the
- * screen allows and never clips, with or without the inactivity banner above.
+ * screen allows and never clips, with or without the inactivity banner above. The optional e-mail block hangs
+ * below that content (see [BelowLayout]): it comes in without moving the print or the buttons when there is room.
  */
 @Composable
 private fun SharedLayout(
@@ -361,6 +369,7 @@ private fun SharedLayout(
     zone: ZoneId,
     onAddPhotos: () -> Unit,
     onFinish: () -> Unit,
+    mail: (@Composable (compact: Boolean) -> Unit)?,
 ) {
     val actions: @Composable (stacked: Boolean) -> Unit = { stacked ->
         ActionPair(
@@ -374,39 +383,101 @@ private fun SharedLayout(
         )
     }
     if (wide) {
+        // With the keyboard up the row gets shorter and the print shrinks to stay whole; the column on the right scrolls.
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 40.dp),
+            modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 48.dp, vertical = 40.dp),
             horizontalArrangement = Arrangement.spacedBy(48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 QrPrint(state.url, Modifier.fillMaxHeight().aspectRatio(1f / QR_PRINT_RATIO, matchHeightConstraintsFirst = true))
             }
-            BoothCard(Modifier.width(460.dp), compact = false, alignStart = true) {
-                SharedText(state, zone, alignStart = true, compact = false)
-                Spacer(Modifier.height(28.dp))
-                actions(true)
-            }
+            BelowLayout(
+                modifier = Modifier.width(460.dp).fillMaxHeight(),
+                gap = 16.dp,
+                baseMinFraction = null,
+                base = {
+                    BoothCard(Modifier.fillMaxWidth(), compact = false, alignStart = true) {
+                        SharedText(state, zone, alignStart = true, compact = false)
+                        Spacer(Modifier.height(28.dp))
+                        actions(true)
+                    }
+                },
+                below = { mail?.invoke(false) },
+            )
         }
     } else {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = if (compact) 16.dp else 48.dp, vertical = if (compact) 16.dp else 40.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (compact) 16.dp else 32.dp, Alignment.CenterVertically),
-        ) {
-            // Not filled: on a tall tablet the print and the card stay together in the middle.
-            Box(Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                QrPrint(
-                    state.url,
-                    Modifier
-                        .widthIn(max = if (compact) 340.dp else 520.dp)
-                        .aspectRatio(1f / QR_PRINT_RATIO, matchHeightConstraintsFirst = true),
-                )
-            }
-            BoothCard(Modifier.widthIn(max = 600.dp).fillMaxWidth(), compact = compact, alignStart = false) {
-                SharedText(state, zone, alignStart = false, compact = compact)
-                Spacer(Modifier.height(if (compact) 18.dp else 24.dp))
-                actions(compact)
+        BelowLayout(
+            modifier = Modifier.fillMaxSize().imePadding()
+                .padding(horizontal = if (compact) 16.dp else 48.dp, vertical = if (compact) 16.dp else 40.dp),
+            gap = if (compact) 16.dp else 32.dp,
+            baseMinFraction = 0.7f,
+            base = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 16.dp else 32.dp),
+                ) {
+                    // Not filled: on a tall tablet the print and the card stay together in the middle.
+                    Box(Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        QrPrint(
+                            state.url,
+                            Modifier
+                                .widthIn(max = if (compact) 340.dp else 520.dp)
+                                .aspectRatio(1f / QR_PRINT_RATIO, matchHeightConstraintsFirst = true),
+                        )
+                    }
+                    BoothCard(Modifier.widthIn(max = 600.dp).fillMaxWidth(), compact = compact, alignStart = false) {
+                        SharedText(state, zone, alignStart = false, compact = compact)
+                        Spacer(Modifier.height(if (compact) 18.dp else 24.dp))
+                        actions(compact)
+                    }
+                }
+            },
+            below = {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = 600.dp)) { mail?.invoke(compact) }
+                }
+            },
+        )
+    }
+}
+
+/**
+ * [base] centred in the space, and [below] hanging under it. The base keeps its place when the block below comes in
+ * as long as the space under it is tall enough; otherwise it moves up just enough, then (the print of a phone) is
+ * given less height, down to [baseMinFraction] of the space. Past that, or when the keyboard takes the room, the whole
+ * thing scrolls. A null fraction lets the base take the height it wants.
+ */
+@Composable
+private fun BelowLayout(
+    modifier: Modifier,
+    gap: Dp,
+    baseMinFraction: Float?,
+    base: @Composable () -> Unit,
+    below: @Composable () -> Unit,
+) {
+    BoxWithConstraints(modifier) {
+        val viewport = constraints.maxHeight
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Layout(
+                content = {
+                    Box(Modifier.fillMaxWidth()) { base() }
+                    Box(Modifier.fillMaxWidth()) { below() }
+                },
+            ) { measurables, c ->
+                val width = c.maxWidth
+                val gapPx = gap.roundToPx()
+                val belowP = measurables[1].measure(Constraints(minWidth = width, maxWidth = width))
+                val need = if (belowP.height > 0) belowP.height + gapPx else 0
+                val baseMax = if (baseMinFraction == null) Constraints.Infinity else maxOf(viewport - need, (viewport * baseMinFraction).toInt())
+                val baseP = measurables[0].measure(Constraints(minWidth = width, maxWidth = width, maxHeight = baseMax))
+                val total = baseP.height + need
+                val top = minOf((viewport - baseP.height) / 2, viewport - total).coerceAtLeast(0)
+                layout(width, maxOf(viewport, top + total)) {
+                    baseP.place(0, top)
+                    belowP.place(0, top + baseP.height + gapPx)
+                }
             }
         }
     }
@@ -436,7 +507,6 @@ private fun SharedText(state: BoothScreen.Shared, zone: ZoneId, alignStart: Bool
         strong = false,
         align = align,
     )
-    // The next stage adds an optional e-mail field with its button here, between the notice and the actions.
 }
 
 @Composable

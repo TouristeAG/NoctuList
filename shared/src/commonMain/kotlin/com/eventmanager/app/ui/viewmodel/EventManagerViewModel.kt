@@ -122,7 +122,11 @@ import com.eventmanager.app.ui.components.PeopleCounterUiHint
 import com.eventmanager.app.ui.components.ScannerMatch
 import com.eventmanager.app.ui.components.shouldShowSyncError
 import com.eventmanager.app.ui.screens.photobooth.PhotoBoothSessionHolder
+import com.eventmanager.app.email.SiteMailOutcome
+import com.eventmanager.app.email.SiteMailResult
 import com.eventmanager.app.photobooth.share.FirebasePhotoBoothStorage
+import com.eventmanager.app.photobooth.share.LinkMailTexts
+import com.eventmanager.app.photobooth.share.PhotoBoothLinkMail
 import com.eventmanager.app.photobooth.share.PhotoBoothShareReadiness
 import com.eventmanager.app.photobooth.share.PhotoBoothSharer
 import com.eventmanager.app.photobooth.share.ShareFailure
@@ -258,6 +262,34 @@ class EventManagerViewModel(
             if (org.isNotBlank()) settings.setPhotoBoothShareReadyVersion(org, 0)
         }
         return outcome
+    }
+
+    /**
+     * The booth's "send the link by e-mail", or null without a platform. [texts] builds the message in the app's
+     * language. The address a group types goes to the site's mail outbox and nowhere else.
+     */
+    fun photoBoothLinkMail(texts: (url: String, expiresAtMillis: Long) -> LinkMailTexts): PhotoBoothLinkMail? {
+        if (!canSharePhotoBoothPhotos) return null
+        return PhotoBoothLinkMail(
+            serverHasRun = {
+                val org = resolveActiveFirebaseOrgIdForWrites().trim()
+                val gateway = photoRequestGateway()?.takeIf { it.isAvailable() }
+                if (org.isBlank() || gateway == null || !isPhotoBoothShareSignedIn()) {
+                    false
+                } else {
+                    gateway.getDocumentFromServer(org, "portalServer", "status") != null
+                }
+            },
+            send = { to, mimeFor ->
+                val target = siteMailTarget(requirePortal = false)
+                if (target == null) {
+                    SiteMailOutcome(SiteMailResult.Unavailable)
+                } else {
+                    target.outbox.send(to, mimeFor(target.fromName), target.fromName)
+                }
+            },
+            texts = texts,
+        )
     }
 
     private val profilePhotoStorage: ProfilePhotoStorageGateway =
@@ -2214,7 +2246,7 @@ class EventManagerViewModel(
                 delay(VOLUNTEER_PORTAL_CHECK_MS)
             }
         }
-        com.eventmanager.app.email.SiteMailRelay.install(::siteMailTarget)
+        com.eventmanager.app.email.SiteMailRelay.install { siteMailTarget() }
         platformContext?.let { ctx ->
             val sm = SettingsManager(ctx)
             val savedVenue = sm.getPeopleCounterSelectedVenueId()
@@ -3659,10 +3691,11 @@ class EventManagerViewModel(
 
     /**
      * Where QR e-mails go when this device has no Gmail account: the site's Cloud Functions, which
-     * the portal setup deploys. Null unless Firebase, the portal and a team sign-in are all there.
+     * the portal setup deploys. Null unless Firebase, the portal and a team sign-in are all there. The PhotoBooth
+     * asks with [requirePortal] false: its mail needs the site's server, not the volunteer portal switch.
      */
-    private fun siteMailTarget(): com.eventmanager.app.email.SiteMailRelay.Target? {
-        if (!isVolunteerPortalFeatureEnabled()) return null
+    private fun siteMailTarget(requirePortal: Boolean = true): com.eventmanager.app.email.SiteMailRelay.Target? {
+        if (requirePortal && !isVolunteerPortalFeatureEnabled()) return null
         val org = resolveActiveFirebaseOrgIdForWrites().trim()
         if (org.isBlank()) return null
         val uid = com.eventmanager.app.data.remote.FirebaseAuthBridge.currentUserId()?.trim().orEmpty()

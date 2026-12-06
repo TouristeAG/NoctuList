@@ -34,7 +34,18 @@ import com.eventmanager.app.photobooth.SessionPhoto
 import com.eventmanager.app.photobooth.SessionPhotoStore
 import com.eventmanager.app.photobooth.VintageCameras
 import com.eventmanager.app.photobooth.camera.rememberPhotoBoothCamera
+import com.eventmanager.app.photobooth.share.LinkMailStrings
+import com.eventmanager.app.photobooth.share.PhotoBoothLinkMail
 import com.eventmanager.app.photobooth.share.ShareReadiness
+import com.eventmanager.app.photobooth.share.buildLinkMailTexts
+import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.photobooth_mail_intro
+import com.eventmanager.app.resources.photobooth_mail_kept
+import com.eventmanager.app.resources.photobooth_mail_subject
+import com.eventmanager.app.resources.photobooth_shared_until
+import com.eventmanager.app.ui.platform.LocalAppLocale
+import org.jetbrains.compose.resources.stringResource
+import java.util.Locale
 import com.eventmanager.app.photobooth.resolve
 import com.eventmanager.app.platform.PhotoBoothSoundKind
 import com.eventmanager.app.platform.PlatformBackHandler
@@ -289,15 +300,53 @@ fun PhotoBoothFlow(
                 }
             }
             BoothScreen.Gallery -> galleryScreen()
-            is BoothScreen.Sharing, is BoothScreen.Shared, is BoothScreen.ShareFailed -> PhotoBoothShareScreen(
-                state = s,
-                onAddPhotos = controller::backToGallery,
-                onFinish = controller::endSession,
-                onRetry = controller::retryShare,
-                onBack = controller::backToGallery,
-                sending = if (s is BoothScreen.Sharing) photos.filter { it.id in selectedIds } else emptyList(),
-            )
+            is BoothScreen.Sharing, is BoothScreen.Shared, is BoothScreen.ShareFailed -> {
+                val linkMail = (s as? BoothScreen.Shared)?.let { rememberBoothLinkMail(viewModel, it) }
+                PhotoBoothShareScreen(
+                    state = s,
+                    onAddPhotos = controller::backToGallery,
+                    onFinish = controller::endSession,
+                    onRetry = controller::retryShare,
+                    onBack = controller::backToGallery,
+                    sending = if (s is BoothScreen.Sharing) photos.filter { it.id in selectedIds } else emptyList(),
+                    mail = if (s is BoothScreen.Shared && linkMail != null) {
+                        { compact ->
+                            LinkMailSection(
+                                url = s.url,
+                                expiresAtMillis = s.expiresAtMillis,
+                                linkMail = linkMail,
+                                session = holder.session,
+                                compact = compact,
+                                // Typing is activity too: the session must not run out under the keyboard.
+                                onActivity = holder::touch,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
         }
+    }
+}
+
+/**
+ * The e-mail of the link for one [BoothScreen.Shared] screen, with its message in the app's language and the end
+ * time written as the screen writes it. Null when this device cannot send at all.
+ */
+@Composable
+private fun rememberBoothLinkMail(viewModel: EventManagerViewModel, shared: BoothScreen.Shared): PhotoBoothLinkMail? {
+    val locale = Locale.forLanguageTag(LocalAppLocale.current)
+    val zone = remember { ZoneId.systemDefault() }
+    val (day, time) = remember(shared.expiresAtMillis, locale, zone) { shareEndParts(shared.expiresAtMillis, locale, zone) }
+    val strings = LinkMailStrings(
+        subject = stringResource(Res.string.photobooth_mail_subject),
+        intro = stringResource(Res.string.photobooth_mail_intro),
+        until = stringResource(Res.string.photobooth_shared_until, day, time),
+        kept = stringResource(Res.string.photobooth_mail_kept),
+    )
+    return remember(viewModel, shared.url, strings) {
+        viewModel.photoBoothLinkMail { url, _ -> buildLinkMailTexts(strings, url) }
     }
 }
 

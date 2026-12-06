@@ -143,12 +143,25 @@ class PhotoBoothSession(private val store: SessionPhotoStore) {
         true
     }
 
+    private var _emailsSent = 0
+
+    /** Links sent by e-mail to this group so far. Only the count: the addresses are kept nowhere. */
+    val emailsSent: Int get() = synchronized(lock) { _emailsSent }
+
+    /** Counts one e-mail that went out. Refused (false) when [epoch] is stale: the group has left. */
+    fun noteEmailSent(epoch: Int): Boolean = synchronized(lock) {
+        if (epoch != this.epoch) return false
+        _emailsSent++
+        true
+    }
+
     fun end(): Unit = synchronized(lock) {
         _photos.value = emptyList()
         _selectedIds.value = emptySet()
         uploaded.clear()
         _shareExpiresAtMillis = null
         _shareBucket = null
+        _emailsSent = 0
         store.clear()
         epoch++
     }

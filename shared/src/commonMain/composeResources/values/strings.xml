@@ -3263,6 +3263,16 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_shared_kept">The photos you get are kept by the association. The others are deleted.</string>
     <string name="photobooth_shared_add">Add photos</string>
     <string name="photobooth_shared_qr">QR code of the download page</string>
+    <string name="photobooth_mail_label">E-mail address</string>
+    <string name="photobooth_mail_send">Send the link</string>
+    <string name="photobooth_mail_sending">Sending</string>
+    <string name="photobooth_mail_sent">Link sent</string>
+    <string name="photobooth_mail_invalid">This address does not look right</string>
+    <string name="photobooth_mail_failed">The message could not be sent. Check the address and try again.</string>
+    <string name="photobooth_mail_limit">The limit of %1$d e-mails for this group is reached.</string>
+    <string name="photobooth_mail_subject">Your PhotoBooth photos</string>
+    <string name="photobooth_mail_intro">Here is the link to download your photos:</string>
+    <string name="photobooth_mail_kept">The association keeps a copy of these photos.</string>
     <string name="photobooth_share_failed_title">The photos could not be sent</string>
     <string name="photobooth_share_failed_offline">No connection. Check the network, then try again.</string>
     <string name="photobooth_share_failed_denied">Sending was refused. An administrator must republish the site and the rules from the computer.</string>

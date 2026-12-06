@@ -3268,6 +3268,16 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_shared_kept">La asociación conserva las fotos recuperadas. Las demás se borran.</string>
     <string name="photobooth_shared_add">Añadir fotos</string>
     <string name="photobooth_shared_qr">Código QR de la página de descarga</string>
+    <string name="photobooth_mail_label">Correo electrónico</string>
+    <string name="photobooth_mail_send">Enviar el enlace</string>
+    <string name="photobooth_mail_sending">Enviando</string>
+    <string name="photobooth_mail_sent">Enlace enviado</string>
+    <string name="photobooth_mail_invalid">Esta dirección no parece válida</string>
+    <string name="photobooth_mail_failed">No se pudo enviar el mensaje. Revisa la dirección e inténtalo de nuevo.</string>
+    <string name="photobooth_mail_limit">Se alcanzó el límite de %1$d correos para este grupo.</string>
+    <string name="photobooth_mail_subject">Tus fotos del PhotoBooth</string>
+    <string name="photobooth_mail_intro">Aquí tienes el enlace para descargar tus fotos:</string>
+    <string name="photobooth_mail_kept">La asociación conserva una copia de estas fotos.</string>
     <string name="photobooth_share_failed_title">No se pudieron enviar las fotos</string>
     <string name="photobooth_share_failed_offline">Sin conexión. Comprueba la red y vuelve a intentarlo.</string>
     <string name="photobooth_share_failed_denied">Envío rechazado. Un administrador debe volver a publicar el sitio y las reglas desde el ordenador.</string>

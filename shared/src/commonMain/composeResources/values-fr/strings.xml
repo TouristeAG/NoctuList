@@ -3260,6 +3260,16 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="photobooth_shared_kept">Les photos récupérées sont conservées par l'association. Les autres sont effacées.</string>
     <string name="photobooth_shared_add">Ajouter des photos</string>
     <string name="photobooth_shared_qr">QR code de la page de téléchargement</string>
+    <string name="photobooth_mail_label">Adresse e-mail</string>
+    <string name="photobooth_mail_send">Envoyer le lien</string>
+    <string name="photobooth_mail_sending">Envoi en cours</string>
+    <string name="photobooth_mail_sent">Lien envoyé</string>
+    <string name="photobooth_mail_invalid">Cette adresse ne semble pas valide</string>
+    <string name="photobooth_mail_failed">Le message n'a pas pu être envoyé. Vérifiez l'adresse et réessayez.</string>
+    <string name="photobooth_mail_limit">La limite de %1$d e-mails pour ce groupe est atteinte.</string>
+    <string name="photobooth_mail_subject">Vos photos du PhotoBooth</string>
+    <string name="photobooth_mail_intro">Voici le lien pour télécharger vos photos :</string>
+    <string name="photobooth_mail_kept">L'association garde une copie de ces photos.</string>
     <string name="photobooth_share_failed_title">L'envoi n'a pas abouti</string>
     <string name="photobooth_share_failed_offline">Pas de connexion. Vérifiez le réseau, puis réessayez.</string>
     <string name="photobooth_share_failed_denied">Envoi refusé. Un administrateur doit republier le site et les règles depuis l'ordinateur.</string>

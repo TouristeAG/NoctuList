@@ -84,4 +84,14 @@ class PhotoBoothSessionTest {
         session.add(photo("a")); session.add(photo("b")); session.end()
         assertTrue(dir.listFiles().isNullOrEmpty())
     }
+
+    @Test fun emailCountIsKeptUntilTheGroupLeaves() {
+        assertEquals(0, session.emailsSent)
+        assertTrue(session.noteEmailSent(session.epoch)); assertTrue(session.noteEmailSent(session.epoch))
+        assertEquals(2, session.emailsSent)
+        val old = session.epoch
+        session.end()
+        assertEquals(0, session.emailsSent)
+        assertFalse(session.noteEmailSent(old)); assertEquals(0, session.emailsSent)
+    }
 }

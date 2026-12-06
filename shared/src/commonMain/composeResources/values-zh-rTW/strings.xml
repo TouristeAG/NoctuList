@@ -3268,6 +3268,16 @@
     <string name="photobooth_shared_kept">取得的照片由協會保存，其餘照片會被刪除。</string>
     <string name="photobooth_shared_add">新增照片</string>
     <string name="photobooth_shared_qr">下載頁面的 QR 碼</string>
+    <string name="photobooth_mail_label">電子郵件地址</string>
+    <string name="photobooth_mail_send">傳送連結</string>
+    <string name="photobooth_mail_sending">傳送中</string>
+    <string name="photobooth_mail_sent">連結已傳送</string>
+    <string name="photobooth_mail_invalid">這個地址似乎不正確</string>
+    <string name="photobooth_mail_failed">郵件未能傳送。請檢查地址後重試。</string>
+    <string name="photobooth_mail_limit">這一組的郵件傳送次數已達上限（%1$d 封）。</string>
+    <string name="photobooth_mail_subject">你的 PhotoBooth 照片</string>
+    <string name="photobooth_mail_intro">這是下載你照片的連結：</string>
+    <string name="photobooth_mail_kept">協會會保留這些照片的一份副本。</string>
     <string name="photobooth_share_failed_title">照片未能傳送</string>
     <string name="photobooth_share_failed_offline">沒有網路連線。請檢查網路後重試。</string>
     <string name="photobooth_share_failed_denied">傳送遭拒。管理員需要在電腦上重新發布網站和規則。</string>

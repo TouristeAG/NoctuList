@@ -3273,6 +3273,16 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_shared_kept">चुनी गई फ़ोटो संस्था के पास रहती हैं। बाकी मिटा दी जाती हैं।</string>
     <string name="photobooth_shared_add">और फ़ोटो जोड़ें</string>
     <string name="photobooth_shared_qr">डाउनलोड पेज का QR कोड</string>
+    <string name="photobooth_mail_label">ईमेल पता</string>
+    <string name="photobooth_mail_send">लिंक भेजें</string>
+    <string name="photobooth_mail_sending">भेजा जा रहा है</string>
+    <string name="photobooth_mail_sent">लिंक भेज दिया गया</string>
+    <string name="photobooth_mail_invalid">यह पता सही नहीं लगता</string>
+    <string name="photobooth_mail_failed">संदेश भेजा नहीं जा सका। पता जाँचकर फिर कोशिश करें।</string>
+    <string name="photobooth_mail_limit">इस समूह के लिए %1$d ईमेल की सीमा पूरी हो गई है।</string>
+    <string name="photobooth_mail_subject">आपकी PhotoBooth फ़ोटो</string>
+    <string name="photobooth_mail_intro">अपनी फ़ोटो डाउनलोड करने का लिंक यह है:</string>
+    <string name="photobooth_mail_kept">संस्था इन फ़ोटो की एक प्रति अपने पास रखती है।</string>
     <string name="photobooth_share_failed_title">फ़ोटो नहीं भेजी जा सकीं</string>
     <string name="photobooth_share_failed_offline">इंटरनेट नहीं है। नेटवर्क जाँचें, फिर दोबारा कोशिश करें।</string>
     <string name="photobooth_share_failed_denied">भेजना अस्वीकार हुआ। किसी एडमिन को कंप्यूटर से साइट और नियम फिर से प्रकाशित करने होंगे।</string>
