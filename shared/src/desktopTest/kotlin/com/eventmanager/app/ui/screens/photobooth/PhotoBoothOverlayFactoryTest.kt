@@ -115,6 +115,22 @@ class PhotoBoothOverlayFactoryTest {
         assertNotNull(PhotoBoothOverlayFactory.logoFrame(png(4096, 2) { _, _ -> red }))
     }
 
+    @Test fun aLineWrappedLogoPrintsToo() {
+        // Base64 cut into 76-character lines. With LF breaks, a count of breaks of 3 modulo 4 used to leave a last
+        // unit of one character in the sniffed prefix; the sizes below make sure that case is among them.
+        var brokenCaseSeen = false
+        for (side in 20..40) {
+            val plain = png(side, side) { x, y -> (0xFF shl 24) or (x * 1234567 + y * 7654321) }
+            val lines = plain.chunked(76)
+            if ((lines.size - 1) % 4 == 3) brokenCaseSeen = true
+            for (separator in listOf("\n", "\r\n")) {
+                val frame = assertNotNull(PhotoBoothOverlayFactory.logoFrame(lines.joinToString(separator)), "side $side")
+                assertEquals(side, frame.width); assertEquals(side, frame.height)
+            }
+        }
+        assertTrue(brokenCaseSeen)
+    }
+
     @Test fun aTruncatedLogoIsNoLogoAndNeverAnException() {
         val full = Base64.getDecoder().decode(png(200, 200) { x, y -> (0xFF shl 24) or (x * 1234567 + y * 7654321) })
         val cut = Base64.getEncoder().encodeToString(full.copyOf(full.size / 2))

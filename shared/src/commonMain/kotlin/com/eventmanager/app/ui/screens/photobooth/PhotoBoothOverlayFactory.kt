@@ -80,7 +80,14 @@ object PhotoBoothOverlayFactory {
         if (base64Image.length > MAX_LOGO_BASE64) return refused("too large")
         val raw = base64Image.trim().substringAfter("base64,")
         if (raw.isEmpty()) return null
-        val prefix = raw.take(SNIFF_CHARS).let { it.substring(0, it.length - it.length % 4) }
+        // Line breaks of a wrapped (MIME) string are not base64: counted in the cut, they can leave a last unit of
+        // one character, which the decoder refuses.
+        val compact = StringBuilder(minOf(raw.length, SNIFF_CHARS))
+        for (c in raw) {
+            if (compact.length >= SNIFF_CHARS) break
+            if (!c.isWhitespace()) compact.append(c)
+        }
+        val prefix = compact.substring(0, compact.length - compact.length % 4)
         val head = try {
             java.util.Base64.getMimeDecoder().decode(prefix)
         } catch (_: IllegalArgumentException) {
