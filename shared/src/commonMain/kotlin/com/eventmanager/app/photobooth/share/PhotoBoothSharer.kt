@@ -1,0 +1,146 @@
+package com.eventmanager.app.photobooth.share
+
+import com.eventmanager.app.data.remote.FirestoreGateway
+import com.eventmanager.app.data.remote.isFirestorePermissionDenied
+import com.eventmanager.app.data.update.RequiredUpdateLock
+import com.eventmanager.app.data.utils.NanoIdGenerator
+import com.eventmanager.app.photobooth.PhotoBoothSession
+import java.io.File
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+
+enum class ShareFailure { NOT_SIGNED_IN, OFFLINE, DENIED, UPDATE_REQUIRED, TOO_MANY, NOTHING_SELECTED }
+
+sealed interface ShareOutcome {
+    data class Ready(val linkId: String, val url: String, val expiresAtMillis: Long, val photoCount: Int) : ShareOutcome
+    data class Failed(val reason: ShareFailure) : ShareOutcome
+}
+
+/**
+ * Sends the selected photos of a session and creates the link to their download page.
+ *
+ * Per photo: the Firestore record, then the thumbnail, then the photo (the Storage rules refuse a file without
+ * its record). Every upload attempt uses a fresh upload id, because the rules refuse to overwrite a file: a photo
+ * that failed halfway is retried under a new id and the old record and thumbnail stay behind.
+ *
+ * All links of a session end at the same time, fixed by the first share. A session cannot share past its own
+ * end time (files already up carry it): such a call fails with [ShareFailure.OFFLINE]. In practice a session
+ * ends after 3 minutes idle, far below the 24 hours of a link.
+ */
+class PhotoBoothSharer(
+    private val gateway: FirestoreGateway,
+    private val storage: PhotoBoothStorage,
+    private val orgId: () -> String,
+    private val isSignedIn: () -> Boolean,
+    private val orgName: () -> String,
+    private val linkUrl: (orgId: String, linkId: String) -> String,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val newPhotoId: () -> String = NanoIdGenerator::generatePhotoBoothPhotoId,
+    private val newLinkId: () -> String = NanoIdGenerator::generatePhotoBoothLinkId,
+    private val readBytes: (File) -> ByteArray = { it.readBytes() },
+    private val zone: ZoneId = ZoneId.systemDefault(),
+) {
+    private class Stop(val reason: ShareFailure) : Exception(null, null, false, false)
+
+    /** [onProgress] gets (files done, files in total); two files per photo that still has to go up. */
+    suspend fun share(session: PhotoBoothSession, epoch: Int, onProgress: (Int, Int) -> Unit): ShareOutcome {
+        val selected = session.selectedIds.value
+        val chosen = session.photos.value.filter { it.id in selected }
+        if (chosen.isEmpty()) return fail(ShareFailure.NOTHING_SELECTED)
+        if (chosen.size > PhotoBoothShare.MAX_PHOTOS_PER_LINK) return fail(ShareFailure.TOO_MANY)
+        val org = orgId()
+        if (!isSignedIn() || org.isBlank()) return fail(ShareFailure.NOT_SIGNED_IN)
+        if (session.epoch != epoch) return fail(ShareFailure.OFFLINE)
+
+        return try {
+            val end = session.fixShareEnd(now() + PhotoBoothShare.LINK_LIFETIME_MS, epoch) ?: return fail(ShareFailure.OFFLINE)
+            if (end <= now()) return fail(ShareFailure.OFFLINE)
+
+            val ids = LinkedHashMap(session.uploadedIds)
+            val pending = chosen.filter { it.id !in ids }
+            val total = pending.size * 2
+            var done = 0
+            onProgress(0, total)
+            var bucket = session.shareBucket
+
+            fun read(file: File): ByteArray = try {
+                readBytes(file)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw Stop(ShareFailure.OFFLINE)
+            }
+
+            suspend fun put(path: String, bytes: ByteArray, name: String?) {
+                val outcome = try {
+                    storage.put(path, bytes, end, name)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw Stop(ShareFailure.OFFLINE)
+                }
+                when (outcome) {
+                    is PhotoBoothPutOutcome.Stored -> {
+                        if (bucket != null && bucket != outcome.bucket) throw Stop(ShareFailure.OFFLINE)
+                        bucket = outcome.bucket
+                        if (!session.noteShareBucket(outcome.bucket, epoch)) throw Stop(ShareFailure.OFFLINE)
+                    }
+                    PhotoBoothPutOutcome.Denied -> throw Stop(ShareFailure.DENIED)
+                    PhotoBoothPutOutcome.Paused -> throw Stop(ShareFailure.UPDATE_REQUIRED)
+                    PhotoBoothPutOutcome.Failed -> throw Stop(ShareFailure.OFFLINE)
+                }
+                done++
+                onProgress(done, total)
+            }
+
+            for (photo in pending) {
+                val uploadId = newPhotoId()
+                val photoBytes = read(photo.file)
+                val thumbBytes = read(photo.thumbFile)
+                val record = PhotoBoothPhotoDoc(
+                    takenAtMillis = photo.takenAtMillis,
+                    mode = photo.mode.name,
+                    look = photo.look,
+                    width = photo.width,
+                    height = photo.height,
+                    sizeBytes = photoBytes.size.toLong(),
+                    openUntil = end,
+                    createdAtMillis = now(),
+                )
+                gateway.setPlainDocument(org, PhotoBoothShare.PHOTOS_COLLECTION, uploadId, record.toFirestoreMap(), merge = false)
+                put(PhotoBoothShare.thumbPath(org, uploadId), thumbBytes, null)
+                val index = chosen.indexOf(photo) + 1
+                put(PhotoBoothShare.photoPath(org, uploadId), photoBytes, PhotoBoothShare.downloadName(photo.takenAtMillis, index, zone))
+                if (!session.markUploaded(photo.id, uploadId, epoch)) throw Stop(ShareFailure.OFFLINE)
+                ids[photo.id] = uploadId
+            }
+
+            val linkBucket = bucket ?: throw Stop(ShareFailure.OFFLINE)
+            if (session.epoch != epoch) throw Stop(ShareFailure.OFFLINE)
+            val linkId = newLinkId()
+            val link = PhotoBoothLinkDoc(
+                createdAtMillis = now(),
+                expiresAtMillis = end,
+                bucket = linkBucket,
+                orgName = orgName(),
+                photos = chosen.map { PhotoBoothLinkPhoto(ids.getValue(it.id), it.width, it.height) },
+            )
+            gateway.setPlainDocument(org, PhotoBoothShare.LINKS_COLLECTION, linkId, link.toFirestoreMap(), merge = false)
+            ShareOutcome.Ready(linkId, linkUrl(org, linkId), end, chosen.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Stop) {
+            fail(e.reason)
+        } catch (e: Exception) {
+            fail(
+                when {
+                    e is RequiredUpdateLock.PausedException -> ShareFailure.UPDATE_REQUIRED
+                    isFirestorePermissionDenied(e) -> ShareFailure.DENIED
+                    else -> ShareFailure.OFFLINE
+                },
+            )
+        }
+    }
+
+    private fun fail(reason: ShareFailure) = ShareOutcome.Failed(reason)
+}

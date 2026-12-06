@@ -46,6 +46,19 @@ class PhotoBoothSessionTest {
         assertNull(SessionPhotoStore(blocked).save("a", byteArrayOf(1), byteArrayOf(1)))
     }
 
+    @Test fun shareStateIsKeptUntilTheGroupLeaves() {
+        assertTrue(session.markUploaded("a", "u1", session.epoch))
+        assertEquals(1_000L, session.fixShareEnd(1_000L, session.epoch))
+        assertEquals(1_000L, session.fixShareEnd(9_000L, session.epoch))
+        assertTrue(session.noteShareBucket("b1", session.epoch)); assertTrue(session.noteShareBucket("b2", session.epoch))
+        assertEquals(mapOf("a" to "u1"), session.uploadedIds); assertEquals("b1", session.shareBucket)
+        val old = session.epoch
+        session.end()
+        assertTrue(session.uploadedIds.isEmpty()); assertNull(session.shareExpiresAtMillis); assertNull(session.shareBucket)
+        assertFalse(session.markUploaded("a", "u1", old)); assertNull(session.fixShareEnd(5L, old)); assertFalse(session.noteShareBucket("b", old))
+        assertTrue(session.uploadedIds.isEmpty()); assertNull(session.shareExpiresAtMillis); assertNull(session.shareBucket)
+    }
+
     @Test fun refusedThirtyFirstPhotoLeavesNoFiles() {
         repeat(30) { session.add(photo("p$it")) }
         assertFalse(session.add(photo("extra")))

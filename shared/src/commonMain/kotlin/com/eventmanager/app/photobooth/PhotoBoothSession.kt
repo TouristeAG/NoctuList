@@ -107,9 +107,48 @@ class PhotoBoothSession(private val store: SessionPhotoStore) {
         _selectedIds.value = if (id in s) s - id else if (_photos.value.any { it.id == id }) s + id else s
     }
 
+    private val uploaded = LinkedHashMap<String, String>()
+    private var _shareExpiresAtMillis: Long? = null
+    private var _shareBucket: String? = null
+
+    /** Session photo id -> upload id, for the photos whose record, thumbnail and photo are all up. */
+    val uploadedIds: Map<String, String> get() = synchronized(lock) { LinkedHashMap(uploaded) }
+
+    /** End time of every link of this session, fixed by the first share (see [fixShareEnd]). */
+    val shareExpiresAtMillis: Long? get() = synchronized(lock) { _shareExpiresAtMillis }
+
+    /** Storage bucket that took the first file of this session. */
+    val shareBucket: String? get() = synchronized(lock) { _shareBucket }
+
+    /** Records a complete upload. Refused (false) when [epoch] is stale: the group has left. */
+    fun markUploaded(sessionPhotoId: String, uploadId: String, epoch: Int): Boolean = synchronized(lock) {
+        if (epoch != this.epoch) return false
+        uploaded[sessionPhotoId] = uploadId
+        true
+    }
+
+    /**
+     * Fixes the end time of the session's links to [candidate] unless one is already set; returns the end time
+     * in force, or null when [epoch] is stale.
+     */
+    fun fixShareEnd(candidate: Long, epoch: Int): Long? = synchronized(lock) {
+        if (epoch != this.epoch) return null
+        _shareExpiresAtMillis ?: candidate.also { _shareExpiresAtMillis = it }
+    }
+
+    /** Remembers the bucket of the first upload. Refused (false) when [epoch] is stale. */
+    fun noteShareBucket(bucket: String, epoch: Int): Boolean = synchronized(lock) {
+        if (epoch != this.epoch) return false
+        if (_shareBucket == null) _shareBucket = bucket
+        true
+    }
+
     fun end(): Unit = synchronized(lock) {
         _photos.value = emptyList()
         _selectedIds.value = emptySet()
+        uploaded.clear()
+        _shareExpiresAtMillis = null
+        _shareBucket = null
         store.clear()
         epoch++
     }
