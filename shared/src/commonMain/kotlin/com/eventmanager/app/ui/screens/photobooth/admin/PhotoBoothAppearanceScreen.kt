@@ -2,6 +2,8 @@ package com.eventmanager.app.ui.screens.photobooth.admin
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.PaddingValues
@@ -185,7 +187,7 @@ fun PhotoBoothAppearanceScreen(
         liveCamera = { onFrame, onStatus -> LiveCamera(platformContext, cameraId, onFrame, onStatus) },
         // Without the permission the screen opens on the sample: the request comes only when the admin turns the
         // camera on.
-        cameraOnAtStart = remember(platformContext) { photoBoothCameraPermissionGranted(platformContext) },
+        cameraAllowedAtStart = { photoBoothCameraPermissionGranted(platformContext) },
         onSave = { draft ->
             // Over the settings as they are now: a timer or a mode changed elsewhere meanwhile stays.
             viewModel.setPhotoBoothConfig(draft.applyTo(viewModel.photoBoothConfig.value))
@@ -216,7 +218,8 @@ internal fun PhotoBoothAppearanceContent(
     logoBase64: String,
     canEdit: Boolean,
     liveCamera: AppearanceLiveCamera?,
-    cameraOnAtStart: Boolean,
+    /** Whether the camera may open without asking; read once, off the main thread. Until it answers, the sample. */
+    cameraAllowedAtStart: () -> Boolean,
     onSave: (AppearanceDraft) -> Unit,
     onClose: () -> Unit,
     zone: ZoneId = ZoneId.systemDefault(),
@@ -229,7 +232,13 @@ internal fun PhotoBoothAppearanceContent(
     PlatformBackHandler(onBack = requestClose)
 
     // ---- Preview sources ----
-    var cameraOn by remember { mutableStateOf(cameraOnAtStart) }
+    var cameraOn by remember { mutableStateOf(false) }
+    var cameraTouched by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val allowed = withContext(Dispatchers.IO) { runCatching(cameraAllowedAtStart).getOrDefault(false) }
+        // A choice the admin already made by hand stays.
+        if (allowed && !cameraTouched) cameraOn = true
+    }
     var cameraStatus by remember { mutableStateOf<CameraStatus?>(null) }
     var liveFrame by remember { mutableStateOf<PhotoFrame?>(null) }
     // The camera feeds the preview at about six frames a second: enough to frame a face, far from a busy core.
@@ -282,6 +291,8 @@ internal fun PhotoBoothAppearanceContent(
                     false
                 }
             }
+            // A click on empty space would leave nothing focused, and Esc nowhere to go: the screen takes it back.
+            .pointerInput(Unit) { detectTapGestures(onTap = { runCatching { rootFocus.requestFocus() } }) }
             .focusRequester(rootFocus)
             .focusable(),
         color = MaterialTheme.colorScheme.background,
@@ -305,7 +316,10 @@ internal fun PhotoBoothAppearanceContent(
                             usingSample = !showingLive,
                             showCameraSwitch = cameraUsable,
                             cameraOn = cameraOn,
-                            onCameraOn = { cameraOn = it },
+                            onCameraOn = {
+                                cameraTouched = true
+                                cameraOn = it
+                            },
                             modifier = m,
                         )
                     }

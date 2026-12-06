@@ -342,4 +342,6 @@ actual fun listPhotoBoothCameras(platformContext: PlatformContext): List<CameraD
         Webcam.getWebcams().map { CameraDevice(id = it.name, label = it.name) }
     }.getOrDefault(emptyList())
 
-actual fun photoBoothCameraPermissionGranted(platformContext: PlatformContext): Boolean = true
+/** On macOS, the camera authorisation as it stands, never asking for it; true on other systems. */
+actual fun photoBoothCameraPermissionGranted(platformContext: PlatformContext): Boolean =
+    MacCameraAuthorization.alreadyAuthorized()
