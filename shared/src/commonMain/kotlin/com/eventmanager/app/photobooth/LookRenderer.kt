@@ -114,7 +114,7 @@ class LookRenderer(private val look: FilmLook) {
         val colCell = IntArray(if (useGrain) w else 0)
         if (useGrain) for (x in 0 until w) colCell[x] = x / cell
 
-        for (y in 0 until h) {
+        forRowBands(w, h) { from, until -> for (y in from until until) {
             val row = y * w
             var rowD = 0f
             if (useVignette) {
@@ -147,7 +147,7 @@ class LookRenderer(private val look: FilmLook) {
                 }
                 out[row + x] = OPAQUE or (r shl 16) or (g shl 8) or b
             }
-        }
+        } }
         if (quality == RenderQuality.FINAL && look.halation > 0f) applyHalation(out, w, h)
         return PhotoFrame(w, h, out)
     }

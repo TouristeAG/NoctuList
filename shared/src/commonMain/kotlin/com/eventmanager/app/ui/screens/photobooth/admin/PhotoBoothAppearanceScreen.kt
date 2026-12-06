@@ -512,7 +512,8 @@ private fun previewScale(mode: PhotoBoothMode): Float = when (mode) {
     PhotoBoothMode.SINGLE -> 1f
     PhotoBoothMode.STRIP -> PREVIEW_PRINT_EDGE.toFloat() / PhotoComposer.STRIP_HEIGHT
     PhotoBoothMode.GRID -> PREVIEW_PRINT_EDGE.toFloat() / PhotoComposer.GRID_WIDTH
-    PhotoBoothMode.POLAROID -> PREVIEW_PRINT_EDGE.toFloat() / PhotoComposer.POLAROID_HEIGHT
+    // The picture area of the card keeps about the size of the camera's frame: nothing is enlarged pixel by pixel.
+    PhotoBoothMode.POLAROID -> PREVIEW_SOURCE_EDGE.toFloat() / 1760
 }
 
 /**

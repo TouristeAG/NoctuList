@@ -10,6 +10,25 @@ class PhotoFrame(val width: Int, val height: Int, val argb: IntArray) {
     }
 }
 
+/**
+ * Runs [body] over the rows 0 until [height], in one call for a small picture and in a few bands on several cores for
+ * a large one. [body] gets a first row and an end row; bands never overlap, so a body that only writes its own rows
+ * gives the same pixels either way.
+ */
+internal inline fun forRowBands(width: Int, height: Int, crossinline body: (from: Int, until: Int) -> Unit) {
+    val bands = minOf(ROW_BANDS_MAX, Runtime.getRuntime().availableProcessors(), height)
+    if (bands < 2 || width.toLong() * height < ROW_BANDS_MIN_PIXELS) {
+        body(0, height)
+        return
+    }
+    java.util.stream.IntStream.range(0, bands).parallel().forEach { band ->
+        body((height.toLong() * band / bands).toInt(), (height.toLong() * (band + 1) / bands).toInt())
+    }
+}
+
+internal const val ROW_BANDS_MAX = 4
+internal const val ROW_BANDS_MIN_PIXELS = 60_000L
+
 /** Pixel operations on [PhotoFrame]. None of them allocates per pixel, they are meant for 2400 px photos. */
 object PhotoFrameOps {
 
@@ -183,7 +202,7 @@ object PhotoFrameOps {
             xHi[dx] = minOf(lo + 1, sw - 1)
             xFrac[dx] = ((pos - lo) * 256 + 0.5).toInt()
         }
-        for (dy in 0 until height) {
+        forRowBands(width, height) { from, until -> for (dy in from until until) {
             val pos = ((dy + 0.5) * sh / height - 0.5).coerceIn(0.0, (sh - 1).toDouble())
             val lo = pos.toInt()
             val hi = minOf(lo + 1, sh - 1)
@@ -198,7 +217,7 @@ object PhotoFrameOps {
                     xFrac[dx], fy,
                 )
             }
-        }
+        } }
     }
 
     private fun interpolate(p00: Int, p10: Int, p01: Int, p11: Int, fx: Int, fy: Int): Int {
