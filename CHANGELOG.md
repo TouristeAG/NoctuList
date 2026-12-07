@@ -4,6 +4,25 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 3.5.0 — 2026-12-07
+
+Optional update: devices from 3.3.1 keep working. Firestore rules go to version 25 and the site gains the photo download page; both are only needed to share PhotoBooth photos.
+
+### New
+
+- **PhotoBooth space.** A tablet becomes a photo booth: single photo, strip, grid or Polaroid, an animated countdown, and a look chosen among twelve period cameras, a manual look or no filter. The organisation's logo (place and size per format) and a caption are printed on the photos. Off by default.
+- **Getting the photos.** The group picks its photos and gets them through a QR code or by e-mail. The link stays open until its announced end. Photos that were not picked never leave the device, and the e-mail address is never kept.
+- **Admin gallery.** Every retrieved photo, with download to the device, deletion, purge before a date, closing and recreating links. Optional automatic deletion by the server, off by default.
+- **Use question.** An optional, editable question asks the group whether the organisation may use its photos; the answer shows on each photo in the gallery.
+- **Spaces page.** Billetterie, POS, Vestiaire and PhotoBooth can be turned on or off for the whole organisation.
+
+### Fixes
+
+- Desktop settings: the category list scrolls in a short window.
+- Android before version 9: the booth takes its photos from the camera frames, because a still capture could leave the device's camera blocked.
+
+---
+
 ## 3.4.1 — 2026-12-05
 
 Optional update: devices from 3.3.1 keep working; it changes no rules and no site.

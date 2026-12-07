@@ -1,17 +1,40 @@
 {
-  "latestVersionCode": 54,
-  "latestVersionName": "3.4.1",
+  "latestVersionCode": 55,
+  "latestVersionName": "3.5.0",
   "minSupportedVersionCode": "49",
-  "changelogShort": "Mise à jour facultative. Au POS, on peut choisir les articles avant de scanner le profil à qui facturer.",
-  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/app-release-3.4.1.apk",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1-arm64.dmg",
-  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1-x86_64.dmg",
-  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1.msi",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1.exe",
-  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1.deb",
-  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.4.1/NoctuList-3.4.1.AppImage",
+  "changelogShort": "Mise à jour facultative. Nouvel espace PhotoBooth : une cabine photo sur tablette, avec des appareils d'époque et un lien pour récupérer ses photos.",
+  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/app-release-3.5.0.apk",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0-arm64.dmg",
+  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0-x86_64.dmg",
+  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0.msi",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0.exe",
+  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0.deb",
+  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0.AppImage",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
   "changelogHistory": [
+    {
+      "versionCode": 55,
+      "versionName": "3.5.0",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "PhotoBooth",
+          "text": "Un nouvel espace transforme une tablette en cabine photo : photo unique, bande, grille ou Polaroid, retardateur animé, et un rendu choisi parmi douze appareils d'époque. Il est éteint par défaut et s'active dans la page Espaces."
+        },
+        {
+          "title": "Récupérer ses photos",
+          "text": "Le groupe choisit ses photos et les récupère par un QR code ou par e-mail. Le lien se ferme à l'heure annoncée, et les photos non choisies ne quittent jamais l'appareil."
+        },
+        {
+          "title": "Galerie et accord",
+          "text": "Les admins retrouvent les photos récupérées dans une galerie : téléchargement, suppression, liens. Une question facultative demande au groupe si l'association peut utiliser ses photos, et la réponse s'affiche sur chaque photo."
+        },
+        {
+          "title": "Espaces",
+          "text": "Une page Espaces permet d'allumer ou d'éteindre la Billetterie, le POS, le Vestiaire et le PhotoBooth. Un espace éteint disparaît de l'accueil."
+        }
+      ]
+    },
     {
       "versionCode": 54,
       "versionName": "3.4.1",
