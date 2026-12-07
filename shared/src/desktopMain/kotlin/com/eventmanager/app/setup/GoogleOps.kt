@@ -34,6 +34,9 @@ interface GoogleOps {
     suspend fun linkBilling(projectId: String, account: String)
     suspend fun functions(projectId: String, codebase: String): List<FunctionState>
     suspend fun storageBucket(projectId: String): String?
+
+    /** Lets the public pages of [origins] download the bucket's files; other CORS entries are kept. */
+    suspend fun setBucketCors(projectId: String, bucket: String, origins: List<String>): Boolean
     suspend fun rulesReleased(projectId: String): Pair<Boolean, Boolean>
     suspend fun hostingLive(projectId: String): Boolean
     suspend fun ensureMailServiceAccount(projectId: String): MailServiceAccount
@@ -106,6 +109,12 @@ class HelperGoogleOps(
     override suspend fun storageBucket(projectId: String): String? =
         call("storage-status", projectId, emptyList()).str("bucket")
 
+    override suspend fun setBucketCors(projectId: String, bucket: String, origins: List<String>): Boolean {
+        require(BUCKET.matches(bucket)) { "invalid bucket" }
+        require(origins.isNotEmpty() && origins.all { ORIGIN.matches(it) }) { "invalid origin" }
+        return call("set-bucket-cors", projectId, listOf("--bucket", bucket, "--origins", origins.joinToString(","))).bool("changed")
+    }
+
     override suspend fun rulesReleased(projectId: String): Pair<Boolean, Boolean> {
         val d = call("rules-status", projectId, emptyList())
         return d.bool("firestore") to d.bool("storage")
@@ -171,6 +180,8 @@ class HelperGoogleOps(
         val API = Regex("^[a-z0-9.-]+\\.googleapis\\.com$")
         val BILLING = Regex("^billingAccounts/[A-Z0-9-]+$")
         val PERMISSION = Regex("^[A-Za-z0-9._]+$")
+        val BUCKET = Regex("^[a-z0-9][a-z0-9._-]{1,220}$")
+        val ORIGIN = Regex("^https://[a-z0-9.-]+$")
         val CODEBASE = Regex("^[A-Za-z0-9_-]{1,63}$")
     }
 }

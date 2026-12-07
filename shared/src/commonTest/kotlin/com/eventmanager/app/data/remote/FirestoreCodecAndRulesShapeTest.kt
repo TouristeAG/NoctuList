@@ -320,6 +320,26 @@ class FirestoreCodecAndRulesShapeTest {
     }
 
     @Test
+    fun storageRules_photoBoothFolderIsGetOnlyAndCopiesAreIdentical() {
+        val repoRules = sequenceOf(
+            File("firebase/storage.rules"),
+            File("../firebase/storage.rules"),
+        ).firstOrNull { it.exists() }?.readText()
+            ?: error("storage.rules not found via repo path")
+        val bundledRules = sequenceOf(
+            File("shared/src/commonMain/composeResources/files/storage.rules"),
+            File("src/commonMain/composeResources/files/storage.rules"),
+        ).firstOrNull { it.exists() }?.readText()
+            ?: error("bundled storage.rules not found via repo path")
+        assertEquals(repoRules, bundledRules, "the two copies of storage.rules must be identical")
+
+        val block = repoRules.substringAfter("match /orgs/{orgId}/photoBooth/{fileName} {")
+            .substringBefore("\n    }\n")
+        assertTrue(block.contains("allow get:"))
+        assertFalse(Regex("""allow (read|list|write)\b""").containsMatchIn(block), "the photo folder is never listable")
+    }
+
+    @Test
     fun storageBucketCandidates_preferStoredThenFirebaseDefaults() {
         assertEquals(
             listOf("custom.appspot.com"),
@@ -362,5 +382,34 @@ class FirestoreCodecAndRulesShapeTest {
             ?: error("firestore.rules not found via repo path")
         assertTrue(rules.contains("match /orgs/{orgId}/{document=**}"))
         assertFalse(rules.contains("'cloakroomCards'"), "cloakroomCards must not be excluded from the catch-all")
+    }
+
+    @Test
+    fun firestoreRules_catchAllExcludesPhotoBoothCollectionsAndCopiesAreIdentical() {
+        val repoRules = sequenceOf(
+            File("firebase/firestore.rules"),
+            File("../firebase/firestore.rules"),
+        ).firstOrNull { it.exists() }?.readText()
+            ?: error("firestore.rules not found via repo path")
+        val bundledRules = sequenceOf(
+            File("shared/src/commonMain/composeResources/files/firestore.rules"),
+            File("src/commonMain/composeResources/files/firestore.rules"),
+        ).firstOrNull { it.exists() }?.readText()
+            ?: error("bundled firestore.rules not found via repo path")
+        assertEquals(repoRules, bundledRules, "the two copies of firestore.rules must be identical")
+
+        val catchAll = Regex("""match /orgs/\{orgId\}/\{document=\*\*\} \{([\s\S]*)""")
+            .find(repoRules)?.groupValues?.get(1)
+            ?: error("catch-all match not found")
+        val read = catchAll.substringAfter("allow read:").substringBefore("allow write:")
+        val write = catchAll.substringAfter("allow write:")
+        // Reads match the request path because `document` is unbound for list queries.
+        // The leading `!` makes it an exclusion: without it both collections would open to every member.
+        assertTrue(read.contains("!string(request.path).matches('(?s)"), "the read is an exclusion over the whole path")
+        assertTrue(read.contains("photoBooth(Photos|Links)"))
+        assertTrue(read.contains("mailOutbox"), "pending mails are never listed by members")
+        for (name in listOf("photoBoothPhotos", "photoBoothLinks")) {
+            assertTrue(write.contains("document[0] != '$name'"))
+        }
     }
 }

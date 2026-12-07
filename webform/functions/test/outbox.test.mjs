@@ -1,6 +1,7 @@
 // Unit tests of the mail outbox parsing and header rewrite (no emulator needed). Run after `npm run build`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { FieldValue } from "firebase-admin/firestore";
 import * as lib from "../lib/index.js";
 
 const RAW =
@@ -95,4 +96,25 @@ test("outboxStoresFailureCode", async () => {
   assert.equal(answer.reason, "SEND_FAILED");
   assert.equal(answer.failure, "smtp:535");
   assert.equal(JSON.stringify(answer).includes("body"), false);
+});
+
+test("outboxFailureDropsTheAddressAndTheMessage", async () => {
+  const updates = [];
+  const db = { runTransaction: async (fn) => fn({ get: async () => ({ exists: true, data: () => doc }), set: () => {} }) };
+  const ref = {
+    firestore: db,
+    set: async () => { throw new Error("unavailable"); },
+    update: async (data) => { updates.push(data); },
+  };
+  db.doc = () => ref;
+  const doc = { schema: 1, to: "lea@mail.example", raw: "From: x\r\n\r\nbody", fromName: "A", status: "PENDING" };
+  const transport = {
+    db, mode: () => "app_password", from: () => "", sa: () => "",
+    user: () => "asso@gmail.com", password: () => "pw",
+    smtp: () => ({ sendMail: async () => ({}) }),
+  };
+  await lib.onOutboxDocument(db, transport, "org1", "m1", doc);
+  assert.equal(updates.length, 1);
+  assert.deepEqual(Object.keys(updates[0]).sort(), ["raw", "to"]);
+  for (const value of Object.values(updates[0])) assert.equal(value.constructor.name, FieldValue.delete().constructor.name);
 });

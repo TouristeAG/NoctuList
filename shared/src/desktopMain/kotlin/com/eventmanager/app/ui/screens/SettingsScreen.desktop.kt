@@ -96,6 +96,7 @@ internal enum class DesktopSettingsNav {
     SyncSheets,
     Association,
     Spaces,
+    PhotoBoothAdmin,
     Email,
     Maintenance,
     Catalog,
@@ -106,6 +107,7 @@ internal enum class DesktopSettingsNav {
     Developer,
     About,
     Cloakroom,
+    PhotoBooth,
 }
 
 internal data class DesktopSettingsNavItem(
@@ -214,6 +216,7 @@ actual fun SettingsScreen(
         isFirebaseOrgAdmin = isFirebaseOrgAdmin,
     )
 
+    val enabledSpaces by viewModel.enabledSpaces.collectAsState()
     val navItems = buildList {
         if (variant == SettingsScreenVariant.Full) {
             add(DesktopSettingsNavItem(DesktopSettingsNav.SyncConnection, stringResource(Res.string.sync_connection_page_title), Icons.Default.CloudSync))
@@ -226,6 +229,9 @@ actual fun SettingsScreen(
             }
             add(DesktopSettingsNavItem(DesktopSettingsNav.Association, stringResource(Res.string.settings_category_association), Icons.Default.Business))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Spaces, stringResource(Res.string.settings_category_spaces), Icons.Default.Apps))
+            if (enabledSpaces.photobooth) {
+                add(DesktopSettingsNavItem(DesktopSettingsNav.PhotoBoothAdmin, stringResource(Res.string.photobooth_mode), Icons.Default.PhotoCamera))
+            }
             add(DesktopSettingsNavItem(DesktopSettingsNav.Email, stringResource(Res.string.settings_category_email), Icons.Default.Email))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Maintenance, stringResource(Res.string.settings_category_maintenance), Icons.Default.Build))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Catalog, stringResource(Res.string.settings_category_catalog), Icons.Default.Category))
@@ -239,6 +245,10 @@ actual fun SettingsScreen(
             add(DesktopSettingsNavItem(DesktopSettingsNav.Cloakroom, stringResource(Res.string.cloakroom_mode), Icons.Default.Checkroom))
             add(DesktopSettingsNavItem(DesktopSettingsNav.ExternalReader, stringResource(Res.string.settings_category_external_reader), Icons.Default.Nfc))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Announcements, stringResource(Res.string.settings_category_announcements), Icons.Default.Campaign))
+            add(DesktopSettingsNavItem(DesktopSettingsNav.Localization, stringResource(Res.string.settings_category_localization), Icons.Default.Language))
+            add(DesktopSettingsNavItem(DesktopSettingsNav.About, stringResource(Res.string.app_info_title), Icons.Default.Info))
+        } else if (variant == SettingsScreenVariant.PhotoBoothBasic) {
+            add(DesktopSettingsNavItem(DesktopSettingsNav.PhotoBooth, stringResource(Res.string.photobooth_mode), Icons.Default.PhotoCamera))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Localization, stringResource(Res.string.settings_category_localization), Icons.Default.Language))
             add(DesktopSettingsNavItem(DesktopSettingsNav.About, stringResource(Res.string.app_info_title), Icons.Default.Info))
         } else {
@@ -255,6 +265,7 @@ actual fun SettingsScreen(
             when (variant) {
                 SettingsScreenVariant.BilleterieBasic, SettingsScreenVariant.PosBasic -> DesktopSettingsNav.Appearance
                 SettingsScreenVariant.CloakroomBasic -> DesktopSettingsNav.Cloakroom
+                SettingsScreenVariant.PhotoBoothBasic -> DesktopSettingsNav.PhotoBooth
                 else -> DesktopSettingsNav.SyncConnection
             }
         )
@@ -281,7 +292,6 @@ actual fun SettingsScreen(
     val announcementsVenues by viewModel.venues.collectAsState()
     val guestFormsEnabled by viewModel.guestFormsEnabled.collectAsState()
     val billeterieSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
-    val enabledSpaces by viewModel.enabledSpaces.collectAsState()
 
     val readerClearedToast = stringResource(Res.string.external_reader_cleared_toast)
 
@@ -364,6 +374,20 @@ actual fun SettingsScreen(
                     settingsManager = settingsManager,
                     entry = cloakroom,
                     showVibration = false,
+                )
+            }
+        }
+
+        if (variant == SettingsScreenVariant.PhotoBoothBasic) {
+            DesktopSettingsCategory(
+                section = DesktopSettingsNav.PhotoBooth,
+                selectedSection = selectedSection,
+                title = stringResource(Res.string.photobooth_mode),
+                icon = Icons.Default.PhotoCamera,
+            ) {
+                com.eventmanager.app.ui.screens.photobooth.PhotoBoothSettingsContent(
+                    settingsManager = settingsManager,
+                    platformContext = platformContext,
                 )
             }
         }
@@ -487,6 +511,24 @@ actual fun SettingsScreen(
                     canEdit = canEditInstitutionSettings,
                     onChange = viewModel::setSpaceEnabled,
                 )
+            }
+            if (enabledSpaces.photobooth) {
+                DesktopSettingsCategory(
+                    section = DesktopSettingsNav.PhotoBoothAdmin,
+                    selectedSection = selectedSection,
+                    title = stringResource(Res.string.photobooth_mode),
+                    icon = Icons.Default.PhotoCamera,
+                ) {
+                    var photoBoothDialog by remember { mutableStateOf<com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog?>(null) }
+                    com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminContent(
+                        viewModel = viewModel,
+                        canEdit = canEditInstitutionSettings,
+                        onOpenAppearance = { photoBoothDialog = com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog.APPEARANCE },
+                        onOpenGallery = { photoBoothDialog = com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog.GALLERY },
+                        service = { com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothServiceSection(viewModel) },
+                    )
+                    com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialogHost(photoBoothDialog, viewModel, canEditInstitutionSettings) { photoBoothDialog = null }
+                }
             }
         }
 

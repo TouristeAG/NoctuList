@@ -54,6 +54,25 @@ class GoogleOpsTest {
     }
 
     @Test
+    fun setBucketCorsBuildsFixedCommandAndValidates() = runBlocking {
+        val runner = FakeProcessRunner { ok("""{"changed":true}""") }
+        val o = ops(runner)
+        val origins = listOf("https://$pid.web.app", "https://$pid.firebaseapp.com")
+        assertTrue(o.setBucketCors(pid, "$pid.appspot.com", origins))
+        assertEquals(
+            listOf(
+                tools.node.path, helper.path, libDir, "set-bucket-cors", "--project", pid,
+                "--bucket", "$pid.appspot.com", "--origins", origins.joinToString(","),
+            ),
+            runner.calls.single(),
+        )
+        assertFailsWith<IllegalArgumentException> { o.setBucketCors(pid, "a/b", origins) }
+        assertFailsWith<IllegalArgumentException> { o.setBucketCors(pid, "b-1", listOf("http://x.web.app")) }
+        assertFailsWith<IllegalArgumentException> { o.setBucketCors(pid, "b-1", emptyList()) }
+        assertEquals(1, runner.calls.size)
+    }
+
+    @Test
     fun errorJsonBecomesGoogleOpsException() = runBlocking {
         val runner = FakeProcessRunner {
             0 to """{"ok":false,"error":{"status":403,"reason":"SERVICE_DISABLED","message":"off","service":"x.googleapis.com"}}"""

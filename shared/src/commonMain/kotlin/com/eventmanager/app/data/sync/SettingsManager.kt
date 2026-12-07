@@ -114,6 +114,11 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_CLOAKROOM_VIBRATION = "cloakroom_vibration"
         private const val KEY_KEEP_SCREEN_ON_CLOAKROOM = "keep_screen_on_cloakroom"
         private const val KEY_CLOAKROOM_INVENTORY = "cloakroom_inventory"
+        private const val KEY_KEEP_SCREEN_ON_PHOTOBOOTH = "keep_screen_on_photobooth"
+        private const val KEY_PHOTOBOOTH_CAMERA_ID = "photobooth_camera_id"
+        private const val KEY_PHOTOBOOTH_EXIT_LOCK = "photobooth_exit_lock"
+        private const val KEY_PHOTOBOOTH_LOCKED_IN = "photobooth_locked_in"
+        private const val KEY_PHOTOBOOTH_SHARE_READY = "photobooth_share_ready"
         private const val KEY_KEEP_SCREEN_ON_BILLETERIE = "keep_screen_on_billeterie"
         /** Legacy: was also updated on upload-only paths; still read for migration. */
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
@@ -229,6 +234,23 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_FIREBASE_APPLICATION_ID = "firebase_application_id"
         private const val KEY_FIREBASE_GCM_SENDER_ID = "firebase_gcm_sender_id"
         private const val KEY_FIREBASE_STORAGE_BUCKET = "firebase_storage_bucket"
+        private const val KEY_FIREBASE_STORAGE_BUCKET_PROJECT = "firebase_storage_bucket_project"
+
+        /**
+         * Whether a stored bucket may be used for [projectId]. [learntFor] is the project it was stored with; older
+         * versions stored none, and then only a default bucket name ("other-project.appspot.com") can show that
+         * the bucket is another project's.
+         */
+        internal fun storedBucketFitsProject(bucket: String, learntFor: String, projectId: String): Boolean {
+            val pid = projectId.trim()
+            if (bucket.isBlank() || pid.isBlank()) return true
+            if (learntFor.isNotBlank()) return learntFor == pid
+            val name = bucket.removePrefix("gs://").trim().trimEnd('/')
+            val owner = DEFAULT_BUCKET_SUFFIXES.firstOrNull { name.endsWith(it) }?.let { name.removeSuffix(it) }
+            return owner == null || owner == pid
+        }
+
+        private val DEFAULT_BUCKET_SUFFIXES = listOf(".firebasestorage.app", ".appspot.com")
         private const val KEY_PROFILE_PHOTOS_ENABLED = "profile_photos_enabled"
         private const val KEY_DRIVE_IMPORT_ENABLED = "drive_import_enabled"
         private const val KEY_DRIVE_IMPORT_GRANTED_SCOPES = "drive_import_granted_scopes"
@@ -240,6 +262,9 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_SPACE_TICKETING_ENABLED = "space_ticketing_enabled"
         private const val KEY_SPACE_POS_ENABLED = "space_pos_enabled"
         private const val KEY_SPACE_CLOAKROOM_ENABLED = "space_cloakroom_enabled"
+        private const val KEY_SPACE_PHOTOBOOTH_ENABLED = "space_photobooth_enabled"
+        private const val KEY_PHOTOBOOTH_CONFIG = "photobooth_config"
+        private const val KEY_PHOTOBOOTH_AUTO_DELETE = "photobooth_auto_delete"
         private const val KEY_VOLUNTEER_PORTAL_ENABLED = "volunteer_portal_enabled"
         private const val KEY_VOLUNTEER_PORTAL_GOOGLE_ENABLED = "volunteer_portal_google_enabled"
         private const val KEY_VOLUNTEER_PORTAL_SHOW_LOGO = "volunteer_portal_show_logo"
@@ -404,8 +429,30 @@ class SettingsManager(private val storage: AppStorage) {
     fun getFirebaseGcmSenderId(): String = storage.getString(KEY_FIREBASE_GCM_SENDER_ID, "") ?: ""
     fun setFirebaseGcmSenderId(value: String) = storage.putString(KEY_FIREBASE_GCM_SENDER_ID, value)
 
-    fun getFirebaseStorageBucket(): String = storage.getString(KEY_FIREBASE_STORAGE_BUCKET, "") ?: ""
-    fun setFirebaseStorageBucket(value: String) = storage.putString(KEY_FIREBASE_STORAGE_BUCKET, value)
+    /**
+     * The Storage bucket of the current Firebase project, "" when none is stored. A bucket that was stored for
+     * another project (the device was moved without a reset) is not returned: its answers say nothing about this one.
+     */
+    fun getFirebaseStorageBucket(): String {
+        val bucket = storage.getString(KEY_FIREBASE_STORAGE_BUCKET, "") ?: ""
+        val learntFor = storage.getString(KEY_FIREBASE_STORAGE_BUCKET_PROJECT, "") ?: ""
+        return if (storedBucketFitsProject(bucket, learntFor, getFirebaseProjectId())) bucket else ""
+    }
+
+    /** Stores the bucket with the project it belongs to ([projectId]; by default the current one). */
+    fun setFirebaseStorageBucket(value: String, projectId: String = getFirebaseProjectId()) {
+        storage.putString(KEY_FIREBASE_STORAGE_BUCKET, value)
+        storage.putString(KEY_FIREBASE_STORAGE_BUCKET_PROJECT, projectId.trim())
+    }
+
+    /**
+     * Keeps a bucket that just proved to be the project's (a file was written or read there) when none is stored,
+     * so the next start knows it without a photo.
+     */
+    fun rememberFirebaseStorageBucket(bucket: String) {
+        if (bucket.isBlank() || getFirebaseProjectId().isBlank()) return
+        if (getFirebaseStorageBucket().removePrefix("gs://").trim().trimEnd('/').isBlank()) setFirebaseStorageBucket(bucket)
+    }
 
     /**
      * Opt-in for profile photo uploads (Firebase Storage). Default off so skipping Storage
@@ -501,6 +548,30 @@ class SettingsManager(private val storage: AppStorage) {
     fun setCloakroomSpaceEnabled(enabled: Boolean) {
         storage.putBoolean(KEY_SPACE_CLOAKROOM_ENABLED, enabled)
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED)
+    }
+
+    /** The toggle alone: the PhotoBooth also needs the Firebase backend (see `EnabledSpaces`). */
+    fun isPhotoBoothSpaceEnabled(): Boolean = storage.getBoolean(KEY_SPACE_PHOTOBOOTH_ENABLED, false)
+
+    fun setPhotoBoothSpaceEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_SPACE_PHOTOBOOTH_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED)
+    }
+
+    /** The booth's configuration as stored (`PhotoBoothConfig.encode()`); empty means the defaults. */
+    fun getPhotoBoothConfigRaw(): String = storage.getString(KEY_PHOTOBOOTH_CONFIG, "") ?: ""
+
+    fun setPhotoBoothConfigRaw(raw: String) {
+        storage.putString(KEY_PHOTOBOOTH_CONFIG, raw)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.PHOTOBOOTH_CONFIG)
+    }
+
+    /** The gallery's auto-delete period as stored (`PhotoBoothAutoDelete.encode()`); empty means never. */
+    fun getPhotoBoothAutoDeleteRaw(): String = storage.getString(KEY_PHOTOBOOTH_AUTO_DELETE, "") ?: ""
+
+    fun setPhotoBoothAutoDeleteRaw(raw: String) {
+        storage.putString(KEY_PHOTOBOOTH_AUTO_DELETE, raw)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.PHOTOBOOTH_AUTO_DELETE)
     }
 
     /** Opt-in: off by default, so no public form surface exists unless the admin turns it on. */
@@ -727,6 +798,13 @@ class SettingsManager(private val storage: AppStorage) {
         val base = resolveGuestFormBaseUrl()
         if (base.isBlank() || orgId.isBlank() || requestId.isBlank()) return ""
         return "$base/p/${orgId.trim()}/${requestId.trim()}"
+    }
+
+    /** Public download page of one PhotoBooth link. Empty when the site origin is unknown. */
+    fun photoBoothLinkUrl(orgId: String, linkId: String): String {
+        val base = resolveGuestFormBaseUrl()
+        if (base.isBlank() || orgId.isBlank() || linkId.isBlank()) return ""
+        return "$base/b/${orgId.trim()}/${linkId.trim()}"
     }
 
     /** Device-local: photo requests this device created and has not finished yet (JSON list). */
@@ -1494,6 +1572,9 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.SPACE_TICKETING_ENABLED -> isTicketingSpaceEnabled().toString()
             InstitutionSettingsKeys.SPACE_POS_ENABLED -> isPosSpaceEnabled().toString()
             InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED -> isCloakroomSpaceEnabled().toString()
+            InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED -> isPhotoBoothSpaceEnabled().toString()
+            InstitutionSettingsKeys.PHOTOBOOTH_CONFIG -> getPhotoBoothConfigRaw()
+            InstitutionSettingsKeys.PHOTOBOOTH_AUTO_DELETE -> getPhotoBoothAutoDeleteRaw()
             InstitutionSettingsKeys.POS_SUBCATEGORIES ->
                 storage.getString(KEY_POS_SUBCATEGORIES, "") ?: ""
             InstitutionSettingsKeys.TEMP_GUEST_VENUE_ACCESSES ->
@@ -1696,6 +1777,13 @@ class SettingsManager(private val storage: AppStorage) {
                     KEY_SPACE_CLOAKROOM_ENABLED,
                     value.trim().equals("true", ignoreCase = true),
                 )
+            InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED ->
+                storage.putBoolean(
+                    KEY_SPACE_PHOTOBOOTH_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.PHOTOBOOTH_CONFIG -> storage.putString(KEY_PHOTOBOOTH_CONFIG, value)
+            InstitutionSettingsKeys.PHOTOBOOTH_AUTO_DELETE -> storage.putString(KEY_PHOTOBOOTH_AUTO_DELETE, value)
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_ENABLED ->
                 storage.putBoolean(
                     KEY_VOLUNTEER_PORTAL_ENABLED,
@@ -1989,6 +2077,34 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun isKeepScreenOnCloakroomEnabled(): Boolean = storage.getBoolean(KEY_KEEP_SCREEN_ON_CLOAKROOM, false)
     fun setKeepScreenOnCloakroomEnabled(enabled: Boolean) = storage.putBoolean(KEY_KEEP_SCREEN_ON_CLOAKROOM, enabled)
+
+    fun isKeepScreenOnPhotoBoothEnabled(): Boolean = storage.getBoolean(KEY_KEEP_SCREEN_ON_PHOTOBOOTH, false)
+    fun setKeepScreenOnPhotoBoothEnabled(enabled: Boolean) = storage.putBoolean(KEY_KEEP_SCREEN_ON_PHOTOBOOTH, enabled)
+
+    /** Id of the camera this device uses for the booth; empty means the default camera. */
+    fun getPhotoBoothCameraId(): String = storage.getString(KEY_PHOTOBOOTH_CAMERA_ID, "").orEmpty()
+    fun setPhotoBoothCameraId(id: String) = storage.putString(KEY_PHOTOBOOTH_CAMERA_ID, id)
+
+    fun isPhotoBoothExitLockEnabled(): Boolean = storage.getBoolean(KEY_PHOTOBOOTH_EXIT_LOCK, false)
+    fun setPhotoBoothExitLockEnabled(enabled: Boolean) = storage.putBoolean(KEY_PHOTOBOOTH_EXIT_LOCK, enabled)
+
+    /** Device-local: the booth was on screen with the exit lock on, so a relaunch reopens it. */
+    fun isPhotoBoothLockedIn(): Boolean = storage.getBoolean(KEY_PHOTOBOOTH_LOCKED_IN, false)
+    fun setPhotoBoothLockedIn(value: Boolean) = storage.putBoolean(KEY_PHOTOBOOTH_LOCKED_IN, value)
+
+    /**
+     * Rules version for which photo sharing was last confirmed in service, for [orgId] only (device-local,
+     * not synced). 0 when nothing is saved or when the saved value belongs to another organisation.
+     */
+    fun getPhotoBoothShareReadyVersion(orgId: String): Int {
+        val saved = storage.getString(KEY_PHOTOBOOTH_SHARE_READY, "").orEmpty()
+        val cut = saved.indexOf(':')
+        if (cut <= 0 || saved.substring(cut + 1) != orgId) return 0
+        return saved.substring(0, cut).toIntOrNull() ?: 0
+    }
+
+    fun setPhotoBoothShareReadyVersion(orgId: String, version: Int) =
+        storage.putString(KEY_PHOTOBOOTH_SHARE_READY, "$version:$orgId")
 
     fun getCloakroomInventoryJson(): String = storage.getString(KEY_CLOAKROOM_INVENTORY, "").orEmpty()
     fun saveCloakroomInventoryJson(json: String) = storage.putString(KEY_CLOAKROOM_INVENTORY, json)

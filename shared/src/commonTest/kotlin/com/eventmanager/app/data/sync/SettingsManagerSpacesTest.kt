@@ -67,6 +67,21 @@ class SettingsManagerSpacesTest {
     }
 
     @Test
+    fun photoBoothSpaceIsOffByDefaultSyncsAndStaysOffSheets() {
+        val s = settings()
+        assertFalse(s.isPhotoBoothSpaceEnabled())
+        assertFalse(InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED in s.getInstitutionSettingRowsPendingRemotePush().map { it.key })
+        s.setPhotoBoothSpaceEnabled(true)
+        assertTrue(s.isPhotoBoothSpaceEnabled())
+        assertEquals("true", s.rowValue(InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED))
+        s.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED, "false", Long.MAX_VALUE)
+        assertFalse(s.isPhotoBoothSpaceEnabled())
+        assertEquals("space_photobooth_enabled", InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED)
+        assertTrue(InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED in InstitutionSettingsKeys.ALL)
+        assertFalse(InstitutionSettingsKeys.isSyncedToSheets(InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED))
+    }
+
+    @Test
     fun aValueFromAnotherDeviceRaisesTheRemoteRevision() {
         val s = settings()
         val before = SettingsManager.remoteInstitutionSettingsRevision.value
@@ -85,7 +100,7 @@ class SettingsManagerSpacesTest {
     }
 }
 
-private class SpacesMemoryStorage : AppStorage {
+internal class SpacesMemoryStorage : AppStorage {
     private val values = mutableMapOf<String, Any>()
 
     override fun getString(key: String, default: String): String = values[key] as? String ?: default

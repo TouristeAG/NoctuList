@@ -127,9 +127,12 @@ export async function claim(ref: DocumentReference, isClaimable: (d: Data) => bo
   });
 }
 
-/** `portalServer/status`, read by the app settings to show that automatic processing is on. */
+/**
+ * `portalServer/status`, read by the app settings to show that automatic processing is on. Merged:
+ * the hourly PhotoBooth task keeps its own fields (`mail`, `photoBoothRunAt`) in the same document.
+ */
 export async function touchStatus(db: Firestore, orgId: string): Promise<void> {
-  await db.doc(`orgs/${orgId}/portalServer/status`).set({ version: SERVER_VERSION, lastRunAt: Date.now() });
+  await db.doc(`orgs/${orgId}/portalServer/status`).set({ version: SERVER_VERSION, lastRunAt: Date.now() }, { merge: true });
 }
 
 export interface MinimalProjectionInput {

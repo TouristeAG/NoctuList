@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -58,6 +59,8 @@ import androidx.compose.ui.unit.sp
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.admin_mode
 import com.eventmanager.app.resources.cloakroom_mode
+import com.eventmanager.app.resources.photobooth_mode
+import com.eventmanager.app.resources.welcome_photobooth_hint
 import com.eventmanager.app.resources.nunito_black
 import com.eventmanager.app.resources.nunito_bold
 import com.eventmanager.app.resources.nunito_extrabold
@@ -115,6 +118,7 @@ fun WideWelcomeContent(
     hoverEnabled: Boolean = false,
     syncSlot: @Composable () -> Unit = {},
     onCloakroomSelected: (() -> Unit)? = null,
+    onPhotoBoothSelected: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDarkWelcomeUi = colorScheme.surface.luminance() < 0.5f
@@ -154,7 +158,8 @@ fun WideWelcomeContent(
 
         syncSlot()
 
-        val cardCount = listOfNotNull(onTicketCheckSelected, onPosSelected, onCloakroomSelected).size
+        val cardCount = listOfNotNull(onTicketCheckSelected, onPosSelected, onCloakroomSelected, onPhotoBoothSelected).size
+        val subtitleMinLines = wideWelcomeSubtitleMinLines(cardCount)
         if (cardCount > 0) {
             Spacer(Modifier.height(36.dp))
 
@@ -173,6 +178,7 @@ fun WideWelcomeContent(
                         fontFamily = welcomeFont,
                         onClick = onTicketCheckSelected,
                         hoverEnabled = hoverEnabled,
+                        subtitleMinLines = subtitleMinLines,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -185,6 +191,7 @@ fun WideWelcomeContent(
                         fontFamily = welcomeFont,
                         onClick = onPosSelected,
                         hoverEnabled = hoverEnabled,
+                        subtitleMinLines = subtitleMinLines,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -197,6 +204,20 @@ fun WideWelcomeContent(
                         fontFamily = welcomeFont,
                         onClick = onCloakroomSelected,
                         hoverEnabled = hoverEnabled,
+                        subtitleMinLines = subtitleMinLines,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (onPhotoBoothSelected != null) {
+                    WideWelcomeModeCard(
+                        title = stringResource(Res.string.photobooth_mode),
+                        subtitle = stringResource(Res.string.welcome_photobooth_hint),
+                        icon = Icons.Default.PhotoCamera,
+                        emphasized = false,
+                        fontFamily = welcomeFont,
+                        onClick = onPhotoBoothSelected,
+                        hoverEnabled = hoverEnabled,
+                        subtitleMinLines = subtitleMinLines,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -244,6 +265,7 @@ fun CompactWelcomeContent(
     modifier: Modifier = Modifier,
     syncSlot: @Composable () -> Unit = {},
     onCloakroomSelected: (() -> Unit)? = null,
+    onPhotoBoothSelected: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDarkWelcomeUi = colorScheme.surface.luminance() < 0.5f
@@ -287,6 +309,16 @@ fun CompactWelcomeContent(
                     subtitle = stringResource(Res.string.welcome_cloakroom_hint),
                     icon = Icons.Default.Checkroom,
                     onClick = onCloakroomSelected,
+                ),
+            )
+        }
+        if (onPhotoBoothSelected != null) {
+            add(
+                CompactWelcomeMode(
+                    title = stringResource(Res.string.photobooth_mode),
+                    subtitle = stringResource(Res.string.welcome_photobooth_hint),
+                    icon = Icons.Default.PhotoCamera,
+                    onClick = onPhotoBoothSelected,
                 ),
             )
         }
@@ -547,6 +579,7 @@ fun WideWelcomeModeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     hoverEnabled: Boolean = false,
+    subtitleMinLines: Int = 1,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
@@ -658,6 +691,7 @@ fun WideWelcomeModeCard(
                 )
                 Text(
                     text = subtitle,
+                    minLines = subtitleMinLines,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = fontFamily,
                         fontWeight = FontWeight.Medium,
@@ -670,6 +704,12 @@ fun WideWelcomeModeCard(
         }
     }
 }
+
+/**
+ * Lines every wide card's subtitle reserves. With four cards a hint may wrap in one card and not in another, which
+ * would shift that card's icon and title: all reserve two lines. With fewer cards the cards are wide enough.
+ */
+internal fun wideWelcomeSubtitleMinLines(cardCount: Int): Int = if (cardCount >= 4) 2 else 1
 
 /** Max width of the landscape card row on the compact welcome screen. */
 internal fun compactWelcomeLandscapeRowMaxWidth(cardCount: Int): Dp = if (cardCount >= 2) 960.dp else 320.dp

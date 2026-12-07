@@ -29,12 +29,15 @@ private class FakeSettings : SetupSettings {
     var photosEnabled = false
     override var mailTestProject = ""
     override var mailWorkspaceProject = ""
+    override var siteBaseUrl = ""
     override fun setWebConfig(apiKey: String, appId: String) { this.apiKey = apiKey; this.appId = appId }
     override fun setWebClient(id: String, secret: String) { clientId = id; clientSecret = secret }
     override fun hasWebClient() = clientId.isNotBlank() && clientSecret.isNotBlank()
     override fun loadProgress() = progressJson
     override fun saveProgress(json: String) { progressJson = json }
     override fun enableProfilePhotos() { photosEnabled = true }
+    val buckets = mutableListOf<Pair<String, String>>()
+    override fun rememberStorageBucket(projectId: String, bucket: String) { buckets += projectId to bucket }
 }
 
 private class FakeCli : SetupCli {
@@ -126,6 +129,7 @@ private class FakeOps : GoogleOps {
     var functions = emptyList<FunctionState>()
     var bucket: String? = "demo-project.appspot.com"
     var roleChanged = false
+    var corsError: Exception? = null
     var missing = emptyList<String>()
 
     private fun rec(call: String) {
@@ -172,6 +176,11 @@ private class FakeOps : GoogleOps {
         return functions
     }
     override suspend fun storageBucket(projectId: String) = bucket.also { rec("storageBucket") }
+    override suspend fun setBucketCors(projectId: String, bucket: String, origins: List<String>): Boolean {
+        rec("setBucketCors $bucket ${origins.joinToString(",")}")
+        corsError?.let { throw it }
+        return true
+    }
     override suspend fun rulesReleased(projectId: String): Pair<Boolean, Boolean> {
         rec("rulesReleased")
         rulesError?.let { throw it }
@@ -800,11 +809,81 @@ class SetupRunnerTest {
     }
 
     private fun activeFunctions(state: String = "ACTIVE") =
-        listOf("onSignupWritten", "onPortalRequestWritten", "onMailOutboxWritten").map { FunctionState(it, "europe-west6", state, emptyList()) }
+        listOf("onSignupWritten", "onPortalRequestWritten", "onMailOutboxWritten", "photoBoothHourly").map { FunctionState(it, "europe-west6", state, emptyList()) }
 
     private fun refreshRunner(vararg done: SetupStepId): SetupRunner {
         settings.progressJson = SetupProgress(projectId = "demo-project", done = done.toSet()).encode()
         return SetupRunner(scope, FakeTools(installed = true), { cli }, { ops }, workspace, settings, sleep = {})
+    }
+
+    @Test
+    fun refreshUnticksServerWhenTheHourlyTaskIsMissing(): Unit = runBlocking {
+        ops.functions = activeFunctions().filter { it.name != "photoBoothHourly" }
+        settings.mailTestProject = "demo-project"
+        val r = refreshRunner(SetupStepId.SERVER)
+        r.refresh()
+        assertEquals(StepState.Todo, r.states.value[SetupStepId.SERVER])
+        assertTrue(SetupStepId.SERVER !in r.progress.value.done)
+    }
+
+    @Test
+    fun photosSetsCorsForTheTwoDefaultOriginsAfterTheDeploy(): Unit = runBlocking {
+        ready()
+        runner.confirm(SetupStepId.PHOTOS)
+        runner.run(SetupStepId.PHOTOS)
+        awaitState(SetupStepId.PHOTOS) { it == StepState.Done }
+        val cors = "setBucketCors demo-project.appspot.com https://demo-project.web.app,https://demo-project.firebaseapp.com"
+        assertTrue(cors in ops.calls, ops.calls.toString())
+        assertTrue(ops.calls.indexOf(cors) > ops.calls.indexOf("storageBucket"))
+    }
+
+    @Test
+    fun photosKeepsTheBucketNameForTheApp(): Unit = runBlocking {
+        ready()
+        runner.confirm(SetupStepId.PHOTOS)
+        runner.run(SetupStepId.PHOTOS)
+        awaitState(SetupStepId.PHOTOS) { it == StepState.Done }
+        assertEquals(setOf("demo-project" to "demo-project.appspot.com"), settings.buckets.toSet())
+    }
+
+    @Test
+    fun photosAlsoAllowsTheOriginOfTheOwnSiteAddress(): Unit = runBlocking {
+        settings.siteBaseUrl = "https://Photos.Example.org/"
+        ready()
+        runner.confirm(SetupStepId.PHOTOS)
+        runner.run(SetupStepId.PHOTOS)
+        awaitState(SetupStepId.PHOTOS) { it == StepState.Done }
+        val call = ops.calls.single { it.startsWith("setBucketCors") }
+        assertEquals(
+            "setBucketCors demo-project.appspot.com https://demo-project.web.app,https://demo-project.firebaseapp.com,https://photos.example.org",
+            call,
+        )
+    }
+
+    @Test
+    fun aCorsFailureLeavesThePhotosStepDone(): Unit = runBlocking {
+        ops.corsError = GoogleOpsException(GoogleApiError(403, "FORBIDDEN", "no", ""))
+        ready()
+        runner.confirm(SetupStepId.PHOTOS)
+        runner.run(SetupStepId.PHOTOS)
+        awaitState(SetupStepId.PHOTOS) { it == StepState.Done }
+        assertTrue(settings.photosEnabled)
+        assertTrue(ops.calls.any { it.startsWith("setBucketCors") })
+    }
+
+    @Test
+    fun siteDeploySetsCorsOnlyWhenThePhotosStepIsDone(): Unit = runBlocking {
+        ready()
+        runner.run(SetupStepId.SITE)
+        awaitState(SetupStepId.SITE) { it == StepState.Done }
+        assertTrue(ops.calls.none { it.startsWith("setBucketCors") }, ops.calls.toString())
+        runner.confirm(SetupStepId.PHOTOS)
+        runner.run(SetupStepId.PHOTOS)
+        awaitState(SetupStepId.PHOTOS) { it == StepState.Done }
+        ops.calls.clear()
+        runner.run(SetupStepId.SITE)
+        withTimeout(5_000) { while (ops.calls.none { it.startsWith("setBucketCors") }) kotlinx.coroutines.delay(10) }
+        awaitState(SetupStepId.SITE) { it == StepState.Done }
     }
 
     @Test
@@ -1117,7 +1196,8 @@ class SetupRunnerTest {
         runner.confirmBilling(SetupStepId.SERVER, "billingAccounts/1", serverInput())
         awaitServerDeployed()
         assertEquals(listOf(BILLED_APIS), ops.enabledCalls)
-        assertEquals(7, BILLED_APIS.size)
+        assertEquals(8, BILLED_APIS.size)
+        assertTrue("cloudscheduler.googleapis.com" in BILLED_APIS)
         assertTrue(order.lastIndexOf("billing") < order.indexOf("enableApis"), order.toString())
     }
 

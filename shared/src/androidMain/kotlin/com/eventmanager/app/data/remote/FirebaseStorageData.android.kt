@@ -1,15 +1,18 @@
 package com.eventmanager.app.data.remote
 
+import com.eventmanager.app.photobooth.admin.StorageObjectState
 import com.eventmanager.app.platform.PlatformContext
 import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageException
 import com.google.firebase.storage.StorageMetadata
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.auth
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -48,22 +51,23 @@ internal actual suspend fun firebaseStorageDeleteObject(
     }
 }
 
-private const val PROFILE_PHOTO_MAX_BYTES = 5L * 1024 * 1024
-
 internal actual suspend fun firebaseStorageGetBytes(
     bucket: String,
     path: String,
     platformContext: PlatformContext?,
+    maxBytes: Long,
+    quiet: Boolean,
 ): ByteArray? = withContext(Dispatchers.IO) {
     if (path.isBlank() || bucket.isBlank()) return@withContext null
     val fromSdk = runCatching {
-        storageForBucket(bucket).getReference(path).getBytes(PROFILE_PHOTO_MAX_BYTES).awaitStorage()
+        storageForBucket(bucket).getReference(path).getBytes(maxBytes).awaitStorage()
     }.onFailure { e ->
-        println("Profile photo Storage SDK download failed ($bucket/$path): ${e.message}")
+        if (quiet) println("PhotoBooth read failed (${e.javaClass.simpleName})")
+        else println("Profile photo Storage SDK download failed ($bucket/$path): ${e.message}")
     }.getOrNull()?.takeIf { it.isNotEmpty() }
     if (fromSdk != null) return@withContext fromSdk
     val token = androidFirebaseIdToken() ?: return@withContext null
-    firebaseStorageDownloadJpegRest(bucket, path, token)
+    firebaseStorageDownloadJpegRest(bucket, path, token, quiet)
 }
 
 private suspend fun androidFirebaseIdToken(): String? {
@@ -93,3 +97,77 @@ private suspend fun <T> Task<T>.awaitStorage(): T =
             }
         }
     }
+
+internal actual suspend fun firebaseStoragePutJpegWithMetadata(
+    bucket: String,
+    path: String,
+    jpegBytes: ByteArray,
+    customMetadata: Map<String, String>,
+    contentDisposition: String?,
+    platformContext: PlatformContext?,
+): StoragePutResult = withContext(Dispatchers.IO) {
+    if (jpegBytes.isEmpty() || path.isBlank() || bucket.isBlank()) return@withContext StoragePutResult.FAILED
+    try {
+        val builder = StorageMetadata.Builder().setContentType("image/jpeg").setCacheControl(PHOTO_BOOTH_CACHE_CONTROL)
+        customMetadata.forEach { (k, v) -> builder.setCustomMetadata(k, v) }
+        if (contentDisposition != null) builder.setContentDisposition(contentDisposition)
+        storageForBucket(bucket).getReference(path).putBytes(jpegBytes, builder.build()).awaitStorage()
+        StoragePutResult.OK
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: StorageException) {
+        val denied = e.errorCode == StorageException.ERROR_NOT_AUTHORIZED ||
+            e.errorCode == StorageException.ERROR_NOT_AUTHENTICATED
+        println("PhotoBooth upload failed (${if (denied) "denied" else "code ${e.errorCode}"})")
+        if (denied) StoragePutResult.DENIED else StoragePutResult.FAILED
+    } catch (e: Exception) {
+        println("PhotoBooth upload failed (${e.javaClass.simpleName})")
+        StoragePutResult.FAILED
+    }
+}
+
+private fun storageStateOf(e: Exception): StorageObjectState {
+    if (e is StorageException) {
+        return when (e.errorCode) {
+            StorageException.ERROR_OBJECT_NOT_FOUND -> StorageObjectState.MISSING
+            StorageException.ERROR_NOT_AUTHORIZED, StorageException.ERROR_NOT_AUTHENTICATED -> StorageObjectState.DENIED
+            else -> StorageObjectState.FAILED
+        }
+    }
+    return StorageObjectState.FAILED
+}
+
+internal actual suspend fun firebaseStorageSetOpenUntil(
+    bucket: String,
+    path: String,
+    openUntil: String,
+    platformContext: PlatformContext?,
+): StorageObjectState = withContext(Dispatchers.IO) {
+    if (path.isBlank() || bucket.isBlank()) return@withContext StorageObjectState.FAILED
+    try {
+        // Only the custom metadata goes out: the rules refuse an update that changes the content.
+        val metadata = StorageMetadata.Builder().setCustomMetadata("openUntil", openUntil).build()
+        storageForBucket(bucket).getReference(path).updateMetadata(metadata).awaitStorage()
+        StorageObjectState.EXISTS
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        storageStateOf(e).also { println("PhotoBooth metadata update failed ($it)") }
+    }
+}
+
+internal actual suspend fun firebaseStorageObjectState(
+    bucket: String,
+    path: String,
+    platformContext: PlatformContext?,
+): StorageObjectState = withContext(Dispatchers.IO) {
+    if (path.isBlank() || bucket.isBlank()) return@withContext StorageObjectState.FAILED
+    try {
+        storageForBucket(bucket).getReference(path).metadata.awaitStorage()
+        StorageObjectState.EXISTS
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        storageStateOf(e)
+    }
+}

@@ -2,7 +2,9 @@ package com.eventmanager.app.email
 
 import com.eventmanager.app.data.remote.FirestoreGateway
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
 /** How a mail handed to the site ended. */
@@ -65,20 +67,26 @@ class SiteMailOutbox(
         }
         val deadline = clock() + ANSWER_TIMEOUT_MS
         var lastStatus = "PENDING"
-        while (clock() < deadline) {
-            pause(POLL_INTERVAL_MS)
-            val data = try {
-                gateway.getDocumentFromServer(orgId, COLLECTION, id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            } ?: continue
-            lastStatus = data["status"]?.toString().orEmpty()
-            when (lastStatus) {
-                "DONE" -> return SiteMailOutcome(SiteMailResult.Sent).also { forget(id) }
-                "REJECTED" -> return SiteMailOutcome(SiteMailResult.Rejected, failureOf(data)).also { forget(id) }
+        try {
+            while (clock() < deadline) {
+                pause(POLL_INTERVAL_MS)
+                val data = try {
+                    gateway.getDocumentFromServer(orgId, COLLECTION, id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                } ?: continue
+                lastStatus = data["status"]?.toString().orEmpty()
+                when (lastStatus) {
+                    "DONE" -> return SiteMailOutcome(SiteMailResult.Sent).also { forget(id) }
+                    "REJECTED" -> return SiteMailOutcome(SiteMailResult.Rejected, failureOf(data)).also { forget(id) }
+                }
             }
+        } catch (e: CancellationException) {
+            // Nobody waits for the answer any more: the address and the message do not stay in the outbox.
+            forget(id)
+            throw e
         }
         // Never claimed: take it back so a server that wakes up later does not send a stale mail.
         // A claimed one is left to finish; the server drops the message from it once answered.
@@ -90,7 +98,8 @@ class SiteMailOutbox(
     private fun failureOf(data: Map<String, Any?>): String =
         (data["failure"] as? String).orEmpty().filter { it.isLetterOrDigit() || it in FAILURE_CHARS }.take(MAX_FAILURE_LENGTH)
 
-    private suspend fun forget(id: String) {
+    /** Runs to its end even when the caller is cancelled. */
+    private suspend fun forget(id: String) = withContext(NonCancellable) {
         try {
             gateway.deleteDocument(orgId, COLLECTION, id)
         } catch (e: CancellationException) {

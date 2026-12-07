@@ -38,6 +38,7 @@ val FREE_APIS = listOf(
 val BILLED_APIS = listOf(
     "cloudfunctions.googleapis.com", "cloudbuild.googleapis.com", "artifactregistry.googleapis.com",
     "run.googleapis.com", "eventarc.googleapis.com", "pubsub.googleapis.com", "secretmanager.googleapis.com",
+    "cloudscheduler.googleapis.com",
 )
 
 /** Role the default compute account needs to build 2nd gen functions. */
@@ -165,7 +166,7 @@ class SetupRunner(
             if (rules != null) tick(SetupStepId.RULES, rules.first)
             if (rules != null) {
                 val photos = if (!rules.second) false else check(SetupStepId.PHOTOS) {
-                    requireOps(SetupStepId.PHOTOS).storageBucket(pid) != null
+                    bucketOf(requireOps(SetupStepId.PHOTOS), pid) != null
                 }
                 if (photos != null) tick(SetupStepId.PHOTOS, photos)
             }
@@ -602,15 +603,17 @@ class SetupRunner(
             }
             SetupStepId.SITE -> {
                 deploy(step, "hosting")
+                if (storageOn()) allowPageDownloads(step)
                 if (_info.value.siteUrl.isBlank()) _info.update { it.copy(siteUrl = "https://${projectId()}.web.app") }
                 markDone(step)
             }
             SetupStepId.PHOTOS -> {
                 if (!billingReady(step)) return
-                if (requireOps(step).storageBucket(projectId()) == null) {
+                if (bucketOf(requireOps(step), projectId()) == null) {
                     throw CliException(ErrorCatalog.classify(STORAGE_MISSING, step, projectId()))
                 }
                 deploy(step, "storage")
+                allowPageDownloads(step)
                 settings.enableProfilePhotos()
                 markDone(step)
             }
@@ -694,6 +697,33 @@ class SetupRunner(
             }
         }
         throw CliException(SetupError(id, step, RetryPolicy.NONE, null, null, headline, headline))
+    }
+
+    /** The project's Storage bucket as Google names it, kept in the app's settings each time it is read. */
+    private suspend fun bucketOf(ops: GoogleOps, pid: String): String? =
+        ops.storageBucket(pid)?.also { settings.rememberStorageBucket(pid, it) }
+
+    /**
+     * Lets the public PhotoBooth page download the files itself. The page works without it (plain download
+     * links), so a failure is only written to the step log, never raised.
+     */
+    private suspend fun allowPageDownloads(step: SetupStepId) {
+        try {
+            val ops = requireOps(step)
+            val pid = projectId()
+            val bucket = bucketOf(ops, pid) ?: throw IllegalStateException("no bucket")
+            ops.setBucketCors(pid, bucket, corsOrigins(pid))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log(step, "Skipped: the photo page cannot download files directly (it uses plain download links)")
+        }
+    }
+
+    /** The two Hosting origins plus the origin of the organisation's own site address, when it has one. */
+    private fun corsOrigins(pid: String): List<String> {
+        val own = SITE_ORIGIN.matchEntire(settings.siteBaseUrl.trim())?.groupValues?.get(1)?.lowercase()
+        return listOfNotNull("https://$pid.web.app", "https://$pid.firebaseapp.com", own?.let { "https://$it" }).distinct()
     }
 
     private suspend fun deploy(step: SetupStepId, only: String) {
@@ -864,7 +894,8 @@ class SetupRunner(
         const val MAX_RETRIES = 5
         const val RETRY_SECONDS = 120
         const val MAX_LOG_LINES = 200
-        val SERVER_FUNCTIONS = listOf("onSignupWritten", "onPortalRequestWritten", "onMailOutboxWritten")
+        val SERVER_FUNCTIONS = listOf("onSignupWritten", "onPortalRequestWritten", "onMailOutboxWritten", "photoBoothHourly")
+        private val SITE_ORIGIN = Regex("^https://([A-Za-z0-9.-]+)(?::443)?(?:/.*)?$")
         val MACHINE_STEPS = setOf(SetupStepId.TOOLS, SetupStepId.LOGIN)
         val HOSTING_URL = Regex("Hosting URL:\\s*(https://\\S+)")
         val NO_SITE = Regex("no Hosting site", RegexOption.IGNORE_CASE)

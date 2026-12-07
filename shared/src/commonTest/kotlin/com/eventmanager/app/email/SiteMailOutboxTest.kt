@@ -1,6 +1,12 @@
 package com.eventmanager.app.email
 
 import com.eventmanager.app.data.remote.NoOpFirestoreGateway
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,6 +41,8 @@ class SiteMailOutboxTest {
         }
 
         override suspend fun deleteDocument(orgId: String, collection: String, docId: String) {
+            // A real delete goes over the network and stops there when its coroutine is cancelled.
+            currentCoroutineContext().ensureActive()
             deleted += docId
         }
     }
@@ -134,5 +142,21 @@ class SiteMailOutboxTest {
         assertEquals(false, SiteMailRelay.isAvailable())
         assertEquals(SiteMailResult.Unavailable, SiteMailRelay.send("lea@mail.example", "m"))
         assertEquals(SiteMailOutcome(SiteMailResult.Unavailable, ""), SiteMailRelay.sendWithFailure("lea@mail.example") { "m" })
+    }
+
+    @Test
+    fun aSendCancelledWhileWaitingStillTakesTheAddressBack() = runBlocking {
+        val gateway = FakeGateway { mapOf("status" to "PENDING") }
+        val waiting = CompletableDeferred<Unit>()
+        val outbox = SiteMailOutbox(
+            gateway = gateway, orgId = "org1", uid = "admin1", clock = { now },
+            pause = { waiting.complete(Unit); awaitCancellation() },
+            newId = { "mail1" },
+        )
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { outbox.send("lea@mail.example", "From: x\r\n\r\nbody", "Asso") }
+        waiting.await()
+        job.cancel()
+        job.join()
+        assertEquals(listOf("mail1"), gateway.deleted)
     }
 }

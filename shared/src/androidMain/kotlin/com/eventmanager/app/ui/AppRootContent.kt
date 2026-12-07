@@ -137,6 +137,7 @@ import com.eventmanager.app.ui.screens.GuestListPdfScreen
 import com.eventmanager.app.ui.screens.PosAccountingReportScreen
 import com.eventmanager.app.ui.screens.PosFlow
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomFlow
+import com.eventmanager.app.ui.screens.photobooth.PhotoBoothSpace
 import com.eventmanager.app.ui.screens.WideBilleterieHomeScreen
 import com.eventmanager.app.ui.screens.CompactWelcomeContent
 import com.eventmanager.app.ui.screens.WideWelcomeContent
@@ -225,6 +226,9 @@ actual fun AppRootContent(
     var showTicketCheck by rememberSaveable { mutableStateOf(false) }
     var showPos by rememberSaveable { mutableStateOf(false) }
     var showCloakroom by rememberSaveable { mutableStateOf(false) }
+    var showPhotoBooth by rememberSaveable { mutableStateOf(false) }
+    // The launch decision is taken once, where the welcome screen would first open.
+    var launchRouteDecided by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openWelcomeAfterSetup) {
         if (openWelcomeAfterSetup) {
             showWelcome = true
@@ -232,6 +236,7 @@ actual fun AppRootContent(
             showAdminOrgPicker = false
             showTicketCheck = false
             showCloakroom = false
+            showPhotoBooth = false
             showPos = false
         }
     }
@@ -300,6 +305,7 @@ actual fun AppRootContent(
                 showAdminOrgPicker = false
                 showTicketCheck = false
                 showCloakroom = false
+                showPhotoBooth = false
                 showPos = false
                 // Resolution scale is applied in attachBaseContext; recreate so layout size matches prefs.
                 (appContext as? Activity)?.recreate()
@@ -345,6 +351,14 @@ actual fun AppRootContent(
                     platformContext,
                     pendingRemoteWriteDao = db.pendingRemoteWriteDao(),
                 )
+            }
+
+            // Photos a crash or a quit left on the device are deleted before the booth can be opened. Once per
+            // holder: this runs again after a configuration change, which must keep the running session.
+            LaunchedEffect(viewModel) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    viewModel.photoBoothSessionHolder.purgeLeftoversOnce()
+                }
             }
 
             // ── First-admin setup gate ──────────────────────────────────────
@@ -460,6 +474,25 @@ actual fun AppRootContent(
                     onSkip = { showAdminSetup = false }
                 )
                 }
+                showWelcome && !launchRouteDecided -> {
+                    // A device that was in the booth with the exit lock on reopens in the booth.
+                    LaunchedEffect(Unit) {
+                        launchRouteDecided = true
+                        if (
+                            com.eventmanager.app.photobooth.shouldReopenInPhotoBooth(
+                                lockedIn = settingsManager.isPhotoBoothLockedIn(),
+                                exitLockOn = settingsManager.isPhotoBoothExitLockEnabled(),
+                                photoBoothEnabled = viewModel.enabledSpaces.value.photobooth,
+                            )
+                        ) {
+                            showWelcome = false
+                            showPhotoBooth = true
+                        } else if (settingsManager.isPhotoBoothLockedIn()) {
+                            // A flag left over from a lock or a space switched off since: it must not bring the booth back later.
+                            settingsManager.setPhotoBoothLockedIn(false)
+                        }
+                    }
+                }
                 showWelcome -> {
                 DramaticSpaceEntrance(
                     enabled = pageAnimationsEnabled,
@@ -492,6 +525,12 @@ actual fun AppRootContent(
                             {
                                 showWelcome = false
                                 showCloakroom = true
+                            }
+                        } else null,
+                        onPhotoBoothSelected = if (welcomeSpaces.photobooth) {
+                            {
+                                showWelcome = false
+                                showPhotoBooth = true
                             }
                         } else null,
                         showAdminAccessSyncIndicator = !adminPrecheckComplete,
@@ -551,12 +590,13 @@ actual fun AppRootContent(
         val isAnnouncementSending by viewModel.isAnnouncementSending.collectAsState()
 
         // Admin session: auto-return to welcome after idle timeout, screen off, or device lock.
-        val adminSurfaceActive = !showWelcome && !showAdminAuth && !showTicketCheck && !showPos && !showCloakroom
+        val adminSurfaceActive = !showWelcome && !showAdminAuth && !showTicketCheck && !showPos && !showCloakroom && !showPhotoBooth
         val endAdminSession by rememberUpdatedState {
             showWelcome = true
             showAdminAuth = false
             showTicketCheck = false
             showCloakroom = false
+            showPhotoBooth = false
             showPos = false
             selectedTab = 0
             showJobTypeManagement = false
@@ -962,6 +1002,20 @@ actual fun AppRootContent(
                     },
                 )
             }
+        } else if (showPhotoBooth) {
+            DramaticSpaceEntrance(
+                enabled = pageAnimationsEnabled,
+                space = SpaceEntrance.Billeterie,
+            ) {
+                PhotoBoothSpace(
+                    viewModel = viewModel,
+                    platformContext = platformContext,
+                    onExit = {
+                        showPhotoBooth = false
+                        showWelcome = true
+                    },
+                )
+            }
         } else {
         DramaticSpaceEntrance(
             enabled = pageAnimationsEnabled,
@@ -1194,6 +1248,7 @@ actual fun AppRootContent(
                         showAdminAuth = false
                         showTicketCheck = false
                         showCloakroom = false
+                        showPhotoBooth = false
                         showPos = false
                         selectedTab = 0
                         showJobTypeManagement = false
@@ -1451,6 +1506,7 @@ if (pageAnimationsEnabled) {
                                         showAdminAuth = false
                                         showTicketCheck = false
                                         showCloakroom = false
+                                        showPhotoBooth = false
                                         showPos = false
                                         selectedTab = 0
                                     },
@@ -1501,6 +1557,7 @@ if (pageAnimationsEnabled) {
                                             showAdminAuth = false
                                             showTicketCheck = false
                                             showCloakroom = false
+                                            showPhotoBooth = false
                                             selectedTab = 0
                                             showSetupWizard = true
                                         },
@@ -1571,6 +1628,7 @@ if (pageAnimationsEnabled) {
                                     showAdminAuth = false
                                     showTicketCheck = false
                                     showCloakroom = false
+                                    showPhotoBooth = false
                                     showPos = false
                                     selectedTab = 0
                                 },
@@ -1621,6 +1679,7 @@ if (pageAnimationsEnabled) {
                                         showAdminAuth = false
                                         showTicketCheck = false
                                         showCloakroom = false
+                                        showPhotoBooth = false
                                         selectedTab = 0
                                         showSetupWizard = true
                                     },
@@ -1848,12 +1907,13 @@ if (pageAnimationsEnabled) {
             )
         }
 
-        // Join an org an admin added for every device of this org.
-        com.eventmanager.app.ui.components.FirebaseOrgInvitationHost(viewModel)
+        // Join an org an admin added for every device of this org. Not over the booth, left alone with the public:
+        // the invitation and the announcements wait until the booth is left.
+        if (!showPhotoBooth) com.eventmanager.app.ui.components.FirebaseOrgInvitationHost(viewModel)
 
         // Announcement Receive Popup
         val currentAnnouncement = pendingAnnouncements.firstOrNull()
-        if (currentAnnouncement != null) {
+        if (currentAnnouncement != null && !showPhotoBooth) {
             AnnouncementPopup(
                 announcement = currentAnnouncement,
                 onDismiss = { viewModel.dismissCurrentAnnouncement() }
@@ -1880,8 +1940,9 @@ if (pageAnimationsEnabled) {
                 )
             }
 
-            // Shown on every screen, main menu included; a mandatory update cannot be dismissed.
-            if ((updateRequired || (!showAdminAuth && showUpdateDialog)) && updateCheckResult is UpdateCheckResult.UpdateAvailable) {
+            // Shown on every screen, main menu included; a mandatory update cannot be dismissed. An optional one
+            // waits until the booth is left.
+            if ((updateRequired || (!showAdminAuth && !showPhotoBooth && showUpdateDialog)) && updateCheckResult is UpdateCheckResult.UpdateAvailable) {
                 val manifest = (updateCheckResult as UpdateCheckResult.UpdateAvailable).manifest
                 val isRequired = (updateCheckResult as UpdateCheckResult.UpdateAvailable).isRequired
                 val currentDownloadState = updateDownloadState
@@ -2841,6 +2902,7 @@ fun WelcomeScreen(
     showAdminAccessSyncIndicator: Boolean = false,
     viewModel: EventManagerViewModel? = null,
     onCloakroomSelected: (() -> Unit)? = null,
+    onPhotoBoothSelected: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val settingsManager = remember { settingsManagerFor(context) }
@@ -2899,6 +2961,12 @@ fun WelcomeScreen(
                         }
                     },
                     onCloakroomSelected = onCloakroomSelected?.let { select ->
+                        {
+                            performStrongHaptic(vibrator)
+                            select()
+                        }
+                    },
+                    onPhotoBoothSelected = onPhotoBoothSelected?.let { select ->
                         {
                             performStrongHaptic(vibrator)
                             select()
@@ -2971,6 +3039,12 @@ fun WelcomeScreen(
                     }
                 },
                 onCloakroomSelected = onCloakroomSelected?.let { select ->
+                    {
+                        performStrongHaptic(vibrator)
+                        select()
+                    }
+                },
+                onPhotoBoothSelected = onPhotoBoothSelected?.let { select ->
                     {
                         performStrongHaptic(vibrator)
                         select()

@@ -23,6 +23,12 @@ object GuestFormSiteBundle {
         "photo.html",
         "photo.js",
         "photo-i18n.js",
+        // PhotoBooth download page (/b/).
+        "photobooth.html",
+        "photobooth.js",
+        "photobooth-common.js",
+        "photobooth-i18n.js",
+        "photobooth.css",
         "firebase.json",
         // Shared Sunset Mist theme (light / dark) and self-hosted font.
         "theme.css",

@@ -116,13 +116,21 @@ export async function onOutboxDocument(
     if (claimed === null) return;
     answer = await sendClaimed(mail, claimed);
     const { reason, failure } = answer;
-    // The message (QR code, address) is not kept once answered.
+    // The message (QR code) and the recipient are not kept once answered: a document whose device
+    // stopped waiting is never deleted by the app, and the address must not stay stored with it.
     await ref.set(
-      { status: reason === "" ? "DONE" : "REJECTED", reason, failure, processedAt: Date.now(), raw: FieldValue.delete() },
+      { status: reason === "" ? "DONE" : "REJECTED", reason, failure, processedAt: Date.now(), raw: FieldValue.delete(), to: FieldValue.delete() },
       { merge: true },
     );
   } catch (e) {
     logger.error("outbox mail failed", { orgId, id, code: errorCode(e) });
+    // Not answered: the address and the message still go. `update` never recreates a document
+    // the device has already deleted.
+    try {
+      await ref.update({ raw: FieldValue.delete(), to: FieldValue.delete() });
+    } catch {
+      // Already gone, or Firestore unreachable: the hourly task removes it after an hour.
+    }
     return;
   }
   try {

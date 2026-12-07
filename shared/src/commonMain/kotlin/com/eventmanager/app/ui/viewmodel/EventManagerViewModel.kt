@@ -121,6 +121,19 @@ import com.eventmanager.app.data.security.firebaseOrgId
 import com.eventmanager.app.ui.components.PeopleCounterUiHint
 import com.eventmanager.app.ui.components.ScannerMatch
 import com.eventmanager.app.ui.components.shouldShowSyncError
+import com.eventmanager.app.ui.screens.photobooth.PhotoBoothSessionHolder
+import com.eventmanager.app.email.SiteMailOutcome
+import com.eventmanager.app.email.SiteMailResult
+import com.eventmanager.app.photobooth.PhotoBoothAutoDelete
+import com.eventmanager.app.photobooth.PhotoBoothConfig
+import com.eventmanager.app.photobooth.share.FirebasePhotoBoothStorage
+import com.eventmanager.app.photobooth.share.LinkMailTexts
+import com.eventmanager.app.photobooth.share.PhotoBoothLinkMail
+import com.eventmanager.app.photobooth.share.PhotoBoothShareReadiness
+import com.eventmanager.app.photobooth.share.PhotoBoothSharer
+import com.eventmanager.app.photobooth.share.ShareFailure
+import com.eventmanager.app.photobooth.share.ShareOutcome
+import com.eventmanager.app.photobooth.share.ShareReadiness
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.*
@@ -173,6 +186,214 @@ class EventManagerViewModel(
     }
 
     private val settingsManagerCached = platformContext?.let { SettingsManager(it) }
+
+    /** The PhotoBooth session lives here so a rotation or a recomposition of the booth never loses it. */
+    private val photoBoothSessionHolderLazy = lazy {
+        val cacheDir = platformContext?.let { PlatformFileManager(it).getCacheDirectory() }
+            ?: File(System.getProperty("java.io.tmpdir"), "noctulist")
+        PhotoBoothSessionHolder(cacheDir).also { holder ->
+            // The expiry lives as long as the session, whether or not a booth screen is composed.
+            viewModelScope.launch(Dispatchers.Default) { holder.runInactivityLoop() }
+        }
+    }
+    val photoBoothSessionHolder: PhotoBoothSessionHolder by photoBoothSessionHolderLazy
+
+    /** Signed in for sharing: the Firebase backend and a team account on this device. */
+    private fun isPhotoBoothShareSignedIn(): Boolean =
+        settingsManagerCached?.getBackendType() == BackendType.FIREBASE &&
+            !com.eventmanager.app.data.remote.FirebaseAuthBridge.currentUserId().isNullOrBlank()
+
+    private val photoBoothGateway: FirestoreGateway? by lazy {
+        val ctx = platformContext ?: return@lazy null
+        val settings = settingsManagerCached ?: return@lazy null
+        createFirestoreGateway(ctx, settings)
+    }
+
+    private val photoBoothSharer: PhotoBoothSharer? by lazy {
+        val gateway = photoBoothGateway ?: return@lazy null
+        val settings = settingsManagerCached ?: return@lazy null
+        PhotoBoothSharer(
+            gateway = gateway,
+            storage = FirebasePhotoBoothStorage(platformContext, settings),
+            orgId = ::resolveActiveFirebaseOrgIdForWrites,
+            isSignedIn = ::isPhotoBoothShareSignedIn,
+            orgName = { settings.getEmailAssociationName().trim() },
+            linkUrl = settings::photoBoothLinkUrl,
+            linkLifetimeMs = { _photoBoothConfig.value.linkHours * 3_600_000L },
+            asksUse = { _photoBoothConfig.value.useQuestion.enabled },
+        )
+    }
+
+    /** The organisation's name as the booth writes it in the question about the use of the photos. */
+    val photoBoothOrgName: String get() = settingsManagerCached?.getEmailAssociationName()?.trim().orEmpty()
+
+    private val photoBoothShareReadiness: PhotoBoothShareReadiness? by lazy {
+        val gateway = photoBoothGateway ?: return@lazy null
+        val settings = settingsManagerCached ?: return@lazy null
+        PhotoBoothShareReadiness(
+            gateway = gateway,
+            orgId = ::resolveActiveFirebaseOrgIdForWrites,
+            isSignedIn = ::isPhotoBoothShareSignedIn,
+            siteBase = settings::resolveGuestFormBaseUrl,
+            readyVersion = { settings.getPhotoBoothShareReadyVersion(resolveActiveFirebaseOrgIdForWrites()) },
+            saveReadyVersion = { settings.setPhotoBoothShareReadyVersion(resolveActiveFirebaseOrgIdForWrites(), it) },
+        )
+    }
+
+    /**
+     * True when sharing booth photos can work on this device at all: a platform and an organisation on Firebase.
+     * Without Firebase the booth stays as in stage 1: no "get the photos" button and no staff sentence.
+     */
+    val canSharePhotoBoothPhotos: Boolean
+        get() = platformContext != null && settingsManagerCached?.getBackendType() == BackendType.FIREBASE
+
+    /** The admin storage of the active organisation, kept while the organisation stays the same. */
+    private var photoBoothAdminStorageCached: Pair<String, com.eventmanager.app.photobooth.admin.PhotoBoothAdminStorage>? = null
+
+    /** Organisation for the PhotoBooth admin page; blank without Firebase or without a platform. */
+    private fun photoBoothAdminOrgId(): String {
+        val settings = settingsManagerCached ?: return ""
+        if (platformContext == null || settings.getBackendType() != BackendType.FIREBASE) return ""
+        return resolveActiveFirebaseOrgIdForWrites()
+    }
+
+    /** The stored files of the booth's photos, for the admin page. Null without Firebase. */
+    fun photoBoothAdminStorage(): com.eventmanager.app.photobooth.admin.PhotoBoothAdminStorage? {
+        val org = photoBoothAdminOrgId().ifBlank { return null }
+        photoBoothAdminStorageCached?.let { (cachedOrg, storage) -> if (cachedOrg == org) return storage }
+        return com.eventmanager.app.photobooth.admin.FirebasePhotoBoothAdminStorage(platformContext, settingsManagerCached, org)
+            .also { photoBoothAdminStorageCached = org to it }
+    }
+
+    private var photoBoothAdminRunnerCached: Pair<String, com.eventmanager.app.photobooth.admin.PhotoBoothAdminRunner>? = null
+
+    /**
+     * The runner of the admin page's deletions, closings and link creations: one per organisation, in this view
+     * model's scope, so they run to their end and their results wait for the page to come back. Null without Firebase.
+     */
+    fun photoBoothAdminRunner(): com.eventmanager.app.photobooth.admin.PhotoBoothAdminRunner? {
+        val org = photoBoothAdminOrgId().ifBlank { return null }
+        photoBoothAdminRunnerCached?.let { (cachedOrg, runner) -> if (cachedOrg == org) return runner }
+        val admin = photoBoothAdmin() ?: return null
+        val readiness = photoBoothShareReadiness
+        val storage = photoBoothAdminStorage()
+        val context = platformContext
+        // Saving on the device reads the full file as the large view does, through the admin storage.
+        val downloads = if (storage != null && context != null) {
+            com.eventmanager.app.photobooth.admin.PhotoBoothDownloadRunner(
+                viewModelScope, storage::photoBytes, com.eventmanager.app.photobooth.admin.photoBoothPhotoSaver(context),
+            )
+        } else {
+            null
+        }
+        return com.eventmanager.app.photobooth.admin.PhotoBoothAdminRunner(
+            viewModelScope, admin::deletePhotos, admin::closeLink, admin::createLink,
+            // A link is only made when its QR code leads to the download page.
+            sitePublished = { readiness?.siteHasPage() },
+            downloads = downloads,
+        ).also { photoBoothAdminRunnerCached = org to it }
+    }
+
+    /**
+     * The admin side of the booth's photos and links for the active organisation. Null without Firebase. A new link
+     * names the bucket the admin storage has settled on (the one that holds the photos).
+     */
+    fun photoBoothAdmin(): com.eventmanager.app.photobooth.admin.PhotoBoothAdmin? {
+        val org = photoBoothAdminOrgId().ifBlank { return null }
+        val settings = settingsManagerCached ?: return null
+        val gateway = photoBoothGateway ?: return null
+        val storage = photoBoothAdminStorage() ?: return null
+        return com.eventmanager.app.photobooth.admin.PhotoBoothAdmin(
+            gateway = gateway,
+            storage = storage,
+            orgId = org,
+            now = System::currentTimeMillis,
+            newLinkId = NanoIdGenerator::generatePhotoBoothLinkId,
+            linkUrl = { linkId -> settings.photoBoothLinkUrl(org, linkId) },
+            orgName = { settings.getEmailAssociationName().trim() },
+        )
+    }
+
+    /**
+     * The checks of the admin page's "Mise en service" panel for the active organisation, or null without Firebase.
+     * The storage probe reads a file name no photo has, and only for [isOrgAdmin]; otherwise that line is unknown.
+     */
+    fun photoBoothServiceCheck(isOrgAdmin: Boolean): com.eventmanager.app.photobooth.admin.PhotoBoothServiceCheck? {
+        val org = photoBoothAdminOrgId().ifBlank { return null }
+        val readiness = photoBoothShareReadiness ?: return null
+        return com.eventmanager.app.photobooth.admin.PhotoBoothServiceCheck(
+            site = readiness::siteHasPage,
+            rules = readiness::rulesKnowLinks,
+            storage = {
+                val storage = photoBoothAdminStorage()?.takeIf { isOrgAdmin }
+                storage?.state(com.eventmanager.app.photobooth.admin.PhotoBoothServiceCheck.probePath(org))
+                    ?: com.eventmanager.app.photobooth.admin.StorageObjectState.FAILED
+            },
+            status = {
+                // Throws when the status cannot be read, so the panel says "unknown" rather than "not installed".
+                val gateway = photoRequestGateway()?.takeIf { it.isAvailable() && isPhotoBoothShareSignedIn() }
+                    ?: throw IllegalStateException("not connected")
+                val doc = gateway.getDocumentFromServer(org, PortalServerStatus.COLLECTION, PortalServerStatus.DOC)
+                doc?.let(PortalServerStatus::fromMap).also {
+                    _photoBoothServer.value = com.eventmanager.app.photobooth.PhotoBoothServerState.from(it)
+                }
+            },
+            now = System::currentTimeMillis,
+        )
+    }
+
+    /**
+     * Whether booth sharing is in service for the active organisation. Logs nothing. A device that is not signed
+     * in is answered at once, without starting Firebase.
+     */
+    suspend fun checkPhotoBoothShareReadiness(): ShareReadiness = withContext(Dispatchers.IO) {
+        // Off the main thread: the check may create the gateway, read settings and wait for the network.
+        if (!isPhotoBoothShareSignedIn() || resolveActiveFirebaseOrgIdForWrites().isBlank()) return@withContext ShareReadiness.NOT_SIGNED_IN
+        photoBoothShareReadiness?.check() ?: ShareReadiness.UNKNOWN
+    }
+
+    /**
+     * Sends the selection of the booth's session [epoch] and creates its link. The outcome goes straight to the
+     * booth's screen: the link is never kept here. A refusal forgets that sharing was confirmed ready, so the next
+     * check probes the rules again; a Storage refusal also makes that check answer "not in service" for ten minutes.
+     */
+    suspend fun sharePhotoBoothSelection(epoch: Int, onProgress: (Int, Int) -> Unit): ShareOutcome {
+        if (!isPhotoBoothShareSignedIn()) return ShareOutcome.Failed(ShareFailure.NOT_SIGNED_IN)
+        val sharer = photoBoothSharer ?: return ShareOutcome.Failed(ShareFailure.NOT_SIGNED_IN)
+        val settings = settingsManagerCached ?: return ShareOutcome.Failed(ShareFailure.NOT_SIGNED_IN)
+        // Without the site's address a link could not be opened: nothing is sent.
+        if (settings.resolveGuestFormBaseUrl().isBlank()) return ShareOutcome.Failed(ShareFailure.DENIED)
+        val outcome = sharer.share(photoBoothSessionHolder.session, epoch, onProgress)
+        if (outcome is ShareOutcome.Failed && outcome.reason == ShareFailure.DENIED) {
+            val org = resolveActiveFirebaseOrgIdForWrites()
+            if (org.isNotBlank()) settings.setPhotoBoothShareReadyVersion(org, 0)
+            // The next groups are told before they shoot, for a while, instead of at the QR code.
+            if (outcome.storageRefused) photoBoothShareReadiness?.noteStorageRefused()
+        }
+        return outcome
+    }
+
+    /**
+     * The booth's "send the link by e-mail", or null without a platform. [texts] builds the message in the app's
+     * language. The address a group types goes to the site's mail outbox and nowhere else.
+     */
+    fun photoBoothLinkMail(texts: (url: String, expiresAtMillis: Long) -> LinkMailTexts): PhotoBoothLinkMail? {
+        if (!canSharePhotoBoothPhotos) return null
+        return PhotoBoothLinkMail(
+            serverHasRun = { readPhotoBoothServer().mailAvailable },
+            send = { to, mimeFor ->
+                val target = siteMailTarget(requirePortal = false)
+                if (target == null) {
+                    SiteMailOutcome(SiteMailResult.Unavailable)
+                } else {
+                    target.outbox.send(to, mimeFor(target.fromName), target.fromName)
+                }
+            },
+            texts = texts,
+            // The view model outlives the booth's screens: a send in flight is never cut off by one of them.
+            scope = viewModelScope,
+        )
+    }
 
     private val profilePhotoStorage: ProfilePhotoStorageGateway =
         GitLiveProfilePhotoStorageGateway(platformContext, settingsManagerCached)
@@ -1070,6 +1291,10 @@ class EventManagerViewModel(
                 if (getActiveBackendType() != BackendType.FIREBASE) return
                 settings.setCloakroomSpaceEnabled(enabled)
             }
+            AppSpace.PHOTOBOOTH -> {
+                if (getActiveBackendType() != BackendType.FIREBASE) return
+                settings.setPhotoBoothSpaceEnabled(enabled)
+            }
         }
         publishEnabledSpaces()
         backupInstitutionSettingsToSheets()
@@ -1077,6 +1302,73 @@ class EventManagerViewModel(
 
     private fun publishEnabledSpaces() {
         _enabledSpaces.value = EnabledSpaces.from(getActiveBackendType(), settingsManagerCached)
+    }
+
+    private val _photoBoothConfig = MutableStateFlow(PhotoBoothConfig.decode(settingsManagerCached?.getPhotoBoothConfigRaw()))
+
+    /** The organisation's booth settings, read live by the booth and shown by the admin page. */
+    val photoBoothConfig: StateFlow<PhotoBoothConfig> = _photoBoothConfig.asStateFlow()
+
+    private val _photoBoothAutoDelete = MutableStateFlow(PhotoBoothAutoDelete.decode(settingsManagerCached?.getPhotoBoothAutoDeleteRaw()))
+
+    /** How long the gallery keeps photos; null means for ever. */
+    val photoBoothAutoDelete: StateFlow<PhotoBoothAutoDelete?> = _photoBoothAutoDelete.asStateFlow()
+
+    fun setPhotoBoothConfig(config: PhotoBoothConfig) {
+        val settings = settingsManagerCached ?: return
+        if (getActiveBackendType() != BackendType.FIREBASE) return
+        settings.setPhotoBoothConfigRaw(config.encode())
+        publishPhotoBoothSettings()
+        backupInstitutionSettingsToSheets()
+    }
+
+    fun setPhotoBoothAutoDelete(value: PhotoBoothAutoDelete?) {
+        val settings = settingsManagerCached ?: return
+        if (getActiveBackendType() != BackendType.FIREBASE) return
+        settings.setPhotoBoothAutoDeleteRaw(value?.encode().orEmpty())
+        publishPhotoBoothSettings()
+        backupInstitutionSettingsToSheets()
+    }
+
+    private fun publishPhotoBoothSettings() {
+        val settings = settingsManagerCached ?: return
+        _photoBoothConfig.value = PhotoBoothConfig.decode(settings.getPhotoBoothConfigRaw())
+        _photoBoothAutoDelete.value = PhotoBoothAutoDelete.decode(settings.getPhotoBoothAutoDeleteRaw())
+    }
+
+    private val _photoBoothServer = MutableStateFlow(com.eventmanager.app.photobooth.PhotoBoothServerState.from(null))
+
+    /** What the published server offers the booth: e-mail and the automatic deletion. */
+    val photoBoothServer: StateFlow<com.eventmanager.app.photobooth.PhotoBoothServerState> = _photoBoothServer.asStateFlow()
+
+    /**
+     * Reads the server's status again, in the background, for the admin page when it opens. The booth's e-mail check
+     * reads it itself for each link, through [photoBoothLinkMail].
+     */
+    fun refreshPhotoBoothServer() {
+        viewModelScope.launch(Dispatchers.IO) { readPhotoBoothServer() }
+    }
+
+    /**
+     * Reads the server's status from the server. Off Firebase, signed out or without an organisation nothing is
+     * offered; a failed read keeps what was known.
+     */
+    private suspend fun readPhotoBoothServer(): com.eventmanager.app.photobooth.PhotoBoothServerState {
+        val org = resolveActiveFirebaseOrgIdForWrites().trim()
+        val gateway = photoRequestGateway()?.takeIf { it.isAvailable() }
+        if (org.isBlank() || gateway == null || !isPhotoBoothShareSignedIn()) {
+            _photoBoothServer.value = com.eventmanager.app.photobooth.PhotoBoothServerState.from(null)
+        } else {
+            try {
+                val doc = gateway.getDocumentFromServer(org, PortalServerStatus.COLLECTION, PortalServerStatus.DOC)
+                _photoBoothServer.value = com.eventmanager.app.photobooth.PhotoBoothServerState.from(doc?.let(PortalServerStatus::fromMap))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Offline or refused: the last answer stands.
+            }
+        }
+        return _photoBoothServer.value
     }
 
     private val _posSubcategories = MutableStateFlow(
@@ -2096,7 +2388,10 @@ class EventManagerViewModel(
         // A space turned on or off on another device: the Sheets background sync writes it
         // without a full refresh, so the spaces follow this signal on every sync path.
         viewModelScope.launch {
-            SettingsManager.remoteInstitutionSettingsRevision.collect { publishEnabledSpaces() }
+            SettingsManager.remoteInstitutionSettingsRevision.collect {
+                publishEnabledSpaces()
+                publishPhotoBoothSettings()
+            }
         }
         // Ensure volunteer activity is calculated after initial data load
         viewModelScope.launch {
@@ -2124,7 +2419,7 @@ class EventManagerViewModel(
                 delay(VOLUNTEER_PORTAL_CHECK_MS)
             }
         }
-        com.eventmanager.app.email.SiteMailRelay.install(::siteMailTarget)
+        com.eventmanager.app.email.SiteMailRelay.install { siteMailTarget() }
         platformContext?.let { ctx ->
             val sm = SettingsManager(ctx)
             val savedVenue = sm.getPeopleCounterSelectedVenueId()
@@ -2220,6 +2515,8 @@ class EventManagerViewModel(
     
     override fun onCleared() {
         super.onCleared()
+        // The app is going away: no booth photo outlives it.
+        if (photoBoothSessionHolderLazy.isInitialized()) photoBoothSessionHolder.endSessionOnQuit()
         com.eventmanager.app.email.SiteMailRelay.install(null)
         volunteerPortalService?.stop()
         volunteerPortalService = null
@@ -3567,10 +3864,11 @@ class EventManagerViewModel(
 
     /**
      * Where QR e-mails go when this device has no Gmail account: the site's Cloud Functions, which
-     * the portal setup deploys. Null unless Firebase, the portal and a team sign-in are all there.
+     * the portal setup deploys. Null unless Firebase, the portal and a team sign-in are all there. The PhotoBooth
+     * asks with [requirePortal] false: its mail needs the site's server, not the volunteer portal switch.
      */
-    private fun siteMailTarget(): com.eventmanager.app.email.SiteMailRelay.Target? {
-        if (!isVolunteerPortalFeatureEnabled()) return null
+    private fun siteMailTarget(requirePortal: Boolean = true): com.eventmanager.app.email.SiteMailRelay.Target? {
+        if (requirePortal && !isVolunteerPortalFeatureEnabled()) return null
         val org = resolveActiveFirebaseOrgIdForWrites().trim()
         if (org.isBlank()) return null
         val uid = com.eventmanager.app.data.remote.FirebaseAuthBridge.currentUserId()?.trim().orEmpty()
@@ -7721,6 +8019,7 @@ class EventManagerViewModel(
                 publishProfilePhotosUploadEnabled()
                 publishAnnouncementsBilleterieSendEnabled()
                 publishEnabledSpaces()
+                publishPhotoBoothSettings()
                 publishPosSubcategories()
                 publishTemporaryGuestSettings()
                 publishGuestFormSettings()

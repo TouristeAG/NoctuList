@@ -1,6 +1,7 @@
 
 package com.eventmanager.app.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.net.Uri
 import android.content.Intent
 import androidx.core.content.FileProvider
@@ -99,6 +100,7 @@ import com.eventmanager.app.R
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.ui.components.KeepAwakeSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeSettingRow
+import com.eventmanager.app.resources.photobooth_mode
 import com.eventmanager.app.resources.save
 import com.eventmanager.app.resources.settings_category_spaces
 import com.eventmanager.app.resources.setup_signed_in_as
@@ -139,6 +141,7 @@ import com.eventmanager.app.ui.components.toBiometricAdminProfileLink
 // SettingsScreenVariant moved to commonMain SettingsScreenVariant.kt
 
 import com.eventmanager.app.ui.screens.SettingsScreenVariant
+import com.eventmanager.app.ui.screens.keepsToOwnRows
 private data class IconOption(
     val style: String,
     val nameResId: Int,
@@ -1941,6 +1944,7 @@ actual fun SettingsScreen(
     val billeterieSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
     val enabledSpaces by viewModel.enabledSpaces.collectAsState()
     var showSpacesSettings by remember { mutableStateOf(false) }
+    var showPhotoBoothAdmin by remember { mutableStateOf(false) }
 
     // Check if JSON key file exists on first load
     LaunchedEffect(Unit) {
@@ -2000,6 +2004,14 @@ actual fun SettingsScreen(
                 )
                 Spacer(modifier = Modifier.height(24.dp))
             }
+        }
+
+        if (variant == SettingsScreenVariant.PhotoBoothBasic) {
+            com.eventmanager.app.ui.screens.photobooth.PhotoBoothSettingsContent(
+                settingsManager = settingsManager,
+                platformContext = platformContext,
+            )
+            Spacer(modifier = Modifier.height(24.dp))
         }
 
         if (variant == SettingsScreenVariant.BilleterieBasic) {
@@ -2339,10 +2351,32 @@ actual fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+
+            if (enabledSpaces.photobooth) {
+                ExpandableSettingsCategory(
+                    title = stringResource(Res.string.photobooth_mode),
+                    icon = Icons.Default.PhotoCamera,
+                    isExpanded = showPhotoBoothAdmin,
+                    onToggleExpanded = { showPhotoBoothAdmin = !showPhotoBoothAdmin },
+                ) {
+                    // Saved: after the system ends the app, the editor or the gallery opens again where it was.
+                    var photoBoothDialog by rememberSaveable { mutableStateOf<com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog?>(null) }
+                    com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminContent(
+                        viewModel = viewModel,
+                        canEdit = canEditInstitutionSettings,
+                        onOpenAppearance = { photoBoothDialog = com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog.APPEARANCE },
+                        onOpenGallery = { photoBoothDialog = com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialog.GALLERY },
+                        service = { com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothServiceSection(viewModel) },
+                    )
+                    com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialogHost(photoBoothDialog, viewModel, canEditInstitutionSettings) { photoBoothDialog = null }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
         }
 
         // The cloakroom keeps to its own rows, the reader, announcements, localization and app info.
-        if (variant != SettingsScreenVariant.CloakroomBasic) {
+        if (!variant.keepsToOwnRows) {
         // Email Settings Category (admin + Billeterie — Gmail API & templates for volunteer QR emails)
         ExpandableSettingsCategory(
             title = context.getString(R.string.settings_category_email),
@@ -2365,6 +2399,8 @@ actual fun SettingsScreen(
         Spacer(modifier = Modifier.height(24.dp))
         }
 
+        // The PhotoBooth has no reader and no announcements page.
+        if (variant != SettingsScreenVariant.PhotoBoothBasic) {
         // External NFC reader (ACR1255U-J1 BLE) — visible in both admin and Billeterie settings.
         // The reader is a BLE GATT accessory that does NOT show up reliably in the system
         // Bluetooth pairing list, so we provide an in-app scan + pick + remember flow.
@@ -2560,8 +2596,9 @@ actual fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+        }
         
-        if (variant != SettingsScreenVariant.CloakroomBasic) {
+        if (!variant.keepsToOwnRows) {
         // Appearance & Display Settings
         ExpandableSettingsCategory(
             title = context.getString(R.string.settings_category_appearance),
@@ -3044,6 +3081,7 @@ actual fun SettingsScreen(
         Spacer(modifier = Modifier.height(24.dp))
         }
 
+        if (variant != SettingsScreenVariant.PhotoBoothBasic) {
         // Announcements Settings
         ExpandableSettingsCategory(
             title = context.getString(R.string.settings_category_announcements),
@@ -3076,6 +3114,7 @@ actual fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+        }
         
         // Localization Settings
         ExpandableSettingsCategory(
@@ -3489,7 +3528,7 @@ actual fun SettingsScreen(
         
         Spacer(modifier = Modifier.height(24.dp))
         
-        if (variant != SettingsScreenVariant.CloakroomBasic) {
+        if (!variant.keepsToOwnRows) {
         // Animations & Effects Settings
         ExpandableSettingsCategory(
             title = context.getString(R.string.settings_category_animations),
