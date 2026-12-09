@@ -145,6 +145,10 @@
 
 # Keep update-related classes for Gson deserialization
 -keep class com.eventmanager.app.data.update.UpdateManifest { *; }
+# Changelog entries are only created by Gson: without these rules R8 removes them and
+# the update dialog crashes with a ClassCastException (3.3.4 to 3.5.0).
+-keep class com.eventmanager.app.data.update.ChangelogEntry { *; }
+-keep class com.eventmanager.app.data.update.ChangelogItem { *; }
 -keep class com.eventmanager.app.data.update.UpdateCheckResult { *; }
 -keep class com.eventmanager.app.data.update.UpdateCheckResult$* { *; }
 -keep class com.eventmanager.app.data.update.UpdateChecker { *; }

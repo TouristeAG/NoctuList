@@ -11,7 +11,7 @@
   "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0.deb",
   "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0.AppImage",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
-  "changelogHistory": [
+  "changelogVersions": [
     {
       "versionCode": 55,
       "versionName": "3.5.0",

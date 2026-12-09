@@ -33,7 +33,7 @@ No manual uploads. No manual release creation.
 | [`version.json`](../version.json) | `latestVersionName` | `2.2.0` |
 | [`version.json`](../version.json) | `minSupportedVersionCode` | minimum version that can auto-update |
 | [`version.json`](../version.json) | `changelogShort` | one-line summary (used if no release notes file) |
-| [`version.json`](../version.json) | `changelogHistory` | add a new entry **at the top** (`versionCode`, `versionName`, `mandatory`, `items` with `title` + `text`, in French). The update dialog lists every entry newer than the installed version. Never delete old entries. |
+| [`version.json`](../version.json) | `changelogVersions` | add a new entry **at the top** (`versionCode`, `versionName`, `mandatory`, `items` with `title` + `text`, in French). The update dialog lists every entry newer than the installed version. Never delete old entries. Never use the old key `changelogHistory`: Android 3.3.4 to 3.5.0 crash on it. |
 | [`version.json`](../version.json) | download URLs | update all 7 URLs to the new version |
 
 Version numbers in `version.json` are automatically read by:

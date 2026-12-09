@@ -9,7 +9,7 @@ class ChangelogHistoryTest {
 
     private fun manifest(vararg codes: Int, latest: Int = codes.max()) = UpdateManifest(
         latestVersionCode = latest,
-        changelogHistory = codes.map {
+        changelogVersions = codes.map {
             ChangelogEntry(versionCode = it, versionName = "v$it", items = listOf(ChangelogItem(text = "change $it")))
         },
     )
@@ -30,7 +30,7 @@ class ChangelogHistoryTest {
     fun skipsEntriesWithoutText() {
         val m = UpdateManifest(
             latestVersionCode = 51,
-            changelogHistory = listOf(
+            changelogVersions = listOf(
                 ChangelogEntry(versionCode = 51, items = listOf(ChangelogItem(title = " ", text = ""))),
                 ChangelogEntry(versionCode = 50, items = null),
             ),
@@ -51,6 +51,13 @@ class ChangelogHistoryTest {
         val changes = m.changesSince(47)
         assertEquals(m.latestVersionCode, changes.first().versionCode)
         assertTrue(changes.all { entry -> entry.items.orEmpty().isNotEmpty() })
+        assertTrue(file.readText().contains("\"changelogVersions\""))
         assertTrue(changes.flatMap { it.items.orEmpty() }.none { "—" in it.text.orEmpty() || "—" in it.title.orEmpty() })
+    }
+
+    @Test
+    fun publishedManifestNeverUsesTheKeyThatCrashesOldAndroidApps() {
+        val file = listOf(File("../version.json"), File("version.json")).first { it.exists() }
+        assertTrue("\"changelogHistory\"" !in file.readText())
     }
 }

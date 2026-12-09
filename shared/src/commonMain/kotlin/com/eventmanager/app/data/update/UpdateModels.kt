@@ -20,15 +20,19 @@ data class UpdateManifest(
     val desktopDownloadUrlDeb: String? = null,
     val desktopDownloadUrlAppImage: String? = null,
     val storeUrl: String? = null,
-    /** One entry per released version, newest first. Older apps ignore this field. */
-    val changelogHistory: List<ChangelogEntry>? = null,
+    /**
+     * One entry per released version, newest first. Read from `changelogVersions`: Android
+     * releases 3.3.4 to 3.5.0 crash on the old `changelogHistory` key, so the manifest must
+     * never carry that key again.
+     */
+    val changelogVersions: List<ChangelogEntry>? = null,
 ) {
     /**
      * Versions released after [installedVersionCode], up to the offered one, newest first.
      * Empty when the manifest has no history for them (the dialog then falls back to [changelogShort]).
      */
     fun changesSince(installedVersionCode: Int): List<ChangelogEntry> =
-        changelogHistory.orEmpty()
+        changelogVersions.orEmpty()
             .filter { it.versionCode in (installedVersionCode + 1)..latestVersionCode }
             .filter { entry -> entry.items.orEmpty().any { !it.text.isNullOrBlank() || !it.title.isNullOrBlank() } }
             .sortedByDescending { it.versionCode }
