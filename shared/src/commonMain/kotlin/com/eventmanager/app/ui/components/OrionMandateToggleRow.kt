@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.utils.rankStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,12 +36,12 @@ fun OrionMandateToggleRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(Res.string.orion_mandate_outside_label),
+                text = rankStringResource(Res.string.orion_mandate_outside_label),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
             )
             Text(
-                text = stringResource(
+                text = rankStringResource(
                     if (outsideMandate) Res.string.orion_mandate_outside_hint_on
                     else Res.string.orion_mandate_outside_hint_off
                 ),

@@ -97,7 +97,7 @@ internal fun DesktopBenefitDetailsCard(
             )
             activePerks.forEach { active ->
                 Text(
-                    active.rank?.name ?: stringResource(Res.string.benefit_details),
+                    RankNames.customOrNull(active.rank) ?: active.rank?.name ?: stringResource(Res.string.benefit_details),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary

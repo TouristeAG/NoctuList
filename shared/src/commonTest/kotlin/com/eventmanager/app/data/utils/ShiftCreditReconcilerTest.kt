@@ -64,29 +64,95 @@ class ShiftCreditReconcilerTest {
     private fun plan(jobs: List<Job>, transfers: List<AccountTransfer>, reverseCreatedBefore: Long? = null) =
         ShiftCreditReconciler.plan("v1", jobs, transfers, configs, 0, now, reverseCreatedBefore)
 
-    private fun List<ShiftCreditEntry>.galaxie() = filter { it.sourceReference.startsWith("galaxie_bonus:") }
+    private fun List<ShiftCreditEntry>.galaxie() = filter { it.sourceReference.startsWith("galaxie30:") }
+
+    private fun rollingRef(j: Job) =
+        ShiftCreditReconciler.galaxieRollingReference("v1", DateTimeUtils.getStartOfDayWithOffset(j.date, 0))
 
     @Test
-    fun galaxieBonus_isPaidOncePerMonth_evenForPastMonthsAndManyShifts() {
+    fun galaxieBonus_isPaidOnTheThirdShiftWithinThirtyDays() {
         val jobs = (0 until 5).map { job(march + it * 3 * day) }
         val credits = plan(jobs, emptyList()).credits
 
         assertEquals(5, credits.count { it.sourceReference.startsWith("shift_credit:") })
         val bonus = credits.galaxie().single()
-        assertEquals("galaxie_bonus:v1:2026-03", bonus.sourceReference)
+        assertEquals("galaxie30:v1:2026-03-08", bonus.sourceReference)
         assertEquals(jobReferenceKey(jobs[2]), bonus.jobReferenceKey)
     }
 
     @Test
-    fun galaxieBonus_needsThreeShiftsInTheSameMonth() {
+    fun galaxieBonus_countsShiftsAcrossTwoCalendarMonths() {
+        // 20 and 27 March, then 3 April: two in March, one in April, three within 30 days.
+        val jobs = listOf(job(march + 18 * day), job(march + 25 * day), job(march + 32 * day))
+        assertEquals(listOf(rollingRef(jobs[2])), plan(jobs, emptyList()).credits.galaxie().map { it.sourceReference })
+    }
+
+    @Test
+    fun galaxieBonus_needsThreeShiftsWithinThirtyDays() {
         val jobs = listOf(job(march), job(march + day), job(march + 40 * day))
         assertTrue(plan(jobs, emptyList()).credits.galaxie().isEmpty())
+    }
+
+    @Test
+    fun galaxieBonus_thirtiethDayStillCounts_thirtyFirstDoesNot() {
+        val onTime = listOf(job(march), job(march + day), job(march + 30 * day))
+        assertEquals(1, plan(onTime, emptyList()).credits.galaxie().size)
+        val tooLate = listOf(job(march), job(march + 32 * day), job(march + 33 * day))
+        assertTrue(plan(tooLate, emptyList()).credits.galaxie().isEmpty())
+    }
+
+    @Test
+    fun galaxieBonus_isNotPaidTwiceWithinThirtyDays() {
+        // Weekly shifts from 2 March to 13 April: bonus on 16 March, and 13 April is only 28 days later.
+        val jobs = (0..6).map { job(march + it * 7 * day) }
+        val bonuses = plan(jobs, emptyList()).credits.galaxie().map { it.sourceReference }
+        assertEquals(listOf(rollingRef(jobs[2])), bonuses)
+    }
+
+    @Test
+    fun galaxieBonus_secondOneComesAfterThirtyDays() {
+        val jobs = (0..7).map { job(march + it * 7 * day) }
+        val later = march + 60 * day
+        val bonuses = ShiftCreditReconciler.plan("v1", jobs, emptyList(), configs, 0, later).credits.galaxie()
+        assertEquals(listOf(rollingRef(jobs[2]), rollingRef(jobs[7])), bonuses.map { it.sourceReference })
     }
 
     @Test
     fun galaxieBonus_isNotPaidBeforeTheThirdShiftDay() {
         val jobs = listOf(job(march), job(march + day), job(now + 2 * day))
         assertTrue(plan(jobs, emptyList()).credits.galaxie().isEmpty())
+    }
+
+    @Test
+    fun monthBonusAlreadyPaid_isKeptAndBlocksARollingOneNearby() {
+        val jobs = (0 until 4).map { job(march + it * 3 * day) }
+        val shiftCredits = settled(jobs).filter { it.sourceReference.startsWith("shift_credit:") }
+        val monthBonus = credit("galaxie_bonus:v1:2026-03", 5.0, jobs[2])
+
+        assertTrue(plan(jobs, shiftCredits + monthBonus).isEmpty)
+    }
+
+    @Test
+    fun monthBonusesOfTwoConsecutiveMonths_areBothKept() {
+        // Paid under the calendar rule 20 days apart: the rolling rule must not take one back.
+        val jobs = listOf(0, 20, 22, 31, 33, 42).map { job(march + it * day) }
+        val shiftCredits = settled(jobs).filter { it.sourceReference.startsWith("shift_credit:") }
+        val marchBonus = credit("galaxie_bonus:v1:2026-03", 5.0, jobs[2])
+        val aprilBonus = credit("galaxie_bonus:v1:2026-04", 5.0, jobs[5])
+
+        assertTrue(plan(jobs, shiftCredits + marchBonus + aprilBonus).isEmpty)
+    }
+
+    @Test
+    fun rollingBonus_staysOnItsDayWhenAnEarlierShiftIsAddedLater() {
+        val jobs = (1..3).map { job(march + it * 3 * day) }
+        val ledger = settled(jobs)
+        val withEarlier = listOf(job(march)) + jobs
+
+        val result = plan(withEarlier, ledger)
+
+        assertTrue(result.reversals.isEmpty())
+        assertTrue(result.credits.galaxie().isEmpty())
     }
 
     @Test
@@ -120,7 +186,7 @@ class ShiftCreditReconcilerTest {
         assertTrue(result.credits.isEmpty())
         val reversed = result.reversals.associate { it.original.sourceReference to it.amount }
         assertEquals(-10.0, reversed["shift_credit:${jobReferenceKey(jobs[2])}"])
-        assertEquals(-5.0, reversed["galaxie_bonus:v1:2026-03"])
+        assertEquals(-5.0, reversed["galaxie30:v1:2026-03-04"])
         assertEquals(2, reversed.size)
     }
 

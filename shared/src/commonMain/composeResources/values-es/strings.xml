@@ -222,12 +222,12 @@
     <string name="add_shift_type">Agregar tipo de turno</string>
     <string name="search_shift_types_placeholder">Buscar tipos de turnos...</string>
     <string name="filter_shift_types">Tipos de turnos</string>
-    <string name="filter_orion_types">Tipos Orion</string>
+    <string name="filter_orion_types">Tipos {orion|Orion}</string>
     <string name="shift_types_count">%1$d de %2$d tipos de turnos</string>
     <string name="shift_job">Trabajo de turno</string>
-    <string name="orion_job">Trabajo Orion</string>
+    <string name="orion_job">Trabajo {orion|Orion}</string>
     <string name="requires_time">Requiere tiempo</string>
-    <string name="stellar_benefits">Beneficios Stellar</string>
+    <string name="stellar_benefits">Beneficios {stellar|Stellar}</string>
     <string name="manual_rewards">Recompensas manuales</string>
     <string name="manual_rewards_details">Detalles de recompensas manuales</string>
     <string name="days_n">%1$d días</string>
@@ -248,10 +248,10 @@
     <string name="benefit_system_label">Sistema de beneficios</string>
     <string name="stellar_config_label">Configuración del tipo de turno</string>
     <string name="manual_rewards_config_label">Configuración de recompensas manuales</string>
-    <string name="manual_rewards_warning_orion_automatic_enabled">¡Los beneficios automáticos de Orion están activados para este tipo de turno! Se acumulan con las recompensas manuales — vuelve a Estelar y desactiva «Trabajo Orion» si no era tu intención.</string>
-    <string name="manual_rewards_warning_nova_stellar_automatic_enabled">¡Los beneficios automáticos Nova / Galaxie (turno contabilizado) están activados! Se acumulan con las recompensas manuales — vuelve a Estelar y desactiva «Turno regular» si no era tu intención.</string>
-    <string name="shift_job_label">Turno regular (Nova / Galaxie)</string>
-    <string name="orion_job_label">Trabajo Orion (Comité / Coordinación)</string>
+    <string name="manual_rewards_warning_orion_automatic_enabled">¡Los beneficios automáticos de {orion|Orion} están activados para este tipo de turno! Se acumulan con las recompensas manuales — vuelve a {stellar|Estelar} y desactiva «Trabajo {orion|Orion}» si no era tu intención.</string>
+    <string name="manual_rewards_warning_nova_stellar_automatic_enabled">¡Los beneficios automáticos {nova|Nova} / {galaxie|Galaxie} (turno contabilizado) están activados! Se acumulan con las recompensas manuales — vuelve a {stellar|Estelar} y desactiva «Turno regular» si no era tu intención.</string>
+    <string name="shift_job_label">Turno regular ({nova|Nova} / {galaxie|Galaxie})</string>
+    <string name="orion_job_label">Trabajo {orion|Orion} (Comité / Coordinación)</string>
     <string name="requires_shift_time_label">Ajuste requerido: puede/no puede disfrutar la velada</string>
     <string name="duration_days_label">Duración (días)</string>
     <string name="free_drinks_label">Bebidas gratis</string>
@@ -279,15 +279,15 @@
     <string name="stellar_benefits_info_title">Resumen de perks</string>
     <string name="benefits_help_dialog_title">Resumen de perks</string>
     <string name="benefits_help_dialog_subtitle">Collectif Nocturne · 2026-27</string>
-    <string name="benefits_help_intro">Elige lo que encaje con el turno real. Stelar = automático; Manual = lo pones tú.</string>
+    <string name="benefits_help_intro">Elige lo que encaje con el turno real. {stellar|Stelar} = automático; Manual = lo pones tú.</string>
     <string name="benefits_help_tab_modes">Modos</string>
     <string name="benefits_help_tab_nova">Tipos de turno</string>
     <string name="benefits_help_tab_extras">Extras y fechas</string>
-    <string name="benefits_help_app_stellar">Shift job activado → elige tipo Nova\nOrion job activado → año de mandato (Veterano al siguiente)\nBebidas, lista, entradas futuras → calculadas</string>
-    <string name="benefits_help_app_manual">Tú indicas la duración, el crédito en la cuenta, el descuento, los acompañantes y extras\nPara casos fuera de la tabla habitual\nNo cuentes dos veces el mismo turno si ya va en Estelar</string>
+    <string name="benefits_help_app_stellar">Shift job activado → elige tipo {nova|Nova}\n{orion|Orion} job activado → año de mandato ({veteran|Veterano} al siguiente)\nBebidas, lista, entradas futuras → calculadas</string>
+    <string name="benefits_help_app_manual">Tú indicas la duración, el crédito en la cuenta, el descuento, los acompañantes y extras\nPara casos fuera de la tabla habitual\nNo cuentes dos veces el mismo turno si ya va en {stellar|Estelar}</string>
     <string name="benefits_help_section_profité_title">Profité / non-profité</string>
-    <string name="benefits_help_section_profité_body">Solo turno por defecto + ajuste « disfrutar la velada ».\nNo es si pagó entrada: es si el horario del turno le permitió disfrutar de la velada o no.\nOtros Nova: sin este interruptor.</string>
-    <string name="benefits_help_section_nova_title">Nova (shift job) - qué toca</string>
+    <string name="benefits_help_section_profité_body">Solo turno por defecto + ajuste « disfrutar la velada ».\nNo es si pagó entrada: es si el horario del turno le permitió disfrutar de la velada o no.\nOtros {nova|Nova}: sin este interruptor.</string>
+    <string name="benefits_help_section_nova_title">{nova|Nova} (shift job) - qué toca</string>
     <string name="benefits_help_nova_profité_title">Turno velada - profité</string>
     <string name="benefits_help_nova_profité_rationale">Solo esa noche de evento.</string>
     <string name="benefits_help_nova_profité_perks">Entrada gratis + 1 invitado/a - noche del evento\n50\u0025 barra - noche del evento\n2 bebidas gratis (~10 CHF) - noche del evento</string>
@@ -298,7 +298,7 @@
     <string name="benefits_help_nova_photo_rationale">Misma idea que turno por defecto non-profité.</string>
     <string name="benefits_help_nova_photo_perks">Entrada gratis + 1 invitado/a - noche cubierta\n50\u0025 barra - noche cubierta\n2 bebidas gratis (~10 CHF) - noche cubierta\n1 entrada de temporada + 1 invitado/a</string>
     <string name="benefits_help_nova_meeting_title">Reunión</string>
-    <string name="benefits_help_nova_meeting_rationale">3 reuniones en un mes cuentan para Galaxia - Orion no (sus reuniones no suman).</string>
+    <string name="benefits_help_nova_meeting_rationale">3 reuniones en 30 días cuentan para {galaxie|Galaxia}, salvo las que forman parte de un mandato {orion|Orion}.</string>
     <string name="benefits_help_nova_meeting_perks">1 entrada de temporada + 1 invitado/a\n1 bebida gratis (~5 CHF)</string>
     <string name="benefits_help_nova_gd_event_title">Diseño gráfico - un evento</string>
     <string name="benefits_help_nova_gd_event_rationale">Como foto/vídeo esa misma noche.</string>
@@ -306,17 +306,17 @@
     <string name="benefits_help_nova_gd_asso_title">Diseño gráfico - la aso en general</string>
     <string name="benefits_help_nova_gd_asso_rationale">No atado a una fiesta → más bebidas, sin 50\u0025 barra.</string>
     <string name="benefits_help_nova_gd_asso_perks">2 entradas de temporada + 1 invitado/a cada una\n4 bebidas gratis (~20 CHF)</string>
-    <string name="benefits_help_section_galaxie_title">Galaxie</string>
-    <string name="benefits_help_section_galaxie_body">3 contribuciones el mismo mes (turnos + reuniones)\nOrion: las reuniones no cuentan en el 3\nEse mes: entrada en todos + 50\u0025 barra + 1 bebida extra\nSe suma a los perks por turno</string>
-    <string name="benefits_help_section_orion_title">Orion</string>
-    <string name="benefits_help_section_orion_body">Marca el tipo como Orion\n1 año desde el inicio del mandato: entrada + 50\u0025 barra + 1 invitado/a\n270 CHF wallet (camiseta + bebidas)</string>
-    <string name="benefits_help_section_veteran_title">Veterano</string>
-    <string name="benefits_help_section_veteran_body">El año después de Orion\nSigues con entrada + 50\u0025 barra\nEl wallet corta cuando acaba el mandato</string>
+    <string name="benefits_help_section_galaxie_title">{galaxie|Galaxie}</string>
+    <string name="benefits_help_section_galaxie_body">3 contribuciones en 30 días (turnos + reuniones)\n{orion|Orion}: las reuniones dentro del mandato no cuentan\nCon 3 contribuciones en los últimos 30 días: entrada en todos + 50% barra\n1 bebida extra, como máximo una vez cada 30 días\nSe suma a los perks por turno</string>
+    <string name="benefits_help_section_orion_title">{orion|Orion}</string>
+    <string name="benefits_help_section_orion_body">Marca el tipo como {orion|Orion}\n1 año desde el inicio del mandato: entrada + 50\u0025 barra + 1 invitado/a\n270 CHF wallet (camiseta + bebidas)</string>
+    <string name="benefits_help_section_veteran_title">{veteran|Veterano}</string>
+    <string name="benefits_help_section_veteran_body">El año después de {orion|Orion}\nSigues con entrada + 50\u0025 barra\nEl wallet corta cuando acaba el mandato</string>
     <string name="benefits_help_section_timing_title">Cuándo la app activa perks</string>
-    <string name="benefits_help_section_timing_body">Perks de noche = día de velada del local (Ajustes → cambio de día)\nEntradas futuras: desde ese mismo inicio\nOrion / Galaxie / Veterano: ventanas más largas</string>
+    <string name="benefits_help_section_timing_body">Perks de noche = día de velada del local (Ajustes → cambio de día)\nEntradas futuras: desde ese mismo inicio\n{orion|Orion} / {galaxie|Galaxie} / {veteran|Veterano}: ventanas más largas</string>
     <string name="benefits_help_footer_title">Ojo</string>
-    <string name="benefits_help_footer_bullets">Profité / non-profité - si el horario del turno te dejó disfrutar la velada o no (no es la entrada)\nEl 50\u0025 barra sigue precios Lightspeed\nGalaxie se acumula con turnos</string>
-    <string name="nova_job_type_label">Tipo de beneficios Nova</string>
+    <string name="benefits_help_footer_bullets">Profité / non-profité - si el horario del turno te dejó disfrutar la velada o no (no es la entrada)\nEl 50\u0025 barra sigue precios Lightspeed\n{galaxie|Galaxie} se acumula con turnos</string>
+    <string name="nova_job_type_label">Tipo de beneficios {nova|Nova}</string>
     <string name="nova_type_default_shift">Turno por defecto</string>
     <string name="nova_type_meeting">Reunión</string>
     <string name="nova_type_graphic_designer_event">Diseño gráfico (evento)</string>
@@ -1201,13 +1201,13 @@
     <string name="pos_stats_top_credit_consumer_subtitle">Total de compras: %1$s</string>
     <string name="pos_stats_top_credit_consumer_empty">No hay compras a crédito en este periodo</string>
     <string name="stats_rank_distribution">Distribución de rangos</string>
-    <string name="stats_rank_distribution_description">Rangos actuales: Nova, Galaxie, Orion, Veterano y otro</string>
+    <string name="stats_rank_distribution_description">Rangos actuales: {nova|Nova}, {galaxie|Galaxie}, {orion|Orion}, {veteran|Veterano} y otro</string>
     <string name="stats_rank_over_time">Rangos en el tiempo</string>
-    <string name="stats_rank_over_time_description">Voluntarios Nova, Galaxie u Orion en cada fecha</string>
-    <string name="stats_rank_nova">Nova</string>
-    <string name="stats_rank_galaxie">Galaxie</string>
-    <string name="stats_rank_orion">Orion</string>
-    <string name="stats_rank_veteran">Veterano</string>
+    <string name="stats_rank_over_time_description">Voluntarios {nova|Nova}, {galaxie|Galaxie} u {orion|Orion} en cada fecha</string>
+    <string name="stats_rank_nova">{nova|Nova}</string>
+    <string name="stats_rank_galaxie">{galaxie|Galaxie}</string>
+    <string name="stats_rank_orion">{orion|Orion}</string>
+    <string name="stats_rank_veteran">{veteran|Veterano}</string>
     <string name="stats_rank_other">Otro</string>
     <string name="stats_shifts_by_job_type">Turnos por puesto</string>
     <string name="stats_shifts_by_job_type_description">Turnos completados agrupados por tipo de puesto</string>
@@ -1818,6 +1818,7 @@
     <string name="noctulist_admin_title">NoctuList Admin</string>
     <string name="download">Descargar</string>
     <string name="download_complete_opening_installer">Descarga completa — abriendo el instalador…</string>
+    <string name="download_complete_restarting">Descarga completa. NoctuList se cerrará, instalará la actualización y se volverá a abrir.</string>
     <string name="select_date">Seleccionar fecha</string>
     <string name="select_time">Seleccionar hora</string>
     <string name="date_time_label">Fecha y hora</string>
@@ -2326,9 +2327,9 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="drive_import_analyzing_wait">Suele tardar unos segundos.</string>
     <string name="drive_import_shared_settings">Ajustes comunes para todos los turnos</string>
     <string name="drive_import_shared_datetime_hint">Usa esta fecha y hora para cada persona de la lista.</string>
-    <string name="orion_mandate_outside_label">No incluida en el mandato Orion</string>
+    <string name="orion_mandate_outside_label">No incluida en el mandato {orion|Orion}</string>
     <string name="orion_mandate_outside_hint_on">Esta reunión da sus ventajas habituales.</string>
-    <string name="orion_mandate_outside_hint_off">Ya cubierta por las ventajas Orion: sin crédito ni entrada.</string>
+    <string name="orion_mandate_outside_hint_off">Ya cubierta por las ventajas {orion|Orion}: sin crédito ni entrada.</string>
     <string name="drive_import_google_mention">Mención de Google</string>
     <string name="drive_import_noctulist_profile">Voluntario NoctuList</string>
     <string name="drive_import_maps_to">corresponde a</string>
@@ -3494,4 +3495,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="photobooth_admin_use_allowed">Uso permitido</string>
     <string name="photobooth_admin_use_personal">Solo uso personal</string>
     <string name="photobooth_admin_use_unanswered">Sin respuesta sobre el uso</string>
+    <string name="rank_names_title">Nombres de los rangos</string>
+    <string name="rank_names_description">Se muestran en toda la aplicación en lugar de los nombres originales. Deja un campo vacío para conservar el nombre original.</string>
+    <string name="rank_names_stellar_label">Stellar (beneficios automáticos)</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.utils.rankStringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -60,7 +61,7 @@ fun BenefitsSystemHelpDialog(onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = stringResource(Res.string.benefits_help_intro),
+                        text = rankStringResource(Res.string.benefits_help_intro),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -160,12 +161,12 @@ private fun BenefitsHelpTabChip(
 @Composable
 private fun BenefitsHelpModesTab() {
     HelpBulletBlock(
-        title = stringResource(Res.string.stellar_benefits),
-        body = stringResource(Res.string.benefits_help_app_stellar)
+        title = rankStringResource(Res.string.stellar_benefits),
+        body = rankStringResource(Res.string.benefits_help_app_stellar)
     )
     HelpBulletBlock(
         title = stringResource(Res.string.manual_rewards),
-        body = stringResource(Res.string.benefits_help_app_manual)
+        body = rankStringResource(Res.string.benefits_help_app_manual)
     )
 }
 
@@ -173,10 +174,10 @@ private fun BenefitsHelpModesTab() {
 private fun BenefitsHelpNovaTab() {
     HelpSectionBlock(
         title = stringResource(Res.string.benefits_help_section_profité_title),
-        body = stringResource(Res.string.benefits_help_section_profité_body)
+        body = rankStringResource(Res.string.benefits_help_section_profité_body)
     )
     Text(
-        text = stringResource(Res.string.benefits_help_section_nova_title),
+        text = rankStringResource(Res.string.benefits_help_section_nova_title),
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold
     )
@@ -197,7 +198,7 @@ private fun BenefitsHelpNovaTab() {
     )
     NovaHelpCard(
         title = stringResource(Res.string.benefits_help_nova_meeting_title),
-        rationale = stringResource(Res.string.benefits_help_nova_meeting_rationale),
+        rationale = rankStringResource(Res.string.benefits_help_nova_meeting_rationale),
         perks = stringResource(Res.string.benefits_help_nova_meeting_perks)
     )
     NovaHelpCard(
@@ -215,24 +216,24 @@ private fun BenefitsHelpNovaTab() {
 @Composable
 private fun BenefitsHelpExtrasTab() {
     HelpSectionBlock(
-        title = stringResource(Res.string.benefits_help_section_galaxie_title),
-        body = stringResource(Res.string.benefits_help_section_galaxie_body)
+        title = rankStringResource(Res.string.benefits_help_section_galaxie_title),
+        body = rankStringResource(Res.string.benefits_help_section_galaxie_body)
     )
     HelpSectionBlock(
-        title = stringResource(Res.string.benefits_help_section_orion_title),
-        body = stringResource(Res.string.benefits_help_section_orion_body)
+        title = rankStringResource(Res.string.benefits_help_section_orion_title),
+        body = rankStringResource(Res.string.benefits_help_section_orion_body)
     )
     HelpSectionBlock(
-        title = stringResource(Res.string.benefits_help_section_veteran_title),
-        body = stringResource(Res.string.benefits_help_section_veteran_body)
+        title = rankStringResource(Res.string.benefits_help_section_veteran_title),
+        body = rankStringResource(Res.string.benefits_help_section_veteran_body)
     )
     HelpSectionBlock(
         title = stringResource(Res.string.benefits_help_section_timing_title),
-        body = stringResource(Res.string.benefits_help_section_timing_body)
+        body = rankStringResource(Res.string.benefits_help_section_timing_body)
     )
     HelpSectionBlock(
         title = stringResource(Res.string.benefits_help_footer_title),
-        body = stringResource(Res.string.benefits_help_footer_bullets)
+        body = rankStringResource(Res.string.benefits_help_footer_bullets)
     )
 }
 

@@ -95,7 +95,7 @@ class OrionMandateMeetingTest {
         assertTrue(result.credits.shiftCreditsFor(m).isEmpty())
     }
 
-    // --- Galaxie monthly count --------------------------------------------------------------
+    // --- Galaxie count --------------------------------------------------------------
 
     private fun galaxieCount(meetingChoice: Boolean?): Int {
         val jobs = listOf(
@@ -104,7 +104,7 @@ class OrionMandateMeetingTest {
             job("BAR", march + 3 * day),
             meeting(meetingChoice),
         )
-        return plan(jobs).credits.count { it.sourceReference.startsWith("galaxie_bonus:") }
+        return plan(jobs).credits.count { it.sourceReference.startsWith("galaxie30:") }
     }
 
     @Test

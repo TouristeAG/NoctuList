@@ -20,8 +20,8 @@ import kotlinx.coroutines.flow.map
 
 fun getRankDisplayName(rank: VolunteerRank?): String {
     return when (rank) {
-        VolunteerRank.SPECIAL -> "✨SPECIAL✨"
-        else -> rank?.name ?: "No Rank"
+        VolunteerRank.SPECIAL -> RankNames.display(rank, "✨SPECIAL✨")
+        else -> RankNames.customOrNull(rank) ?: rank?.name ?: "No Rank"
     }
 }
 

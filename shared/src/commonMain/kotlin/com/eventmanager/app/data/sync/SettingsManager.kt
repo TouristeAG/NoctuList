@@ -4,7 +4,9 @@ import com.eventmanager.app.data.security.SecureCredentialKeys
 import com.eventmanager.app.data.security.SecureCredentialStoreHolder
 import com.eventmanager.app.data.security.crypto.DefaultOrgCryptoService
 import com.eventmanager.app.data.security.crypto.OrgCryptoRegistry
+import com.eventmanager.app.data.models.CustomRankNames
 import com.eventmanager.app.data.models.PosSubcategory
+import com.eventmanager.app.data.models.RankNames
 import com.eventmanager.app.data.models.PosSubcategoryCatalog
 import com.eventmanager.app.data.models.VenueAccess
 import com.eventmanager.app.data.models.VenueAccessCatalog
@@ -256,6 +258,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_DRIVE_IMPORT_GRANTED_SCOPES = "drive_import_granted_scopes"
         private const val KEY_DRIVE_IMPORT_SCOPE_ERROR = "drive_import_scope_error"
         private const val KEY_POS_SUBCATEGORIES = "pos_subcategories"
+        private const val KEY_RANK_NAMES = "rank_names"
         private const val KEY_TEMP_GUEST_VENUE_ACCESSES = "temp_guest_venue_accesses"
         private const val KEY_TEMP_GUEST_CREDITS_ENABLED = "temp_guest_credits_enabled"
         private const val KEY_GUEST_FORMS_ENABLED = "guest_forms_enabled"
@@ -504,6 +507,16 @@ class SettingsManager(private val storage: AppStorage) {
     /** Admin-defined POS sub-categories, serialized by [PosSubcategoryCatalog]. */
     fun getPosSubcategories(): List<PosSubcategory> =
         PosSubcategoryCatalog.decode(storage.getString(KEY_POS_SUBCATEGORIES, "") ?: "")
+
+    /** The association's own rank names; all blank when it kept the built-in ones. */
+    fun getCustomRankNames(): CustomRankNames =
+        CustomRankNames.decode(storage.getString(KEY_RANK_NAMES, "") ?: "")
+
+    fun saveCustomRankNames(names: CustomRankNames) {
+        storage.putString(KEY_RANK_NAMES, CustomRankNames.encode(names))
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.RANK_NAMES)
+        RankNames.publish(getCustomRankNames())
+    }
 
     fun savePosSubcategories(subcategories: List<PosSubcategory>) {
         storage.putString(KEY_POS_SUBCATEGORIES, PosSubcategoryCatalog.encode(subcategories))
@@ -1577,6 +1590,8 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.PHOTOBOOTH_AUTO_DELETE -> getPhotoBoothAutoDeleteRaw()
             InstitutionSettingsKeys.POS_SUBCATEGORIES ->
                 storage.getString(KEY_POS_SUBCATEGORIES, "") ?: ""
+            InstitutionSettingsKeys.RANK_NAMES ->
+                storage.getString(KEY_RANK_NAMES, "") ?: ""
             InstitutionSettingsKeys.TEMP_GUEST_VENUE_ACCESSES ->
                 storage.getString(KEY_TEMP_GUEST_VENUE_ACCESSES, "") ?: ""
             InstitutionSettingsKeys.TEMP_GUEST_CREDITS_ENABLED ->
@@ -1741,6 +1756,10 @@ class SettingsManager(private val storage: AppStorage) {
                     KEY_ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED,
                     value.trim().equals("true", ignoreCase = true),
                 )
+            InstitutionSettingsKeys.RANK_NAMES -> {
+                storage.putString(KEY_RANK_NAMES, CustomRankNames.encode(CustomRankNames.decode(value)))
+                RankNames.publish(getCustomRankNames())
+            }
             // Re-encode so a malformed remote payload cannot poison the local catalogue.
             InstitutionSettingsKeys.POS_SUBCATEGORIES ->
                 storage.putString(

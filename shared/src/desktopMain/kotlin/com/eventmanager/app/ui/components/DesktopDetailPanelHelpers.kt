@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.RankNames
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -153,8 +154,8 @@ fun desktopGenderLabel(gender: Gender?): String = when (gender) {
 
 @Composable
 fun desktopRankDisplayName(rank: VolunteerRank?): String = when (rank) {
-    VolunteerRank.SPECIAL -> "✨SPECIAL✨"
-    else -> rank?.name ?: stringResource(Res.string.no_rank)
+    VolunteerRank.SPECIAL -> RankNames.display(rank, "✨SPECIAL✨")
+    else -> RankNames.customOrNull(rank) ?: rank?.name ?: stringResource(Res.string.no_rank)
 }
 
 fun desktopCalculateAge(dateOfBirth: String): Int? {

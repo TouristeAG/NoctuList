@@ -498,6 +498,12 @@ actual fun SettingsScreen(
                     editable = canEditInstitutionSettings,
                     onInstitutionLogoBytes = { viewModel.setInstitutionLogo(it) },
                 )
+                Spacer(Modifier.height(24.dp))
+                com.eventmanager.app.ui.components.settings.RankNamesSettingsSection(
+                    initial = remember { settingsManager.getCustomRankNames() },
+                    editable = canEditInstitutionSettings,
+                    onChange = { viewModel.saveCustomRankNames(it) },
+                )
             }
             DesktopSettingsCategory(
                 section = DesktopSettingsNav.Spaces,
@@ -1554,9 +1560,13 @@ actual fun SettingsScreen(
         fallbackStoreUrl = settingsManager.getUpdateStoreUrl(),
         onDismiss = { showUpdateResultDialog = false },
         onDownload = { url -> viewModel.downloadUpdate(url) },
+        restartsToInstall = { com.eventmanager.app.data.update.DesktopSelfUpdater.canInstallInPlace(it) },
         onInstall = { path ->
             viewModel.installUpdate(path)
-            showUpdateResultDialog = false
+            // Kept open when the app quits to install: the dialog says it will reopen.
+            if (!com.eventmanager.app.data.update.DesktopSelfUpdater.canInstallInPlace(path)) {
+                showUpdateResultDialog = false
+            }
         },
     )
 

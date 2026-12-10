@@ -149,8 +149,8 @@ import com.eventmanager.app.platform.PlatformContext
 
 fun getRankDisplayName(rank: VolunteerRank?): String {
     return when (rank) {
-        VolunteerRank.SPECIAL -> "✨SPECIAL✨"
-        else -> rank?.name ?: "No Rank"
+        VolunteerRank.SPECIAL -> RankNames.display(rank, "✨SPECIAL✨")
+        else -> RankNames.customOrNull(rank) ?: rank?.name ?: "No Rank"
     }
 }
 
@@ -186,6 +186,7 @@ class EventManagerViewModel(
     }
 
     private val settingsManagerCached = platformContext?.let { SettingsManager(it) }
+        ?.also { RankNames.publish(it.getCustomRankNames()) }
 
     /** The PhotoBooth session lives here so a rotation or a recomposition of the booth never loses it. */
     private val photoBoothSessionHolderLazy = lazy {
@@ -1390,6 +1391,14 @@ class EventManagerViewModel(
         } else {
             emptyList()
         }
+    }
+
+    /** Saves the association's own rank names and sends them to the other devices. */
+    fun saveCustomRankNames(names: CustomRankNames) {
+        val settings = settingsManagerCached ?: return
+        if (settings.getCustomRankNames() == names.normalized()) return
+        settings.saveCustomRankNames(names)
+        backupInstitutionSettingsToSheets()
     }
 
     fun addPosSubcategory(category: SalesCategory, name: String) {
@@ -5065,7 +5074,7 @@ class EventManagerViewModel(
                 val previous = _jobs.value.firstOrNull { it.id == job.id }
                 val previousVolunteerId = previous?.volunteerId
                 @Suppress("NAME_SHADOWING")
-                val job = withOrionMandateChangeApplied(previous, job, _jobTypeConfigs.value)
+                val job = withOrionMandateChangeApplied(previous, job.stampedForEdit(previous), _jobTypeConfigs.value)
                 repository.updateJob(job)
                 // Date, venue, time or type are part of the credit key: without this an edited
                 // shift kept its old credit and earned a second one.

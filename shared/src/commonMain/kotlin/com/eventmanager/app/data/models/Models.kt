@@ -287,7 +287,7 @@ enum class Venue {
 enum class VolunteerRank {
     NOVA,       // All shift-type jobs (default profité/non-profité, meeting, photographer, graphic designer)
     ETOILE,     // Legacy: kept for DB backward compatibility, no longer actively assigned
-    GALAXIE,    // 3+ shifts/meetings in a month
+    GALAXIE,    // 3+ shifts/meetings within 30 days
     ORION,      // Committee roles
     VETERAN,    // Ex-Orion (1 year after mandate)
     SPECIAL     // Manual rewards
@@ -368,6 +368,14 @@ fun JobTypeConfig.keepingLocalOnlyFields(local: JobTypeConfig?): JobTypeConfig =
 /** An edited config must carry a newer stamp than the stored one, or other devices skip the change. */
 fun JobTypeConfig.stampedForEdit(now: Long = System.currentTimeMillis()): JobTypeConfig =
     copy(lastModified = maxOf(now, lastModified + 1))
+
+/**
+ * An edited shift must carry a newer stamp than the stored one. Without it other devices keep
+ * their old copy, then reverse the credits and the Galaxie bonus the edited shift earned.
+ */
+fun Job.stampedForEdit(previous: Job?, now: Long = System.currentTimeMillis()): Job =
+    if (previous != null && previous.copy(lastModified = lastModified) == this) this
+    else copy(lastModified = maxOf(now, lastModified + 1, (previous?.lastModified ?: 0L) + 1))
 
 @Entity(
     tableName = "venues",
@@ -880,10 +888,14 @@ object BenefitCalculator {
             }
         }
 
-        // GALAXIE: 3+ contributions this month (shifts + meetings, but meetings excluded for Orion)
-        val monthlyContributions = getMonthlyContributionCount(volunteerJobs, ctx, excludeMeetingsForOrion = isOrion)
-        if (monthlyContributions >= 3) {
-            val benefit = calculateBenefitsForRank(VolunteerRank.GALAXIE, volunteerJobs, orionJobs, ctx)
+        // GALAXIE: 3+ contributions in the last 30 days (shifts + meetings, but meetings excluded for Orion)
+        val galaxieDays = galaxieContributionDays(volunteerJobs, ctx, excludeMeetingsForOrion = isOrion)
+        if (galaxieDays.size >= com.eventmanager.app.data.utils.GalaxieRule.REQUIRED_CONTRIBUTIONS) {
+            // Galaxie lasts until the third most recent contribution leaves the 30-day window.
+            val galaxieUntil = com.eventmanager.app.data.utils.GalaxieRule.countsUntil(
+                galaxieDays[com.eventmanager.app.data.utils.GalaxieRule.REQUIRED_CONTRIBUTIONS - 1]
+            )
+            val benefit = calculateBenefitsForRank(VolunteerRank.GALAXIE, volunteerJobs, orionJobs, ctx, galaxieUntil)
             if (benefit.isActive) {
                 allApplicableBenefits.add(benefit)
                 if (primaryRank == null && hasActiveNonVoucherPerks(benefit)) primaryRank = VolunteerRank.GALAXIE
@@ -928,8 +940,8 @@ object BenefitCalculator {
             benefits = aggregatedBenefit,
             activeBenefits = allApplicableBenefits,
             lastJobDate = lastJobDate,
-            monthlyShifts = monthlyContributions,
-            isEligibleForGalaxie = monthlyContributions >= 3,
+            monthlyShifts = galaxieDays.size,
+            isEligibleForGalaxie = galaxieDays.size >= com.eventmanager.app.data.utils.GalaxieRule.REQUIRED_CONTRIBUTIONS,
             isEligibleForEtoile = false,
             isEligibleForNova = hasAnyShiftJobEver
         )
@@ -1055,14 +1067,18 @@ object BenefitCalculator {
      * When [excludeMeetingsForOrion] is true, meetings are excluded from the count
      * (Orion members don't count meetings toward the 3-shift Galaxie bonus).
      */
-    private fun getMonthlyContributionCount(jobs: List<Job>, ctx: CalculationContext, excludeMeetingsForOrion: Boolean): Int {
-        return jobs.count { job ->
+    /** Event-day starts of the contributions that count toward Galaxie right now, most recent first. */
+    private fun galaxieContributionDays(jobs: List<Job>, ctx: CalculationContext, excludeMeetingsForOrion: Boolean): List<Long> {
+        return jobs.mapNotNull { job ->
+            if (!ctx.shiftJobTypeNames.contains(job.jobTypeName)) return@mapNotNull null
+            if (ctx.meetingJobTypeNames.contains(job.jobTypeName) && job.meetingPerksSuppressed(excludeMeetingsForOrion)) {
+                return@mapNotNull null
+            }
             val jobDayStart = com.eventmanager.app.data.utils.DateTimeUtils.getStartOfDayWithOffset(job.date, ctx.offsetHours)
-            job.date >= ctx.monthStart && job.date < ctx.monthEnd &&
-                ctx.currentTime >= jobDayStart &&
-                ctx.shiftJobTypeNames.contains(job.jobTypeName) &&
-                !(ctx.meetingJobTypeNames.contains(job.jobTypeName) && job.meetingPerksSuppressed(excludeMeetingsForOrion))
-        }
+            val counts = ctx.currentTime >= jobDayStart &&
+                ctx.currentTime < com.eventmanager.app.data.utils.GalaxieRule.countsUntil(jobDayStart)
+            jobDayStart.takeIf { counts }
+        }.sortedDescending()
     }
 
     private fun isVolunteerVeteranOptimized(orionJobs: List<Job>, ctx: CalculationContext): Boolean {
@@ -1177,17 +1193,15 @@ object BenefitCalculator {
         rank: VolunteerRank?,
         @Suppress("UNUSED_PARAMETER") jobs: List<Job>,
         orionJobs: List<Job>,
-        ctx: CalculationContext
+        ctx: CalculationContext,
+        galaxieUntil: Long? = null,
     ): Benefit {
         return when (rank) {
             VolunteerRank.GALAXIE -> {
-                val nextMonthCalendar = java.util.Calendar.getInstance()
-                nextMonthCalendar.set(ctx.currentYear, ctx.currentMonth + 1, 1, 0, 0, 0)
-                nextMonthCalendar.set(java.util.Calendar.MILLISECOND, 0)
-                val validUntil = nextMonthCalendar.timeInMillis
+                val validUntil = galaxieUntil ?: ctx.currentTime
                 Benefit(
                     rank = rank,
-                    description = "Free entry + 50% bar at all events this month + 1 bonus drink",
+                    description = "Free entry + 50% bar at all events for 30 days + 1 bonus drink",
                     freeEntry = true,
                     friendInvitation = false,
                     inviteCount = 0,

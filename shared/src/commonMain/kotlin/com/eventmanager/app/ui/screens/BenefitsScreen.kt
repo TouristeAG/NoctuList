@@ -40,8 +40,8 @@ import com.eventmanager.app.ui.utils.*
 fun getRankDisplayName(rank: VolunteerRank?): String {
     val platformContext = LocalPlatformContext.current
     return when (rank) {
-        VolunteerRank.SPECIAL -> "✨SPECIAL✨"
-        else -> rank?.name ?: stringResource(Res.string.no_rank)
+        VolunteerRank.SPECIAL -> RankNames.display(rank, "✨SPECIAL✨")
+        else -> RankNames.customOrNull(rank) ?: rank?.name ?: stringResource(Res.string.no_rank)
     }
 }
 

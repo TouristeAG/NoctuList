@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.utils.rankStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -208,10 +209,10 @@ fun VolunteerRankGraphs(
     now: Long,
 ) {
     val emptyText = stringResource(Res.string.stats_no_volunteer_data)
-    val novaLabel = stringResource(Res.string.stats_rank_nova)
-    val galaxieLabel = stringResource(Res.string.stats_rank_galaxie)
-    val orionLabel = stringResource(Res.string.stats_rank_orion)
-    val veteranLabel = stringResource(Res.string.stats_rank_veteran)
+    val novaLabel = rankStringResource(Res.string.stats_rank_nova)
+    val galaxieLabel = rankStringResource(Res.string.stats_rank_galaxie)
+    val orionLabel = rankStringResource(Res.string.stats_rank_orion)
+    val veteranLabel = rankStringResource(Res.string.stats_rank_veteran)
     val rankOtherLabel = stringResource(Res.string.stats_rank_other)
     fun rankLabel(key: String): String = when (key) {
         VolunteerDashboardStats.RANK_NOVA -> novaLabel
@@ -226,7 +227,7 @@ fun VolunteerRankGraphs(
     ) {
         StatsPieCard(
             title = stringResource(Res.string.stats_rank_distribution),
-            description = stringResource(Res.string.stats_rank_distribution_description),
+            description = rankStringResource(Res.string.stats_rank_distribution_description),
             icon = Icons.Default.MilitaryTech,
             slices = stats.rankPie.toPieSlices(
                 colorFor = { item, _ -> RankColors[item.key] ?: SlicePalette.last() },
@@ -244,7 +245,7 @@ fun VolunteerRankGraphs(
         if (rankSeries.any { it.second.size >= 2 }) {
             MultiLineGraph(
                 label = stringResource(Res.string.stats_rank_over_time),
-                description = stringResource(Res.string.stats_rank_over_time_description),
+                description = rankStringResource(Res.string.stats_rank_over_time_description),
                 seriesData = rankSeries,
                 timePeriod = timePeriod,
                 isPhone = isPhone,

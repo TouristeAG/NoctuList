@@ -86,8 +86,8 @@ private fun getStringResource(@StringRes stringRes: Int, vararg args: Any): Stri
 @Composable
 private fun getRankDisplayName(rank: VolunteerRank?): String {
     return when (rank) {
-        VolunteerRank.SPECIAL -> "✨SPECIAL✨"
-        else -> rank?.name ?: "No Rank"
+        VolunteerRank.SPECIAL -> RankNames.display(rank, "✨SPECIAL✨")
+        else -> RankNames.customOrNull(rank) ?: rank?.name ?: "No Rank"
     }
 }
 

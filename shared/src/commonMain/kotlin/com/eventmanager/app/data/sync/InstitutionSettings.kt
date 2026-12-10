@@ -79,6 +79,9 @@ object InstitutionSettingsKeys {
     /** JSON list of [{category, name}] — admin-defined POS sub-categories (Firebase backend only). */
     const val POS_SUBCATEGORIES = "pos_subcategories"
 
+    /** JSON object of the association's own rank names ([com.eventmanager.app.data.models.CustomRankNames]); empty means built-in names. */
+    const val RANK_NAMES = "rank_names"
+
     /** JSON list of [{id, venue, name}] — special accesses a temporary guest can get (Firebase only). */
     const val TEMP_GUEST_VENUE_ACCESSES = "temp_guest_venue_accesses"
 
@@ -244,6 +247,7 @@ object InstitutionSettingsKeys {
         GUEST_EMAIL_INCLUDE_QR,
         EMAIL_SIGNATURE,
         EMAIL_ASSOCIATION_NAME,
+        RANK_NAMES,
         ALLOWED_EMAIL_DOMAINS,
         FIREBASE_CONFIGURED_ORGS,
         FIREBASE_ORG_INVITATIONS,

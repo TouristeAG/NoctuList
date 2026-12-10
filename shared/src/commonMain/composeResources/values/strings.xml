@@ -224,12 +224,12 @@
     <string name="add_shift_type">Add Shift Type</string>
     <string name="search_shift_types_placeholder">Search shift types...</string>
     <string name="filter_shift_types">Shift Types</string>
-    <string name="filter_orion_types">Orion Types</string>
+    <string name="filter_orion_types">{orion|Orion} Types</string>
     <string name="shift_types_count">%1$d of %2$d shift types</string>
     <string name="shift_job">Shift Job</string>
-    <string name="orion_job">Orion Job</string>
+    <string name="orion_job">{orion|Orion} Job</string>
     <string name="requires_time">Requires Time</string>
-    <string name="stellar_benefits">Stellar Benefits</string>
+    <string name="stellar_benefits">{stellar|Stellar} Benefits</string>
     <string name="manual_rewards">Manual Rewards</string>
     <string name="manual_rewards_details">Manual Rewards Details</string>
     <string name="days_n">%1$d days</string>
@@ -250,10 +250,10 @@
     <string name="benefit_system_label">Benefit System</string>
     <string name="stellar_config_label">Shift Type Configuration</string>
     <string name="manual_rewards_config_label">Manual Rewards Configuration</string>
-    <string name="manual_rewards_warning_orion_automatic_enabled">Automatic Orion benefits are enabled for this shift type! They stack with manual rewards—switch to Stellar and turn off Orion Job if that was not intended.</string>
-    <string name="manual_rewards_warning_nova_stellar_automatic_enabled">Automatic Nova / Galaxie (shift job) benefits are enabled! They stack with manual rewards—switch to Stellar and turn off Shift Job if that was not intended.</string>
-    <string name="shift_job_label">Shift Job (Nova / Galaxie)</string>
-    <string name="orion_job_label">Orion Job (Committee / Coordination)</string>
+    <string name="manual_rewards_warning_orion_automatic_enabled">Automatic {orion|Orion} benefits are enabled for this shift type! They stack with manual rewards—switch to {stellar|Stellar} and turn off {orion|Orion} Job if that was not intended.</string>
+    <string name="manual_rewards_warning_nova_stellar_automatic_enabled">Automatic {nova|Nova} / {galaxie|Galaxie} (shift job) benefits are enabled! They stack with manual rewards—switch to {stellar|Stellar} and turn off Shift Job if that was not intended.</string>
+    <string name="shift_job_label">Shift Job ({nova|Nova} / {galaxie|Galaxie})</string>
+    <string name="orion_job_label">{orion|Orion} Job (Committee / Coordination)</string>
     <string name="requires_shift_time_label">Required can/can't enjoy evening setting</string>
     <string name="duration_days_label">Duration (days)</string>
     <string name="free_drinks_label">Free Drinks</string>
@@ -281,15 +281,15 @@
     <string name="stellar_benefits_info_title">Perks cheat sheet</string>
     <string name="benefits_help_dialog_title">Perks cheat sheet</string>
     <string name="benefits_help_dialog_subtitle">Collectif Nocturne · 2026-27</string>
-    <string name="benefits_help_intro">Match the shift to what actually happened. Stellar = auto; Manual = you type it.</string>
+    <string name="benefits_help_intro">Match the shift to what actually happened. {stellar|Stellar} = auto; Manual = you type it.</string>
     <string name="benefits_help_tab_modes">Modes</string>
     <string name="benefits_help_tab_nova">Shift types</string>
     <string name="benefits_help_tab_extras">Bonuses &amp; timing</string>
-    <string name="benefits_help_app_stellar">Shift job on → pick a Nova type\nOrion job on → mandate year (Veteran the year after)\nDrinks, guest list, future entries → calculated for you</string>
-    <string name="benefits_help_app_manual">You enter the duration, the account credit, the discount, accompanying guests, and extras\nFor one-offs outside the usual grid\nDon't double-count the same real shift if it's already Stellar</string>
+    <string name="benefits_help_app_stellar">Shift job on → pick a {nova|Nova} type\n{orion|Orion} job on → mandate year ({veteran|Veteran} the year after)\nDrinks, guest list, future entries → calculated for you</string>
+    <string name="benefits_help_app_manual">You enter the duration, the account credit, the discount, accompanying guests, and extras\nFor one-offs outside the usual grid\nDon't double-count the same real shift if it's already {stellar|Stellar}</string>
     <string name="benefits_help_section_profité_title">Profité / non-profité</string>
-    <string name="benefits_help_section_profité_body">Default shift only, when “enjoy evening” is on.\nNot about entry: it is whether the shift hours still let the person enjoy the night or not.\nOther Nova types: this toggle is hidden.</string>
-    <string name="benefits_help_section_nova_title">Nova perks (shift job)</string>
+    <string name="benefits_help_section_profité_body">Default shift only, when “enjoy evening” is on.\nNot about entry: it is whether the shift hours still let the person enjoy the night or not.\nOther {nova|Nova} types: this toggle is hidden.</string>
+    <string name="benefits_help_section_nova_title">{nova|Nova} perks (shift job)</string>
     <string name="benefits_help_nova_profité_title">Default shift - profité</string>
     <string name="benefits_help_nova_profité_rationale">That event night only.</string>
     <string name="benefits_help_nova_profité_perks">Free entry + 1 guest - event night\n50\u0025 bar - event night\n2 free drinks (~10 CHF) - event night</string>
@@ -300,7 +300,7 @@
     <string name="benefits_help_nova_photo_rationale">Same ballpark as non-profité default.</string>
     <string name="benefits_help_nova_photo_perks">Free entry + 1 guest - covered night\n50\u0025 bar - covered night\n2 free drinks (~10 CHF) - covered night\n1 seasonal free entry + 1 guest</string>
     <string name="benefits_help_nova_meeting_title">Meeting</string>
-    <string name="benefits_help_nova_meeting_rationale">3 meetings in a month still pump Galaxie - except Orion (meetings don't count).</string>
+    <string name="benefits_help_nova_meeting_rationale">3 meetings within 30 days still pump {galaxie|Galaxie} - except meetings that are part of an {orion|Orion} mandate.</string>
     <string name="benefits_help_nova_meeting_perks">1 seasonal free entry + 1 guest\n1 free drink (~5 CHF)</string>
     <string name="benefits_help_nova_gd_event_title">Graphic designer - one event</string>
     <string name="benefits_help_nova_gd_event_rationale">Same vibe as photo/video that night.</string>
@@ -308,17 +308,17 @@
     <string name="benefits_help_nova_gd_asso_title">Graphic designer - association-wide</string>
     <string name="benefits_help_nova_gd_asso_rationale">Not tied to one party → more drinks, no bar \u0025.</string>
     <string name="benefits_help_nova_gd_asso_perks">2 seasonal free entries + 1 guest each\n4 free drinks (~20 CHF)</string>
-    <string name="benefits_help_section_galaxie_title">Galaxie</string>
-    <string name="benefits_help_section_galaxie_body">3 contributions in the same calendar month (shifts + meetings)\nOrion: meetings don't count toward the 3\nThat month: free entry everywhere + 50\u0025 bar + 1 extra drink\nStacks with normal shift perks</string>
-    <string name="benefits_help_section_orion_title">Orion</string>
-    <string name="benefits_help_section_orion_body">Tag the job type as Orion\n1 year from mandate start: free entry + 50\u0025 bar + 1 guest\n270 CHF wallet (shirt pot + drink budget)</string>
-    <string name="benefits_help_section_veteran_title">Veteran</string>
-    <string name="benefits_help_section_veteran_body">Year after Orion\nStill: free entry + 50\u0025 bar\nWallet stops when the mandate ends</string>
+    <string name="benefits_help_section_galaxie_title">{galaxie|Galaxie}</string>
+    <string name="benefits_help_section_galaxie_body">3 contributions within 30 days (shifts + meetings)\n{orion|Orion}: meetings inside the mandate don't count toward the 3\nWith 3 contributions in the last 30 days: free entry everywhere + 50% bar\n1 extra drink, at most once every 30 days\nStacks with normal shift perks</string>
+    <string name="benefits_help_section_orion_title">{orion|Orion}</string>
+    <string name="benefits_help_section_orion_body">Tag the job type as {orion|Orion}\n1 year from mandate start: free entry + 50\u0025 bar + 1 guest\n270 CHF wallet (shirt pot + drink budget)</string>
+    <string name="benefits_help_section_veteran_title">{veteran|Veteran}</string>
+    <string name="benefits_help_section_veteran_body">Year after {orion|Orion}\nStill: free entry + 50\u0025 bar\nWallet stops when the mandate ends</string>
     <string name="benefits_help_section_timing_title">When the app turns perks on</string>
-    <string name="benefits_help_section_timing_body">Night-of perks = that venue's event day (Settings → day-change time)\nFuture entries unlock from the same moment\nOrion / Galaxie / Veteran use longer windows</string>
+    <string name="benefits_help_section_timing_body">Night-of perks = that venue's event day (Settings → day-change time)\nFuture entries unlock from the same moment\n{orion|Orion} / {galaxie|Galaxie} / {veteran|Veteran} use longer windows</string>
     <string name="benefits_help_footer_title">Heads-up</string>
-    <string name="benefits_help_footer_bullets">Profité / non-profité - whether shift hours let you enjoy the night or not (not about entry)\nThe 50\u0025 bar rate tracks Lightspeed prices\nGalaxie stacks with shift perks</string>
-    <string name="nova_job_type_label">Nova Benefits Type</string>
+    <string name="benefits_help_footer_bullets">Profité / non-profité - whether shift hours let you enjoy the night or not (not about entry)\nThe 50\u0025 bar rate tracks Lightspeed prices\n{galaxie|Galaxie} stacks with shift perks</string>
+    <string name="nova_job_type_label">{nova|Nova} Benefits Type</string>
     <string name="nova_type_default_shift">Default shift</string>
     <string name="nova_type_meeting">Meeting</string>
     <string name="nova_type_graphic_designer_event">Graphic designer (for event)</string>
@@ -1358,13 +1358,13 @@
     <string name="pos_stats_top_credit_consumer_subtitle">Total purchases: %1$s</string>
     <string name="pos_stats_top_credit_consumer_empty">No credit purchases in this period</string>
     <string name="stats_rank_distribution">Rank distribution</string>
-    <string name="stats_rank_distribution_description">Current volunteer ranks: Nova, Galaxie, Orion, Veteran, and other</string>
+    <string name="stats_rank_distribution_description">Current volunteer ranks: {nova|Nova}, {galaxie|Galaxie}, {orion|Orion}, {veteran|Veteran}, and other</string>
     <string name="stats_rank_over_time">Ranks over time</string>
-    <string name="stats_rank_over_time_description">How many volunteers held Nova, Galaxie, or Orion at each date</string>
-    <string name="stats_rank_nova">Nova</string>
-    <string name="stats_rank_galaxie">Galaxie</string>
-    <string name="stats_rank_orion">Orion</string>
-    <string name="stats_rank_veteran">Veteran</string>
+    <string name="stats_rank_over_time_description">How many volunteers held {nova|Nova}, {galaxie|Galaxie}, or {orion|Orion} at each date</string>
+    <string name="stats_rank_nova">{nova|Nova}</string>
+    <string name="stats_rank_galaxie">{galaxie|Galaxie}</string>
+    <string name="stats_rank_orion">{orion|Orion}</string>
+    <string name="stats_rank_veteran">{veteran|Veteran}</string>
     <string name="stats_rank_other">Other</string>
     <string name="stats_shifts_by_job_type">Shifts by position</string>
     <string name="stats_shifts_by_job_type_description">Completed shifts grouped by job type</string>
@@ -2034,6 +2034,7 @@
     <string name="noctulist_admin_title">NoctuList Admin</string>
     <string name="download">Download</string>
     <string name="download_complete_opening_installer">Download complete — opening installer…</string>
+    <string name="download_complete_restarting">Download complete. NoctuList will close, install the update and open again.</string>
     <string name="select_date">Select Date</string>
     <string name="select_time">Select Time</string>
     <string name="date_time_label">Date &amp; Time</string>
@@ -2328,9 +2329,9 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="drive_import_analyzing_wait">This usually takes a few seconds.</string>
     <string name="drive_import_shared_settings">Shared settings for every shift</string>
     <string name="drive_import_shared_datetime_hint">Use this date and time for every person in the list.</string>
-    <string name="orion_mandate_outside_label">Not part of the Orion mandate</string>
+    <string name="orion_mandate_outside_label">Not part of the {orion|Orion} mandate</string>
     <string name="orion_mandate_outside_hint_on">This meeting earns its usual benefits.</string>
-    <string name="orion_mandate_outside_hint_off">Already covered by the Orion benefits: no credit, no entry.</string>
+    <string name="orion_mandate_outside_hint_off">Already covered by the {orion|Orion} benefits: no credit, no entry.</string>
     <string name="drive_import_google_mention">Google mention</string>
     <string name="drive_import_noctulist_profile">NoctuList volunteer</string>
     <string name="drive_import_maps_to">matches</string>
@@ -3489,4 +3490,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="photobooth_admin_use_allowed">Use allowed</string>
     <string name="photobooth_admin_use_personal">Personal use only</string>
     <string name="photobooth_admin_use_unanswered">No answer about use</string>
+    <string name="rank_names_title">Rank names</string>
+    <string name="rank_names_description">Shown everywhere in the app instead of the built-in names. Leave a field empty to keep the built-in name.</string>
+    <string name="rank_names_stellar_label">Stellar (automatic benefits)</string>
 </resources>

@@ -2331,6 +2331,12 @@ actual fun SettingsScreen(
                     editable = canEditInstitutionSettings,
                     onInstitutionLogoBytes = { viewModel.setInstitutionLogo(it) },
                 )
+                Spacer(modifier = Modifier.height(24.dp))
+                com.eventmanager.app.ui.components.settings.RankNamesSettingsSection(
+                    initial = remember { settingsManager.getCustomRankNames() },
+                    editable = canEditInstitutionSettings,
+                    onChange = { viewModel.saveCustomRankNames(it) },
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -3312,6 +3318,7 @@ actual fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
             }
+
             
             // Date and Time Format Selection
             Column(

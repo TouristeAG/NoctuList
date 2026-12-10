@@ -224,12 +224,12 @@
     <string name="add_shift_type">शिफ्ट प्रकार जोड़ें</string>
     <string name="search_shift_types_placeholder">शिफ्ट प्रकार खोजें...</string>
     <string name="filter_shift_types">शिफ्ट प्रकार</string>
-    <string name="filter_orion_types">ओरियन प्रकार</string>
+    <string name="filter_orion_types">{orion|ओरियन} प्रकार</string>
     <string name="shift_types_count">%1$d का %2$d शिफ्ट प्रकार</string>
     <string name="shift_job">नौकरी शिफ्ट करें</string>
-    <string name="orion_job">ओरियन जॉब</string>
+    <string name="orion_job">{orion|ओरियन} जॉब</string>
     <string name="requires_time">समय की आवश्यकता है</string>
-    <string name="stellar_benefits">तारकीय लाभ</string>
+    <string name="stellar_benefits">{stellar|तारकीय} लाभ</string>
     <string name="manual_rewards">मैनुअल पुरस्कार</string>
     <string name="manual_rewards_details">मैनुअल पुरस्कार विवरण</string>
     <string name="days_n">%1$d दिन</string>
@@ -250,10 +250,10 @@
     <string name="benefit_system_label">लाभ प्रणाली</string>
     <string name="stellar_config_label">शिफ्ट प्रकार कॉन्फ़िगरेशन</string>
     <string name="manual_rewards_config_label">मैन्युअल पुरस्कार कॉन्फ़िगरेशन</string>
-    <string name="manual_rewards_warning_orion_automatic_enabled">इस शिफ्ट प्रकार के लिए स्वचालित ओरियन लाभ सक्षम हैं! वे मैन्युअल पुरस्कारों के साथ ढेर हो जाते हैं - स्टेलर पर स्विच करें और यदि ऐसा इरादा नहीं था तो ओरियन जॉब को बंद कर दें।</string>
-    <string name="manual_rewards_warning_nova_stellar_automatic_enabled">स्वचालित नोवा/गैलेक्सी (शिफ्ट जॉब) लाभ सक्षम हैं! वे मैन्युअल पुरस्कारों के साथ ढेर हो जाते हैं - स्टेलर पर स्विच करें और यदि ऐसा इरादा नहीं था तो शिफ्ट जॉब को बंद कर दें।</string>
-    <string name="shift_job_label">शिफ्ट जॉब (नोवा/गैलेक्सी)</string>
-    <string name="orion_job_label">ओरियन जॉब (समिति/समन्वय)</string>
+    <string name="manual_rewards_warning_orion_automatic_enabled">इस शिफ्ट प्रकार के लिए स्वचालित {orion|ओरियन} लाभ सक्षम हैं! वे मैन्युअल पुरस्कारों के साथ ढेर हो जाते हैं - {stellar|स्टेलर} पर स्विच करें और यदि ऐसा इरादा नहीं था तो {orion|ओरियन} जॉब को बंद कर दें।</string>
+    <string name="manual_rewards_warning_nova_stellar_automatic_enabled">स्वचालित {nova|नोवा}/{galaxie|गैलेक्सी} (शिफ्ट जॉब) लाभ सक्षम हैं! वे मैन्युअल पुरस्कारों के साथ ढेर हो जाते हैं - {stellar|स्टेलर} पर स्विच करें और यदि ऐसा इरादा नहीं था तो शिफ्ट जॉब को बंद कर दें।</string>
+    <string name="shift_job_label">शिफ्ट जॉब ({nova|नोवा}/{galaxie|गैलेक्सी})</string>
+    <string name="orion_job_label">{orion|ओरियन} जॉब (समिति/समन्वय)</string>
     <string name="requires_shift_time_label">आवश्यक है कि शाम की सेटिंग का आनंद लिया जा सकता है/नहीं लिया जा सकता</string>
     <string name="duration_days_label">अवधि (दिन)</string>
     <string name="free_drinks_label">मुफ़्त पेय</string>
@@ -281,15 +281,15 @@
     <string name="stellar_benefits_info_title">पर्क्स चीट शीट</string>
     <string name="benefits_help_dialog_title">पर्क्स चीट शीट</string>
     <string name="benefits_help_dialog_subtitle">कलेक्टिफ़ नॉक्टर्न · 2026-27</string>
-    <string name="benefits_help_intro">बदलाव का मिलान वास्तव में जो हुआ उससे करें। तारकीय = ऑटो; मैनुअल = आप इसे टाइप करें।</string>
+    <string name="benefits_help_intro">बदलाव का मिलान वास्तव में जो हुआ उससे करें। {stellar|तारकीय} = ऑटो; मैनुअल = आप इसे टाइप करें।</string>
     <string name="benefits_help_tab_modes">मोड</string>
     <string name="benefits_help_tab_nova">शिफ्ट प्रकार</string>
     <string name="benefits_help_tab_extras">बोनस &amp; समय</string>
-    <string name="benefits_help_app_stellar">नौकरी शिफ्ट करें → नोवा प्रकार चुनें\nओरियन नौकरी → जनादेश वर्ष (अनुभवी वर्ष बाद)\nपेय, अतिथि सूची, भविष्य की प्रविष्टियाँ → आपके लिए गणना की गई</string>
-    <string name="benefits_help_app_manual">आप अवधि, खाता क्रेडिट, छूट, साथ आने वाले अतिथि और अतिरिक्त दर्ज करें\nसामान्य ग्रिड के बाहर के मामलों के लिए\nयदि यह पहले से ही तारकीय है तो उसी शिफ्ट को दोबारा न गिनें</string>
+    <string name="benefits_help_app_stellar">नौकरी शिफ्ट करें → {nova|नोवा} प्रकार चुनें\n{orion|ओरियन} नौकरी → जनादेश वर्ष ({veteran|अनुभवी} वर्ष बाद)\nपेय, अतिथि सूची, भविष्य की प्रविष्टियाँ → आपके लिए गणना की गई</string>
+    <string name="benefits_help_app_manual">आप अवधि, खाता क्रेडिट, छूट, साथ आने वाले अतिथि और अतिरिक्त दर्ज करें\nसामान्य ग्रिड के बाहर के मामलों के लिए\nयदि यह पहले से ही {stellar|तारकीय} है तो उसी शिफ्ट को दोबारा न गिनें</string>
     <string name="benefits_help_section_profité_title">लाभ/गैर-लाभकारी</string>
-    <string name="benefits_help_section_profité_body">डिफ़ॉल्ट शिफ्ट केवल तभी, जब "शाम का आनंद लें" चालू हो।\nप्रवेश के बारे में नहीं: बात यह है कि क्या शिफ्ट के घंटे अभी भी व्यक्ति को रात का आनंद लेने देते हैं या नहीं।\nअन्य नोवा प्रकार: यह टॉगल छिपा हुआ है।</string>
-    <string name="benefits_help_section_nova_title">नोवा पर्क्स (शिफ्ट जॉब)</string>
+    <string name="benefits_help_section_profité_body">डिफ़ॉल्ट शिफ्ट केवल तभी, जब "शाम का आनंद लें" चालू हो।\nप्रवेश के बारे में नहीं: बात यह है कि क्या शिफ्ट के घंटे अभी भी व्यक्ति को रात का आनंद लेने देते हैं या नहीं।\nअन्य {nova|नोवा} प्रकार: यह टॉगल छिपा हुआ है।</string>
+    <string name="benefits_help_section_nova_title">{nova|नोवा} पर्क्स (शिफ्ट जॉब)</string>
     <string name="benefits_help_nova_profité_title">डिफ़ॉल्ट शिफ्ट - मुनाफ़ा</string>
     <string name="benefits_help_nova_profité_rationale">वह घटना वाली रात ही.</string>
     <string name="benefits_help_nova_profité_perks">निःशुल्क प्रवेश + 1 अतिथि - कार्यक्रम की रात\n50\u0025 बार - कार्यक्रम की रात\n2 निःशुल्क पेय (~10 सीएचएफ) - कार्यक्रम की रात</string>
@@ -300,7 +300,7 @@
     <string name="benefits_help_nova_photo_rationale">गैर-लाभकारी डिफ़ॉल्ट के समान बॉलपार्क।</string>
     <string name="benefits_help_nova_photo_perks">निःशुल्क प्रवेश + 1 अतिथि - ढकी हुई रात\n50\u0025 बार - ढकी हुई रात\n2 मुफ़्त पेय (~10 CHF) - ढकी हुई रात\n1 मौसमी मुफ़्त प्रवेश + 1 अतिथि</string>
     <string name="benefits_help_nova_meeting_title">बैठक</string>
-    <string name="benefits_help_nova_meeting_rationale">एक महीने में 3 बैठकें अभी भी गैलेक्सी को बढ़ावा देती हैं - ओरियन को छोड़कर (बैठकों की गिनती नहीं होती)।</string>
+    <string name="benefits_help_nova_meeting_rationale">30 दिनों में 3 बैठकें {galaxie|गैलेक्सी} के लिए गिनी जाती हैं, {orion|ओरियन} मैंडेट की बैठकों को छोड़कर।</string>
     <string name="benefits_help_nova_meeting_perks">1 मौसमी निःशुल्क प्रवेश + 1 अतिथि\n1 निःशुल्क पेय (~5 CHF)</string>
     <string name="benefits_help_nova_gd_event_title">ग्राफ़िक डिज़ाइनर - एक इवेंट</string>
     <string name="benefits_help_nova_gd_event_rationale">उस रात के फोटो/वीडियो जैसा ही माहौल।</string>
@@ -308,17 +308,17 @@
     <string name="benefits_help_nova_gd_asso_title">ग्राफ़िक डिज़ाइनर - एसोसिएशन-व्यापी</string>
     <string name="benefits_help_nova_gd_asso_rationale">एक पार्टी से बंधा नहीं → अधिक पेय, कोई रोक नहीं \u0025।</string>
     <string name="benefits_help_nova_gd_asso_perks">2 मौसमी निःशुल्क प्रविष्टियाँ + 1 अतिथि प्रत्येक\n4 निःशुल्क पेय (~20 CHF)</string>
-    <string name="benefits_help_section_galaxie_title">आकाशगंगा</string>
-    <string name="benefits_help_section_galaxie_body">एक ही कैलेंडर माह में 3 योगदान (शिफ्ट + मीटिंग)\nओरियन: मीटिंग को 3\n में नहीं गिना जाता है: उस महीने: हर जगह मुफ्त प्रवेश + 50\u0025 बार + 1 अतिरिक्त पेय\nसामान्य शिफ्ट भत्तों के साथ ढेर</string>
-    <string name="benefits_help_section_orion_title">ओरायन</string>
-    <string name="benefits_help_section_orion_body">नौकरी के प्रकार को ओरियन के रूप में टैग करें\nमैंडेट प्रारंभ से 1 वर्ष: निःशुल्क प्रवेश + 50\u0025 बार + 1 अतिथि\n270 सीएचएफ वॉलेट (शर्ट पॉट + पेय बजट)</string>
-    <string name="benefits_help_section_veteran_title">वयोवृद्ध</string>
-    <string name="benefits_help_section_veteran_body">ओरियन के बाद का वर्ष\nफिर भी: नि:शुल्क प्रवेश + 50\u0025 बार\nमैंडेट समाप्त होने पर वॉलेट बंद हो जाता है</string>
+    <string name="benefits_help_section_galaxie_title">{galaxie|आकाशगंगा}</string>
+    <string name="benefits_help_section_galaxie_body">30 दिनों में 3 योगदान (शिफ्ट + मीटिंग)\n{orion|ओरियन}: मैंडेट के अंदर की मीटिंग नहीं गिनी जाती\nपिछले 30 दिनों में 3 योगदान होने पर: हर जगह मुफ्त प्रवेश + बार पर 50%\n1 अतिरिक्त पेय, 30 दिनों में अधिकतम एक बार\nसामान्य शिफ्ट लाभों के साथ जुड़ता है</string>
+    <string name="benefits_help_section_orion_title">{orion|ओरायन}</string>
+    <string name="benefits_help_section_orion_body">नौकरी के प्रकार को {orion|ओरियन} के रूप में टैग करें\nमैंडेट प्रारंभ से 1 वर्ष: निःशुल्क प्रवेश + 50\u0025 बार + 1 अतिथि\n270 सीएचएफ वॉलेट (शर्ट पॉट + पेय बजट)</string>
+    <string name="benefits_help_section_veteran_title">{veteran|वयोवृद्ध}</string>
+    <string name="benefits_help_section_veteran_body">{orion|ओरियन} के बाद का वर्ष\nफिर भी: नि:शुल्क प्रवेश + 50\u0025 बार\nमैंडेट समाप्त होने पर वॉलेट बंद हो जाता है</string>
     <string name="benefits_help_section_timing_title">जब ऐप अनुलाभ चालू करता है</string>
-    <string name="benefits_help_section_timing_body">रात्रि-भत्तों = उस स्थान के कार्यक्रम का दिन (सेटिंग्स → दिन-परिवर्तन का समय)\nभविष्य की प्रविष्टियाँ उसी क्षण से अनलॉक हो जाती हैं\nओरियन / गैलेक्सी / वेटरन लंबी खिड़कियों का उपयोग करते हैं</string>
+    <string name="benefits_help_section_timing_body">रात्रि-भत्तों = उस स्थान के कार्यक्रम का दिन (सेटिंग्स → दिन-परिवर्तन का समय)\nभविष्य की प्रविष्टियाँ उसी क्षण से अनलॉक हो जाती हैं\n{orion|ओरियन} / {galaxie|गैलेक्सी} / {veteran|वेटरन} लंबी खिड़कियों का उपयोग करते हैं</string>
     <string name="benefits_help_footer_title">सचेत रहें</string>
-    <string name="benefits_help_footer_bullets">लाभ/गैर-लाभकारी - शिफ्ट के घंटे आपको रात का आनंद लेने देते हैं या नहीं (प्रवेश के बारे में नहीं)\n50\u0025 बार दर लाइटस्पीड की कीमतों को ट्रैक करती है\nशिफ्ट सुविधाओं के साथ गैलेक्सी स्टैक</string>
-    <string name="nova_job_type_label">नोवा लाभ प्रकार</string>
+    <string name="benefits_help_footer_bullets">लाभ/गैर-लाभकारी - शिफ्ट के घंटे आपको रात का आनंद लेने देते हैं या नहीं (प्रवेश के बारे में नहीं)\n50\u0025 बार दर लाइटस्पीड की कीमतों को ट्रैक करती है\nशिफ्ट सुविधाओं के साथ {galaxie|गैलेक्सी} स्टैक</string>
+    <string name="nova_job_type_label">{nova|नोवा} लाभ प्रकार</string>
     <string name="nova_type_default_shift">डिफ़ॉल्ट बदलाव</string>
     <string name="nova_type_meeting">बैठक</string>
     <string name="nova_type_graphic_designer_event">ग्राफ़िक डिज़ाइनर (इवेंट के लिए)</string>
@@ -1358,13 +1358,13 @@
     <string name="pos_stats_top_credit_consumer_subtitle">कुल खरीदारी: %1$s</string>
     <string name="pos_stats_top_credit_consumer_empty">इस अवधि में कोई क्रेडिट खरीदारी नहीं</string>
     <string name="stats_rank_distribution">रैंक वितरण</string>
-    <string name="stats_rank_distribution_description">वर्तमान रैंक: Nova, Galaxie, Orion, Veteran और अन्य</string>
+    <string name="stats_rank_distribution_description">वर्तमान रैंक: {nova|Nova}, {galaxie|Galaxie}, {orion|Orion}, {veteran|Veteran} और अन्य</string>
     <string name="stats_rank_over_time">समय के साथ रैंक</string>
-    <string name="stats_rank_over_time_description">प्रत्येक तिथि पर Nova, Galaxie या Orion स्वयंसेवकों की संख्या</string>
-    <string name="stats_rank_nova">Nova</string>
-    <string name="stats_rank_galaxie">Galaxie</string>
-    <string name="stats_rank_orion">Orion</string>
-    <string name="stats_rank_veteran">Veteran</string>
+    <string name="stats_rank_over_time_description">प्रत्येक तिथि पर {nova|Nova}, {galaxie|Galaxie} या {orion|Orion} स्वयंसेवकों की संख्या</string>
+    <string name="stats_rank_nova">{nova|Nova}</string>
+    <string name="stats_rank_galaxie">{galaxie|Galaxie}</string>
+    <string name="stats_rank_orion">{orion|Orion}</string>
+    <string name="stats_rank_veteran">{veteran|Veteran}</string>
     <string name="stats_rank_other">अन्य</string>
     <string name="stats_shifts_by_job_type">पद के अनुसार शिफ्ट</string>
     <string name="stats_shifts_by_job_type_description">पद प्रकार के अनुसार पूर्ण शिफ्ट</string>
@@ -2032,6 +2032,7 @@
     <string name="noctulist_admin_title">नोक्टुलिस्ट एडमिन</string>
     <string name="download">डाउनलोड करें</string>
     <string name="download_complete_opening_installer">डाउनलोड पूर्ण - इंस्टॉलर खुल रहा है...</string>
+    <string name="download_complete_restarting">डाउनलोड पूरा हुआ। NoctuList बंद होगा, अपडेट इंस्टॉल करेगा और फिर से खुलेगा।</string>
     <string name="select_date">दिनांक चुनें</string>
     <string name="select_time">समय चुनें</string>
     <string name="date_time_label">दिनांक &amp; समय</string>
@@ -2331,9 +2332,9 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="drive_import_analyzing_wait">इसमें आमतौर पर कुछ सेकंड लगते हैं।</string>
     <string name="drive_import_shared_settings">हर शिफ्ट के लिए साझा सेटिंग्स</string>
     <string name="drive_import_shared_datetime_hint">सूची के प्रत्येक व्यक्ति के लिए यही दिनांक और समय उपयोग होगा।</string>
-    <string name="orion_mandate_outside_label">Orion कार्यकाल में शामिल नहीं</string>
+    <string name="orion_mandate_outside_label">{orion|Orion} कार्यकाल में शामिल नहीं</string>
     <string name="orion_mandate_outside_hint_on">इस बैठक पर सामान्य लाभ मिलते हैं।</string>
-    <string name="orion_mandate_outside_hint_off">Orion लाभों में पहले से शामिल: न क्रेडिट, न प्रवेश।</string>
+    <string name="orion_mandate_outside_hint_off">{orion|Orion} लाभों में पहले से शामिल: न क्रेडिट, न प्रवेश।</string>
     <string name="drive_import_google_mention">Google उल्लेख</string>
     <string name="drive_import_noctulist_profile">NoctuList स्वयंसेवक</string>
     <string name="drive_import_maps_to">मेल खाता है</string>
@@ -3499,4 +3500,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="photobooth_admin_use_allowed">उपयोग की अनुमति है</string>
     <string name="photobooth_admin_use_personal">केवल निजी उपयोग</string>
     <string name="photobooth_admin_use_unanswered">उपयोग पर कोई जवाब नहीं</string>
+    <string name="rank_names_title">रैंक के नाम</string>
+    <string name="rank_names_description">ऐप में हर जगह मूल नामों की जगह दिखते हैं। मूल नाम रखने के लिए फ़ील्ड खाली छोड़ें।</string>
+    <string name="rank_names_stellar_label">Stellar (स्वचालित लाभ)</string>
 </resources>

@@ -30,21 +30,38 @@ data class ShiftCreditPlan(
  * (shift cancelled, moved, duplicate bonus) gets a reversal, and a credit that is deserved again
  * after having been reversed gets a new generation (`<ref>#2`, `<ref>#3`, ...).
  *
- * The Galaxie bonus is one per volunteer and per calendar month of the shift, granted once the
- * month holds three contributions. Older builds keyed it per shift (`galaxie_bonus:<jobKey>`)
- * and counted the *current* month, which paid it for almost every shift; those rows are read as
- * the bonus of their shift's month so a correct one is kept and the extras are reversed.
+ * The Galaxie bonus is paid on the day a volunteer reaches three contributions within 30 days,
+ * and at most once per 30 days (`galaxie30:<volunteerId>:<yyyy-MM-dd>`, see [GalaxieRule]).
+ *
+ * Until 3.5.x it was one per calendar month (`galaxie_bonus:<volunteerId>:<yyyy-MM>`), and before
+ * that one per shift (`galaxie_bonus:<jobKey>`). Those rows are never created any more, but the
+ * ones in the ledger are still judged by the calendar-month rule that paid them: a deserved one
+ * is kept and counts as the bonus of its day, the others are reversed. The new prefix keeps
+ * devices that still run the monthly rule from reversing the rolling bonuses.
  */
 object ShiftCreditReconciler {
     private const val EPSILON = 0.005
     private const val SHIFT_PREFIX = "shift_credit:"
     private const val ORION_PREFIX = "orion_wallet:"
     private const val GALAXIE_PREFIX = "galaxie_bonus:"
+    private const val GALAXIE_ROLLING_PREFIX = "galaxie30:"
+    private const val ORION_MANDATE_MS = 365L * 24L * 60L * 60L * 1000L
     private const val REVERSAL_PREFIX = "reversal:"
     private val generationSuffix = Regex("#\\d+$")
 
     fun galaxieMonthReference(volunteerId: String, monthKey: String): String =
         "$GALAXIE_PREFIX$volunteerId:$monthKey"
+
+    /** Reference of the rolling bonus earned on the event day starting at [day]. */
+    fun galaxieRollingReference(volunteerId: String, day: Long): String {
+        val cal = java.util.Calendar.getInstance(DateTimeUtils.GENEVA_TIMEZONE).apply { timeInMillis = day }
+        val month = (cal.get(java.util.Calendar.MONTH) + 1).toString().padStart(2, '0')
+        val dayOfMonth = cal.get(java.util.Calendar.DAY_OF_MONTH).toString().padStart(2, '0')
+        return "$GALAXIE_ROLLING_PREFIX$volunteerId:${cal.get(java.util.Calendar.YEAR)}-$month-$dayOfMonth"
+    }
+
+    private fun isGalaxieReference(reference: String): Boolean =
+        reference.startsWith(GALAXIE_PREFIX) || reference.startsWith(GALAXIE_ROLLING_PREFIX)
 
     fun monthKey(timestamp: Long, offsetHours: Int): String {
         val cal = java.util.Calendar.getInstance().apply {
@@ -76,11 +93,74 @@ object ShiftCreditReconciler {
                 .filterNot { it.sourceReference.startsWith(GALAXIE_PREFIX) }
         }
 
-        entries += galaxieBonuses(volunteerId, jobs, jobTypeConfigs, offsetHours, now)
+        val contributions = galaxieContributions(jobs, jobTypeConfigs, offsetHours, now)
+        entries += rollingGalaxieBonuses(volunteerId, contributions, mutableListOf())
         return entries.distinctBy { it.sourceReference }
     }
 
-    private fun galaxieBonuses(
+    /** A shift that counts toward Galaxie, with the start of its event day. */
+    private class Contribution(val job: Job, val day: Long)
+
+    private fun List<Contribution>.countInWindow(anchorDay: Long): Int =
+        count { GalaxieRule.inWindow(it.day, anchorDay) }
+
+    /**
+     * Shifts of [jobs] that count toward Galaxie as of [now], oldest first. A meeting is left out
+     * when it is part of an Orion mandate; one never marked either way follows the Orion status
+     * the volunteer had on the day of the meeting.
+     */
+    private fun galaxieContributions(
+        jobs: List<Job>,
+        jobTypeConfigs: List<JobTypeConfig>,
+        offsetHours: Int,
+        now: Long,
+    ): List<Contribution> {
+        val ctx = BenefitCalculator.CalculationContext(jobTypeConfigs, now, offsetHours)
+        if (ctx.shiftJobTypeNames.isEmpty()) return emptyList()
+        val mandateStarts = jobs
+            .filter { ctx.orionJobTypeNames.contains(it.jobTypeName) }
+            .map { DateTimeUtils.getStartOfDayWithOffset(it.date, offsetHours) }
+        fun orionOn(job: Job): Boolean =
+            mandateStarts.any { job.date >= it && job.date < it + ORION_MANDATE_MS }
+
+        return jobs
+            .filter {
+                ctx.shiftJobTypeNames.contains(it.jobTypeName) &&
+                    ShiftCreditCalculator.isJobDayReached(it, offsetHours, now)
+            }
+            .filterNot {
+                ctx.meetingJobTypeNames.contains(it.jobTypeName) && it.meetingPerksSuppressed(orionOn(it))
+            }
+            .map { Contribution(it, DateTimeUtils.getStartOfDayWithOffset(it.date, offsetHours)) }
+            .sortedWith(compareBy<Contribution> { it.day }.thenBy { it.job.date }.thenBy { jobReferenceKey(it.job) })
+    }
+
+    /**
+     * Walks the contributions in order and pays a bonus on each day that completes three within
+     * 30 days, unless a bonus day in [takenDays] is less than 30 days away. Every day it pays is
+     * added to [takenDays].
+     */
+    private fun rollingGalaxieBonuses(
+        volunteerId: String,
+        contributions: List<Contribution>,
+        takenDays: MutableList<Long>,
+    ): List<ShiftCreditEntry> = contributions.mapNotNull { contribution ->
+        val day = contribution.day
+        if (contributions.countInWindow(day) < GalaxieRule.REQUIRED_CONTRIBUTIONS) return@mapNotNull null
+        if (takenDays.any { GalaxieRule.withinWindowOfEachOther(it, day) }) return@mapNotNull null
+        takenDays += day
+        ShiftCreditEntry(
+            amount = ShiftCreditCalculator.GALAXIE_BONUS_CHF,
+            sourceReference = galaxieRollingReference(volunteerId, day),
+            description = "Galaxie bonus drink",
+            jobReferenceKey = jobReferenceKey(contribution.job),
+            jobTypeName = contribution.job.jobTypeName,
+            jobDate = contribution.job.date,
+        )
+    }
+
+    /** Months that earned a bonus under the calendar-month rule. Only used to judge old ledger rows. */
+    private fun calendarMonthBonuses(
         volunteerId: String,
         jobs: List<Job>,
         jobTypeConfigs: List<JobTypeConfig>,
@@ -168,7 +248,7 @@ object ShiftCreditReconciler {
 
         // --- Base shift credits and Orion wallet -------------------------------------------
         val expectedByBase = expected
-            .filterNot { it.sourceReference.startsWith(GALAXIE_PREFIX) }
+            .filterNot { isGalaxieReference(it.sourceReference) }
             .associateBy { it.sourceReference }
         val activeByBase = ledger.activeCredits
             .filter { it.sourceReference.startsWith(SHIFT_PREFIX) || it.sourceReference.startsWith(ORION_PREFIX) }
@@ -205,35 +285,62 @@ object ShiftCreditReconciler {
             }
         }
 
-        // --- Galaxie bonus, one per month ---------------------------------------------------
+        // --- Galaxie bonus --------------------------------------------------------------------
         if (ctx.shiftJobTypeNames.isNotEmpty()) {
-            val countedJobs = volunteerJobs.filterNot { jobReferenceKey(it) in withheldJobKeys }
-            val expectedByMonth = galaxieBonuses(volunteerId, countedJobs.distinctBy { jobReferenceKey(it) }
-                .sortedWith(compareBy<Job> { it.date }.thenBy { jobReferenceKey(it) }), jobTypeConfigs, offsetHours, now)
+            val countedJobs = volunteerJobs
+                .filter { it.volunteerId == volunteerId && jobReferenceKey(it) !in withheldJobKeys }
+                .distinctBy { jobReferenceKey(it) }
+                .sortedWith(compareBy<Job> { it.date }.thenBy { jobReferenceKey(it) })
+            val contributions = galaxieContributions(countedJobs, jobTypeConfigs, offsetHours, now)
+            // Days whose bonus is settled: no other bonus may sit within 30 days of them.
+            val takenDays = mutableListOf<Long>()
+
+            // Calendar-month era rows: kept when their month still deserves one, never created.
+            val deservedMonths = calendarMonthBonuses(volunteerId, countedJobs, jobTypeConfigs, offsetHours, now)
                 .associateBy { it.sourceReference.substringAfterLast(':') }
             val activeByMonth = ledger.activeCredits
                 .filter { it.sourceReference.startsWith(GALAXIE_PREFIX) }
                 .groupBy { galaxieMonthOf(it, offsetHours) }
-            val allByMonth = ledger.allCredits
-                .filter { it.sourceReference.startsWith(GALAXIE_PREFIX) }
-                .groupBy { galaxieMonthOf(it, offsetHours) }
-
-            for ((month, entry) in expectedByMonth) {
-                val active = activeByMonth[month].orEmpty().sortedBy { it.createdAt }
-                if (active.isEmpty()) {
-                    val monthLastEdit = volunteerJobs
-                        .filter { monthKey(it.date, offsetHours) == month }
-                        .maxOfOrNull { it.lastModified } ?: 0L
-                    if (mayCreditAgain(allByMonth[month].orEmpty(), monthLastEdit)) {
-                        credits += entry.copy(sourceReference = ledger.nextCreditReference(entry.sourceReference))
-                    }
-                } else {
-                    active.drop(1).forEach(::reverse)
-                }
-            }
             for ((month, active) in activeByMonth) {
-                if (expectedByMonth.containsKey(month)) continue
-                active.forEach(::reverse)
+                val deserved = deservedMonths[month]
+                if (deserved == null) {
+                    active.forEach(::reverse)
+                    continue
+                }
+                val kept = active.minByOrNull { it.createdAt } ?: continue
+                takenDays += DateTimeUtils.getStartOfDayWithOffset(kept.jobDate ?: deserved.jobDate, offsetHours)
+                active.filter { it !== kept }.forEach(::reverse)
+            }
+
+            // Rolling rows already in the ledger keep their day as long as it still holds three.
+            val activeRolling = ledger.activeCredits
+                .filter { it.sourceReference.startsWith(GALAXIE_ROLLING_PREFIX) }
+                .groupBy { baseReference(it.sourceReference) }
+            val allRolling = ledger.allCredits
+                .filter { it.sourceReference.startsWith(GALAXIE_ROLLING_PREFIX) }
+                .groupBy { baseReference(it.sourceReference) }
+            val dayByReference = contributions.associate { galaxieRollingReference(volunteerId, it.day) to it.day }
+            for ((base, active) in activeRolling.entries.sortedBy { it.key }) {
+                val day = dayByReference[base]
+                val deserved = day != null &&
+                    contributions.countInWindow(day) >= GalaxieRule.REQUIRED_CONTRIBUTIONS &&
+                    takenDays.none { GalaxieRule.withinWindowOfEachOther(it, day) }
+                if (day == null || !deserved) {
+                    active.forEach(::reverse)
+                    continue
+                }
+                takenDays += day
+                active.sortedBy { it.createdAt }.drop(1).forEach(::reverse)
+            }
+
+            for (entry in rollingGalaxieBonuses(volunteerId, contributions, takenDays)) {
+                val day = dayByReference.getValue(entry.sourceReference)
+                val windowLastEdit = contributions
+                    .filter { GalaxieRule.inWindow(it.day, day) }
+                    .maxOfOrNull { it.job.lastModified } ?: 0L
+                if (mayCreditAgain(allRolling[entry.sourceReference].orEmpty(), windowLastEdit)) {
+                    credits += entry.copy(sourceReference = ledger.nextCreditReference(entry.sourceReference))
+                }
             }
         }
 

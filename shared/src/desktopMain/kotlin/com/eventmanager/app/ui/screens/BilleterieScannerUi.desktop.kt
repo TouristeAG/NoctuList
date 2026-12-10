@@ -1073,11 +1073,11 @@ private fun desktopBilleterieRank(result: BilleterieScanResult): String? {
         else -> null
     } ?: return null
     return when (rank) {
-        VolunteerRank.NOVA -> "Nova"
+        VolunteerRank.NOVA -> RankNames.display(rank, "Nova")
         VolunteerRank.ETOILE -> "Étoile"
-        VolunteerRank.GALAXIE -> "Galaxie"
-        VolunteerRank.ORION -> "Orion"
-        VolunteerRank.VETERAN -> "Vétéran"
-        VolunteerRank.SPECIAL -> "Special"
+        VolunteerRank.GALAXIE -> RankNames.display(rank, "Galaxie")
+        VolunteerRank.ORION -> RankNames.display(rank, "Orion")
+        VolunteerRank.VETERAN -> RankNames.display(rank, "Vétéran")
+        VolunteerRank.SPECIAL -> RankNames.display(rank, "Special")
     }
 }

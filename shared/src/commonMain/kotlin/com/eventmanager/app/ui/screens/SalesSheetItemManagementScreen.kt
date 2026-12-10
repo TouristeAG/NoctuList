@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.RankNames
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
@@ -391,7 +392,7 @@ private fun SalesItemFilterPanel(
             FilterChip(
                 selected = rank in filter.ranks,
                 onClick = { onFilterChange(filter.copy(ranks = filter.ranks.toggle(rank))) },
-                label = { Text(rank.name) },
+                label = { Text(RankNames.display(rank, rank.name)) },
             )
         }
     }
@@ -787,7 +788,7 @@ private fun SalesSheetItemEditorDialog(
                 var rankExpanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(expanded = rankExpanded, onExpandedChange = { rankExpanded = it }) {
                     OutlinedTextField(
-                        value = rank?.name ?: stringResource(Res.string.sales_rank_none_required),
+                        value = RankNames.customOrNull(rank) ?: rank?.name ?: stringResource(Res.string.sales_rank_none_required),
                         onValueChange = {},
                         readOnly = true,
                         label = { Text(stringResource(Res.string.sales_required_rank_label)) },

@@ -203,8 +203,8 @@ object GuestListPdfBuilder {
     /**
      * Two sample instants per evening: 23:59:59 of the calendar day, as the door sees the evening,
      * and the end of the venue day (offset included), so a shift of that evening is counted. The
-     * end of the venue day alone falls in the next month on the last evening of a month and loses
-     * the Galaxie access the door still grants that evening.
+     * end of the venue day alone can fall after a Galaxie window closes and lose the access the
+     * door still grants that evening.
      */
     private fun eveningContexts(
         day: LocalDate,

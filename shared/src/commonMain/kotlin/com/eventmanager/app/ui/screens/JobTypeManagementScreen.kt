@@ -1,4 +1,5 @@
 package com.eventmanager.app.ui.screens
+import com.eventmanager.app.ui.utils.rankStringResource
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -141,7 +142,7 @@ fun JobTypeManagementScreen(
         
         // Memoize filter strings and options to avoid recomputation on every recomposition
         val filterShiftTypes = stringResource(Res.string.filter_shift_types)
-        val filterOrionTypes = stringResource(Res.string.filter_orion_types)
+        val filterOrionTypes = rankStringResource(Res.string.filter_orion_types)
         val filterOptions = remember(filterShiftTypes, filterOrionTypes) { 
             listOf(filterShiftTypes, filterOrionTypes) 
         }
@@ -302,7 +303,7 @@ fun JobTypeConfigCard(
                 if (config.isOrionJob) {
                     AssistChip(
                         onClick = { },
-                        label = { Text(stringResource(Res.string.orion_job), style = MaterialTheme.typography.labelSmall) },
+                        label = { Text(rankStringResource(Res.string.orion_job), style = MaterialTheme.typography.labelSmall) },
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Star,
@@ -346,7 +347,7 @@ fun JobTypeConfigCard(
                     onClick = { },
                     label = { 
                         Text(
-                            if (config.benefitSystemType == BenefitSystemType.STELLAR) stringResource(Res.string.stellar_benefits) else stringResource(Res.string.manual_rewards),
+                            if (config.benefitSystemType == BenefitSystemType.STELLAR) rankStringResource(Res.string.stellar_benefits) else stringResource(Res.string.manual_rewards),
                             style = MaterialTheme.typography.labelSmall
                         ) 
                     },
@@ -728,7 +729,7 @@ private fun ManualAutomaticBenefitsConflictWarning(
     Column(modifier = modifier) {
         if (isOrionJob) {
             Text(
-                text = stringResource(Res.string.manual_rewards_warning_orion_automatic_enabled),
+                text = rankStringResource(Res.string.manual_rewards_warning_orion_automatic_enabled),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 fontWeight = FontWeight.SemiBold
@@ -739,7 +740,7 @@ private fun ManualAutomaticBenefitsConflictWarning(
                 Spacer(modifier = Modifier.height(6.dp))
             }
             Text(
-                text = stringResource(Res.string.manual_rewards_warning_nova_stellar_automatic_enabled),
+                text = rankStringResource(Res.string.manual_rewards_warning_nova_stellar_automatic_enabled),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 fontWeight = FontWeight.SemiBold
@@ -921,7 +922,7 @@ private fun JobTypeDialogFields(
             ) {
                 BenefitSystemTab(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                    label = stringResource(Res.string.stellar_benefits),
+                    label = rankStringResource(Res.string.stellar_benefits),
                     selected = benefitSystemType == BenefitSystemType.STELLAR,
                     onClick = { onBenefitSystemTypeChange(BenefitSystemType.STELLAR) }
                 )
@@ -962,7 +963,7 @@ private fun JobTypeDialogFields(
 
             if (benefitSystemType == BenefitSystemType.STELLAR) {
                 SwitchRow(
-                    label = stringResource(Res.string.shift_job_label),
+                    label = rankStringResource(Res.string.shift_job_label),
                     checked = isShiftJob,
                     onCheckedChange = onShiftJobChange
                 )
@@ -970,7 +971,7 @@ private fun JobTypeDialogFields(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 SwitchRow(
-                    label = stringResource(Res.string.orion_job_label),
+                    label = rankStringResource(Res.string.orion_job_label),
                     checked = isOrionJob,
                     onCheckedChange = onOrionJobChange
                 )
@@ -979,7 +980,7 @@ private fun JobTypeDialogFields(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = stringResource(Res.string.nova_job_type_label),
+                        text = rankStringResource(Res.string.nova_job_type_label),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )

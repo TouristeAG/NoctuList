@@ -326,9 +326,10 @@ class GuestListPdfBuilderTest {
     }
 
     @Test
-    fun galaxieAcrossNewYearMatchesTheDoor() {
-        val first = LocalDate.of(2026, 12, 30)
-        val last = LocalDate.of(2027, 1, 1)
+    fun galaxieEndingInsideThePeriodMatchesTheDoor() {
+        // Shifts on 5, 12 and 19 December: the one of the 5th counts for 30 days, until 4 January.
+        val first = LocalDate.of(2027, 1, 3)
+        val last = LocalDate.of(2027, 1, 5)
         val volunteer = volunteer("g1")
         val jobs = listOf(5, 12, 19).map { job("g1", LocalDate.of(2026, 12, it)) }
         val result = build(
