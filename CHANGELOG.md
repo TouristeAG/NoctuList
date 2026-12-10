@@ -4,6 +4,24 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 3.5.1 — 2026-12-10
+
+Mandatory update: devices on older versions pay the Galaxie bonus by the calendar-month rule and can undo credits after a shift edit, so all devices must run the same rule. No rules or site change.
+
+### Changes
+
+- **Galaxie on rolling 30 days.** The Galaxie rank and its bonus drink now count three contributions within any 30 days, across month boundaries. The bonus is paid at most once per 30 days. Bonuses already paid under the monthly rule are kept.
+- **Rank names.** In Settings, Association, each organisation can rename Nova, Galaxie, Orion, Veteran, Special and Stellar. An empty field keeps the built-in name. The Google Sheets "Rank" column keeps the built-in names.
+- **Desktop updates install themselves.** On Mac and Windows, updates after this one are installed in place and the app restarts.
+
+### Fixes
+
+- Editing a shift now refreshes its modification time, so other devices take the edit instead of keeping the old shift and reversing its credit or Galaxie bonus.
+- Meetings marked as outside the Orion mandate count toward Galaxie for Orion members.
+- Android: the update dialog shows the list of changes again without crashing (keep rules for the changelog classes).
+
+---
+
 ## 3.5.0 — 2026-12-07
 
 Optional update: devices from 3.3.1 keep working. Firestore rules go to version 25 and the site gains the photo download page; both are only needed to share PhotoBooth photos.

@@ -1,17 +1,44 @@
 {
-  "latestVersionCode": 55,
-  "latestVersionName": "3.5.0",
-  "minSupportedVersionCode": "49",
-  "changelogShort": "Mise à jour facultative. Nouvel espace PhotoBooth : une cabine photo sur tablette, avec des appareils d'époque et un lien pour récupérer ses photos.",
-  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/app-release-3.5.0.apk",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0-arm64.dmg",
-  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0-x86_64.dmg",
-  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0.msi",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0.exe",
-  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0.deb",
-  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.0/NoctuList-3.5.0.AppImage",
+  "latestVersionCode": 56,
+  "latestVersionName": "3.5.1",
+  "minSupportedVersionCode": "56",
+  "changelogShort": "Mise à jour obligatoire. Le bonus Galaxie compte maintenant sur 30 jours glissants, et chaque association peut renommer les rangs.",
+  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/app-release-3.5.1.apk",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1-arm64.dmg",
+  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1-x86_64.dmg",
+  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1.msi",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1.exe",
+  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1.deb",
+  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1.AppImage",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
   "changelogVersions": [
+    {
+      "versionCode": 56,
+      "versionName": "3.5.1",
+      "mandatory": true,
+      "items": [
+        {
+          "title": "Bonus Galaxie sur 30 jours",
+          "text": "Le rang Galaxie et son bonus boisson se calculent sur 30 jours glissants : trois shifts ou réunions en 30 jours, même à cheval sur deux mois. Le bonus est versé au plus une fois tous les 30 jours."
+        },
+        {
+          "title": "Crédits après une modification",
+          "text": "Un shift modifié sur un appareil est maintenant repris par tous les autres. Avant, les autres appareils pouvaient garder l'ancienne version et retirer un crédit ou un bonus déjà versé."
+        },
+        {
+          "title": "Noms des rangs",
+          "text": "Dans Réglages, Association, chaque association peut renommer Nova, Galaxie, Orion, Vétéran, Special et Stellar. Un champ vide garde le nom d'origine."
+        },
+        {
+          "title": "Mises à jour sur ordinateur",
+          "text": "Sur Mac et Windows, les prochaines mises à jour s'installent toutes seules et l'application se relance."
+        },
+        {
+          "title": "Fenêtre de mise à jour sur Android",
+          "text": "La liste des nouveautés s'affiche de nouveau sans faire planter l'application."
+        }
+      ]
+    },
     {
       "versionCode": 55,
       "versionName": "3.5.0",
