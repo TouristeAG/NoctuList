@@ -1031,9 +1031,13 @@ actual fun AppRootContent(
                 viewModel.resetUpdateDownload()
             },
             onDownload = { url -> viewModel.downloadUpdate(url) },
+            restartsToInstall = { com.eventmanager.app.data.update.DesktopSelfUpdater.canInstallInPlace(it) },
             onInstall = { path ->
                 viewModel.installUpdate(path)
-                showUpdateDialog = false
+                // Kept open when the app quits to install: the dialog says it will reopen.
+                if (!com.eventmanager.app.data.update.DesktopSelfUpdater.canInstallInPlace(path)) {
+                    showUpdateDialog = false
+                }
             },
         )
 

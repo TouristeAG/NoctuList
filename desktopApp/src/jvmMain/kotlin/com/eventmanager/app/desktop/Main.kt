@@ -100,6 +100,8 @@ fun main() {
             runCatching { DesktopNavigationHooks.endPhotoBoothSession?.invoke() }
             exitApplication()
         }
+        // The self-updater quits through here so the booth photos are still wiped.
+        DesktopNavigationHooks.onQuit = quit
 
         Window(
             onCloseRequest = quit,

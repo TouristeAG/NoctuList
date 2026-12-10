@@ -73,6 +73,8 @@ fun AppUpdateFlowDialog(
     onDismiss: () -> Unit,
     onDownload: (String) -> Unit,
     onInstall: (String) -> Unit,
+    /** Desktop: true when this file is installed in place and the app reopens by itself. */
+    restartsToInstall: (String) -> Boolean = { false },
 ) {
     if (!visible) return
 
@@ -123,7 +125,9 @@ fun AppUpdateFlowDialog(
                         title = { Text(stringResource(Res.string.download_complete)) },
                         text = {
                             Text(
-                                if (forDesktop) {
+                                if (forDesktop && restartsToInstall(downloadState.filePath)) {
+                                    stringResource(Res.string.download_complete_restarting)
+                                } else if (forDesktop) {
                                     stringResource(Res.string.download_complete_opening_installer)
                                 } else {
                                     stringResource(Res.string.update_available_message)

@@ -98,15 +98,20 @@ actual class UpdateDownloader actual constructor(private val platformContext: Pl
     }.flowOn(Dispatchers.IO)
 
     actual fun installUpdate(filePath: String) {
-        runCatching {
-            val file = File(filePath)
-            if (!file.exists()) return
+        val file = File(filePath)
+        if (!file.exists()) return
+        // Off the UI thread: starting the Windows installer goes through PowerShell.
+        Thread {
+            runCatching {
+                // Mac DMG / Windows MSI: install in place and reopen. Otherwise open the file as before.
+                if (DesktopSelfUpdater.installAndRestart(file)) return@Thread
 
-            if (file.name.endsWith(".AppImage", ignoreCase = true)) {
-                file.setExecutable(true)
+                if (file.name.endsWith(".AppImage", ignoreCase = true)) {
+                    file.setExecutable(true)
+                }
+
+                DesktopFileActions.open(file)
             }
-
-            DesktopFileActions.open(file)
-        }
+        }.apply { name = "noctulist-update-install" }.start()
     }
 }
