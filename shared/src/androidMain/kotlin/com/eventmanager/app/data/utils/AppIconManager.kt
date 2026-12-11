@@ -4,213 +4,107 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import com.eventmanager.app.platform.AppBuildInfo
+import android.os.Build
+import com.eventmanager.app.ui.brand.BrandIconStyles
 
 /**
- * Manages application icon aliases for dynamic icon switching
- * Supports dynamic icon switching via activity aliases and system theme adaptation
+ * Switches the launcher icon. Each icon is an activity-alias in the manifest; exactly one of
+ * them must be enabled, otherwise the launcher shows the app twice or not at all.
  */
 class AppIconManager(private val context: Context) {
 
     companion object {
-        const val ICON_WHITE = "white"
-        const val ICON_BLACK = "black"
-        const val ICON_DARK_BLUE = "dark_blue"
-        const val ICON_DARK_TURQUOISE = "dark_turquoise"
-        const val ICON_BROWN = "brown"
-        const val ICON_CREME_BLACK = "creme_black"
-        const val ICON_DARK_VIOLET = "dark_violet"
-        const val ICON_DARK_LEGACY = "dark_legacy"
-        const val ICON_LIGHT_LEGACY = "light_legacy"
-        const val ICON_LIGHT_BLUE = "light_blue"
-        const val ICON_LIGHT_VIOLET = "light_violet"
-        const val ICON_ORANGE = "orange"
-        const val ICON_PINK = "pink"
-        const val DEFAULT_ICON = ICON_WHITE
+        const val DEFAULT_ICON = AppIconStyles.DEFAULT
 
-        /** Preference / UI keys for the 13 launcher icon styles (see project ICON asset folders). */
-        val ALL_ICON_STYLES = listOf(
-            ICON_WHITE,
-            ICON_BLACK,
-            ICON_DARK_BLUE,
-            ICON_DARK_TURQUOISE,
-            ICON_BROWN,
-            ICON_CREME_BLACK,
-            ICON_DARK_VIOLET,
-            ICON_DARK_LEGACY,
-            ICON_LIGHT_LEGACY,
-            ICON_LIGHT_BLUE,
-            ICON_LIGHT_VIOLET,
-            ICON_ORANGE,
-            ICON_PINK
-        )
+        /** Launcher icon style keys, in the order of the picker. */
+        val ALL_ICON_STYLES: List<String> = BrandIconStyles.ALL.map { it.key }
 
-        // Activity-alias android:name values in AndroidManifest.xml (first seven names are legacy for upgrades)
-        private const val WHITE_ICON_SUFFIX = "LauncherIconLight"
-        private const val BLACK_ICON_SUFFIX = "LauncherIconDark"
-        private const val DARK_BLUE_ICON_SUFFIX = "LauncherIconDeepBlue"
-        private const val DARK_TURQUOISE_ICON_SUFFIX = "LauncherIconBlueOcean"
-        private const val BROWN_ICON_SUFFIX = "LauncherIconBraun"
-        private const val CREME_BLACK_ICON_SUFFIX = "LauncherIconPurple"
-        private const val DARK_VIOLET_ICON_SUFFIX = "LauncherIconViolet"
-        private const val DARK_LEGACY_ICON_SUFFIX = "LauncherIconDarkLegacy"
-        private const val LIGHT_LEGACY_ICON_SUFFIX = "LauncherIconLightLegacy"
-        private const val LIGHT_BLUE_ICON_SUFFIX = "LauncherIconLightBlue"
-        private const val LIGHT_VIOLET_ICON_SUFFIX = "LauncherIconLightViolet"
-        private const val ORANGE_ICON_SUFFIX = "LauncherIconOrange"
-        private const val PINK_ICON_SUFFIX = "LauncherIconPink"
-
+        // Activity-alias android:name values in AndroidManifest.xml. The names are historical
+        // (they date from the old icon set) and must stay: a home screen shortcut points at one.
         private val ICON_SUFFIX_MAP = mapOf(
-            ICON_WHITE to WHITE_ICON_SUFFIX,
-            ICON_BLACK to BLACK_ICON_SUFFIX,
-            ICON_DARK_BLUE to DARK_BLUE_ICON_SUFFIX,
-            ICON_DARK_TURQUOISE to DARK_TURQUOISE_ICON_SUFFIX,
-            ICON_BROWN to BROWN_ICON_SUFFIX,
-            ICON_CREME_BLACK to CREME_BLACK_ICON_SUFFIX,
-            ICON_DARK_VIOLET to DARK_VIOLET_ICON_SUFFIX,
-            ICON_DARK_LEGACY to DARK_LEGACY_ICON_SUFFIX,
-            ICON_LIGHT_LEGACY to LIGHT_LEGACY_ICON_SUFFIX,
-            ICON_LIGHT_BLUE to LIGHT_BLUE_ICON_SUFFIX,
-            ICON_LIGHT_VIOLET to LIGHT_VIOLET_ICON_SUFFIX,
-            ICON_ORANGE to ORANGE_ICON_SUFFIX,
-            ICON_PINK to PINK_ICON_SUFFIX
+            "sunset_light" to "LauncherIconLight",
+            "sunset_dark" to "LauncherIconDark",
+            "blue_light" to "LauncherIconLightBlue",
+            "blue_dark" to "LauncherIconDeepBlue",
+            "green_light" to "LauncherIconGreenLight",
+            "green_dark" to "LauncherIconBlueOcean",
+            "gray_light" to "LauncherIconLightLegacy",
+            "gray_dark" to "LauncherIconDarkLegacy",
+            "purple_light" to "LauncherIconLightViolet",
+            "purple_dark" to "LauncherIconViolet",
+            "brown_light" to "LauncherIconPurple",
+            "brown_dark" to "LauncherIconBraun",
+            "violet_light" to "LauncherIconPink",
+            "violet_dark" to "LauncherIconVioletDark",
+            "orange_full" to "LauncherIconOrange",
+            "paper" to "LauncherIconPaper",
+            "ink" to "LauncherIconInk",
         )
     }
 
+    private val packageManager: PackageManager get() = context.packageManager
+
+    private fun component(style: String): ComponentName? =
+        ICON_SUFFIX_MAP[style]?.let { ComponentName(context.packageName, "${context.packageName}.$it") }
+
     /**
-     * Sets the app icon by enabling/disabling activity aliases
-     * Based on Android best practices: disable all others, then enable the selected one
+     * An alias the app never touched is in the "default" state, which means "as the manifest
+     * says": only the default icon is enabled there.
      */
-    fun setAppIcon(iconType: String) {
-        val packageManager = context.packageManager
-        val packageName = context.packageName
-
-        try {
-            if (iconType !in ICON_SUFFIX_MAP) {
-                println("⚠️ Unknown icon type: $iconType, using default: $DEFAULT_ICON")
-                setAppIcon(DEFAULT_ICON)
-                return
-            }
-
-            val targetSuffix = ICON_SUFFIX_MAP[iconType]!!
-            val targetComponent = ComponentName(packageName, "$packageName.$targetSuffix")
-
-            println("🔄 Setting icon to: $iconType")
-            println("   Package: $packageName")
-            println("   Target component: $targetComponent")
-
-            println("   Disabling all other icon components...")
-            ALL_ICON_STYLES.forEach { style ->
-                if (style != iconType) {
-                    // Keep the default white launcher alias enabled in debug builds.
-                    // Android Studio can cache this alias as launch target and fail with
-                    // "Activity class ... LauncherIconLight does not exist" if it gets disabled.
-                    if (AppBuildInfo.VERSION_CODE > 0 && style == ICON_WHITE) {
-                        return@forEach
-                    }
-                    val suffix = ICON_SUFFIX_MAP[style]
-                    if (suffix != null) {
-                        val component = ComponentName(packageName, "$packageName.$suffix")
-                        try {
-                            packageManager.setComponentEnabledSetting(
-                                component,
-                                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                                PackageManager.DONT_KILL_APP
-                            )
-                        } catch (e: Exception) {
-                            println("   ⚠️ Warning disabling $style: ${e.message}")
-                        }
-                    }
-                }
-            }
-
-            Thread.sleep(100)
-
-            try {
-                packageManager.setComponentEnabledSetting(
-                    targetComponent,
-                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                    PackageManager.DONT_KILL_APP
-                )
-                println("   ✓ $iconType icon enabled")
-            } catch (e: Exception) {
-                println("   ❌ Error enabling $iconType: ${e.message}")
-                throw e
-            }
-
-            val targetState = packageManager.getComponentEnabledSetting(targetComponent)
-            val targetEnabled = targetState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-
-            println("✓ Verification:")
-            println("   Target state: $targetState (enabled=$targetEnabled)")
-
-            if (!targetEnabled) {
-                println("❌ WARNING: $iconType icon should be enabled but isn't!")
-            } else {
-                println("✅ Icon change applied successfully!")
-                println("   Note: Launcher may need to refresh. Restart app to see change immediately.")
-            }
-        } catch (e: SecurityException) {
-            println("❌ SecurityException: ${e.message}")
-            println("   This may indicate the app doesn't have permission to change components")
-            e.printStackTrace()
-        } catch (e: Exception) {
-            println("❌ Error setting icon to $iconType: ${e.message}")
-            e.printStackTrace()
+    private fun isEnabled(style: String): Boolean {
+        val component = component(style) ?: return false
+        return when (packageManager.getComponentEnabledSetting(component)) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> style == DEFAULT_ICON
+            else -> false
         }
+    }
+
+    /** Keys of every icon the launcher currently shows. More than one means a duplicate. */
+    fun enabledIcons(): Set<String> = ALL_ICON_STYLES.filter { isEnabled(it) }.toSet()
+
+    /**
+     * Makes [iconType] the only launcher icon. Every other alias is turned off, the default one
+     * included: leaving it on is what showed the app twice. Does nothing when the phone is
+     * already in that state. Returns false when the system refused the change.
+     */
+    fun setAppIcon(iconType: String): Boolean {
+        val plan = AppIconStyles.planSwitch(iconType, enabledIcons(), ALL_ICON_STYLES)
+        if (plan.isEmpty) return true
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // One call: the launcher sees a single change, never zero or two icons in between.
+                val settings = plan.enable.mapNotNull { setting(it, PackageManager.COMPONENT_ENABLED_STATE_ENABLED) } +
+                    plan.disable.mapNotNull { setting(it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED) }
+                packageManager.setComponentEnabledSettings(settings)
+            } else {
+                // Enable first so there is never a moment without an icon.
+                plan.enable.forEach { setState(it, PackageManager.COMPONENT_ENABLED_STATE_ENABLED) }
+                plan.disable.forEach { setState(it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED) }
+            }
+            true
+        } catch (e: Exception) {
+            println("AppIconManager: could not switch the launcher icon to $iconType: ${e.message}")
+            false
+        }
+    }
+
+    private fun setting(style: String, state: Int): PackageManager.ComponentEnabledSetting? =
+        component(style)?.let { PackageManager.ComponentEnabledSetting(it, state, PackageManager.DONT_KILL_APP) }
+
+    private fun setState(style: String, state: Int) {
+        val component = component(style) ?: return
+        packageManager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
     }
 
     fun isSystemDarkMode(): Boolean {
         return (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
 
-    fun getSystemAdaptedIcon(): String {
-        return if (isSystemDarkMode()) ICON_BLACK else ICON_WHITE
-    }
+    /** [current] in the variant matching the system brightness. */
+    fun getSystemAdaptedIcon(current: String = DEFAULT_ICON): String =
+        AppIconStyles.siblingFor(current, isSystemDarkMode())
 
-    fun getCurrentEnabledIcon(): String {
-        val packageManager = context.packageManager
-        val packageName = context.packageName
-
-        return try {
-            var enabledIcon: String? = null
-
-            ALL_ICON_STYLES.forEach { style ->
-                val suffix = ICON_SUFFIX_MAP[style]
-                if (suffix != null) {
-                    val component = ComponentName(packageName, "$packageName.$suffix")
-                    val state = packageManager.getComponentEnabledSetting(component)
-                    val enabled = state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-
-                    if (enabled && enabledIcon == null) {
-                        enabledIcon = style
-                    }
-                }
-            }
-
-            val result = enabledIcon
-            if (result != null) {
-                return result
-            }
-
-            println("⚠️ WARNING: No icon alias is enabled! Defaulting to $DEFAULT_ICON.")
-            val defaultSuffix = ICON_SUFFIX_MAP[DEFAULT_ICON]!!
-            val defaultComponent = ComponentName(packageName, "$packageName.$defaultSuffix")
-            try {
-                packageManager.setComponentEnabledSetting(
-                    defaultComponent,
-                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                    PackageManager.DONT_KILL_APP
-                )
-                println("   ✓ Enabled $DEFAULT_ICON icon as fallback")
-            } catch (e: Exception) {
-                println("   ❌ Failed to enable fallback: ${e.message}")
-            }
-            DEFAULT_ICON
-        } catch (e: Exception) {
-            println("❌ Error checking current icon: ${e.message}")
-            e.printStackTrace()
-            DEFAULT_ICON
-        }
-    }
+    /** The icon shown now; the default one when the state is broken (none or several). */
+    fun getCurrentEnabledIcon(): String = enabledIcons().singleOrNull() ?: DEFAULT_ICON
 }

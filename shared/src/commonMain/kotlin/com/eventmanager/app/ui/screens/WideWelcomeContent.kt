@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.brand.BrandLogo
+import com.eventmanager.app.ui.brand.BrandMark
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -143,25 +145,25 @@ fun WideWelcomeContent(
     ) {
         WideWelcomeBrand(appName = appName, fontFamily = welcomeFont)
 
-        Spacer(Modifier.height(10.dp))
-
-        Text(
-            text = stringResource(Res.string.welcome_desktop_tagline),
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = welcomeFont,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.8.sp,
-            ),
-            color = welcomeTaglineColor,
-            textAlign = TextAlign.Center,
-        )
-
         syncSlot()
 
         val cardCount = listOfNotNull(onTicketCheckSelected, onPosSelected, onCloakroomSelected, onPhotoBoothSelected).size
         val subtitleMinLines = wideWelcomeSubtitleMinLines(cardCount)
         if (cardCount > 0) {
-            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.height(32.dp))
+
+            Text(
+                text = stringResource(Res.string.welcome_desktop_tagline),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = welcomeFont,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.8.sp,
+                ),
+                color = welcomeTaglineColor,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier
@@ -345,7 +347,10 @@ fun CompactWelcomeContent(
                 fontFamily = welcomeFont,
                 fontSizeSp = if (isLandscape) 34 else 46,
             )
-            Spacer(Modifier.height(if (isLandscape) 6.dp else 10.dp))
+            syncSlot()
+        }
+
+        if (modes.isNotEmpty()) {
             Text(
                 text = stringResource(Res.string.welcome_desktop_tagline),
                 style = MaterialTheme.typography.titleSmall.copy(
@@ -356,7 +361,7 @@ fun CompactWelcomeContent(
                 color = welcomeTaglineColor,
                 textAlign = TextAlign.Center,
             )
-            syncSlot()
+            Spacer(Modifier.height(if (isLandscape) 8.dp else 12.dp))
         }
 
         if (isLandscape) {
@@ -512,6 +517,9 @@ private fun CompactWelcomeModeCard(
     }
 }
 
+/** Name the drawn logo stands for; any other app name falls back to styled text. */
+const val BRAND_APP_NAME = "NoctuList"
+
 @Composable
 fun WideWelcomeBrand(
     appName: String,
@@ -522,6 +530,16 @@ fun WideWelcomeBrand(
     val splitAt = appName.indexOf("List").takeIf { it > 0 } ?: appName.length
     val lead = appName.substring(0, splitAt)
     val trail = appName.substring(splitAt)
+
+    if (appName == BRAND_APP_NAME) {
+        // The drawn logo stacks on two lines, so it stands about 2.6 text lines tall.
+        BrandLogo(
+            mark = BrandMark.NoctuList,
+            modifier = Modifier.height((fontSizeSp * 2.6f).dp),
+            contentDescription = appName,
+        )
+        return
+    }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(

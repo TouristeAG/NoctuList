@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.brand.BrandLogo
+import com.eventmanager.app.ui.brand.BrandMark
+import com.eventmanager.app.ui.screens.BRAND_APP_NAME
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -90,6 +93,15 @@ private fun StartupSplashBrand(appName: String) {
     val splitAt = appName.indexOf("List").takeIf { it > 0 } ?: appName.length
     val lead = appName.substring(0, splitAt)
     val trail = appName.substring(splitAt)
+
+    if (appName == BRAND_APP_NAME) {
+        BrandLogo(
+            mark = BrandMark.NoctuList,
+            modifier = Modifier.height(112.dp),
+            contentDescription = appName,
+        )
+        return
+    }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(

@@ -8,16 +8,4 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     
-    <!-- App Icon Background Colors (adaptive icon backplates; match ICON/*/android/values) -->
-    <color name="ic_launcher_background_deep_blue">#000a3c</color>
-    <color name="ic_launcher_background_blue_ocean">#00283c</color>
-    <color name="ic_launcher_background_braun">#5a3214</color>
-    <color name="ic_launcher_background_purple">#f0e6dc</color>
-    <color name="ic_launcher_background_violet">#321e32</color>
-    <color name="ic_launcher_background_dark_legacy">#321e3c</color>
-    <color name="ic_launcher_background_light_legacy">#e6e6dc</color>
-    <color name="ic_launcher_background_light_blue">#4696be</color>
-    <color name="ic_launcher_background_light_violet">#8232c8</color>
-    <color name="ic_launcher_background_orange">#963c0a</color>
-    <color name="ic_launcher_background_pink">#823c82</color>
 </resources>

@@ -748,6 +748,7 @@ object ColorThemes {
     
     // All available themes
     val allThemes = listOf(
+        SUNSET_MIST,
         SYSTEM,
         PROFESSIONAL_BLUE,
         NEUTRAL_GREEN,
@@ -755,7 +756,6 @@ object ColorThemes {
         NEUTRAL_PURPLE,
         RICH_BROWN,
         FEMINIST_VIOLET,
-        SUNSET_MIST,
         CUSTOM
     )
     

@@ -114,13 +114,13 @@ private data class ColorThemeOption(
 )
 
 private val defaultColorThemeOptions = listOf(
+    ColorThemeOption("sunset_mist", Res.string.color_theme_sunset_mist, Icons.Default.BlurOn),
     ColorThemeOption("system", Res.string.color_theme_system, Icons.Default.AutoAwesome),
     ColorThemeOption("professional_blue", Res.string.color_theme_professional_blue, Icons.Default.WaterDrop),
     ColorThemeOption("neutral_green", Res.string.color_theme_neutral_green, Icons.Default.Spa),
     ColorThemeOption("warm_gray", Res.string.color_theme_warm_gray, Icons.Default.WbShade),
     ColorThemeOption("neutral_purple", Res.string.color_theme_neutral_purple, Icons.Default.Interests),
     ColorThemeOption("rich_brown", Res.string.color_theme_rich_brown, Icons.Default.LocalCafe),
-    ColorThemeOption("sunset_mist", Res.string.color_theme_sunset_mist, Icons.Default.BlurOn),
 )
 
 @Composable

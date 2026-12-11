@@ -2205,7 +2205,7 @@ class SettingsManager(private val storage: AppStorage) {
     
     // Color Theme Configuration
     fun getColorTheme(): String {
-        return storage.getString(KEY_COLOR_THEME, "system") ?: "system" // Default to system colors
+        return storage.getString(KEY_COLOR_THEME, "sunset_mist") ?: "sunset_mist"
     }
     
     fun saveColorTheme(colorTheme: String) {
@@ -2324,7 +2324,7 @@ class SettingsManager(private val storage: AppStorage) {
     
     // App Icon Configuration
     fun getAppIconStyle(): String {
-        val raw = storage.getString(KEY_APP_ICON_STYLE, "white") ?: "white"
+        val raw = storage.getString(KEY_APP_ICON_STYLE, AppIconStyles.DEFAULT) ?: AppIconStyles.DEFAULT
         val migrated = migrateLegacyAppIconStyle(raw)
         if (migrated != raw) {
             storage.putString(KEY_APP_ICON_STYLE, migrated)
@@ -2332,20 +2332,8 @@ class SettingsManager(private val storage: AppStorage) {
         return migrated
     }
 
-    private fun migrateLegacyAppIconStyle(raw: String): String {
-        val mapped = when (raw) {
-            "light" -> "white"
-            "dark" -> "black"
-            "deep_blue" -> "dark_blue"
-            "blue_ocean" -> "dark_turquoise"
-            "braun" -> "brown"
-            "purple" -> "dark_violet"
-            "violet" -> "light_violet"
-            else -> raw
-        }
-        return if (mapped in AppIconStyles.ALL_ICON_STYLES) mapped else "white"
-    }
-    
+    private fun migrateLegacyAppIconStyle(raw: String): String = AppIconStyles.migrate(raw)
+
     fun saveAppIconStyle(iconStyle: String) {
         storage.putString(KEY_APP_ICON_STYLE, iconStyle)
     }

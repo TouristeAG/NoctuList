@@ -234,12 +234,21 @@ class MainActivity : FragmentActivity(), AdminSessionHost {
         fontScale = 0f
     }
     
+    /**
+     * Runs at every start: puts the launcher back to exactly one icon, the saved one. This also
+     * repairs phones that ended up with two icons, and follows the system light or dark mode
+     * when that option is on.
+     */
     private fun applyAppIconSettings() {
         val appIconManager = AppIconManager(this)
         val settingsManager = SettingsManager(createAppStorage(createPlatformContext(this)))
-        val targetIcon = settingsManager.getAppIconStyle()
-        if (appIconManager.getCurrentEnabledIcon() != targetIcon) {
-            appIconManager.setAppIcon(targetIcon)
+        val saved = settingsManager.getAppIconStyle()
+        val targetIcon = if (settingsManager.isAppIconAutoAdapt()) {
+            appIconManager.getSystemAdaptedIcon(saved)
+        } else {
+            saved
         }
+        if (targetIcon != saved) settingsManager.saveAppIconStyle(targetIcon)
+        appIconManager.setAppIcon(targetIcon)
     }
 }

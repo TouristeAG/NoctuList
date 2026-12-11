@@ -227,30 +227,6 @@ private fun BoothErrorCard(error: BoothError, onDismiss: () -> Unit) {
     }
 }
 
-/** "PhotoBooth" set like the NoctuList brand: a bold first word and a light italic second one in the primary colour. */
-@Composable
-internal fun BoothBrandTitle(title: String, fontSizeSp: Int, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val font = rememberWideWelcomeFontFamily()
-    val splitAt = title.indexOf("Booth").takeIf { it > 0 } ?: title.length
-    Text(
-        text = buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, color = colors.onSurface, letterSpacing = 0.4.sp)) {
-                append(title.substring(0, splitAt))
-            }
-            withStyle(
-                SpanStyle(fontWeight = FontWeight.Light, fontStyle = FontStyle.Italic, color = colors.primary, letterSpacing = 1.2.sp),
-            ) {
-                append(title.substring(splitAt))
-            }
-        },
-        style = MaterialTheme.typography.titleLarge.copy(fontFamily = font, fontSize = fontSizeSp.sp),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
-    )
-}
-
 /** Back, title, then the screen's own actions on the right. */
 @Composable
 internal fun BoothTopBar(

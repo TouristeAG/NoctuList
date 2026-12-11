@@ -19,7 +19,7 @@ test("collectsHtmlAssetsWithTheirQuery", () => {
   assert.ok(urls.some((u) => /^https:\/\/portal\.example\.org\/portal\.js\?v=[\w-]+$/.test(u)), urls.join("\n"));
   assert.ok(urls.includes(`${ORIGIN}/theme.css?v=root-1`));
   assert.ok(urls.includes(`${ORIGIN}/manifest.webmanifest`));
-  assert.ok(urls.includes(`${ORIGIN}/icons/apple-touch-icon.png?v=ns-3`));
+  assert.ok(urls.includes(`${ORIGIN}/icons/apple-touch-icon.png?v=ns-4`));
   assert.ok(urls.every((u) => u.startsWith(`${ORIGIN}/`)));
 });
 

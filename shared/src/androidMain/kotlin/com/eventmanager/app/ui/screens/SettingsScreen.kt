@@ -76,6 +76,8 @@ import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.data.sync.formatDateTime
 import com.eventmanager.app.data.utils.AppIconManager
+import com.eventmanager.app.ui.brand.BrandIconStyles
+import com.eventmanager.app.ui.brand.BrandIconTile
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -142,13 +144,6 @@ import com.eventmanager.app.ui.components.toBiometricAdminProfileLink
 
 import com.eventmanager.app.ui.screens.SettingsScreenVariant
 import com.eventmanager.app.ui.screens.keepsToOwnRows
-private data class IconOption(
-    val style: String,
-    val nameResId: Int,
-    val toastResId: Int,
-    val iconResId: Int,
-    val backgroundColor: Color
-)
 
 private data class CustomThemeRole(
     val key: String,
@@ -2750,158 +2745,39 @@ actual fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            // Define all icon options with their properties
-                            val iconOptions = listOf(
-                                IconOption(AppIconManager.ICON_WHITE, R.string.app_icon_white, R.string.app_icon_white_applied, R.mipmap.ic_launcher_foreground, Color(0xFFFFFFFF)),
-                                IconOption(AppIconManager.ICON_BLACK, R.string.app_icon_black, R.string.app_icon_black_applied, R.mipmap.ic_launcher_foreground_dark, Color(0xFF000000)),
-                                IconOption(AppIconManager.ICON_BROWN, R.string.app_icon_brown, R.string.app_icon_brown_applied, R.mipmap.ic_launcher_foreground_braun, Color(0xFF5A3214)),
-                                IconOption(AppIconManager.ICON_CREME_BLACK, R.string.app_icon_creme_black, R.string.app_icon_creme_black_applied, R.mipmap.ic_launcher_foreground_purple, Color(0xFFF0E6DC)),
-                                IconOption(AppIconManager.ICON_DARK_BLUE, R.string.app_icon_dark_blue, R.string.app_icon_dark_blue_applied, R.mipmap.ic_launcher_foreground_deep_blue, Color(0xFF000A3C)),
-                                IconOption(AppIconManager.ICON_DARK_LEGACY, R.string.app_icon_dark_legacy, R.string.app_icon_dark_legacy_applied, R.mipmap.ic_launcher_foreground_dark_legacy, Color(0xFF321E3C)),
-                                IconOption(AppIconManager.ICON_DARK_TURQUOISE, R.string.app_icon_dark_turquoise, R.string.app_icon_dark_turquoise_applied, R.mipmap.ic_launcher_foreground_blue_ocean, Color(0xFF00283C)),
-                                IconOption(AppIconManager.ICON_DARK_VIOLET, R.string.app_icon_dark_violet, R.string.app_icon_dark_violet_applied, R.mipmap.ic_launcher_foreground_violet, Color(0xFF321E32)),
-                                IconOption(AppIconManager.ICON_LIGHT_BLUE, R.string.app_icon_light_blue, R.string.app_icon_light_blue_applied, R.mipmap.ic_launcher_foreground_light_blue, Color(0xFF4696BE)),
-                                IconOption(AppIconManager.ICON_LIGHT_LEGACY, R.string.app_icon_light_legacy, R.string.app_icon_light_legacy_applied, R.mipmap.ic_launcher_foreground_light_legacy, Color(0xFFE6E6DC)),
-                                IconOption(AppIconManager.ICON_LIGHT_VIOLET, R.string.app_icon_light_violet, R.string.app_icon_light_violet_applied, R.mipmap.ic_launcher_foreground_light_violet, Color(0xFF8232C8)),
-                                IconOption(AppIconManager.ICON_ORANGE, R.string.app_icon_orange, R.string.app_icon_orange_applied, R.mipmap.ic_launcher_foreground_orange, Color(0xFF963C0A)),
-                                IconOption(AppIconManager.ICON_PINK, R.string.app_icon_pink, R.string.app_icon_pink_applied, R.mipmap.ic_launcher_foreground_pink, Color(0xFF823C82))
-                            )
-                            
-                            // Launcher-like preview: large colored plate + full foreground (adaptive) scaled to fit.
-                            val iconPreviewPlate = 120.dp
-                            val iconDecodeMaxDp = 280.dp
-
-                            iconOptions.forEach { iconOption ->
-                                val isSelected = selectedIconStyle == iconOption.style
-                                
-                            Card(
-                                modifier = Modifier
-                                    .width(168.dp)
-                                    .clickable {
-                                            selectedIconStyle = iconOption.style
-                                            println("🔄 Saving ${iconOption.style} icon style")
-                                            settingsManager.saveAppIconStyle(iconOption.style)
-                                            println("✅ ${iconOption.style} icon style saved")
-                                        println("🔍 Verification - saved style is now: ${settingsManager.getAppIconStyle()}")
-                                            println("🔄 Applying ${iconOption.style} icon")
-                                            appIconManager.setAppIcon(iconOption.style)
-                                            println("✅ ${iconOption.style} icon applied")
+                            BrandIconStyles.ALL.forEach { iconStyle ->
+                                val isSelected = selectedIconStyle == iconStyle.key
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(26.dp))
+                                        .border(
+                                            width = 3.dp,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                            shape = RoundedCornerShape(26.dp),
+                                        )
+                                        .clickable(enabled = !isSelected) {
+                                            selectedIconStyle = iconStyle.key
+                                            settingsManager.saveAppIconStyle(iconStyle.key)
+                                            appIconManager.setAppIcon(iconStyle.key)
                                             coroutineScope.launch {
                                                 delay(200)
                                                 restartApp(context)
                                             }
-                                        // Show toast to user
-                                        android.widget.Toast.makeText(
-                                            context,
-                                                context.getString(iconOption.toastResId),
-                                            android.widget.Toast.LENGTH_SHORT
-                                        ).show()
-                                    },
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                                elevation = CardDefaults.cardElevation(
-                                        defaultElevation = if (isSelected) 12.dp else 4.dp
-                                ),
-                                colors = CardDefaults.cardColors(
-                                        containerColor = if (isSelected)
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    else
-                                        MaterialTheme.colorScheme.surface
-                                ),
-                                border = BorderStroke(
-                                        width = if (isSelected) 3.dp else 1.dp,
-                                        color = if (isSelected)
-                                        MaterialTheme.colorScheme.primary
-                                    else
-                                        MaterialTheme.colorScheme.outline
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                                        }
+                                        .padding(8.dp),
                                 ) {
-                                        // Display icon preview: adaptive background + foreground, sized like a launcher tile.
-                                    Box(
-                                        modifier = Modifier
-                                            .size(iconPreviewPlate)
-                                            .clip(RoundedCornerShape(26.dp))
-                                            .background(color = iconOption.backgroundColor),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        val platformContextForIcons = remember(context) { com.eventmanager.app.platform.createPlatformContext(context) }
-                                        val iconBitmap = remember(iconOption.iconResId, platformContextForIcons) {
-                                            val resourceName = context.resources.getResourceEntryName(iconOption.iconResId)
-                                            ImageUtils.loadScaledImageBitmap(
-                                                platformContext = platformContextForIcons,
-                                                resourceName = resourceName,
-                                                maxWidthDp = iconDecodeMaxDp,
-                                                maxHeightDp = iconDecodeMaxDp
-                                            )
-                                        }
-
-                                        iconBitmap?.let { bitmap ->
-                                            Image(
-                                                bitmap = bitmap,
-                                                contentDescription = context.getString(iconOption.nameResId),
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .padding(6.dp),
-                                                contentScale = ContentScale.Fit
-                                            )
-                                        } ?: run {
-                                            val fallbackBitmap = remember(iconOption.iconResId) {
-                                                ContextCompat.getDrawable(context, iconOption.iconResId)?.let { d ->
-                                                    android.graphics.Bitmap.createBitmap(
-                                                        d.intrinsicWidth.coerceAtLeast(1),
-                                                        d.intrinsicHeight.coerceAtLeast(1),
-                                                        android.graphics.Bitmap.Config.ARGB_8888
-                                                    ).apply {
-                                                        val canvas = android.graphics.Canvas(this)
-                                                        d.setBounds(0, 0, width, height)
-                                                        d.draw(canvas)
-                                                    }.asImageBitmap()
-                                                }
-                                            }
-                                            fallbackBitmap?.let { bitmap ->
-                                                Image(
-                                                    bitmap = bitmap,
-                                                    contentDescription = context.getString(iconOption.nameResId),
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .padding(6.dp),
-                                                    contentScale = ContentScale.Fit
-                                                )
-                                            }
-                                        }
-                                    }
-                                    
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    
-                        Text(
-                                            text = context.getString(iconOption.nameResId),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-
-                                        if (isSelected) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = context.getString(R.string.app_icon_selected),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                                        }
-                        }
+                                    BrandIconTile(
+                                        style = iconStyle,
+                                        size = 84.dp,
+                                        contentDescription = context.getString(R.string.app_icon_title),
+                                    )
                                 }
                             }
                         }
                     }
-                    
+
                     Spacer(modifier = Modifier.height(16.dp))
                     
                     // Auto-Adapt Icon Based on System Theme
@@ -2942,7 +2818,7 @@ actual fun SettingsScreen(
                                 settingsManager.setAppIconAutoAdapt(it)
                                 if (it) {
                                     // Apply the system-adapted icon immediately
-                                    val adaptedIcon = appIconManager.getSystemAdaptedIcon()
+                                    val adaptedIcon = appIconManager.getSystemAdaptedIcon(selectedIconStyle)
                                     appIconManager.setAppIcon(adaptedIcon)
                                     selectedIconStyle = adaptedIcon
                                     settingsManager.saveAppIconStyle(adaptedIcon)

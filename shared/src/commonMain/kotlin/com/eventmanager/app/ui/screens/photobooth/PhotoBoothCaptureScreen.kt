@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.brand.BrandLogo
+import com.eventmanager.app.ui.brand.BrandMark
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -126,11 +128,13 @@ internal fun PhotoBoothCaptureScreen(
             BoothTopBar(
                 onBack = onBack,
                 title = {
-                    BoothBrandTitle(
-                        title = stringResource(Res.string.photobooth_mode),
-                        fontSizeSp = if (compact) 24 else 28,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Box(Modifier.weight(1f)) {
+                        BrandLogo(
+                            mark = BrandMark.NoctuBooth,
+                            modifier = Modifier.height(if (compact) 44.dp else 52.dp),
+                            contentDescription = stringResource(Res.string.photobooth_mode),
+                        )
+                    }
                 },
                 actions = { BoothDeviceActions(onOpenSettings) },
             )
