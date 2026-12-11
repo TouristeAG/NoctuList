@@ -4,6 +4,24 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 3.5.2 — 2026-12-11
+
+Optional update: devices on 3.5.1 keep working. No rules change. The portal icons change on the site at its next publication.
+
+### Changes
+
+- **New logo.** The startup screen, the welcome screen and the PhotoBooth capture screen show the new drawn logo in the colours of the active theme, custom theme included.
+- **Launcher icons.** On Android, 17 vector icons replace the 13 older ones in Settings. An icon chosen earlier becomes the closest new one and the home screen shortcut stays. The light or dark automatic switch keeps the chosen colour.
+- **Desktop and Noctuspace icons.** New black and white dark icons for Mac, Windows, Linux and the installed portal.
+- **Sunset Mist by default.** It is the default colour theme and the first in the list. A device that never chose a theme moves from System to Sunset Mist.
+- **Welcome screen.** "Choose a space" sits right above the spaces and is hidden when no space is available.
+
+### Fixes
+
+- Android: choosing a launcher icon other than the default left the default one on the home screen, so the app showed twice. Only the chosen icon stays now, and a phone already showing two is repaired at the next start. The light or dark automatic switch is also applied at each start.
+
+---
+
 ## 3.5.1 — 2026-12-10
 
 Mandatory update: devices on older versions pay the Galaxie bonus by the calendar-month rule and can undo credits after a shift edit, so all devices must run the same rule. No rules or site change.

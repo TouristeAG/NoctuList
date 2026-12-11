@@ -1,17 +1,40 @@
 {
-  "latestVersionCode": 56,
-  "latestVersionName": "3.5.1",
+  "latestVersionCode": 57,
+  "latestVersionName": "3.5.2",
   "minSupportedVersionCode": "56",
-  "changelogShort": "Mise à jour obligatoire. Le bonus Galaxie compte maintenant sur 30 jours glissants, et chaque association peut renommer les rangs.",
-  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/app-release-3.5.1.apk",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1-arm64.dmg",
-  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1-x86_64.dmg",
-  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1.msi",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1.exe",
-  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1.deb",
-  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.1/NoctuList-3.5.1.AppImage",
+  "changelogShort": "Nouveau logo et nouvelles icônes. Le thème Sunset Mist devient la couleur par défaut.",
+  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/app-release-3.5.2.apk",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2-arm64.dmg",
+  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2-x86_64.dmg",
+  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2.msi",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2.exe",
+  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2.deb",
+  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2.AppImage",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
   "changelogVersions": [
+    {
+      "versionCode": 57,
+      "versionName": "3.5.2",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "Nouveau logo",
+          "text": "NoctuList a un nouveau logo. Il s'affiche au démarrage et sur l'accueil, aux couleurs du thème choisi."
+        },
+        {
+          "title": "Icônes de l'application",
+          "text": "Sur Android, 17 nouvelles icônes remplacent les anciennes dans Réglages. L'icône déjà choisie est remplacée par la plus proche. L'application n'apparaît plus en double après un changement d'icône."
+        },
+        {
+          "title": "Couleur par défaut",
+          "text": "Sunset Mist devient le thème de couleur par défaut et le premier de la liste. Un thème déjà choisi ne change pas."
+        },
+        {
+          "title": "Accueil",
+          "text": "« Choisissez un espace » s'affiche maintenant juste au-dessus des espaces."
+        }
+      ]
+    },
     {
       "versionCode": 56,
       "versionName": "3.5.1",
