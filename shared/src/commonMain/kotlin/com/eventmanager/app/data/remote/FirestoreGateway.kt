@@ -113,6 +113,10 @@ interface FirestoreGateway {
         claimable: (Map<String, Any?>) -> Boolean,
         claimFields: Map<String, Any?>,
     ): Map<String, Any?>? = null
+
+    /** Transaction: writes [data] only when the document does not exist. True when this call created it. */
+    suspend fun createDocumentIfAbsent(orgId: String, collection: String, docId: String, data: Map<String, Any?>): Boolean = false
+
     suspend fun pullAllIntoRepository(
         orgId: String,
         repository: EventManagerRepository,

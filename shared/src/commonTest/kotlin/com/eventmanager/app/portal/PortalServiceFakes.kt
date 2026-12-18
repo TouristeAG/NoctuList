@@ -20,15 +20,34 @@ internal class FakeGateway : NoOpFirestoreGateway() {
     var qrDeleteFailures = 0
     /** Every write, as "collection/id", in order. */
     val writes: MutableList<String> = CopyOnWriteArrayList()
+    /** Every plain write with the data it sent, in order. */
+    val payloads: MutableList<Pair<String, Map<String, Any?>>> = CopyOnWriteArrayList()
+    /** Makes [setPlainDocument] and [createDocumentIfAbsent] fail as if offline or refused. */
+    @Volatile var refuseWrites = false
 
     override fun isAvailable() = true
 
     override suspend fun setPlainDocument(orgId: String, collection: String, docId: String, data: Map<String, Any?>, merge: Boolean) {
         val key = "$collection/$docId"
         if (collection == "certificateApprovals" && failApprovalWrites) throw IllegalStateException("offline")
+        if (refuseWrites) throw IllegalStateException("offline")
         if (collection == "volunteerPortalQr") qrWrites++
         writes += key
-        synchronized(docs) { docs[key] = if (merge) (docs[key].orEmpty() + data) else data }
+        payloads += key to data
+        // Firestore merges map fields key by key, so a merge write here is deep too.
+        synchronized(docs) { docs[key] = if (merge) deepMerge(docs[key].orEmpty(), data) else data }
+    }
+
+    override suspend fun createDocumentIfAbsent(orgId: String, collection: String, docId: String, data: Map<String, Any?>): Boolean {
+        if (refuseWrites) throw IllegalStateException("offline")
+        val key = "$collection/$docId"
+        synchronized(docs) {
+            if (docs.containsKey(key)) return false
+            writes += key
+            payloads += key to data
+            docs[key] = data
+        }
+        return true
     }
 
     override suspend fun deleteDocument(orgId: String, collection: String, docId: String) {
@@ -66,6 +85,20 @@ internal class FakeGateway : NoOpFirestoreGateway() {
             docs[key] = current + claimFields
             return current
         }
+    }
+
+    private fun deepMerge(base: Map<String, Any?>, patch: Map<String, Any?>): Map<String, Any?> {
+        val out = base.toMutableMap()
+        for ((k, v) in patch) {
+            val old = out[k]
+            @Suppress("UNCHECKED_CAST")
+            out[k] = if (v is Map<*, *> && old is Map<*, *>) {
+                deepMerge(old as Map<String, Any?>, v as Map<String, Any?>)
+            } else {
+                v
+            }
+        }
+        return out
     }
 
     suspend fun push(collection: String) {

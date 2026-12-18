@@ -303,6 +303,34 @@ class GitLiveFirestoreGateway(
         }
     }
 
+    override suspend fun createDocumentIfAbsent(
+        orgId: String,
+        collection: String,
+        docId: String,
+        data: Map<String, Any?>,
+    ): Boolean {
+        if (RequiredUpdateLock.isEngaged) return false
+        val firestore = db() ?: return false
+        if (orgId.isBlank() || collection.isBlank() || docId.isBlank()) return false
+        val ref = firestore.collection("orgs").document(orgId).collection(collection).document(docId)
+        return try {
+            var created = false
+            firestore.runTransaction {
+                created = false
+                val snap = get(ref)
+                if (snap.exists) return@runTransaction
+                set(ref, toFirestoreFieldMap(data), merge = false)
+                created = true
+            }
+            created
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Firestore create failed for $collection/$docId: ${e.message}")
+            false
+        }
+    }
+
     override suspend fun pullAllIntoRepository(
         orgId: String,
         repository: EventManagerRepository,
