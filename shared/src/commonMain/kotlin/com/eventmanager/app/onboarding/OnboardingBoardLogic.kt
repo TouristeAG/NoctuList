@@ -27,7 +27,7 @@ fun defaultFields(names: OnboardingDefaultNames): List<OnboardingField> = listOf
     OnboardingField("f_phone", names.phone, OnboardingTarget.PHONE, true, true, ""),
 )
 
-private fun valueOf(person: OnboardingPerson, fields: List<OnboardingField>, target: OnboardingTarget): String =
+internal fun valueOf(person: OnboardingPerson, fields: List<OnboardingField>, target: OnboardingTarget): String =
     fields.asSequence()
         .filter { it.active && it.target == target }
         .map { person.fields[it.id].orEmpty().trim() }
@@ -52,7 +52,7 @@ fun initials(name: String): String {
     return if (letters.isEmpty()) "?" else letters.joinToString("")
 }
 
-private fun fold(text: String): String =
+internal fun fold(text: String): String =
     Normalizer.normalize(text.trim(), Normalizer.Form.NFD)
         .filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
         .lowercase()

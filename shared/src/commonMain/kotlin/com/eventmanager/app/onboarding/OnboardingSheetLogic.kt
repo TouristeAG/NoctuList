@@ -1,0 +1,43 @@
+package com.eventmanager.app.onboarding
+
+data class SheetField(val field: OnboardingField, val value: String)
+
+data class SheetContent(val primary: List<SheetField>, val secondary: List<SheetField>)
+
+/** Active fields only, in configuration order; primary ones first block, the others second. Empty secondary values are left out, empty primary ones are kept. */
+fun sheetContent(person: OnboardingPerson, fields: List<OnboardingField>): SheetContent {
+    val active = fields.filter { it.active }
+    val primary = active.filter { it.primary }.map { SheetField(it, person.fields[it.id].orEmpty()) }
+    val secondary = active.filter { !it.primary }
+        .map { SheetField(it, person.fields[it.id].orEmpty()) }
+        .filter { it.value.isNotBlank() }
+    return SheetContent(primary, secondary)
+}
+
+/** "Reçue le …" line: null for a manual person. */
+fun receivedAt(person: OnboardingPerson): Long? =
+    if (person.source.kind == OnboardingSourceKind.MANUAL || person.source.receivedAt <= 0L) null else person.source.receivedAt
+
+/**
+ * What the note field shows after a remote snapshot brings [remote]: the remote text when nothing
+ * was typed since the last save ([local] equals [saved]) and it is not the echo of that save, or
+ * null to keep the local text untouched.
+ */
+fun noteFromRemote(local: String, saved: String, remote: String): String? =
+    if (local == saved && remote != cleanText(saved)) remote else null
+
+/** True when [local] differs from the last saved text once both are cleaned as the service stores them. */
+fun noteNeedsSave(local: String, saved: String): Boolean = cleanText(local) != cleanText(saved)
+
+/** Archived people matching [query] on name or e-mail, as the board's search does, most recently archived first. */
+fun archivedPeople(people: List<OnboardingPerson>, fields: List<OnboardingField>, query: String): List<OnboardingPerson> {
+    val needle = fold(query)
+    return people
+        .filter { it.status == OnboardingStatus.ARCHIVED }
+        .filter { person ->
+            needle.isEmpty() ||
+                fold(displayName(person, fields)).contains(needle) ||
+                fold(valueOf(person, fields, OnboardingTarget.EMAIL)).contains(needle)
+        }
+        .sortedByDescending { it.archivedAt }
+}

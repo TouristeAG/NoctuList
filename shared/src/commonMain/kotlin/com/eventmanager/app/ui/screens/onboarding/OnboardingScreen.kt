@@ -191,10 +191,12 @@ private fun BoardContent(
     val activeCount = all.sumOf { it.cards.size }
     val archiveCount = people.count { it.status == OnboardingStatus.ARCHIVED }
 
-    // Where the add sheet, the archives and a person's sheet open.
-    val openAdd: () -> Unit = {}
-    val openArchives: () -> Unit = {}
-    val openPerson: (OnboardingPerson) -> Unit = {}
+    var openId by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var archivesOpen by remember { mutableStateOf(false) }
+    val openAdd: () -> Unit = { if (editable) adding = true }
+    val openArchives: () -> Unit = { archivesOpen = true }
+    val openPerson: (OnboardingPerson) -> Unit = { openId = it.id }
 
     val write: (suspend () -> Boolean) -> Unit = { block -> scope.launch { block() } }
     val actions = OnboardingBoardActions(
@@ -251,42 +253,76 @@ private fun BoardContent(
         drag.onData()
     }
 
-    Column(Modifier.fillMaxSize()) {
-        TopBar(
-            compact = compact,
-            query = query,
-            onQuery = { query = it },
-            addEnabled = editable,
-            onAdd = openAdd,
-        )
-        if (readOnlyReason != null) ReadOnlyLine(readOnlyReason, compact)
-        if (activeCount == 0) EmptyLine(compact = compact, addEnabled = editable, onAdd = openAdd)
-        // The board's container: every drag position is in its pixels.
-        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { drag.container = it }) {
-            if (compact) {
-                OnboardingBoardPager(
-                    content = content,
-                    enabled = editable,
-                    actions = actions,
-                    modifier = Modifier.fillMaxSize(),
-                    drag = drag,
-                )
-            } else {
-                OnboardingBoardRow(
-                    content = content,
-                    enabled = editable,
-                    actions = actions,
-                    modifier = Modifier.fillMaxSize(),
-                    drag = drag,
-                )
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            TopBar(
+                compact = compact,
+                query = query,
+                onQuery = { query = it },
+                addEnabled = editable,
+                onAdd = openAdd,
+            )
+            if (readOnlyReason != null) ReadOnlyLine(readOnlyReason, compact)
+            if (activeCount == 0) EmptyLine(compact = compact, addEnabled = editable, onAdd = openAdd)
+            // The board's container: every drag position is in its pixels.
+            Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { drag.container = it }) {
+                if (compact) {
+                    OnboardingBoardPager(
+                        content = content,
+                        enabled = editable,
+                        actions = actions,
+                        modifier = Modifier.fillMaxSize(),
+                        drag = drag,
+                    )
+                } else {
+                    OnboardingBoardRow(
+                        content = content,
+                        enabled = editable,
+                        actions = actions,
+                        modifier = Modifier.fillMaxSize(),
+                        drag = drag,
+                    )
+                }
+                OnboardingDragOverlay(drag, content)
             }
-            OnboardingDragOverlay(drag, content)
+            Footer(
+                compact = compact,
+                archiveCount = archiveCount,
+                activeCount = activeCount,
+                onArchives = openArchives,
+            )
         }
-        Footer(
-            compact = compact,
-            archiveCount = archiveCount,
-            activeCount = activeCount,
-            onArchives = openArchives,
+        OnboardingPersonSheetHost(
+            openId = openId,
+            people = people,
+            board = board,
+            columns = all,
+            fields = fields,
+            editable = editable,
+            service = service,
+            onClose = { openId = null },
+        )
+    }
+
+    if (adding) {
+        OnboardingAddDialog(
+            fields = fields,
+            enabled = editable,
+            onAdd = { values ->
+                adding = false
+                write { service.addPerson(values) }
+            },
+            onDismiss = { adding = false },
+        )
+    }
+    if (archivesOpen) {
+        OnboardingArchivesDialog(
+            people = people,
+            fields = fields,
+            editable = editable,
+            onRestore = { person -> if (editable) write { service.restore(person.id) } },
+            onDelete = { person -> if (editable) write { service.delete(person.id) } },
+            onDismiss = { archivesOpen = false },
         )
     }
 
@@ -381,7 +417,7 @@ private fun AddButton(enabled: Boolean, onClick: () -> Unit) {
 
 /** Rounded search field, as in the mockup: a filled pill with a search icon and a clear button. */
 @Composable
-private fun SearchPill(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun SearchPill(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface)
     BasicTextField(
