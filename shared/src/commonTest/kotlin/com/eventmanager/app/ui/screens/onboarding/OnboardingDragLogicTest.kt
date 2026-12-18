@@ -138,4 +138,13 @@ class OnboardingDragLogicTest {
         assertFalse(dropKeepsPlace(DropTarget("a", 0), "a", full, "d"))
         assertFalse(dropKeepsPlace(DropTarget("b", 1), "a", full, "d"))
     }
+
+    @Test
+    fun aConsumedLiftIsACancelNotADrop() {
+        assertEquals(DragStep.DROP, dragStep(previousPressed = true, pressed = false, consumed = false))
+        // Compose's synthetic cancel: every pointer lifted, already consumed.
+        assertEquals(DragStep.CANCEL, dragStep(previousPressed = true, pressed = false, consumed = true))
+        assertEquals(DragStep.MOVE, dragStep(previousPressed = true, pressed = true, consumed = false))
+        assertEquals(DragStep.MOVE, dragStep(previousPressed = true, pressed = true, consumed = true))
+    }
 }

@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -312,14 +311,13 @@ internal fun rememberOnboardingDragSource(
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                        if (change.changedToUpIgnoreConsumed()) {
-                            // Consumed, so the card's click does not fire after a drag.
-                            change.consume()
-                            released = true
-                            break
-                        }
-                        state.moveTo(session, coordinates.value, change.position)
+                        // Read before consuming: a platform cancel arrives as an up already consumed.
+                        val step = dragStep(change.previousPressed, change.pressed, change.isConsumed)
+                        // Consumed in every case, so the card's click does not fire after a drag.
                         change.consume()
+                        if (step == DragStep.DROP) released = true
+                        if (step != DragStep.MOVE) break
+                        state.moveTo(session, coordinates.value, change.position)
                     }
                 } finally {
                     pinned?.release()

@@ -86,3 +86,18 @@ internal fun dropKeepsPlace(target: DropTarget, fromColumnId: String, cards: Lis
     val current = cards.indexOfFirst { it.id == draggedId }
     return current >= 0 && current == target.index
 }
+
+/** What one pointer change does to a running drag. */
+internal enum class DragStep { MOVE, DROP, CANCEL }
+
+/**
+ * A change that lifts the pointer drops the card, unless it reached the drag already consumed: that
+ * is how Compose reports a platform cancel (all pointers lifted, consumed), and a cancel writes
+ * nothing. A real release reaches the drag unconsumed, because the card's children never saw its
+ * down. A change that does not lift the pointer moves the card.
+ */
+internal fun dragStep(previousPressed: Boolean, pressed: Boolean, consumed: Boolean): DragStep = when {
+    !(previousPressed && !pressed) -> DragStep.MOVE
+    consumed -> DragStep.CANCEL
+    else -> DragStep.DROP
+}
