@@ -79,10 +79,9 @@ fun OnboardingColumnNameDialog(
     )
 }
 
-/** Confirms deleting a column that still holds [count] people, who go to the column [arrivalName]. */
+/** Confirms deleting a column that still holds people, who go to the column [arrivalName]. */
 @Composable
 fun OnboardingColumnDeleteDialog(
-    count: Int,
     arrivalName: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -92,7 +91,7 @@ fun OnboardingColumnDeleteDialog(
         title = { Text(stringResource(Res.string.onboarding_column_delete)) },
         text = {
             Text(
-                stringResource(Res.string.onboarding_column_delete_confirm, count, arrivalName),
+                stringResource(Res.string.onboarding_column_delete_confirm, arrivalName),
                 style = MaterialTheme.typography.bodyMedium,
             )
         },

@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -80,6 +81,9 @@ private val ColumnGap = 12.dp
 private val ColumnMinWidth = 240.dp
 private val ColumnMaxWidth = 280.dp
 private val AddTileSize = 44.dp
+
+/** Key of the add-column tile; column ids never take this form. */
+private const val ADD_TILE_KEY = "onboarding:add-column"
 
 /** What the board shows: the columns (already filtered by the search) and how to name a person. */
 internal class OnboardingBoardContent(
@@ -129,18 +133,24 @@ internal fun OnboardingBoardRow(
             horizontalArrangement = Arrangement.spacedBy(ColumnGap),
             verticalAlignment = Alignment.Top,
         ) {
+            // Keyed by column, so a menu or a scroll position follows its column when another
+            // device adds, removes or reorders columns.
             columns.forEachIndexed { index, boardColumn ->
-                OnboardingBoardColumn(
-                    column = boardColumn,
-                    index = index,
-                    content = content,
-                    enabled = enabled,
-                    actions = actions,
-                    modifier = columnModifier(boardColumn.column).width(width),
-                    cardModifier = cardModifier,
-                )
+                key(boardColumn.column.id) {
+                    OnboardingBoardColumn(
+                        column = boardColumn,
+                        index = index,
+                        content = content,
+                        enabled = enabled,
+                        actions = actions,
+                        modifier = columnModifier(boardColumn.column).width(width),
+                        cardModifier = cardModifier,
+                    )
+                }
             }
-            if (canAdd) AddColumnTile(enabled = enabled, onClick = actions.onAddColumn, size = AddTileSize)
+            if (canAdd) {
+                key(ADD_TILE_KEY) { AddColumnTile(enabled = enabled, onClick = actions.onAddColumn, size = AddTileSize) }
+            }
         }
     }
 }
@@ -184,7 +194,7 @@ internal fun OnboardingBoardPager(
                 )
             }
             if (canAdd) {
-                item(key = "add") { AddColumnTile(enabled = enabled, onClick = actions.onAddColumn, size = 40.dp) }
+                item(key = ADD_TILE_KEY) { AddColumnTile(enabled = enabled, onClick = actions.onAddColumn, size = 40.dp) }
             }
         }
         HorizontalPager(

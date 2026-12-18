@@ -2516,7 +2516,7 @@ class EventManagerViewModel(
         volunteerPortalService?.stop()
         volunteerPortalService = null
         volunteerPortalServiceOrg = ""
-        stopOnboardingService()
+        // The Intégration board keeps listening so it stays readable; the gateway refuses its writes.
     }
     
     /**
@@ -3847,14 +3847,13 @@ class EventManagerViewModel(
     }
 
     /**
-     * Starts the board service when the admin area is open, the space is on, the org is known,
-     * Firestore is reachable and no mandatory update is pending; stops it otherwise, or when the
-     * write org changed. Main thread only, like [com.eventmanager.app.onboarding.OnboardingService.start].
+     * Starts the board service when the admin area is open, the space is on, the org is known and
+     * Firestore is reachable; stops it otherwise, or when the write org changed. A mandatory update
+     * does not stop it: the board stays readable and the gateway refuses its writes. Main thread only, like [com.eventmanager.app.onboarding.OnboardingService.start].
      */
     private fun ensureOnboardingService() {
         val org = resolveActiveFirebaseOrgIdForWrites().trim()
-        val wanted = !RequiredUpdateLock.isEngaged &&
-            _adminPanelActive.value &&
+        val wanted = _adminPanelActive.value &&
             _enabledSpaces.value.onboarding &&
             org.isNotBlank()
         if (!wanted) {
@@ -3880,6 +3879,7 @@ class EventManagerViewModel(
             },
             viewModelScope.launch {
                 service.loaded.first { it }
+                if (RequiredUpdateLock.isEngaged) return@launch
                 val months = settingsManagerCached?.getOnboardingArchiveMonths() ?: return@launch
                 runCatching { service.purgeArchives(months) }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }

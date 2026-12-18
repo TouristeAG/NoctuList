@@ -3348,7 +3348,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_column_move_right">Déplacer à droite</string>
     <string name="onboarding_column_delete">Supprimer</string>
     <string name="onboarding_column_add">Ajouter une colonne</string>
-    <string name="onboarding_column_delete_confirm">Les %1$d personnes de cette colonne iront dans « %2$s ».</string>
+    <string name="onboarding_column_delete_confirm">Les personnes de cette colonne iront dans « %1$s ».</string>
     <string name="onboarding_default_column_new">Nouvelles</string>
     <string name="onboarding_default_column_contacted">Contactées</string>
     <string name="onboarding_default_column_progress">En intégration</string>

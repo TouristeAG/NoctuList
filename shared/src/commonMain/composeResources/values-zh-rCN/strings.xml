@@ -3356,7 +3356,7 @@
     <string name="onboarding_column_move_right">向右移</string>
     <string name="onboarding_column_delete">删除</string>
     <string name="onboarding_column_add">添加列</string>
-    <string name="onboarding_column_delete_confirm">此列的 %1$d 人会移到“%2$s”。</string>
+    <string name="onboarding_column_delete_confirm">此列的人会移到“%1$s”。</string>
     <string name="onboarding_default_column_new">新加入</string>
     <string name="onboarding_default_column_contacted">已联系</string>
     <string name="onboarding_default_column_progress">迎新中</string>

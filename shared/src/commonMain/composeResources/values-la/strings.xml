@@ -3361,7 +3361,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_column_move_right">Move dextrorsum</string>
     <string name="onboarding_column_delete">Dele</string>
     <string name="onboarding_column_add">Adde columnam</string>
-    <string name="onboarding_column_delete_confirm">%1$d homines huius columnae in «%2$s» ibunt.</string>
+    <string name="onboarding_column_delete_confirm">Homines huius columnae in «%1$s» ibunt.</string>
     <string name="onboarding_default_column_new">Novi</string>
     <string name="onboarding_default_column_contacted">Appellati</string>
     <string name="onboarding_default_column_progress">In inductione</string>

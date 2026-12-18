@@ -77,7 +77,7 @@ import com.eventmanager.app.resources.onboarding_search
 import com.eventmanager.app.resources.onboarding_title
 import com.eventmanager.app.resources.onboarding_unavailable
 import com.eventmanager.app.resources.save
-import com.eventmanager.app.resources.update_dialog_required_notice
+import com.eventmanager.app.resources.update_required_message
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -164,7 +164,7 @@ private enum class ReadOnlyReason { OFFLINE, UPDATE }
 private sealed interface ColumnDialog {
     data object Add : ColumnDialog
     data class Rename(val column: OnboardingColumn) : ColumnDialog
-    data class Delete(val column: OnboardingColumn, val count: Int) : ColumnDialog
+    data class Delete(val column: OnboardingColumn) : ColumnDialog
 }
 
 @Composable
@@ -221,7 +221,7 @@ private fun BoardContent(
             if (editable && column.id != board.arrivalColumnId) {
                 val count = all.firstOrNull { it.column.id == column.id }?.cards?.size ?: 0
                 if (count > 0) {
-                    dialog = ColumnDialog.Delete(column, count)
+                    dialog = ColumnDialog.Delete(column)
                 } else {
                     write { service.deleteColumn(column.id) }
                 }
@@ -296,7 +296,6 @@ private fun BoardContent(
             onDismiss = { dialog = null },
         )
         is ColumnDialog.Delete -> OnboardingColumnDeleteDialog(
-            count = shownDialog.count,
             arrivalName = board.columns.firstOrNull { it.id == board.arrivalColumnId }?.name.orEmpty(),
             onConfirm = {
                 dialog = null
@@ -437,7 +436,7 @@ private fun ReadOnlyLine(reason: ReadOnlyReason, compact: Boolean) {
             stringResource(
                 when (reason) {
                     ReadOnlyReason.OFFLINE -> Res.string.firebase_pill_offline
-                    ReadOnlyReason.UPDATE -> Res.string.update_dialog_required_notice
+                    ReadOnlyReason.UPDATE -> Res.string.update_required_message
                 },
             ),
             style = MaterialTheme.typography.bodySmall,

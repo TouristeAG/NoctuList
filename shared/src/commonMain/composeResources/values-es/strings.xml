@@ -3356,7 +3356,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="onboarding_column_move_right">Mover a la derecha</string>
     <string name="onboarding_column_delete">Eliminar</string>
     <string name="onboarding_column_add">Añadir una columna</string>
-    <string name="onboarding_column_delete_confirm">Las %1$d personas de esta columna irán a «%2$s».</string>
+    <string name="onboarding_column_delete_confirm">Las personas de esta columna irán a «%1$s».</string>
     <string name="onboarding_default_column_new">Nuevas</string>
     <string name="onboarding_default_column_contacted">Contactadas</string>
     <string name="onboarding_default_column_progress">En integración</string>

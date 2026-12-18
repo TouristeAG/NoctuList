@@ -3351,7 +3351,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="onboarding_column_move_right">Move right</string>
     <string name="onboarding_column_delete">Delete</string>
     <string name="onboarding_column_add">Add a column</string>
-    <string name="onboarding_column_delete_confirm">The %1$d people in this column will go to “%2$s”.</string>
+    <string name="onboarding_column_delete_confirm">The people in this column will go to “%1$s”.</string>
     <string name="onboarding_default_column_new">New</string>
     <string name="onboarding_default_column_contacted">Contacted</string>
     <string name="onboarding_default_column_progress">Onboarding</string>
