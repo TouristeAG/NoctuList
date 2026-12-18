@@ -24,9 +24,6 @@ enum class SettingsChildId(val kind: SettingsChildKind) {
     CatalogVenues(SettingsChildKind.Link),
     CatalogCloakroom(SettingsChildKind.Link),
     CatalogGuestForms(SettingsChildKind.Link),
-    EmailVolunteers(SettingsChildKind.Anchor),
-    EmailGuests(SettingsChildKind.Anchor),
-    EmailSender(SettingsChildKind.Anchor),
     SyncConnection(SettingsChildKind.SubPage),
     SyncTeam(SettingsChildKind.SubPage),
     SyncBackup(SettingsChildKind.SubPage),
@@ -118,12 +115,8 @@ private fun fullNav(input: SettingsNavInput): List<SettingsNavGroup> {
                 },
             )
         )
-        add(
-            SettingsNavPage(
-                SettingsPageId.Email,
-                listOf(SettingsChildId.EmailVolunteers, SettingsChildId.EmailGuests, SettingsChildId.EmailSender),
-            )
-        )
+        // The e-mail page has its own tabs (volunteers, guests), so it lists no sub-category.
+        add(SettingsNavPage(SettingsPageId.Email))
         if (input.photoBoothEnabled) add(SettingsNavPage(SettingsPageId.PhotoBoothAdmin))
     }
     val data = buildList {

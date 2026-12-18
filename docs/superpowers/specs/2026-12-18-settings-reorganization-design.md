@@ -51,7 +51,7 @@ Chaque catégorie peut avoir des enfants de trois sortes :
 | Association | Association | Logo, Noms des rangs, Devise et crédits | ancre |
 | | Espaces | | |
 | | Catalogue | Types de shifts, Articles de vente, Lieux, Vestiaire, Formulaires guestlist | lien |
-| | E-mails | Bénévoles, Guests, Compte d'envoi | ancre |
+| | E-mails | (la page a déjà ses onglets Bénévoles / Guests) | |
 | | PhotoBooth | | |
 | Données | Synchronisation | Firebase : Connexion, Équipe, Sauvegarde. Sheets : Connexion, Synchronisation | sous-page |
 | | En ligne | Site public, Fonctions | ancre |

@@ -3495,9 +3495,6 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="settings_child_sales_items">Res venales</string>
     <string name="settings_child_venues">Loca</string>
     <string name="settings_child_guest_forms">Formulae indicis hospitum</string>
-    <string name="settings_child_email_volunteers">Voluntarii</string>
-    <string name="settings_child_email_guests">Hospites</string>
-    <string name="settings_child_email_sender">Ratio mittendi</string>
     <string name="settings_child_site">Situs publicus</string>
     <string name="settings_child_features">Functiones</string>
     <string name="settings_child_volunteers">Voluntarii</string>

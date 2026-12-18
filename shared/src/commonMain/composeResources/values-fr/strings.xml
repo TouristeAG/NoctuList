@@ -3482,9 +3482,6 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="settings_child_sales_items">Articles de vente</string>
     <string name="settings_child_venues">Lieux</string>
     <string name="settings_child_guest_forms">Formulaires guestlist</string>
-    <string name="settings_child_email_volunteers">Bénévoles</string>
-    <string name="settings_child_email_guests">Guests</string>
-    <string name="settings_child_email_sender">Compte d'envoi</string>
     <string name="settings_child_site">Site public</string>
     <string name="settings_child_features">Fonctions</string>
     <string name="settings_child_volunteers">Bénévoles</string>

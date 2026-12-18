@@ -539,17 +539,52 @@ actual fun SettingsScreen(
                 title = stringResource(Res.string.settings_category_association),
                 icon = Icons.Default.Business,
             ) {
-                DesktopAssociationLogoSettings(
-                    settingsManager = settingsManager,
-                    editable = canEditInstitutionSettings,
-                    onInstitutionLogoBytes = { viewModel.setInstitutionLogo(it) },
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.AssociationLogo),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    DesktopAssociationLogoSettings(
+                        settingsManager = settingsManager,
+                        editable = canEditInstitutionSettings,
+                        onInstitutionLogoBytes = { viewModel.setInstitutionLogo(it) },
+                    )
+                }
                 Spacer(Modifier.height(24.dp))
-                com.eventmanager.app.ui.components.settings.RankNamesSettingsSection(
-                    initial = remember { settingsManager.getCustomRankNames() },
+                Column(modifier = Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.AssociationRanks)) {
+                    com.eventmanager.app.ui.components.settings.RankNamesSettingsSection(
+                        initial = remember { settingsManager.getCustomRankNames() },
+                        editable = canEditInstitutionSettings,
+                        onChange = { viewModel.saveCustomRankNames(it) },
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+                // Currency and credit margin belong to the association, not to this device.
+                SettingsAnchorHeader(SettingsChildId.AssociationCurrency)
+                if (!canEditInstitutionSettings) {
+                    Text(
+                        stringResource(Res.string.institution_settings_firebase_admin_only),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                DesktopCurrencyPicker(
+                    selectedCurrency = settingsManager.getCurrencyCode(),
+                    onCurrencySelected = {
+                        settingsManager.saveCurrencyCode(it)
+                        viewModel.backupInstitutionSettingsToSheets()
+                    },
                     editable = canEditInstitutionSettings,
-                    onChange = { viewModel.saveCustomRankNames(it) },
                 )
+                if (enabledSpaces.pos) {
+                    Spacer(Modifier.height(12.dp))
+                    DesktopPurchaseCreditBufferSetting(
+                        settingsManager = settingsManager,
+                        onSyncedSettingChanged = {
+                            viewModel.backupInstitutionSettingsToSheets()
+                        },
+                        editable = canEditInstitutionSettings,
+                    )
+                }
             }
             DesktopSettingsCategory(
                 section = DesktopSettingsNav.Spaces,
@@ -609,6 +644,7 @@ actual fun SettingsScreen(
             title = stringResource(Res.string.settings_category_maintenance),
             icon = Icons.Default.Build,
         ) {
+                SettingsAnchorHeader(SettingsChildId.MaintenanceVolunteers)
                 Button(
                     onClick = { showActiveVolunteersDialog = true },
                     modifier = Modifier.fillMaxWidth(),
@@ -625,6 +661,8 @@ actual fun SettingsScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.cleanup_inactive_volunteers))
                 }
+                Spacer(Modifier.height(10.dp))
+                SettingsAnchorHeader(SettingsChildId.MaintenanceUpdates)
                 Button(
                     onClick = {
                         viewModel.checkForAppUpdates()
@@ -648,6 +686,8 @@ actual fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                Spacer(Modifier.height(10.dp))
+                SettingsAnchorHeader(SettingsChildId.MaintenanceReset)
                 OutlinedButton(
                     onClick = {
                         viewModel.clearAppData()
@@ -929,6 +969,7 @@ actual fun SettingsScreen(
                 }
             }
 
+            Spacer(Modifier.settingsAnchor(SettingsChildId.NfcSetup))
             DesktopNfcExpandSection(
                 title = stringResource(Res.string.desktop_nfc_setup_title),
                 expanded = nfcSetupHelpExpanded,
@@ -973,6 +1014,7 @@ actual fun SettingsScreen(
                 }
             }
 
+            Spacer(Modifier.settingsAnchor(SettingsChildId.NfcAdvanced))
             DesktopNfcExpandSection(
                 title = stringResource(Res.string.desktop_nfc_advanced_title),
                 expanded = nfcAdvancedExpanded,
@@ -1135,16 +1177,25 @@ actual fun SettingsScreen(
             var pageAnimationsEnabled by remember {
                 mutableStateOf(settingsManager.isPageAnimationsEnabled())
             }
-            DesktopSettingsToggleRow(
-                title = stringResource(Res.string.page_animations_title),
-                description = stringResource(Res.string.page_animations_description),
-                checked = pageAnimationsEnabled,
-                onCheckedChange = {
-                    pageAnimationsEnabled = it
-                    settingsManager.setPageAnimationsEnabled(it)
-                },
-            )
-            Spacer(Modifier.height(16.dp))
+            val pageAnimationsToggle: @Composable () -> Unit = {
+                DesktopSettingsToggleRow(
+                    title = stringResource(Res.string.page_animations_title),
+                    description = stringResource(Res.string.page_animations_description),
+                    checked = pageAnimationsEnabled,
+                    onCheckedChange = {
+                        pageAnimationsEnabled = it
+                        settingsManager.setPageAnimationsEnabled(it)
+                    },
+                )
+            }
+            // The full settings group the page under Theme, Animations and Display.
+            val isFullAppearance = variant == SettingsScreenVariant.Full
+            if (isFullAppearance) {
+                SettingsAnchorHeader(SettingsChildId.AppearanceTheme)
+            } else {
+                pageAnimationsToggle()
+                Spacer(Modifier.height(16.dp))
+            }
 
             var selectedThemeMode by remember { mutableStateOf(ThemeMode.fromString(settingsManager.getThemeMode())) }
 
@@ -1196,6 +1247,9 @@ actual fun SettingsScreen(
                 },
             )
 
+            Spacer(Modifier.height(18.dp))
+            SettingsAnchorHeader(SettingsChildId.AppearanceAnimations)
+            pageAnimationsToggle()
             Spacer(Modifier.height(8.dp))
 
             BackgroundAnimationSettingsSection(
@@ -1203,6 +1257,8 @@ actual fun SettingsScreen(
                 isDesktop = true,
                 target = BackgroundAnimationSettingsTarget.Admin,
             )
+            Spacer(Modifier.height(18.dp))
+            SettingsAnchorHeader(SettingsChildId.AppearanceDisplay)
             }
 
             var peopleCounterVisible by remember { mutableStateOf(settingsManager.isPeopleCounterVisible()) }
@@ -1303,20 +1359,13 @@ actual fun SettingsScreen(
                 },
                 editable = canEditInstitutionSettings,
             )
-            Spacer(modifier.height(12.dp))
-            DesktopCurrencyPicker(
-                selectedCurrency = settingsManager.getCurrencyCode(),
-                onCurrencySelected = {
-                    settingsManager.saveCurrencyCode(it)
-                    viewModel.backupInstitutionSettingsToSheets()
-                },
-                editable = canEditInstitutionSettings,
-            )
-            if (variant == SettingsScreenVariant.Full && enabledSpaces.pos) {
-                Spacer(modifier.height(12.dp))
-                DesktopPurchaseCreditBufferSetting(
-                    settingsManager = settingsManager,
-                    onSyncedSettingChanged = {
+            // In the full settings the currency and the credit margin are on the Association page.
+            if (variant != SettingsScreenVariant.Full) {
+                Spacer(Modifier.height(12.dp))
+                DesktopCurrencyPicker(
+                    selectedCurrency = settingsManager.getCurrencyCode(),
+                    onCurrencySelected = {
+                        settingsManager.saveCurrencyCode(it)
                         viewModel.backupInstitutionSettingsToSheets()
                     },
                     editable = canEditInstitutionSettings,

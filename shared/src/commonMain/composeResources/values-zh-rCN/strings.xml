@@ -3490,9 +3490,6 @@
     <string name="settings_child_sales_items">销售商品</string>
     <string name="settings_child_venues">场地</string>
     <string name="settings_child_guest_forms">嘉宾名单表单</string>
-    <string name="settings_child_email_volunteers">志愿者</string>
-    <string name="settings_child_email_guests">嘉宾</string>
-    <string name="settings_child_email_sender">发件账户</string>
     <string name="settings_child_site">公开网站</string>
     <string name="settings_child_features">功能</string>
     <string name="settings_child_volunteers">志愿者</string>

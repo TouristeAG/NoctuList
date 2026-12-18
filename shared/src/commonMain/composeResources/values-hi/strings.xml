@@ -3495,9 +3495,6 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="settings_child_sales_items">बिक्री की वस्तुएँ</string>
     <string name="settings_child_venues">स्थान</string>
     <string name="settings_child_guest_forms">गेस्ट लिस्ट फ़ॉर्म</string>
-    <string name="settings_child_email_volunteers">स्वयंसेवक</string>
-    <string name="settings_child_email_guests">अतिथि</string>
-    <string name="settings_child_email_sender">भेजने वाला खाता</string>
     <string name="settings_child_site">सार्वजनिक साइट</string>
     <string name="settings_child_features">सुविधाएँ</string>
     <string name="settings_child_volunteers">स्वयंसेवक</string>

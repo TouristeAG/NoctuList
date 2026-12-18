@@ -3490,9 +3490,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="settings_child_sales_items">Artículos de venta</string>
     <string name="settings_child_venues">Lugares</string>
     <string name="settings_child_guest_forms">Formularios de lista de invitados</string>
-    <string name="settings_child_email_volunteers">Voluntarios</string>
-    <string name="settings_child_email_guests">Invitados</string>
-    <string name="settings_child_email_sender">Cuenta de envío</string>
     <string name="settings_child_site">Sitio público</string>
     <string name="settings_child_features">Funciones</string>
     <string name="settings_child_volunteers">Voluntarios</string>

@@ -3485,9 +3485,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="settings_child_sales_items">Sales items</string>
     <string name="settings_child_venues">Venues</string>
     <string name="settings_child_guest_forms">Guest list forms</string>
-    <string name="settings_child_email_volunteers">Volunteers</string>
-    <string name="settings_child_email_guests">Guests</string>
-    <string name="settings_child_email_sender">Sender account</string>
     <string name="settings_child_site">Public site</string>
     <string name="settings_child_features">Features</string>
     <string name="settings_child_volunteers">Volunteers</string>

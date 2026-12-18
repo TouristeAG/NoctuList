@@ -3490,9 +3490,6 @@
     <string name="settings_child_sales_items">銷售商品</string>
     <string name="settings_child_venues">場地</string>
     <string name="settings_child_guest_forms">嘉賓名單表單</string>
-    <string name="settings_child_email_volunteers">志工</string>
-    <string name="settings_child_email_guests">嘉賓</string>
-    <string name="settings_child_email_sender">寄件帳戶</string>
     <string name="settings_child_site">公開網站</string>
     <string name="settings_child_features">功能</string>
     <string name="settings_child_volunteers">志工</string>

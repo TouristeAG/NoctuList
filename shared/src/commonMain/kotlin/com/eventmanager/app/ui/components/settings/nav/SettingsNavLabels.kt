@@ -57,9 +57,6 @@ fun settingsChildTitleRes(id: SettingsChildId): StringResource = when (id) {
     SettingsChildId.CatalogVenues -> Res.string.settings_child_venues
     SettingsChildId.CatalogCloakroom -> Res.string.cloakroom_management_title
     SettingsChildId.CatalogGuestForms -> Res.string.settings_child_guest_forms
-    SettingsChildId.EmailVolunteers -> Res.string.settings_child_email_volunteers
-    SettingsChildId.EmailGuests -> Res.string.settings_child_email_guests
-    SettingsChildId.EmailSender -> Res.string.settings_child_email_sender
     SettingsChildId.SyncConnection -> Res.string.sync_connection_page_title
     SettingsChildId.SyncTeam -> Res.string.sync_team_page_title
     SettingsChildId.SyncBackup -> Res.string.sync_backup_page_title
