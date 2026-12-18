@@ -41,7 +41,12 @@ fun personFromMap(id: String, map: Map<String, Any?>): OnboardingPerson? {
         ?.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }
         ?.toMap()
         ?: emptyMap()
-    val edited = map["edited"].asList().filterIsInstance<String>().toSet()
+    // Stored as { fieldId: true } so merge writes from two devices add up; an older list is accepted.
+    val editedRaw = map["edited"]
+    val edited = editedRaw.asMap()
+        ?.filterValues { it == true }
+        ?.keys
+        ?: editedRaw.asList().filterIsInstance<String>().toSet()
     val checks = map["checks"].asMap()
         ?.mapNotNull { (k, v) ->
             val m = v.asMap() ?: return@mapNotNull null
@@ -81,7 +86,7 @@ fun personToMap(person: OnboardingPerson): Map<String, Any?> = mapOf(
     "archivedAt" to person.archivedAt,
     "source" to sourceToMap(person.source),
     "fields" to person.fields.mapValues { cleanText(it.value) },
-    "edited" to person.edited.toList(),
+    "edited" to person.edited.associateWith { true },
     "checks" to person.checks.mapValues { (_, m) ->
         mapOf("on" to m.on, "at" to m.at, "by" to m.by)
     },

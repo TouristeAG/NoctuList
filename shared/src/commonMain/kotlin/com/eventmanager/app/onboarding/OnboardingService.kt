@@ -162,16 +162,14 @@ class OnboardingService(
     suspend fun setCheck(id: String, checkId: String, on: Boolean): Boolean =
         patch(id, mapOf("checks" to mapOf(checkId to mapOf("on" to on, "at" to clock(), "by" to actor()))))
 
-    suspend fun setField(id: String, fieldId: String, value: String): Boolean {
-        val person = find(id) ?: return false
-        return patch(
-            id,
-            mapOf(
-                "fields" to mapOf(fieldId to cleanText(value)),
-                "edited" to (person.edited + fieldId).toList(),
-            ),
-        )
-    }
+    /** Only this field's value and marker are sent, so corrections made elsewhere are kept. */
+    suspend fun setField(id: String, fieldId: String, value: String): Boolean = patch(
+        id,
+        mapOf(
+            "fields" to mapOf(fieldId to cleanText(value)),
+            "edited" to mapOf(fieldId to true),
+        ),
+    )
 
     suspend fun setNote(id: String, note: String): Boolean = patch(id, mapOf("note" to cleanText(note)))
 

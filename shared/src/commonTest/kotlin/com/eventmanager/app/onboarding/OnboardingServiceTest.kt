@@ -222,7 +222,28 @@ class OnboardingServiceTest {
         assertEquals("a@b.ch", stored.fields["f_email"])
         assertEquals("Léa", stored.fields["f_first"])
         assertTrue("f_email" in stored.edited)
-        assertEquals(setOf("fields", "edited", "lastModified"), gateway.payloads.last().second.keys)
+        assertEquals(mapOf("f_email" to true), gateway.docs["$PEOPLE/p1"]!!["edited"])
+        val sent = gateway.payloads.last().second
+        assertEquals(setOf("fields", "edited", "lastModified"), sent.keys)
+        assertEquals(mapOf("f_email" to "a@b.ch"), sent["fields"])
+        assertEquals(mapOf("f_email" to true), sent["edited"])
+    }
+
+    @Test
+    fun twoCorrectionsToOneCardBothStayEdited() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        gateway.seed(person("p1", fields = mapOf("f_a" to "1", "f_b" to "2")))
+        gateway.docs["$PEOPLE/p1"] = gateway.docs["$PEOPLE/p1"]!! + ("edited" to mapOf("f_a" to true))
+        gateway.seedBoard()
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+
+        assertTrue(service.setField("p1", "f_b", "deux"))
+
+        assertEquals(mapOf("f_a" to true, "f_b" to true), gateway.docs["$PEOPLE/p1"]!!["edited"])
+        assertEquals(setOf("f_a", "f_b"), gateway.stored("p1")!!.edited)
+        assertEquals(mapOf("f_b" to true), gateway.payloads.last().second["edited"])
     }
 
     @Test

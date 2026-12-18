@@ -32,6 +32,15 @@ class OnboardingCodecTest {
     }
 
     @Test
+    fun editedIsReadFromAMapAndFromALegacyList() {
+        val fromMap = personFromMap("a", base(mapOf("edited" to mapOf("f_a" to true, "f_b" to false, "f_c" to "yes"))))!!
+        assertEquals(setOf("f_a"), fromMap.edited)
+        val fromList = personFromMap("a", base(mapOf("edited" to listOf("f_a", "f_b", 3L))))!!
+        assertEquals(setOf("f_a", "f_b"), fromList.edited)
+        assertEquals(mapOf("f_last" to true), personToMap(person())["edited"])
+    }
+
+    @Test
     fun numbersComeBackAsLongOrDouble() {
         assertEquals(3.0, personFromMap("a", base(mapOf("order" to 3L)))!!.order)
         assertEquals(3.0, personFromMap("a", base(mapOf("order" to 3.0)))!!.order)
