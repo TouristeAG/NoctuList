@@ -97,6 +97,7 @@ internal enum class DesktopSettingsNav {
     Association,
     Spaces,
     PhotoBoothAdmin,
+    Onboarding,
     Email,
     Maintenance,
     Catalog,
@@ -231,6 +232,9 @@ actual fun SettingsScreen(
             add(DesktopSettingsNavItem(DesktopSettingsNav.Spaces, stringResource(Res.string.settings_category_spaces), Icons.Default.Apps))
             if (enabledSpaces.photobooth) {
                 add(DesktopSettingsNavItem(DesktopSettingsNav.PhotoBoothAdmin, stringResource(Res.string.photobooth_mode), Icons.Default.PhotoCamera))
+            }
+            if (enabledSpaces.onboarding) {
+                add(DesktopSettingsNavItem(DesktopSettingsNav.Onboarding, stringResource(Res.string.onboarding_title), Icons.Default.HowToReg))
             }
             add(DesktopSettingsNavItem(DesktopSettingsNav.Email, stringResource(Res.string.settings_category_email), Icons.Default.Email))
             add(DesktopSettingsNavItem(DesktopSettingsNav.Maintenance, stringResource(Res.string.settings_category_maintenance), Icons.Default.Build))
@@ -534,6 +538,16 @@ actual fun SettingsScreen(
                         service = { com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothServiceSection(viewModel) },
                     )
                     com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialogHost(photoBoothDialog, viewModel, canEditInstitutionSettings) { photoBoothDialog = null }
+                }
+            }
+            if (enabledSpaces.onboarding) {
+                DesktopSettingsCategory(
+                    section = DesktopSettingsNav.Onboarding,
+                    selectedSection = selectedSection,
+                    title = stringResource(Res.string.onboarding_title),
+                    icon = Icons.Default.HowToReg,
+                ) {
+                    com.eventmanager.app.ui.components.settings.OnboardingSettingsContent(viewModel, canEditInstitutionSettings)
                 }
             }
         }

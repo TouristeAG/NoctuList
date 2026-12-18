@@ -102,6 +102,7 @@ import com.eventmanager.app.R
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.ui.components.KeepAwakeSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeSettingRow
+import com.eventmanager.app.resources.onboarding_title
 import com.eventmanager.app.resources.photobooth_mode
 import com.eventmanager.app.resources.save
 import com.eventmanager.app.resources.settings_category_spaces
@@ -1940,6 +1941,7 @@ actual fun SettingsScreen(
     val enabledSpaces by viewModel.enabledSpaces.collectAsState()
     var showSpacesSettings by remember { mutableStateOf(false) }
     var showPhotoBoothAdmin by remember { mutableStateOf(false) }
+    var showOnboardingSettings by remember { mutableStateOf(false) }
 
     // Check if JSON key file exists on first load
     LaunchedEffect(Unit) {
@@ -2370,6 +2372,19 @@ actual fun SettingsScreen(
                         service = { com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothServiceSection(viewModel) },
                     )
                     com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialogHost(photoBoothDialog, viewModel, canEditInstitutionSettings) { photoBoothDialog = null }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+
+            if (enabledSpaces.onboarding) {
+                ExpandableSettingsCategory(
+                    title = stringResource(Res.string.onboarding_title),
+                    icon = Icons.Default.HowToReg,
+                    isExpanded = showOnboardingSettings,
+                    onToggleExpanded = { showOnboardingSettings = !showOnboardingSettings },
+                ) {
+                    com.eventmanager.app.ui.components.settings.OnboardingSettingsContent(viewModel, canEditInstitutionSettings)
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))

@@ -21,21 +21,17 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import com.eventmanager.app.onboarding.ONBOARDING_NAME_MAX
+import com.eventmanager.app.onboarding.cleanName
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.onboarding_column_delete
 import com.eventmanager.app.resources.onboarding_column_delete_confirm
 import org.jetbrains.compose.resources.stringResource
 
-/** Longest column name, in characters. */
-const val ONBOARDING_COLUMN_NAME_MAX = 40
-
-/** A column name as it is saved: trimmed and at most [ONBOARDING_COLUMN_NAME_MAX] characters. Blank means invalid. */
-fun cleanColumnName(raw: String): String = raw.trim().take(ONBOARDING_COLUMN_NAME_MAX).trim()
-
 /**
- * Asks for a column name, to add a column or rename one. [onConfirm] receives the cleaned name and
- * is never called with a blank one.
+ * Asks for a name, to add or rename a column, a follow-up box or a field. [onConfirm] receives the
+ * cleaned name ([cleanName]) and is never called with a blank one.
  */
 @Composable
 fun OnboardingColumnNameDialog(
@@ -48,7 +44,7 @@ fun OnboardingColumnNameDialog(
     var value by remember {
         mutableStateOf(TextFieldValue(initialName, selection = TextRange(0, initialName.length)))
     }
-    val cleaned = cleanColumnName(value.text)
+    val cleaned = cleanName(value.text)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val confirm = { if (cleaned.isNotEmpty()) onConfirm(cleaned) }
@@ -59,7 +55,7 @@ fun OnboardingColumnNameDialog(
             OutlinedTextField(
                 value = value,
                 onValueChange = { next ->
-                    value = if (next.text.length <= ONBOARDING_COLUMN_NAME_MAX) next else value
+                    value = if (next.text.length <= ONBOARDING_NAME_MAX) next else value
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(

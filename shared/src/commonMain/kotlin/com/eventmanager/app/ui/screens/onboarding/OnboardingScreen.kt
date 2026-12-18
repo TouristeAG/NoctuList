@@ -83,10 +83,36 @@ import com.eventmanager.app.resources.update_required_message
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** What the screen can do right now. */
 enum class OnboardingAccess { LOADING, UNAVAILABLE, READ_ONLY, EDIT }
+
+/** Why the space is read-only right now: a required update, or the server cannot be reached. */
+enum class OnboardingReadOnlyReason { OFFLINE, UPDATE }
+
+/**
+ * The reason the board and its settings cannot write right now, or null when they can. The same
+ * signals as the app: the update lock, and the sync pill's offline state (the server did not
+ * confirm the last snapshot).
+ */
+@Composable
+fun rememberOnboardingReadOnlyReason(viewModel: EventManagerViewModel): OnboardingReadOnlyReason? {
+    val syncStatus by viewModel.firebaseSyncStatus.collectAsState()
+    val locked by RequiredUpdateLock.engaged.collectAsState()
+    return when {
+        locked -> OnboardingReadOnlyReason.UPDATE
+        syncStatus.mode == FirebaseSyncTransport.OFFLINE -> OnboardingReadOnlyReason.OFFLINE
+        else -> null
+    }
+}
+
+/** The line that tells why the space is read-only. */
+fun onboardingReadOnlyMessage(reason: OnboardingReadOnlyReason): StringResource = when (reason) {
+    OnboardingReadOnlyReason.OFFLINE -> Res.string.firebase_pill_offline
+    OnboardingReadOnlyReason.UPDATE -> Res.string.update_required_message
+}
 
 /** How long the board may take to arrive before the screen says it cannot be loaded. */
 private const val LOAD_TIMEOUT_MS = 10_000L
@@ -95,23 +121,20 @@ private const val LOAD_TIMEOUT_MS = 10_000L
 @Composable
 fun OnboardingScreen(viewModel: EventManagerViewModel, isPhone: Boolean, modifier: Modifier = Modifier) {
     val service by viewModel.onboardingService.collectAsState()
-    val syncStatus by viewModel.firebaseSyncStatus.collectAsState()
-    val locked by RequiredUpdateLock.engaged.collectAsState()
-    // The same signal as the app's sync pill: offline means the server did not confirm the last snapshot.
-    val offline = syncStatus.mode == FirebaseSyncTransport.OFFLINE
+    val readOnly = rememberOnboardingReadOnlyReason(viewModel)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = isPhone || maxWidth < 600.dp
         val current = service
         if (current == null) {
             UnavailableContent(compact)
         } else {
-            OnboardingServiceContent(current, compact, locked, offline)
+            OnboardingServiceContent(current, compact, readOnly)
         }
     }
 }
 
 @Composable
-private fun OnboardingServiceContent(service: OnboardingService, compact: Boolean, locked: Boolean, offline: Boolean) {
+private fun OnboardingServiceContent(service: OnboardingService, compact: Boolean, readOnly: OnboardingReadOnlyReason?) {
     val people by service.people.collectAsState()
     val board by service.board.collectAsState()
     val fields by service.fields.collectAsState()
@@ -134,7 +157,7 @@ private fun OnboardingServiceContent(service: OnboardingService, compact: Boolea
     val access = when {
         !loaded -> if (timedOut) OnboardingAccess.UNAVAILABLE else OnboardingAccess.LOADING
         shownBoard == null -> if (defaultsDone || timedOut) OnboardingAccess.UNAVAILABLE else OnboardingAccess.LOADING
-        locked || offline -> OnboardingAccess.READ_ONLY
+        readOnly != null -> OnboardingAccess.READ_ONLY
         else -> OnboardingAccess.EDIT
     }
     when (access) {
@@ -150,17 +173,11 @@ private fun OnboardingServiceContent(service: OnboardingService, compact: Boolea
                 fields = fields,
                 compact = compact,
                 editable = access == OnboardingAccess.EDIT,
-                readOnlyReason = when {
-                    access == OnboardingAccess.EDIT -> null
-                    locked -> ReadOnlyReason.UPDATE
-                    else -> ReadOnlyReason.OFFLINE
-                },
+                readOnlyReason = if (access == OnboardingAccess.EDIT) null else readOnly,
             )
         }
     }
 }
-
-private enum class ReadOnlyReason { OFFLINE, UPDATE }
 
 /** A dialog the board can show. */
 private sealed interface ColumnDialog {
@@ -177,7 +194,7 @@ private fun BoardContent(
     fields: List<OnboardingField>,
     compact: Boolean,
     editable: Boolean,
-    readOnlyReason: ReadOnlyReason?,
+    readOnlyReason: OnboardingReadOnlyReason?,
 ) {
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
@@ -473,7 +490,7 @@ internal fun SearchPill(query: String, onQuery: (String) -> Unit, modifier: Modi
 }
 
 @Composable
-private fun ReadOnlyLine(reason: ReadOnlyReason, compact: Boolean) {
+private fun ReadOnlyLine(reason: OnboardingReadOnlyReason, compact: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -490,12 +507,7 @@ private fun ReadOnlyLine(reason: ReadOnlyReason, compact: Boolean) {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            stringResource(
-                when (reason) {
-                    ReadOnlyReason.OFFLINE -> Res.string.firebase_pill_offline
-                    ReadOnlyReason.UPDATE -> Res.string.update_required_message
-                },
-            ),
+            stringResource(onboardingReadOnlyMessage(reason)),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
         )

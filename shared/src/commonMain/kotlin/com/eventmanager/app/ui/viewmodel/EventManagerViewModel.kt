@@ -1357,6 +1357,24 @@ class EventManagerViewModel(
         _photoBoothAutoDelete.value = PhotoBoothAutoDelete.decode(settings.getPhotoBoothAutoDeleteRaw())
     }
 
+    private val _onboardingArchiveMonths = MutableStateFlow(settingsManagerCached?.getOnboardingArchiveMonths() ?: 12)
+
+    /** After how many months the Intégration archives are deleted; 0 means never. */
+    val onboardingArchiveMonths: StateFlow<Int> = _onboardingArchiveMonths.asStateFlow()
+
+    fun setOnboardingArchiveMonths(months: Int) {
+        val settings = settingsManagerCached ?: return
+        if (getActiveBackendType() != BackendType.FIREBASE) return
+        settings.setOnboardingArchiveMonths(months)
+        publishOnboardingSettings()
+        backupInstitutionSettingsToSheets()
+    }
+
+    private fun publishOnboardingSettings() {
+        val settings = settingsManagerCached ?: return
+        _onboardingArchiveMonths.value = settings.getOnboardingArchiveMonths()
+    }
+
     private val _photoBoothServer = MutableStateFlow(com.eventmanager.app.photobooth.PhotoBoothServerState.from(null))
 
     /** What the published server offers the booth: e-mail and the automatic deletion. */
@@ -2420,6 +2438,7 @@ class EventManagerViewModel(
             SettingsManager.remoteInstitutionSettingsRevision.collect {
                 publishEnabledSpaces()
                 publishPhotoBoothSettings()
+                publishOnboardingSettings()
             }
         }
         // Ensure volunteer activity is calculated after initial data load
@@ -8103,6 +8122,7 @@ class EventManagerViewModel(
                 publishAnnouncementsBilleterieSendEnabled()
                 publishEnabledSpaces()
                 publishPhotoBoothSettings()
+                publishOnboardingSettings()
                 publishPosSubcategories()
                 publishTemporaryGuestSettings()
                 publishGuestFormSettings()
