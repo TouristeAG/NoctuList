@@ -539,15 +539,25 @@ class EventManagerViewModel(
         return getFirebaseLastSingleOrgId()
     }
 
-    fun onAdminAuthSuccess() {
+    /**
+     * [adminName] is the display name of the person who just authenticated (shown as "par …" on the
+     * Intégration follow-up marks). Never an e-mail, a uid or a card id; "" when no name is known.
+     */
+    fun onAdminAuthSuccess(adminName: String = "") {
         _adminAuthenticatedOrgId.value = resolveAdminAuthTargetOrgId().trim().takeIf { it.isNotBlank() }
         _adminReauthPreviousOrgId.value = null
+        adminSessionName = adminName
     }
 
     fun clearAdminAuthSession() {
         _adminAuthenticatedOrgId.value = null
         _adminReauthPreviousOrgId.value = null
+        adminSessionName = ""
     }
+
+    /** Name of the admin of the current session, read by the board service at each write. */
+    @Volatile
+    private var adminSessionName: String = ""
 
     fun isAdminOrgReauthPending(): Boolean = _adminReauthPreviousOrgId.value != null
 
@@ -3887,8 +3897,8 @@ class EventManagerViewModel(
             orgId = org,
             gateway = gateway,
             newId = NanoIdGenerator::generateGuestFormId,
-            // The ViewModel does not keep the name of the admin who opened this session.
-            actor = { "" },
+            // Read at each write: the session name may be set or cleared after the service starts.
+            actor = { com.eventmanager.app.onboarding.actorName(adminSessionName) },
         )
         onboardingServiceOrg = org
         service.start()

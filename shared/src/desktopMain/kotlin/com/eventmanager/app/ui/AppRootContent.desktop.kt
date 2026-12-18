@@ -440,8 +440,8 @@ actual fun AppRootContent(
                     AdminAuthRoute(
                         platformContext = platformContext,
                         viewModel = viewModel,
-                        onAuthSuccess = {
-                            viewModel.onAdminAuthSuccess()
+                        onAuthSuccess = { adminName ->
+                            viewModel.onAdminAuthSuccess(adminName)
                             showAdminAuth = false
                         },
                         onBack = {

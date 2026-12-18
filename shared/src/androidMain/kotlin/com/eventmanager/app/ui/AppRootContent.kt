@@ -552,8 +552,8 @@ actual fun AppRootContent(
                         AdminAuthRoute(
                             platformContext = platformContext,
                             viewModel = viewModel,
-                            onAuthSuccess = {
-                                viewModel.onAdminAuthSuccess()
+                            onAuthSuccess = { adminName ->
+                                viewModel.onAdminAuthSuccess(adminName)
                                 showAdminAuth = false
                             },
                             onBack = {
@@ -1042,6 +1042,7 @@ actual fun AppRootContent(
         }
         val adminSpaces by viewModel.enabledSpaces.collectAsState()
         val adminTabs = remember(adminSpaces) { adminTabsFor(adminSpaces) }
+        val onboardingUnseen by viewModel.onboardingUnseenCount.collectAsState()
         // The swipe handler is installed once; it reads the current list through this.
         val currentAdminTabs by rememberUpdatedState(adminTabs)
         // The space turned off (here or on another device) while its tab was open.
@@ -1162,15 +1163,17 @@ actual fun AppRootContent(
                                             animationSpec = if (pageAnimationsEnabled) spring(stiffness = Spring.StiffnessMedium) else spring(stiffness = Spring.StiffnessHigh),
                                             label = "bottom_icon_scale"
                                         )
-                                        Icon(
-                                            icon,
-                                            contentDescription = title,
-                                            modifier = Modifier.size(20.dp).graphicsLayer(scaleX = scale, scaleY = scale),
-                                            tint = if (selectedTab == index) 
-                                                MaterialTheme.colorScheme.onPrimaryContainer 
-                                            else 
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        AdminTabBadge(if (index == AdminTab.Onboarding.index) onboardingUnseen else 0) {
+                                            Icon(
+                                                icon,
+                                                contentDescription = title,
+                                                modifier = Modifier.size(20.dp).graphicsLayer(scaleX = scale, scaleY = scale),
+                                                tint = if (selectedTab == index)
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                else
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = title,
@@ -1234,11 +1237,13 @@ actual fun AppRootContent(
                                             animationSpec = if (pageAnimationsEnabled) spring(stiffness = Spring.StiffnessMedium) else spring(stiffness = Spring.StiffnessHigh),
                                             label = "bottom_icon_scale_tablet"
                                         )
-                                        Icon(
-                                            icon,
-                                            contentDescription = title,
-                                            modifier = Modifier.size(20.dp).graphicsLayer(scaleX = scale, scaleY = scale)
-                                        )
+                                        AdminTabBadge(if (index == AdminTab.Onboarding.index) onboardingUnseen else 0) {
+                                            Icon(
+                                                icon,
+                                                contentDescription = title,
+                                                modifier = Modifier.size(20.dp).graphicsLayer(scaleX = scale, scaleY = scale)
+                                            )
+                                        }
                                     },
                                     label = {
                                         Text(
@@ -3334,4 +3339,14 @@ fun SalesSheetItemManagementScreenWithViewModel(
         onBack = _onBack,
         viewModel = viewModel
     )
+}
+
+/** Wraps a tab icon in a Material badge when [count] is positive ("99+" above 99), like the desktop navigation. */
+@Composable
+private fun AdminTabBadge(count: Int, icon: @Composable () -> Unit) {
+    if (count <= 0) {
+        icon()
+        return
+    }
+    BadgedBox(badge = { Badge { Text(if (count > 99) "99+" else count.toString()) } }) { icon() }
 }

@@ -70,7 +70,8 @@ private enum class SyncStepVisualState { Pending, Active, Done }
 fun AdminAuthRoute(
     platformContext: PlatformContext,
     viewModel: EventManagerViewModel,
-    onAuthSuccess: () -> Unit,
+    /** Receives the display name of the person who authenticated, "" when unknown. */
+    onAuthSuccess: (adminName: String) -> Unit,
     onBack: () -> Unit,
 ) {
     val guests by viewModel.guests.collectAsState()
@@ -98,7 +99,8 @@ fun AdminAuthScreen(
     volunteers: List<Volunteer>,
     guests: List<Guest>,
     isSyncing: Boolean,
-    onAuthSuccess: () -> Unit,
+    /** Receives the display name of the person who authenticated, "" when unknown. */
+    onAuthSuccess: (adminName: String) -> Unit,
     onBack: () -> Unit
 ) {
     val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
@@ -202,9 +204,10 @@ fun AdminAuthScreen(
     }
 
     LaunchedEffect(authState) {
-        if (authState is AuthState.AccessGranted) {
+        val granted = authState
+        if (granted is AuthState.AccessGranted) {
             delay(800)
-            onAuthSuccess()
+            onAuthSuccess(granted.name)
         }
     }
 

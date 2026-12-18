@@ -90,6 +90,17 @@ fun orderBetween(before: Double?, after: Double?): Double = when {
 fun gapTooTight(before: Double?, after: Double?): Boolean =
     before != null && after != null && (after - before) < GAP_MIN
 
+/** Name stored in a mark's `by`: trimmed, single spaces, at most 60 characters, "" for null or blank. */
+fun actorName(raw: String?): String {
+    val clean = raw.orEmpty().trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+    if (clean.length <= ACTOR_NAME_MAX) return clean
+    var cut = clean.take(ACTOR_NAME_MAX)
+    if (cut.last().isHighSurrogate()) cut = cut.dropLast(1)
+    return cut.trimEnd()
+}
+
+private const val ACTOR_NAME_MAX = 60
+
 fun unseenCount(people: List<OnboardingPerson>): Int =
     people.count { it.status == OnboardingStatus.ACTIVE && !it.seen }
 
