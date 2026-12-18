@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,6 +62,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -117,10 +120,12 @@ import com.eventmanager.app.onboarding.SheetField
 import com.eventmanager.app.onboarding.answerNeedsSave
 import com.eventmanager.app.onboarding.displayName
 import com.eventmanager.app.onboarding.initials
+import com.eventmanager.app.onboarding.isWideSheetValue
 import com.eventmanager.app.onboarding.noteFromRemote
 import com.eventmanager.app.onboarding.noteNeedsSave
 import com.eventmanager.app.onboarding.receivedAt
 import com.eventmanager.app.onboarding.sheetContent
+import com.eventmanager.app.onboarding.sheetKeyRows
 import com.eventmanager.app.onboarding.showOtherAnswers
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformBackHandler
@@ -185,10 +190,11 @@ internal fun OnboardingAvatar(name: String, unseen: Boolean, size: Dp) {
             .background(if (unseen) scheme.primaryContainer else scheme.secondaryContainer),
         contentAlignment = Alignment.Center,
     ) {
+        val fontSize = (size.value * 0.35f).sp
         Text(
             initials(name),
+            style = centeredLabelStyle(fontSize, fontSize),
             color = if (unseen) scheme.onPrimaryContainer else scheme.onSecondaryContainer,
-            fontSize = (size.value * 0.35f).sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
@@ -451,8 +457,9 @@ private fun PersonSheet(
         ) {
             if (content.primary.isNotEmpty()) {
                 Block {
-                    content.primary.forEachIndexed { index, item ->
-                        if (index > 0) RowDivider()
+                    // Short values two by two, e-mail and phone on their own row with their copy button;
+                    // the value being edited takes the whole width.
+                    val primaryRow: @Composable (SheetField, Modifier) -> Unit = { item, modifier ->
                         PrimaryRow(
                             field = item.field,
                             value = item.value,
@@ -471,7 +478,21 @@ private fun PersonSheet(
                                 draft.editingId = null
                                 refocus()
                             },
+                            showIcon = isWideSheetValue(item.field),
+                            modifier = modifier,
                         )
+                    }
+                    sheetKeyRows(content.primary, draft.editingId).forEachIndexed { index, row ->
+                        if (index > 0) RowDivider()
+                        if (row.size == 1) {
+                            primaryRow(row[0], Modifier)
+                        } else {
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                                primaryRow(row[0], Modifier.weight(1f).fillMaxHeight())
+                                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                primaryRow(row[1], Modifier.weight(1f).fillMaxHeight())
+                            }
+                        }
                     }
                 }
             }
@@ -771,16 +792,18 @@ private fun PrimaryRow(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
     showIcon: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val copyable = (field.target == OnboardingTarget.EMAIL || field.target == OnboardingTarget.PHONE) && value.isNotBlank()
     val hasButton = editing || copyable
+    // Every row is at least 56 dp and its buttons 40 dp, so rows with and without a copy button match.
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 56.dp)
             .clickable(enabled = editable && !editing, onClickLabel = stringResource(Res.string.edit), onClick = onStartEdit)
-            .padding(start = 16.dp, end = if (hasButton) 6.dp else 16.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = 16.dp, end = if (hasButton) 8.dp else 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showIcon) {
@@ -814,10 +837,10 @@ private fun PrimaryRow(
         }
         if (editing) {
             Spacer(Modifier.width(4.dp))
-            IconButton(onClick = onConfirm, enabled = editable) {
+            IconButton(onClick = onConfirm, enabled = editable, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Filled.Check, contentDescription = stringResource(Res.string.save), tint = scheme.primary)
             }
-            IconButton(onClick = onCancel) {
+            IconButton(onClick = onCancel, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.cancel), tint = scheme.onSurfaceVariant)
             }
         } else if (copyable) {
@@ -931,10 +954,13 @@ private fun CopyButton(value: String) {
             copied = false
         }
     }
-    IconButton(onClick = {
-        clipboard.setText(AnnotatedString(value))
-        copied = true
-    }) {
+    IconButton(
+        onClick = {
+            clipboard.setText(AnnotatedString(value))
+            copied = true
+        },
+        modifier = Modifier.size(40.dp),
+    ) {
         Icon(
             if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy,
             contentDescription = stringResource(Res.string.portal_password_copy),
@@ -1026,14 +1052,16 @@ private fun SheetActions(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            // Archive and restore in a neutral colour: only Delete, which cannot be undone, is in the error colour.
+            val neutral = ButtonDefaults.textButtonColors(contentColor = scheme.onSurfaceVariant)
             if (archived) {
-                TextButton(onClick = onRestore, enabled = enabled) {
+                TextButton(onClick = onRestore, enabled = enabled, colors = neutral) {
                     Icon(Icons.Outlined.Unarchive, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.onboarding_restore), maxLines = 1)
                 }
             } else {
-                TextButton(onClick = onArchive, enabled = enabled) {
+                TextButton(onClick = onArchive, enabled = enabled, colors = neutral) {
                     Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.onboarding_archive), maxLines = 1)

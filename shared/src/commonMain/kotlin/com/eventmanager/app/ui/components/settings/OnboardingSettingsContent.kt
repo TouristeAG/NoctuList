@@ -34,6 +34,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,6 +53,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +101,10 @@ private val ARCHIVE_MONTHS = listOf(0, 6, 12, 24)
 
 /** Width of the "En avant" and "Actif" columns of the fields block, so headers sit over their controls. */
 private val FieldToggleWidth = 72.dp
+private val FieldTargetWidth = 176.dp
+
+/** An inactive field stays listed but reads as set aside. */
+private const val InactiveFieldAlpha = 0.6f
 private val IconSlot = 40.dp
 
 /** Under this width the field and column rows take two lines. */
@@ -381,7 +392,10 @@ private fun FieldsBlock(
     }
 }
 
-/** Titles over the star and the switch of every field row. */
+/**
+ * Titles over the columns of the field rows: the question, the NoctuList field it fills, the star and
+ * the switch. Narrow, where a row takes two lines, only the star and the switch are titled.
+ */
 @Composable
 private fun FieldsHeader(compact: Boolean) {
     Row(
@@ -390,24 +404,30 @@ private fun FieldsHeader(compact: Boolean) {
             .padding(start = SettingsKitDefaults.RowHorizontalPadding, end = 8.dp, top = 10.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.weight(1f))
-        HeaderText(stringResource(Res.string.onboarding_settings_field_primary))
-        HeaderText(stringResource(Res.string.onboarding_settings_field_active))
+        if (compact) {
+            Spacer(Modifier.weight(1f))
+        } else {
+            HeaderText(stringResource(Res.string.onboarding_settings_field_question), Modifier.weight(1f), TextAlign.Start)
+            Spacer(Modifier.width(8.dp))
+            HeaderText(stringResource(Res.string.onboarding_settings_field_target), Modifier.width(FieldTargetWidth), TextAlign.Start)
+        }
+        HeaderText(stringResource(Res.string.onboarding_settings_field_primary), Modifier.width(FieldToggleWidth))
+        HeaderText(stringResource(Res.string.onboarding_settings_field_active), Modifier.width(FieldToggleWidth))
         if (!compact) Spacer(Modifier.width(IconSlot))
     }
 }
 
 @Composable
-private fun HeaderText(text: String) {
+private fun HeaderText(text: String, modifier: Modifier, align: TextAlign = TextAlign.Center) {
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
+        textAlign = align,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.width(FieldToggleWidth),
+        modifier = modifier,
     )
 }
 
@@ -423,15 +443,17 @@ private fun FieldRow(
     onDelete: () -> Unit,
 ) {
     val deletable = field.sourceKey.isBlank()
+    val dim = if (field.active) 1f else InactiveFieldAlpha
     val label: @Composable (Modifier) -> Unit = { modifier ->
+        // A long question wraps on a second line before it is cut.
         Text(
             field.label,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = modifier.alpha(if (enabled) 1f else SettingsKitDefaults.DisabledAlpha),
+            modifier = modifier.alpha((if (enabled) 1f else SettingsKitDefaults.DisabledAlpha) * dim),
         )
     }
     val target: @Composable (Modifier) -> Unit = { modifier ->
@@ -442,7 +464,7 @@ private fun FieldRow(
             enabled = enabled,
             onPick = onTarget,
             fillWidth = true,
-            modifier = modifier,
+            modifier = modifier.alpha(dim),
         )
     }
     val toggles: @Composable () -> Unit = {
@@ -489,22 +511,31 @@ private fun FieldRow(
                 RowIcon(Icons.Outlined.Edit, stringResource(Res.string.onboarding_column_rename), enabled, onRename)
             }
             Spacer(Modifier.width(8.dp))
-            target(Modifier.width(176.dp))
+            target(Modifier.width(FieldTargetWidth))
             toggles()
             delete()
         }
     }
 }
 
+/** The "highlighted" star: primary when on, outline when off, and the standard disabled colour when it cannot change. */
 @Composable
 private fun StarToggle(on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    IconToggleButton(checked = on, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.size(IconSlot)) {
+    IconToggleButton(
+        checked = on,
+        onCheckedChange = onChange,
+        enabled = enabled,
+        modifier = Modifier.size(IconSlot),
+        colors = IconButtonDefaults.iconToggleButtonColors(
+            contentColor = scheme.outline,
+            checkedContentColor = scheme.primary,
+            disabledContentColor = scheme.onSurface.copy(alpha = 0.38f),
+        ),
+    ) {
         Icon(
             if (on) Icons.Filled.Star else Icons.Outlined.StarOutline,
             contentDescription = stringResource(Res.string.onboarding_settings_field_primary),
-            tint = (if (on) scheme.primary else scheme.outline)
-                .copy(alpha = if (enabled) 1f else SettingsKitDefaults.DisabledAlpha),
             modifier = Modifier.size(20.dp),
         )
     }
@@ -675,24 +706,32 @@ private fun CheckChip(name: String, onRemove: (() -> Unit)?) {
     }
 }
 
+/** The chip that adds a follow-up box, as in the mockup: dashed outline, primary text. */
 @Composable
 private fun AddChip(onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = ChipShape,
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, scheme.outlineVariant),
-        contentColor = scheme.onSurface,
-        modifier = Modifier.clip(ChipShape).clickable(role = Role.Button, onClick = onClick),
+    val stroke = scheme.outlineVariant
+    Row(
+        modifier = Modifier
+            .height(ChipHeight)
+            .clip(ChipShape)
+            .drawBehind {
+                val width = 1.dp.toPx()
+                drawRoundRect(
+                    color = stroke,
+                    topLeft = Offset(width / 2, width / 2),
+                    size = Size(size.width - width, size.height - width),
+                    cornerRadius = CornerRadius(8.dp.toPx() - width / 2),
+                    style = Stroke(width = width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
+                )
+            }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 8.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.height(ChipHeight).padding(start = 8.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(Res.string.add), style = MaterialTheme.typography.labelLarge)
-        }
+        Icon(Icons.Filled.Add, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(Res.string.add), style = MaterialTheme.typography.labelLarge, color = scheme.primary)
     }
 }
 
@@ -732,7 +771,7 @@ private fun AdminLine() {
     Text(
         stringResource(Res.string.onboarding_settings_admin_only),
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(
             start = SettingsKitDefaults.RowHorizontalPadding,
             end = SettingsKitDefaults.RowHorizontalPadding,
@@ -764,7 +803,12 @@ private fun RowIcon(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(IconSlot)) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(IconSlot),
+        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+    ) {
         Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
     }
 }

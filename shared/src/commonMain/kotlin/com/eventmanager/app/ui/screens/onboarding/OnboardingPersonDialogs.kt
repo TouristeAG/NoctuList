@@ -1,6 +1,7 @@
 package com.eventmanager.app.ui.screens.onboarding
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.AlertDialog
@@ -47,8 +50,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -69,6 +74,7 @@ import com.eventmanager.app.resources.back
 import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.close
 import com.eventmanager.app.resources.onboarding_add
+import com.eventmanager.app.resources.onboarding_add_more_fields
 import com.eventmanager.app.resources.onboarding_add_title
 import com.eventmanager.app.resources.onboarding_archived_on
 import com.eventmanager.app.resources.onboarding_archives
@@ -77,12 +83,19 @@ import com.eventmanager.app.resources.onboarding_delete
 import com.eventmanager.app.resources.onboarding_delete_confirm
 import com.eventmanager.app.resources.onboarding_no_name
 import com.eventmanager.app.resources.onboarding_restore
+import com.eventmanager.app.resources.onboarding_search_empty
 import com.eventmanager.app.ui.components.DialogWindowFollowsScreenSize
 import org.jetbrains.compose.resources.stringResource
 
+/** Largest height of the add dialog; it never comes closer than [AddDialogMargin] to the window's edges. */
+private val AddDialogMaxHeight = 640.dp
+private val AddDialogMargin = 24.dp
+
 /**
- * Adds a person by hand: one field per active field, in order. [onAdd] receives the trimmed values,
- * without the blank ones, and is only reachable with at least one value and while [enabled].
+ * Adds a person by hand. The highlighted fields come first; the other active fields wait behind an
+ * "Other fields" row, closed at first. The dialog is at most 640 dp tall and 48 dp shorter than the
+ * window, and its fields scroll inside. [onAdd] receives the trimmed values, without the blank ones,
+ * and is only reachable with at least one value and while [enabled].
  */
 @Composable
 fun OnboardingAddDialog(
@@ -92,6 +105,10 @@ fun OnboardingAddDialog(
     onDismiss: () -> Unit,
 ) {
     val active = remember(fields) { fields.filter { it.active } }
+    // Without any highlighted field, every active field shows at once.
+    val first = remember(active) { active.filter { it.primary }.ifEmpty { active } }
+    val more = remember(active, first) { active.filter { it !in first } }
+    var moreOpen by remember { mutableStateOf(false) }
     val values = remember { mutableStateMapOf<String, String>() }
     val cleaned = active
         .associate { it.id to values[it.id].orEmpty().trim() }
@@ -99,52 +116,124 @@ fun OnboardingAddDialog(
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
     val confirm = { if (enabled && cleaned.isNotEmpty()) onAdd(cleaned) }
-    AlertDialog(
+    val shown = if (moreOpen) first + more else first
+    val scheme = MaterialTheme.colorScheme
+
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.onboarding_add_title)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+    ) {
+        DialogWindowFollowsScreenSize()
+        BoxWithConstraints(Modifier.fillMaxSize().padding(AddDialogMargin), contentAlignment = Alignment.Center) {
+            Surface(
+                modifier = Modifier
+                    .widthIn(min = 280.dp, max = 560.dp)
+                    .heightIn(max = minOf(maxHeight, AddDialogMaxHeight)),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = scheme.surfaceContainerHigh,
             ) {
-                active.forEachIndexed { index, field ->
-                    val last = index == active.lastIndex
-                    OutlinedTextField(
-                        value = values[field.id].orEmpty(),
-                        onValueChange = { values[field.id] = it.take(OnboardingLimits.TEXT) },
-                        label = { Text(field.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = when (field.target) {
-                                OnboardingTarget.EMAIL, OnboardingTarget.PHONE -> KeyboardCapitalization.None
-                                OnboardingTarget.FIRST_NAME, OnboardingTarget.LAST_NAME, OnboardingTarget.FULL_NAME ->
-                                    KeyboardCapitalization.Words
-                                else -> KeyboardCapitalization.Sentences
-                            },
-                            keyboardType = when (field.target) {
-                                OnboardingTarget.EMAIL -> KeyboardType.Email
-                                OnboardingTarget.PHONE -> KeyboardType.Phone
-                                else -> KeyboardType.Text
-                            },
-                            imeAction = if (last) ImeAction.Done else ImeAction.Next,
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { confirm() }),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier),
+                Column(Modifier.padding(top = 24.dp, bottom = 18.dp)) {
+                    Text(
+                        stringResource(Res.string.onboarding_add_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = scheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 24.dp),
                     )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 24.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        shown.forEachIndexed { index, field ->
+                            if (index == first.size) MoreFieldsRow(open = true) { moreOpen = false }
+                            AddField(
+                                field = field,
+                                value = values[field.id].orEmpty(),
+                                onValue = { values[field.id] = it.take(OnboardingLimits.TEXT) },
+                                last = index == shown.lastIndex,
+                                onDone = confirm,
+                                modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                            )
+                        }
+                        if (!moreOpen && more.isNotEmpty()) MoreFieldsRow(open = false) { moreOpen = true }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    ) {
+                        TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                        TextButton(onClick = confirm, enabled = enabled && cleaned.isNotEmpty()) {
+                            Text(stringResource(Res.string.onboarding_add))
+                        }
+                    }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = confirm, enabled = enabled && cleaned.isNotEmpty()) {
-                Text(stringResource(Res.string.onboarding_add))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-        },
+        }
+    }
+}
+
+@Composable
+private fun AddField(
+    field: OnboardingField,
+    value: String,
+    onValue: (String) -> Unit,
+    last: Boolean,
+    onDone: () -> Unit,
+    modifier: Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValue,
+        label = { Text(field.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            capitalization = when (field.target) {
+                OnboardingTarget.EMAIL, OnboardingTarget.PHONE -> KeyboardCapitalization.None
+                OnboardingTarget.FIRST_NAME, OnboardingTarget.LAST_NAME, OnboardingTarget.FULL_NAME ->
+                    KeyboardCapitalization.Words
+                else -> KeyboardCapitalization.Sentences
+            },
+            keyboardType = when (field.target) {
+                OnboardingTarget.EMAIL -> KeyboardType.Email
+                OnboardingTarget.PHONE -> KeyboardType.Phone
+                else -> KeyboardType.Text
+            },
+            imeAction = if (last) ImeAction.Done else ImeAction.Next,
+        ),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        modifier = modifier.fillMaxWidth(),
     )
+}
+
+/** The row that shows or hides the fields that are not highlighted. */
+@Composable
+private fun MoreFieldsRow(open: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(Res.string.onboarding_add_more_fields),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+            contentDescription = null,
+            tint = scheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
 }
 
 /** Asks before deleting [name] for good. */
@@ -210,23 +299,24 @@ fun OnboardingArchivesDialog(
                 shape = RoundedCornerShape(if (compact) 0.dp else 24.dp),
                 color = MaterialTheme.colorScheme.background,
             ) {
-                // The list keeps a readable width inside the large window.
+                // The list keeps a readable width, centred in the large window; the close button sits
+                // in the window's corner.
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Column(Modifier.fillMaxHeight().widthIn(max = 880.dp).fillMaxWidth()) {
+                    Column(Modifier.fillMaxHeight().widthIn(max = ArchivesMaxWidth).fillMaxWidth()) {
                         ArchivesHeader(compact = compact, query = query, onQuery = { query = it }, onDismiss = onDismiss)
                         if (rows.isEmpty()) {
                             Box(
                                 Modifier.fillMaxWidth().weight(1f).padding(24.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (query.isBlank()) {
-                                    Text(
-                                        stringResource(Res.string.onboarding_archives_empty),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
+                                Text(
+                                    stringResource(
+                                        if (query.isBlank()) Res.string.onboarding_archives_empty else Res.string.onboarding_search_empty,
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
                             }
                         } else {
                             LazyColumn(
@@ -251,6 +341,18 @@ fun OnboardingArchivesDialog(
                                     )
                                 }
                             }
+                        }
+                    }
+                    if (!compact) {
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
+                        ) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = stringResource(Res.string.close),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -278,7 +380,7 @@ private fun ArchivesHeader(compact: Boolean, query: String, onQuery: (String) ->
             .fillMaxWidth()
             .padding(
                 start = if (compact) 4.dp else 24.dp,
-                end = 16.dp,
+                end = if (compact) 16.dp else 24.dp,
                 top = if (compact) 8.dp else 18.dp,
                 bottom = 14.dp,
             ),
@@ -300,23 +402,16 @@ private fun ArchivesHeader(compact: Boolean, query: String, onQuery: (String) ->
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (!compact) {
-                SearchPill(query = query, onQuery = onQuery, modifier = Modifier.width(240.dp))
-                Spacer(Modifier.width(8.dp))
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        Icons.Filled.Close,
-                        contentDescription = stringResource(Res.string.close),
-                        tint = scheme.onSurfaceVariant,
-                    )
-                }
-            }
+            if (!compact) SearchPill(query = query, onQuery = onQuery, modifier = Modifier.width(240.dp))
         }
         if (compact) {
             SearchPill(query = query, onQuery = onQuery, modifier = Modifier.fillMaxWidth().padding(start = 12.dp))
         }
     }
 }
+
+/** Width of the archives list inside the large window. */
+private val ArchivesMaxWidth = 720.dp
 
 /** One archived person, inside a rounded block shared with its neighbours. */
 @Composable
@@ -346,7 +441,12 @@ private fun ArchiveRow(
             )
         }
         val buttons: @Composable () -> Unit = {
-            TextButton(onClick = onRestore, enabled = editable, modifier = Modifier.heightIn(min = 40.dp)) {
+            TextButton(
+                onClick = onRestore,
+                enabled = editable,
+                colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurfaceVariant),
+                modifier = Modifier.heightIn(min = 40.dp),
+            ) {
                 Icon(Icons.Outlined.Unarchive, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(Res.string.onboarding_restore), maxLines = 1)

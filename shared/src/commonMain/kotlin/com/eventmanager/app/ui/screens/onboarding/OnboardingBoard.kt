@@ -35,6 +35,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +60,9 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -84,6 +87,9 @@ private val ColumnGap = 12.dp
 private val ColumnMinWidth = 240.dp
 private val ColumnMaxWidth = 280.dp
 private val AddTileSize = 44.dp
+
+/** Room under the columns for the desktop scrollbar. */
+private val BoardScrollbarSpace = 12.dp
 
 /** Key of the add-column tile; column ids never take this form. */
 private const val ADD_TILE_KEY = "onboarding:add-column"
@@ -139,8 +145,9 @@ internal fun OnboardingBoardRow(
         Row(
             modifier = Modifier
                 .fillMaxSize()
+                .wheelScrollsSideways(scroll)
                 .horizontalScroll(scroll)
-                .padding(start = 20.dp, end = 20.dp, top = 4.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = BoardScrollbarSpace),
             horizontalArrangement = Arrangement.spacedBy(ColumnGap),
             verticalAlignment = Alignment.Top,
         ) {
@@ -164,6 +171,11 @@ internal fun OnboardingBoardRow(
                 key(ADD_TILE_KEY) { AddColumnTile(enabled = enabled, onClick = actions.onAddColumn, size = AddTileSize) }
             }
         }
+        // Desktop: a scrollbar under the columns when they do not fit (nothing on Android, where a swipe scrolls).
+        BoardHorizontalScrollbar(
+            scroll = scroll,
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+        )
     }
 }
 
@@ -228,6 +240,8 @@ internal fun OnboardingBoardPager(
                 modifier = columnModifier(boardColumn.column).fillMaxWidth(),
                 cardModifier = cardModifier,
                 drag = drag,
+                // The selected tab already names the column and its count: the header keeps only the menu.
+                showTitle = false,
             )
         }
     }
@@ -247,6 +261,7 @@ internal fun OnboardingBoardColumn(
     modifier: Modifier = Modifier,
     cardModifier: (OnboardingPerson) -> Modifier = { Modifier },
     drag: OnboardingDragState? = null,
+    showTitle: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val arrival = column.column.id == content.arrivalColumnId
@@ -287,10 +302,11 @@ internal fun OnboardingBoardColumn(
             },
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = if (showTitle) 6.dp else 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (showTitle) Arrangement.Start else Arrangement.End,
         ) {
-            if (arrival) {
+            if (showTitle && arrival) {
                 Icon(
                     Icons.Outlined.Inbox,
                     contentDescription = null,
@@ -298,7 +314,7 @@ internal fun OnboardingBoardColumn(
                     modifier = Modifier.padding(end = 6.dp).size(18.dp),
                 )
             }
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            if (showTitle) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     column.column.name,
                     style = MaterialTheme.typography.titleSmall,
@@ -348,13 +364,23 @@ internal fun OnboardingBoardColumn(
     }
 }
 
-/** Small count next to a column name. */
+/**
+ * Small text centred in its box: the line is as tall as the text needs, not the 24 sp the body style
+ * would give it, so a pill or an avatar holds it in its middle.
+ */
+internal fun centeredLabelStyle(fontSize: androidx.compose.ui.unit.TextUnit, lineHeight: androidx.compose.ui.unit.TextUnit) = TextStyle(
+    fontSize = fontSize,
+    lineHeight = lineHeight,
+    lineHeightStyle = LineHeightStyle(alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.Both),
+)
+
+/** Small count next to a column name, as compact as in the mockup (12 sp, 1 by 8 dp padding). */
 @Composable
 internal fun CountPill(count: Int, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Text(
         count.toString(),
-        fontSize = 12.sp,
+        style = centeredLabelStyle(12.sp, 16.sp),
         fontWeight = FontWeight.SemiBold,
         color = scheme.onSurfaceVariant,
         maxLines = 1,
@@ -377,11 +403,16 @@ private fun ColumnMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.size(40.dp)) {
+        // No tint on the icon: the button's own colours dim it while it is disabled.
+        IconButton(
+            onClick = { open = true },
+            enabled = enabled,
+            modifier = Modifier.size(40.dp),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+        ) {
             Icon(
                 Icons.Filled.MoreVert,
                 contentDescription = stringResource(Res.string.settings_more_options_cd),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
         }

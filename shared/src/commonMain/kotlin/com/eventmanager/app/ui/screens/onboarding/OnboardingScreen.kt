@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +68,6 @@ import com.eventmanager.app.onboarding.OnboardingStatus
 import com.eventmanager.app.onboarding.boardColumns
 import com.eventmanager.app.onboarding.displayName
 import com.eventmanager.app.resources.Res
-import com.eventmanager.app.resources.firebase_pill_offline
 import com.eventmanager.app.resources.numpad_clear
 import com.eventmanager.app.resources.onboarding_add
 import com.eventmanager.app.resources.onboarding_archives
@@ -77,12 +75,15 @@ import com.eventmanager.app.resources.onboarding_column_add
 import com.eventmanager.app.resources.onboarding_column_rename
 import com.eventmanager.app.resources.onboarding_empty
 import com.eventmanager.app.resources.onboarding_in_progress
+import com.eventmanager.app.resources.onboarding_readonly_offline
 import com.eventmanager.app.resources.onboarding_rules_outdated
 import com.eventmanager.app.resources.onboarding_search
+import com.eventmanager.app.resources.onboarding_search_empty
 import com.eventmanager.app.resources.onboarding_title
 import com.eventmanager.app.resources.onboarding_unavailable
 import com.eventmanager.app.resources.save
 import com.eventmanager.app.resources.update_required_message
+import com.eventmanager.app.ui.components.settings.SettingsNotice
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -113,7 +114,7 @@ fun rememberOnboardingReadOnlyReason(viewModel: EventManagerViewModel): Onboardi
 
 /** The line that tells why the space is read-only. */
 fun onboardingReadOnlyMessage(reason: OnboardingReadOnlyReason): StringResource = when (reason) {
-    OnboardingReadOnlyReason.OFFLINE -> Res.string.firebase_pill_offline
+    OnboardingReadOnlyReason.OFFLINE -> Res.string.onboarding_readonly_offline
     OnboardingReadOnlyReason.UPDATE -> Res.string.update_required_message
 }
 
@@ -267,6 +268,7 @@ private fun BoardContent(
     }
     val names = remember(people, fields) { people.associate { it.id to displayName(it, fields) } }
     val activeCount = all.sumOf { it.cards.size }
+    val shownCount = shown.sumOf { it.cards.size }
     val archiveCount = people.count { it.status == OnboardingStatus.ARCHIVED }
 
     var openId by remember { mutableStateOf<String?>(null) }
@@ -341,7 +343,10 @@ private fun BoardContent(
                 onAdd = openAdd,
             )
             if (readOnlyReason != null) ReadOnlyLine(readOnlyReason, compact)
-            if (activeCount == 0) EmptyLine(compact = compact, addEnabled = editable, onAdd = openAdd)
+            when {
+                activeCount == 0 -> EmptyLine(stringResource(Res.string.onboarding_empty), compact)
+                shownCount == 0 && query.isNotBlank() -> EmptyLine(stringResource(Res.string.onboarding_search_empty), compact)
+            }
             // The board's container: every drag position is in its pixels.
             Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { drag.container = it }) {
                 if (compact) {
@@ -550,57 +555,29 @@ internal fun SearchPill(query: String, onQuery: (String) -> Unit, modifier: Modi
     )
 }
 
+/** Why the board cannot be changed, in the same tinted box as the settings page. */
 @Composable
 private fun ReadOnlyLine(reason: OnboardingReadOnlyReason, compact: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
+    SettingsNotice(
+        stringResource(onboardingReadOnlyMessage(reason)),
         modifier = Modifier
-            .fillMaxWidth()
             .padding(horizontal = if (compact) 16.dp else 24.dp)
-            .padding(bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            Icons.Outlined.CloudOff,
-            contentDescription = null,
-            tint = scheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            stringResource(onboardingReadOnlyMessage(reason)),
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-        )
-    }
+            .padding(bottom = 12.dp),
+    )
 }
 
+/** One muted sentence above the board: nobody in progress, or no card matches the search. */
 @Composable
-private fun EmptyLine(compact: Boolean, addEnabled: Boolean, onAdd: () -> Unit) {
-    Row(
+private fun EmptyLine(text: String, compact: Boolean) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = if (compact) 16.dp else 24.dp)
             .padding(bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            stringResource(Res.string.onboarding_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        FilledTonalButton(
-            onClick = onAdd,
-            enabled = addEnabled,
-            contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(Res.string.onboarding_add), maxLines = 1)
-        }
-    }
+    )
 }
 
 @Composable

@@ -139,4 +139,36 @@ class OnboardingSheetLogicTest {
         // Clearing a value that was there is a correction, and is saved.
         assertTrue(answerNeedsSave(value = "", original = "Lundi"))
     }
+
+    @Test
+    fun shortValuesGoTwoByTwoAndContactsStayFullWidth() {
+        val items = listOf(
+            SheetField(field("first", true, target = OnboardingTarget.FIRST_NAME), "Léa"),
+            SheetField(field("last", true, target = OnboardingTarget.LAST_NAME), "Martin"),
+            SheetField(field("mail", true, target = OnboardingTarget.EMAIL), "a@b.ch"),
+            SheetField(field("tel", true, target = OnboardingTarget.PHONE), "079"),
+            SheetField(field("age", true, target = OnboardingTarget.AGE), "24"),
+            SheetField(field("pref", true), "WhatsApp"),
+            SheetField(field("cat", true), "Bénévole"),
+        )
+        val rows = sheetKeyRows(items, editingId = null).map { row -> row.map { it.field.id } }
+        assertEquals(listOf(listOf("first", "last"), listOf("mail"), listOf("tel"), listOf("age", "pref"), listOf("cat")), rows)
+    }
+
+    @Test
+    fun theValueBeingEditedTakesTheWholeWidth() {
+        val items = listOf(
+            SheetField(field("a", true), "1"),
+            SheetField(field("b", true), "2"),
+            SheetField(field("c", true), "3"),
+        )
+        assertEquals(
+            listOf(listOf("a"), listOf("b", "c")),
+            sheetKeyRows(items, editingId = "a").map { row -> row.map { it.field.id } },
+        )
+        assertEquals(
+            listOf(listOf("a"), listOf("b"), listOf("c")),
+            sheetKeyRows(items, editingId = "b").map { row -> row.map { it.field.id } },
+        )
+    }
 }

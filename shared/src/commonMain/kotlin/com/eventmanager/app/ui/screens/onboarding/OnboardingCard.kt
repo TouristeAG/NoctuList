@@ -28,6 +28,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -38,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.luminance
@@ -59,6 +61,9 @@ import org.jetbrains.compose.resources.stringResource
 
 private val CardShape = RoundedCornerShape(12.dp)
 private val ChipShape = RoundedCornerShape(8.dp)
+
+/** Read-only chips stay legible but stop looking like controls. */
+private const val DISABLED_CHIP_ALPHA = 0.55f
 
 /**
  * One person on the board: initials, name, a dot while unseen, then one chip per follow-up check.
@@ -111,8 +116,8 @@ fun OnboardingCard(
             ) {
                 Text(
                     initials(name),
+                    style = centeredLabelStyle(12.sp, 12.sp),
                     color = if (unseen) scheme.onPrimaryContainer else scheme.onSecondaryContainer,
-                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
@@ -160,11 +165,16 @@ fun OnboardingCard(
 private fun MoveMenu(enabled: Boolean, targets: List<OnboardingColumn>, onMoveTo: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.size(40.dp)) {
+        // No tint on the icon: the button's own colours dim it while it is disabled.
+        IconButton(
+            onClick = { open = true },
+            enabled = enabled,
+            modifier = Modifier.size(40.dp),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+        ) {
             Icon(
                 Icons.Filled.MoreVert,
                 contentDescription = stringResource(Res.string.onboarding_move_to),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -190,7 +200,7 @@ private fun MoveMenu(enabled: Boolean, targets: List<OnboardingColumn>, onMoveTo
 
 /**
  * A follow-up chip: outlined when off, filled with the OK pill colours and a tick when on. The
- * visible chip is small; its touch area is 40 dp tall.
+ * visible chip is small; its touch area is 40 dp tall. Dimmed while the board is read-only.
  */
 @Composable
 private fun CheckChip(label: String, on: Boolean, enabled: Boolean, onToggle: () -> Unit) {
@@ -213,6 +223,7 @@ private fun CheckChip(label: String, on: Boolean, enabled: Boolean, onToggle: ()
     ) {
         Row(
             modifier = Modifier
+                .alpha(if (enabled) 1f else DISABLED_CHIP_ALPHA)
                 .clip(ChipShape)
                 .then(
                     if (on) {

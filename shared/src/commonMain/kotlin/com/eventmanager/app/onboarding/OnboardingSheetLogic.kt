@@ -55,3 +55,30 @@ fun archivedPeople(people: List<OnboardingPerson>, fields: List<OnboardingField>
         }
         .sortedByDescending { it.archivedAt }
 }
+
+/** E-mail and phone keep a full-width row with their copy button; other values fit in half a row. */
+fun isWideSheetValue(field: OnboardingField): Boolean =
+    field.target == OnboardingTarget.EMAIL || field.target == OnboardingTarget.PHONE
+
+/**
+ * The first block of the sheet as rows of one or two values, in configuration order: two short values
+ * side by side, e-mail and phone alone, and the value being edited ([editingId]) alone so its editor
+ * has the whole width. A short value with no short neighbour takes its row alone.
+ */
+fun sheetKeyRows(items: List<SheetField>, editingId: String?): List<List<SheetField>> {
+    fun alone(item: SheetField) = isWideSheetValue(item.field) || item.field.id == editingId
+    val rows = mutableListOf<List<SheetField>>()
+    var i = 0
+    while (i < items.size) {
+        val item = items[i]
+        val next = items.getOrNull(i + 1)
+        if (!alone(item) && next != null && !alone(next)) {
+            rows += listOf(item, next)
+            i += 2
+        } else {
+            rows += listOf(item)
+            i += 1
+        }
+    }
+    return rows
+}
