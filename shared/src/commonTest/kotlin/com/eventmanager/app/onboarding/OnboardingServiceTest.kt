@@ -200,7 +200,7 @@ class OnboardingServiceTest {
         assertTrue("$PEOPLE/m1" in gateway.deleted)
         val tomb = gateway.docs["$PEOPLE/g1"]!!
         assertEquals("DELETED", tomb["status"])
-        assertEquals(1000L, tomb["lastModified"])
+        assertEquals(1000.0, tomb["lastModified"])
         assertNull(tomb["fields"])
         @Suppress("UNCHECKED_CAST")
         assertEquals("r-g1", (tomb["source"] as Map<String, Any?>)["responseId"])
@@ -287,27 +287,168 @@ class OnboardingServiceTest {
         assertTrue(gateway.deleted.isEmpty())
     }
 
+    private suspend fun purgeSetup(now: Long, vararg people: OnboardingPerson): Pair<FakeGateway, OnboardingService> {
+        val gateway = FakeGateway()
+        gateway.seed(*people)
+        gateway.seedBoard()
+        gateway.serverReachable = true
+        val service = service(gateway, now = now)
+        service.start()
+        gateway.pushAll()
+        return gateway to service
+    }
+
+    private fun FakeGateway.serverMonths(value: String) {
+        docs["institutionSettings/onboarding_archive_months"] = mapOf("value" to value, "lastModified" to 1.0)
+    }
+
     @Test
     fun oldArchivesArePurged() = runBlocking<Unit> {
         val now = 400L * DAY
-        val gateway = FakeGateway()
-        gateway.seed(
+        val (gateway, service) = purgeSetup(
+            now,
             person("old", status = OnboardingStatus.ARCHIVED, archivedAt = now - 365L * DAY),
             person("recent", status = OnboardingStatus.ARCHIVED, archivedAt = now - 10L * DAY),
             person("active"),
         )
-        gateway.seedBoard()
-        val service = service(gateway, now = now)
-        service.start()
-        gateway.pushAll()
 
-        assertEquals(0, service.purgeArchives(0))
+        assertEquals(OnboardingPurgeResult(0, 0), service.purgeArchives(0))
         assertTrue(gateway.deleted.isEmpty())
 
-        assertEquals(1, service.purgeArchives(12))
+        assertEquals(OnboardingPurgeResult(1, 0), service.purgeArchives(12))
         assertNull(gateway.docs["$PEOPLE/old"])
         assertNotNull(gateway.docs["$PEOPLE/recent"])
         assertNotNull(gateway.docs["$PEOPLE/active"])
+    }
+
+    @Test
+    fun aPersonRestoredOnTheServerIsNotPurgedFromAStaleCopy() = runBlocking<Unit> {
+        val now = 400L * DAY
+        val old = person("old", status = OnboardingStatus.ARCHIVED, archivedAt = now - 365L * DAY)
+        val (gateway, service) = purgeSetup(now, old)
+        // Restored on another device: the server has it active, this device's copy still says archived.
+        gateway.seed(old.copy(status = OnboardingStatus.ACTIVE, archivedAt = 0L))
+        assertEquals(OnboardingStatus.ARCHIVED, service.people.value.single().status)
+
+        assertEquals(OnboardingPurgeResult(0, 0), service.purgeArchives(12))
+        assertNotNull(gateway.docs["$PEOPLE/old"])
+        assertTrue(gateway.deleted.isEmpty())
+    }
+
+    @Test
+    fun nothingIsPurgedWhileTheServerIsUnreachable() = runBlocking<Unit> {
+        val now = 400L * DAY
+        val (gateway, service) = purgeSetup(now, person("old", status = OnboardingStatus.ARCHIVED, archivedAt = now - 365L * DAY))
+        gateway.serverReachable = false
+
+        assertEquals(OnboardingPurgeResult(0, 0), service.purgeArchives(12))
+        assertNotNull(gateway.docs["$PEOPLE/old"])
+
+        gateway.serverReachable = true
+        gateway.failServerReads = true
+        assertEquals(OnboardingPurgeResult(0, 0), service.purgeArchives(12))
+        assertNotNull(gateway.docs["$PEOPLE/old"])
+        assertTrue(gateway.deleted.isEmpty())
+    }
+
+    @Test
+    fun theOrganisationsRetentionOnTheServerIsRespected() = runBlocking<Unit> {
+        val now = 400L * DAY
+        val (gateway, service) = purgeSetup(now, person("old", status = OnboardingStatus.ARCHIVED, archivedAt = now - 365L * DAY))
+
+        // The organisation chose "never"; this device's copy still says 12.
+        gateway.serverMonths("0")
+        assertEquals(OnboardingPurgeResult(0, 0), service.purgeArchives(12))
+        // The organisation keeps 24 months: the 12-month-old archive stays.
+        gateway.serverMonths("24")
+        assertEquals(OnboardingPurgeResult(0, 0), service.purgeArchives(12))
+        // An unreadable value: nothing is deleted.
+        gateway.serverMonths("soon")
+        assertEquals(OnboardingPurgeResult(0, 0), service.purgeArchives(12))
+        assertNotNull(gateway.docs["$PEOPLE/old"])
+        // The local choice of "never", not pushed yet, is kept too.
+        gateway.serverMonths("6")
+        assertEquals(OnboardingPurgeResult(0, 0), service.purgeArchives(0))
+        assertEquals(OnboardingPurgeResult(1, 0), service.purgeArchives(6))
+        assertNull(gateway.docs["$PEOPLE/old"])
+    }
+
+    @Test
+    fun aFailedPurgeDeleteIsCounted() = runBlocking<Unit> {
+        val now = 400L * DAY
+        val (gateway, service) = purgeSetup(
+            now,
+            person("old", status = OnboardingStatus.ARCHIVED, archivedAt = now - 365L * DAY, kind = OnboardingSourceKind.GOOGLE_FORMS),
+        )
+        gateway.refuseWrites = true
+        assertEquals(OnboardingPurgeResult(0, 1), service.purgeArchives(12))
+    }
+
+    @Test
+    fun tickingASecondBoxKeepsTheFirst() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        gateway.seed(person("p1"))
+        gateway.docs["$PEOPLE/p1"] = gateway.docs["$PEOPLE/p1"]!! +
+            ("checks" to mapOf("k_a" to mapOf("on" to true, "at" to 10.0, "by" to "Ana")))
+        gateway.seedBoard()
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+
+        assertTrue(service.setCheck("p1", "k_b", true))
+
+        val stored = gateway.stored("p1")!!
+        assertEquals(OnboardingMark(on = true, at = 10L, by = "Ana"), stored.checks["k_a"])
+        assertEquals(OnboardingMark(on = true, at = 1000L, by = "Leo"), stored.checks["k_b"])
+    }
+
+    @Test
+    fun ensureDefaultsSaysWhatHappened() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+        assertEquals(OnboardingDefaultsResult.CREATED, service.ensureDefaults(names))
+        gateway.push(CONFIG)
+        assertEquals(OnboardingDefaultsResult.PRESENT, service.ensureDefaults(names))
+
+        val refused = FakeGateway()
+        refused.refuseWrites = true
+        val other = service(refused)
+        other.start()
+        refused.pushAll()
+        assertEquals(OnboardingDefaultsResult.FAILED, other.ensureDefaults(names))
+
+        // Created by another device between the snapshot and the transaction: already there.
+        val raced = FakeGateway()
+        val third = service(raced)
+        third.start()
+        raced.pushAll()
+        raced.seedBoard()
+        assertEquals(OnboardingDefaultsResult.PRESENT, third.ensureDefaults(names))
+    }
+
+    @Test
+    fun anUnreadableFieldsDocumentIsNeverOverwritten() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        gateway.seedBoard()
+        gateway.docs["$CONFIG/${OnboardingPaths.FIELDS}"] = mapOf("schema" to 2L, "fields" to listOf("future"))
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+        service.ensureDefaults(names)
+
+        assertTrue(service.fieldsLocked.value)
+        assertFalse(service.saveFields(defaultFields(names)))
+        assertEquals(2L, gateway.docs["$CONFIG/${OnboardingPaths.FIELDS}"]!!["schema"])
+
+        val fine = FakeGateway()
+        fine.seedBoard()
+        val other = service(fine)
+        other.start()
+        fine.pushAll()
+        assertFalse(other.fieldsLocked.value)
+        assertTrue(other.saveFields(defaultFields(names)))
     }
 
     @Test

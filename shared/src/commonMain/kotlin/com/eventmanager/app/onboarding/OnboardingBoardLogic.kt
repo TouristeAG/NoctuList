@@ -90,9 +90,12 @@ fun orderBetween(before: Double?, after: Double?): Double = when {
 fun gapTooTight(before: Double?, after: Double?): Boolean =
     before != null && after != null && (after - before) < GAP_MIN
 
+/** Whitespace, line breaks and the no-break spaces (U+00A0, U+2007, U+202F) a pasted name can hold. */
+private val ACTOR_SPACES = Regex("[\\s\u00A0\u2007\u202F]+")
+
 /** Name stored in a mark's `by`: trimmed, single spaces, at most 60 characters, "" for null or blank. */
 fun actorName(raw: String?): String {
-    val clean = raw.orEmpty().trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+    val clean = raw.orEmpty().split(ACTOR_SPACES).filter { it.isNotEmpty() }.joinToString(" ")
     if (clean.length <= ACTOR_NAME_MAX) return clean
     var cut = clean.take(ACTOR_NAME_MAX)
     if (cut.last().isHighSurrogate()) cut = cut.dropLast(1)
@@ -104,14 +107,16 @@ private const val ACTOR_NAME_MAX = 60
 /**
  * Whether the board service should run. [adminOnScreen] is false from the moment the device is back on
  * the welcome screen until an admin authenticates or the admin area composes again; the panel flag alone
- * can stay true after a logout.
+ * can stay true after a logout. [reauthPending] is true while an organisation switch waits for the admin to
+ * authenticate for the new organisation: nothing of that organisation is read before.
  */
 fun onboardingServiceWanted(
     adminPanelActive: Boolean,
     adminOnScreen: Boolean,
     spaceEnabled: Boolean,
     orgId: String,
-): Boolean = adminPanelActive && adminOnScreen && spaceEnabled && orgId.isNotBlank()
+    reauthPending: Boolean = false,
+): Boolean = adminPanelActive && adminOnScreen && spaceEnabled && orgId.isNotBlank() && !reauthPending
 
 fun unseenCount(people: List<OnboardingPerson>): Int =
     people.count { it.status == OnboardingStatus.ACTIVE && !it.seen }

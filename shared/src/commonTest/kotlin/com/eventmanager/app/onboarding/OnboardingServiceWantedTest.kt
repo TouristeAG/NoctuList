@@ -30,4 +30,22 @@ class OnboardingServiceWantedTest {
         assertFalse(onboardingServiceWanted(adminPanelActive = true, adminOnScreen = true, spaceEnabled = false, orgId = "org1"))
         assertFalse(onboardingServiceWanted(adminPanelActive = true, adminOnScreen = true, spaceEnabled = true, orgId = "  "))
     }
+
+    @Test
+    fun notWantedWhileAnOrganisationSwitchWaitsForTheAdmin() {
+        assertFalse(onboardingServiceWanted(adminPanelActive = true, adminOnScreen = true, spaceEnabled = true, orgId = "org2", reauthPending = true))
+    }
+
+    @Test
+    fun wantedOnTheNewOrganisationAfterTheAdminAuthenticated() {
+        assertTrue(onboardingServiceWanted(adminPanelActive = true, adminOnScreen = true, spaceEnabled = true, orgId = "org2", reauthPending = false))
+    }
+
+    @Test
+    fun wantedOnThePreviousOrganisationAfterACancel() {
+        val pending = onboardingServiceWanted(adminPanelActive = true, adminOnScreen = true, spaceEnabled = true, orgId = "org2", reauthPending = true)
+        val back = onboardingServiceWanted(adminPanelActive = true, adminOnScreen = true, spaceEnabled = true, orgId = "org1", reauthPending = false)
+        assertFalse(pending)
+        assertTrue(back)
+    }
 }

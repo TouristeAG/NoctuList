@@ -5,6 +5,9 @@ object OnboardingPaths {
     const val CONFIG = "onboardingConfig"
     const val BOARD = "board"
     const val FIELDS = "fields"
+
+    /** Refused by the current rules for every read and write; see [OnboardingRulesProbe]. */
+    const val RULES_PROBE = "rulesProbe"
 }
 
 object OnboardingLimits {

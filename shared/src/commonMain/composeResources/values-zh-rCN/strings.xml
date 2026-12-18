@@ -3403,6 +3403,13 @@
     <string name="onboarding_archives_never">从不</string>
     <string name="onboarding_archives_after_months">%1$d 个月后</string>
     <string name="onboarding_settings_admin_only">只有组织管理员可以更改这些设置。</string>
+    <string name="onboarding_rules_outdated">已发布的 Firestore 规则版本过旧，无法用于迎新。请在 Firebase 控制台发布第 %1$d 版，然后重新打开此页面。</string>
+    <string name="onboarding_answer_add">添加回答</string>
+    <string name="onboarding_add_more_fields">其他字段</string>
+    <string name="onboarding_readonly_offline">你已离线。连接恢复后即可继续修改。</string>
+    <string name="onboarding_search_empty">没有结果</string>
+    <string name="onboarding_settings_field_question">问题</string>
+    <string name="onboarding_settings_field_target">NoctuList 字段</string>
     <string name="photobooth_settings_camera">相机</string>
     <string name="photobooth_settings_exit_lock">锁定退出</string>
     <string name="photobooth_settings_exit_lock_description">退出 PhotoBooth 或打开其设置需要管理员权限</string>

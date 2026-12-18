@@ -1,14 +1,18 @@
 package com.eventmanager.app.onboarding
 
+import com.eventmanager.app.data.remote.firestoreMillis
+import com.eventmanager.app.portal.firestoreMillisOf
+
 private const val SCHEMA = 1L
 
 fun cleanText(value: String): String = value.trim().take(OnboardingLimits.TEXT)
 
 private fun Any?.asString(): String = this as? String ?: ""
 
-private fun Any?.asLong(): Long = (this as? Number)?.toLong() ?: 0L
+/** A time or a count, as a number or as the digit string GitLive sometimes stores on desktop. */
+private fun Any?.asLong(): Long = firestoreMillisOf(this) ?: 0L
 
-private fun Any?.asDouble(): Double = (this as? Number)?.toDouble() ?: 0.0
+private fun Any?.asDouble(): Double = (this as? Number)?.toDouble() ?: (this as? String)?.toDoubleOrNull() ?: 0.0
 
 private fun Any?.asMap(): Map<String, Any?>? {
     val raw = this as? Map<*, *> ?: return null
@@ -17,7 +21,7 @@ private fun Any?.asMap(): Map<String, Any?>? {
 
 private fun Any?.asList(): List<Any?> = (this as? List<*>) ?: emptyList()
 
-private fun schemaOk(map: Map<String, Any?>): Boolean = (map["schema"] as? Number)?.toLong() == SCHEMA
+private fun schemaOk(map: Map<String, Any?>): Boolean = map["schema"].let { it != null && it.asLong() == SCHEMA }
 
 private inline fun <reified E : Enum<E>> enumOrNull(name: Any?): E? =
     (name as? String)?.let { n -> enumValues<E>().firstOrNull { it.name == n } }
@@ -25,7 +29,7 @@ private inline fun <reified E : Enum<E>> enumOrNull(name: Any?): E? =
 private fun sourceToMap(source: OnboardingSource): Map<String, Any?> = mapOf(
     "kind" to source.kind.name,
     "responseId" to source.responseId,
-    "receivedAt" to source.receivedAt,
+    "receivedAt" to firestoreMillis(source.receivedAt),
 )
 
 fun personFromMap(id: String, map: Map<String, Any?>): OnboardingPerson? {
@@ -77,18 +81,18 @@ fun personFromMap(id: String, map: Map<String, Any?>): OnboardingPerson? {
 
 fun personToMap(person: OnboardingPerson): Map<String, Any?> = mapOf(
     "schema" to SCHEMA,
-    "lastModified" to person.lastModified,
+    "lastModified" to firestoreMillis(person.lastModified),
     "status" to person.status.name,
     "columnId" to person.columnId,
     "order" to person.order,
     "seen" to person.seen,
-    "createdAt" to person.createdAt,
-    "archivedAt" to person.archivedAt,
+    "createdAt" to firestoreMillis(person.createdAt),
+    "archivedAt" to firestoreMillis(person.archivedAt),
     "source" to sourceToMap(person.source),
     "fields" to person.fields.mapValues { cleanText(it.value) },
     "edited" to person.edited.associateWith { true },
     "checks" to person.checks.mapValues { (_, m) ->
-        mapOf("on" to m.on, "at" to m.at, "by" to m.by)
+        mapOf("on" to m.on, "at" to firestoreMillis(m.at), "by" to m.by)
     },
     "note" to cleanText(person.note),
 )
@@ -97,7 +101,7 @@ fun tombstoneMap(person: OnboardingPerson, now: Long): Map<String, Any?> = mapOf
     "schema" to SCHEMA,
     "status" to OnboardingStatus.DELETED.name,
     "source" to sourceToMap(person.source),
-    "lastModified" to now,
+    "lastModified" to firestoreMillis(now),
 )
 
 private fun idNameList(raw: Any?): List<Pair<String, String>> =
@@ -109,13 +113,16 @@ private fun idNameList(raw: Any?): List<Pair<String, String>> =
 
 fun boardFromMap(map: Map<String, Any?>): OnboardingBoard? {
     if (!schemaOk(map)) return null
+    // First of each id wins: a hand-edited document with a repeated id must not break the keyed lists.
     val columns = idNameList(map["columns"])
+        .distinctBy { it.first }
         .take(OnboardingLimits.COLUMNS)
         .map { OnboardingColumn(it.first, it.second) }
     if (columns.isEmpty()) return null
     val arrival = map["arrivalColumnId"].asString().takeIf { id -> columns.any { it.id == id } }
         ?: columns.first().id
     val checks = idNameList(map["checks"])
+        .distinctBy { it.first }
         .take(OnboardingLimits.CHECKS)
         .map { OnboardingCheck(it.first, it.second) }
     return OnboardingBoard(columns, arrival, checks)
@@ -123,7 +130,7 @@ fun boardFromMap(map: Map<String, Any?>): OnboardingBoard? {
 
 fun boardToMap(board: OnboardingBoard, now: Long): Map<String, Any?> = mapOf(
     "schema" to SCHEMA,
-    "lastModified" to now,
+    "lastModified" to firestoreMillis(now),
     "columns" to board.columns.take(OnboardingLimits.COLUMNS).map { mapOf("id" to it.id, "name" to it.name) },
     "arrivalColumnId" to board.arrivalColumnId,
     "checks" to board.checks.take(OnboardingLimits.CHECKS).map { mapOf("id" to it.id, "name" to it.name) },
@@ -132,10 +139,11 @@ fun boardToMap(board: OnboardingBoard, now: Long): Map<String, Any?> = mapOf(
 fun fieldsFromMap(map: Map<String, Any?>): List<OnboardingField>? {
     if (!schemaOk(map)) return null
     val seen = mutableSetOf<OnboardingTarget>()
+    val ids = mutableSetOf<String>()
     return map["fields"].asList().mapNotNull { item ->
         val m = item.asMap() ?: return@mapNotNull null
         val id = m["id"].asString()
-        if (id.isBlank()) return@mapNotNull null
+        if (id.isBlank() || !ids.add(id)) return@mapNotNull null
         var target = enumOrNull<OnboardingTarget>(m["target"]) ?: OnboardingTarget.CUSTOM
         if (target != OnboardingTarget.CUSTOM && !seen.add(target)) target = OnboardingTarget.CUSTOM
         OnboardingField(
@@ -151,7 +159,7 @@ fun fieldsFromMap(map: Map<String, Any?>): List<OnboardingField>? {
 
 fun fieldsToMap(fields: List<OnboardingField>, now: Long): Map<String, Any?> = mapOf(
     "schema" to SCHEMA,
-    "lastModified" to now,
+    "lastModified" to firestoreMillis(now),
     "fields" to fields.take(OnboardingLimits.FIELDS).map {
         mapOf(
             "id" to it.id,

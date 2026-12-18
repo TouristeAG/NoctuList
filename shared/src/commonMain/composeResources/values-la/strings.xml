@@ -3408,6 +3408,13 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_archives_never">Numquam</string>
     <string name="onboarding_archives_after_months">Post %1$d menses</string>
     <string name="onboarding_settings_admin_only">Solus administrator societatis haec mutare potest.</string>
+    <string name="onboarding_rules_outdated">Regulae Firestore editae nimis veteres sunt ad Inductionem. Versionem %1$d in consolatorio Firebase ede, deinde hanc paginam iterum aperi.</string>
+    <string name="onboarding_answer_add">Responsum adde</string>
+    <string name="onboarding_add_more_fields">Alii campi</string>
+    <string name="onboarding_readonly_offline">Sine conexione es. Mutationes redeunt cum conexio redit.</string>
+    <string name="onboarding_search_empty">Nihil inventum</string>
+    <string name="onboarding_settings_field_question">Quaestio</string>
+    <string name="onboarding_settings_field_target">Campus NoctuList</string>
     <string name="photobooth_settings_camera">Camera</string>
     <string name="photobooth_settings_exit_lock">Exitum claudere</string>
     <string name="photobooth_settings_exit_lock_description">PhotoBooth relinquere vel eius optiones aperire aditum administratoris requirit</string>

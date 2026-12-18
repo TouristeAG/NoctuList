@@ -121,6 +121,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_PHOTOBOOTH_EXIT_LOCK = "photobooth_exit_lock"
         private const val KEY_PHOTOBOOTH_LOCKED_IN = "photobooth_locked_in"
         private const val KEY_PHOTOBOOTH_SHARE_READY = "photobooth_share_ready"
+        private const val KEY_ONBOARDING_RULES_READY = "onboarding_rules_ready"
         private const val KEY_KEEP_SCREEN_ON_BILLETERIE = "keep_screen_on_billeterie"
         /** Legacy: was also updated on upload-only paths; still read for migration. */
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
@@ -2154,6 +2155,17 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun setPhotoBoothShareReadyVersion(orgId: String, version: Int) =
         storage.putString(KEY_PHOTOBOOTH_SHARE_READY, "$version:$orgId")
+
+    /** Rules version the Intégration probe confirmed for [orgId] on this device, or 0. Local only, never synced. */
+    fun getOnboardingRulesReadyVersion(orgId: String): Int {
+        val saved = storage.getString(KEY_ONBOARDING_RULES_READY, "").orEmpty()
+        val cut = saved.indexOf(':')
+        if (cut <= 0 || saved.substring(cut + 1) != orgId) return 0
+        return saved.substring(0, cut).toIntOrNull() ?: 0
+    }
+
+    fun setOnboardingRulesReadyVersion(orgId: String, version: Int) =
+        storage.putString(KEY_ONBOARDING_RULES_READY, "$version:$orgId")
 
     fun getCloakroomInventoryJson(): String = storage.getString(KEY_CLOAKROOM_INVENTORY, "").orEmpty()
     fun saveCloakroomInventoryJson(json: String) = storage.putString(KEY_CLOAKROOM_INVENTORY, json)

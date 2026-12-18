@@ -3395,6 +3395,13 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_archives_never">Jamais</string>
     <string name="onboarding_archives_after_months">Après %1$d mois</string>
     <string name="onboarding_settings_admin_only">Seul un admin de l'organisation peut changer ces réglages.</string>
+    <string name="onboarding_rules_outdated">Les règles Firestore publiées sont trop anciennes pour Intégration. Publie la version %1$d dans la console Firebase, puis rouvre cette page.</string>
+    <string name="onboarding_answer_add">Ajouter une réponse</string>
+    <string name="onboarding_add_more_fields">Autres champs</string>
+    <string name="onboarding_readonly_offline">Tu es hors ligne. Les modifications reprennent au retour de la connexion.</string>
+    <string name="onboarding_search_empty">Aucun résultat</string>
+    <string name="onboarding_settings_field_question">Question</string>
+    <string name="onboarding_settings_field_target">Champ NoctuList</string>
     <string name="photobooth_settings_camera">Caméra</string>
     <string name="photobooth_settings_exit_lock">Verrouiller la sortie</string>
     <string name="photobooth_settings_exit_lock_description">Quitter le PhotoBooth ou ouvrir ses réglages demande un accès admin</string>

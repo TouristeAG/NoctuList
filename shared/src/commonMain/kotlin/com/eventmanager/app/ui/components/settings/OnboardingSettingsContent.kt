@@ -79,6 +79,9 @@ import com.eventmanager.app.ui.screens.onboarding.OnboardingColumnDeleteDialog
 import com.eventmanager.app.ui.screens.onboarding.OnboardingColumnNameDialog
 import com.eventmanager.app.ui.screens.onboarding.onboardingReadOnlyMessage
 import com.eventmanager.app.ui.screens.onboarding.OnboardingLoad
+import com.eventmanager.app.ui.screens.onboarding.OnboardingNoService
+import com.eventmanager.app.ui.screens.onboarding.onboardingRulesOutdatedText
+import com.eventmanager.app.ui.screens.onboarding.rememberOnboardingNoService
 import com.eventmanager.app.ui.screens.onboarding.rememberOnboardingLoad
 import com.eventmanager.app.ui.screens.onboarding.rememberOnboardingReadOnlyReason
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -107,9 +110,14 @@ fun OnboardingSettingsContent(viewModel: EventManagerViewModel, canEditOrganisat
     val readOnly = rememberOnboardingReadOnlyReason(viewModel)
     val archiveMonths by viewModel.onboardingArchiveMonths.collectAsState()
     val current = service
+    val noService = rememberOnboardingNoService(viewModel, waiting = current == null)
     Column(modifier.fillMaxWidth()) {
         if (current == null) {
-            UnavailableLine()
+            when (noService) {
+                OnboardingNoService.LOADING -> LoadingLine()
+                OnboardingNoService.UNAVAILABLE -> UnavailableLine()
+                OnboardingNoService.RULES_OUTDATED -> UnavailableLine(onboardingRulesOutdatedText())
+            }
         } else {
             ServiceSettings(
                 service = current,
@@ -123,9 +131,9 @@ fun OnboardingSettingsContent(viewModel: EventManagerViewModel, canEditOrganisat
 }
 
 @Composable
-private fun UnavailableLine() {
+private fun UnavailableLine(text: String = stringResource(Res.string.onboarding_unavailable)) {
     Text(
-        stringResource(Res.string.onboarding_unavailable),
+        text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 4.dp),

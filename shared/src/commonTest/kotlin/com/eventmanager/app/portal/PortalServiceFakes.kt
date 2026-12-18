@@ -24,13 +24,22 @@ internal class FakeGateway : NoOpFirestoreGateway() {
     val payloads: MutableList<Pair<String, Map<String, Any?>>> = CopyOnWriteArrayList()
     /** Makes [setPlainDocument] and [createDocumentIfAbsent] fail as if offline or refused. */
     @Volatile var refuseWrites = false
+    /** "collection/id" keys whose writes the rules refuse (permission denied). */
+    val deniedPaths: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Whether the last snapshot came from the server. False by default, as the real gateway before its first snapshot. */
+    @Volatile var serverReachable = false
+    /** Makes [getDocumentFromServer] fail as if the server could not be reached. */
+    @Volatile var failServerReads = false
 
     override fun isAvailable() = true
+
+    override fun isServerReachable() = serverReachable
 
     override suspend fun setPlainDocument(orgId: String, collection: String, docId: String, data: Map<String, Any?>, merge: Boolean) {
         val key = "$collection/$docId"
         if (collection == "certificateApprovals" && failApprovalWrites) throw IllegalStateException("offline")
         if (refuseWrites) throw IllegalStateException("offline")
+        if (key in deniedPaths) throw IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
         if (collection == "volunteerPortalQr") qrWrites++
         writes += key
         payloads += key to data
@@ -59,7 +68,10 @@ internal class FakeGateway : NoOpFirestoreGateway() {
         deleted += "$collection/$docId"
     }
 
-    override suspend fun getDocumentFromServer(orgId: String, collection: String, docId: String) = docs["$collection/$docId"]
+    override suspend fun getDocumentFromServer(orgId: String, collection: String, docId: String): Map<String, Any?>? {
+        if (failServerReads) throw IllegalStateException("offline")
+        return docs["$collection/$docId"]
+    }
 
     override fun listenCollection(
         orgId: String,

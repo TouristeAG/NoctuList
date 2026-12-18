@@ -309,26 +309,19 @@ class GitLiveFirestoreGateway(
         docId: String,
         data: Map<String, Any?>,
     ): Boolean {
-        if (RequiredUpdateLock.isEngaged) return false
-        val firestore = db() ?: return false
-        if (orgId.isBlank() || collection.isBlank() || docId.isBlank()) return false
+        RequiredUpdateLock.checkWritable()
+        val firestore = db() ?: throw IllegalStateException("Firestore is not initialized")
+        if (orgId.isBlank() || collection.isBlank() || docId.isBlank()) throw IllegalArgumentException("Blank document path")
         val ref = firestore.collection("orgs").document(orgId).collection(collection).document(docId)
-        return try {
-            var created = false
-            firestore.runTransaction {
-                created = false
-                val snap = get(ref)
-                if (snap.exists) return@runTransaction
-                set(ref, toFirestoreFieldMap(data), merge = false)
-                created = true
-            }
-            created
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            println("Firestore create failed for $collection/$docId: ${e.message}")
-            false
+        var created = false
+        firestore.runTransaction {
+            created = false
+            val snap = get(ref)
+            if (snap.exists) return@runTransaction
+            set(ref, toFirestoreFieldMap(data), merge = false)
+            created = true
         }
+        return created
     }
 
     override suspend fun pullAllIntoRepository(

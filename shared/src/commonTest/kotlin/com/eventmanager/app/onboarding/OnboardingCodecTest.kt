@@ -67,7 +67,7 @@ class OnboardingCodecTest {
         val m = tombstoneMap(person(), 77L)
         assertEquals(setOf("schema", "status", "source", "lastModified"), m.keys)
         assertEquals("DELETED", m["status"])
-        assertEquals(77L, m["lastModified"])
+        assertEquals(77.0, m["lastModified"])
     }
 
     @Test
@@ -110,5 +110,65 @@ class OnboardingCodecTest {
         val many = (1..70).map { f("x$it", OnboardingTarget.CUSTOM) }
         assertEquals(60, fieldsFromMap(fieldsToMap(many, 1L))!!.size)
         assertNull(fieldsFromMap(mapOf("fields" to emptyList<Any>())))
+    }
+
+    @Test
+    fun timesAreReadFromANumberOrADigitString() {
+        val map = base(
+            mapOf(
+                "createdAt" to "1700000000000",
+                "archivedAt" to 1_700_000_000_500.0,
+                "lastModified" to "1700000000900",
+                "source" to mapOf("kind" to "GOOGLE_FORMS", "responseId" to "r", "receivedAt" to "1699999999000"),
+                "checks" to mapOf("k" to mapOf("on" to true, "at" to "1700000000100", "by" to "Ana")),
+            ),
+        )
+        val p = personFromMap("a", map)!!
+        assertEquals(1_700_000_000_000L, p.createdAt)
+        assertEquals(1_700_000_000_500L, p.archivedAt)
+        assertEquals(1_700_000_000_900L, p.lastModified)
+        assertEquals(1_699_999_999_000L, p.source.receivedAt)
+        assertEquals(1_700_000_000_100L, p.checks["k"]!!.at)
+        assertEquals(1L, personFromMap("a", mapOf("schema" to "1", "status" to "ACTIVE", "createdAt" to 1L))!!.createdAt)
+    }
+
+    @Test
+    fun timesAreWrittenAsTheProjectWritesThem() {
+        val map = personToMap(person())
+        assertEquals(1000.0, map["createdAt"])
+        assertEquals(0.0, map["archivedAt"])
+        assertEquals(2000.0, map["lastModified"])
+        @Suppress("UNCHECKED_CAST")
+        assertEquals(900.0, (map["source"] as Map<String, Any?>)["receivedAt"])
+        @Suppress("UNCHECKED_CAST")
+        assertEquals(5.0, ((map["checks"] as Map<String, Any?>)["k_visit"] as Map<String, Any?>)["at"])
+        assertEquals(7.0, tombstoneMap(person(), 7L)["lastModified"])
+        assertEquals(8.0, boardToMap(OnboardingBoard(listOf(OnboardingColumn("c", "C")), "c", emptyList()), 8L)["lastModified"])
+        assertEquals(9.0, fieldsToMap(emptyList(), 9L)["lastModified"])
+    }
+
+    @Test
+    fun duplicateIdsAreKeptOnce() {
+        val board = boardFromMap(
+            mapOf(
+                "schema" to 1L,
+                "columns" to listOf(mapOf("id" to "a", "name" to "A"), mapOf("id" to "b", "name" to "B"), mapOf("id" to "a", "name" to "A2")),
+                "arrivalColumnId" to "a",
+                "checks" to listOf(mapOf("id" to "k", "name" to "K"), mapOf("id" to "k", "name" to "K2")),
+            ),
+        )!!
+        assertEquals(listOf(OnboardingColumn("a", "A"), OnboardingColumn("b", "B")), board.columns)
+        assertEquals(listOf(OnboardingCheck("k", "K")), board.checks)
+        val fields = fieldsFromMap(
+            mapOf(
+                "schema" to 1L,
+                "fields" to listOf(
+                    mapOf("id" to "f", "label" to "First", "target" to "CUSTOM"),
+                    mapOf("id" to "f", "label" to "Again", "target" to "CUSTOM"),
+                    mapOf("id" to "g", "label" to "G", "target" to "CUSTOM"),
+                ),
+            ),
+        )!!
+        assertEquals(listOf("First", "G"), fields.map { it.label })
     }
 }

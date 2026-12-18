@@ -2,17 +2,31 @@ package com.eventmanager.app.onboarding
 
 data class SheetField(val field: OnboardingField, val value: String)
 
-data class SheetContent(val primary: List<SheetField>, val secondary: List<SheetField>)
+/**
+ * [toFill] are the active, non-primary fields without a value for this person, offered by the
+ * "add an answer" menu (an empty primary field already shows in the first block, ready to fill).
+ */
+data class SheetContent(
+    val primary: List<SheetField>,
+    val secondary: List<SheetField>,
+    val toFill: List<OnboardingField> = emptyList(),
+)
 
 /** Active fields only, in configuration order; primary ones first block, the others second. Empty secondary values are left out, empty primary ones are kept. */
 fun sheetContent(person: OnboardingPerson, fields: List<OnboardingField>): SheetContent {
     val active = fields.filter { it.active }
     val primary = active.filter { it.primary }.map { SheetField(it, person.fields[it.id].orEmpty()) }
-    val secondary = active.filter { !it.primary }
-        .map { SheetField(it, person.fields[it.id].orEmpty()) }
-        .filter { it.value.isNotBlank() }
-    return SheetContent(primary, secondary)
+    val others = active.filter { !it.primary }.map { SheetField(it, person.fields[it.id].orEmpty()) }
+    val (secondary, empty) = others.partition { it.value.isNotBlank() }
+    return SheetContent(primary, secondary, empty.map { it.field })
 }
+
+/** The "other answers" block shows when there are values, or when it can offer fields to fill. */
+fun showOtherAnswers(content: SheetContent, editable: Boolean): Boolean =
+    content.secondary.isNotEmpty() || (editable && content.toFill.isNotEmpty())
+
+/** Whether an answer edited in place is written: only when its saved form changed, so an empty new answer writes nothing. */
+fun answerNeedsSave(value: String, original: String): Boolean = cleanText(value) != cleanText(original)
 
 /** "Reçue le …" line: null for a manual person. */
 fun receivedAt(person: OnboardingPerson): Long? =

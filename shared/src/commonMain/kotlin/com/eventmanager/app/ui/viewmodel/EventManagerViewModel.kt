@@ -166,6 +166,7 @@ class EventManagerViewModel(
         const val VM_LOG_TAG = "EventManagerVM"
         const val PHOTO_REQUEST_BACKGROUND_POLL_MS = 20_000L
         const val VOLUNTEER_PORTAL_CHECK_MS = 30_000L
+        private const val ONBOARDING_PURGE_RETRY_MS = 30_000L
         const val UPDATE_RECHECK_MS = 30 * 60_000L
         const val SHIFT_CREDIT_EVALUATION_MS = 15L * 60L * 1000L
         /** Reuse an open link only if it stays valid for at least this long. */
@@ -511,6 +512,23 @@ class EventManagerViewModel(
     private var onboardingServiceOrg: String = ""
     private var onboardingServiceJobs: List<kotlinx.coroutines.Job> = emptyList()
 
+    private val _onboardingRulesOutdated = MutableStateFlow(false)
+
+    /**
+     * True when the probe found that the published Firestore rules are older than the Intégration
+     * rules for the organisation of the admin area: the board stays closed until the page is reopened.
+     */
+    val onboardingRulesOutdated: StateFlow<Boolean> = _onboardingRulesOutdated.asStateFlow()
+
+    /** Organisation the probe found with outdated rules during this opening of the page, or "". */
+    private var onboardingRulesOutdatedOrg: String = ""
+    private var onboardingRulesProbeJob: kotlinx.coroutines.Job? = null
+    private var onboardingRulesProbeOrg: String = ""
+
+    /** True from an org switch in the admin area until the admin authenticated for it, cancelled, or it failed. */
+    @Volatile
+    private var adminOrgSwitchAwaitingAuth: Boolean = false
+
     fun setAdminPanelActive(active: Boolean) {
         _adminPanelActive.value = active
         if (active) {
@@ -563,13 +581,16 @@ class EventManagerViewModel(
     fun onAdminAuthSuccess(adminName: String = "") {
         _adminAuthenticatedOrgId.value = resolveAdminAuthTargetOrgId().trim().takeIf { it.isNotBlank() }
         _adminReauthPreviousOrgId.value = null
+        adminOrgSwitchAwaitingAuth = false
         adminSessionName = adminName
         adminAreaOnScreen = true
+        ensureOnboardingService()
     }
 
     fun clearAdminAuthSession() {
         _adminAuthenticatedOrgId.value = null
         _adminReauthPreviousOrgId.value = null
+        adminOrgSwitchAwaitingAuth = false
         adminSessionName = ""
     }
 
@@ -591,10 +612,15 @@ class EventManagerViewModel(
             return
         }
         _adminReauthPreviousOrgId.value = authOrg.takeIf { it.isNotBlank() }
+        // The Intégration board holds the organisation's sign-ups: it waits for the admin of the new org.
+        adminOrgSwitchAwaitingAuth = true
+        ensureOnboardingService()
         viewModelScope.launch {
             val result = switchFirebaseOrg(trimmed)
             if (result is SyncResult.Error) {
                 _adminReauthPreviousOrgId.value = null
+                adminOrgSwitchAwaitingAuth = false
+                ensureOnboardingService()
                 showSyncErrorIfNotSuppressed(result.message)
                 return@launch
             }
@@ -606,11 +632,16 @@ class EventManagerViewModel(
         val previousOrg = _adminReauthPreviousOrgId.value?.trim().orEmpty()
         _adminReauthPreviousOrgId.value = null
         if (previousOrg.isBlank()) {
+            adminOrgSwitchAwaitingAuth = false
+            ensureOnboardingService()
             onReverted()
             return
         }
         viewModelScope.launch {
             switchFirebaseOrg(previousOrg)
+            // Back on the organisation the admin authenticated for.
+            adminOrgSwitchAwaitingAuth = false
+            ensureOnboardingService()
             onReverted()
         }
     }
@@ -3905,7 +3936,9 @@ class EventManagerViewModel(
             adminOnScreen = adminAreaOnScreen,
             spaceEnabled = _enabledSpaces.value.onboarding,
             orgId = org,
+            reauthPending = adminOrgSwitchAwaitingAuth || isAdminOrgReauthPending(),
         )
+        _onboardingRulesOutdated.value = wanted && org == onboardingRulesOutdatedOrg
         if (!wanted) {
             stopOnboardingService()
             return
@@ -3914,12 +3947,20 @@ class EventManagerViewModel(
         stopOnboardingService()
         val gateway = photoRequestGateway() ?: return
         if (!gateway.isAvailable()) return
+        // Older rules would let door and POS accounts read the sign-ups: nothing starts until rules 26 are confirmed.
+        if (org == onboardingRulesOutdatedOrg) return
+        val settings = settingsManagerCached ?: return
+        if (settings.getOnboardingRulesReadyVersion(org) != com.eventmanager.app.data.remote.NOCTULIST_FIRESTORE_RULES_VERSION) {
+            probeOnboardingRules(org, gateway)
+            return
+        }
         val service = com.eventmanager.app.onboarding.OnboardingService(
             orgId = org,
             gateway = gateway,
             newId = NanoIdGenerator::generateGuestFormId,
             // Read at each write: the session name may be set or cleared after the service starts.
             actor = { com.eventmanager.app.onboarding.actorName(adminSessionName) },
+            serverReachable = ::isOnboardingServerReachable,
         )
         onboardingServiceOrg = org
         service.start()
@@ -3929,13 +3970,58 @@ class EventManagerViewModel(
             },
             viewModelScope.launch {
                 service.loaded.first { it }
+                // Once per start, on server-confirmed state: wait until the server answers.
+                while (!isOnboardingServerReachable()) delay(ONBOARDING_PURGE_RETRY_MS)
                 if (RequiredUpdateLock.isEngaged) return@launch
                 val months = settingsManagerCached?.getOnboardingArchiveMonths() ?: return@launch
-                runCatching { service.purgeArchives(months) }
+                runCatching { withContext(Dispatchers.IO) { service.purgeArchives(months) } }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             },
         )
         _onboardingService.value = service
+    }
+
+    private fun isOnboardingServerReachable(): Boolean = syncCoordinator?.isFirebaseServerReachable() == true
+
+    /**
+     * Asks once whether rules 26 are published for [org]. Ready: the service starts. Outdated: the
+     * board and its settings say so until the page is reopened. No answer: the next
+     * [ensureOnboardingService] (30 s loop, a page opening) asks again.
+     */
+    private fun probeOnboardingRules(org: String, gateway: FirestoreGateway) {
+        if (onboardingRulesProbeJob?.isActive == true && onboardingRulesProbeOrg == org) return
+        onboardingRulesProbeJob?.cancel()
+        onboardingRulesProbeOrg = org
+        val settings = settingsManagerCached ?: return
+        val probe = com.eventmanager.app.onboarding.OnboardingRulesProbe(
+            gateway = gateway,
+            readyVersion = settings::getOnboardingRulesReadyVersion,
+            saveReadyVersion = settings::setOnboardingRulesReadyVersion,
+            serverReachable = ::isOnboardingServerReachable,
+        )
+        onboardingRulesProbeJob = viewModelScope.launch {
+            val state = withContext(Dispatchers.IO) { probe.check(org) }
+            when (state) {
+                com.eventmanager.app.onboarding.OnboardingRulesState.READY -> ensureOnboardingService()
+                com.eventmanager.app.onboarding.OnboardingRulesState.OUTDATED -> {
+                    onboardingRulesOutdatedOrg = org
+                    ensureOnboardingService()
+                }
+                com.eventmanager.app.onboarding.OnboardingRulesState.UNKNOWN -> Unit
+            }
+        }
+    }
+
+    /**
+     * The board or its settings page was opened: after an "outdated rules" answer, ask again, so a
+     * publication made meanwhile is seen without restarting the app.
+     */
+    fun onOnboardingPageOpened() {
+        if (onboardingRulesOutdatedOrg.isNotEmpty()) {
+            onboardingRulesOutdatedOrg = ""
+            _onboardingRulesOutdated.value = false
+        }
+        ensureOnboardingService()
     }
 
     private fun stopOnboardingService() {

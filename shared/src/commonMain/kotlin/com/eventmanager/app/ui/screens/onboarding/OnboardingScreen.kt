@@ -55,10 +55,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.remote.FirebaseSyncTransport
+import com.eventmanager.app.data.remote.NOCTULIST_FIRESTORE_RULES_VERSION
 import com.eventmanager.app.data.update.RequiredUpdateLock
 import com.eventmanager.app.data.utils.NanoIdGenerator
 import com.eventmanager.app.onboarding.OnboardingBoard
 import com.eventmanager.app.onboarding.OnboardingColumn
+import com.eventmanager.app.onboarding.OnboardingDefaultsResult
 import com.eventmanager.app.onboarding.OnboardingField
 import com.eventmanager.app.onboarding.OnboardingLimits
 import com.eventmanager.app.onboarding.OnboardingPerson
@@ -75,6 +77,7 @@ import com.eventmanager.app.resources.onboarding_column_add
 import com.eventmanager.app.resources.onboarding_column_rename
 import com.eventmanager.app.resources.onboarding_empty
 import com.eventmanager.app.resources.onboarding_in_progress
+import com.eventmanager.app.resources.onboarding_rules_outdated
 import com.eventmanager.app.resources.onboarding_search
 import com.eventmanager.app.resources.onboarding_title
 import com.eventmanager.app.resources.onboarding_unavailable
@@ -122,8 +125,9 @@ enum class OnboardingLoad { LOADING, READY, UNAVAILABLE }
 
 /**
  * Waits for the first snapshot, creates the default board once it came ([OnboardingService.ensureDefaults]),
- * and says whether the board can be shown. UNAVAILABLE only when the defaults ran and there is still no
- * board, or when nothing arrived within [LOAD_TIMEOUT_MS]. Used by the board and its settings page.
+ * and says whether the board can be shown. LOADING until the board arrives (a board just created comes with
+ * the next server snapshot); UNAVAILABLE only when its creation failed, or when nothing arrived within
+ * [LOAD_TIMEOUT_MS]. Used by the board and its settings page.
  */
 @Composable
 fun rememberOnboardingLoad(service: OnboardingService): OnboardingLoad {
@@ -131,33 +135,72 @@ fun rememberOnboardingLoad(service: OnboardingService): OnboardingLoad {
     val loaded by service.loaded.collectAsState()
     val names by rememberUpdatedState(rememberOnboardingDefaultNames())
     var timedOut by remember(service) { mutableStateOf(false) }
-    var defaultsDone by remember(service) { mutableStateOf(false) }
+    var defaults by remember(service) { mutableStateOf<OnboardingDefaultsResult?>(null) }
     LaunchedEffect(service) {
         delay(LOAD_TIMEOUT_MS)
         timedOut = true
     }
     LaunchedEffect(service, loaded) {
         if (!loaded) return@LaunchedEffect
-        service.ensureDefaults(names)
-        defaultsDone = true
+        defaults = service.ensureDefaults(names)
+    }
+    return onboardingLoadState(loaded = loaded, hasBoard = board != null, defaults = defaults, timedOut = timedOut)
+}
+
+/** The rule of [rememberOnboardingLoad], apart from Compose. */
+fun onboardingLoadState(loaded: Boolean, hasBoard: Boolean, defaults: OnboardingDefaultsResult?, timedOut: Boolean): OnboardingLoad =
+    when {
+        loaded && hasBoard -> OnboardingLoad.READY
+        timedOut -> OnboardingLoad.UNAVAILABLE
+        loaded && defaults == OnboardingDefaultsResult.FAILED -> OnboardingLoad.UNAVAILABLE
+        else -> OnboardingLoad.LOADING
+    }
+
+/**
+ * What the space shows while no board service runs: the rules line once the probe found older rules,
+ * otherwise the usual wait (the probe or the start may still come) and, after [LOAD_TIMEOUT_MS], the
+ * "cannot load" line. Opening the page asks the probe again after an "outdated" answer.
+ */
+enum class OnboardingNoService { LOADING, UNAVAILABLE, RULES_OUTDATED }
+
+@Composable
+fun rememberOnboardingNoService(viewModel: EventManagerViewModel, waiting: Boolean): OnboardingNoService {
+    val outdated by viewModel.onboardingRulesOutdated.collectAsState()
+    LaunchedEffect(Unit) { viewModel.onOnboardingPageOpened() }
+    var timedOut by remember(waiting) { mutableStateOf(false) }
+    LaunchedEffect(waiting) {
+        if (!waiting) return@LaunchedEffect
+        delay(LOAD_TIMEOUT_MS)
+        timedOut = true
     }
     return when {
-        !loaded -> if (timedOut) OnboardingLoad.UNAVAILABLE else OnboardingLoad.LOADING
-        board == null -> if (defaultsDone || timedOut) OnboardingLoad.UNAVAILABLE else OnboardingLoad.LOADING
-        else -> OnboardingLoad.READY
+        outdated -> OnboardingNoService.RULES_OUTDATED
+        timedOut -> OnboardingNoService.UNAVAILABLE
+        else -> OnboardingNoService.LOADING
     }
 }
+
+/** The line shown when the published rules are too old for the space. */
+@Composable
+fun onboardingRulesOutdatedText(): String = stringResource(Res.string.onboarding_rules_outdated, NOCTULIST_FIRESTORE_RULES_VERSION)
 
 /** The Intégration tab: the board of people who signed up, in their columns. */
 @Composable
 fun OnboardingScreen(viewModel: EventManagerViewModel, isPhone: Boolean, modifier: Modifier = Modifier) {
     val service by viewModel.onboardingService.collectAsState()
     val readOnly = rememberOnboardingReadOnlyReason(viewModel)
+    val noService = rememberOnboardingNoService(viewModel, waiting = service == null)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = isPhone || maxWidth < 600.dp
         val current = service
         if (current == null) {
-            UnavailableContent(compact)
+            when (noService) {
+                OnboardingNoService.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                OnboardingNoService.UNAVAILABLE -> UnavailableContent(compact)
+                OnboardingNoService.RULES_OUTDATED -> UnavailableContent(compact, onboardingRulesOutdatedText())
+            }
         } else {
             OnboardingServiceContent(current, compact, readOnly)
         }
@@ -607,7 +650,7 @@ private fun Footer(compact: Boolean, archiveCount: Int, activeCount: Int, onArch
 }
 
 @Composable
-private fun UnavailableContent(compact: Boolean) {
+private fun UnavailableContent(compact: Boolean, message: String = stringResource(Res.string.onboarding_unavailable)) {
     Column(Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxWidth().padding(
@@ -627,7 +670,7 @@ private fun UnavailableContent(compact: Boolean) {
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    stringResource(Res.string.onboarding_unavailable),
+                    message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

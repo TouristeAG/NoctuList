@@ -55,7 +55,7 @@ class OnboardingSheetLogicTest {
 
     @Test
     fun aManualPersonHasNoReceivedDate() {
-        assertNull(receivedAt(person(source = OnboardingSource(OnboardingSourceKind.MANUAL, receivedAt = 0L))))
+        assertNull(receivedAt(person(source = OnboardingSource(OnboardingSourceKind.MANUAL, receivedAt = 1_765_000_000_000L))))
     }
 
     @Test
@@ -96,5 +96,47 @@ class OnboardingSheetLogicTest {
         assertEquals(listOf("recent", "old"), archivedPeople(all, fields, "").map { it.id })
         assertEquals(listOf("old"), archivedPeople(all, fields, "lea").map { it.id })
         assertEquals(listOf("recent"), archivedPeople(all, fields, "Y.CH").map { it.id })
+    }
+
+    @Test
+    fun activeFieldsWithoutAValueCanBeFilled() {
+        val fields = listOf(
+            field("p", primary = true),
+            field("s1", primary = false),
+            field("s2", primary = false),
+            field("s3", primary = false, active = false),
+            field("s4", primary = false),
+        )
+        val content = sheetContent(person(mapOf("s1" to "x", "s2" to "  ")), fields)
+        // A starred field without a value already shows in the first block, ready to fill.
+        assertEquals(listOf("s2", "s4"), content.toFill.map { it.id })
+        assertEquals(listOf("s1"), content.secondary.map { it.field.id })
+    }
+
+    @Test
+    fun nothingToFillWhenEveryActiveFieldHasAValue() {
+        val fields = listOf(field("p", primary = true), field("s", primary = false))
+        assertEquals(emptyList(), sheetContent(person(mapOf("p" to "1", "s" to "2")), fields).toFill)
+    }
+
+    @Test
+    fun theOtherAnswersBlockShowsForValuesOrForFieldsToFill() {
+        val fields = listOf(field("p", primary = true), field("s", primary = false))
+        val empty = sheetContent(person(), fields)
+        assertTrue(showOtherAnswers(empty, editable = true))
+        assertFalse(showOtherAnswers(empty, editable = false))
+        val filled = sheetContent(person(mapOf("s" to "2")), fields)
+        assertTrue(showOtherAnswers(filled, editable = false))
+        val none = sheetContent(person(mapOf("p" to "1")), listOf(field("p", primary = true)))
+        assertFalse(showOtherAnswers(none, editable = true))
+    }
+
+    @Test
+    fun anEmptyNewAnswerWritesNothing() {
+        assertFalse(answerNeedsSave(value = "  ", original = ""))
+        assertTrue(answerNeedsSave(value = "Lundi", original = ""))
+        assertFalse(answerNeedsSave(value = " Lundi ", original = "Lundi"))
+        // Clearing a value that was there is a correction, and is saved.
+        assertTrue(answerNeedsSave(value = "", original = "Lundi"))
     }
 }

@@ -194,6 +194,11 @@ class SyncCoordinator(
     suspend fun snapshotFirebaseSyncStatus(): FirebaseSyncStatus =
         firebaseBackend?.buildSyncStatus() ?: FirebaseSyncStatus.offline()
 
+    /** True when the app's last Firestore read or snapshot was confirmed by the server (not cache-only). */
+    fun isFirebaseServerReachable(): Boolean =
+        settingsManager.getBackendType() == BackendType.FIREBASE &&
+            (firebaseBackend?.hasServerConfirmedReachability() == true)
+
     /** True when Firestore snapshot listeners are delivering server-confirmed updates. */
     fun isFirebaseLiveListenerSyncActive(): Boolean =
         settingsManager.getBackendType() == BackendType.FIREBASE &&

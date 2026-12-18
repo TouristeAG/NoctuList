@@ -3408,6 +3408,13 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="onboarding_archives_never">कभी नहीं</string>
     <string name="onboarding_archives_after_months">%1$d महीने बाद</string>
     <string name="onboarding_settings_admin_only">केवल संगठन का एडमिन ही ये सेटिंग्स बदल सकता है।</string>
+    <string name="onboarding_rules_outdated">प्रकाशित Firestore नियम जुड़ाव के लिए बहुत पुराने हैं। Firebase कंसोल में संस्करण %1$d प्रकाशित करें, फिर यह पेज दोबारा खोलें।</string>
+    <string name="onboarding_answer_add">जवाब जोड़ें</string>
+    <string name="onboarding_add_more_fields">अन्य फ़ील्ड</string>
+    <string name="onboarding_readonly_offline">आप ऑफ़लाइन हैं। कनेक्शन लौटने पर बदलाव फिर से हो सकेंगे।</string>
+    <string name="onboarding_search_empty">कोई परिणाम नहीं</string>
+    <string name="onboarding_settings_field_question">प्रश्न</string>
+    <string name="onboarding_settings_field_target">NoctuList फ़ील्ड</string>
     <string name="photobooth_settings_camera">कैमरा</string>
     <string name="photobooth_settings_exit_lock">बाहर निकलना लॉक करें</string>
     <string name="photobooth_settings_exit_lock_description">PhotoBooth से बाहर निकलने या उसकी सेटिंग खोलने के लिए एडमिन की अनुमति चाहिए</string>

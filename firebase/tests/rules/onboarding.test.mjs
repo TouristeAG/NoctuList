@@ -9,6 +9,24 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const ORG = "o1";
 const path = (p) => `orgs/${ORG}/${p}`;
 const PERSON = path("onboardingPeople/p1");
+const PROBE = path("onboardingConfig/rulesProbe");
+// The keys every card is created with (OnboardingCodec.personToMap).
+const fullPerson = (extra = {}) => ({
+  schema: 1,
+  status: "ACTIVE",
+  columnId: "arrival",
+  order: 0,
+  seen: true,
+  createdAt: 1700000000000,
+  archivedAt: 0,
+  lastModified: 1700000000000,
+  source: { kind: "MANUAL", responseId: "", receivedAt: 0 },
+  fields: { f_first: "Lea" },
+  edited: {},
+  checks: {},
+  note: "",
+  ...extra,
+});
 
 let env;
 
@@ -62,9 +80,58 @@ describe("onboarding rules", () => {
     const db = staff("adm").firestore();
     await assertSucceeds(getDoc(doc(db, PERSON)));
     await assertSucceeds(getDocs(collection(db, path("onboardingPeople"))));
-    await assertSucceeds(setDoc(doc(db, path("onboardingPeople/p2")), { schema: 1, columnId: "arrival" }));
+    await assertSucceeds(setDoc(doc(db, path("onboardingPeople/p2")), fullPerson()));
     await assertSucceeds(updateDoc(doc(db, PERSON), { columnId: "talk" }));
     await assertSucceeds(deleteDoc(doc(db, PERSON)));
+  });
+  test("aMemberCreatesAndDeletesACard", async () => {
+    const db = staff("mem").firestore();
+    await assertSucceeds(setDoc(doc(db, path("onboardingPeople/p2")), fullPerson()));
+    await assertSucceeds(deleteDoc(doc(db, path("onboardingPeople/p2"))));
+    await assertSucceeds(deleteDoc(doc(db, PERSON)));
+  });
+  test("aCardIsCreatedWholeAndPatchedOnlyWhileItExists", async () => {
+    for (const uid of ["adm", "mem"]) {
+      const db = staff(uid).firestore();
+      // A merge patch on an existing card, as the app sends it.
+      await assertSucceeds(setDoc(doc(db, PERSON), { note: "x", lastModified: 1700000000001 }, { merge: true }));
+      await assertSucceeds(
+        setDoc(doc(db, PERSON), { checks: { k_a: { on: true, at: 1700000000002, by: "Ana" } }, lastModified: 1700000000002 }, { merge: true }),
+      );
+      // The same patch after the card was deleted elsewhere: refused, no stub is left.
+      await assertFails(setDoc(doc(db, path("onboardingPeople/gone")), { note: "x", lastModified: 1 }, { merge: true }));
+      await assertFails(setDoc(doc(db, path("onboardingPeople/gone")), { schema: 1, columnId: "arrival" }));
+      // A tombstone replaces an existing imported card.
+      await assertSucceeds(
+        setDoc(doc(db, PERSON), { schema: 1, status: "DELETED", source: { kind: "GOOGLE_FORMS", responseId: "r", receivedAt: 1 }, lastModified: 3 }),
+      );
+      await assertSucceeds(setDoc(doc(db, path(`onboardingPeople/new-${uid}`)), fullPerson()));
+    }
+  });
+  test("theBoardCanBeCreatedFromScratch", async () => {
+    await seed(async (db) => deleteDoc(doc(db, path("onboardingConfig/board"))));
+    const mem = staff("mem").firestore();
+    await assertSucceeds(
+      setDoc(doc(mem, path("onboardingConfig/board")), {
+        schema: 1,
+        lastModified: 1700000000000,
+        columns: [{ id: "c_new", name: "Nouveaux" }],
+        arrivalColumnId: "c_new",
+        checks: [],
+      }),
+    );
+  });
+  test("theRulesProbeIsRefusedToEveryone", async () => {
+    for (const ctx of [staff("adm"), staff("mem"), staff("door1"), staff("pos1"), anon()]) {
+      const db = ctx.firestore();
+      await assertFails(setDoc(doc(db, PROBE), { probe: true }));
+      await assertFails(setDoc(doc(db, PROBE), { probe: true }, { merge: true }));
+      await assertFails(getDoc(doc(db, PROBE)));
+      await assertFails(deleteDoc(doc(db, PROBE)));
+    }
+    // The board's listener still lists the collection.
+    await assertSucceeds(getDocs(collection(staff("adm").firestore(), path("onboardingConfig"))));
+    await assertSucceeds(getDocs(collection(staff("mem").firestore(), path("onboardingConfig"))));
   });
   test("aDoorDeviceNeverSeesACard", async () => {
     for (const ctx of [staff("door1"), staff("pos1"), anon()]) {
@@ -109,6 +176,9 @@ describe("onboarding rules", () => {
   });
   test("onlyAnOrgAdminTouchesThePrivateCollection", async () => {
     const WH = path("onboardingPrivate/webhook");
+    for (const uid of ["door1", "pos1"]) {
+      await assertFails(getDoc(doc(staff(uid).firestore(), WH)));
+    }
     const mem = staff("mem").firestore();
     await assertFails(getDoc(doc(mem, WH)));
     await assertFails(getDocs(collection(mem, path("onboardingPrivate"))));

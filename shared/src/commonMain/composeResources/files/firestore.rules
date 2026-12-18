@@ -997,15 +997,24 @@ service cloud.firestore {
     // Intégration board: people who signed up through a form. Personal data, so door and POS
     // devices never see it (roles other than admin and member). The catch-all below excludes all
     // three collections, because overlapping matches are OR-ed.
+    // A person is created whole (the keys every card has); a later merge patch must find the
+    // document, so a patch that arrives after a delete never leaves a bare stub behind.
     match /orgs/{orgId}/onboardingPeople/{personId} {
-      allow read, write: if isAdminOrMember(orgId);
+      allow read, update, delete: if isAdminOrMember(orgId);
+      allow create: if isAdminOrMember(orgId)
+        && request.resource.data.keys().hasAll(['schema', 'status', 'columnId', 'createdAt']);
     }
 
     // board and intake are edited from the board by admins and members; fields and source
-    // (and any other document) are settings, for organisation admins only.
+    // (and any other document) are settings, for organisation admins only. rulesProbe is refused
+    // to everyone: the app writes it to learn that these rules are published (older rules accept
+    // it through the general member rule). A list cannot exclude one id without failing for the
+    // whole collection, so only get is refused for it; the document never exists under these rules.
     match /orgs/{orgId}/onboardingConfig/{configId} {
-      allow read: if isAdminOrMember(orgId);
-      allow write: if configId in ['board', 'intake'] ? isAdminOrMember(orgId) : isOrgAdmin(orgId);
+      allow get: if isAdminOrMember(orgId) && configId != 'rulesProbe';
+      allow list: if isAdminOrMember(orgId);
+      allow write: if configId != 'rulesProbe'
+        && (configId in ['board', 'intake'] ? isAdminOrMember(orgId) : isOrgAdmin(orgId));
     }
 
     match /orgs/{orgId}/onboardingPrivate/{privateId} {
