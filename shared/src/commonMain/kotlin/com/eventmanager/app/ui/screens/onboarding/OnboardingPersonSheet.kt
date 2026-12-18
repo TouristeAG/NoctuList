@@ -38,6 +38,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -112,13 +113,15 @@ import com.eventmanager.app.onboarding.OnboardingPerson
 import com.eventmanager.app.onboarding.OnboardingService
 import com.eventmanager.app.onboarding.OnboardingStatus
 import com.eventmanager.app.onboarding.OnboardingTarget
-import com.eventmanager.app.onboarding.cleanText
+import com.eventmanager.app.onboarding.SheetField
+import com.eventmanager.app.onboarding.answerNeedsSave
 import com.eventmanager.app.onboarding.displayName
 import com.eventmanager.app.onboarding.initials
 import com.eventmanager.app.onboarding.noteFromRemote
 import com.eventmanager.app.onboarding.noteNeedsSave
 import com.eventmanager.app.onboarding.receivedAt
 import com.eventmanager.app.onboarding.sheetContent
+import com.eventmanager.app.onboarding.showOtherAnswers
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformBackHandler
 import com.eventmanager.app.resources.Res
@@ -126,6 +129,7 @@ import com.eventmanager.app.resources.back
 import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.close
 import com.eventmanager.app.resources.edit
+import com.eventmanager.app.resources.onboarding_answer_add
 import com.eventmanager.app.resources.onboarding_archive
 import com.eventmanager.app.resources.onboarding_checked_by
 import com.eventmanager.app.resources.onboarding_checked_on
@@ -365,7 +369,7 @@ private fun PersonSheet(
         val fieldId = draft.editingId ?: return
         val value = draft.editValue.text
         draft.editingId = null
-        if (draft.discarded || cleanText(value) == cleanText(draft.editOriginal)) return
+        if (draft.discarded || !answerNeedsSave(value, draft.editOriginal)) return
         sheetWrites.launch { service.setField(id, fieldId, value) }
     }
 
@@ -488,19 +492,40 @@ private fun PersonSheet(
                     }
                 }
             }
-            if (content.secondary.isNotEmpty()) {
+            if (showOtherAnswers(content, editable)) {
                 Section(stringResource(Res.string.onboarding_other_answers), soft = true) {
                     Block {
-                        content.secondary.forEachIndexed { index, item ->
+                        // Every answer is corrected in place, as in the first block; an answer being added
+                        // shows as an empty row in edition until it is saved or abandoned.
+                        val adding = content.toFill.firstOrNull { it.id == draft.editingId }
+                        val rows = content.secondary + listOfNotNull(adding?.let { SheetField(it, "") })
+                        rows.forEachIndexed { index, item ->
                             if (index > 0) RowDivider()
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                                FieldLabel(item.field.label)
-                                Text(
-                                    item.value,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
+                            PrimaryRow(
+                                field = item.field,
+                                value = item.value,
+                                editable = editable,
+                                editing = draft.editingId == item.field.id,
+                                editValue = draft.editValue,
+                                onEditValue = { draft.editValue = it },
+                                onStartEdit = { startEdit(item.field.id, item.value) },
+                                onConfirm = {
+                                    if (editable) {
+                                        commitEdit()
+                                        refocus()
+                                    }
+                                },
+                                onCancel = {
+                                    draft.editingId = null
+                                    refocus()
+                                },
+                                showIcon = false,
+                            )
+                        }
+                        val choices = content.toFill.filter { it.id != draft.editingId }
+                        if (editable && choices.isNotEmpty()) {
+                            if (rows.isNotEmpty()) RowDivider()
+                            AddAnswerRow(choices = choices, onPick = { startEdit(it.id, "") })
                         }
                     }
                 }
@@ -739,6 +764,7 @@ private fun PrimaryRow(
     onStartEdit: () -> Unit,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
+    showIcon: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val copyable = (field.target == OnboardingTarget.EMAIL || field.target == OnboardingTarget.PHONE) && value.isNotBlank()
@@ -751,8 +777,10 @@ private fun PrimaryRow(
             .padding(start = 16.dp, end = if (hasButton) 6.dp else 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(iconFor(field.target), contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(14.dp))
+        if (showIcon) {
+            Icon(iconFor(field.target), contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(14.dp))
+        }
         Column(Modifier.weight(1f)) {
             FieldLabel(field.label)
             if (editing) {
@@ -788,6 +816,43 @@ private fun PrimaryRow(
             }
         } else if (copyable) {
             CopyButton(value)
+        }
+    }
+}
+
+/** Last row of the other answers: a menu of the active fields this person has no value for. */
+@Composable
+private fun AddAnswerRow(choices: List<OnboardingField>, onPick: (OnboardingField) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.DropdownList) { open = true }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                stringResource(Res.string.onboarding_answer_add),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.primary,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            choices.forEach { field ->
+                DropdownMenuItem(
+                    text = { Text(field.label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    onClick = {
+                        open = false
+                        onPick(field)
+                    },
+                )
+            }
         }
     }
 }
