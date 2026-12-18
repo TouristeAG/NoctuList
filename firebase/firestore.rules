@@ -1,5 +1,5 @@
 rules_version = '2';
-// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 25
+// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 26
 // Republish this exact file in Firebase Console → Firestore → Rules after every app update,
 // otherwise members that already exist cannot re-join their organization.
 service cloud.firestore {
@@ -171,6 +171,10 @@ service cloud.firestore {
 
     function isOrgAdmin(orgId) {
       return isMember(orgId) && memberRole(orgId) == 'admin';
+    }
+
+    function isAdminOrMember(orgId) {
+      return isMember(orgId) && memberRole(orgId) in ['admin', 'member'];
     }
 
     function guestFormParentPath(orgId, parentFormId) {
@@ -990,13 +994,31 @@ service cloud.firestore {
       allow get, list, update, delete: if isOrgAdmin(orgId);
     }
 
+    // Intégration board: people who signed up through a form. Personal data, so door and POS
+    // devices never see it (roles other than admin and member). The catch-all below excludes all
+    // three collections, because overlapping matches are OR-ed.
+    match /orgs/{orgId}/onboardingPeople/{personId} {
+      allow read, write: if isAdminOrMember(orgId);
+    }
+
+    // board and intake are edited from the board by admins and members; fields and source
+    // (and any other document) are settings, for organisation admins only.
+    match /orgs/{orgId}/onboardingConfig/{configId} {
+      allow read: if isAdminOrMember(orgId);
+      allow write: if configId in ['board', 'intake'] ? isAdminOrMember(orgId) : isOrgAdmin(orgId);
+    }
+
+    match /orgs/{orgId}/onboardingPrivate/{privateId} {
+      allow read, write: if isOrgAdmin(orgId);
+    }
+
     match /orgs/{orgId}/{document=**} {
       // The request path, not document: for a list query or a get of the organisation document
       // itself, document is not bound in this match. (?s): a line break in an id must not end the
       // match early. The outbox holds a guest's address while a mail waits: members only get it by
       // id through its own match.
       allow read: if isMember(orgId)
-        && !string(request.path).matches('(?s).*/orgs/[^/]+/(photoBooth(Photos|Links)|mailOutbox)(/.*)?');
+        && !string(request.path).matches('(?s).*/orgs/[^/]+/(photoBooth(Photos|Links)|mailOutbox|onboarding(People|Config|Private))(/.*)?');
       allow write: if isMember(orgId)
         && document[0] != 'photoBoothPhotos'
         && document[0] != 'photoBoothLinks'
@@ -1006,6 +1028,9 @@ service cloud.firestore {
         && document[0] != 'institutionSettings'
         && document[0] != 'portalServer'
         && document[0] != 'mailOutbox'
+        && document[0] != 'onboardingPeople'
+        && document[0] != 'onboardingConfig'
+        && document[0] != 'onboardingPrivate'
         && document[0] != 'certificateApprovals'
         // The note a team member leaves when refusing a certificate request is read by the volunteer.
         && (document[0] != 'portalRequests'
