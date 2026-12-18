@@ -2038,7 +2038,10 @@ actual fun SettingsScreen(
     val navAnimated = settingsManager.isPageAnimationsEnabled()
     // A sub-page (a Sync tab) is a page of its own; an anchor is a place in its page.
     val openSubPage = openTarget?.child?.takeIf { it.kind == SettingsChildKind.SubPage }
-    val pageScroll = remember(openTarget?.page, openSubPage) { ScrollState(0) }
+    // Saved: picking a theme or a language recreates the activity, and the page must stay where it was.
+    val pageScroll = rememberSaveable(openTarget?.page, openSubPage, saver = ScrollState.Saver) { ScrollState(0) }
+    var settingsSearch by rememberSaveable { mutableStateOf("") }
+    val homeScroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val anchorRegistry = remember(openTarget?.page, openSubPage) { SettingsAnchorRegistry() }
     val anchorTopMarginPx = with(LocalDensity.current) { 12.dp.roundToPx() }
     val openSettingsTarget: (SettingsNavTarget) -> Unit = { target ->
@@ -2068,6 +2071,8 @@ actual fun SettingsScreen(
     LaunchedEffect(openTarget, anchorRequest) {
         val child = openTarget?.child
         if (child == null || child.kind != SettingsChildKind.Anchor) return@LaunchedEffect
+        // No tap yet: the page was restored, and it keeps the place it was left at.
+        if (anchorRequest == 0) return@LaunchedEffect
         anchorRegistry.scrollTo(child, pageScroll, animated = navAnimated, topMarginPx = anchorTopMarginPx)
     }
     val currencyAndCreditBlock: @Composable () -> Unit = {
@@ -2212,6 +2217,9 @@ actual fun SettingsScreen(
             groups = navGroups,
             localizationSummary = localizationSummary,
             onOpen = openSettingsTarget,
+            query = settingsSearch,
+            onQueryChange = { settingsSearch = it },
+            scrollState = homeScroll,
             modifier = modifier.settingsPageEnter(key = "home", animated = navAnimated, fromEnd = false),
         )
     } else {

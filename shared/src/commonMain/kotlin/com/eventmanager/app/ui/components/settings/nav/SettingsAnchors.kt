@@ -51,6 +51,12 @@ class SettingsAnchorRegistry {
             frames++
         }
         val target = ((offset ?: return) - topMarginPx).coerceAtLeast(0)
+        // A block that has just opened makes the page longer one frame later: wait for that room.
+        frames = 0
+        while (scrollState.maxValue < target && frames < MAX_WAIT_FRAMES) {
+            withFrameNanos { }
+            frames++
+        }
         if (animated) {
             scrollState.animateScrollTo(target, tween(SETTINGS_SCROLL_MS))
         } else {

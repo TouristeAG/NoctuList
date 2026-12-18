@@ -969,8 +969,8 @@ actual fun SettingsScreen(
                 }
             }
 
-            Spacer(Modifier.settingsAnchor(SettingsChildId.NfcSetup))
             DesktopNfcExpandSection(
+                modifier = Modifier.settingsAnchor(SettingsChildId.NfcSetup),
                 title = stringResource(Res.string.desktop_nfc_setup_title),
                 expanded = nfcSetupHelpExpanded,
                 onToggle = { nfcSetupHelpExpanded = !nfcSetupHelpExpanded }
@@ -1014,8 +1014,8 @@ actual fun SettingsScreen(
                 }
             }
 
-            Spacer(Modifier.settingsAnchor(SettingsChildId.NfcAdvanced))
             DesktopNfcExpandSection(
+                modifier = Modifier.settingsAnchor(SettingsChildId.NfcAdvanced),
                 title = stringResource(Res.string.desktop_nfc_advanced_title),
                 expanded = nfcAdvancedExpanded,
                 onToggle = { nfcAdvancedExpanded = !nfcAdvancedExpanded }
@@ -2965,9 +2965,10 @@ private fun DesktopNfcExpandSection(
     title: String,
     expanded: Boolean,
     onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

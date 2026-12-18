@@ -163,3 +163,11 @@ page est un seul bloc. Le modèle reçoit donc aussi la plateforme.
 - Titre de l'en-tête de page sur ordinateur pour une sous-page.
 - Suppression ou non des méthodes « carte ouverte » devenues inutiles dans `SettingsManager`.
 - Icônes des nouvelles entrées.
+
+## 9. Écarts constatés à l'implémentation
+
+- E-mails n'a pas de sous-catégories : la page a déjà ses onglets Bénévoles / Guests.
+- Android, Apparence : les blocs se suivent dans l'ordre Thème, Affichage, Animations, et l'échelle
+  de résolution reste dans Thème (elle est imbriquée dans le sélecteur de couleurs).
+- Android, Catalogue : la page garde ses cartes actuelles avec leur bouton, plutôt que des lignes.
+- Une sous-catégorie touchée reste mise en avant même si on défile ensuite à la main.
