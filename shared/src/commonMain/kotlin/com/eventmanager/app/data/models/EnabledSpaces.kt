@@ -4,7 +4,7 @@ import com.eventmanager.app.data.remote.BackendType
 import com.eventmanager.app.data.sync.SettingsManager
 
 /** The spaces an org admin can turn on or off for every device of the organisation. */
-enum class AppSpace { TICKETING, POS, CLOAKROOM, PHOTOBOOTH }
+enum class AppSpace { TICKETING, POS, CLOAKROOM, PHOTOBOOTH, ONBOARDING }
 
 /**
  * Which spaces this device shows. A space that is off has no welcome card, no button in the
@@ -15,6 +15,8 @@ data class EnabledSpaces(
     val pos: Boolean,
     val cloakroom: Boolean,
     val photobooth: Boolean = false,
+    /** The Intégration board. It has no welcome card, so [any] and [count] ignore it. */
+    val onboarding: Boolean = false,
 ) {
     /** At least one space is on. */
     val any: Boolean get() = ticketing || pos || cloakroom || photobooth
@@ -31,11 +33,13 @@ data class EnabledSpaces(
             posEnabled: Boolean,
             cloakroomEnabled: Boolean,
             photoBoothEnabled: Boolean = false,
+            onboardingEnabled: Boolean = false,
         ): EnabledSpaces = EnabledSpaces(
             ticketing = ticketingEnabled,
             pos = posEnabled,
             cloakroom = backend == BackendType.FIREBASE && cloakroomEnabled,
             photobooth = backend == BackendType.FIREBASE && photoBoothEnabled,
+            onboarding = backend == BackendType.FIREBASE && onboardingEnabled,
         )
 
         fun from(backend: BackendType, settings: SettingsManager?): EnabledSpaces =
@@ -48,6 +52,7 @@ data class EnabledSpaces(
                     posEnabled = settings.isPosSpaceEnabled(),
                     cloakroomEnabled = settings.isCloakroomSpaceEnabled(),
                     photoBoothEnabled = settings.isPhotoBoothSpaceEnabled(),
+                    onboardingEnabled = settings.isOnboardingSpaceEnabled(),
                 )
             }
     }

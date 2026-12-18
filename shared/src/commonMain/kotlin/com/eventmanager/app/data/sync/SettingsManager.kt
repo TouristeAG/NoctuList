@@ -266,6 +266,8 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_SPACE_POS_ENABLED = "space_pos_enabled"
         private const val KEY_SPACE_CLOAKROOM_ENABLED = "space_cloakroom_enabled"
         private const val KEY_SPACE_PHOTOBOOTH_ENABLED = "space_photobooth_enabled"
+        private const val KEY_SPACE_ONBOARDING_ENABLED = "space_onboarding_enabled"
+        private const val KEY_ONBOARDING_ARCHIVE_MONTHS = "onboarding_archive_months"
         private const val KEY_PHOTOBOOTH_CONFIG = "photobooth_config"
         private const val KEY_PHOTOBOOTH_AUTO_DELETE = "photobooth_auto_delete"
         private const val KEY_VOLUNTEER_PORTAL_ENABLED = "volunteer_portal_enabled"
@@ -569,6 +571,23 @@ class SettingsManager(private val storage: AppStorage) {
     fun setPhotoBoothSpaceEnabled(enabled: Boolean) {
         storage.putBoolean(KEY_SPACE_PHOTOBOOTH_ENABLED, enabled)
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED)
+    }
+
+    /** The toggle alone: the Intégration also needs the Firebase backend (see `EnabledSpaces`). */
+    fun isOnboardingSpaceEnabled(): Boolean = storage.getBoolean(KEY_SPACE_ONBOARDING_ENABLED, false)
+
+    fun setOnboardingSpaceEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_SPACE_ONBOARDING_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_ONBOARDING_ENABLED)
+    }
+
+    /** Months before a finished person is archived on the Intégration board (0 = never, default 12). */
+    fun getOnboardingArchiveMonths(): Int =
+        storage.getInt(KEY_ONBOARDING_ARCHIVE_MONTHS, 12).coerceIn(0, 120)
+
+    fun setOnboardingArchiveMonths(months: Int) {
+        storage.putInt(KEY_ONBOARDING_ARCHIVE_MONTHS, months.coerceIn(0, 120))
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS)
     }
 
     /** The booth's configuration as stored (`PhotoBoothConfig.encode()`); empty means the defaults. */
@@ -1586,6 +1605,8 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.SPACE_POS_ENABLED -> isPosSpaceEnabled().toString()
             InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED -> isCloakroomSpaceEnabled().toString()
             InstitutionSettingsKeys.SPACE_PHOTOBOOTH_ENABLED -> isPhotoBoothSpaceEnabled().toString()
+            InstitutionSettingsKeys.SPACE_ONBOARDING_ENABLED -> isOnboardingSpaceEnabled().toString()
+            InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS -> getOnboardingArchiveMonths().toString()
             InstitutionSettingsKeys.PHOTOBOOTH_CONFIG -> getPhotoBoothConfigRaw()
             InstitutionSettingsKeys.PHOTOBOOTH_AUTO_DELETE -> getPhotoBoothAutoDeleteRaw()
             InstitutionSettingsKeys.POS_SUBCATEGORIES ->
@@ -1801,6 +1822,15 @@ class SettingsManager(private val storage: AppStorage) {
                     KEY_SPACE_PHOTOBOOTH_ENABLED,
                     value.trim().equals("true", ignoreCase = true),
                 )
+            InstitutionSettingsKeys.SPACE_ONBOARDING_ENABLED ->
+                storage.putBoolean(
+                    KEY_SPACE_ONBOARDING_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS ->
+                value.trim().toIntOrNull()?.takeIf { it >= 0 }?.let {
+                    storage.putInt(KEY_ONBOARDING_ARCHIVE_MONTHS, it.coerceAtMost(120))
+                }
             InstitutionSettingsKeys.PHOTOBOOTH_CONFIG -> storage.putString(KEY_PHOTOBOOTH_CONFIG, value)
             InstitutionSettingsKeys.PHOTOBOOTH_AUTO_DELETE -> storage.putString(KEY_PHOTOBOOTH_AUTO_DELETE, value)
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_ENABLED ->

@@ -1296,6 +1296,10 @@ class EventManagerViewModel(
                 if (getActiveBackendType() != BackendType.FIREBASE) return
                 settings.setPhotoBoothSpaceEnabled(enabled)
             }
+            AppSpace.ONBOARDING -> {
+                if (getActiveBackendType() != BackendType.FIREBASE) return
+                settings.setOnboardingSpaceEnabled(enabled)
+            }
         }
         publishEnabledSpaces()
         backupInstitutionSettingsToSheets()

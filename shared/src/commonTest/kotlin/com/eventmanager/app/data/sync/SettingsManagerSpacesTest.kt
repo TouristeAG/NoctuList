@@ -82,6 +82,45 @@ class SettingsManagerSpacesTest {
     }
 
     @Test
+    fun onboardingSpaceIsOffByDefaultSyncsAndStaysOffSheets() {
+        val s = settings()
+        assertFalse(s.isOnboardingSpaceEnabled())
+        assertFalse(InstitutionSettingsKeys.SPACE_ONBOARDING_ENABLED in s.getInstitutionSettingRowsPendingRemotePush().map { it.key })
+        s.setOnboardingSpaceEnabled(true)
+        assertTrue(s.isOnboardingSpaceEnabled())
+        assertEquals("true", s.rowValue(InstitutionSettingsKeys.SPACE_ONBOARDING_ENABLED))
+        s.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.SPACE_ONBOARDING_ENABLED, "false", Long.MAX_VALUE)
+        assertFalse(s.isOnboardingSpaceEnabled())
+        assertEquals("space_onboarding_enabled", InstitutionSettingsKeys.SPACE_ONBOARDING_ENABLED)
+        assertTrue(InstitutionSettingsKeys.SPACE_ONBOARDING_ENABLED in InstitutionSettingsKeys.ALL)
+        assertFalse(InstitutionSettingsKeys.isSyncedToSheets(InstitutionSettingsKeys.SPACE_ONBOARDING_ENABLED))
+    }
+
+    @Test
+    fun onboardingArchiveMonthsDefaultsClampsAndIgnoresBadValues() {
+        val s = settings()
+        assertEquals("onboarding_archive_months", InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS)
+        assertTrue(InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS in InstitutionSettingsKeys.ALL)
+        assertFalse(InstitutionSettingsKeys.isSyncedToSheets(InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS))
+        assertEquals(12, s.getOnboardingArchiveMonths())
+        s.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS, "0", Long.MAX_VALUE)
+        assertEquals(0, s.getOnboardingArchiveMonths())
+        s.setOnboardingArchiveMonths(6)
+        assertEquals("6", s.rowValue(InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS))
+        s.setOnboardingArchiveMonths(500)
+        assertEquals(120, s.getOnboardingArchiveMonths())
+        s.setOnboardingArchiveMonths(-4)
+        assertEquals(0, s.getOnboardingArchiveMonths())
+        val fresh = settings()
+        fresh.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS, "abc", Long.MAX_VALUE)
+        assertEquals(12, fresh.getOnboardingArchiveMonths())
+        fresh.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS, "-3", Long.MAX_VALUE)
+        assertEquals(12, fresh.getOnboardingArchiveMonths())
+        fresh.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS, "999", Long.MAX_VALUE)
+        assertEquals(120, fresh.getOnboardingArchiveMonths())
+    }
+
+    @Test
     fun aValueFromAnotherDeviceRaisesTheRemoteRevision() {
         val s = settings()
         val before = SettingsManager.remoteInstitutionSettingsRevision.value

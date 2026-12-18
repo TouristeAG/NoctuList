@@ -70,6 +70,12 @@ object InstitutionSettingsKeys {
     /** PhotoBooth space (Firebase only). Off by default. */
     const val SPACE_PHOTOBOOTH_ENABLED = "space_photobooth_enabled"
 
+    /** Intégration space, the board of new people (Firebase only). Off by default. */
+    const val SPACE_ONBOARDING_ENABLED = "space_onboarding_enabled"
+
+    /** Months before a finished person is archived on the Intégration board; 0 means never. Default 12. */
+    const val ONBOARDING_ARCHIVE_MONTHS = "onboarding_archive_months"
+
     /** The booth's configuration, one JSON object (`PhotoBoothConfig`). Firebase only. */
     const val PHOTOBOOTH_CONFIG = "photobooth_config"
 
@@ -257,6 +263,8 @@ object InstitutionSettingsKeys {
         SPACE_POS_ENABLED,
         SPACE_CLOAKROOM_ENABLED,
         SPACE_PHOTOBOOTH_ENABLED,
+        SPACE_ONBOARDING_ENABLED,
+        ONBOARDING_ARCHIVE_MONTHS,
         PHOTOBOOTH_CONFIG,
         PHOTOBOOTH_AUTO_DELETE,
         POS_SUBCATEGORIES,
@@ -287,6 +295,8 @@ object InstitutionSettingsKeys {
         // The Vestiaire only exists on Firebase.
         SPACE_CLOAKROOM_ENABLED,
         SPACE_PHOTOBOOTH_ENABLED,
+        SPACE_ONBOARDING_ENABLED,
+        ONBOARDING_ARCHIVE_MONTHS,
         PHOTOBOOTH_CONFIG,
         PHOTOBOOTH_AUTO_DELETE,
         POS_SUBCATEGORIES,

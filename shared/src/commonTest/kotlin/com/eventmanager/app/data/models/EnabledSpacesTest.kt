@@ -54,4 +54,18 @@ class EnabledSpacesTest {
         assertTrue(only.any)
         assertEquals(1, only.count)
     }
+
+    @Test
+    fun onboardingNeedsFirebaseAndItsToggle() {
+        assertTrue(EnabledSpaces.resolve(BackendType.FIREBASE, true, true, false, false, onboardingEnabled = true).onboarding)
+        assertFalse(EnabledSpaces.resolve(BackendType.FIREBASE, true, true, false, false, onboardingEnabled = false).onboarding)
+        assertFalse(EnabledSpaces.resolve(BackendType.SHEETS, true, true, false, false, onboardingEnabled = true).onboarding)
+    }
+
+    @Test
+    fun onboardingIsNotAWelcomeSpace() {
+        val s = EnabledSpaces(ticketing = false, pos = false, cloakroom = false, photobooth = false, onboarding = true)
+        assertFalse(s.any)
+        assertEquals(0, s.count)
+    }
 }

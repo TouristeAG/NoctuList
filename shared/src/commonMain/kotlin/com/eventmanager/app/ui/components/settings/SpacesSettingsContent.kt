@@ -15,8 +15,8 @@ import com.eventmanager.app.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The org-wide switches for the Billetterie, POS, Vestiaire and PhotoBooth spaces. The Vestiaire and
- * PhotoBooth rows only show when the backend can run them ([cloakroomAvailable], Firebase).
+ * The org-wide switches for the Billetterie, POS, Vestiaire, PhotoBooth and Intégration spaces. The Vestiaire,
+ * PhotoBooth and Intégration rows only show when the backend can run them ([cloakroomAvailable], Firebase).
  */
 @Composable
 fun SpacesSettingsContent(
@@ -68,6 +68,14 @@ fun SpacesSettingsContent(
                     checked = spaces.photobooth,
                     enabled = canEdit,
                     onCheckedChange = { onChange(AppSpace.PHOTOBOOTH, it) },
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.onboarding_title),
+                    subtitle = stringResource(Res.string.onboarding_space_hint),
+                    checked = spaces.onboarding,
+                    enabled = canEdit,
+                    onCheckedChange = { onChange(AppSpace.ONBOARDING, it) },
                 )
             }
         }

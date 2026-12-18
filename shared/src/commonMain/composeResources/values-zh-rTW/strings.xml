@@ -3341,6 +3341,8 @@
     <string name="photobooth_error_full">每個工作階段最多 30 張照片</string>
     <string name="photobooth_open_photo">放大照片</string>
     <string name="welcome_photobooth_hint">用復古相機拍紀念照</string>
+    <string name="onboarding_title">迎新</string>
+    <string name="onboarding_space_hint">追蹤新加入的人，從表單到帳號</string>
     <string name="photobooth_settings_camera">相機</string>
     <string name="photobooth_settings_exit_lock">鎖定退出</string>
     <string name="photobooth_settings_exit_lock_description">退出 PhotoBooth 或開啟其設定需要管理員權限</string>
