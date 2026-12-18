@@ -500,6 +500,8 @@ actual fun AppRootContent(
                     }
                 }
                 showWelcome -> {
+                    // Logout and idle timeout land here without the admin branch turning the panel off.
+                    LaunchedEffect(Unit) { viewModel.onAdminAreaLeft() }
                 DramaticSpaceEntrance(
                     enabled = pageAnimationsEnabled,
                     space = SpaceEntrance.Welcome,

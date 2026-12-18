@@ -513,10 +513,27 @@ class EventManagerViewModel(
 
     fun setAdminPanelActive(active: Boolean) {
         _adminPanelActive.value = active
-        if (!active) {
+        if (active) {
+            adminAreaOnScreen = true
+        } else {
             clearAdminAuthSession()
         }
         ensureOnboardingService()
+    }
+
+    /**
+     * False from the moment the device is back on the welcome screen (logout, idle timeout) until an admin
+     * authenticates or the admin area composes again. The panel flag is not turned off there, so the
+     * Intégration board, which holds personal data reserved to admins, checks this one too.
+     */
+    @Volatile
+    private var adminAreaOnScreen: Boolean = false
+
+    /** The welcome screen is shown: forget the admin's name and stop the Intégration board. */
+    fun onAdminAreaLeft() {
+        adminAreaOnScreen = false
+        adminSessionName = ""
+        stopOnboardingService()
     }
 
     private val _adminAuthenticatedOrgId = MutableStateFlow<String?>(null)
@@ -547,6 +564,7 @@ class EventManagerViewModel(
         _adminAuthenticatedOrgId.value = resolveAdminAuthTargetOrgId().trim().takeIf { it.isNotBlank() }
         _adminReauthPreviousOrgId.value = null
         adminSessionName = adminName
+        adminAreaOnScreen = true
     }
 
     fun clearAdminAuthSession() {
@@ -3882,9 +3900,12 @@ class EventManagerViewModel(
      */
     private fun ensureOnboardingService() {
         val org = resolveActiveFirebaseOrgIdForWrites().trim()
-        val wanted = _adminPanelActive.value &&
-            _enabledSpaces.value.onboarding &&
-            org.isNotBlank()
+        val wanted = com.eventmanager.app.onboarding.onboardingServiceWanted(
+            adminPanelActive = _adminPanelActive.value,
+            adminOnScreen = adminAreaOnScreen,
+            spaceEnabled = _enabledSpaces.value.onboarding,
+            orgId = org,
+        )
         if (!wanted) {
             stopOnboardingService()
             return

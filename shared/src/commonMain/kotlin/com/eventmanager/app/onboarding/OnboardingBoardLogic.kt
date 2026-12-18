@@ -101,6 +101,18 @@ fun actorName(raw: String?): String {
 
 private const val ACTOR_NAME_MAX = 60
 
+/**
+ * Whether the board service should run. [adminOnScreen] is false from the moment the device is back on
+ * the welcome screen until an admin authenticates or the admin area composes again; the panel flag alone
+ * can stay true after a logout.
+ */
+fun onboardingServiceWanted(
+    adminPanelActive: Boolean,
+    adminOnScreen: Boolean,
+    spaceEnabled: Boolean,
+    orgId: String,
+): Boolean = adminPanelActive && adminOnScreen && spaceEnabled && orgId.isNotBlank()
+
 fun unseenCount(people: List<OnboardingPerson>): Int =
     people.count { it.status == OnboardingStatus.ACTIVE && !it.seen }
 
