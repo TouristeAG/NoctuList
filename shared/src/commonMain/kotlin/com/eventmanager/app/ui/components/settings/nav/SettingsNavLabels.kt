@@ -110,3 +110,9 @@ val SettingsNavTargetSaver: Saver<SettingsNavTarget, String> = Saver(
     save = { it.encode() },
     restore = { SettingsNavTarget.decode(it) },
 )
+
+/** The page open on a phone, where "no page" is the settings home. */
+val SettingsOpenPageSaver: Saver<SettingsNavTarget?, String> = Saver(
+    save = { it?.encode() ?: "" },
+    restore = { SettingsNavTarget.decode(it) },
+)
