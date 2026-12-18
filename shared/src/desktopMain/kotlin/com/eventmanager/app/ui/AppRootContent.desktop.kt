@@ -527,10 +527,24 @@ actual fun AppRootContent(
                         { searchFocusTick++ }
                     } else null
                     DesktopNavigationHooks.dismissOverlay = {
-                        if (showQRScanner) showQRScanner = false
-                        if (showSyncErrorDialog) viewModel.dismissSyncErrorDialog()
-                        showVolunteerBenefits = null
-                        showScannedGuestDetail = null
+                        var dismissed = false
+                        if (showQRScanner) {
+                            showQRScanner = false
+                            dismissed = true
+                        }
+                        if (showSyncErrorDialog) {
+                            viewModel.dismissSyncErrorDialog()
+                            dismissed = true
+                        }
+                        if (showVolunteerBenefits != null) {
+                            showVolunteerBenefits = null
+                            dismissed = true
+                        }
+                        if (showScannedGuestDetail != null) {
+                            showScannedGuestDetail = null
+                            dismissed = true
+                        }
+                        dismissed
                     }
                     DesktopNavigationHooks.cycleAdminTab = if (inAdmin) {
                         { forward ->

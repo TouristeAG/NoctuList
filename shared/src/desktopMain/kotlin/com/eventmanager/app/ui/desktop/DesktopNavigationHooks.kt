@@ -4,7 +4,8 @@ package com.eventmanager.app.ui.desktop
 object DesktopNavigationHooks {
     var openSettingsTab: (() -> Unit)? = null
     var focusListSearch: (() -> Unit)? = null
-    var dismissOverlay: (() -> Unit)? = null
+    /** Closes the shell's own overlays; returns true when it closed one, so Escape is consumed only then. */
+    var dismissOverlay: (() -> Boolean)? = null
     /** `true` = next tab, `false` = previous tab (wraps at ends). */
     var cycleAdminTab: ((forward: Boolean) -> Unit)? = null
     var onQuit: (() -> Unit)? = null

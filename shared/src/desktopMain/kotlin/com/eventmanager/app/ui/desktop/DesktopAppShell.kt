@@ -92,10 +92,8 @@ fun DesktopAppShell(
                                     DesktopNavigationHooks.focusListSearch?.invoke()
                                     true
                                 }
-                                event.key == Key.Escape -> {
-                                    DesktopNavigationHooks.dismissOverlay?.invoke()
-                                    true
-                                }
+                                // Only when the shell closed one of its overlays; otherwise Escape goes on to the screen.
+                                event.key == Key.Escape -> DesktopNavigationHooks.dismissOverlay?.invoke() == true
                                 event.isAltPressed && !mod && event.key == Key.Tab -> {
                                     DesktopNavigationHooks.cycleAdminTab?.invoke(!event.isShiftPressed)
                                     true
