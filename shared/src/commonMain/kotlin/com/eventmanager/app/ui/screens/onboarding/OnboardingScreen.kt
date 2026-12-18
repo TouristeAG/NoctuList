@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -236,6 +238,19 @@ private fun BoardContent(
         nameOf = { names[it.id].orEmpty() },
     )
 
+    val drag = remember(service) { OnboardingDragState() }
+    SideEffect {
+        drag.enabled = editable
+        drag.singleColumn = compact
+        drag.fullColumns = all
+        drag.shownColumns = shown
+        drag.onDrop = { person, columnId, before, after ->
+            if (editable) write { service.movePerson(person.id, columnId, before, after) }
+        }
+        // A card deleted or moved on another device during its drag ends the drag, unwritten.
+        drag.onData()
+    }
+
     Column(Modifier.fillMaxSize()) {
         TopBar(
             compact = compact,
@@ -246,20 +261,26 @@ private fun BoardContent(
         )
         if (readOnlyReason != null) ReadOnlyLine(readOnlyReason, compact)
         if (activeCount == 0) EmptyLine(compact = compact, addEnabled = editable, onAdd = openAdd)
-        if (compact) {
-            OnboardingBoardPager(
-                content = content,
-                enabled = editable,
-                actions = actions,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-        } else {
-            OnboardingBoardRow(
-                content = content,
-                enabled = editable,
-                actions = actions,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
+        // The board's container: every drag position is in its pixels.
+        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { drag.container = it }) {
+            if (compact) {
+                OnboardingBoardPager(
+                    content = content,
+                    enabled = editable,
+                    actions = actions,
+                    modifier = Modifier.fillMaxSize(),
+                    drag = drag,
+                )
+            } else {
+                OnboardingBoardRow(
+                    content = content,
+                    enabled = editable,
+                    actions = actions,
+                    modifier = Modifier.fillMaxSize(),
+                    drag = drag,
+                )
+            }
+            OnboardingDragOverlay(drag, content)
         }
         Footer(
             compact = compact,

@@ -64,7 +64,8 @@ private val ChipShape = RoundedCornerShape(8.dp)
  * One person on the board: initials, name, a dot while unseen, then one chip per follow-up check.
  * A click on the card calls [onOpen]; a click on a chip toggles that check only. The menu moves the
  * card to one of [moveTargets]. [enabled] false keeps the card readable and opens it, but disables
- * the chips and the menu.
+ * the chips and the menu. [dragModifier] goes between the card's click handler and its content, so a
+ * press taken by a chip or the menu never reaches it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -78,6 +79,7 @@ fun OnboardingCard(
     moveTargets: List<OnboardingColumn>,
     onMoveTo: (columnId: String) -> Unit,
     modifier: Modifier = Modifier,
+    dragModifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < 0.5f
@@ -91,6 +93,9 @@ fun OnboardingCard(
             .background(if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest)
             .then(if (dark) Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), CardShape) else Modifier)
             .clickable(onClick = onOpen)
+            // Inside the click handler and around the chips and the menu: the chips and the menu
+            // see a press first, then the drag, then the click.
+            .then(dragModifier)
             .padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
     ) {
         Row(

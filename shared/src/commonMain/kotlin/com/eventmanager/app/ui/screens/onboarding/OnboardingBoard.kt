@@ -38,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -50,11 +51,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -117,9 +120,17 @@ internal fun OnboardingBoardRow(
     modifier: Modifier = Modifier,
     columnModifier: (OnboardingColumn) -> Modifier = { Modifier },
     cardModifier: (OnboardingPerson) -> Modifier = { Modifier },
+    drag: OnboardingDragState? = null,
 ) {
     val columns = content.columns
     val canAdd = columns.size < OnboardingLimits.COLUMNS
+    val scroll = rememberScrollState()
+    if (drag != null) {
+        DisposableEffect(drag, scroll) {
+            drag.boardScroll = scroll
+            onDispose { if (drag.boardScroll === scroll) drag.boardScroll = null }
+        }
+    }
     BoxWithConstraints(modifier) {
         val count = columns.size.coerceAtLeast(1)
         val tile = if (canAdd) AddTileSize + ColumnGap else 0.dp
@@ -128,7 +139,7 @@ internal fun OnboardingBoardRow(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .horizontalScroll(rememberScrollState())
+                .horizontalScroll(scroll)
                 .padding(start = 20.dp, end = 20.dp, top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(ColumnGap),
             verticalAlignment = Alignment.Top,
@@ -145,6 +156,7 @@ internal fun OnboardingBoardRow(
                         actions = actions,
                         modifier = columnModifier(boardColumn.column).width(width),
                         cardModifier = cardModifier,
+                        drag = drag,
                     )
                 }
             }
@@ -167,6 +179,7 @@ internal fun OnboardingBoardPager(
     modifier: Modifier = Modifier,
     columnModifier: (OnboardingColumn) -> Modifier = { Modifier },
     cardModifier: (OnboardingPerson) -> Modifier = { Modifier },
+    drag: OnboardingDragState? = null,
 ) {
     val columns = content.columns
     val pager = rememberPagerState(pageCount = { columns.size })
@@ -214,6 +227,7 @@ internal fun OnboardingBoardPager(
                 actions = actions,
                 modifier = columnModifier(boardColumn.column).fillMaxWidth(),
                 cardModifier = cardModifier,
+                drag = drag,
             )
         }
     }
@@ -232,11 +246,46 @@ internal fun OnboardingBoardColumn(
     actions: OnboardingBoardActions,
     modifier: Modifier = Modifier,
     cardModifier: (OnboardingPerson) -> Modifier = { Modifier },
+    drag: OnboardingDragState? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val arrival = column.column.id == content.arrivalColumnId
     val targets = content.columns.map { it.column }.filter { it.id != column.column.id }
-    Column(modifier.clip(ColumnShape).background(scheme.surfaceContainerLow)) {
+    val columnId = column.column.id
+    val listState = rememberLazyListState()
+    val dragSlot = remember { DragColumnSlot() }
+    dragSlot.listState = listState
+    if (drag != null) {
+        DisposableEffect(drag, columnId, dragSlot) {
+            drag.register(columnId, dragSlot)
+            onDispose { drag.unregister(columnId, dragSlot) }
+        }
+    }
+    val idle = scheme.surfaceContainerLow
+    val over = scheme.secondaryContainer
+    val outline = scheme.secondary
+    Column(
+        modifier
+            .onGloballyPositioned { dragSlot.column = it }
+            .clip(ColumnShape)
+            // While a card is dragged over this column: secondaryContainer with a 2 dp secondary
+            // outline. Read at draw time, so a moving drag only redraws.
+            .drawWithContent {
+                val target = drag?.isTarget(columnId) == true
+                drawRect(if (target) over else idle)
+                drawContent()
+                if (target) {
+                    val width = 2.dp.toPx()
+                    drawRoundRect(
+                        color = outline,
+                        topLeft = Offset(width / 2, width / 2),
+                        size = Size(size.width - width, size.height - width),
+                        cornerRadius = CornerRadius(16.dp.toPx() - width / 2),
+                        style = Stroke(width = width),
+                    )
+                }
+            },
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -273,7 +322,11 @@ internal fun OnboardingBoardColumn(
             )
         }
         LazyColumn(
-            modifier = Modifier.weight(1f, fill = false).heightIn(min = 56.dp),
+            state = listState,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .heightIn(min = 56.dp)
+                .onGloballyPositioned { dragSlot.list = it },
             contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 2.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -286,8 +339,9 @@ internal fun OnboardingBoardColumn(
                     onOpen = { actions.onOpen(person) },
                     onToggleCheck = { checkId, on -> actions.onToggleCheck(person, checkId, on) },
                     moveTargets = targets,
-                    onMoveTo = { columnId -> actions.onMovePerson(person, columnId) },
-                    modifier = cardModifier(person),
+                    onMoveTo = { toColumnId -> actions.onMovePerson(person, toColumnId) },
+                    modifier = cardModifier(person).onboardingDragFade(drag, person.id),
+                    dragModifier = rememberOnboardingDragSource(drag, person, columnId, enabled),
                 )
             }
         }
