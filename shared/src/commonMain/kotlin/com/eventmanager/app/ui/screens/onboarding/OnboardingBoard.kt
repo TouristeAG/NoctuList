@@ -1,0 +1,429 @@
+package com.eventmanager.app.ui.screens.onboarding
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.eventmanager.app.onboarding.BoardColumn
+import com.eventmanager.app.onboarding.OnboardingCheck
+import com.eventmanager.app.onboarding.OnboardingColumn
+import com.eventmanager.app.onboarding.OnboardingLimits
+import com.eventmanager.app.onboarding.OnboardingPerson
+import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.onboarding_column_add
+import com.eventmanager.app.resources.onboarding_column_delete
+import com.eventmanager.app.resources.onboarding_column_move_left
+import com.eventmanager.app.resources.onboarding_column_move_right
+import com.eventmanager.app.resources.onboarding_column_rename
+import com.eventmanager.app.resources.settings_more_options_cd
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+private val ColumnShape = RoundedCornerShape(16.dp)
+private val ColumnGap = 12.dp
+private val ColumnMinWidth = 240.dp
+private val ColumnMaxWidth = 280.dp
+private val AddTileSize = 44.dp
+
+/** What the board shows: the columns (already filtered by the search) and how to name a person. */
+internal class OnboardingBoardContent(
+    val columns: List<BoardColumn>,
+    val arrivalColumnId: String,
+    val checks: List<OnboardingCheck>,
+    val nameOf: (OnboardingPerson) -> String,
+)
+
+/** Everything a click on the board can do. Each one is ignored by the board while it is read-only. */
+internal class OnboardingBoardActions(
+    val onOpen: (OnboardingPerson) -> Unit,
+    val onToggleCheck: (person: OnboardingPerson, checkId: String, on: Boolean) -> Unit,
+    val onMovePerson: (person: OnboardingPerson, columnId: String) -> Unit,
+    val onRenameColumn: (OnboardingColumn) -> Unit,
+    val onMoveColumn: (column: OnboardingColumn, by: Int) -> Unit,
+    val onDeleteColumn: (OnboardingColumn) -> Unit,
+    val onAddColumn: () -> Unit,
+)
+
+/**
+ * The wide board: columns side by side, as wide as the space allows within 240 to 280 dp, scrolled
+ * sideways when they do not fit, then the dashed tile that adds a column. [columnModifier] and
+ * [cardModifier] are applied to each column and each card.
+ */
+@Composable
+internal fun OnboardingBoardRow(
+    content: OnboardingBoardContent,
+    enabled: Boolean,
+    actions: OnboardingBoardActions,
+    modifier: Modifier = Modifier,
+    columnModifier: (OnboardingColumn) -> Modifier = { Modifier },
+    cardModifier: (OnboardingPerson) -> Modifier = { Modifier },
+) {
+    val columns = content.columns
+    val canAdd = columns.size < OnboardingLimits.COLUMNS
+    BoxWithConstraints(modifier) {
+        val count = columns.size.coerceAtLeast(1)
+        val tile = if (canAdd) AddTileSize + ColumnGap else 0.dp
+        val available = maxWidth - 40.dp - tile - ColumnGap * (count - 1)
+        val width = (available / count).coerceIn(ColumnMinWidth, ColumnMaxWidth)
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(ColumnGap),
+            verticalAlignment = Alignment.Top,
+        ) {
+            columns.forEachIndexed { index, boardColumn ->
+                OnboardingBoardColumn(
+                    column = boardColumn,
+                    index = index,
+                    content = content,
+                    enabled = enabled,
+                    actions = actions,
+                    modifier = columnModifier(boardColumn.column).width(width),
+                    cardModifier = cardModifier,
+                )
+            }
+            if (canAdd) AddColumnTile(enabled = enabled, onClick = actions.onAddColumn, size = AddTileSize)
+        }
+    }
+}
+
+/**
+ * The phone board: a scrollable row of column names with their counts, then one column per page,
+ * cards full width.
+ */
+@Composable
+internal fun OnboardingBoardPager(
+    content: OnboardingBoardContent,
+    enabled: Boolean,
+    actions: OnboardingBoardActions,
+    modifier: Modifier = Modifier,
+    columnModifier: (OnboardingColumn) -> Modifier = { Modifier },
+    cardModifier: (OnboardingPerson) -> Modifier = { Modifier },
+) {
+    val columns = content.columns
+    val pager = rememberPagerState(pageCount = { columns.size })
+    val tabs = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val canAdd = columns.size < OnboardingLimits.COLUMNS
+    LaunchedEffect(pager.currentPage) {
+        if (pager.currentPage < tabs.layoutInfo.totalItemsCount) tabs.animateScrollToItem(pager.currentPage)
+    }
+    Column(modifier) {
+        LazyRow(
+            state = tabs,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            itemsIndexed(columns, key = { _, c -> c.column.id }) { index, boardColumn ->
+                ColumnTab(
+                    name = boardColumn.column.name,
+                    count = boardColumn.cards.size,
+                    arrival = boardColumn.column.id == content.arrivalColumnId,
+                    selected = index == pager.currentPage,
+                    onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                )
+            }
+            if (canAdd) {
+                item(key = "add") { AddColumnTile(enabled = enabled, onClick = actions.onAddColumn, size = 40.dp) }
+            }
+        }
+        HorizontalPager(
+            state = pager,
+            key = { page -> columns.getOrNull(page)?.column?.id ?: page },
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            pageSpacing = ColumnGap,
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp),
+        ) { page ->
+            val boardColumn = columns.getOrNull(page) ?: return@HorizontalPager
+            OnboardingBoardColumn(
+                column = boardColumn,
+                index = page,
+                content = content,
+                enabled = enabled,
+                actions = actions,
+                modifier = columnModifier(boardColumn.column).fillMaxWidth(),
+                cardModifier = cardModifier,
+            )
+        }
+    }
+}
+
+/**
+ * One column: header (inbox icon on the arrival column, name, count, menu) and its cards, which
+ * scroll inside the column. The column is as tall as its cards, at most the space it is given.
+ */
+@Composable
+internal fun OnboardingBoardColumn(
+    column: BoardColumn,
+    index: Int,
+    content: OnboardingBoardContent,
+    enabled: Boolean,
+    actions: OnboardingBoardActions,
+    modifier: Modifier = Modifier,
+    cardModifier: (OnboardingPerson) -> Modifier = { Modifier },
+) {
+    val scheme = MaterialTheme.colorScheme
+    val arrival = column.column.id == content.arrivalColumnId
+    val targets = content.columns.map { it.column }.filter { it.id != column.column.id }
+    Column(modifier.clip(ColumnShape).background(scheme.surfaceContainerLow)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (arrival) {
+                Icon(
+                    Icons.Outlined.Inbox,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.padding(end = 6.dp).size(18.dp),
+                )
+            }
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    column.column.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(6.dp))
+                CountPill(column.cards.size)
+            }
+            ColumnMenu(
+                enabled = enabled,
+                canMoveLeft = index > 0,
+                canMoveRight = index < content.columns.lastIndex,
+                canDelete = !arrival,
+                onRename = { actions.onRenameColumn(column.column) },
+                onMove = { by -> actions.onMoveColumn(column.column, by) },
+                onDelete = { actions.onDeleteColumn(column.column) },
+            )
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f, fill = false).heightIn(min = 56.dp),
+            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 2.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(column.cards, key = { it.id }) { person ->
+                OnboardingCard(
+                    person = person,
+                    name = content.nameOf(person),
+                    checks = content.checks,
+                    enabled = enabled,
+                    onOpen = { actions.onOpen(person) },
+                    onToggleCheck = { checkId, on -> actions.onToggleCheck(person, checkId, on) },
+                    moveTargets = targets,
+                    onMoveTo = { columnId -> actions.onMovePerson(person, columnId) },
+                    modifier = cardModifier(person),
+                )
+            }
+        }
+    }
+}
+
+/** Small count next to a column name. */
+@Composable
+internal fun CountPill(count: Int, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        count.toString(),
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = scheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(scheme.surfaceContainerHighest)
+            .padding(horizontal = 8.dp, vertical = 1.dp),
+    )
+}
+
+@Composable
+private fun ColumnMenu(
+    enabled: Boolean,
+    canMoveLeft: Boolean,
+    canMoveRight: Boolean,
+    canDelete: Boolean,
+    onRename: () -> Unit,
+    onMove: (by: Int) -> Unit,
+    onDelete: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.size(40.dp)) {
+            Icon(
+                Icons.Filled.MoreVert,
+                contentDescription = stringResource(Res.string.settings_more_options_cd),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.onboarding_column_rename)) },
+                onClick = {
+                    open = false
+                    onRename()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.onboarding_column_move_left)) },
+                enabled = canMoveLeft,
+                onClick = {
+                    open = false
+                    onMove(-1)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.onboarding_column_move_right)) },
+                enabled = canMoveRight,
+                onClick = {
+                    open = false
+                    onMove(1)
+                },
+            )
+            if (canDelete) {
+                DropdownMenuItem(
+                    text = {
+                        Text(stringResource(Res.string.onboarding_column_delete), color = MaterialTheme.colorScheme.error)
+                    },
+                    onClick = {
+                        open = false
+                        onDelete()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Phone tab of one column: name and count, filled while its page is shown. */
+@Composable
+private fun ColumnTab(name: String, count: Int, arrival: Boolean, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val content = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .heightIn(min = 40.dp)
+            .clip(CircleShape)
+            .background(if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(start = 14.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (arrival) {
+            Icon(
+                Icons.Outlined.Inbox,
+                contentDescription = null,
+                tint = if (selected) content else scheme.primary,
+                modifier = Modifier.padding(end = 6.dp).size(18.dp),
+            )
+        }
+        Text(
+            name,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 200.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        CountPill(count)
+    }
+}
+
+/** Dashed square tile that adds a column. */
+@Composable
+private fun AddColumnTile(enabled: Boolean, onClick: () -> Unit, size: Dp) {
+    val scheme = MaterialTheme.colorScheme
+    val stroke = scheme.outlineVariant
+    Box(
+        modifier = Modifier
+            .size(size)
+            .alpha(if (enabled) 1f else 0.38f)
+            .clip(RoundedCornerShape(14.dp))
+            .drawBehind {
+                val width = 1.5.dp.toPx()
+                drawRoundRect(
+                    color = stroke,
+                    topLeft = Offset(width / 2, width / 2),
+                    size = Size(this.size.width - width, this.size.height - width),
+                    cornerRadius = CornerRadius(14.dp.toPx() - width / 2),
+                    style = Stroke(width = width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+                )
+            }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Filled.Add,
+            contentDescription = stringResource(Res.string.onboarding_column_add),
+            tint = scheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}

@@ -1,25 +1,553 @@
 package com.eventmanager.app.ui.screens.onboarding
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.eventmanager.app.data.remote.FirebaseSyncTransport
+import com.eventmanager.app.data.update.RequiredUpdateLock
+import com.eventmanager.app.data.utils.NanoIdGenerator
+import com.eventmanager.app.onboarding.OnboardingBoard
+import com.eventmanager.app.onboarding.OnboardingColumn
+import com.eventmanager.app.onboarding.OnboardingField
+import com.eventmanager.app.onboarding.OnboardingLimits
+import com.eventmanager.app.onboarding.OnboardingPerson
+import com.eventmanager.app.onboarding.OnboardingService
+import com.eventmanager.app.onboarding.OnboardingStatus
+import com.eventmanager.app.onboarding.boardColumns
+import com.eventmanager.app.onboarding.displayName
 import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.firebase_pill_offline
+import com.eventmanager.app.resources.numpad_clear
+import com.eventmanager.app.resources.onboarding_add
+import com.eventmanager.app.resources.onboarding_archives
+import com.eventmanager.app.resources.onboarding_column_add
+import com.eventmanager.app.resources.onboarding_column_rename
+import com.eventmanager.app.resources.onboarding_empty
+import com.eventmanager.app.resources.onboarding_in_progress
+import com.eventmanager.app.resources.onboarding_search
 import com.eventmanager.app.resources.onboarding_title
+import com.eventmanager.app.resources.onboarding_unavailable
+import com.eventmanager.app.resources.save
+import com.eventmanager.app.resources.update_dialog_required_notice
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The Intégration tab. Placeholder: the board arrives in the next step. */
+/** What the screen can do right now. */
+enum class OnboardingAccess { LOADING, UNAVAILABLE, READ_ONLY, EDIT }
+
+/** How long the board may take to arrive before the screen says it cannot be loaded. */
+private const val LOAD_TIMEOUT_MS = 10_000L
+
+/** The Intégration tab: the board of people who signed up, in their columns. */
 @Composable
 fun OnboardingScreen(viewModel: EventManagerViewModel, isPhone: Boolean, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxSize().padding(if (isPhone) 16.dp else 24.dp)) {
-        Text(
-            text = stringResource(Res.string.onboarding_title),
-            style = MaterialTheme.typography.headlineSmall,
+    val service by viewModel.onboardingService.collectAsState()
+    val syncStatus by viewModel.firebaseSyncStatus.collectAsState()
+    val locked by RequiredUpdateLock.engaged.collectAsState()
+    // The same signal as the app's sync pill: offline means the server did not confirm the last snapshot.
+    val offline = syncStatus.mode == FirebaseSyncTransport.OFFLINE
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val compact = isPhone || maxWidth < 600.dp
+        val current = service
+        if (current == null) {
+            UnavailableContent(compact)
+        } else {
+            OnboardingServiceContent(current, compact, locked, offline)
+        }
+    }
+}
+
+@Composable
+private fun OnboardingServiceContent(service: OnboardingService, compact: Boolean, locked: Boolean, offline: Boolean) {
+    val people by service.people.collectAsState()
+    val board by service.board.collectAsState()
+    val fields by service.fields.collectAsState()
+    val loaded by service.loaded.collectAsState()
+    val names by rememberUpdatedState(rememberOnboardingDefaultNames())
+
+    var timedOut by remember(service) { mutableStateOf(false) }
+    var defaultsDone by remember(service) { mutableStateOf(false) }
+    LaunchedEffect(service) {
+        delay(LOAD_TIMEOUT_MS)
+        timedOut = true
+    }
+    LaunchedEffect(service, loaded) {
+        if (!loaded) return@LaunchedEffect
+        service.ensureDefaults(names)
+        defaultsDone = true
+    }
+
+    val shownBoard = board
+    val access = when {
+        !loaded -> if (timedOut) OnboardingAccess.UNAVAILABLE else OnboardingAccess.LOADING
+        shownBoard == null -> if (defaultsDone || timedOut) OnboardingAccess.UNAVAILABLE else OnboardingAccess.LOADING
+        locked || offline -> OnboardingAccess.READ_ONLY
+        else -> OnboardingAccess.EDIT
+    }
+    when (access) {
+        OnboardingAccess.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        OnboardingAccess.UNAVAILABLE -> UnavailableContent(compact)
+        OnboardingAccess.READ_ONLY, OnboardingAccess.EDIT -> if (shownBoard != null) {
+            BoardContent(
+                service = service,
+                board = shownBoard,
+                people = people,
+                fields = fields,
+                compact = compact,
+                editable = access == OnboardingAccess.EDIT,
+                readOnlyReason = when {
+                    access == OnboardingAccess.EDIT -> null
+                    locked -> ReadOnlyReason.UPDATE
+                    else -> ReadOnlyReason.OFFLINE
+                },
+            )
+        }
+    }
+}
+
+private enum class ReadOnlyReason { OFFLINE, UPDATE }
+
+/** A dialog the board can show. */
+private sealed interface ColumnDialog {
+    data object Add : ColumnDialog
+    data class Rename(val column: OnboardingColumn) : ColumnDialog
+    data class Delete(val column: OnboardingColumn, val count: Int) : ColumnDialog
+}
+
+@Composable
+private fun BoardContent(
+    service: OnboardingService,
+    board: OnboardingBoard,
+    people: List<OnboardingPerson>,
+    fields: List<OnboardingField>,
+    compact: Boolean,
+    editable: Boolean,
+    readOnlyReason: ReadOnlyReason?,
+) {
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var dialog by remember { mutableStateOf<ColumnDialog?>(null) }
+
+    val all = remember(board, people, fields) { boardColumns(board, people, fields, "") }
+    val shown = remember(all, board, people, fields, query) {
+        if (query.isBlank()) all else boardColumns(board, people, fields, query)
+    }
+    val names = remember(people, fields) { people.associate { it.id to displayName(it, fields) } }
+    val activeCount = all.sumOf { it.cards.size }
+    val archiveCount = people.count { it.status == OnboardingStatus.ARCHIVED }
+
+    // Where the add sheet, the archives and a person's sheet open.
+    val openAdd: () -> Unit = {}
+    val openArchives: () -> Unit = {}
+    val openPerson: (OnboardingPerson) -> Unit = {}
+
+    val write: (suspend () -> Boolean) -> Unit = { block -> scope.launch { block() } }
+    val actions = OnboardingBoardActions(
+        onOpen = openPerson,
+        onToggleCheck = { person, checkId, on ->
+            if (editable) write { service.setCheck(person.id, checkId, on) }
+        },
+        onMovePerson = { person, columnId ->
+            if (editable) {
+                val first = all.firstOrNull { it.column.id == columnId }?.cards?.firstOrNull { it.id != person.id }
+                write { service.movePerson(person.id, columnId, before = null, after = first) }
+            }
+        },
+        onRenameColumn = { column -> if (editable) dialog = ColumnDialog.Rename(column) },
+        onMoveColumn = { column, by ->
+            if (editable) {
+                val from = board.columns.indexOfFirst { it.id == column.id }
+                val to = from + by
+                if (from >= 0 && to in board.columns.indices) {
+                    val reordered = board.columns.toMutableList().apply { add(to, removeAt(from)) }
+                    write { service.saveBoard(board.copy(columns = reordered)) }
+                }
+            }
+        },
+        onDeleteColumn = { column ->
+            if (editable && column.id != board.arrivalColumnId) {
+                val count = all.firstOrNull { it.column.id == column.id }?.cards?.size ?: 0
+                if (count > 0) {
+                    dialog = ColumnDialog.Delete(column, count)
+                } else {
+                    write { service.deleteColumn(column.id) }
+                }
+            }
+        },
+        onAddColumn = { if (editable && board.columns.size < OnboardingLimits.COLUMNS) dialog = ColumnDialog.Add },
+    )
+    val content = OnboardingBoardContent(
+        columns = shown,
+        arrivalColumnId = board.arrivalColumnId,
+        checks = board.checks,
+        nameOf = { names[it.id].orEmpty() },
+    )
+
+    Column(Modifier.fillMaxSize()) {
+        TopBar(
+            compact = compact,
+            query = query,
+            onQuery = { query = it },
+            addEnabled = editable,
+            onAdd = openAdd,
         )
+        if (readOnlyReason != null) ReadOnlyLine(readOnlyReason, compact)
+        if (activeCount == 0) EmptyLine(compact = compact, addEnabled = editable, onAdd = openAdd)
+        if (compact) {
+            OnboardingBoardPager(
+                content = content,
+                enabled = editable,
+                actions = actions,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        } else {
+            OnboardingBoardRow(
+                content = content,
+                enabled = editable,
+                actions = actions,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        }
+        Footer(
+            compact = compact,
+            archiveCount = archiveCount,
+            activeCount = activeCount,
+            onArchives = openArchives,
+        )
+    }
+
+    when (val shownDialog = dialog) {
+        null -> Unit
+        ColumnDialog.Add -> OnboardingColumnNameDialog(
+            title = stringResource(Res.string.onboarding_column_add),
+            initialName = "",
+            confirmLabel = stringResource(Res.string.onboarding_add),
+            onConfirm = { name ->
+                dialog = null
+                if (board.columns.size < OnboardingLimits.COLUMNS) {
+                    val column = OnboardingColumn("c_" + NanoIdGenerator.generateGuestFormId(), name)
+                    write { service.saveBoard(board.copy(columns = board.columns + column)) }
+                }
+            },
+            onDismiss = { dialog = null },
+        )
+        is ColumnDialog.Rename -> OnboardingColumnNameDialog(
+            title = stringResource(Res.string.onboarding_column_rename),
+            initialName = shownDialog.column.name,
+            confirmLabel = stringResource(Res.string.save),
+            onConfirm = { name ->
+                dialog = null
+                val renamed = board.columns.map { if (it.id == shownDialog.column.id) it.copy(name = name) else it }
+                if (renamed != board.columns) write { service.saveBoard(board.copy(columns = renamed)) }
+            },
+            onDismiss = { dialog = null },
+        )
+        is ColumnDialog.Delete -> OnboardingColumnDeleteDialog(
+            count = shownDialog.count,
+            arrivalName = board.columns.firstOrNull { it.id == board.arrivalColumnId }?.name.orEmpty(),
+            onConfirm = {
+                dialog = null
+                write { service.deleteColumn(shownDialog.column.id) }
+            },
+            onDismiss = { dialog = null },
+        )
+    }
+}
+
+@Composable
+private fun TopBar(compact: Boolean, query: String, onQuery: (String) -> Unit, addEnabled: Boolean, onAdd: () -> Unit) {
+    if (compact) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Title(Modifier.weight(1f))
+                AddButton(enabled = addEnabled, onClick = onAdd)
+            }
+            SearchPill(query = query, onQuery = onQuery, modifier = Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Title(Modifier.weight(1f))
+            SearchPill(query = query, onQuery = onQuery, modifier = Modifier.width(220.dp))
+            AddButton(enabled = addEnabled, onClick = onAdd)
+        }
+    }
+}
+
+@Composable
+private fun Title(modifier: Modifier = Modifier) {
+    Text(
+        stringResource(Res.string.onboarding_title),
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun AddButton(enabled: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
+    ) {
+        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(Res.string.onboarding_add), fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** Rounded search field, as in the mockup: a filled pill with a search icon and a clear button. */
+@Composable
+private fun SearchPill(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface)
+    BasicTextField(
+        value = query,
+        onValueChange = onQuery,
+        singleLine = true,
+        textStyle = textStyle,
+        cursorBrush = SolidColor(scheme.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        modifier = modifier,
+        decorationBox = { field ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(CircleShape)
+                    .background(scheme.surfaceContainerHigh)
+                    .padding(start = 14.dp, end = if (query.isEmpty()) 14.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(
+                            stringResource(Res.string.onboarding_search),
+                            style = textStyle,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    field()
+                }
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQuery("") }, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = stringResource(Res.string.numpad_clear),
+                            tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun ReadOnlyLine(reason: ReadOnlyReason, compact: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (compact) 16.dp else 24.dp)
+            .padding(bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Outlined.CloudOff,
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(
+                when (reason) {
+                    ReadOnlyReason.OFFLINE -> Res.string.firebase_pill_offline
+                    ReadOnlyReason.UPDATE -> Res.string.update_dialog_required_notice
+                },
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun EmptyLine(compact: Boolean, addEnabled: Boolean, onAdd: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (compact) 16.dp else 24.dp)
+            .padding(bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            stringResource(Res.string.onboarding_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        FilledTonalButton(
+            onClick = onAdd,
+            enabled = addEnabled,
+            contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(Res.string.onboarding_add), maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun Footer(compact: Boolean, archiveCount: Int, activeCount: Int, onArchives: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = if (compact) 16.dp else 24.dp, end = if (compact) 16.dp else 24.dp, top = 10.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 40.dp)
+                .clip(CircleShape)
+                .background(scheme.surfaceContainerLow)
+                .clickable(role = Role.Button, onClick = onArchives)
+                .padding(start = 10.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Outlined.Inventory2,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                stringResource(Res.string.onboarding_archives),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(8.dp))
+            CountPill(archiveCount)
+        }
+        Spacer(Modifier.weight(1f).widthIn(min = 12.dp))
+        Text(
+            stringResource(Res.string.onboarding_in_progress, activeCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun UnavailableContent(compact: Boolean) {
+    Column(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxWidth().padding(
+                start = if (compact) 16.dp else 24.dp,
+                end = if (compact) 16.dp else 24.dp,
+                top = if (compact) 14.dp else 18.dp,
+                bottom = 14.dp,
+            ),
+        ) { Title() }
+        Box(Modifier.fillMaxWidth().weight(1f).padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    Icons.Outlined.CloudOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(32.dp),
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(Res.string.onboarding_unavailable),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 420.dp),
+                )
+            }
+        }
     }
 }

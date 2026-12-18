@@ -407,10 +407,11 @@ fun SettingsDivider() {
     )
 }
 
-private data class PillColors(val container: Color, val content: Color)
+/** Background and text colours of a [PillTone], for the light or dark theme in use. */
+data class PillColors(val container: Color, val content: Color)
 
 @Composable
-private fun pillColors(tone: PillTone): PillColors {
+fun pillColors(tone: PillTone): PillColors {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < 0.5f
     return when (tone) {
