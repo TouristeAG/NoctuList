@@ -248,7 +248,7 @@ class OnboardingService(
 ```
 
 - Write rules of the service, which the tests pin:
-  - A change to a card is a merge write (`merge = true`) of only the keys it changes, plus `lastModified`. `setCheck` writes `checks: { checkId: { on, at, by } }`; `setField` writes `fields: { fieldId: value }` and the whole `edited` list.
+  - A change to a card is a merge write (`merge = true`) of only the keys it changes, plus `lastModified`. `setCheck` writes `checks: { checkId: { on, at, by } }`; `setField` writes `fields: { fieldId: value }` and `edited: { fieldId: true }` (a map, so two corrections made at the same moment add up).
   - `movePerson` writes `columnId`, `order = orderBetween(before?.order, after?.order)` and `seen = true`. When `gapTooTight`, it first rewrites the `order` of every card of the target column as `0.0, 1.0, 2.0…` in their current order, then places the card.
   - `addPerson` creates a NanoID document with `status ACTIVE`, the arrival column, `order` one below the column's smallest, `seen = true`, `source.kind = MANUAL`.
   - `delete`: a `MANUAL` person is removed with `deleteDocument`; any other becomes `tombstoneMap` written with `merge = false`.

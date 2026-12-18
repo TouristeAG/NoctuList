@@ -106,7 +106,7 @@ Tout est sous `orgs/{orgId}/`. Chaque document porte `schema: 1` et `lastModifie
 | `createdAt`, `archivedAt` | millisecondes |
 | `source` | `{ kind, responseId, receivedAt }`, `kind` parmi `GOOGLE_FORMS`, `GOOGLE_SHEETS`, `WEBHOOK`, `CSV`, `MANUAL` |
 | `fields` | `{ fieldId: texte }`, uniquement les champs actifs |
-| `edited` | liste des `fieldId` corrigés à la main dans la fiche |
+| `edited` | `{ fieldId: true }` pour chaque champ corrigé à la main dans la fiche. Une table et non une liste, pour que deux corrections faites en même temps sur deux appareils se cumulent au lieu de s'écraser |
 | `checks` | `{ checkId: { on, at, by } }`. Une case décochée garde sa clé avec `on: false`, parce qu'une écriture par fusion ne peut pas retirer une clé |
 | `note` | texte libre, 2000 caractères au plus |
 | `noctulist` | `{ state, formId, volunteerId, at }` |
