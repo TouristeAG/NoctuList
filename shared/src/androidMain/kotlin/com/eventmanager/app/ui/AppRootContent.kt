@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.LocalBar
@@ -147,6 +148,11 @@ import com.eventmanager.app.ui.screens.VenueManagementScreen
 import com.eventmanager.app.ui.screens.CloakroomManagementScreen
 import com.eventmanager.app.ui.screens.GuestFormManagementScreen
 import com.eventmanager.app.ui.screens.VolunteerScreen
+import com.eventmanager.app.ui.screens.onboarding.OnboardingScreen
+import com.eventmanager.app.ui.navigation.AdminTab
+import com.eventmanager.app.ui.navigation.adjacentAdminTab
+import com.eventmanager.app.ui.navigation.adminTabsFor
+import com.eventmanager.app.ui.navigation.visibleAdminTab
 import com.eventmanager.app.ui.theme.EventManagerTheme
 import com.eventmanager.app.ui.transitions.DeferredUntilSpaceEntranceSettled
 import com.eventmanager.app.ui.transitions.DramaticSpaceEntrance
@@ -1034,6 +1040,14 @@ actual fun AppRootContent(
                 }
             }
         }
+        val adminSpaces by viewModel.enabledSpaces.collectAsState()
+        val adminTabs = remember(adminSpaces) { adminTabsFor(adminSpaces) }
+        // The swipe handler is installed once; it reads the current list through this.
+        val currentAdminTabs by rememberUpdatedState(adminTabs)
+        // The space turned off (here or on another device) while its tab was open.
+        LaunchedEffect(adminTabs) {
+            if (AdminTab.fromIndex(selectedTab) !in adminTabs) selectedTab = AdminTab.Dashboard.index
+        }
         // Defer sync operations on tab switch to allow instant UI response
         // OPTIMIZED: Syncs are triggered 250ms after tab change to ensure animation completes first
         LaunchedEffect(selectedTab) {
@@ -1069,6 +1083,7 @@ actual fun AppRootContent(
                     kotlinx.coroutines.delay(50)
                     viewModel.syncVenuesWithTargetedUpdates()
                 } // Enter Settings
+                6 -> Unit // Intégration: the board service listens live
             }
         }
 
@@ -1091,16 +1106,20 @@ actual fun AppRootContent(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             val navContext = LocalContext.current
-                            val tabs = listOf(
-                                navContext.getString(R.string.nav_dashboard) to Icons.Default.Home,
-                                navContext.getString(R.string.nav_guests) to Icons.Default.Person,
-                                navContext.getString(R.string.nav_volunteers) to Icons.Default.Group,
-                                navContext.getString(R.string.nav_shifts) to Icons.Default.Build,
-                                navContext.getString(R.string.nav_benefits) to Icons.Default.Star,
-                                navContext.getString(R.string.nav_settings) to Icons.Default.Settings
-                            )
+                            val tabs = adminTabs.map { tab ->
+                                val (labelRes, icon) = when (tab) {
+                                    AdminTab.Dashboard -> R.string.nav_dashboard to Icons.Default.Home
+                                    AdminTab.Guests -> R.string.nav_guests to Icons.Default.Person
+                                    AdminTab.Volunteers -> R.string.nav_volunteers to Icons.Default.Group
+                                    AdminTab.Shifts -> R.string.nav_shifts to Icons.Default.Build
+                                    AdminTab.Benefits -> R.string.nav_benefits to Icons.Default.Star
+                                    AdminTab.Onboarding -> R.string.onboarding_title to Icons.Default.HowToReg
+                                    AdminTab.Settings -> R.string.nav_settings to Icons.Default.Settings
+                                }
+                                Triple(tab.index, navContext.getString(labelRes), icon)
+                            }
                             
-                            tabs.forEachIndexed { index, (title, icon) ->
+                            tabs.forEach { (index, title, icon) ->
                                 Card(
                                     modifier = Modifier
                                         .width(100.dp)
@@ -1177,16 +1196,20 @@ actual fun AppRootContent(
                                 .height(62.dp)
                         ) {
                             val navContextTablet = LocalContext.current
-                            val tabs = listOf(
-                                navContextTablet.getString(R.string.nav_dashboard) to Icons.Default.Home,
-                                navContextTablet.getString(R.string.nav_guests) to Icons.Default.Person,
-                                navContextTablet.getString(R.string.nav_volunteers) to Icons.Default.Group,
-                                navContextTablet.getString(R.string.nav_shifts) to Icons.Default.Build,
-                                navContextTablet.getString(R.string.nav_benefits) to Icons.Default.Star,
-                                navContextTablet.getString(R.string.nav_settings) to Icons.Default.Settings
-                            )
+                            val tabs = adminTabs.map { tab ->
+                                val (labelRes, icon) = when (tab) {
+                                    AdminTab.Dashboard -> R.string.nav_dashboard to Icons.Default.Home
+                                    AdminTab.Guests -> R.string.nav_guests to Icons.Default.Person
+                                    AdminTab.Volunteers -> R.string.nav_volunteers to Icons.Default.Group
+                                    AdminTab.Shifts -> R.string.nav_shifts to Icons.Default.Build
+                                    AdminTab.Benefits -> R.string.nav_benefits to Icons.Default.Star
+                                    AdminTab.Onboarding -> R.string.onboarding_title to Icons.Default.HowToReg
+                                    AdminTab.Settings -> R.string.nav_settings to Icons.Default.Settings
+                                }
+                                Triple(tab.index, navContextTablet.getString(labelRes), icon)
+                            }
                             
-                            tabs.forEachIndexed { index, (title, icon) ->
+                            tabs.forEach { (index, title, icon) ->
                                 NavigationBarItem(
                                     selected = selectedTab == index,
                                     onClick = {
@@ -1338,7 +1361,8 @@ actual fun AppRootContent(
                                     when {
                                         deltaX > threshold -> {
                                         // Swipe right - go to previous tab
-                                        if (selectedTab > 0) {
+                                        val previous = adjacentAdminTab(visibleAdminTab(selectedTab, currentAdminTabs), currentAdminTabs, forward = false, wrap = false)
+                                        if (previous.index != selectedTab) {
                                                 // Close any open settings dialogs when swiping to a different tab
                                                 showJobTypeManagement = false
                                                 showVenueManagement = false
@@ -1350,13 +1374,14 @@ actual fun AppRootContent(
                                                 // Very subtle haptic feedback for page change
                                                 performSubtleHaptic(capturedVibrator)
                                                 previousTab = selectedTab
-                                                selectedTab = selectedTab - 1
+                                                selectedTab = previous.index
                                                 hasSwiped = true
                                         }
                                         }
                                         deltaX < -threshold -> {
                                         // Swipe left - go to next tab
-                                        if (selectedTab < 5) {
+                                        val next = adjacentAdminTab(visibleAdminTab(selectedTab, currentAdminTabs), currentAdminTabs, forward = true, wrap = false)
+                                        if (next.index != selectedTab) {
                                                 // Close any open settings dialogs when swiping to a different tab
                                                 showJobTypeManagement = false
                                                 showVenueManagement = false
@@ -1368,7 +1393,7 @@ actual fun AppRootContent(
                                                 // Very subtle haptic feedback for page change
                                                 performSubtleHaptic(capturedVibrator)
                                                 previousTab = selectedTab
-                                                selectedTab = selectedTab + 1
+                                                selectedTab = next.index
                                                 hasSwiped = true
                                         }
                                         }
@@ -1380,7 +1405,9 @@ actual fun AppRootContent(
             ) {
                 // Tab Content with optimized switching
                 // Use key() to maintain screen identity and prevent unnecessary recreation
-                val goingLeft = selectedTab > previousTab
+                // Positions in the shown list, not raw indices: Intégration (6) sits before Settings (5).
+                val goingLeft = adminTabs.indexOf(visibleAdminTab(selectedTab, adminTabs)) >
+                    adminTabs.indexOf(visibleAdminTab(previousTab, adminTabs))
                 
                 // Create a composite screen state for animations
                 // Format: "tab:{tabIndex}" for main tabs, "management:jobtype" or "management:venue" for management screens
@@ -1392,7 +1419,7 @@ actual fun AppRootContent(
                     showGuestFormManagement -> "management:guest-forms"
                     showPosAccountingReport -> "management:pos-report"
                     showGuestListPdf -> "management:guest-list-pdf"
-                    else -> "tab:$selectedTab"
+                    else -> "tab:${visibleAdminTab(selectedTab, adminTabs).index}"
                 }
                 
 if (pageAnimationsEnabled) {
@@ -1518,6 +1545,9 @@ if (pageAnimationsEnabled) {
                             screenState == "tab:2" -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                             screenState == "tab:3" -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
                             screenState == "tab:4" -> key("benefits") { BenefitsScreenWithViewModel(viewModel) }
+                            screenState == "tab:6" -> key("onboarding") {
+                                OnboardingScreen(viewModel, isPhone = !isTablet())
+                            }
                             screenState == "tab:5" -> key("settings") {
                                 settingsStateHolder.SaveableStateProvider("settings") {
                                     SettingsScreen(
@@ -1640,6 +1670,9 @@ if (pageAnimationsEnabled) {
                         selectedTab == 2 -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                         selectedTab == 3 -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
                         selectedTab == 4 -> key("benefits") { BenefitsScreenWithViewModel(viewModel) }
+                        selectedTab == AdminTab.Onboarding.index && AdminTab.Onboarding in adminTabs -> key("onboarding") {
+                            OnboardingScreen(viewModel, isPhone = !isTablet())
+                        }
                         selectedTab == 5 -> key("settings") {
                             settingsStateHolder.SaveableStateProvider("settings") {
                                 SettingsScreen(

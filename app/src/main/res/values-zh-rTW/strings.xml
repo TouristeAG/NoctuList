@@ -453,6 +453,7 @@
     <string name="nav_shifts">班次</string>
     <string name="nav_benefits">福利</string>
     <string name="nav_settings">設定</string>
+    <string name="onboarding_title">迎新</string>
     
     <!-- Dashboard -->
     <string name="dashboard_title">儀表板</string>

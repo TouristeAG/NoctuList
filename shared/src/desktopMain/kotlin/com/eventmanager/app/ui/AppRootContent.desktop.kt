@@ -93,6 +93,10 @@ import com.eventmanager.app.ui.desktop.DesktopPopupWarmup
 import com.eventmanager.app.ui.desktop.DesktopSpaceEntrance
 import com.eventmanager.app.ui.desktop.LocalDesktopNavigation
 import com.eventmanager.app.ui.navigation.AdminTab
+import com.eventmanager.app.ui.navigation.adjacentAdminTab
+import com.eventmanager.app.ui.navigation.adminTabsFor
+import com.eventmanager.app.ui.navigation.visibleAdminTab
+import com.eventmanager.app.ui.screens.onboarding.OnboardingScreen
 import com.eventmanager.app.ui.navigation.BilleterieSection
 import com.eventmanager.app.ui.screens.*
 import com.eventmanager.app.ui.transitions.DeferredUntilSpaceEntranceSettled
@@ -465,6 +469,8 @@ actual fun AppRootContent(
                 val pendingAnnouncements by viewModel.pendingAnnouncements.collectAsState()
                 val showSendAnnouncementDialog by viewModel.showSendAnnouncementDialog.collectAsState()
                 val isAnnouncementSending by viewModel.isAnnouncementSending.collectAsState()
+                val adminSpaces by viewModel.enabledSpaces.collectAsState()
+                val adminTabs = remember(adminSpaces) { adminTabsFor(adminSpaces) }
 
                 var showDeviceTimeErrorDialog by remember { mutableStateOf(false) }
 
@@ -512,7 +518,7 @@ actual fun AppRootContent(
                     }
                 }
 
-                DisposableEffect(showAdminAuth, showTicketCheck, showPos, showCloakroom, showPhotoBooth, selectedTab, showQRScanner, showSyncErrorDialog) {
+                DisposableEffect(showAdminAuth, showTicketCheck, showPos, showCloakroom, showPhotoBooth, selectedTab, showQRScanner, showSyncErrorDialog, adminTabs) {
                     val inAdmin = !showAdminAuth && !showTicketCheck && !showPos && !showCloakroom && !showPhotoBooth
                     DesktopNavigationHooks.openSettingsTab = if (inAdmin) {
                         { selectedTab = AdminTab.Settings.index }
@@ -539,15 +545,9 @@ actual fun AppRootContent(
                             if (showSyncErrorDialog) viewModel.dismissSyncErrorDialog()
                             showVolunteerBenefits = null
                             showScannedGuestDetail = null
-                            val tabs = AdminTab.entries
-                            val currentIdx = tabs.indexOf(AdminTab.fromIndex(selectedTab))
-                            val nextIdx = if (forward) {
-                                (currentIdx + 1) % tabs.size
-                            } else {
-                                (currentIdx - 1 + tabs.size) % tabs.size
-                            }
+                            val current = visibleAdminTab(selectedTab, adminTabs)
                             previousTab = selectedTab
-                            selectedTab = tabs[nextIdx].index
+                            selectedTab = adjacentAdminTab(current, adminTabs, forward, wrap = true).index
                         }
                     } else null
                     onDispose {
@@ -666,10 +666,15 @@ actual fun AppRootContent(
                             withContext(Dispatchers.IO) { viewModel.performAutomaticFullSyncIfNeeded() }
                         }
                     }
+                    val onboardingUnseen by viewModel.onboardingUnseenCount.collectAsState()
+                    // The space turned off (here or on another device) while its tab was open.
+                    LaunchedEffect(adminTabs) {
+                        if (AdminTab.fromIndex(selectedTab) !in adminTabs) selectedTab = AdminTab.Dashboard.index
+                    }
                     LaunchedEffect(selectedTab) {
                         if (selectedTab == previousTab) return@LaunchedEffect
                         delay(250)
-                        when (AdminTab.fromIndex(selectedTab)) {
+                        when (visibleAdminTab(selectedTab, adminTabs)) {
                             AdminTab.Dashboard -> viewModel.syncGuestsWithTargetedUpdates()
                             AdminTab.Guests -> viewModel.syncGuestsWithTargetedUpdates()
                             AdminTab.Volunteers -> viewModel.syncVolunteersWithTargetedUpdates()
@@ -686,6 +691,8 @@ actual fun AppRootContent(
                                 delay(50)
                                 viewModel.syncVenuesWithTargetedUpdates()
                             }
+                            // The board service listens live.
+                            AdminTab.Onboarding -> Unit
                         }
                         previousTab = selectedTab
                     }
@@ -698,6 +705,8 @@ actual fun AppRootContent(
                             settingsManager.setDesktopAdminNavRailExpanded(expanded)
                         },
                         selectedTab = selectedTab,
+                        tabs = adminTabs,
+                        badges = mapOf(AdminTab.Onboarding to onboardingUnseen),
                         onTabSelected = { tab -> selectedTab = tab.index },
                         onBack = { endAdminSession() },
                         onSync = { viewModel.performDifferentialFullSync() },
@@ -766,7 +775,7 @@ actual fun AppRootContent(
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }
-                                else -> when (AdminTab.fromIndex(selectedTab)) {
+                                else -> when (visibleAdminTab(selectedTab, adminTabs)) {
                                     AdminTab.Dashboard -> DashboardScreen(
                                         guests = guests,
                                         volunteers = volunteers,
@@ -819,6 +828,7 @@ actual fun AppRootContent(
                                         jobTypeConfigs = jobTypeConfigs,
                                         scrollBehavior = settingsManager.getScrollBehavior()
                                     )
+                                    AdminTab.Onboarding -> OnboardingScreen(viewModel, isPhone = false, modifier = Modifier.fillMaxSize())
                                     AdminTab.Settings -> settingsStateHolder.SaveableStateProvider("settings") {
                                         SettingsScreen(
                                             viewModel = viewModel,

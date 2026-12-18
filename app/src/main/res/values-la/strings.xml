@@ -463,6 +463,7 @@
     <string name="nav_shifts">Munera</string>
     <string name="nav_benefits">Avantages</string>
     <string name="nav_settings">Optiones</string>
+    <string name="onboarding_title">Inductio</string>
     
     <!-- Dashboard -->
     <string name="dashboard_title">Tableau bord</string>

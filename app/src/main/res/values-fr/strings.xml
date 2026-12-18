@@ -239,6 +239,7 @@
     <string name="nav_shifts">Shifts</string>
     <string name="nav_benefits">Avantages</string>
     <string name="nav_settings">Paramètres</string>
+    <string name="onboarding_title">Intégration</string>
     
     <!-- Dashboard -->
     <string name="dashboard_title">Tableau de bord</string>

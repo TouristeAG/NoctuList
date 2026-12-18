@@ -497,11 +497,26 @@ class EventManagerViewModel(
 
     private val _adminPanelActive = MutableStateFlow(false)
 
+    // Declared before every init block: publishEnabledSpaces() can run during construction.
+    private val _onboardingService = MutableStateFlow<com.eventmanager.app.onboarding.OnboardingService?>(null)
+
+    /** The live Intégration board while the admin area is open and the space is on, else null. */
+    val onboardingService: StateFlow<com.eventmanager.app.onboarding.OnboardingService?> = _onboardingService.asStateFlow()
+
+    private val _onboardingUnseenCount = MutableStateFlow(0)
+
+    /** People nobody opened yet, shown as the tab badge. 0 while the service is off. */
+    val onboardingUnseenCount: StateFlow<Int> = _onboardingUnseenCount.asStateFlow()
+
+    private var onboardingServiceOrg: String = ""
+    private var onboardingServiceJobs: List<kotlinx.coroutines.Job> = emptyList()
+
     fun setAdminPanelActive(active: Boolean) {
         _adminPanelActive.value = active
         if (!active) {
             clearAdminAuthSession()
         }
+        ensureOnboardingService()
     }
 
     private val _adminAuthenticatedOrgId = MutableStateFlow<String?>(null)
@@ -1307,6 +1322,7 @@ class EventManagerViewModel(
 
     private fun publishEnabledSpaces() {
         _enabledSpaces.value = EnabledSpaces.from(getActiveBackendType(), settingsManagerCached)
+        ensureOnboardingService()
     }
 
     private val _photoBoothConfig = MutableStateFlow(PhotoBoothConfig.decode(settingsManagerCached?.getPhotoBoothConfigRaw()))
@@ -2429,6 +2445,7 @@ class EventManagerViewModel(
             delay(3500)
             while (isActive) {
                 runCatching { ensureVolunteerPortalService() }
+                runCatching { ensureOnboardingService() }
                 delay(VOLUNTEER_PORTAL_CHECK_MS)
             }
         }
@@ -2499,6 +2516,7 @@ class EventManagerViewModel(
         volunteerPortalService?.stop()
         volunteerPortalService = null
         volunteerPortalServiceOrg = ""
+        stopOnboardingService()
     }
     
     /**
@@ -2533,6 +2551,7 @@ class EventManagerViewModel(
         com.eventmanager.app.email.SiteMailRelay.install(null)
         volunteerPortalService?.stop()
         volunteerPortalService = null
+        stopOnboardingService()
         backgroundSyncJob?.cancel()
         backgroundSyncJob = null
         sheetsMirrorJob?.cancel()
@@ -3825,6 +3844,57 @@ class EventManagerViewModel(
             viewModelScope.launch { service.certificateRequests.collect { _certificateRequests.value = it } },
             viewModelScope.launch { service.failedDirectSends.collect { _failedDirectSends.value = it } },
         )
+    }
+
+    /**
+     * Starts the board service when the admin area is open, the space is on, the org is known,
+     * Firestore is reachable and no mandatory update is pending; stops it otherwise, or when the
+     * write org changed. Main thread only, like [com.eventmanager.app.onboarding.OnboardingService.start].
+     */
+    private fun ensureOnboardingService() {
+        val org = resolveActiveFirebaseOrgIdForWrites().trim()
+        val wanted = !RequiredUpdateLock.isEngaged &&
+            _adminPanelActive.value &&
+            _enabledSpaces.value.onboarding &&
+            org.isNotBlank()
+        if (!wanted) {
+            stopOnboardingService()
+            return
+        }
+        if (_onboardingService.value != null && onboardingServiceOrg == org) return
+        stopOnboardingService()
+        val gateway = photoRequestGateway() ?: return
+        if (!gateway.isAvailable()) return
+        val service = com.eventmanager.app.onboarding.OnboardingService(
+            orgId = org,
+            gateway = gateway,
+            newId = NanoIdGenerator::generateGuestFormId,
+            // The ViewModel does not keep the name of the admin who opened this session.
+            actor = { "" },
+        )
+        onboardingServiceOrg = org
+        service.start()
+        onboardingServiceJobs = listOf(
+            viewModelScope.launch {
+                service.people.collect { _onboardingUnseenCount.value = com.eventmanager.app.onboarding.unseenCount(it) }
+            },
+            viewModelScope.launch {
+                service.loaded.first { it }
+                val months = settingsManagerCached?.getOnboardingArchiveMonths() ?: return@launch
+                runCatching { service.purgeArchives(months) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            },
+        )
+        _onboardingService.value = service
+    }
+
+    private fun stopOnboardingService() {
+        onboardingServiceJobs.forEach { it.cancel() }
+        onboardingServiceJobs = emptyList()
+        _onboardingService.value?.stop()
+        _onboardingService.value = null
+        onboardingServiceOrg = ""
+        _onboardingUnseenCount.value = 0
     }
 
     private fun clearCertificateReview() {

@@ -30,6 +30,7 @@ fun DesktopAdminShell(
     navRailExpanded: Boolean,
     onNavRailExpandedChange: (Boolean) -> Unit,
     selectedTab: Int,
+    tabs: List<AdminTab>,
     onTabSelected: (AdminTab) -> Unit,
     onBack: () -> Unit,
     onSync: () -> Unit,
@@ -37,6 +38,7 @@ fun DesktopAdminShell(
     viewModel: EventManagerViewModel? = null,
     onAdminRequireReauth: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    badges: Map<AdminTab, Int> = emptyMap(),
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val topBar: @Composable () -> Unit = {
@@ -63,6 +65,8 @@ fun DesktopAdminShell(
         if (navLayout == AdminNavLayout.BOTTOM) {
             DesktopAdminBottomNav(
                 selectedTab = selectedTab,
+                tabs = tabs,
+                badges = badges,
                 onTabSelected = { tab ->
                     onClearOverlays()
                     onTabSelected(tab)
@@ -76,6 +80,8 @@ fun DesktopAdminShell(
         if (navLayout == AdminNavLayout.BOTTOM) return
         DesktopAdminSideNav(
             selectedTab = selectedTab,
+            tabs = tabs,
+            badges = badges,
             expanded = navRailExpanded,
             onExpandedChange = onNavRailExpandedChange,
             onTabSelected = { tab ->
@@ -121,18 +127,22 @@ fun DesktopAdminShell(
 @Composable
 private fun DesktopAdminBottomNav(
     selectedTab: Int,
+    tabs: List<AdminTab>,
+    badges: Map<AdminTab, Int>,
     onTabSelected: (AdminTab) -> Unit,
 ) {
     NavigationBar {
-        AdminTab.entries.forEach { tab ->
+        tabs.forEach { tab ->
             NavigationBarItem(
                 selected = selectedTab == tab.index,
                 onClick = { onTabSelected(tab) },
                 icon = {
-                    Icon(
-                        adminTabIcon(tab),
-                        contentDescription = adminTabLabel(tab)
-                    )
+                    AdminTabBadged(badges[tab] ?: 0) {
+                        Icon(
+                            adminTabIcon(tab),
+                            contentDescription = adminTabLabel(tab)
+                        )
+                    }
                 },
                 label = { Text(adminTabLabel(tab)) }
             )
@@ -143,6 +153,8 @@ private fun DesktopAdminBottomNav(
 @Composable
 private fun DesktopAdminSideNav(
     selectedTab: Int,
+    tabs: List<AdminTab>,
+    badges: Map<AdminTab, Int>,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onTabSelected: (AdminTab) -> Unit,
@@ -187,12 +199,13 @@ private fun DesktopAdminSideNav(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
             )
 
-            AdminTab.entries.forEach { tab ->
+            tabs.forEach { tab ->
                 DesktopAdminSideNavItem(
                     selected = selectedTab == tab.index,
                     expanded = expanded,
                     icon = adminTabIcon(tab),
                     label = adminTabLabel(tab),
+                    badge = badges[tab] ?: 0,
                     onClick = { onTabSelected(tab) }
                 )
             }
@@ -225,6 +238,7 @@ private fun DesktopAdminSideNavItem(
     expanded: Boolean,
     icon: ImageVector,
     label: String,
+    badge: Int,
     onClick: () -> Unit,
 ) {
     val containerColor = if (selected) {
@@ -252,7 +266,9 @@ private fun DesktopAdminSideNavItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center
     ) {
-        Icon(icon, contentDescription = label, tint = contentColor, modifier = Modifier.size(24.dp))
+        AdminTabBadged(badge) {
+            Icon(icon, contentDescription = label, tint = contentColor, modifier = Modifier.size(24.dp))
+        }
         if (expanded) {
             Spacer(Modifier.width(12.dp))
             Text(
@@ -265,6 +281,16 @@ private fun DesktopAdminSideNavItem(
     }
 }
 
+/** Wraps a tab icon in a Material badge when [count] is positive ("99+" above 99). */
+@Composable
+private fun AdminTabBadged(count: Int, icon: @Composable () -> Unit) {
+    if (count <= 0) {
+        icon()
+        return
+    }
+    BadgedBox(badge = { Badge { Text(if (count > 99) "99+" else count.toString()) } }) { icon() }
+}
+
 @Composable
 private fun adminTabIcon(tab: AdminTab): ImageVector = when (tab) {
     AdminTab.Dashboard -> Icons.Default.Home
@@ -273,6 +299,7 @@ private fun adminTabIcon(tab: AdminTab): ImageVector = when (tab) {
     AdminTab.Shifts -> Icons.Default.Event
     AdminTab.Benefits -> Icons.Default.Star
     AdminTab.Settings -> Icons.Default.Settings
+    AdminTab.Onboarding -> Icons.Default.HowToReg
 }
 
 @Composable
@@ -283,4 +310,5 @@ private fun adminTabLabel(tab: AdminTab): String = when (tab) {
     AdminTab.Shifts -> stringResource(Res.string.nav_shifts)
     AdminTab.Benefits -> stringResource(Res.string.nav_benefits)
     AdminTab.Settings -> stringResource(Res.string.nav_settings)
+    AdminTab.Onboarding -> stringResource(Res.string.onboarding_title)
 }

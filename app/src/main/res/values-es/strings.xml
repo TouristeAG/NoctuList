@@ -453,6 +453,7 @@
     <string name="nav_shifts">Turnos</string>
     <string name="nav_benefits">Beneficios</string>
     <string name="nav_settings">Configuración</string>
+    <string name="onboarding_title">Integración</string>
     
     <!-- Dashboard -->
     <string name="dashboard_title">Panel de control</string>
