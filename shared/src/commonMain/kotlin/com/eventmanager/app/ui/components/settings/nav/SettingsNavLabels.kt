@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.eventmanager.app.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -107,3 +108,8 @@ fun settingsChildTitle(id: SettingsChildId): String = stringResource(settingsChi
 @Composable
 fun settingsTargetTitle(target: SettingsNavTarget): String =
     target.child?.let { settingsChildTitle(it) } ?: settingsPageTitle(target.page)
+
+val SettingsNavTargetSaver: Saver<SettingsNavTarget, String> = Saver(
+    save = { it.encode() },
+    restore = { SettingsNavTarget.decode(it) },
+)

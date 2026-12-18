@@ -164,4 +164,41 @@ class SettingsNavModelTest {
         assertEquals(SettingsNavTarget(SettingsPageId.Sync), hits.first())
         assertEquals(4, hits.size)
     }
+
+    @Test
+    fun rowClickOnSubPageParentOpensItsFirstChild() {
+        val nav = buildSettingsNav(input())
+        assertEquals(
+            SettingsNavTarget(SettingsPageId.Sync, SettingsChildId.SyncConnection),
+            nav.page(SettingsPageId.Sync).defaultTarget(),
+        )
+        assertEquals(SettingsNavTarget(SettingsPageId.Association), nav.page(SettingsPageId.Association).defaultTarget())
+        assertEquals(SettingsNavTarget(SettingsPageId.Catalog), nav.page(SettingsPageId.Catalog).defaultTarget())
+    }
+
+    @Test
+    fun selectingAPageOpensItAndClosesTheOthers() {
+        val nav = buildSettingsNav(input())
+        assertEquals(
+            setOf(SettingsPageId.Sync),
+            expandedAfterSelect(nav, SettingsNavTarget(SettingsPageId.Sync, SettingsChildId.SyncTeam)),
+        )
+        assertTrue(expandedAfterSelect(nav, SettingsNavTarget(SettingsPageId.Spaces)).isEmpty())
+    }
+
+    @Test
+    fun chevronTogglesOnePageOnly() {
+        val open = toggleExpanded(setOf(SettingsPageId.Sync), SettingsPageId.Association)
+        assertEquals(setOf(SettingsPageId.Sync, SettingsPageId.Association), open)
+        assertEquals(setOf(SettingsPageId.Association), toggleExpanded(open, SettingsPageId.Sync))
+    }
+
+    @Test
+    fun aTargetSurvivesSavedState() {
+        val withChild = SettingsNavTarget(SettingsPageId.Sync, SettingsChildId.SyncTeam)
+        assertEquals(withChild, SettingsNavTarget.decode(withChild.encode()))
+        val pageOnly = SettingsNavTarget(SettingsPageId.About)
+        assertEquals(pageOnly, SettingsNavTarget.decode(pageOnly.encode()))
+        assertNull(SettingsNavTarget.decode("NoSuchPage"))
+    }
 }

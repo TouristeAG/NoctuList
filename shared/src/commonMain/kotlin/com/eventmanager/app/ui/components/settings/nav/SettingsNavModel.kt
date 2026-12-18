@@ -61,7 +61,19 @@ data class SettingsNavInput(
     val guestFormsEnabled: Boolean,
 )
 
-data class SettingsNavTarget(val page: SettingsPageId, val child: SettingsChildId? = null)
+data class SettingsNavTarget(val page: SettingsPageId, val child: SettingsChildId? = null) {
+    /** "Page" or "Page/Child", for saved UI state. */
+    fun encode(): String = if (child == null) page.name else "${page.name}/${child.name}"
+
+    companion object {
+        fun decode(value: String): SettingsNavTarget? {
+            val parts = value.split('/')
+            val page = SettingsPageId.entries.firstOrNull { it.name == parts[0] } ?: return null
+            val child = parts.getOrNull(1)?.let { name -> SettingsChildId.entries.firstOrNull { it.name == name } }
+            return SettingsNavTarget(page, child)
+        }
+    }
+}
 
 fun buildSettingsNav(input: SettingsNavInput): List<SettingsNavGroup> {
     fun flat(vararg pages: SettingsPageId) = listOf(SettingsNavGroup(null, pages.map { SettingsNavPage(it) }))
@@ -185,6 +197,16 @@ fun SettingsNavPage.defaultTarget(): SettingsNavTarget {
         SettingsNavTarget(id)
     }
 }
+
+/** Selecting a page opens its children and closes the other categories. */
+fun expandedAfterSelect(groups: List<SettingsNavGroup>, target: SettingsNavTarget): Set<SettingsPageId> {
+    val page = groups.flatMap { it.pages }.firstOrNull { it.id == target.page }
+    return if (page != null && page.expandable) setOf(page.id) else emptySet()
+}
+
+/** The chevron opens or closes one category and leaves the others as they are. */
+fun toggleExpanded(expanded: Set<SettingsPageId>, page: SettingsPageId): Set<SettingsPageId> =
+    if (page in expanded) expanded - page else expanded + page
 
 /**
  * Pages, then children, whose title contains [query], ignoring case and accents.
