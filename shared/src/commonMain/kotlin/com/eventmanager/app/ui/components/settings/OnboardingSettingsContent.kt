@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -40,13 +41,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,7 +78,8 @@ import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.screens.onboarding.OnboardingColumnDeleteDialog
 import com.eventmanager.app.ui.screens.onboarding.OnboardingColumnNameDialog
 import com.eventmanager.app.ui.screens.onboarding.onboardingReadOnlyMessage
-import com.eventmanager.app.ui.screens.onboarding.rememberOnboardingDefaultNames
+import com.eventmanager.app.ui.screens.onboarding.OnboardingLoad
+import com.eventmanager.app.ui.screens.onboarding.rememberOnboardingLoad
 import com.eventmanager.app.ui.screens.onboarding.rememberOnboardingReadOnlyReason
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.launch
@@ -132,6 +132,14 @@ private fun UnavailableLine() {
     )
 }
 
+/** A small spinner, one line high, while the board's data arrives. */
+@Composable
+private fun LoadingLine() {
+    Box(Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
+        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+    }
+}
+
 /** A dialog the page can show. */
 private sealed interface SettingsDialog {
     data object AddField : SettingsDialog
@@ -152,17 +160,17 @@ private fun ServiceSettings(
     archiveMonths: Int,
     onArchiveMonths: (Int) -> Unit,
 ) {
-    val loaded by service.loaded.collectAsState()
+    // Same waiting as the board: a first visit through the settings creates the default board.
+    val load = rememberOnboardingLoad(service)
     val board by service.board.collectAsState()
     val fields by service.fields.collectAsState()
     val people by service.people.collectAsState()
-    val names by rememberUpdatedState(rememberOnboardingDefaultNames())
-    // A first visit through the settings creates the default board, as the board screen does.
-    LaunchedEffect(service, loaded) {
-        if (loaded) service.ensureDefaults(names)
-    }
     val shownBoard = board
-    if (!loaded || shownBoard == null) {
+    if (load == OnboardingLoad.LOADING) {
+        LoadingLine()
+        return
+    }
+    if (load == OnboardingLoad.UNAVAILABLE || shownBoard == null) {
         UnavailableLine()
         return
     }

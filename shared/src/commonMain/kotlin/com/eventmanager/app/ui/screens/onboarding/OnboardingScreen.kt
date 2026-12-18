@@ -117,6 +117,37 @@ fun onboardingReadOnlyMessage(reason: OnboardingReadOnlyReason): StringResource 
 /** How long the board may take to arrive before the screen says it cannot be loaded. */
 private const val LOAD_TIMEOUT_MS = 10_000L
 
+/** Where the space's data stands: still arriving, there, or not coming. */
+enum class OnboardingLoad { LOADING, READY, UNAVAILABLE }
+
+/**
+ * Waits for the first snapshot, creates the default board once it came ([OnboardingService.ensureDefaults]),
+ * and says whether the board can be shown. UNAVAILABLE only when the defaults ran and there is still no
+ * board, or when nothing arrived within [LOAD_TIMEOUT_MS]. Used by the board and its settings page.
+ */
+@Composable
+fun rememberOnboardingLoad(service: OnboardingService): OnboardingLoad {
+    val board by service.board.collectAsState()
+    val loaded by service.loaded.collectAsState()
+    val names by rememberUpdatedState(rememberOnboardingDefaultNames())
+    var timedOut by remember(service) { mutableStateOf(false) }
+    var defaultsDone by remember(service) { mutableStateOf(false) }
+    LaunchedEffect(service) {
+        delay(LOAD_TIMEOUT_MS)
+        timedOut = true
+    }
+    LaunchedEffect(service, loaded) {
+        if (!loaded) return@LaunchedEffect
+        service.ensureDefaults(names)
+        defaultsDone = true
+    }
+    return when {
+        !loaded -> if (timedOut) OnboardingLoad.UNAVAILABLE else OnboardingLoad.LOADING
+        board == null -> if (defaultsDone || timedOut) OnboardingLoad.UNAVAILABLE else OnboardingLoad.LOADING
+        else -> OnboardingLoad.READY
+    }
+}
+
 /** The Intégration tab: the board of people who signed up, in their columns. */
 @Composable
 fun OnboardingScreen(viewModel: EventManagerViewModel, isPhone: Boolean, modifier: Modifier = Modifier) {
@@ -138,25 +169,12 @@ private fun OnboardingServiceContent(service: OnboardingService, compact: Boolea
     val people by service.people.collectAsState()
     val board by service.board.collectAsState()
     val fields by service.fields.collectAsState()
-    val loaded by service.loaded.collectAsState()
-    val names by rememberUpdatedState(rememberOnboardingDefaultNames())
-
-    var timedOut by remember(service) { mutableStateOf(false) }
-    var defaultsDone by remember(service) { mutableStateOf(false) }
-    LaunchedEffect(service) {
-        delay(LOAD_TIMEOUT_MS)
-        timedOut = true
-    }
-    LaunchedEffect(service, loaded) {
-        if (!loaded) return@LaunchedEffect
-        service.ensureDefaults(names)
-        defaultsDone = true
-    }
+    val load = rememberOnboardingLoad(service)
 
     val shownBoard = board
     val access = when {
-        !loaded -> if (timedOut) OnboardingAccess.UNAVAILABLE else OnboardingAccess.LOADING
-        shownBoard == null -> if (defaultsDone || timedOut) OnboardingAccess.UNAVAILABLE else OnboardingAccess.LOADING
+        load == OnboardingLoad.LOADING -> OnboardingAccess.LOADING
+        load == OnboardingLoad.UNAVAILABLE || shownBoard == null -> OnboardingAccess.UNAVAILABLE
         readOnly != null -> OnboardingAccess.READ_ONLY
         else -> OnboardingAccess.EDIT
     }

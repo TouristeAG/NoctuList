@@ -581,7 +581,7 @@ class SettingsManager(private val storage: AppStorage) {
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.SPACE_ONBOARDING_ENABLED)
     }
 
-    /** Months before a finished person is archived on the Intégration board (0 = never, default 12). */
+    /** Months after which archived people of the Intégration board are deleted (0 = never, default 12). */
     fun getOnboardingArchiveMonths(): Int =
         storage.getInt(KEY_ONBOARDING_ARCHIVE_MONTHS, 12).coerceIn(0, 120)
 

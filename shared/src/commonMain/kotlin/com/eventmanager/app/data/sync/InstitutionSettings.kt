@@ -73,7 +73,7 @@ object InstitutionSettingsKeys {
     /** Intégration space, the board of new people (Firebase only). Off by default. */
     const val SPACE_ONBOARDING_ENABLED = "space_onboarding_enabled"
 
-    /** Months before a finished person is archived on the Intégration board; 0 means never. Default 12. */
+    /** Months after which archived people of the Intégration board are deleted; 0 means never. Default 12. */
     const val ONBOARDING_ARCHIVE_MONTHS = "onboarding_archive_months"
 
     /** The booth's configuration, one JSON object (`PhotoBoothConfig`). Firebase only. */
