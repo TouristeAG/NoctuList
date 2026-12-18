@@ -100,4 +100,12 @@ class OnboardingSettingsLogicTest {
         assertEquals(listOf("Label a", "New"), fields.map { it.label })
         assertNull(renameField(listOf(field("a")), "a", ""))
     }
+
+    @Test
+    fun anOversizePasteIsCutToTheLimit() {
+        assertEquals("abc", capInput("abcdef", 3))
+        assertEquals("abc", capInput("abc", 3))
+        // Never half an emoji.
+        assertEquals("ab", capInput("ab\uD83D\uDE00", 3))
+    }
 }

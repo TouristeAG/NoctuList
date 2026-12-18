@@ -3,6 +3,17 @@ package com.eventmanager.app.onboarding
 /** Longest column, check or field name, in characters. */
 const val ONBOARDING_NAME_MAX = 40
 
+/**
+ * Typed or pasted text kept within [max] characters: a paste that is too long is cut, not refused,
+ * and never in the middle of a surrogate pair.
+ */
+fun capInput(text: String, max: Int): String {
+    if (text.length <= max) return text
+    var cut = text.take(max)
+    if (cut.isNotEmpty() && cut.last().isHighSurrogate()) cut = cut.dropLast(1)
+    return cut
+}
+
 /** A name as it is saved: trimmed and at most [ONBOARDING_NAME_MAX] characters. Blank means invalid. */
 fun cleanName(raw: String): String = raw.trim().take(ONBOARDING_NAME_MAX).trim()
 

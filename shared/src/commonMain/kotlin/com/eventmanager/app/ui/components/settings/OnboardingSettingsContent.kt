@@ -43,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -173,6 +174,7 @@ private fun ServiceSettings(
     val board by service.board.collectAsState()
     val fields by service.fields.collectAsState()
     val people by service.people.collectAsState()
+    val fieldsLocked by service.fieldsLocked.collectAsState()
     val shownBoard = board
     if (load == OnboardingLoad.LOADING) {
         LoadingLine()
@@ -186,6 +188,8 @@ private fun ServiceSettings(
     val writable = readOnlyNotice == null
     val boardEditable = writable
     val orgEditable = writable && canEditOrganisation
+    // A stored list this version cannot read (damaged, or from a newer version) is never replaced.
+    val fieldsEditable = orgEditable && !fieldsLocked
     val scope = rememberCoroutineScope()
     val write: (suspend () -> Boolean) -> Unit = { block -> scope.launch { block() } }
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
@@ -199,12 +203,12 @@ private fun ServiceSettings(
     ) {
         FieldsBlock(
             fields = fields,
-            enabled = orgEditable,
+            enabled = fieldsEditable,
             showAdminLine = !canEditOrganisation,
-            onChange = { next -> if (orgEditable && next != fields) write { service.saveFields(next) } },
-            onRename = { if (orgEditable) dialog = SettingsDialog.RenameField(it) },
-            onDelete = { if (orgEditable && it.sourceKey.isBlank()) dialog = SettingsDialog.DeleteField(it) },
-            onAdd = { if (orgEditable && fields.size < OnboardingLimits.FIELDS) dialog = SettingsDialog.AddField },
+            onChange = { next -> if (fieldsEditable && next != fields) write { service.saveFields(next) } },
+            onRename = { if (fieldsEditable) dialog = SettingsDialog.RenameField(it) },
+            onDelete = { if (fieldsEditable && it.sourceKey.isBlank()) dialog = SettingsDialog.DeleteField(it) },
+            onAdd = { if (fieldsEditable && fields.size < OnboardingLimits.FIELDS) dialog = SettingsDialog.AddField },
         )
         ColumnsBlock(
             board = shownBoard,
@@ -350,17 +354,20 @@ private fun FieldsBlock(
             Column(Modifier.fillMaxWidth()) {
                 if (fields.isNotEmpty()) FieldsHeader(compact)
                 fields.forEach { field ->
-                    SettingsDivider()
-                    FieldRow(
-                        field = field,
-                        compact = compact,
-                        enabled = enabled,
-                        onTarget = { onChange(setTarget(fields, field.id, it)) },
-                        onPrimary = { on -> onChange(fields.map { if (it.id == field.id) it.copy(primary = on) else it }) },
-                        onActive = { on -> onChange(fields.map { if (it.id == field.id) it.copy(active = on) else it }) },
-                        onRename = { onRename(field) },
-                        onDelete = { onDelete(field) },
-                    )
+                    // Keyed by field, so an open menu stays on its field when the list changes elsewhere.
+                    key(field.id) {
+                        SettingsDivider()
+                        FieldRow(
+                            field = field,
+                            compact = compact,
+                            enabled = enabled,
+                            onTarget = { onChange(setTarget(fields, field.id, it)) },
+                            onPrimary = { on -> onChange(fields.map { if (it.id == field.id) it.copy(primary = on) else it }) },
+                            onActive = { on -> onChange(fields.map { if (it.id == field.id) it.copy(active = on) else it }) },
+                            onRename = { onRename(field) },
+                            onDelete = { onDelete(field) },
+                        )
+                    }
                 }
                 SettingsDivider()
                 AddRow(
@@ -532,19 +539,21 @@ private fun ColumnsBlock(
             val compact = maxWidth < CompactWidth
             Column(Modifier.fillMaxWidth()) {
                 board.columns.forEachIndexed { index, column ->
-                    if (index > 0) SettingsDivider()
-                    ColumnRow(
-                        column = column,
-                        arrival = column.id == board.arrivalColumnId,
-                        compact = compact,
-                        enabled = enabled,
-                        canMoveUp = index > 0,
-                        canMoveDown = index < board.columns.lastIndex,
-                        onUp = { onMove(index, index - 1) },
-                        onDown = { onMove(index, index + 1) },
-                        onRename = { onRename(column) },
-                        onDelete = { onDelete(column) },
-                    )
+                    key(column.id) {
+                        if (index > 0) SettingsDivider()
+                        ColumnRow(
+                            column = column,
+                            arrival = column.id == board.arrivalColumnId,
+                            compact = compact,
+                            enabled = enabled,
+                            canMoveUp = index > 0,
+                            canMoveDown = index < board.columns.lastIndex,
+                            onUp = { onMove(index, index - 1) },
+                            onDown = { onMove(index, index + 1) },
+                            onRename = { onRename(column) },
+                            onDelete = { onDelete(column) },
+                        )
+                    }
                 }
                 if (board.columns.isNotEmpty()) SettingsDivider()
                 AddRow(

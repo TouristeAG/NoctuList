@@ -22,6 +22,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import com.eventmanager.app.onboarding.ONBOARDING_NAME_MAX
+import com.eventmanager.app.onboarding.capInput
 import com.eventmanager.app.onboarding.cleanName
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.cancel
@@ -55,7 +56,7 @@ fun OnboardingColumnNameDialog(
             OutlinedTextField(
                 value = value,
                 onValueChange = { next ->
-                    value = if (next.text.length <= ONBOARDING_NAME_MAX) next else value
+                    value = next.cappedTo(ONBOARDING_NAME_MAX)
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
@@ -73,6 +74,13 @@ fun OnboardingColumnNameDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     )
+}
+
+/** This value with its text cut to [max] characters ([capInput]), the cursor kept inside. */
+internal fun TextFieldValue.cappedTo(max: Int): TextFieldValue {
+    if (text.length <= max) return this
+    val cut = capInput(text, max)
+    return TextFieldValue(cut, TextRange(selection.end.coerceAtMost(cut.length)))
 }
 
 /** Confirms deleting a column that still holds people, who go to the column [arrivalName]. */

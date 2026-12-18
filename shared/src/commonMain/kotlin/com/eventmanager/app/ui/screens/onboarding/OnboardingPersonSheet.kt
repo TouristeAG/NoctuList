@@ -165,7 +165,7 @@ private val PanelEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
  * Writes started by the sheet. They outlive the sheet so the note and a field being edited are
  * still saved when the sheet closes, even when the whole screen leaves at the same time.
  */
-private val sheetWrites = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+private val sheetWrites = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 /** Formats a date with the date format chosen in the app's settings. */
 @Composable
@@ -356,6 +356,8 @@ private fun PersonSheet(
     var deleting by remember(id) { mutableStateOf(false) }
 
     fun saveNote() {
+        // Read-only (offline, update lock): nothing is written, not even queued for later.
+        if (!editable) return
         val text = draft.note
         val before = draft.savedNote
         draft.savedNote = text
@@ -369,7 +371,7 @@ private fun PersonSheet(
         val fieldId = draft.editingId ?: return
         val value = draft.editValue.text
         draft.editingId = null
-        if (draft.discarded || !answerNeedsSave(value, draft.editOriginal)) return
+        if (!editable || draft.discarded || !answerNeedsSave(value, draft.editOriginal)) return
         sheetWrites.launch { service.setField(id, fieldId, value) }
     }
 
@@ -387,21 +389,26 @@ private fun PersonSheet(
             draft.savedNote = it
         }
     }
+    // The latest functions: they read whether the board is still editable.
+    val currentSaveNote by rememberUpdatedState(::saveNote)
+    val currentCommitEdit by rememberUpdatedState(::commitEdit)
     LaunchedEffect(draft) {
         snapshotFlow { draft.note }.collectLatest {
             if (noteNeedsSave(it, draft.savedNote)) {
                 delay(NOTE_SAVE_DELAY_MS)
-                saveNote()
+                currentSaveNote()
             }
         }
     }
-    val currentSaveNote by rememberUpdatedState(::saveNote)
-    val currentCommitEdit by rememberUpdatedState(::commitEdit)
     DisposableEffect(draft) {
         onDispose {
             currentCommitEdit()
             currentSaveNote()
         }
+    }
+    // The board turned read-only: the edit in progress is abandoned, never written later.
+    LaunchedEffect(editable) {
+        if (!editable) draft.editingId = null
     }
     PlatformBackHandler(enabled = draft.editingId != null) {
         draft.editingId = null
@@ -454,7 +461,6 @@ private fun PersonSheet(
                             editValue = draft.editValue,
                             onEditValue = { draft.editValue = it },
                             onStartEdit = { startEdit(item.field.id, item.value) },
-                            // While the board is read-only the typed value stays in the editor, unsaved.
                             onConfirm = {
                                 if (editable) {
                                     commitEdit()
@@ -870,7 +876,7 @@ private fun InlineEditor(
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     BasicTextField(
         value = value,
-        onValueChange = { next -> onValue(if (next.text.length <= OnboardingLimits.TEXT) next else value) },
+        onValueChange = { next -> onValue(next.cappedTo(OnboardingLimits.TEXT)) },
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface, fontWeight = FontWeight.Medium),
         cursorBrush = SolidColor(scheme.primary),
         maxLines = 6,
