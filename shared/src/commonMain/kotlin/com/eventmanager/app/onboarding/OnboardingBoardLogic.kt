@@ -1,0 +1,97 @@
+package com.eventmanager.app.onboarding
+
+import java.text.Normalizer
+
+data class BoardColumn(val column: OnboardingColumn, val cards: List<OnboardingPerson>)
+
+private const val GAP_MIN = 1e-6
+private const val DAY_MS = 86_400_000L
+
+private val DEFAULT_COLUMN_IDS = listOf("c_new", "c_contacted", "c_progress", "c_accounts", "c_done")
+private val DEFAULT_CHECK_IDS = listOf("k_visit", "k_training")
+
+fun defaultBoard(names: OnboardingDefaultNames): OnboardingBoard = OnboardingBoard(
+    columns = DEFAULT_COLUMN_IDS.mapIndexed { i, id ->
+        OnboardingColumn(id, names.columns.getOrElse(i) { id })
+    },
+    arrivalColumnId = DEFAULT_COLUMN_IDS.first(),
+    checks = DEFAULT_CHECK_IDS.mapIndexed { i, id ->
+        OnboardingCheck(id, names.checks.getOrElse(i) { id })
+    },
+)
+
+fun defaultFields(names: OnboardingDefaultNames): List<OnboardingField> = listOf(
+    OnboardingField("f_first", names.firstName, OnboardingTarget.FIRST_NAME, true, true, ""),
+    OnboardingField("f_last", names.lastName, OnboardingTarget.LAST_NAME, true, true, ""),
+    OnboardingField("f_email", names.email, OnboardingTarget.EMAIL, true, true, ""),
+    OnboardingField("f_phone", names.phone, OnboardingTarget.PHONE, true, true, ""),
+)
+
+private fun valueOf(person: OnboardingPerson, fields: List<OnboardingField>, target: OnboardingTarget): String =
+    fields.asSequence()
+        .filter { it.active && it.target == target }
+        .map { person.fields[it.id].orEmpty().trim() }
+        .firstOrNull { it.isNotEmpty() }
+        .orEmpty()
+
+fun displayName(person: OnboardingPerson, fields: List<OnboardingField>): String {
+    val first = valueOf(person, fields, OnboardingTarget.FIRST_NAME)
+    val last = valueOf(person, fields, OnboardingTarget.LAST_NAME)
+    val both = listOf(first, last).filter { it.isNotEmpty() }.joinToString(" ")
+    if (both.isNotEmpty()) return both
+    val full = valueOf(person, fields, OnboardingTarget.FULL_NAME)
+    if (full.isNotEmpty()) return full
+    return valueOf(person, fields, OnboardingTarget.EMAIL)
+}
+
+fun initials(name: String): String {
+    val letters = name.trim().split(Regex("\\s+"))
+        .filter { it.isNotEmpty() }
+        .take(2)
+        .map { it.first().uppercaseChar() }
+    return if (letters.isEmpty()) "?" else letters.joinToString("")
+}
+
+private fun fold(text: String): String =
+    Normalizer.normalize(text.trim(), Normalizer.Form.NFD)
+        .filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
+        .lowercase()
+
+fun boardColumns(
+    board: OnboardingBoard,
+    people: List<OnboardingPerson>,
+    fields: List<OnboardingField>,
+    query: String,
+): List<BoardColumn> {
+    val needle = fold(query)
+    val known = board.columns.map { it.id }.toSet()
+    val arrival = board.arrivalColumnId.takeIf { it in known } ?: board.columns.firstOrNull()?.id
+    val visible = people.filter { person ->
+        person.status == OnboardingStatus.ACTIVE && (
+            needle.isEmpty() ||
+                fold(displayName(person, fields)).contains(needle) ||
+                fold(valueOf(person, fields, OnboardingTarget.EMAIL)).contains(needle)
+            )
+    }
+    val byColumn = visible.groupBy { if (it.columnId in known) it.columnId else arrival }
+    val comparator = compareBy<OnboardingPerson> { it.order }.thenByDescending { it.createdAt }
+    return board.columns.map { column ->
+        BoardColumn(column, byColumn[column.id].orEmpty().sortedWith(comparator))
+    }
+}
+
+fun orderBetween(before: Double?, after: Double?): Double = when {
+    before == null && after == null -> 0.0
+    before == null -> after!! - 1.0
+    after == null -> before + 1.0
+    else -> (before + after) / 2.0
+}
+
+fun gapTooTight(before: Double?, after: Double?): Boolean =
+    before != null && after != null && (after - before) < GAP_MIN
+
+fun unseenCount(people: List<OnboardingPerson>): Int =
+    people.count { it.status == OnboardingStatus.ACTIVE && !it.seen }
+
+fun archiveCutoff(now: Long, months: Int): Long? =
+    if (months <= 0) null else now - months.toLong() * 30 * DAY_MS
