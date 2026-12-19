@@ -113,6 +113,90 @@ class SettingsManagerSpacesTest {
         assertEquals("false", s.rowValue(InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK))
     }
 
+    private fun assertFirebaseOnlySynced(s: SettingsManager, key: String) {
+        assertTrue(key in InstitutionSettingsKeys.ALL)
+        assertTrue(key in InstitutionSettingsKeys.FIREBASE_ONLY_KEYS)
+        assertFalse(InstitutionSettingsKeys.isSyncedToSheets(key))
+        assertFalse(key in s.getInstitutionSettingRowsPendingRemotePush().map { it.key })
+    }
+
+    @Test
+    fun thePrefillSwitchIsOnByDefaultAndSynced() {
+        val s = settings()
+        assertEquals("onboarding_prefill_enabled", InstitutionSettingsKeys.ONBOARDING_PREFILL_ENABLED)
+        assertTrue(s.isOnboardingPrefillEnabled())
+        assertFirebaseOnlySynced(s, InstitutionSettingsKeys.ONBOARDING_PREFILL_ENABLED)
+        s.setOnboardingPrefillEnabled(false)
+        assertFalse(s.isOnboardingPrefillEnabled())
+        assertEquals("false", s.rowValue(InstitutionSettingsKeys.ONBOARDING_PREFILL_ENABLED))
+        s.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.ONBOARDING_PREFILL_ENABLED, "true", Long.MAX_VALUE)
+        assertTrue(s.isOnboardingPrefillEnabled())
+        assertEquals("true", s.rowValue(InstitutionSettingsKeys.ONBOARDING_PREFILL_ENABLED))
+    }
+
+    @Test
+    fun thePrefillFieldsAreSyncedAsText() {
+        val s = settings()
+        assertEquals("onboarding_prefill_fields", InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS)
+        assertEquals("FIRST_NAME,LAST_NAME,EMAIL,PHONE", s.getOnboardingPrefillFields())
+        assertFirebaseOnlySynced(s, InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS)
+        s.setOnboardingPrefillFields("EMAIL,GENDER")
+        assertEquals("EMAIL,GENDER", s.getOnboardingPrefillFields())
+        assertEquals("EMAIL,GENDER", s.rowValue(InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS))
+        s.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS, "NONE", Long.MAX_VALUE)
+        assertEquals("NONE", s.getOnboardingPrefillFields())
+        assertEquals("NONE", s.rowValue(InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS))
+        s.setOnboardingPrefillFields("X".repeat(500))
+        assertEquals(120, s.getOnboardingPrefillFields().length)
+        val fresh = settings()
+        fresh.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS, "Y".repeat(500), Long.MAX_VALUE)
+        assertEquals(120, fresh.getOnboardingPrefillFields().length)
+    }
+
+    @Test
+    fun theDuplicatesSwitchIsOnByDefaultAndSynced() {
+        val s = settings()
+        assertEquals("onboarding_duplicates_enabled", InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED)
+        assertTrue(s.isOnboardingDuplicatesEnabled())
+        assertFirebaseOnlySynced(s, InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED)
+        s.setOnboardingDuplicatesEnabled(false)
+        assertFalse(s.isOnboardingDuplicatesEnabled())
+        assertEquals("false", s.rowValue(InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED))
+        s.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED, "true", Long.MAX_VALUE)
+        assertTrue(s.isOnboardingDuplicatesEnabled())
+        assertEquals("true", s.rowValue(InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED))
+    }
+
+    @Test
+    fun theReviewSwitchIsOnByDefaultAndSynced() {
+        val s = settings()
+        assertEquals("volunteer_signup_review_enabled", InstitutionSettingsKeys.VOLUNTEER_SIGNUP_REVIEW_ENABLED)
+        assertTrue(s.isVolunteerSignupReviewEnabled())
+        assertFirebaseOnlySynced(s, InstitutionSettingsKeys.VOLUNTEER_SIGNUP_REVIEW_ENABLED)
+        s.setVolunteerSignupReviewEnabled(false)
+        assertFalse(s.isVolunteerSignupReviewEnabled())
+        assertEquals("false", s.rowValue(InstitutionSettingsKeys.VOLUNTEER_SIGNUP_REVIEW_ENABLED))
+        s.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.VOLUNTEER_SIGNUP_REVIEW_ENABLED, "true", Long.MAX_VALUE)
+        assertTrue(s.isVolunteerSignupReviewEnabled())
+        assertEquals("true", s.rowValue(InstitutionSettingsKeys.VOLUNTEER_SIGNUP_REVIEW_ENABLED))
+    }
+
+    @Test
+    fun theReviewReadinessIsRememberedPerOrganisation() {
+        val s = settings()
+        assertEquals(0, s.getSignupReviewReadyVersion("org-a"))
+        s.setSignupReviewReadyVersion("org-a", 27)
+        assertEquals(27, s.getSignupReviewReadyVersion("org-a"))
+        assertEquals(0, s.getSignupReviewReadyVersion("org-b"))
+        assertEquals(0, s.getSignupReviewReadyVersion(""))
+        s.setSignupReviewReadyVersion("org-b", 28)
+        assertEquals(0, s.getSignupReviewReadyVersion("org-a"))
+        assertEquals(28, s.getSignupReviewReadyVersion("org-b"))
+        // Device-local: never an institution row, and apart from the Intégration rules probe.
+        assertTrue(s.getInstitutionSettingRows().none { it.value.contains("org-b") })
+        assertEquals(0, s.getOnboardingRulesReadyVersion("org-b"))
+    }
+
     @Test
     fun onboardingArchiveMonthsDefaultsClampsAndIgnoresBadValues() {
         val s = settings()

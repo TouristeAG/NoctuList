@@ -122,6 +122,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_PHOTOBOOTH_LOCKED_IN = "photobooth_locked_in"
         private const val KEY_PHOTOBOOTH_SHARE_READY = "photobooth_share_ready"
         private const val KEY_ONBOARDING_RULES_READY = "onboarding_rules_ready"
+        private const val KEY_SIGNUP_REVIEW_READY = "signup_review_ready"
         private const val KEY_KEEP_SCREEN_ON_BILLETERIE = "keep_screen_on_billeterie"
         /** Legacy: was also updated on upload-only paths; still read for migration. */
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
@@ -270,6 +271,13 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_SPACE_ONBOARDING_ENABLED = "space_onboarding_enabled"
         private const val KEY_ONBOARDING_ARCHIVE_MONTHS = "onboarding_archive_months"
         private const val KEY_ONBOARDING_SERVER_CHECK = "onboarding_server_check"
+        private const val KEY_ONBOARDING_PREFILL_ENABLED = "onboarding_prefill_enabled"
+        private const val KEY_ONBOARDING_PREFILL_FIELDS = "onboarding_prefill_fields"
+        private const val KEY_ONBOARDING_DUPLICATES_ENABLED = "onboarding_duplicates_enabled"
+        private const val KEY_VOLUNTEER_SIGNUP_REVIEW_ENABLED = "volunteer_signup_review_enabled"
+        /** Same as `prefillFieldsToSetting(DEFAULT_PREFILL_FIELDS)`. */
+        private const val DEFAULT_ONBOARDING_PREFILL_FIELDS = "FIRST_NAME,LAST_NAME,EMAIL,PHONE"
+        private const val MAX_ONBOARDING_PREFILL_FIELDS = 120
         private const val KEY_PHOTOBOOTH_CONFIG = "photobooth_config"
         private const val KEY_PHOTOBOOTH_AUTO_DELETE = "photobooth_auto_delete"
         private const val KEY_VOLUNTEER_PORTAL_ENABLED = "volunteer_portal_enabled"
@@ -598,6 +606,40 @@ class SettingsManager(private val storage: AppStorage) {
     fun setOnboardingServerCheckEnabled(enabled: Boolean) {
         storage.putBoolean(KEY_ONBOARDING_SERVER_CHECK, enabled)
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK)
+    }
+
+    /** Whether the form sent from a card is prefilled. On by default. */
+    fun isOnboardingPrefillEnabled(): Boolean = storage.getBoolean(KEY_ONBOARDING_PREFILL_ENABLED, true)
+
+    fun setOnboardingPrefillEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_ONBOARDING_PREFILL_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_PREFILL_ENABLED)
+    }
+
+    /** Fields ticked by default in the send window, as stored (read with `prefillFieldsFromSetting`). */
+    fun getOnboardingPrefillFields(): String =
+        storage.getString(KEY_ONBOARDING_PREFILL_FIELDS, DEFAULT_ONBOARDING_PREFILL_FIELDS) ?: DEFAULT_ONBOARDING_PREFILL_FIELDS
+
+    /** Stored as given, 120 characters at most. */
+    fun setOnboardingPrefillFields(raw: String) {
+        storage.putString(KEY_ONBOARDING_PREFILL_FIELDS, raw.take(MAX_ONBOARDING_PREFILL_FIELDS))
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS)
+    }
+
+    /** Whether a card whose e-mail or phone belongs to a volunteer says so. On by default. */
+    fun isOnboardingDuplicatesEnabled(): Boolean = storage.getBoolean(KEY_ONBOARDING_DUPLICATES_ENABLED, true)
+
+    fun setOnboardingDuplicatesEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_ONBOARDING_DUPLICATES_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED)
+    }
+
+    /** Whether an account created by a volunteer form waits for an admin's validation. On by default. */
+    fun isVolunteerSignupReviewEnabled(): Boolean = storage.getBoolean(KEY_VOLUNTEER_SIGNUP_REVIEW_ENABLED, true)
+
+    fun setVolunteerSignupReviewEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_VOLUNTEER_SIGNUP_REVIEW_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.VOLUNTEER_SIGNUP_REVIEW_ENABLED)
     }
 
     /** The booth's configuration as stored (`PhotoBoothConfig.encode()`); empty means the defaults. */
@@ -1618,6 +1660,10 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.SPACE_ONBOARDING_ENABLED -> isOnboardingSpaceEnabled().toString()
             InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS -> getOnboardingArchiveMonths().toString()
             InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK -> isOnboardingServerCheckEnabled().toString()
+            InstitutionSettingsKeys.ONBOARDING_PREFILL_ENABLED -> isOnboardingPrefillEnabled().toString()
+            InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS -> getOnboardingPrefillFields()
+            InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED -> isOnboardingDuplicatesEnabled().toString()
+            InstitutionSettingsKeys.VOLUNTEER_SIGNUP_REVIEW_ENABLED -> isVolunteerSignupReviewEnabled().toString()
             InstitutionSettingsKeys.PHOTOBOOTH_CONFIG -> getPhotoBoothConfigRaw()
             InstitutionSettingsKeys.PHOTOBOOTH_AUTO_DELETE -> getPhotoBoothAutoDeleteRaw()
             InstitutionSettingsKeys.POS_SUBCATEGORIES ->
@@ -1845,6 +1891,23 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK ->
                 storage.putBoolean(
                     KEY_ONBOARDING_SERVER_CHECK,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.ONBOARDING_PREFILL_ENABLED ->
+                storage.putBoolean(
+                    KEY_ONBOARDING_PREFILL_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS ->
+                storage.putString(KEY_ONBOARDING_PREFILL_FIELDS, value.take(MAX_ONBOARDING_PREFILL_FIELDS))
+            InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED ->
+                storage.putBoolean(
+                    KEY_ONBOARDING_DUPLICATES_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.VOLUNTEER_SIGNUP_REVIEW_ENABLED ->
+                storage.putBoolean(
+                    KEY_VOLUNTEER_SIGNUP_REVIEW_ENABLED,
                     value.trim().equals("true", ignoreCase = true),
                 )
             InstitutionSettingsKeys.PHOTOBOOTH_CONFIG -> storage.putString(KEY_PHOTOBOOTH_CONFIG, value)
@@ -2181,6 +2244,17 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun setOnboardingRulesReadyVersion(orgId: String, version: Int) =
         storage.putString(KEY_ONBOARDING_RULES_READY, "$version:$orgId")
+
+    /** Rules version for which this device found the site and rules ready for validation in [orgId], or 0. Local only. */
+    fun getSignupReviewReadyVersion(orgId: String): Int {
+        val saved = storage.getString(KEY_SIGNUP_REVIEW_READY, "").orEmpty()
+        val cut = saved.indexOf(':')
+        if (cut <= 0 || saved.substring(cut + 1) != orgId) return 0
+        return saved.substring(0, cut).toIntOrNull() ?: 0
+    }
+
+    fun setSignupReviewReadyVersion(orgId: String, version: Int) =
+        storage.putString(KEY_SIGNUP_REVIEW_READY, "$version:$orgId")
 
     fun getCloakroomInventoryJson(): String = storage.getString(KEY_CLOAKROOM_INVENTORY, "").orEmpty()
     fun saveCloakroomInventoryJson(json: String) = storage.putString(KEY_CLOAKROOM_INVENTORY, json)

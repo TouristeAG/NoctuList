@@ -79,6 +79,18 @@ object InstitutionSettingsKeys {
     /** The server also checks the linked Google Form or Sheet, every 15 minutes (Firebase only). Off by default. */
     const val ONBOARDING_SERVER_CHECK = "onboarding_server_check"
 
+    /** The account-creation form sent from a card is prefilled (Firebase only). On by default. */
+    const val ONBOARDING_PREFILL_ENABLED = "onboarding_prefill_enabled"
+
+    /** Fields ticked by default in the send window, comma separated `PrefillField` names, `NONE` for none (Firebase only). */
+    const val ONBOARDING_PREFILL_FIELDS = "onboarding_prefill_fields"
+
+    /** A card whose e-mail or phone belongs to a volunteer says so (Firebase only). On by default. */
+    const val ONBOARDING_DUPLICATES_ENABLED = "onboarding_duplicates_enabled"
+
+    /** An account created by a volunteer form waits for an admin's validation (Firebase only). On by default. */
+    const val VOLUNTEER_SIGNUP_REVIEW_ENABLED = "volunteer_signup_review_enabled"
+
     /** The booth's configuration, one JSON object (`PhotoBoothConfig`). Firebase only. */
     const val PHOTOBOOTH_CONFIG = "photobooth_config"
 
@@ -269,6 +281,10 @@ object InstitutionSettingsKeys {
         SPACE_ONBOARDING_ENABLED,
         ONBOARDING_ARCHIVE_MONTHS,
         ONBOARDING_SERVER_CHECK,
+        ONBOARDING_PREFILL_ENABLED,
+        ONBOARDING_PREFILL_FIELDS,
+        ONBOARDING_DUPLICATES_ENABLED,
+        VOLUNTEER_SIGNUP_REVIEW_ENABLED,
         PHOTOBOOTH_CONFIG,
         PHOTOBOOTH_AUTO_DELETE,
         POS_SUBCATEGORIES,
@@ -302,6 +318,10 @@ object InstitutionSettingsKeys {
         SPACE_ONBOARDING_ENABLED,
         ONBOARDING_ARCHIVE_MONTHS,
         ONBOARDING_SERVER_CHECK,
+        ONBOARDING_PREFILL_ENABLED,
+        ONBOARDING_PREFILL_FIELDS,
+        ONBOARDING_DUPLICATES_ENABLED,
+        VOLUNTEER_SIGNUP_REVIEW_ENABLED,
         PHOTOBOOTH_CONFIG,
         PHOTOBOOTH_AUTO_DELETE,
         POS_SUBCATEGORIES,

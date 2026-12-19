@@ -13,6 +13,10 @@ import com.eventmanager.app.data.sync.FactoryReset
 import com.eventmanager.app.data.sync.InstitutionLogoStore
 import com.eventmanager.app.data.sync.GoogleSheetsService
 import com.eventmanager.app.data.sync.SettingsManager
+import com.eventmanager.app.onboarding.DEFAULT_PREFILL_FIELDS
+import com.eventmanager.app.onboarding.PrefillField
+import com.eventmanager.app.onboarding.prefillFieldsFromSetting
+import com.eventmanager.app.onboarding.prefillFieldsToSetting
 import com.eventmanager.app.data.sync.BiometricAdminProfileLink
 import com.eventmanager.app.data.sync.BiometricAdminProfileType
 import com.eventmanager.app.data.sync.DeletionTracker
@@ -1509,10 +1513,66 @@ class EventManagerViewModel(
         }
     }
 
+    private val _onboardingPrefillEnabled = MutableStateFlow(settingsManagerCached?.isOnboardingPrefillEnabled() ?: true)
+
+    /** Whether the account-creation form sent from a card is prefilled (`onboarding_prefill_enabled`). */
+    val onboardingPrefillEnabled: StateFlow<Boolean> = _onboardingPrefillEnabled.asStateFlow()
+
+    private val _onboardingPrefillFields = MutableStateFlow(
+        settingsManagerCached?.getOnboardingPrefillFields()?.let(::prefillFieldsFromSetting) ?: DEFAULT_PREFILL_FIELDS,
+    )
+
+    /** Fields ticked by default in the send window (`onboarding_prefill_fields`). */
+    val onboardingPrefillFields: StateFlow<Set<PrefillField>> = _onboardingPrefillFields.asStateFlow()
+
+    private val _onboardingDuplicatesEnabled = MutableStateFlow(settingsManagerCached?.isOnboardingDuplicatesEnabled() ?: true)
+
+    /** Whether a card whose e-mail or phone belongs to a volunteer says so (`onboarding_duplicates_enabled`). */
+    val onboardingDuplicatesEnabled: StateFlow<Boolean> = _onboardingDuplicatesEnabled.asStateFlow()
+
+    private val _volunteerSignupReviewEnabled = MutableStateFlow(settingsManagerCached?.isVolunteerSignupReviewEnabled() ?: true)
+
+    /** Whether an account created by a volunteer form waits for an admin's validation (`volunteer_signup_review_enabled`). */
+    val volunteerSignupReviewEnabled: StateFlow<Boolean> = _volunteerSignupReviewEnabled.asStateFlow()
+
+    /** Same guard as [setOnboardingServerCheck]: organisation admin, no update lock, server reachable. */
+    private fun setOnboardingOrgSetting(write: (SettingsManager) -> Unit) {
+        val settings = settingsManagerCached ?: return
+        if (getActiveBackendType() != BackendType.FIREBASE) return
+        val service = _onboardingService.value ?: return
+        if (RequiredUpdateLock.isEngaged || !isOnboardingServerReachable()) return
+        viewModelScope.launch {
+            if (!isOnboardingOrgAdmin(service)) return@launch
+            write(settings)
+            publishOnboardingSettings()
+            backupInstitutionSettingsToSheets()
+        }
+    }
+
+    fun setOnboardingPrefillEnabled(enabled: Boolean) = setOnboardingOrgSetting { it.setOnboardingPrefillEnabled(enabled) }
+
+    fun setOnboardingPrefillFields(fields: Set<PrefillField>) =
+        setOnboardingOrgSetting { it.setOnboardingPrefillFields(prefillFieldsToSetting(fields)) }
+
+    fun setOnboardingDuplicatesEnabled(enabled: Boolean) = setOnboardingOrgSetting { it.setOnboardingDuplicatesEnabled(enabled) }
+
+    /** Guarded as the other switches of the page « Fonctions en ligne » ([setVolunteerPortalAutoAccess]). */
+    fun setVolunteerSignupReviewEnabled(enabled: Boolean) {
+        val settings = settingsManagerCached ?: return
+        if (getActiveBackendType() != BackendType.FIREBASE) return
+        settings.setVolunteerSignupReviewEnabled(enabled)
+        publishOnboardingSettings()
+        backupInstitutionSettingsToSheets()
+    }
+
     private fun publishOnboardingSettings() {
         val settings = settingsManagerCached ?: return
         _onboardingArchiveMonths.value = settings.getOnboardingArchiveMonths()
         _onboardingServerCheck.value = settings.isOnboardingServerCheckEnabled()
+        _onboardingPrefillEnabled.value = settings.isOnboardingPrefillEnabled()
+        _onboardingPrefillFields.value = prefillFieldsFromSetting(settings.getOnboardingPrefillFields())
+        _onboardingDuplicatesEnabled.value = settings.isOnboardingDuplicatesEnabled()
+        _volunteerSignupReviewEnabled.value = settings.isVolunteerSignupReviewEnabled()
     }
 
     private val _photoBoothServer = MutableStateFlow(com.eventmanager.app.photobooth.PhotoBoothServerState.from(null))
@@ -3785,6 +3845,7 @@ class EventManagerViewModel(
         _volunteerPortalGoogleDomains.value = settingsManagerCached?.volunteerPortalGoogleDomains().orEmpty()
         _volunteerPortalGoogleAnyAccount.value = settingsManagerCached?.isVolunteerPortalGoogleAnyAccount() == true
         _volunteerPortalAutoAccess.value = settingsManagerCached?.isVolunteerPortalAutoAccess() == true
+        _volunteerSignupReviewEnabled.value = settingsManagerCached?.isVolunteerSignupReviewEnabled() != false
         _guestPortalEnabled.value = settingsManagerCached?.isGuestPortalEnabled() == true
         _temporaryGuestPortalEnabled.value = settingsManagerCached?.isTemporaryGuestPortalEnabled() == true
         _volunteerPortalGoogleAuto.value = settingsManagerCached?.isVolunteerPortalGoogleAuto() == true
