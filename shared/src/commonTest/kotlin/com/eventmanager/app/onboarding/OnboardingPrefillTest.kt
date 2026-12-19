@@ -1,6 +1,7 @@
 package com.eventmanager.app.onboarding
 
 import com.eventmanager.app.data.models.Gender
+import com.eventmanager.app.portal.ReviewReadiness
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -161,5 +162,54 @@ class OnboardingPrefillTest {
         val loose = volunteerDraft(person(mapOf("f_first" to "Léa", "f_birth" to "printemps 2002", "f_gender" to "Femme cis")), fields)
         assertEquals("", loose.dateOfBirthIso)
         assertNull(loose.gender)
+    }
+
+    @Test
+    fun theNoticeSaysWhyValidationIsOff() {
+        assertEquals(ReviewNotice.WILL_WAIT, reviewNotice(true, ReviewReadiness.READY))
+        assertEquals(ReviewNotice.SITE_OUTDATED, reviewNotice(true, ReviewReadiness.SITE_OUTDATED))
+        assertEquals(ReviewNotice.RULES_OUTDATED, reviewNotice(true, ReviewReadiness.RULES_OUTDATED))
+        assertEquals(ReviewNotice.UNKNOWN, reviewNotice(true, ReviewReadiness.UNKNOWN))
+        // Not checked yet: the link would be made without validation.
+        assertEquals(ReviewNotice.UNKNOWN, reviewNotice(true, null))
+        // The setting off wins over every answer.
+        ReviewReadiness.entries.forEach { assertEquals(ReviewNotice.OFF, reviewNotice(false, it)) }
+        assertEquals(ReviewNotice.OFF, reviewNotice(false, null))
+    }
+
+    @Test
+    fun aCorrectedValueBecomesUsableAndChecked() {
+        val rows = prefillRows(person(mapOf("f_first" to "Léa", "f_birth" to "printemps 2002")), fields, DEFAULT_PREFILL_FIELDS)
+        assertNull(row(rows, PrefillField.BIRTH_DATE).value)
+        assertFalse(row(rows, PrefillField.BIRTH_DATE).checked)
+        val fixed = row(withCorrection(rows, PrefillField.BIRTH_DATE, " 12.03.2002 "), PrefillField.BIRTH_DATE)
+        assertEquals(" 12.03.2002 ", fixed.shown)
+        assertEquals("2002-03-12", fixed.value)
+        assertTrue(fixed.checked)
+        // A field with no answer on the card can be filled in too.
+        val email = row(withCorrection(rows, PrefillField.EMAIL, "Lea@Example.org"), PrefillField.EMAIL)
+        assertEquals("lea@example.org", email.value)
+        assertTrue(email.checked)
+    }
+
+    @Test
+    fun aCorrectionThatIsStillWrongStaysUnchecked() {
+        val rows = prefillRows(lea, fields, DEFAULT_PREFILL_FIELDS)
+        assertTrue(row(rows, PrefillField.PHONE).checked)
+        val wrong = row(withCorrection(rows, PrefillField.PHONE, "appelle-moi"), PrefillField.PHONE)
+        assertEquals("appelle-moi", wrong.shown)
+        assertNull(wrong.value)
+        assertFalse(wrong.checked)
+        assertFalse(prefillMap(withCorrection(rows, PrefillField.PHONE, "appelle-moi")).containsKey("phone"))
+    }
+
+    @Test
+    fun correctingOneRowLeavesTheOthers() {
+        val rows = prefillRows(lea, fields, DEFAULT_PREFILL_FIELDS)
+        val corrected = withCorrection(rows, PrefillField.FIRST_NAME, "Léane")
+        assertEquals(rows.size, corrected.size)
+        assertEquals(rows.map { it.field }, corrected.map { it.field })
+        assertEquals("Léane", row(corrected, PrefillField.FIRST_NAME).value)
+        assertEquals(rows.filter { it.field != PrefillField.FIRST_NAME }, corrected.filter { it.field != PrefillField.FIRST_NAME })
     }
 }

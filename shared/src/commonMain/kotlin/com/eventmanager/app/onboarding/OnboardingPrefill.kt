@@ -2,6 +2,7 @@ package com.eventmanager.app.onboarding
 
 import com.eventmanager.app.data.models.Gender
 import com.eventmanager.app.portal.PortalInputValidator
+import com.eventmanager.app.portal.ReviewReadiness
 import java.time.DateTimeException
 import java.time.LocalDate
 
@@ -76,6 +77,35 @@ fun prefillValue(field: PrefillField, text: String): String? = when (field) {
 /** Ticked rows with a value, keyed as the form's `prefill`. */
 fun prefillMap(rows: List<PrefillRow>): Map<String, String> =
     rows.mapNotNull { row -> row.value?.takeIf { row.checked }?.let { row.field.key to it } }.toMap()
+
+/**
+ * The row of [field] with [text] as the admin typed it: [PrefillRow.shown] is the text, the value is computed
+ * again, and the row is ticked exactly when that value is usable. The card is not changed; the other rows neither.
+ */
+fun withCorrection(rows: List<PrefillRow>, field: PrefillField, text: String): List<PrefillRow> =
+    rows.map { row ->
+        if (row.field != field) {
+            row
+        } else {
+            val value = prefillValue(field, text)
+            row.copy(shown = text, value = value, checked = value != null)
+        }
+    }
+
+/** What the send window says about validation before the link is made. */
+enum class ReviewNotice { WILL_WAIT, OFF, SITE_OUTDATED, RULES_OUTDATED, UNKNOWN }
+
+/** The setting off is [ReviewNotice.OFF] whatever the check said; not checked yet (null) is [ReviewNotice.UNKNOWN]. */
+fun reviewNotice(settingOn: Boolean, readiness: ReviewReadiness?): ReviewNotice = when {
+    !settingOn -> ReviewNotice.OFF
+    readiness == null -> ReviewNotice.UNKNOWN
+    else -> when (readiness) {
+        ReviewReadiness.READY -> ReviewNotice.WILL_WAIT
+        ReviewReadiness.SITE_OUTDATED -> ReviewNotice.SITE_OUTDATED
+        ReviewReadiness.RULES_OUTDATED -> ReviewNotice.RULES_OUTDATED
+        ReviewReadiness.UNKNOWN -> ReviewNotice.UNKNOWN
+    }
+}
 
 private val GENDER_WORDS: Map<String, Gender> = buildMap {
     listOf("femme", "f", "feminin", "female", "woman", "madame", "mme", "mujer", "femenino", "frau", "weiblich", "donna", "femmina", "女")

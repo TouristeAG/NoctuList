@@ -538,6 +538,14 @@ class EventManagerViewModel(
     private val signupReviewGeneration = java.util.concurrent.atomic.AtomicInteger(0)
     private var signupReviewJob: kotlinx.coroutines.Job? = null
 
+    private val _signupReviewChecking = MutableStateFlow(false)
+
+    /** True while [refreshSignupReviewReadiness] runs: the send window shows progress in its button. */
+    val signupReviewChecking: StateFlow<Boolean> = _signupReviewChecking.asStateFlow()
+
+    /** Bumped by every check started or reset: only the latest check clears [signupReviewChecking]. */
+    private var signupReviewCheckRun = 0
+
     private val _onboardingUnseenCount = MutableStateFlow(0)
 
     /** People nobody opened yet, shown as the tab badge. 0 while the service is off. */
@@ -4673,9 +4681,11 @@ class EventManagerViewModel(
 
     private fun resetSignupReviewReadiness() {
         signupReviewGeneration.incrementAndGet()
+        signupReviewCheckRun++
         signupReviewJob?.cancel()
         signupReviewJob = null
         _signupReviewReadiness.value = null
+        _signupReviewChecking.value = false
     }
 
     /**
@@ -4709,7 +4719,33 @@ class EventManagerViewModel(
         ensureVolunteerPortalService()
         val service = volunteerPortalService ?: return
         signupReviewJob?.cancel()
-        signupReviewJob = viewModelScope.launch { checkSignupReviewReadiness(service) }
+        val run = ++signupReviewCheckRun
+        _signupReviewChecking.value = true
+        signupReviewJob = viewModelScope.launch {
+            try {
+                checkSignupReviewReadiness(service)
+            } finally {
+                if (signupReviewCheckRun == run) _signupReviewChecking.value = false
+            }
+        }
+    }
+
+    /**
+     * The form of [view] as the link and its mail need it (« Voir le lien »): its id and organisation for the link,
+     * its last day for the mail. Null when no organisation is shown.
+     */
+    fun signupFormOf(view: com.eventmanager.app.portal.SignupFormView): VolunteerSignupForm? {
+        val org = _onboardingService.value?.orgId?.trim().orEmpty().ifBlank { volunteerPortalServiceOrg.trim() }
+        if (org.isBlank() || view.formId.isBlank()) return null
+        return VolunteerSignupForm(
+            formId = view.formId,
+            orgId = org,
+            createdAt = view.createdAt,
+            expiresAtMillis = view.expiresAtMillis,
+            photosEnabled = false,
+            reviewRequired = view.reviewRequired,
+            onboardingPersonId = view.onboardingPersonId,
+        )
     }
 
     /** The admin area opened: checked only when validation or prefill would use the answer. */

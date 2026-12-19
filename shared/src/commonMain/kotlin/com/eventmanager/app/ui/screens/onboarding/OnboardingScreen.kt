@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -371,6 +372,7 @@ private fun BoardContent(
     val archiveCount = people.count { it.status == OnboardingStatus.ARCHIVED }
 
     var openId by remember { mutableStateOf<String?>(null) }
+    var sendingId by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var archivesOpen by remember { mutableStateOf(false) }
     val openAdd: () -> Unit = { if (editable) adding = true }
@@ -502,10 +504,29 @@ private fun BoardContent(
             editable = editable,
             service = service,
             onClose = { openId = null },
-            onSendForm = {}, // Task 8
-            onShowLink = {}, // Task 8
+            onSendForm = { sendingId = it.id },
+            onShowLink = { sendingId = it.id },
             onReview = {}, // Task 9
         )
+    }
+
+    // « Envoyer le formulaire » and « Voir le lien » open the same window; it shows the link at once when the
+    // card's form is open and in date. It follows the card live and closes when the card disappears.
+    val sending = sendingId?.let { id -> people.firstOrNull { it.id == id } }
+    LaunchedEffect(sendingId, sending == null) {
+        if (sendingId != null && sending == null) sendingId = null
+    }
+    if (sending != null) {
+        key(sending.id) {
+            OnboardingSendFormDialog(
+                viewModel = viewModel,
+                person = sending,
+                fields = fields,
+                existing = forms.firstOrNull { sending.account.formId.isNotBlank() && it.formId == sending.account.formId },
+                compact = compact,
+                onDismiss = { sendingId = null },
+            )
+        }
     }
 
     if (adding) {

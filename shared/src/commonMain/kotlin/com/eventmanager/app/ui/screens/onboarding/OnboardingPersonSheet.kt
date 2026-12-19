@@ -917,8 +917,9 @@ private fun AddAnswerRow(choices: List<OnboardingField>, onPick: (OnboardingFiel
     }
 }
 
+/** The sheet's in-place editor: Enter or the tick saves, Escape or the cross abandons. Also used by the send window. */
 @Composable
-private fun InlineEditor(
+internal fun InlineEditor(
     value: TextFieldValue,
     onValue: (TextFieldValue) -> Unit,
     target: OnboardingTarget,
