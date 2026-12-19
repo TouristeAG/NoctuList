@@ -618,6 +618,32 @@ export function fieldsForSource(
   return fields;
 }
 
+/**
+ * visibleText (Kotlin): [text] without control or format characters (NUL, line breaks, bidi overrides, zero width), so
+ * a label shown in the settings cannot reorder or hide text. Answers keep their text.
+ */
+export const visibleText = (text: string): string => text.replace(/[\p{Cc}\p{Cf}]/gu, "");
+
+/**
+ * questionsWithNew (Kotlin): [current] followed by the questions of [incoming] whose key it does not have yet, in their
+ * order, keys trimmed, up to 60 questions; null when there is none to add. A known question keeps its label.
+ */
+export function questionsWithNew(
+  current: readonly OnboardingQuestion[],
+  incoming: readonly OnboardingQuestion[],
+): OnboardingQuestion[] | null {
+  const known = new Set(current.map((q) => idTrim(q.key)));
+  const added: OnboardingQuestion[] = [];
+  for (const q of incoming) {
+    if (current.length + added.length >= ONBOARDING_LIMITS.FIELDS) break;
+    const key = idTrim(q.key);
+    if (key === "" || known.has(key)) continue;
+    known.add(key);
+    added.push({ key, label: q.label });
+  }
+  return added.length === 0 ? null : [...current, ...added];
+}
+
 // ---------------------------------------------------------------- cards (OnboardingImportLogic, OnboardingCodec)
 
 /**
@@ -862,6 +888,31 @@ export async function recordIntake(db: Firestore, orgId: string, sourceKey: stri
     if (sourceKeyOf(source) !== sourceKey || sourceKey === "") return false;
     tx.set(intakeRef, data, { merge: true });
     return true;
+  });
+}
+
+/**
+ * Appends to the form of [sourceKey] the questions of [questions] it does not list yet (questionsWithNew: a question
+ * added to the form after it was linked), in one transaction with a read of the source, so nothing is written once
+ * another form is linked. Known questions keep their label. The number of questions added.
+ */
+export async function appendSourceQuestions(
+  db: Firestore,
+  orgId: string,
+  sourceKey: string,
+  questions: readonly OnboardingQuestion[],
+  now: number,
+): Promise<number> {
+  const ref = db.doc(configPath(orgId, "source"));
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const source = snap.exists ? formSourceFromMap(snap.data()) : null;
+    if (sourceKey === "" || source === null || sourceKeyOf(source) !== sourceKey) return 0;
+    const merged = questionsWithNew(source.questions, questions);
+    if (merged === null) return 0;
+    const stored = cleanQuestionList(merged);
+    tx.set(ref, { questions: stored.map((q) => ({ key: q.key, label: q.label })), lastModified: now }, { merge: true });
+    return stored.length - source.questions.length;
   });
 }
 

@@ -11,7 +11,7 @@ import * as logger from "firebase-functions/logger";
 import { boolOf } from "./common";
 import {
   ONBOARDING_LIMITS, cleanAnswer, formSourceFromMap, idTrim, importResponses, intakeAfterImport, onboardingSourceKey,
-  parseTimestamp, recordIntake, sourceKeyOf, syncFields, type ImportBatch, type OnboardingQuestion,
+  parseTimestamp, recordIntake, sourceKeyOf, syncFields, visibleText, type ImportBatch, type OnboardingQuestion,
 } from "./onboarding";
 import { kotlinTrim } from "./validate";
 
@@ -121,11 +121,8 @@ export interface HookSubmission {
   answers: Array<[string, string]>;
 }
 
-/**
- * Keys and labels without control or format characters (NUL, line breaks, bidi overrides, zero width): a label shown
- * in the settings cannot reorder or hide text. Answers keep their text.
- */
-const visible = (text: string): string => text.replace(/[\p{Cc}\p{Cf}]/gu, "");
+/** Keys and labels lose control and format characters (visibleText, shared with the app); answers keep their text. */
+const visible = visibleText;
 
 /** Questions (keys unique, at most 60) and the answers of the kept questions. */
 class Collector {

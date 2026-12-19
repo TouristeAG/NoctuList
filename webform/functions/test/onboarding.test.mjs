@@ -69,7 +69,20 @@ test("answers match the shared cases", () => {
 test("fields match the shared cases", () => {
   cases("fields").forEach((c, i) => {
     const questions = c.questions.map(([key, label]) => ({ key, label }));
-    assert.deepEqual(lib.fieldsForSource(c.fields, questions, c.detach), c.expected, `fields case ${i}`);
+    // Without "adopt" the case is the link's (adoption on).
+    assert.deepEqual(lib.fieldsForSource(c.fields, questions, c.detach, c.adopt ?? true), c.expected, `fields case ${i}`);
+  });
+});
+
+test("visible labels match the shared cases", () => {
+  cases("visibleLabels").forEach((c, i) => assert.equal(lib.visibleText(c.raw), c.expected, `visibleLabels ${i}`));
+});
+
+test("new questions match the shared cases", () => {
+  cases("newQuestions").forEach((c, i) => {
+    const q = (pairs) => pairs.map(([key, label]) => ({ key, label }));
+    const out = lib.questionsWithNew(q(c.current), q(c.incoming));
+    assert.deepEqual(out === null ? null : out.map((x) => [x.key, x.label]), c.expected, `newQuestions ${i}`);
   });
 });
 

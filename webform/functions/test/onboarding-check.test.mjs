@@ -446,7 +446,8 @@ test("the server says it is there even when the check is off", async () => {
   const g = fakeGoogle({ api: sheetApi() });
   const outcome = await lib.checkOrganisation(db, ORG, NOW, depsOf(g));
   assert.equal(outcome.checked, false);
-  assert.deepEqual(db.docs.get(`${C()}/server`), { schema: 1, lastModified: NOW, runAt: NOW, account: SA, hook: true });
+  // No probe of the reception link in this run: the note says nothing about it.
+  assert.deepEqual(db.docs.get(`${C()}/server`), { schema: 1, lastModified: NOW, runAt: NOW, account: SA });
   assert.equal(g.apiCalls().length, 0);
   assert.equal(db.docs.has(`${C()}/intake`), false);
 });
@@ -539,14 +540,14 @@ test("a stale access code is cleared once there is nothing to read, and not rewr
   ]) {
     lib.resetOnboardingGoogle();
     const db = fakeDb(org(ORG, { extra: { [`${C()}/server`]: { schema: 1, failedWriteRuns: 2 } } }));
-    await lib.checkOrganisation(db, ORG, NOW, depsOf(refused()));
+    await lib.checkOrganisation(db, ORG, NOW, depsOf(refused()), true);
     assert.equal(db.docs.get(`${C()}/server`).checkCode, "NO_ACCESS");
     unlink(db);
     await lib.checkOrganisation(db, ORG, NOW + 1, depsOf(refused()));
     const note = db.docs.get(`${C()}/server`);
     assert.deepEqual([note.checkCode, note.checkKey, note.checkAt], ["", "", NOW + 1]);
     assert.equal(note.account, SA);
-    assert.equal(note.hook, true);
+    assert.equal(note.hook, true, "a run that could not probe keeps what the note held");
     assert.equal(note.failedWriteRuns, 2, "kept");
     // Already clear: the next run writes the note once (runAt), nothing more.
     const before = db.writes.filter((p) => p === `${C()}/server`).length;
@@ -597,7 +598,7 @@ test("a transient failure is only a code: the intake is not written", async () =
   assert.equal(outcome.code, "TOKEN_METADATA_500");
   assert.equal(db.docs.has(`${C()}/intake`), false);
   // The note is still written, without an account it could not read, and says why the server could not read.
-  assert.deepEqual(db.docs.get(`${C()}/server`), { schema: 1, lastModified: NOW, runAt: NOW, hook: true, checkCode: "TOKEN_METADATA_500", checkKey: `GOOGLE_SHEETS|${SID}:123`, checkAt: NOW });
+  assert.deepEqual(db.docs.get(`${C()}/server`), { schema: 1, lastModified: NOW, runAt: NOW, checkCode: "TOKEN_METADATA_500", checkKey: `GOOGLE_SHEETS|${SID}:123`, checkAt: NOW });
 });
 
 test("a linked form is read from the stored cursor and imported", async () => {
@@ -646,7 +647,7 @@ test("a refused card leaves the intake alone and the server counts the runs", as
   assert.equal(db.docs.get(`${C()}/server`).failedWriteRuns, 0);
   assert.equal(db.docs.get(`${C()}/intake`).cursor, "4:t4006828800");
   // The app reads the note as before: the extra count is ignored.
-  assert.deepEqual(Object.keys(db.docs.get(`${C()}/server`)).sort(), ["account", "checkAt", "checkCode", "checkKey", "failedWriteRuns", "hook", "lastModified", "runAt", "schema"]);
+  assert.deepEqual(Object.keys(db.docs.get(`${C()}/server`)).sort(), ["account", "checkAt", "checkCode", "checkKey", "failedWriteRuns", "lastModified", "runAt", "schema"]);
 });
 
 test("a form replaced during the read is not imported", async () => {
@@ -821,4 +822,121 @@ test("the run stops starting organisations at its deadline, and the next run sta
     assert.equal(db.docs.get(`${C(id)}/server`)?.runAt, NOW + 900_000, id);
   }
   assert.ok(runAt.every((t) => t >= 0));
+});
+
+// ---- Task 12: questions added after the link, and the probe of the reception link ----
+
+test("a question added to the sheet since the link reaches the stored form and gets its own field", async () => {
+  const emailId = lib.questionFieldId("E-mail");
+  // f_email is a free default field: the new question never takes it, its answers may already be stored under its id.
+  const withFreeEmail = { ...fields, fields: [...fields.fields, { id: "f_email", label: "E-mail", target: "EMAIL", primary: true, active: true, sourceKey: "" }] };
+  const db = fakeDb(org(ORG, { extra: { [`${C()}/fields`]: withFreeEmail } }));
+  await lib.checkOrganisation(db, ORG, NOW, depsOf(fakeGoogle({ api: sheetApi() })));
+  assert.deepEqual(db.docs.get(`${C()}/source`).questions, [{ key: "Prénom", label: "Prénom" }, { key: "E-mail", label: "E-mail" }]);
+  const stored = db.docs.get(`${C()}/fields`).fields;
+  assert.deepEqual(stored.slice(0, 2), withFreeEmail.fields);
+  assert.deepEqual(stored[2], { id: emailId, label: "E-mail", target: "CUSTOM", primary: false, active: true, sourceKey: "E-mail" });
+  const card = db.docs.get(`orgs/${ORG}/onboardingPeople/${lib.responseDocId("GOOGLE_SHEETS", `${SID}:123`, "t4006786503")}`);
+  assert.equal(card.fields[emailId], "lea@example.org");
+  assert.equal(card.fields.f_email, undefined);
+  // A second run adds nothing.
+  const writes = db.writes.length;
+  await lib.checkOrganisation(db, ORG, NOW + 1, depsOf(fakeGoogle({ api: sheetApi() })));
+  assert.equal(db.writes.filter((p) => p.endsWith("/source") || p.endsWith("/fields")).length, db.writes.slice(0, writes).filter((p) => p.endsWith("/source") || p.endsWith("/fields")).length);
+});
+
+test("without a fields document the server lists the new question but leaves the fields to the app", async () => {
+  const db = fakeDb(org());
+  db.docs.delete(`${C()}/fields`);
+  await lib.checkOrganisation(db, ORG, NOW, depsOf(fakeGoogle({ api: sheetApi() })));
+  assert.equal(db.docs.get(`${C()}/source`).questions.length, 2);
+  assert.equal(db.docs.has(`${C()}/fields`), false);
+  assert.equal(people(db).length, 3);
+});
+
+test("new questions are added to the linked form only, after the others, never relabelled", async () => {
+  const db = fakeDb(org());
+  const key = `GOOGLE_SHEETS|${SID}:123`;
+  const incoming = [{ key: "Prénom", label: "Ton prénom" }, { key: " Ville ", label: "Ville" }];
+  assert.equal(await lib.appendSourceQuestions(db, ORG, "GOOGLE_FORMS|other", incoming, NOW), 0);
+  assert.equal(await lib.appendSourceQuestions(db, ORG, "", incoming, NOW), 0);
+  assert.deepEqual(db.writes, []);
+  assert.equal(await lib.appendSourceQuestions(db, ORG, key, incoming, NOW), 1);
+  assert.deepEqual(db.docs.get(`${C()}/source`).questions, [{ key: "Prénom", label: "Prénom" }, { key: "Ville", label: "Ville" }]);
+  assert.equal(await lib.appendSourceQuestions(db, ORG, key, incoming, NOW), 0);
+});
+
+test("the probe's address comes from the region and the project", () => {
+  assert.equal(lib.hookProbeUrl("europe-west6", { GCLOUD_PROJECT: "noctulist-asso" }), "https://europe-west6-noctulist-asso.cloudfunctions.net/onboardingHook");
+  assert.equal(lib.hookProbeUrl("europe-west1", { FIREBASE_CONFIG: JSON.stringify({ projectId: "asso-123" }) }), "https://europe-west1-asso-123.cloudfunctions.net/onboardingHook");
+  for (const [region, env] of [
+    ["europe-west1", {}],
+    ["europe-west1", { FIREBASE_CONFIG: "not json" }],
+    ["europe-west1", { GCLOUD_PROJECT: "Bad_Project" }],
+    ["europe-west1", { GCLOUD_PROJECT: "evil.com/x" }],
+    ["../x", { GCLOUD_PROJECT: "noctulist-asso" }],
+    ["", { GCLOUD_PROJECT: "noctulist-asso" }],
+  ]) assert.equal(lib.hookProbeUrl(region, env), null, `${region} ${JSON.stringify(env)}`);
+});
+
+test("the reception link is probed once per run and the note says what it answered", async () => {
+  const HOOK = "https://europe-west6-noctulist-asso.cloudfunctions.net/onboardingHook";
+  const run = async (db, reply) => {
+    const g = fakeGoogle({ api: sheetApi() });
+    const probes = [];
+    const f = async (url, init = {}) => {
+      if (String(url) === HOOK) {
+        probes.push(init);
+        if (reply instanceof Error) throw reply;
+        return new Response("{}", { status: reply });
+      }
+      return g.f(url, init);
+    };
+    lib.resetOnboardingGoogle();
+    await lib.runOnboardingCheck(db, NOW, { fetch: f, now: () => NOW, hookUrl: HOOK });
+    return probes;
+  };
+  const db = fakeDb({ ...org("a", { check: false }), ...org("b", { check: false }) });
+  const probes = await run(db, 405);
+  assert.equal(probes.length, 1, "one probe for every organisation");
+  assert.equal(probes[0].method, "GET");
+  assert.equal(probes[0].headers, undefined, "no credentials");
+  assert.equal(probes[0].redirect, "manual");
+  assert.ok(probes[0].signal instanceof AbortSignal);
+  assert.equal(db.docs.get(`${C("a")}/server`).hook, true);
+  assert.equal(db.docs.get(`${C("b")}/server`).hook, true);
+  for (const status of [401, 403]) {
+    await run(db, status);
+    assert.equal(db.docs.get(`${C("a")}/server`).hook, false, String(status));
+  }
+  // Anything else tells nothing: the note keeps what it held.
+  for (const reply of [404, 500, 302, 200, new Error("timeout")]) {
+    await run(db, reply);
+    assert.equal(db.docs.get(`${C("a")}/server`).hook, false, String(reply));
+  }
+  await run(db, 405);
+  assert.equal(db.docs.get(`${C("a")}/server`).hook, true);
+  // No address: no probe, nothing said.
+  const fresh = fakeDb(org("a", { check: false }));
+  lib.resetOnboardingGoogle();
+  await lib.runOnboardingCheck(fresh, NOW, { fetch: fakeGoogle().f, now: () => NOW, hookUrl: null });
+  assert.equal("hook" in fresh.docs.get(`${C("a")}/server`), false);
+});
+
+test("the probe logs its status only", async () => {
+  const lines = [];
+  const out = process.stdout.write.bind(process.stdout);
+  process.stdout.write = (chunk) => (lines.push(String(chunk)), true);
+  try {
+    const r = await lib.probeHook("https://europe-west1-p-12345.cloudfunctions.net/onboardingHook", { fetch: async () => new Response("secret body", { status: 403 }) });
+    assert.deepEqual(r, { hook: false, status: 403 });
+    assert.deepEqual(await lib.probeHook("https://x", { fetch: async () => { throw new Error("secret"); } }), { hook: null, status: 0 });
+    await lib.runOnboardingCheck(fakeDb({}), NOW, { fetch: async () => new Response("secret body", { status: 405 }), now: () => NOW, hookUrl: "https://europe-west1-p-12345.cloudfunctions.net/onboardingHook" });
+  } finally {
+    process.stdout.write = out;
+  }
+  const text = lines.join("");
+  assert.equal(text.includes("secret"), false);
+  assert.equal(text.includes("cloudfunctions.net"), false);
+  assert.ok(text.includes("405"));
 });

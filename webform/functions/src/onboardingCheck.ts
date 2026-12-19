@@ -10,9 +10,9 @@ import type { Firestore } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import { boolOf, institutionSetting, millisOf } from "./common";
 import {
-  cursorAfter, formSourceFromMap, importResponses, intakeAfterFailure, intakeAfterImport, intakeFromMap,
-  onboardingSourceKey, recordIntake, responsesAfterCursor, sourceKeyOf, usableCursor,
-  type ImportOutcome,
+  appendSourceQuestions, cursorAfter, formSourceFromMap, importResponses, intakeAfterFailure, intakeAfterImport,
+  intakeFromMap, onboardingSourceKey, recordIntake, responsesAfterCursor, sourceKeyOf, syncFields, usableCursor,
+  visibleText, type ImportOutcome,
 } from "./onboarding";
 import { STATUS_DEADLINE, STATUS_TOO_BIG, googleErrorCode, readForm, readSheet, type ReadOutcome, type TextReply } from "./onboardingReaders";
 import { kotlinTrim } from "./validate";
@@ -25,6 +25,8 @@ export interface GoogleDeps {
   timeoutMs?: number;
   /** No Google call is started at or after this time (the run's hard stop); such a call is status -3, `DEADLINE`. */
   stopAt?: number;
+  /** The reception link function's own address (hookProbeUrl), probed once per run; absent or null: not probed. */
+  hookUrl?: string | null;
 }
 
 export const ONBOARDING_SCOPES: { sheets: string[]; forms: string[] } = {
@@ -229,6 +231,49 @@ export function serverFailureRoute(code: string): "intake" | "server" | "none" {
 
 export { googleErrorCode };
 
+/** The probe of the reception link gives up after this. */
+export const HOOK_PROBE_TIMEOUT_MS = 5_000;
+
+/**
+ * The reception link function's own address, `https://{region}-{project}.cloudfunctions.net/onboardingHook`, from the
+ * region the functions are deployed to and the runtime's project (`GCLOUD_PROJECT`, else `FIREBASE_CONFIG.projectId`,
+ * both set by the Firebase deploy). Null when either is unknown or not of the expected shape.
+ */
+export function hookProbeUrl(region: string, env: Readonly<Record<string, string | undefined>>): string | null {
+  let project = env.GCLOUD_PROJECT ?? "";
+  if (project === "" && env.FIREBASE_CONFIG !== undefined) {
+    try {
+      const config: unknown = JSON.parse(env.FIREBASE_CONFIG);
+      const id = (config as { projectId?: unknown } | null)?.projectId;
+      if (typeof id === "string") project = id;
+    } catch {
+      // Not JSON: no project.
+    }
+  }
+  if (!/^[a-z]+-[a-z]+[0-9]+$/.test(region) || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) return null;
+  return `https://${region}-${project}.cloudfunctions.net/onboardingHook`;
+}
+
+/**
+ * Whether the reception link answers from the internet: one GET without credentials to [url], the function's own
+ * address. The function answers 405 to anything but POST, so 405 means it is public (true); 401 or 403 mean the
+ * organisation refuses public functions (false); anything else (404 before the function exists, 5xx, a redirect, a
+ * timeout, no network) tells nothing (null: the notes keep what they held). [status]: for the log only.
+ */
+export async function probeHook(url: string, deps: Pick<GoogleDeps, "fetch">): Promise<{ hook: boolean | null; status: number }> {
+  try {
+    const r = await deps.fetch(url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(HOOK_PROBE_TIMEOUT_MS) });
+    try {
+      await r.body?.cancel();
+    } catch {
+      // The body is not needed.
+    }
+    return { hook: r.status === 405 ? true : r.status === 401 || r.status === 403 ? false : null, status: r.status };
+  } catch {
+    return { hook: null, status: 0 };
+  }
+}
+
 /** Months of 30 days before [now]; null for 0 or less (never). */
 export function archiveCutoff(now: number, months: number): number | null {
   return months <= 0 ? null : now - months * 30 * 86_400_000;
@@ -371,6 +416,16 @@ async function importLinkedSource(db: Firestore, orgId: string, now: number, dep
     return { code: read.code, created: 0, wrote: false, failedWrites: false, note };
   }
   const batch = read.batch;
+  // A question added to the form since the link: the stored form lists it and it gets a field of its own before the
+  // cards are written. Never by adoption: answers to it may already be stored under its question id (the app's
+  // syncFieldsWithSource does the same). Without a fields document only the app can add it (it knows the defaults).
+  try {
+    const key = sourceKeyOf(source);
+    await appendSourceQuestions(db, orgId, key, batch.questions, now);
+    await syncFields(db, orgId, batch.questions.map((q) => ({ key: q.key, label: visibleText(q.label) })), false, now, false, key);
+  } catch (e) {
+    logger.warn("onboarding questions not added", { orgId, code: errorCode(e) });
+  }
   // A prefix of the sorted batch, so cursorAfter can name the last one.
   const todo = responsesAfterCursor(batch, cursor).slice(0, IMPORT_MAX);
   const outcome: ImportOutcome = await importResponses(db, orgId, batch, todo, now);
@@ -393,14 +448,21 @@ async function importLinkedSource(db: Firestore, orgId: string, now: number, dep
 
 /**
  * One organisation, each step on its own so a failing one never stops the next: nothing without the space; the
- * server note (`onboardingConfig/server`, merged: `runAt`, `account`, `hook`, plus `failedWriteRuns`, runs in a row
+ * server note (`onboardingConfig/server`, merged: `runAt`, `account`, `hook` ([hook], the run's probe of the reception
+ * link, written only when known), plus `failedWriteRuns`, runs in a row
  * whose cards or intake could not all be written, and `checkCode` / `checkKey` / `checkAt`, the server's own access
  * problem of its last read and the source key it is about ("" after a read that reached the form, cleared to "" and ""
  * once there is nothing to read, untouched after a transient failure; see serverCheckCodeApplies); the app's decoder
  * ignores the extra keys); the archives; then, with
  * `onboarding_server_check` on and a Google source linked, the import. [code]: the first problem met, "" for none.
  */
-export async function checkOrganisation(db: Firestore, orgId: string, now: number, deps: GoogleDeps): Promise<CheckOutcome> {
+export async function checkOrganisation(
+  db: Firestore,
+  orgId: string,
+  now: number,
+  deps: GoogleDeps,
+  hook: boolean | null = null,
+): Promise<CheckOutcome> {
   const outcome: CheckOutcome = { orgId, checked: false, created: 0, purged: 0, code: "" };
   const problem = (code: string): void => {
     if (outcome.code === "") outcome.code = code;
@@ -421,7 +483,9 @@ export async function checkOrganisation(db: Firestore, orgId: string, now: numbe
     staleCode = typeof held === "string" && held !== "";
     const runs = previous.exists ? previous.get("failedWriteRuns") : 0;
     failedRuns = typeof runs === "number" && Number.isFinite(runs) && runs > 0 ? Math.floor(runs) : 0;
-    const note: Data = { schema: SCHEMA, lastModified: now, runAt: now, hook: true };
+    const note: Data = { schema: SCHEMA, lastModified: now, runAt: now };
+    // Unknown (no probe, or no answer): the note keeps what it held.
+    if (hook !== null) note.hook = hook;
     try {
       note.account = await runtimeAccount(deps);
     } catch (e) {
@@ -485,6 +549,13 @@ export async function runOnboardingCheck(
 ): Promise<{ orgs: number; created: number; purged: number; errors: number }> {
   const started = deps.now();
   const runDeps: GoogleDeps = { ...deps, stopAt: deps.stopAt ?? started + CHECK_HARD_STOP_MS };
+  // Once per run, not per organisation: one function serves them all.
+  let hook: boolean | null = null;
+  if (typeof deps.hookUrl === "string" && deps.hookUrl !== "") {
+    const probe = await probeHook(deps.hookUrl, deps);
+    hook = probe.hook;
+    logger.info("onboarding hook probe", { status: probe.status });
+  }
   const refs = await db.collection("orgs").listDocuments();
   const order = await Promise.all(
     refs.map(async (ref) => {
@@ -506,7 +577,7 @@ export async function runOnboardingCheck(
       total.orgs++;
       let outcome: CheckOutcome;
       try {
-        outcome = await checkOrganisation(db, id, now, runDeps);
+        outcome = await checkOrganisation(db, id, now, runDeps, hook);
       } catch (e) {
         outcome = { orgId: id, checked: false, created: 0, purged: 0, code: errorCode(e) };
       }

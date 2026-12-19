@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { checkOrganisation, resetOnboardingGoogle, responseDocId } from "../../../webform/functions/lib/index.js";
+import { checkOrganisation, questionFieldId, resetOnboardingGoogle, responseDocId } from "../../../webform/functions/lib/index.js";
 
 const PROJECT = "demo-noctulist";
 const DAY = 86_400_000;
@@ -82,10 +82,15 @@ describe("onboarding check", () => {
   test("theServerSaysItIsThereEvenWhenTheCheckIsOff", async () => {
     const org = newOrg();
     await seedOrg(org, { check: false });
-    const outcome = await checkOrganisation(db, org, NOW, { fetch: fakeGoogle({ rows, serials }), now: () => NOW });
+    const outcome = await checkOrganisation(db, org, NOW, { fetch: fakeGoogle({ rows, serials }), now: () => NOW }, true);
     assert.equal(outcome.checked, false);
     const note = (await config(org, "server").get()).data();
     assert.deepEqual(note, { schema: 1, lastModified: NOW, runAt: NOW, account: SA, hook: true });
+    // A run whose probe of the reception link told nothing keeps what the note said; a refusal is written.
+    await checkOrganisation(db, org, NOW + 1, { fetch: fakeGoogle({ rows, serials }), now: () => NOW });
+    assert.equal((await config(org, "server").get()).get("hook"), true);
+    await checkOrganisation(db, org, NOW + 2, { fetch: fakeGoogle({ rows, serials }), now: () => NOW }, false);
+    assert.equal((await config(org, "server").get()).get("hook"), false);
     assert.equal((await config(org, "intake").get()).exists, false);
   });
 
@@ -108,6 +113,24 @@ describe("onboarding check", () => {
     assert.equal(lea.source.receivedAt, Date.UTC(2026, 11, 18, 19, 15, 3));
   });
 
+  // Task 12: a question added to the sheet after the link gets its own field, never a free default one.
+  test("aQuestionAddedToTheSheetIsListedAndGetsItsOwnField", async () => {
+    const org = newOrg();
+    await seedOrg(org);
+    const fields = (await config(org, "fields").get()).data().fields;
+    const withFree = [...fields, { id: "f_email", label: "E-mail", target: "EMAIL", primary: true, active: true, sourceKey: "" }];
+    await config(org, "fields").set({ schema: 1, lastModified: 1, fields: withFree });
+    const wider = { rows: rows.map((r, i) => [...r, i === 0 ? "E-mail" : `p${i}@example.org`]), serials };
+    assert.equal((await checkOrganisation(db, org, NOW, { fetch: fakeGoogle(wider), now: () => NOW })).created, 3);
+    assert.deepEqual((await config(org, "source").get()).get("questions"), [{ key: "Prénom", label: "Prénom" }, { key: "E-mail", label: "E-mail" }]);
+    const stored = (await config(org, "fields").get()).get("fields");
+    const id = questionFieldId("E-mail");
+    assert.deepEqual(stored.slice(0, 2), withFree);
+    assert.deepEqual(stored[2], { id, label: "E-mail", target: "CUSTOM", primary: false, active: true, sourceKey: "E-mail" });
+    const lea = (await person(org, responseDocId("GOOGLE_SHEETS", `${SID}:123`, "t4006786503")).get()).data();
+    assert.equal(lea.fields[id], "p1@example.org");
+  });
+
   test("onlyTheRowsAfterTheCursorAreCreatedOnTheSecondRun", async () => {
     const org = newOrg();
     await seedOrg(org);
@@ -124,7 +147,7 @@ describe("onboarding check", () => {
   test("aSheetTheServerCannotOpenStaysInItsNoteAndTheIntakeIsUntouched", async () => {
     const org = newOrg();
     await seedOrg(org);
-    await checkOrganisation(db, org, NOW, { fetch: fakeGoogle({ rows, serials }), now: () => NOW });
+    await checkOrganisation(db, org, NOW, { fetch: fakeGoogle({ rows, serials }), now: () => NOW }, true);
     const before = (await config(org, "intake").get()).data();
     const outcome = await checkOrganisation(db, org, NOW + 1, { fetch: fakeGoogle({ refused: true }), now: () => NOW });
     assert.equal(outcome.code, "NO_ACCESS");

@@ -3227,6 +3227,19 @@ function fieldsForSource(current, questions, detachMissing, adopt = true) {
   }
   return fields;
 }
+var visibleText = (text) => text.replace(/[\p{Cc}\p{Cf}]/gu, "");
+function questionsWithNew(current, incoming) {
+  const known = new Set(current.map((q) => idTrim(q.key)));
+  const added = [];
+  for (const q of incoming) {
+    if (current.length + added.length >= ONBOARDING_LIMITS.FIELDS) break;
+    const key = idTrim(q.key);
+    if (key === "" || known.has(key)) continue;
+    known.add(key);
+    added.push({ key, label: q.label });
+  }
+  return added.length === 0 ? null : [...current, ...added];
+}
 function answersToFields(answers, fields, keyToField = {}) {
   return toRecord(answerMap(answers, fields, keyToField));
 }
@@ -3407,6 +3420,19 @@ async function recordIntake(db, orgId, sourceKey, data) {
     if (sourceKeyOf(source) !== sourceKey || sourceKey === "") return false;
     tx.set(intakeRef, data, { merge: true });
     return true;
+  });
+}
+async function appendSourceQuestions(db, orgId, sourceKey, questions, now) {
+  const ref = db.doc(configPath(orgId, "source"));
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const source = snap.exists ? formSourceFromMap(snap.data()) : null;
+    if (sourceKey === "" || source === null || sourceKeyOf(source) !== sourceKey) return 0;
+    const merged = questionsWithNew(source.questions, questions);
+    if (merged === null) return 0;
+    const stored = cleanQuestionList(merged);
+    tx.set(ref, { questions: stored.map((q) => ({ key: q.key, label: q.label })), lastModified: now }, { merge: true });
+    return stored.length - source.questions.length;
   });
 }
 async function syncFields(db, orgId, questions, detachMissing, now, adopt = true, sourceKey = null) {
@@ -4049,6 +4075,32 @@ function serverFailureRoute(code2) {
   if (SERVER_OWN_FAILURES.has(code2) || code2.startsWith("TOKEN_")) return "server";
   return "none";
 }
+var HOOK_PROBE_TIMEOUT_MS = 5e3;
+function hookProbeUrl(region, env) {
+  let project = env.GCLOUD_PROJECT ?? "";
+  if (project === "" && env.FIREBASE_CONFIG !== void 0) {
+    try {
+      const config = JSON.parse(env.FIREBASE_CONFIG);
+      const id = config?.projectId;
+      if (typeof id === "string") project = id;
+    } catch {
+    }
+  }
+  if (!/^[a-z]+-[a-z]+[0-9]+$/.test(region) || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) return null;
+  return `https://${region}-${project}.cloudfunctions.net/onboardingHook`;
+}
+async function probeHook(url, deps) {
+  try {
+    const r = await deps.fetch(url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(HOOK_PROBE_TIMEOUT_MS) });
+    try {
+      await r.body?.cancel();
+    } catch {
+    }
+    return { hook: r.status === 405 ? true : r.status === 401 || r.status === 403 ? false : null, status: r.status };
+  } catch {
+    return { hook: null, status: 0 };
+  }
+}
 function archiveCutoff(now, months) {
   return months <= 0 ? null : now - months * 30 * 864e5;
 }
@@ -4144,6 +4196,13 @@ async function importLinkedSource(db, orgId, now, deps) {
     return { code: read.code, created: 0, wrote: false, failedWrites: false, note };
   }
   const batch = read.batch;
+  try {
+    const key = sourceKeyOf(source);
+    await appendSourceQuestions(db, orgId, key, batch.questions, now);
+    await syncFields(db, orgId, batch.questions.map((q) => ({ key: q.key, label: visibleText(q.label) })), false, now, false, key);
+  } catch (e) {
+    logger9.warn("onboarding questions not added", { orgId, code: errorCode7(e) });
+  }
   const todo = responsesAfterCursor(batch, cursor).slice(0, IMPORT_MAX);
   const outcome = await importResponses(db, orgId, batch, todo, now);
   const data = intakeAfterImport(batch, outcome, cursorAfter(batch, todo, cursor), now);
@@ -4165,7 +4224,7 @@ async function importLinkedSource(db, orgId, now, deps) {
     note: { checkCode: "", checkKey: sourceKeyOf(source), checkAt: now }
   };
 }
-async function checkOrganisation(db, orgId, now, deps) {
+async function checkOrganisation(db, orgId, now, deps, hook = null) {
   const outcome = { orgId, checked: false, created: 0, purged: 0, code: "" };
   const problem = (code2) => {
     if (outcome.code === "") outcome.code = code2;
@@ -4185,7 +4244,8 @@ async function checkOrganisation(db, orgId, now, deps) {
     staleCode = typeof held === "string" && held !== "";
     const runs = previous.exists ? previous.get("failedWriteRuns") : 0;
     failedRuns = typeof runs === "number" && Number.isFinite(runs) && runs > 0 ? Math.floor(runs) : 0;
-    const note = { schema: SCHEMA2, lastModified: now, runAt: now, hook: true };
+    const note = { schema: SCHEMA2, lastModified: now, runAt: now };
+    if (hook !== null) note.hook = hook;
     try {
       note.account = await runtimeAccount(deps);
     } catch (e) {
@@ -4228,6 +4288,12 @@ var CHECK_HARD_STOP_MS = 27e4;
 async function runOnboardingCheck(db, now, deps) {
   const started = deps.now();
   const runDeps = { ...deps, stopAt: deps.stopAt ?? started + CHECK_HARD_STOP_MS };
+  let hook = null;
+  if (typeof deps.hookUrl === "string" && deps.hookUrl !== "") {
+    const probe = await probeHook(deps.hookUrl, deps);
+    hook = probe.hook;
+    logger9.info("onboarding hook probe", { status: probe.status });
+  }
   const refs = await db.collection("orgs").listDocuments();
   const order = await Promise.all(
     refs.map(async (ref) => {
@@ -4248,7 +4314,7 @@ async function runOnboardingCheck(db, now, deps) {
       total.orgs++;
       let outcome;
       try {
-        outcome = await checkOrganisation(db, id, now, runDeps);
+        outcome = await checkOrganisation(db, id, now, runDeps, hook);
       } catch (e) {
         outcome = { orgId: id, checked: false, created: 0, purged: 0, code: errorCode7(e) };
       }
@@ -4337,7 +4403,7 @@ function parseMultipart(raw, contentType) {
   const pairs = multipartPairs(raw, contentType);
   return pairs === null ? null : pairsToRecord(pairs);
 }
-var visible = (text) => text.replace(/[\p{Cc}\p{Cf}]/gu, "");
+var visible = visibleText;
 var Collector = class {
   questions = [];
   answers = [];
@@ -4791,7 +4857,8 @@ var onboardingCheck = onSchedule(
   { schedule: "every 15 minutes", region: REGION2, timeoutSeconds: 300, retryCount: 0, memory: "512MiB" },
   async () => {
     const { db } = admin();
-    const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now });
+    const hookUrl = hookProbeUrl(REGION2.value(), process.env);
+    const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now, hookUrl });
     logger11.info("onboarding check done", result);
   }
 );
@@ -4828,6 +4895,7 @@ export {
   HOOK_MAX_BYTES,
   HOOK_NEW_QUESTIONS_PER_HOUR,
   HOOK_PER_HOUR,
+  HOOK_PROBE_TIMEOUT_MS,
   JsonNumber,
   MAX_RAW_LENGTH,
   MAX_SIGNER_IMAGE,
@@ -4842,6 +4910,7 @@ export {
   STATUS_DEADLINE,
   STATUS_TOO_BIG,
   answersToFields,
+  appendSourceQuestions,
   archiveCutoff,
   autoDeleteCutoff,
   buildCertificateMail,
@@ -4867,6 +4936,7 @@ export {
   googleErrorCode,
   googleGet,
   handleHook,
+  hookProbeUrl,
   idBlank,
   idTrim,
   importOrder,
@@ -4913,7 +4983,9 @@ export {
   parseTimestamp,
   personDoc,
   photoBoothHourly,
+  probeHook,
   questionFieldId,
+  questionsWithNew,
   readForm,
   readSheet,
   recogniseTarget,
@@ -4946,5 +5018,6 @@ export {
   tokenMatches,
   touchStatus,
   usableCursor,
+  visibleText,
   zoneOf
 };

@@ -15,7 +15,7 @@ import { onOutboxDocument } from "./outbox";
 import { onGoogleClaimDocument, type EmailAccount } from "./google";
 import { onApprovalCreated } from "./approvals";
 import { mailIsConfigured, runPhotoBoothMaintenance } from "./photobooth";
-import { runOnboardingCheck } from "./onboardingCheck";
+import { hookProbeUrl, runOnboardingCheck } from "./onboardingCheck";
 import { handleHook } from "./onboardingHook";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onRequest } from "firebase-functions/v2/https";
@@ -41,13 +41,13 @@ export {
   parseTimestamp, tableBatch, responsesAfterCursor, cursorAfter, recogniseTarget, fieldsForSource, answersToFields,
   importOrder, personDoc, formSourceFromMap, intakeFromMap, onboardingSourceKey, sourceKeyOf, usableCursor,
   fieldsFromMap, fieldsToMap, isSharedFailure, intakeAfterFailure, intakeAfterImport, recordIntake, syncFields,
-  importResponses,
+  importResponses, visibleText, questionsWithNew, appendSourceQuestions,
 } from "./onboarding";
 export {
   ONBOARDING_SCOPES, GOOGLE_TIMEOUT_MS, GOOGLE_MAX_BYTES, CHECK_CONCURRENCY, CHECK_BUDGET_MS, CHECK_HARD_STOP_MS,
   OnboardingTokenError, resetOnboardingGoogle, runtimeAccount, scopedToken, googleGet, googleErrorCode, archiveCutoff,
   SERVER_SHARED_FAILURES, SERVER_OWN_FAILURES, serverFailureRoute, serverCheckCodeApplies,
-  checkOrganisation, runOnboardingCheck,
+  checkOrganisation, runOnboardingCheck, HOOK_PROBE_TIMEOUT_MS, hookProbeUrl, probeHook,
 } from "./onboardingCheck";
 export type { GoogleDeps, CheckOutcome } from "./onboardingCheck";
 export {
@@ -216,7 +216,9 @@ export const onboardingCheck = onSchedule(
   { schedule: "every 15 minutes", region: REGION, timeoutSeconds: 300, retryCount: 0, memory: "512MiB" },
   async () => {
     const { db } = admin();
-    const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now });
+    // The reception link's own address, probed once per run so the app knows whether it answers publicly.
+    const hookUrl = hookProbeUrl(REGION.value(), process.env);
+    const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now, hookUrl });
     logger.info("onboarding check done", result);
   },
 );
