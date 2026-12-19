@@ -1209,13 +1209,14 @@ async function scanOrganisations(db, orgId, formId, facts) {
     }
     for (const org of orgs) {
       const base = `orgs/${org.id}`;
-      const [volunteer, guest, forms, ...pages] = await Promise.all([
+      const [volunteer, guest, forms, member, ...pages] = await Promise.all([
         db.collection(`${base}/volunteers`).where("portalUid", "==", uid).limit(1).get(),
         db.collection(`${base}/guests`).where("portalUid", "==", uid).limit(1).get(),
         db.collection(`${base}/volunteerSignupForms`).where("submittedUid", "==", uid).limit(2).get(),
+        db.doc(`${base}/members/${uid}`).get(),
         ...PORTAL_PAGES.map((p) => db.doc(`${base}/${p}/${uid}`).get())
       ]);
-      if (!volunteer.empty || !guest.empty || pages.some((p) => p.exists)) facts.linked = true;
+      if (!volunteer.empty || !guest.empty || member.exists || pages.some((p) => p.exists)) facts.linked = true;
       if (forms.docs.some((f) => !(org.id === orgId && f.id === formId))) facts.otherForm = true;
     }
   } catch {

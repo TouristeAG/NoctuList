@@ -1045,7 +1045,11 @@ service cloud.firestore {
                 && request.resource.data.diff(resource.data).affectedKeys()
                      .hasOnly(['status', 'reviewedAt', 'refusedAt', 'prefill', 'lastModified']))
               : (resource.data.get('status', '') != 'REFUSED'
-                && !(request.resource.data.get('status', '') in guarded)));
+                && !(request.resource.data.get('status', '') in guarded)
+                // Only an admin or member device ties a form to a card or asks for a validation.
+                && (isAdminOrMember(orgId)
+                  || !request.resource.data.diff(resource.data).affectedKeys()
+                       .hasAny(['onboardingPersonId', 'reviewRequired']))));
     }
 
     match /orgs/{orgId}/{document=**} {

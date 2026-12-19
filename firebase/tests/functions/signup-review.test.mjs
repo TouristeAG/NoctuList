@@ -256,6 +256,19 @@ describe("signup review: refusal", () => {
     assert.equal(await accountExists(who.uid), true);
   });
 
+  test("anAccountThatIsATeamMemberIsKept", async () => {
+    const org = await newOrg();
+    const other = await newOrg();
+    const ref = await openForm(org);
+    await nextSecond();
+    const who = await newAccount();
+    await db.doc(`orgs/${other}/members/${who.uid}`).set({ role: "door" });
+    await answer(ref, who);
+    await refuse(ref);
+    await gone(ref);
+    assert.equal(await accountExists(who.uid), true);
+  });
+
   test("anAccountWithAnotherPendingFormIsKept", async () => {
     const org = await newOrg();
     const other = await newOrg();

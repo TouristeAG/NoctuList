@@ -180,6 +180,16 @@ describe("signup review rules", () => {
     await assertSucceeds(deleteDoc(doc(staff("mem").firestore(), form(REFUSED))));
   });
 
+  test("aDoorDeviceCannotTieAFormToACardOrAskForAReview", async () => {
+    const door = staff("door1").firestore();
+    await assertFails(updateDoc(doc(door, form(OPEN_PLAIN)), { onboardingPersonId: "person1", lastModified: Date.now() }));
+    await assertFails(updateDoc(doc(door, form(OPEN_PLAIN)), { reviewRequired: true, lastModified: Date.now() }));
+    await assertFails(updateDoc(doc(door, form(OPEN_REVIEW)), { reviewRequired: false, lastModified: Date.now() }));
+    const adm = staff("adm").firestore();
+    await assertSucceeds(updateDoc(doc(adm, form(OPEN_PLAIN)), { onboardingPersonId: "person1", lastModified: Date.now() }));
+    await assertSucceeds(updateDoc(doc(adm, form(OPEN_PLAIN)), { reviewRequired: true, lastModified: Date.now() }));
+  });
+
   test("theOldFlowsStillWork", async () => {
     const door = staff("door1").firestore();
     await assertSucceeds(setDoc(doc(door, form("brandNewForm000008")), {

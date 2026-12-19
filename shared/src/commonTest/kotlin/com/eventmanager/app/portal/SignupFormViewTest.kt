@@ -177,6 +177,12 @@ class SignupFormViewTest {
     }
 
     @Test
+    fun theSameUidInAnotherOrganisationIsIgnored() {
+        val volunteers = listOf(volunteer("v1", "other@example.org", portalUid = "uid-lea", org = "other-org"))
+        assertNull(existingProfile(answered(), volunteers, "org"))
+    }
+
+    @Test
     fun nobodyWithThisEmailGivesNoNotice() {
         val volunteers = listOf(
             volunteer("v1", "someone@example.org"),

@@ -155,7 +155,9 @@ fun existingProfile(
     orgId: String,
 ): ExistingProfile? {
     if (form.uid.isNotBlank()) {
-        volunteers.firstOrNull { it.portalUid == form.uid }?.let { return ExistingProfile.WillLink(it.shownName()) }
+        volunteers.firstOrNull {
+            it.portalUid == form.uid && (it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId)
+        }?.let { return ExistingProfile.WillLink(it.shownName()) }
     }
     val email = emailKey(form.email)
     if (email.isEmpty()) return null
