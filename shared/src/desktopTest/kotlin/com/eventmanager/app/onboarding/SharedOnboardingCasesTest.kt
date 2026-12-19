@@ -4,6 +4,10 @@ import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -72,5 +76,65 @@ class SharedOnboardingCasesTest {
     @Test
     fun errorCodesMatch() {
         cases("errorCodes").forEach { assertEquals(it.str("code"), cleanErrorCode(it.str("raw"))) }
+    }
+
+    private fun fieldsOf(case: JsonElement): List<OnboardingField> =
+        case.jsonObject.getValue("fields").jsonArray.map {
+            OnboardingField(
+                it.str("id"), it.str("id"), OnboardingTarget.CUSTOM, false,
+                it.jsonObject.getValue("active").jsonPrimitive.boolean, it.str("sourceKey"),
+            )
+        }
+
+    private fun answersOf(case: JsonElement): List<Pair<String, String>> =
+        case.jsonObject.getValue("answers").jsonArray.map { it.jsonArray[0].jsonPrimitive.content to it.jsonArray[1].jsonPrimitive.content }
+
+    @Test
+    fun labelsAreRecognisedLikeTheSharedCases() {
+        cases("targets").forEach {
+            assertEquals(OnboardingTarget.valueOf(it.str("target")), recogniseTarget(it.str("label")), it.str("label"))
+        }
+    }
+
+    @Test
+    fun answerValuesAreCleanedLikeTheSharedCases() {
+        cases("answers").forEachIndexed { i, it ->
+            val map = it.jsonObject.getValue("keyToField").jsonObject.mapValues { (_, v) -> v.jsonPrimitive.content }
+            val expected = it.jsonObject.getValue("expected").jsonObject.mapValues { (_, v) -> v.jsonPrimitive.content }
+            assertEquals(expected, answersToFields(answersOf(it), fieldsOf(it), map), "answers $i")
+        }
+    }
+
+    private fun comparable(value: Any?): Any? = when (value) {
+        is Number -> value.toDouble()
+        is Map<*, *> -> value.entries.associate { (k, v) -> k to comparable(v) }
+        else -> value
+    }
+
+    private fun toPlain(element: JsonElement): Any? = when (element) {
+        is JsonNull -> null
+        is JsonObject -> element.entries.associate { (k, v) -> k to toPlain(v) }
+        else -> {
+            val p = element.jsonPrimitive
+            when {
+                p.isString -> p.content
+                p.content == "true" || p.content == "false" -> p.boolean
+                else -> p.doubleOrNull
+            }
+        }
+    }
+
+    @Test
+    fun importedCardsMatchTheSharedCase() {
+        cases("people").forEach {
+            val kind = OnboardingSourceKind.valueOf(it.str("kind"))
+            val batch = ImportBatch(kind, it.str("sourceId"), "", emptyList(), emptyList(), "")
+            val response = RawResponse(it.str("responseId"), it.jsonObject.getValue("receivedAt").jsonPrimitive.long, answersOf(it))
+            val now = it.jsonObject.getValue("now").jsonPrimitive.long
+            val min = it.jsonObject.getValue("columnMin").let { v -> if (v is JsonNull) null else v.jsonPrimitive.doubleOrNull }
+            val order = importOrder(now, it.jsonObject.getValue("index").jsonPrimitive.content.toInt(), min)
+            val person = importedPerson(batch, response, fieldsOf(it), it.str("arrivalColumnId"), order, now)
+            assertEquals(toPlain(it.jsonObject.getValue("expected")), comparable(personToMap(person)))
+        }
     }
 }
