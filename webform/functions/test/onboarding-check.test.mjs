@@ -385,6 +385,8 @@ function fakeDb(initial = {}) {
   });
   const db = {
     docs, refused, writes, broken, updated,
+    /** What a transaction reads at a path instead of the stored document (the query still sees the stored one). */
+    txView: new Map(),
     doc: ref,
     collection: (path) => ({
       ...query(path),
@@ -393,7 +395,12 @@ function fakeDb(initial = {}) {
     runTransaction: async (fn) => {
       const pending = [];
       const result = await fn({
-        get: async (r) => (check(r.path), snap(r.path)),
+        get: async (r) => {
+          check(r.path);
+          if (!db.txView.has(r.path)) return snap(r.path);
+          const data = db.txView.get(r.path);
+          return { exists: true, id: r.path.split("/").pop(), updateTime: { toMillis: () => 0 }, data: () => structuredClone(data), get: (f) => data[f] };
+        },
         set: (r, data, opts) => pending.push(() => put(r.path, data, opts)),
         delete: (r) => pending.push(() => (writes.push(r.path), docs.delete(r.path))),
       });
@@ -500,12 +507,65 @@ test("a sheet the server cannot open stays in the server's note and the intake i
     assert.deepEqual(outcome, { orgId: ORG, checked: true, created: 0, purged: 0, code });
     assert.deepEqual(db.docs.get(`${C()}/intake`), stored, code);
     assert.equal(db.docs.get(`${C()}/server`).checkCode, code);
+    assert.equal(db.docs.get(`${C()}/server`).checkKey, `GOOGLE_SHEETS|${SID}:123`);
     assert.equal(db.docs.get(`${C()}/server`).checkAt, NOW);
   }
-  // A successful read clears the server's code.
+  // A successful read clears the server's code, for that form.
   await lib.checkOrganisation(db, ORG, NOW + 5, depsOf(fakeGoogle({ api: sheetApi() })));
   assert.equal(db.docs.get(`${C()}/server`).checkCode, "");
+  assert.equal(db.docs.get(`${C()}/server`).checkKey, `GOOGLE_SHEETS|${SID}:123`);
   assert.equal(db.docs.get(`${C()}/server`).checkAt, NOW + 5);
+});
+
+test("a note's code is about the linked form only when its key is that form's", () => {
+  const key = `GOOGLE_SHEETS|${SID}:123`;
+  assert.equal(lib.serverCheckCodeApplies({ checkCode: "NO_ACCESS", checkKey: key }, key), true);
+  assert.equal(lib.serverCheckCodeApplies({ checkCode: "NO_ACCESS", checkKey: key }, "GOOGLE_FORMS|F"), false);
+  assert.equal(lib.serverCheckCodeApplies({ checkCode: "", checkKey: key }, key), false);
+  assert.equal(lib.serverCheckCodeApplies({ checkCode: "NO_ACCESS" }, key), false);
+  assert.equal(lib.serverCheckCodeApplies({ checkCode: "NO_ACCESS", checkKey: "" }, ""), false);
+  assert.equal(lib.serverCheckCodeApplies({ checkCode: 3, checkKey: key }, key), false);
+  assert.equal(lib.serverCheckCodeApplies(null, key), false);
+  assert.equal(lib.serverCheckCodeApplies(undefined, key), false);
+});
+
+test("a stale access code is cleared once there is nothing to read, and not rewritten after", async () => {
+  const key = `GOOGLE_SHEETS|${SID}:123`;
+  const refused = () => fakeGoogle({ api: { ...sheetApi(), [metaUrl]: [403, "{}"] } });
+  for (const unlink of [
+    (db) => db.docs.delete(`${C()}/source`),
+    (db) => db.docs.set(`${C()}/source`, { ...sheetSource, kind: "WEBHOOK", sourceId: "hook" }),
+    (db) => db.docs.set(S(ORG, "onboarding_server_check"), { value: "false" }),
+  ]) {
+    lib.resetOnboardingGoogle();
+    const db = fakeDb(org(ORG, { extra: { [`${C()}/server`]: { schema: 1, failedWriteRuns: 2 } } }));
+    await lib.checkOrganisation(db, ORG, NOW, depsOf(refused()));
+    assert.equal(db.docs.get(`${C()}/server`).checkCode, "NO_ACCESS");
+    unlink(db);
+    await lib.checkOrganisation(db, ORG, NOW + 1, depsOf(refused()));
+    const note = db.docs.get(`${C()}/server`);
+    assert.deepEqual([note.checkCode, note.checkKey, note.checkAt], ["", "", NOW + 1]);
+    assert.equal(note.account, SA);
+    assert.equal(note.hook, true);
+    assert.equal(note.failedWriteRuns, 2, "kept");
+    // Already clear: the next run writes the note once (runAt), nothing more.
+    const before = db.writes.filter((p) => p === `${C()}/server`).length;
+    await lib.checkOrganisation(db, ORG, NOW + 2, depsOf(refused()));
+    assert.equal(db.writes.filter((p) => p === `${C()}/server`).length, before + 1);
+    assert.equal(db.docs.get(`${C()}/server`).checkAt, NOW + 1);
+  }
+  // A content failure proves access works: the old code goes.
+  const db = fakeDb(org());
+  await lib.checkOrganisation(db, ORG, NOW, depsOf(refused()));
+  const noTab = fakeGoogle({ api: { ...sheetApi(), [metaUrl]: [200, JSON.stringify({ sheets: [{ properties: { sheetId: 9, title: "x" } }] })] } });
+  await lib.checkOrganisation(db, ORG, NOW + 1, depsOf(noTab));
+  const note = db.docs.get(`${C()}/server`);
+  assert.deepEqual([note.checkCode, note.checkKey, note.checkAt], ["", key, NOW + 1]);
+  // A transient failure leaves the three fields as they are.
+  await lib.checkOrganisation(db, ORG, NOW + 2, depsOf(refused()));
+  await lib.checkOrganisation(db, ORG, NOW + 3, depsOf(fakeGoogle({ api: { ...sheetApi(), [valuesUrl]: [503, "busy"] } })));
+  const after = db.docs.get(`${C()}/server`);
+  assert.deepEqual([after.checkCode, after.checkKey, after.checkAt], ["NO_ACCESS", key, NOW + 2]);
 });
 
 test("a content failure is shared through the intake and keeps the cursor", async () => {
@@ -517,7 +577,10 @@ test("a content failure is shared through the intake and keeps the cursor", asyn
   assert.equal(intake.lastErrorCode, "NO_TAB");
   assert.equal(intake.lastCheckBy, "SERVER");
   assert.equal(intake.cursor, "4:t4006828800");
-  assert.equal("checkCode" in db.docs.get(`${C()}/server`), false);
+  assert.deepEqual(
+    [db.docs.get(`${C()}/server`).checkCode, db.docs.get(`${C()}/server`).checkKey, db.docs.get(`${C()}/server`).checkAt],
+    ["", `GOOGLE_SHEETS|${SID}:123`, NOW],
+  );
 });
 
 test("a transient failure is only a code: the intake is not written", async () => {
@@ -534,7 +597,7 @@ test("a transient failure is only a code: the intake is not written", async () =
   assert.equal(outcome.code, "TOKEN_METADATA_500");
   assert.equal(db.docs.has(`${C()}/intake`), false);
   // The note is still written, without an account it could not read, and says why the server could not read.
-  assert.deepEqual(db.docs.get(`${C()}/server`), { schema: 1, lastModified: NOW, runAt: NOW, hook: true, checkCode: "TOKEN_METADATA_500", checkAt: NOW });
+  assert.deepEqual(db.docs.get(`${C()}/server`), { schema: 1, lastModified: NOW, runAt: NOW, hook: true, checkCode: "TOKEN_METADATA_500", checkKey: `GOOGLE_SHEETS|${SID}:123`, checkAt: NOW });
 });
 
 test("a linked form is read from the stored cursor and imported", async () => {
@@ -583,7 +646,7 @@ test("a refused card leaves the intake alone and the server counts the runs", as
   assert.equal(db.docs.get(`${C()}/server`).failedWriteRuns, 0);
   assert.equal(db.docs.get(`${C()}/intake`).cursor, "4:t4006828800");
   // The app reads the note as before: the extra count is ignored.
-  assert.deepEqual(Object.keys(db.docs.get(`${C()}/server`)).sort(), ["account", "checkAt", "checkCode", "failedWriteRuns", "hook", "lastModified", "runAt", "schema"]);
+  assert.deepEqual(Object.keys(db.docs.get(`${C()}/server`)).sort(), ["account", "checkAt", "checkCode", "checkKey", "failedWriteRuns", "hook", "lastModified", "runAt", "schema"]);
 });
 
 test("a form replaced during the read is not imported", async () => {
@@ -653,6 +716,47 @@ test("the purge leaves odd bounds and recently updated cards alone", async () =>
   db.updated.set(`${P}/touched`, NOW - DAY);
   assert.equal((await lib.checkOrganisation(db, ORG, NOW, depsOf(fakeGoogle()))).purged, 0);
   for (const id of ["text", "negative", "future", "touched"]) assert.equal(db.docs.get(`${P}/${id}`).status, "ARCHIVED", id);
+});
+
+test("the purge boundaries are exact", async () => {
+  const P = `orgs/${ORG}/onboardingPeople`;
+  const cutoff = NOW - 360 * DAY;
+  const db = fakeDb(org(ORG, {
+    check: false,
+    extra: {
+      [`${P}/before`]: archived("GOOGLE_FORMS", cutoff - 1),
+      [`${P}/at`]: archived("GOOGLE_FORMS", cutoff),
+      [`${P}/writtenAt`]: archived("GOOGLE_FORMS", cutoff - 1),
+      [`${P}/writtenBefore`]: archived("GOOGLE_FORMS", cutoff - 1),
+    },
+  }));
+  db.updated.set(`${P}/writtenAt`, cutoff);
+  db.updated.set(`${P}/writtenBefore`, cutoff - 1);
+  assert.equal((await lib.checkOrganisation(db, ORG, NOW, depsOf(fakeGoogle()))).purged, 2);
+  assert.equal(db.docs.get(`${P}/before`).status, "DELETED");
+  assert.equal(db.docs.get(`${P}/at`).status, "ARCHIVED");
+  assert.equal(db.docs.get(`${P}/writtenAt`).status, "ARCHIVED");
+  assert.equal(db.docs.get(`${P}/writtenBefore`).status, "DELETED");
+});
+
+test("the transaction's own reading decides: a candidate that changed is left alone", async () => {
+  const P = `orgs/${ORG}/onboardingPeople`;
+  const old = archived("GOOGLE_FORMS", NOW - 400 * DAY);
+  const views = {
+    active: { ...old, status: "ACTIVE" },
+    text: { ...old, archivedAt: "5" },
+    negative: { ...old, archivedAt: -5 },
+    future: { ...old, archivedAt: NOW + DAY },
+    nan: { ...old, archivedAt: NaN },
+    schema2: { ...old, schema: 2 },
+  };
+  const db = fakeDb(org(ORG, { check: false, extra: Object.fromEntries(Object.keys(views).map((id) => [`${P}/${id}`, old])) }));
+  for (const [id, view] of Object.entries(views)) db.txView.set(`${P}/${id}`, view);
+  assert.equal((await lib.checkOrganisation(db, ORG, NOW, depsOf(fakeGoogle()))).purged, 0);
+  for (const id of Object.keys(views)) assert.deepEqual(db.docs.get(`${P}/${id}`), old, id);
+  // The same candidates with the stored reading are purged: the guard, not the query, kept them.
+  db.txView.clear();
+  assert.equal((await lib.checkOrganisation(db, ORG, NOW, depsOf(fakeGoogle()))).purged, 6);
 });
 
 test("a retention stored as a number is never, as the app reads it", async () => {

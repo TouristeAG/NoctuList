@@ -4103,6 +4103,12 @@ async function purgeArchives(db, orgId, now) {
   }
   return purged;
 }
+function serverCheckCodeApplies(note, sourceKey) {
+  if (note === null || note === void 0) return false;
+  const code2 = note.checkCode;
+  const key = note.checkKey;
+  return typeof code2 === "string" && code2 !== "" && typeof key === "string" && key !== "" && key === sourceKey;
+}
 async function importLinkedSource(db, orgId, now, deps) {
   if (!boolOf(await institutionSetting(db, orgId, "onboarding_server_check"))) return null;
   const sourceSnap = await db.doc(configPath2(orgId, "source")).get();
@@ -4128,8 +4134,9 @@ async function importLinkedSource(db, orgId, now, deps) {
       const data2 = intakeAfterFailure(read.code, now);
       if (data2 !== null) await recordIntake(db, orgId, sourceKeyOf(source), data2);
     }
-    const note = route === "server" ? { checkCode: read.code, checkAt: now } : null;
-    return { code: read.code, created: 0, failedWrites: false, note };
+    const key = sourceKeyOf(source);
+    const note = route === "server" ? { checkCode: read.code, checkKey: key, checkAt: now } : route === "intake" ? { checkCode: "", checkKey: key, checkAt: now } : null;
+    return { code: read.code, created: 0, wrote: false, failedWrites: false, note };
   }
   const batch = read.batch;
   const todo = responsesAfterCursor(batch, cursor).slice(0, IMPORT_MAX);
@@ -4145,7 +4152,13 @@ async function importLinkedSource(db, orgId, now, deps) {
     }
   }
   const code2 = outcome.code !== "" ? outcome.code : outcome.failed > 0 ? "WRITE_FAILED" : "";
-  return { code: code2, created: outcome.created, failedWrites, note: { checkCode: "", checkAt: now } };
+  return {
+    code: code2,
+    created: outcome.created,
+    wrote: true,
+    failedWrites,
+    note: { checkCode: "", checkKey: sourceKeyOf(source), checkAt: now }
+  };
 }
 async function checkOrganisation(db, orgId, now, deps) {
   const outcome = { orgId, checked: false, created: 0, purged: 0, code: "" };
@@ -4160,8 +4173,11 @@ async function checkOrganisation(db, orgId, now, deps) {
   }
   const serverRef = db.doc(configPath2(orgId, "server"));
   let failedRuns = 0;
+  let staleCode = false;
   try {
     const previous = await serverRef.get();
+    const held = previous.exists ? previous.get("checkCode") : void 0;
+    staleCode = typeof held === "string" && held !== "";
     const runs = previous.exists ? previous.get("failedWriteRuns") : 0;
     failedRuns = typeof runs === "number" && Number.isFinite(runs) && runs > 0 ? Math.floor(runs) : 0;
     const note = { schema: SCHEMA2, lastModified: now, runAt: now, hook: true };
@@ -4181,14 +4197,16 @@ async function checkOrganisation(db, orgId, now, deps) {
   }
   try {
     const imported = await importLinkedSource(db, orgId, now, deps);
-    if (imported !== null) {
+    if (imported === null) {
+      if (staleCode) await serverRef.set({ checkCode: "", checkKey: "", checkAt: now }, { merge: true });
+    } else {
       outcome.checked = true;
       outcome.created = imported.created;
       if (imported.code !== "") {
         outcome.code = "";
         problem(imported.code);
       }
-      const next = imported.failedWrites ? failedRuns + 1 : 0;
+      const next = !imported.wrote ? failedRuns : imported.failedWrites ? failedRuns + 1 : 0;
       const change = { ...imported.note ?? {} };
       if (next !== failedRuns) change.failedWriteRuns = next;
       if (Object.keys(change).length > 0) await serverRef.set(change, { merge: true });
@@ -4867,6 +4885,7 @@ export {
   scopedToken,
   sendMail,
   sendRawMail,
+  serverCheckCodeApplies,
   serverFailureRoute,
   sheetResponseIds,
   sheetZone,

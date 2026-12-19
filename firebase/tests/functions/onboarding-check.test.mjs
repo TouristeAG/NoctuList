@@ -132,8 +132,15 @@ describe("onboarding check", () => {
     const note = (await config(org, "server").get()).data();
     assert.equal(note.checkCode, "NO_ACCESS");
     assert.equal(note.checkAt, NOW + 1);
+    assert.equal(note.checkKey, `GOOGLE_SHEETS|${SID}:123`);
     await checkOrganisation(db, org, NOW + 2, { fetch: fakeGoogle({ rows, serials }), now: () => NOW });
     assert.equal((await config(org, "server").get()).get("checkCode"), "");
+    // Refused again, then the form is unlinked: the code about it is cleared, the rest of the note kept.
+    await checkOrganisation(db, org, NOW + 3, { fetch: fakeGoogle({ refused: true }), now: () => NOW });
+    await config(org, "source").delete();
+    await checkOrganisation(db, org, NOW + 4, { fetch: fakeGoogle({ refused: true }), now: () => NOW });
+    const cleared = (await config(org, "server").get()).data();
+    assert.deepEqual([cleared.checkCode, cleared.checkKey, cleared.checkAt, cleared.account, cleared.hook], ["", "", NOW + 4, SA, true]);
   });
 
   const archived = (kind, archivedAt) => ({

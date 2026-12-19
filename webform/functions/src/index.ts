@@ -46,7 +46,7 @@ export {
 export {
   ONBOARDING_SCOPES, GOOGLE_TIMEOUT_MS, GOOGLE_MAX_BYTES, CHECK_CONCURRENCY, CHECK_BUDGET_MS, CHECK_HARD_STOP_MS,
   OnboardingTokenError, resetOnboardingGoogle, runtimeAccount, scopedToken, googleGet, googleErrorCode, archiveCutoff,
-  SERVER_SHARED_FAILURES, SERVER_OWN_FAILURES, serverFailureRoute,
+  SERVER_SHARED_FAILURES, SERVER_OWN_FAILURES, serverFailureRoute, serverCheckCodeApplies,
   checkOrganisation, runOnboardingCheck,
 } from "./onboardingCheck";
 export type { GoogleDeps, CheckOutcome } from "./onboardingCheck";

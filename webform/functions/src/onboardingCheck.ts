@@ -320,10 +320,22 @@ async function purgeArchives(db: Firestore, orgId: string, now: number): Promise
 }
 
 /**
- * The reading of the linked source: its code, the import's outcome when it was read, and what goes into the server's
- * note about its own access (`checkCode`, `checkAt`), null when nothing does.
+ * Whether the server note's access problem is about the form linked now: `checkCode` is a non-empty string and
+ * `checkKey` is a non-empty string equal to [sourceKey] (`onboardingSourceKey(kind, sourceId)` of the linked
+ * source). Anything else (no note, no code, another form's key, no form linked) is false. Task 12 mirrors it.
  */
-interface Imported { code: string; created: number; failedWrites: boolean; note: Data | null }
+export function serverCheckCodeApplies(note: Record<string, unknown> | null | undefined, sourceKey: string): boolean {
+  if (note === null || note === undefined) return false;
+  const code = note.checkCode;
+  const key = note.checkKey;
+  return typeof code === "string" && code !== "" && typeof key === "string" && key !== "" && key === sourceKey;
+}
+
+/**
+ * The reading of the linked source: its code, the import's outcome when it was read ([wrote]: cards were tried), and
+ * what goes into the server's note about its own access (`checkCode`, `checkKey`, `checkAt`), null when nothing does.
+ */
+interface Imported { code: string; created: number; wrote: boolean; failedWrites: boolean; note: Data | null }
 
 async function importLinkedSource(db: Firestore, orgId: string, now: number, deps: GoogleDeps): Promise<Imported | null> {
   if (!boolOf(await institutionSetting(db, orgId, "onboarding_server_check"))) return null;
@@ -351,8 +363,12 @@ async function importLinkedSource(db: Firestore, orgId: string, now: number, dep
       const data = intakeAfterFailure(read.code, now);
       if (data !== null) await recordIntake(db, orgId, sourceKeyOf(source), data);
     }
-    const note = route === "server" ? { checkCode: read.code, checkAt: now } : null;
-    return { code: read.code, created: 0, failedWrites: false, note };
+    const key = sourceKeyOf(source);
+    // Its own access problem goes to the note, for this form; a content failure proves the access works.
+    const note = route === "server" ? { checkCode: read.code, checkKey: key, checkAt: now }
+      : route === "intake" ? { checkCode: "", checkKey: key, checkAt: now }
+        : null;
+    return { code: read.code, created: 0, wrote: false, failedWrites: false, note };
   }
   const batch = read.batch;
   // A prefix of the sorted batch, so cursorAfter can name the last one.
@@ -369,14 +385,19 @@ async function importLinkedSource(db: Firestore, orgId: string, now: number, dep
     }
   }
   const code = outcome.code !== "" ? outcome.code : outcome.failed > 0 ? "WRITE_FAILED" : "";
-  return { code, created: outcome.created, failedWrites, note: { checkCode: "", checkAt: now } };
+  return {
+    code, created: outcome.created, wrote: true, failedWrites,
+    note: { checkCode: "", checkKey: sourceKeyOf(source), checkAt: now },
+  };
 }
 
 /**
  * One organisation, each step on its own so a failing one never stops the next: nothing without the space; the
  * server note (`onboardingConfig/server`, merged: `runAt`, `account`, `hook`, plus `failedWriteRuns`, runs in a row
- * whose cards or intake could not all be written, and `checkCode` / `checkAt`, the server's own access problem of
- * its last read ("" after a read that worked); the app's decoder ignores the extra keys); the archives; then, with
+ * whose cards or intake could not all be written, and `checkCode` / `checkKey` / `checkAt`, the server's own access
+ * problem of its last read and the source key it is about ("" after a read that reached the form, cleared to "" and ""
+ * once there is nothing to read, untouched after a transient failure; see serverCheckCodeApplies); the app's decoder
+ * ignores the extra keys); the archives; then, with
  * `onboarding_server_check` on and a Google source linked, the import. [code]: the first problem met, "" for none.
  */
 export async function checkOrganisation(db: Firestore, orgId: string, now: number, deps: GoogleDeps): Promise<CheckOutcome> {
@@ -393,8 +414,11 @@ export async function checkOrganisation(db: Firestore, orgId: string, now: numbe
 
   const serverRef = db.doc(configPath(orgId, "server"));
   let failedRuns = 0;
+  let staleCode = false;
   try {
     const previous = await serverRef.get();
+    const held = previous.exists ? previous.get("checkCode") : undefined;
+    staleCode = typeof held === "string" && held !== "";
     const runs = previous.exists ? previous.get("failedWriteRuns") : 0;
     failedRuns = typeof runs === "number" && Number.isFinite(runs) && runs > 0 ? Math.floor(runs) : 0;
     const note: Data = { schema: SCHEMA, lastModified: now, runAt: now, hook: true };
@@ -416,7 +440,10 @@ export async function checkOrganisation(db: Firestore, orgId: string, now: numbe
 
   try {
     const imported = await importLinkedSource(db, orgId, now, deps);
-    if (imported !== null) {
+    if (imported === null) {
+      // Nothing to read: an access code about a form no longer read is cleared, once.
+      if (staleCode) await serverRef.set({ checkCode: "", checkKey: "", checkAt: now }, { merge: true });
+    } else {
       outcome.checked = true;
       outcome.created = imported.created;
       if (imported.code !== "") {
@@ -424,7 +451,8 @@ export async function checkOrganisation(db: Firestore, orgId: string, now: numbe
         outcome.code = "";
         problem(imported.code);
       }
-      const next = imported.failedWrites ? failedRuns + 1 : 0;
+      // Only a run that tried to write cards counts for or against the streak.
+      const next = !imported.wrote ? failedRuns : imported.failedWrites ? failedRuns + 1 : 0;
       const change: Data = { ...(imported.note ?? {}) };
       if (next !== failedRuns) change.failedWriteRuns = next;
       if (Object.keys(change).length > 0) await serverRef.set(change, { merge: true });
