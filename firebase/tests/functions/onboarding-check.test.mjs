@@ -120,16 +120,20 @@ describe("onboarding check", () => {
     assert.equal((await config(org, "intake").get()).get("cursor"), "4:t4006832400");
   });
 
-  test("aRefusedSheetRecordsNoAccessAndKeepsTheCursor", async () => {
+  // Fix round 1 ruling: the server's own access problem never reaches the shared intake.
+  test("aSheetTheServerCannotOpenStaysInItsNoteAndTheIntakeIsUntouched", async () => {
     const org = newOrg();
     await seedOrg(org);
     await checkOrganisation(db, org, NOW, { fetch: fakeGoogle({ rows, serials }), now: () => NOW });
+    const before = (await config(org, "intake").get()).data();
     const outcome = await checkOrganisation(db, org, NOW + 1, { fetch: fakeGoogle({ refused: true }), now: () => NOW });
     assert.equal(outcome.code, "NO_ACCESS");
-    const intake = (await config(org, "intake").get()).data();
-    assert.equal(intake.lastErrorCode, "NO_ACCESS");
-    assert.equal(intake.lastCheckAt, NOW + 1);
-    assert.equal(intake.cursor, "3:t4006828800");
+    assert.deepEqual((await config(org, "intake").get()).data(), before);
+    const note = (await config(org, "server").get()).data();
+    assert.equal(note.checkCode, "NO_ACCESS");
+    assert.equal(note.checkAt, NOW + 1);
+    await checkOrganisation(db, org, NOW + 2, { fetch: fakeGoogle({ rows, serials }), now: () => NOW });
+    assert.equal((await config(org, "server").get()).get("checkCode"), "");
   });
 
   const archived = (kind, archivedAt) => ({
@@ -137,26 +141,63 @@ describe("onboarding check", () => {
     source: { kind, responseId: kind === "MANUAL" ? "" : "resp", receivedAt: 5 }, fields: { f_first: "Léa" }, edited: {}, checks: {}, note: "x",
   });
 
+  // The purge also needs the document's update time before the cutoff: written now, a card can only be purged by a
+  // run whose clock is far ahead (LATER), as an old archive would be.
+  const LATER = Date.now() + 400 * DAY;
+
   test("anOldArchiveOfAFormLeavesATombstoneAManualOneIsDeletedARecentOneStays", async () => {
     const org = newOrg();
     await seedOrg(org, { check: false });
-    await person(org, "form").set(archived("GOOGLE_FORMS", NOW - 400 * DAY));
-    await person(org, "manual").set(archived("MANUAL", NOW - 400 * DAY));
-    await person(org, "recent").set(archived("GOOGLE_FORMS", NOW - 10 * DAY));
-    const outcome = await checkOrganisation(db, org, NOW, { fetch: fakeGoogle({}), now: () => NOW });
-    assert.equal(outcome.purged, 2);
+    await person(org, "form").set(archived("GOOGLE_FORMS", LATER - 400 * DAY));
+    await person(org, "manual").set(archived("MANUAL", LATER - 400 * DAY));
+    await person(org, "odd").set(archived("TALLY_2030", LATER - 400 * DAY));
+    await person(org, "recent").set(archived("GOOGLE_FORMS", LATER - 10 * DAY));
+    const outcome = await checkOrganisation(db, org, LATER, { fetch: fakeGoogle({}), now: () => LATER });
+    assert.equal(outcome.purged, 3);
     assert.deepEqual((await person(org, "form").get()).data(), {
-      schema: 1, status: "DELETED", source: { kind: "GOOGLE_FORMS", responseId: "resp", receivedAt: 5 }, lastModified: NOW,
+      schema: 1, status: "DELETED", source: { kind: "GOOGLE_FORMS", responseId: "resp", receivedAt: 5 }, lastModified: LATER,
     });
+    // A kind this version does not know keeps its tombstone, so its id is never reused.
+    assert.deepEqual((await person(org, "odd").get()).get("source"), { kind: "TALLY_2030", responseId: "resp", receivedAt: 5 });
+    assert.equal((await person(org, "odd").get()).get("status"), "DELETED");
     assert.equal((await person(org, "manual").get()).exists, false);
     assert.equal((await person(org, "recent").get()).get("status"), "ARCHIVED");
+  });
+
+  test("thePurgeLeavesOddBoundsAlone", async () => {
+    const org = newOrg();
+    await seedOrg(org, { check: false });
+    await person(org, "active").set({ ...archived("GOOGLE_FORMS", LATER - 400 * DAY), status: "ACTIVE" });
+    await person(org, "text").set(archived("GOOGLE_FORMS", "5"));
+    await person(org, "negative").set(archived("GOOGLE_FORMS", -5));
+    await person(org, "future").set(archived("GOOGLE_FORMS", LATER + DAY));
+    const outcome = await checkOrganisation(db, org, LATER, { fetch: fakeGoogle({}), now: () => LATER });
+    assert.equal(outcome.purged, 0);
+    assert.equal((await person(org, "active").get()).get("status"), "ACTIVE");
+    for (const id of ["text", "negative", "future"]) assert.equal((await person(org, id).get()).get("status"), "ARCHIVED", id);
+  });
+
+  test("aCardArchivedLongAgoButUpdatedRecentlyStays", async () => {
+    const org = newOrg();
+    await seedOrg(org, { check: false, months: "1" });
+    const real = Date.now();
+    await person(org, "touched").set(archived("GOOGLE_FORMS", real - 400 * DAY));
+    assert.equal((await checkOrganisation(db, org, real, { fetch: fakeGoogle({}), now: () => real })).purged, 0);
+    assert.equal((await person(org, "touched").get()).get("status"), "ARCHIVED");
+  });
+
+  test("aRetentionStoredAsANumberIsNever", async () => {
+    const org = newOrg();
+    await seedOrg(org, { check: false, months: 12 });
+    await person(org, "form").set(archived("GOOGLE_FORMS", 5));
+    assert.equal((await checkOrganisation(db, org, LATER, { fetch: fakeGoogle({}), now: () => LATER })).purged, 0);
   });
 
   test("neverMeansNever", async () => {
     const org = newOrg();
     await seedOrg(org, { check: false, months: "0" });
     await person(org, "form").set(archived("GOOGLE_FORMS", 5));
-    assert.equal((await checkOrganisation(db, org, NOW, { fetch: fakeGoogle({}), now: () => NOW })).purged, 0);
+    assert.equal((await checkOrganisation(db, org, LATER, { fetch: fakeGoogle({}), now: () => LATER })).purged, 0);
     assert.equal((await person(org, "form").get()).get("status"), "ARCHIVED");
   });
 });

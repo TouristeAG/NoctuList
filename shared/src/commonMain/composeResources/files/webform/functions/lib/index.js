@@ -4009,32 +4009,40 @@ async function readLimited(r, limit) {
 async function apiGet(url, token, deps) {
   try {
     const r = await deps.fetch(url, { headers: { Authorization: `Bearer ${token}` }, redirect: "manual", signal: timeout(deps) });
+    const authenticate = r.headers.get("www-authenticate") ?? "";
     const text = await readLimited(r, GOOGLE_MAX_BYTES);
-    if (text === null) return { status: STATUS_TOO_BIG, body: null, text: "" };
+    if (text === null) return { status: STATUS_TOO_BIG, body: null, text: "", authenticate };
     let body = null;
     try {
       body = JSON.parse(text);
     } catch {
       body = text;
     }
-    return { status: r.status, body, text };
+    return { status: r.status, body, text, authenticate };
   } catch {
-    return { status: 0, body: null, text: "" };
+    return { status: 0, body: null, text: "", authenticate: "" };
   }
 }
-function scopeRefused(status, text) {
-  if (status === 401) return true;
-  return status === 403 && (text.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT") || text.includes("insufficient authentication scopes"));
+function scopeRefused(reply) {
+  if (reply.status === 401) return true;
+  return reply.status === 403 && (reply.text.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT") || reply.text.includes("insufficientPermissions") || reply.text.includes("insufficient authentication scopes") || reply.authenticate.includes("insufficient_scope"));
 }
 async function googleGet(url, scopes, deps) {
-  if (!GOOGLE_HOSTS.some((h) => url.startsWith(h))) return { status: 0, body: null, text: "" };
-  if (deps.stopAt !== void 0 && deps.now() >= deps.stopAt) return { status: STATUS_DEADLINE, body: null, text: "" };
+  if (!GOOGLE_HOSTS.some((h) => url.startsWith(h))) return { status: 0, body: null, text: "", authenticate: "" };
+  if (deps.stopAt !== void 0 && deps.now() >= deps.stopAt) return { status: STATUS_DEADLINE, body: null, text: "", authenticate: "" };
   const mode = tokenMode;
   const reply = await apiGet(url, await scopedToken(scopes, mode, deps), deps);
-  if (mode !== "metadata" || !scopeRefused(reply.status, reply.text)) return reply;
+  if (mode !== "metadata" || !scopeRefused(reply)) return reply;
   const retry = await apiGet(url, await scopedToken(scopes, "signed", deps), deps);
-  if (!scopeRefused(retry.status, retry.text)) tokenMode = "signed";
+  if (!scopeRefused(retry)) tokenMode = "signed";
   return retry;
+}
+var SERVER_SHARED_FAILURES = /* @__PURE__ */ new Set(["NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "BAD_SHAPE", "TOO_BIG"]);
+var SERVER_OWN_FAILURES = /* @__PURE__ */ new Set(["NO_ACCESS", "NOT_FOUND", "API_DISABLED", "NO_CONSENT"]);
+function serverFailureRoute(code2) {
+  if (SERVER_SHARED_FAILURES.has(code2)) return "intake";
+  if (SERVER_OWN_FAILURES.has(code2) || code2.startsWith("TOKEN_")) return "server";
+  return "none";
 }
 function archiveCutoff(now, months) {
   return months <= 0 ? null : now - months * 30 * 864e5;
@@ -4055,14 +4063,12 @@ async function archiveMonths(db, orgId) {
   const snap = await db.doc(`orgs/${orgId}/institutionSettings/onboarding_archive_months`).get();
   if (!snap.exists) return DEFAULT_ARCHIVE_MONTHS;
   const value = snap.get("value");
-  if (typeof value === "number") return Number.isInteger(value) && Math.abs(value) <= INT_MAX2 ? value : null;
   if (typeof value !== "string") return null;
   const text = kotlinTrim(value);
   if (!/^[+-]?\d+$/.test(text)) return null;
   const n = Number(text);
   return Math.abs(n) <= INT_MAX2 ? n : null;
 }
-var KINDS2 = /* @__PURE__ */ new Set(["GOOGLE_FORMS", "GOOGLE_SHEETS", "WEBHOOK", "CSV", "MANUAL"]);
 async function purgeArchives(db, orgId, now) {
   const months = await archiveMonths(db, orgId);
   const cutoff = months === null ? null : archiveCutoff(now, months);
@@ -4074,10 +4080,13 @@ async function purgeArchives(db, orgId, now) {
       const snap = await tx.get(candidate.ref);
       if (!snap.exists) return false;
       const d = snap.data();
-      const archivedAt = millisOf(d.archivedAt) ?? 0;
-      if (millisOf(d.schema) !== SCHEMA2 || d.status !== "ARCHIVED" || archivedAt < 1 || archivedAt >= cutoff) return false;
+      const archivedAt = d.archivedAt;
+      if (millisOf(d.schema) !== SCHEMA2 || d.status !== "ARCHIVED") return false;
+      if (typeof archivedAt !== "number" || !Number.isFinite(archivedAt) || archivedAt < 1 || archivedAt >= cutoff) return false;
+      const updated = snap.updateTime?.toMillis();
+      if (typeof updated !== "number" || updated >= cutoff) return false;
       const source = d.source !== null && typeof d.source === "object" && !Array.isArray(d.source) ? d.source : {};
-      const kind = typeof source.kind === "string" && KINDS2.has(source.kind) ? source.kind : "MANUAL";
+      const kind = typeof source.kind === "string" && kotlinTrim(source.kind) !== "" ? source.kind : "MANUAL";
       if (kind === "MANUAL") {
         tx.delete(candidate.ref);
       } else {
@@ -4114,9 +4123,13 @@ async function importLinkedSource(db, orgId, now, deps) {
     read = { code: e.code };
   }
   if ("code" in read) {
-    const data2 = intakeAfterFailure(read.code, now);
-    if (data2 !== null) await recordIntake(db, orgId, sourceKeyOf(source), data2);
-    return { code: read.code, created: 0, failedWrites: false };
+    const route = serverFailureRoute(read.code);
+    if (route === "intake") {
+      const data2 = intakeAfterFailure(read.code, now);
+      if (data2 !== null) await recordIntake(db, orgId, sourceKeyOf(source), data2);
+    }
+    const note = route === "server" ? { checkCode: read.code, checkAt: now } : null;
+    return { code: read.code, created: 0, failedWrites: false, note };
   }
   const batch = read.batch;
   const todo = responsesAfterCursor(batch, cursor).slice(0, IMPORT_MAX);
@@ -4132,7 +4145,7 @@ async function importLinkedSource(db, orgId, now, deps) {
     }
   }
   const code2 = outcome.code !== "" ? outcome.code : outcome.failed > 0 ? "WRITE_FAILED" : "";
-  return { code: code2, created: outcome.created, failedWrites };
+  return { code: code2, created: outcome.created, failedWrites, note: { checkCode: "", checkAt: now } };
 }
 async function checkOrganisation(db, orgId, now, deps) {
   const outcome = { orgId, checked: false, created: 0, purged: 0, code: "" };
@@ -4176,7 +4189,9 @@ async function checkOrganisation(db, orgId, now, deps) {
         problem(imported.code);
       }
       const next = imported.failedWrites ? failedRuns + 1 : 0;
-      if (next !== failedRuns) await serverRef.set({ failedWriteRuns: next }, { merge: true });
+      const change = { ...imported.note ?? {} };
+      if (next !== failedRuns) change.failedWriteRuns = next;
+      if (Object.keys(change).length > 0) await serverRef.set(change, { merge: true });
     }
   } catch (e) {
     outcome.checked = true;
@@ -4345,7 +4360,8 @@ var photoBoothHourly = onSchedule(
   }
 );
 var onboardingCheck = onSchedule(
-  { schedule: "every 15 minutes", region: REGION2, timeoutSeconds: 300, retryCount: 0 },
+  // 512 MiB: a first read of a large form can hold tens of MB of text.
+  { schedule: "every 15 minutes", region: REGION2, timeoutSeconds: 300, retryCount: 0, memory: "512MiB" },
   async () => {
     const { db } = admin();
     const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now });
@@ -4370,6 +4386,8 @@ export {
   ONBOARDING_NAME_MAX,
   ONBOARDING_SCOPES,
   OnboardingTokenError,
+  SERVER_OWN_FAILURES,
+  SERVER_SHARED_FAILURES,
   STATUS_DEADLINE,
   STATUS_TOO_BIG,
   answersToFields,
@@ -4458,6 +4476,7 @@ export {
   scopedToken,
   sendMail,
   sendRawMail,
+  serverFailureRoute,
   sheetResponseIds,
   sheetZone,
   smtpOptions,

@@ -43,6 +43,7 @@ export {
 export {
   ONBOARDING_SCOPES, GOOGLE_TIMEOUT_MS, GOOGLE_MAX_BYTES, CHECK_CONCURRENCY, CHECK_BUDGET_MS, CHECK_HARD_STOP_MS,
   OnboardingTokenError, resetOnboardingGoogle, runtimeAccount, scopedToken, googleGet, googleErrorCode, archiveCutoff,
+  SERVER_SHARED_FAILURES, SERVER_OWN_FAILURES, serverFailureRoute,
   checkOrganisation, runOnboardingCheck,
 } from "./onboardingCheck";
 export type { GoogleDeps, CheckOutcome } from "./onboardingCheck";
@@ -206,7 +207,8 @@ export const photoBoothHourly = onSchedule(
  * calls it.
  */
 export const onboardingCheck = onSchedule(
-  { schedule: "every 15 minutes", region: REGION, timeoutSeconds: 300, retryCount: 0 },
+  // 512 MiB: a first read of a large form can hold tens of MB of text.
+  { schedule: "every 15 minutes", region: REGION, timeoutSeconds: 300, retryCount: 0, memory: "512MiB" },
   async () => {
     const { db } = admin();
     const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now });

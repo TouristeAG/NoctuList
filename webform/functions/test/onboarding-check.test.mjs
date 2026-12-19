@@ -94,6 +94,27 @@ test("an insufficient scope switches to the signed token and stays there", async
   assert.equal(h.apiCalls()[1].init.headers.Authorization, "Bearer signed-token");
 });
 
+test("insufficientPermissions and an insufficient_scope challenge also switch to the signed token", async () => {
+  const S = "https://sheets.googleapis.com/v4/spreadsheets/x";
+  for (const refusal of [
+    () => json(403, { error: { errors: [{ reason: "insufficientPermissions" }] } }),
+    () => new Response("{}", { status: 403, headers: { "WWW-Authenticate": 'Bearer realm="x", error="insufficient_scope"' } }),
+  ]) {
+    lib.resetOnboardingGoogle();
+    const g = fakeGoogle({ api: { [S]: [200, "{}"] } });
+    const auths = [];
+    const f = async (url, init = {}) => {
+      if (String(url) === S) {
+        auths.push(init.headers.Authorization);
+        if (init.headers.Authorization === "Bearer scoped-token") return refusal();
+      }
+      return g.f(url, init);
+    };
+    assert.equal((await lib.googleGet(S, [SHEETS_SCOPE], { fetch: f, now: () => NOW })).status, 200);
+    assert.deepEqual(auths, ["Bearer scoped-token", "Bearer signed-token"]);
+  }
+});
+
 test("the signed token is asked for the runtime account without a subject", async () => {
   const g = fakeGoogle();
   const token = await lib.scopedToken(FORMS_SCOPES, "signed", depsOf(g, { now: () => 1_700_000_000_500 }));
@@ -320,8 +341,11 @@ function fakeDb(initial = {}) {
   const refused = new Set();
   const writes = [];
   const broken = new Set();
+  /** Server update time of a document, in ms: long ago (0) unless a test sets it. */
+  const updated = new Map();
   const snap = (path) => ({
     exists: docs.has(path),
+    updateTime: docs.has(path) ? { toMillis: () => updated.get(path) ?? 0 } : undefined,
     id: path.split("/").pop(),
     data: () => (docs.has(path) ? structuredClone(docs.get(path)) : undefined),
     get: (field) => docs.get(path)?.[field],
@@ -360,7 +384,7 @@ function fakeDb(initial = {}) {
     },
   });
   const db = {
-    docs, refused, writes, broken,
+    docs, refused, writes, broken, updated,
     doc: ref,
     collection: (path) => ({
       ...query(path),
@@ -453,15 +477,47 @@ test("only the rows after the cursor are created on the second run", async () =>
   assert.equal(db.docs.get(`${C()}/intake`).cursor, "5:t4006832400");
 });
 
-test("a refused sheet records NO_ACCESS and keeps the cursor", async () => {
+test("failures are routed: content to the intake, the server's own access to its note, transient nowhere", () => {
+  for (const code of ["NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "BAD_SHAPE", "TOO_BIG"]) assert.equal(lib.serverFailureRoute(code), "intake", code);
+  for (const code of ["NO_ACCESS", "NOT_FOUND", "API_DISABLED", "NO_CONSENT", "TOKEN_METADATA_500", "TOKEN_SIGN_403", "TOKEN_EXCHANGE_0"]) {
+    assert.equal(lib.serverFailureRoute(code), "server", code);
+  }
+  for (const code of ["NETWORK", "HTTP_429", "HTTP_503", "HTTP_302", "DEADLINE", "WRITE_FAILED", "ERROR_14", ""]) assert.equal(lib.serverFailureRoute(code), "none", code);
+  // The device's own rule is unchanged.
+  assert.equal(lib.isSharedFailure("NO_ACCESS"), true);
+});
+
+test("a sheet the server cannot open stays in the server's note and the intake is untouched", async () => {
+  const stored = { schema: 1, lastModified: 1, cursor: "4:t4006828800", sourceKey: `GOOGLE_SHEETS|${SID}:123`, lastCheckBy: "DEVICE", lastErrorCode: "", lastCheckAt: 7 };
+  const db = fakeDb(org(ORG, { extra: { [`${C()}/intake`]: stored } }));
+  for (const [status, body, code] of [
+    [403, '{"error":{"status":"PERMISSION_DENIED","message":"Léa"}}', "NO_ACCESS"],
+    [404, "{}", "NOT_FOUND"],
+    [403, '{"error":{"details":[{"reason":"SERVICE_DISABLED"}]}}', "API_DISABLED"],
+  ]) {
+    const g = fakeGoogle({ api: { ...sheetApi(), [metaUrl]: [status, body] } });
+    const outcome = await lib.checkOrganisation(db, ORG, NOW, depsOf(g));
+    assert.deepEqual(outcome, { orgId: ORG, checked: true, created: 0, purged: 0, code });
+    assert.deepEqual(db.docs.get(`${C()}/intake`), stored, code);
+    assert.equal(db.docs.get(`${C()}/server`).checkCode, code);
+    assert.equal(db.docs.get(`${C()}/server`).checkAt, NOW);
+  }
+  // A successful read clears the server's code.
+  await lib.checkOrganisation(db, ORG, NOW + 5, depsOf(fakeGoogle({ api: sheetApi() })));
+  assert.equal(db.docs.get(`${C()}/server`).checkCode, "");
+  assert.equal(db.docs.get(`${C()}/server`).checkAt, NOW + 5);
+});
+
+test("a content failure is shared through the intake and keeps the cursor", async () => {
   const db = fakeDb(org(ORG, { extra: { [`${C()}/intake`]: { schema: 1, lastModified: 1, cursor: "4:t4006828800", sourceKey: `GOOGLE_SHEETS|${SID}:123`, lastCheckBy: "DEVICE" } } }));
-  const g = fakeGoogle({ api: { ...sheetApi(), [metaUrl]: [403, '{"error":{"status":"PERMISSION_DENIED","message":"Léa"}}'] } });
+  const g = fakeGoogle({ api: { ...sheetApi(), [metaUrl]: [200, JSON.stringify({ sheets: [{ properties: { sheetId: 9, title: "x" } }] })] } });
   const outcome = await lib.checkOrganisation(db, ORG, NOW, depsOf(g));
-  assert.deepEqual(outcome, { orgId: ORG, checked: true, created: 0, purged: 0, code: "NO_ACCESS" });
+  assert.equal(outcome.code, "NO_TAB");
   const intake = db.docs.get(`${C()}/intake`);
-  assert.equal(intake.lastErrorCode, "NO_ACCESS");
+  assert.equal(intake.lastErrorCode, "NO_TAB");
   assert.equal(intake.lastCheckBy, "SERVER");
   assert.equal(intake.cursor, "4:t4006828800");
+  assert.equal("checkCode" in db.docs.get(`${C()}/server`), false);
 });
 
 test("a transient failure is only a code: the intake is not written", async () => {
@@ -470,14 +526,15 @@ test("a transient failure is only a code: the intake is not written", async () =
     const g = fakeGoogle({ api: { ...sheetApi(), [valuesUrl]: [status, "busy"] } });
     assert.equal((await lib.checkOrganisation(db, ORG, NOW, depsOf(g))).code, code);
     assert.equal(db.docs.has(`${C()}/intake`), false);
+    assert.equal("checkCode" in db.docs.get(`${C()}/server`), false, code);
   }
   lib.resetOnboardingGoogle();
   const db = fakeDb(org());
   const outcome = await lib.checkOrganisation(db, ORG, NOW, depsOf(fakeGoogle({ metaStatus: 500 })));
   assert.equal(outcome.code, "TOKEN_METADATA_500");
   assert.equal(db.docs.has(`${C()}/intake`), false);
-  // The note is still written, without an account it could not read.
-  assert.deepEqual(db.docs.get(`${C()}/server`), { schema: 1, lastModified: NOW, runAt: NOW, hook: true });
+  // The note is still written, without an account it could not read, and says why the server could not read.
+  assert.deepEqual(db.docs.get(`${C()}/server`), { schema: 1, lastModified: NOW, runAt: NOW, hook: true, checkCode: "TOKEN_METADATA_500", checkAt: NOW });
 });
 
 test("a linked form is read from the stored cursor and imported", async () => {
@@ -526,7 +583,7 @@ test("a refused card leaves the intake alone and the server counts the runs", as
   assert.equal(db.docs.get(`${C()}/server`).failedWriteRuns, 0);
   assert.equal(db.docs.get(`${C()}/intake`).cursor, "4:t4006828800");
   // The app reads the note as before: the extra count is ignored.
-  assert.deepEqual(Object.keys(db.docs.get(`${C()}/server`)).sort(), ["account", "failedWriteRuns", "hook", "lastModified", "runAt", "schema"]);
+  assert.deepEqual(Object.keys(db.docs.get(`${C()}/server`)).sort(), ["account", "checkAt", "checkCode", "failedWriteRuns", "hook", "lastModified", "runAt", "schema"]);
 });
 
 test("a form replaced during the read is not imported", async () => {
@@ -571,6 +628,39 @@ test("an old archive of a form leaves a tombstone, a manual one is deleted, a re
   assert.equal(db.docs.get(`${P}/recent`).status, "ARCHIVED");
   assert.equal(db.docs.get(`${P}/active`).status, "ACTIVE");
   assert.equal(db.docs.get(`${P}/other`).schema, 2);
+});
+
+test("an archive of an unknown kind leaves a tombstone keeping its kind", async () => {
+  const P = `orgs/${ORG}/onboardingPeople`;
+  const db = fakeDb(org(ORG, { check: false, extra: { [`${P}/odd`]: archived("TALLY_2030", NOW - 400 * DAY), [`${P}/nokind`]: { ...archived("MANUAL", NOW - 400 * DAY), source: {} } } }));
+  assert.equal((await lib.checkOrganisation(db, ORG, NOW, depsOf(fakeGoogle()))).purged, 2);
+  assert.deepEqual(db.docs.get(`${P}/odd`), { schema: 1, status: "DELETED", source: { kind: "TALLY_2030", responseId: "resp", receivedAt: 5 }, lastModified: NOW });
+  // Without a kind it is a manual card for the app: deleted.
+  assert.equal(db.docs.has(`${P}/nokind`), false);
+});
+
+test("the purge leaves odd bounds and recently updated cards alone", async () => {
+  const P = `orgs/${ORG}/onboardingPeople`;
+  const db = fakeDb(org(ORG, {
+    check: false,
+    extra: {
+      [`${P}/text`]: archived("GOOGLE_FORMS", "5"),
+      [`${P}/negative`]: archived("GOOGLE_FORMS", -5),
+      [`${P}/future`]: archived("GOOGLE_FORMS", NOW + DAY),
+      [`${P}/touched`]: archived("GOOGLE_FORMS", NOW - 400 * DAY),
+    },
+  }));
+  db.updated.set(`${P}/touched`, NOW - DAY);
+  assert.equal((await lib.checkOrganisation(db, ORG, NOW, depsOf(fakeGoogle()))).purged, 0);
+  for (const id of ["text", "negative", "future", "touched"]) assert.equal(db.docs.get(`${P}/${id}`).status, "ARCHIVED", id);
+});
+
+test("a retention stored as a number is never, as the app reads it", async () => {
+  const P = `orgs/${ORG}/onboardingPeople`;
+  for (const value of [12, 1, true]) {
+    const db = fakeDb(org(ORG, { check: false, extra: { [S(ORG, "onboarding_archive_months")]: { value }, [`${P}/form`]: archived("GOOGLE_FORMS", 5) } }));
+    assert.equal((await lib.checkOrganisation(db, ORG, NOW, depsOf(fakeGoogle()))).purged, 0, String(value));
+  }
 });
 
 test("never means never", async () => {

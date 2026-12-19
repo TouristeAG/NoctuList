@@ -154,27 +154,40 @@ async function readLimited(r: Response, limit: number): Promise<string | null> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-async function apiGet(url: string, token: string, deps: GoogleDeps): Promise<{ status: number; body: unknown; text: string }> {
+interface ApiReply { status: number; body: unknown; text: string; authenticate: string }
+
+async function apiGet(url: string, token: string, deps: GoogleDeps): Promise<ApiReply> {
   try {
     const r = await deps.fetch(url, { headers: { Authorization: `Bearer ${token}` }, redirect: "manual", signal: timeout(deps) });
+    // Google's challenge, never a token.
+    const authenticate = r.headers.get("www-authenticate") ?? "";
     const text = await readLimited(r, GOOGLE_MAX_BYTES);
-    if (text === null) return { status: STATUS_TOO_BIG, body: null, text: "" };
+    if (text === null) return { status: STATUS_TOO_BIG, body: null, text: "", authenticate };
     let body: unknown = null;
     try {
       body = JSON.parse(text);
     } catch {
       body = text;
     }
-    return { status: r.status, body, text };
+    return { status: r.status, body, text, authenticate };
   } catch {
-    return { status: 0, body: null, text: "" };
+    return { status: 0, body: null, text: "", authenticate: "" };
   }
 }
 
-/** A refusal that a token with the right scopes could change: 401, or 403 saying the scope is insufficient. */
-function scopeRefused(status: number, text: string): boolean {
-  if (status === 401) return true;
-  return status === 403 && (text.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT") || text.includes("insufficient authentication scopes"));
+/**
+ * A refusal that a token with the right scopes could change: 401, or 403 saying the scope is insufficient in its
+ * body (`ACCESS_TOKEN_SCOPE_INSUFFICIENT`, `insufficientPermissions`, `insufficient authentication scopes`) or in
+ * its `WWW-Authenticate` challenge (`insufficient_scope`), the markers of the app's seam.
+ */
+function scopeRefused(reply: ApiReply): boolean {
+  if (reply.status === 401) return true;
+  return reply.status === 403 && (
+    reply.text.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT") ||
+    reply.text.includes("insufficientPermissions") ||
+    reply.text.includes("insufficient authentication scopes") ||
+    reply.authenticate.includes("insufficient_scope")
+  );
 }
 
 /**
@@ -184,15 +197,34 @@ function scopeRefused(status: number, text: string): boolean {
  * not JSON, null without a body), `text` the raw body. Status 0: no answer; -1: over 20 MB; -3: past [GoogleDeps.stopAt].
  * A token failure throws an [OnboardingTokenError].
  */
-export async function googleGet(url: string, scopes: readonly string[], deps: GoogleDeps): Promise<{ status: number; body: unknown; text: string }> {
-  if (!GOOGLE_HOSTS.some((h) => url.startsWith(h))) return { status: 0, body: null, text: "" };
-  if (deps.stopAt !== undefined && deps.now() >= deps.stopAt) return { status: STATUS_DEADLINE, body: null, text: "" };
+export async function googleGet(url: string, scopes: readonly string[], deps: GoogleDeps): Promise<ApiReply> {
+  if (!GOOGLE_HOSTS.some((h) => url.startsWith(h))) return { status: 0, body: null, text: "", authenticate: "" };
+  if (deps.stopAt !== undefined && deps.now() >= deps.stopAt) return { status: STATUS_DEADLINE, body: null, text: "", authenticate: "" };
   const mode = tokenMode;
   const reply = await apiGet(url, await scopedToken(scopes, mode, deps), deps);
-  if (mode !== "metadata" || !scopeRefused(reply.status, reply.text)) return reply;
+  if (mode !== "metadata" || !scopeRefused(reply)) return reply;
   const retry = await apiGet(url, await scopedToken(scopes, "signed", deps), deps);
-  if (!scopeRefused(retry.status, retry.text)) tokenMode = "signed";
+  if (!scopeRefused(retry)) tokenMode = "signed";
   return retry;
+}
+
+/** Failures about the content of the linked form: every reader gets them, they are shared through the intake. */
+export const SERVER_SHARED_FAILURES: ReadonlySet<string> = new Set(["NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "BAD_SHAPE", "TOO_BIG"]);
+/**
+ * Failures of the server's own access (its account, its token, the APIs of its project): a device may well read the
+ * form, so they stay in `onboardingConfig/server` (`checkCode`), never in the shared intake. Plus every `TOKEN_*`.
+ */
+export const SERVER_OWN_FAILURES: ReadonlySet<string> = new Set(["NO_ACCESS", "NOT_FOUND", "API_DISABLED", "NO_CONSENT"]);
+
+/**
+ * Where the server stores a read failure: `intake` (content failures, through intakeAfterFailure and recordIntake),
+ * `server` (its own access problems, `checkCode` of its note) or `none` (transient: network, 429, 5xx, `DEADLINE`,
+ * anything else; logged only, the next run tries again). The device keeps its own rule (isSharedFailure).
+ */
+export function serverFailureRoute(code: string): "intake" | "server" | "none" {
+  if (SERVER_SHARED_FAILURES.has(code)) return "intake";
+  if (SERVER_OWN_FAILURES.has(code) || code.startsWith("TOKEN_")) return "server";
+  return "none";
 }
 
 export { googleErrorCode };
@@ -223,13 +255,14 @@ function errorCode(e: unknown): string {
 
 /**
  * The retention of `onboarding_archive_months` as the app reads it (OnboardingService.purgeArchives): unset is 12,
- * a value that is not a whole number is never (null).
+ * a value that is not a whole number is never (null). The app writes the setting as a string; a number is never
+ * here: the app reads `value.toString()`, so a Double (`12.0`) is unreadable for it, and the Admin SDK gives the
+ * same JavaScript number for 12 and 12.0, so the one choice that never deletes what the app would keep is never.
  */
 async function archiveMonths(db: Firestore, orgId: string): Promise<number | null> {
   const snap = await db.doc(`orgs/${orgId}/institutionSettings/onboarding_archive_months`).get();
   if (!snap.exists) return DEFAULT_ARCHIVE_MONTHS;
   const value = snap.get("value");
-  if (typeof value === "number") return Number.isInteger(value) && Math.abs(value) <= INT_MAX ? value : null;
   if (typeof value !== "string") return null;
   const text = kotlinTrim(value);
   if (!/^[+-]?\d+$/.test(text)) return null;
@@ -237,13 +270,13 @@ async function archiveMonths(db: Firestore, orgId: string): Promise<number | nul
   return Math.abs(n) <= INT_MAX ? n : null;
 }
 
-const KINDS = new Set(["GOOGLE_FORMS", "GOOGLE_SHEETS", "WEBHOOK", "CSV", "MANUAL"]);
-
 /**
- * At most 200 people archived before the cutoff, oldest first: a manual one is deleted, any other is replaced by its
- * tombstone (the import never brings it back). Each one is read again in its own transaction and left alone unless it
- * is still an archive before the cutoff of this schema (a restore on a device wins). The query is a range on
- * `archivedAt` alone (a single-field index), so only candidates are read.
+ * At most 200 people archived before the cutoff, oldest first: a manual one (or one without a kind, which the app
+ * reads as manual) is deleted, any other is replaced by its tombstone keeping its raw kind, even one this version
+ * does not know, so the import never brings it back. Each one is read again in its own transaction and left alone
+ * unless it is still an archive of this schema whose `archivedAt` is a number in [1, cutoff) and whose document was
+ * last written before the cutoff too (a restore or any edit on a device wins). The query is a range on `archivedAt`
+ * alone (a single-field index), so only candidates are read.
  */
 async function purgeArchives(db: Firestore, orgId: string, now: number): Promise<number> {
   const months = await archiveMonths(db, orgId);
@@ -262,10 +295,13 @@ async function purgeArchives(db: Firestore, orgId: string, now: number): Promise
       const snap = await tx.get(candidate.ref);
       if (!snap.exists) return false;
       const d = snap.data() as Data;
-      const archivedAt = millisOf(d.archivedAt) ?? 0;
-      if (millisOf(d.schema) !== SCHEMA || d.status !== "ARCHIVED" || archivedAt < 1 || archivedAt >= cutoff) return false;
+      const archivedAt = d.archivedAt;
+      if (millisOf(d.schema) !== SCHEMA || d.status !== "ARCHIVED") return false;
+      if (typeof archivedAt !== "number" || !Number.isFinite(archivedAt) || archivedAt < 1 || archivedAt >= cutoff) return false;
+      const updated = snap.updateTime?.toMillis();
+      if (typeof updated !== "number" || updated >= cutoff) return false;
       const source = d.source !== null && typeof d.source === "object" && !Array.isArray(d.source) ? (d.source as Data) : {};
-      const kind = typeof source.kind === "string" && KINDS.has(source.kind) ? source.kind : "MANUAL";
+      const kind = typeof source.kind === "string" && kotlinTrim(source.kind) !== "" ? source.kind : "MANUAL";
       if (kind === "MANUAL") {
         tx.delete(candidate.ref);
       } else {
@@ -283,8 +319,11 @@ async function purgeArchives(db: Firestore, orgId: string, now: number): Promise
   return purged;
 }
 
-/** The reading of the linked source: its code, and the import's outcome when it was read. */
-interface Imported { code: string; created: number; failedWrites: boolean }
+/**
+ * The reading of the linked source: its code, the import's outcome when it was read, and what goes into the server's
+ * note about its own access (`checkCode`, `checkAt`), null when nothing does.
+ */
+interface Imported { code: string; created: number; failedWrites: boolean; note: Data | null }
 
 async function importLinkedSource(db: Firestore, orgId: string, now: number, deps: GoogleDeps): Promise<Imported | null> {
   if (!boolOf(await institutionSetting(db, orgId, "onboarding_server_check"))) return null;
@@ -307,11 +346,13 @@ async function importLinkedSource(db: Firestore, orgId: string, now: number, dep
     read = { code: e.code };
   }
   if ("code" in read) {
-    // Shared failures only (every reader would get them); a transient one (network, 429, 5xx, a token) is only
-    // logged, and the next run tries again.
-    const data = intakeAfterFailure(read.code, now);
-    if (data !== null) await recordIntake(db, orgId, sourceKeyOf(source), data);
-    return { code: read.code, created: 0, failedWrites: false };
+    const route = serverFailureRoute(read.code);
+    if (route === "intake") {
+      const data = intakeAfterFailure(read.code, now);
+      if (data !== null) await recordIntake(db, orgId, sourceKeyOf(source), data);
+    }
+    const note = route === "server" ? { checkCode: read.code, checkAt: now } : null;
+    return { code: read.code, created: 0, failedWrites: false, note };
   }
   const batch = read.batch;
   // A prefix of the sorted batch, so cursorAfter can name the last one.
@@ -328,13 +369,14 @@ async function importLinkedSource(db: Firestore, orgId: string, now: number, dep
     }
   }
   const code = outcome.code !== "" ? outcome.code : outcome.failed > 0 ? "WRITE_FAILED" : "";
-  return { code, created: outcome.created, failedWrites };
+  return { code, created: outcome.created, failedWrites, note: { checkCode: "", checkAt: now } };
 }
 
 /**
  * One organisation, each step on its own so a failing one never stops the next: nothing without the space; the
  * server note (`onboardingConfig/server`, merged: `runAt`, `account`, `hook`, plus `failedWriteRuns`, runs in a row
- * whose cards or intake could not all be written, which the app's decoder ignores); the archives; then, with
+ * whose cards or intake could not all be written, and `checkCode` / `checkAt`, the server's own access problem of
+ * its last read ("" after a read that worked); the app's decoder ignores the extra keys); the archives; then, with
  * `onboarding_server_check` on and a Google source linked, the import. [code]: the first problem met, "" for none.
  */
 export async function checkOrganisation(db: Firestore, orgId: string, now: number, deps: GoogleDeps): Promise<CheckOutcome> {
@@ -383,7 +425,9 @@ export async function checkOrganisation(db: Firestore, orgId: string, now: numbe
         problem(imported.code);
       }
       const next = imported.failedWrites ? failedRuns + 1 : 0;
-      if (next !== failedRuns) await serverRef.set({ failedWriteRuns: next }, { merge: true });
+      const change: Data = { ...(imported.note ?? {}) };
+      if (next !== failedRuns) change.failedWriteRuns = next;
+      if (Object.keys(change).length > 0) await serverRef.set(change, { merge: true });
     }
   } catch (e) {
     outcome.checked = true;
