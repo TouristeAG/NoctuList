@@ -1,5 +1,5 @@
 rules_version = '2';
-// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 26
+// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 27
 // Republish this exact file in Firebase Console → Firestore → Rules after every app update,
 // otherwise members that already exist cannot re-join their organization.
 service cloud.firestore {
@@ -513,10 +513,16 @@ service cloud.firestore {
           && request.resource.data.gender in ['FEMALE', 'MALE', 'NON_BINARY', 'OTHER', 'PREFER_NOT_TO_DISCLOSE']);
     }
 
+    // A volunteer form the app marked reviewRequired is answered REVIEW, never SUBMITTED: an admin
+    // validates it first. A guest form never waits for validation.
+    function signupWantsReview() {
+      return !signupFormIsGuest() && resource.data.get('reviewRequired', false) == true;
+    }
+
     function validSignupSubmission(orgId, formId) {
       let d = request.resource.data;
       return signupHolderOk(orgId)
-        && d.status == 'SUBMITTED'
+        && d.status == (signupWantsReview() ? 'REVIEW' : 'SUBMITTED')
         && d.submittedUid == request.auth.uid
         && d.email is string
         && d.email == request.auth.token.get('email', '')
@@ -1021,6 +1027,27 @@ service cloud.firestore {
       allow read, write: if isOrgAdmin(orgId);
     }
 
+    // Member writes on a registration form. REVIEW (waiting for validation) and REFUSED are
+    // guarded: only an admin or a member validates (SUBMITTED) or refuses (REFUSED) a form in
+    // REVIEW, through these keys only, and only they delete a guarded form. A refused form is
+    // never changed again, so nobody can point it at another login account. rulesProbe is the
+    // app's probe for this version: refused to every write, still readable.
+    function signupMemberWrite(orgId, formId) {
+      let guarded = ['REVIEW', 'REFUSED'];
+      return formId != 'rulesProbe'
+        && (request.method == 'create'
+          ? !(request.resource.data.get('status', '') in guarded)
+          : request.method == 'delete'
+            ? (!(resource.data.get('status', '') in guarded) || isAdminOrMember(orgId))
+            : resource.data.get('status', '') == 'REVIEW'
+              ? (isAdminOrMember(orgId)
+                && request.resource.data.get('status', '') in ['SUBMITTED', 'REFUSED']
+                && request.resource.data.diff(resource.data).affectedKeys()
+                     .hasOnly(['status', 'reviewedAt', 'refusedAt', 'prefill', 'lastModified']))
+              : (resource.data.get('status', '') != 'REFUSED'
+                && !(request.resource.data.get('status', '') in guarded)));
+    }
+
     match /orgs/{orgId}/{document=**} {
       // The request path, not document: for a list query or a get of the organisation document
       // itself, document is not bound in this match. (?s): a line break in an id must not end the
@@ -1041,6 +1068,7 @@ service cloud.firestore {
         && document[0] != 'onboardingConfig'
         && document[0] != 'onboardingPrivate'
         && document[0] != 'certificateApprovals'
+        && (document[0] != 'volunteerSignupForms' || signupMemberWrite(orgId, document[1]))
         // The note a team member leaves when refusing a certificate request is read by the volunteer.
         && (document[0] != 'portalRequests'
              || request.method == 'delete'
