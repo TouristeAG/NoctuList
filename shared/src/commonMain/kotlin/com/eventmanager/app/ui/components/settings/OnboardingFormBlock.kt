@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Assignment
@@ -88,6 +88,8 @@ import com.eventmanager.app.onboarding.formChoices
 import com.eventmanager.app.onboarding.hookState
 import com.eventmanager.app.onboarding.linkedPill
 import com.eventmanager.app.onboarding.serverSwitchLine
+import com.eventmanager.app.onboarding.displayBreaks
+import com.eventmanager.app.ui.components.rememberSensitiveCopy
 import com.eventmanager.app.onboarding.localCheckLine
 import com.eventmanager.app.onboarding.onboardingSourceKey
 import com.eventmanager.app.onboarding.serverAlive
@@ -270,7 +272,7 @@ fun OnboardingFormBlock(
         } else {
             LinkedSourceRow(
                 source = linked,
-                pill = linkedPill(linked, checkStatus(linked, intake, ability, checking)),
+                pill = linkedPill(linked, checkStatus(linked, intake, ability, checking), hook),
                 canChange = canEdit,
                 changeEnabled = canAct,
                 changing = changing,
@@ -292,7 +294,8 @@ fun OnboardingFormBlock(
                         )
                     }
                 }
-                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                // The button's own 12 dp padding: its text starts on the rows' text edge.
+                Box(Modifier.fillMaxWidth().padding(start = SettingsKitDefaults.RowHorizontalPadding - 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
                     TextButton(onClick = { dialog = FormDialog.ConfirmRemove }, enabled = canAct) {
                         Text(
                             stringResource(Res.string.onboarding_form_remove),
@@ -442,7 +445,8 @@ fun OnboardingFormBlock(
                         },
                     ),
                     subtitleMaxLines = 3,
-                    onClick = { if (canReimport) dialog = FormDialog.ConfirmReimport },
+                    // Not available now: no chevron promising a next step.
+                    onClick = if (canReimport) ({ dialog = FormDialog.ConfirmReimport }) else null,
                     enabled = canReimport,
                     trailing = if (reimportBusy) {
                         { CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp) }
@@ -453,10 +457,12 @@ fun OnboardingFormBlock(
             }
 
             SettingsDivider()
+            // Without its tile, so its text lines up with the rows above it.
             ChoiceRow(
                 state = choices.first { it.choice == FormChoice.CSV },
                 enabled = canAct,
                 busy = csvBusy,
+                tile = false,
                 onClick = { choose(FormChoice.CSV) },
             )
         }
@@ -617,21 +623,14 @@ private fun HookSection(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
-                is HookAddressRead.Shown -> CopyField(read.address, monospace = true)
+                is HookAddressRead.Shown -> CopyField(read.address, monospace = true, sensitive = true)
             }
         }
         // The address keeps working while the server is silent: the line only says what is wrong.
-        val stateLine = when (hook) {
-            HookState.REFUSED -> stringResource(Res.string.onboarding_form_hook_refused) to true
-            HookState.SERVER_SILENT -> stringResource(Res.string.onboarding_form_server_silent) to true
-            else -> null
-        }
-        stateLine?.let { (text, error) ->
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        when (hook) {
+            HookState.REFUSED -> StateLine(stringResource(Res.string.onboarding_form_hook_refused), LinkedPill.FAILED)
+            HookState.SERVER_SILENT -> StateLine(stringResource(Res.string.onboarding_form_server_silent), LinkedPill.FAILED)
+            else -> Unit
         }
         if (waitingForTest) {
             Text(
@@ -641,7 +640,8 @@ private fun HookSection(
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { help = !help }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+            // Pulled back by its own padding: « Aide » starts on the text edge.
+            TextButton(onClick = { help = !help }, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.offset(x = (-8).dp)) {
                 Text(stringResource(Res.string.onboarding_form_hook_help))
                 Spacer(Modifier.width(4.dp))
                 Icon(if (help) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -677,6 +677,7 @@ private fun ServerAccountSection(server: OnboardingServerInfo, source: Onboardin
             .padding(horizontal = SettingsKitDefaults.RowHorizontalPadding, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val read = serverRead(server, source, alive)
         if (server.account.isNotBlank()) {
             Text(
                 stringResource(Res.string.onboarding_form_server_account),
@@ -684,30 +685,36 @@ private fun ServerAccountSection(server: OnboardingServerInfo, source: Onboardin
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            CopyField(server.account, monospace = false)
-            Text(
-                stringResource(
-                    if (source.kind == OnboardingSourceKind.GOOGLE_SHEETS) Res.string.onboarding_form_share_sheets else Res.string.onboarding_form_share_forms,
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            CopyField(server.account, monospace = false, sensitive = false)
+            // Once the server reads the form, sharing is done: the hint would read as a contradiction.
+            if (read != ServerRead.Reads) {
+                Text(
+                    stringResource(
+                        if (source.kind == OnboardingSourceKind.GOOGLE_SHEETS) Res.string.onboarding_form_share_sheets else Res.string.onboarding_form_share_forms,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        val (line, error) = when (val read = serverRead(server, source, alive)) {
-            ServerRead.Silent -> stringResource(Res.string.onboarding_form_server_silent) to true
-            ServerRead.NotYet -> stringResource(Res.string.onboarding_form_server_waiting) to false
-            ServerRead.Reads -> stringResource(Res.string.onboarding_form_server_reads) to false
+        val line = when (read) {
+            ServerRead.Silent -> stringResource(Res.string.onboarding_form_server_silent)
+            ServerRead.NotYet -> stringResource(Res.string.onboarding_form_server_waiting)
+            ServerRead.Reads -> stringResource(Res.string.onboarding_form_server_reads)
             is ServerRead.Problem -> when (read.problem) {
                 ServerProblem.NO_ACCESS -> stringResource(Res.string.onboarding_form_server_no_access)
                 ServerProblem.API_DISABLED -> stringResource(Res.string.onboarding_form_server_api, kindName(source.kind))
                 ServerProblem.NO_TOKEN -> stringResource(Res.string.onboarding_form_server_token, read.code)
                 ServerProblem.OTHER -> stringResource(Res.string.onboarding_form_server_other, read.code)
-            } to true
+            }
         }
-        Text(
+        StateLine(
             line,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            when (read) {
+                ServerRead.Reads -> LinkedPill.CONNECTED
+                ServerRead.NotYet -> LinkedPill.WAITING
+                else -> LinkedPill.FAILED
+            },
         )
         if (server.failedWriteRuns > 0) {
             Text(
@@ -719,10 +726,14 @@ private fun ServerAccountSection(server: OnboardingServerInfo, source: Onboardin
     }
 }
 
-/** [text] on a tinted field, selectable, with « Copier » that turns into « Copié » for two seconds. */
+/**
+ * [text] on a tinted field with « Copier », which turns into « Copié » for two seconds; under [CopyStackWidth] the
+ * button goes under the text. [sensitive]: the copy is marked sensitive where the platform allows (Android 13+).
+ */
 @Composable
-private fun CopyField(text: String, monospace: Boolean) {
-    val clipboard = LocalClipboardManager.current
+private fun CopyField(text: String, monospace: Boolean, sensitive: Boolean) {
+    val plainCopy = LocalClipboardManager.current
+    val sensitiveCopy = rememberSensitiveCopy()
     var copied by remember(text) { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) {
@@ -730,29 +741,10 @@ private fun CopyField(text: String, monospace: Boolean) {
             copied = false
         }
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(10.dp))
-            .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The weight sits on a plain Box (SelectionContainer does not pass it on): the text wraps there, and the
-        // button keeps its size at every width.
-        Box(Modifier.weight(1f)) {
-            SelectionContainer {
-                Text(
-                    text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = if (monospace) FontFamily.Monospace else null,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
+    val button: @Composable () -> Unit = {
         FilledTonalButton(
             onClick = {
-                clipboard.setText(AnnotatedString(text))
+                if (sensitive) sensitiveCopy(text) else plainCopy.setText(AnnotatedString(text))
                 copied = true
             },
             contentPadding = PaddingValues(start = 12.dp, end = 14.dp),
@@ -762,7 +754,42 @@ private fun CopyField(text: String, monospace: Boolean) {
             Text(stringResource(if (copied) Res.string.onboarding_copied else Res.string.onboarding_copy))
         }
     }
+    // Break points after / . @ for the eye only: no selection here, so the copied value is always [text].
+    val shown: @Composable (Modifier) -> Unit = { modifier ->
+        Text(
+            displayBreaks(text),
+            style = MaterialTheme.typography.bodyMedium,
+            fontFamily = if (monospace) FontFamily.Monospace else null,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = modifier,
+        )
+    }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(10.dp)),
+    ) {
+        if (maxWidth < CopyStackWidth) {
+            // Narrow: the address takes the whole width, the button sits under it at the end.
+            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 6.dp)) {
+                shown(Modifier.fillMaxWidth().padding(end = 6.dp))
+                Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.CenterEnd) { button() }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                shown(Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                button()
+            }
+        }
+    }
 }
+
+/** Under this width a copy field puts its button under the text. */
+private val CopyStackWidth = 480.dp
 
 /** « À l'instant », « Il y a 2 min »: the short age of the last check, under the title « Dernière vérification ». */
 @Composable
@@ -853,6 +880,8 @@ private fun ChoiceRow(
     selected: Boolean = false,
     /** Says why a choice blocked by [ChoiceBlock.NEEDS_SERVER] cannot be taken, instead of the generic line. */
     reason: String? = null,
+    /** False under a linked form, where the rows around it have no tile either. */
+    tile: Boolean = true,
     onClick: () -> Unit,
 ) {
     val active = enabled && state.blocked == null && !busy
@@ -888,8 +917,10 @@ private fun ChoiceRow(
         // Dimmed: the tile and the name. The line under them stays readable: for a blocked choice it says why.
         val dim = Modifier.alpha(if (active || busy || selected) 1f else SettingsKitDefaults.DisabledAlpha)
         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Box(dim) { SourceTile(kindIcon(choiceKind(state.choice)), strong = selected) }
-            Spacer(Modifier.width(14.dp))
+            if (tile) {
+                Box(dim) { SourceTile(kindIcon(choiceKind(state.choice)), strong = selected) }
+                Spacer(Modifier.width(14.dp))
+            }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
@@ -1044,17 +1075,34 @@ private fun LinkedStatePill(pill: LinkedPill) {
     }
 }
 
-/** A row whose lines below the title are states; a line marked true is in the error colour. */
+/** A status line in the colour and with the icon of the matching pill: ok, waiting, or a problem. */
+@Composable
+private fun StateLine(text: String, state: LinkedPill) {
+    val color = when (state) {
+        LinkedPill.CONNECTED -> pillColors(PillTone.OK).content
+        LinkedPill.WAITING -> MaterialTheme.colorScheme.onSurfaceVariant
+        LinkedPill.FAILED -> MaterialTheme.colorScheme.error
+    }
+    val icon = when (state) {
+        LinkedPill.CONNECTED -> Icons.Filled.Check
+        LinkedPill.WAITING -> Icons.Outlined.Schedule
+        LinkedPill.FAILED -> Icons.Outlined.ErrorOutline
+    }
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
+    }
+}
+
+/**
+ * A row whose lines below the title are states; a line marked true is in the error colour. Under [CopyStackWidth] the
+ * [trailing] button goes under the lines, at the end, so a long line is not squeezed into short ones.
+ */
 @Composable
 private fun InfoRow(title: String, lines: List<Pair<String, Boolean>>, trailing: (@Composable () -> Unit)?) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = SettingsKitDefaults.RowMinHeight)
-            .padding(horizontal = SettingsKitDefaults.RowHorizontalPadding, vertical = SettingsKitDefaults.RowVerticalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val texts: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -1069,9 +1117,27 @@ private fun InfoRow(title: String, lines: List<Pair<String, Boolean>>, trailing:
                 )
             }
         }
-        if (trailing != null) {
-            Spacer(Modifier.width(16.dp))
-            trailing()
+    }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = SettingsKitDefaults.RowMinHeight)
+            .padding(horizontal = SettingsKitDefaults.RowHorizontalPadding, vertical = SettingsKitDefaults.RowVerticalPadding),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (trailing != null && maxWidth < CopyStackWidth) {
+            Column(Modifier.fillMaxWidth()) {
+                texts(Modifier.fillMaxWidth())
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.CenterEnd) { trailing() }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                texts(Modifier.weight(1f))
+                if (trailing != null) {
+                    Spacer(Modifier.width(16.dp))
+                    trailing()
+                }
+            }
         }
     }
 }

@@ -148,7 +148,8 @@ internal fun LinkSourceDialog(
                             )
                         }
                     }
-                } else {
+                } else if (error == null) {
+                    // With an error the promise would sit under it and read as a contradiction.
                     Text(
                         stringResource(Res.string.onboarding_form_link_next),
                         style = MaterialTheme.typography.bodySmall,
