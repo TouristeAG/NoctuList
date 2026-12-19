@@ -54,8 +54,10 @@ class OnboardingCheckTest {
 
     // Google answers
 
-    private val formUrl = "https://forms.googleapis.com/v1/forms/$formId"
-    private val allResponsesUrl = "$formUrl/responses?pageSize=5000"
+    private val formUrl = "https://forms.googleapis.com/v1/forms/$formId?prettyPrint=false" +
+        "&fields=formId%2Cinfo%28title%2CdocumentTitle%29%2Citems%28itemId%2Ctitle%2CquestionItem%2CquestionGroupItem%29"
+    private val allResponsesUrl = "https://forms.googleapis.com/v1/forms/$formId/responses?pageSize=1000&prettyPrint=false" +
+        "&fields=responses%28responseId%2CcreateTime%2ClastSubmittedTime%2Canswers%29%2CnextPageToken"
 
     private fun responsesUrlFrom(cursorMs: Long): String {
         val time = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC)

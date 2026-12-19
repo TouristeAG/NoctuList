@@ -4,7 +4,8 @@ import com.eventmanager.app.onboarding.google.FORMS_CURSOR_MARGIN_MS
 import com.eventmanager.app.onboarding.google.FormAddress
 import com.eventmanager.app.onboarding.google.GoogleFormsReader
 import com.eventmanager.app.onboarding.google.HttpReply
-import com.eventmanager.app.onboarding.google.ONBOARDING_HTTP_MAX_BYTES
+import com.eventmanager.app.onboarding.google.FORMS_READ_MAX_CHARS
+import com.eventmanager.app.onboarding.google.FORMS_READ_MAX_PAGES
 import com.eventmanager.app.onboarding.google.ReadResult
 import com.eventmanager.app.onboarding.google.parseFormAddress
 import kotlinx.coroutines.runBlocking
@@ -20,8 +21,11 @@ class GoogleFormsReaderTest {
     private val id = "1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab"
     private val now = 1_797_084_000_000L + 3_600_000L
 
-    private val formUrl = "https://forms.googleapis.com/v1/forms/$id"
-    private val responsesUrl = "https://forms.googleapis.com/v1/forms/$id/responses?pageSize=5000"
+    /** Compact JSON and only what the parser reads: a busy form fits its bounds. Task 10 sends the same urls. */
+    private val formUrl = "https://forms.googleapis.com/v1/forms/$id?prettyPrint=false" +
+        "&fields=formId%2Cinfo%28title%2CdocumentTitle%29%2Citems%28itemId%2Ctitle%2CquestionItem%2CquestionGroupItem%29"
+    private val responsesUrl = "https://forms.googleapis.com/v1/forms/$id/responses?pageSize=1000&prettyPrint=false" +
+        "&fields=responses%28responseId%2CcreateTime%2ClastSubmittedTime%2Canswers%29%2CnextPageToken"
 
     private val form = """
         {"formId":"$id","info":{"title":"Bénévoles 2027","documentTitle":"Copie de Bénévoles"},
@@ -82,6 +86,11 @@ class GoogleFormsReaderTest {
         assertEquals(FormAddress.PublishedLink, parseFormAddress("https://docs.google.com/forms/d/e/$published/viewform?usp=sf_link"))
         assertEquals(FormAddress.PublishedLink, parseFormAddress("https://docs.google.com/forms/u/0/d/e/$published/formResponse"))
         assertEquals(FormAddress.PublishedLink, parseFormAddress("<https://docs.google.com/forms/d/e/$published/viewform>"))
+        // The answering id pasted alone (56 characters starting with 1FAIpQL) is never tried as a form id.
+        val bare = "1FAIpQLSd" + "A".repeat(47)
+        assertEquals(56, bare.length)
+        assertEquals(FormAddress.PublishedLink, parseFormAddress(bare))
+        assertEquals(FormAddress.PublishedLink, parseFormAddress(" <$bare> "))
     }
 
     @Test
@@ -119,6 +128,20 @@ class GoogleFormsReaderTest {
                 OnboardingQuestion("5555eeee", "CV"),
             ),
             batch.questions,
+        )
+    }
+
+    @Test
+    fun aQuestionWithoutTitleGetsItsPosition() = runBlocking<Unit> {
+        val untitled = """{"info":{"title":"T"},"items":[
+            {"title":"Nom","questionItem":{"question":{"questionId":"q1"}}},
+            {"title":"Section","pageBreakItem":{}},
+            {"questionItem":{"question":{"questionId":"q2"}}},
+            {"title":"Jours","questionGroupItem":{"questions":[{"questionId":"q3","rowQuestion":{"title":" "}}]}}]}"""
+        val http = FakeOnboardingHttp(mutableMapOf(formUrl to HttpReply(200, untitled), responsesUrl to HttpReply(200, "{}")))
+        assertEquals(
+            listOf(OnboardingQuestion("q1", "Nom"), OnboardingQuestion("q2", "Question 2"), OnboardingQuestion("q3", "Jours / Question 3")),
+            ok(reader(http).read(id, "")).questions,
         )
     }
 
@@ -220,22 +243,26 @@ class GoogleFormsReaderTest {
 
     @Test
     fun aFormThatNeverEndsIsRefused() = runBlocking<Unit> {
-        // Google keeps answering with a next page: 20 pages at most, then a code, never a loop.
+        // Google keeps answering with a next page: 40 pages at most, then a code, never a loop.
         val endless = FakeOnboardingHttp(mutableMapOf(formUrl to HttpReply(200, form)))
         endless.replies[responsesUrl] = HttpReply(200, page(token = "again"))
         endless.replies["$responsesUrl&pageToken=again"] = HttpReply(200, page(token = "again"))
         assertEquals("TOO_BIG", failed(reader(endless).read(id, "")))
-        assertEquals(1 + 20, endless.requested.size)
+        assertEquals(40, FORMS_READ_MAX_PAGES)
+        assertEquals(1 + 40, endless.requested.size)
     }
 
     @Test
     fun responsesBeyondTheTotalSizeAreRefused() = runBlocking<Unit> {
-        val big = "x".repeat(ONBOARDING_HTTP_MAX_BYTES / 2 + 1)
+        // 80 MB of characters in one read (about 20 000 ordinary responses); a smaller bound here keeps the test light.
+        assertEquals(80L * 1024 * 1024, FORMS_READ_MAX_CHARS)
+        val big = "x".repeat(500)
         val http = http(
             responsesUrl to page(response("A1", "2026-12-12T14:00:00Z", text("1111aaaa", big)), token = "p2"),
             "$responsesUrl&pageToken=p2" to page(response("A2", "2026-12-12T14:00:00Z", text("1111aaaa", big))),
         )
-        assertEquals("TOO_BIG", failed(reader(http).read(id, "")))
+        assertEquals("TOO_BIG", failed(GoogleFormsReader(http, 1000L) { now }.read(id, "")))
+        assertIs<ReadResult.Ok>(GoogleFormsReader(http, 2000L) { now }.read(id, ""))
     }
 
     @Test
