@@ -4758,6 +4758,13 @@ class EventManagerViewModel(
         )
     }
 
+    /** The organisation a request is matched against for « Valider » (the volunteer it will link or duplicate). */
+    fun signupReviewOrgId(): String =
+        _onboardingService.value?.orgId?.trim().orEmpty().ifBlank { volunteerPortalServiceOrg.trim() }
+
+    /** True while the admin area is open: « Comptes à valider » and its windows show only there. */
+    val signupReviewVisible: StateFlow<Boolean> get() = _adminPanelActive
+
     /** The admin area opened: checked only when validation or prefill would use the answer. */
     private fun refreshSignupReviewReadinessIfUsed() {
         val settings = settingsManagerCached ?: return

@@ -107,4 +107,84 @@ class SignupFormViewTest {
         )
         assertEquals(listOf("early", "late"), reviewQueue(forms).map { it.formId })
     }
+
+    // region Review window
+
+    private fun answered(prefill: Map<String, String> = emptyMap(), email: String = "lea.martin@gmail.com", phone: String = "+41 79 555 01 42") =
+        SignupFormView(
+            formId = "f1", status = VolunteerSignupForm.STATUS_REVIEW, guest = false, createdAt = 1L, expiresAtMillis = 2L,
+            submittedAt = 3L, reviewedAt = 0L, refusedAt = 0L, reviewRequired = true, onboardingPersonId = "",
+            prefill = prefill, uid = "uid-lea", email = email, firstName = "Léa", lastName = "Martin", phone = phone,
+            dateOfBirth = "2002-03-12", gender = "FEMALE", photoPath = "",
+        )
+
+    private fun rowOf(form: SignupFormView, field: ReviewField) = reviewRows(form).first { it.field == field }
+
+    private fun volunteer(id: String, email: String, portalUid: String = "", org: String = "org") =
+        com.eventmanager.app.data.models.Volunteer(
+            id = id, name = "Léa", lastNameAbbreviation = "M", email = email, phoneNumber = "",
+            firebaseOrgId = org, portalUid = portalUid,
+        )
+
+    @Test
+    fun aValueTheSameAsItsPrefillIsNotMarked() {
+        val form = answered(
+            prefill = mapOf("firstName" to "Léa", "lastName" to "Martin", "email" to " Lea.Martin@gmail.com", "dateOfBirth" to "2002-03-12", "gender" to "FEMALE"),
+        )
+        val rows = reviewRows(form)
+        assertEquals(listOf(ReviewField.NAME, ReviewField.EMAIL, ReviewField.PHONE, ReviewField.BIRTH_DATE, ReviewField.GENDER), rows.map { it.field })
+        assertEquals("Léa Martin", rows.first().value)
+        assertTrue(rows.none { it.changed })
+    }
+
+    @Test
+    fun aPhoneTypedDifferentlyButEqualIsNotMarked() {
+        val form = answered(prefill = mapOf("phone" to "079 555 01 42"))
+        assertFalse(rowOf(form, ReviewField.PHONE).changed)
+    }
+
+    @Test
+    fun aChangedPhoneIsMarked() {
+        val form = answered(prefill = mapOf("phone" to "+41 79 555 01 42", "firstName" to "Lea"), phone = "+41 79 555 01 99")
+        assertTrue(rowOf(form, ReviewField.PHONE).changed)
+        assertEquals("+41 79 555 01 99", rowOf(form, ReviewField.PHONE).value)
+        // The first name differs from its prefill: the whole name is marked.
+        assertTrue(rowOf(form, ReviewField.NAME).changed)
+        assertFalse(rowOf(form, ReviewField.EMAIL).changed)
+    }
+
+    @Test
+    fun aFormWithoutPrefillMarksNothing() {
+        assertTrue(reviewRows(answered()).none { it.changed })
+    }
+
+    @Test
+    fun aVolunteerWithThisEmailAndNoAccountWillBeLinked() {
+        val form = answered()
+        val profile = existingProfile(form, listOf(volunteer("v1", "LEA.martin@gmail.com ")), "org")
+        assertEquals(ExistingProfile.WillLink("Léa M"), profile)
+        // The volunteer who already holds this uid is the one linked.
+        assertEquals(
+            ExistingProfile.WillLink("Léa M"),
+            existingProfile(form, listOf(volunteer("v2", "other@example.org", portalUid = "uid-lea")), "org"),
+        )
+    }
+
+    @Test
+    fun aVolunteerWithThisEmailAndAnotherAccountWillBeDuplicated() {
+        val profile = existingProfile(answered(), listOf(volunteer("v1", "lea.martin@gmail.com", portalUid = "uid-other")), "org")
+        assertEquals(ExistingProfile.WillDuplicate("Léa M"), profile)
+    }
+
+    @Test
+    fun nobodyWithThisEmailGivesNoNotice() {
+        val volunteers = listOf(
+            volunteer("v1", "someone@example.org"),
+            // Same e-mail in another organisation: the processing ignores it.
+            volunteer("v2", "lea.martin@gmail.com", org = "other-org"),
+        )
+        assertNull(existingProfile(answered(), volunteers, "org"))
+    }
+
+    // endregion
 }

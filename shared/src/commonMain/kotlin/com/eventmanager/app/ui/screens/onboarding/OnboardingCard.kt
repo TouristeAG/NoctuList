@@ -98,6 +98,8 @@ fun OnboardingCard(
     modifier: Modifier = Modifier,
     dragModifier: Modifier = Modifier,
     account: AccountDisplay = AccountDisplay.NONE,
+    /** A tap on the « À valider » label; the rest of the card still opens the fiche. */
+    onReviewAccount: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < 0.5f
@@ -172,7 +174,11 @@ fun OnboardingCard(
             }
         }
         if (account != AccountDisplay.NONE) {
-            AccountLabel(account, Modifier.padding(top = if (checks.isEmpty()) 0.dp else 4.dp, bottom = 8.dp))
+            AccountLabel(
+                account,
+                Modifier.padding(top = if (checks.isEmpty()) 0.dp else 4.dp, bottom = 8.dp),
+                onClick = onReviewAccount.takeIf { account == AccountDisplay.TO_REVIEW },
+            )
         }
     }
 }
@@ -183,7 +189,7 @@ fun OnboardingCard(
  * line, never cut: every locale's label is short.
  */
 @Composable
-private fun AccountLabel(account: AccountDisplay, modifier: Modifier = Modifier) {
+private fun AccountLabel(account: AccountDisplay, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     val (container, content) = when (account) {
         AccountDisplay.FORM_SENT, AccountDisplay.CREATING, AccountDisplay.NONE -> pillColors(PillTone.NEUTRAL).let { it.container to it.content }
@@ -201,7 +207,9 @@ private fun AccountLabel(account: AccountDisplay, modifier: Modifier = Modifier)
     }
     Row(
         modifier = modifier
-            .background(container, ChipShape)
+            .clip(ChipShape)
+            .background(container)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(start = 6.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),

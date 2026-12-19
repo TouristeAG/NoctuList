@@ -1,6 +1,22 @@
 package com.eventmanager.app.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.WarningAmber
+import com.eventmanager.app.data.remote.NOCTULIST_FIRESTORE_RULES_VERSION
+import com.eventmanager.app.onboarding.ReviewNotice
+import com.eventmanager.app.onboarding.reviewNotice
+import com.eventmanager.app.resources.onboarding_send_review_off_short
+import com.eventmanager.app.resources.onboarding_send_review_old_rules
+import com.eventmanager.app.resources.onboarding_send_review_old_site
+import com.eventmanager.app.resources.onboarding_send_review_unknown
+import com.eventmanager.app.resources.signup_link_review_on
+import com.eventmanager.app.resources.signup_link_to_review
+import com.eventmanager.app.resources.signup_review_refused
+import com.eventmanager.app.ui.components.settings.PillTone
+import com.eventmanager.app.ui.components.settings.pillColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -269,7 +285,7 @@ private fun ChoiceRow(icon: ImageVector, title: String, body: String, onClick: (
 }
 
 /** Texts of a registration link dialog that name the kind of person being added. */
-private data class SignupLinkTexts(val body: String, val received: String, val done: String)
+internal data class SignupLinkTexts(val body: String, val received: String, val done: String)
 
 /** Creates a single-use registration link and waits for the answer (like the photo request). */
 @Composable
@@ -283,6 +299,7 @@ fun VolunteerSignupLinkDialog(viewModel: EventManagerViewModel, onDismiss: () ->
         ),
         create = { viewModel.createVolunteerSignupForm() },
         onDismiss = onDismiss,
+        volunteer = true,
     )
 }
 
@@ -334,10 +351,14 @@ private fun SignupLinkDialog(
     texts: SignupLinkTexts,
     create: suspend () -> VolunteerSignupForm?,
     onDismiss: () -> Unit,
+    /** A volunteer link: says whether the account will wait for validation, and follows the review. */
+    volunteer: Boolean = false,
 ) {
     var form by remember { mutableStateOf<VolunteerSignupForm?>(null) }
     var failed by remember { mutableStateOf(false) }
     var state by remember { mutableStateOf(SignupFormState.Waiting) }
+    val reviewOn by viewModel.volunteerSignupReviewEnabled.collectAsState()
+    val readiness by viewModel.signupReviewReadiness.collectAsState()
 
     LaunchedEffect(Unit) {
         val created = create()
@@ -348,59 +369,136 @@ private fun SignupLinkDialog(
         while (true) {
             delay(SIGNUP_POLL_MS)
             state = viewModel.checkVolunteerSignupForm(current)
-            if (state == SignupFormState.Completed || state == SignupFormState.Expired) return@LaunchedEffect
+            if (state in SIGNUP_POLL_ENDS) return@LaunchedEffect
         }
     }
 
     val url = form?.let { viewModel.volunteerSignupUrl(it) }.orEmpty()
-    val qr: ImageBitmap? = remember(url) { if (url.isBlank()) null else QRCodeUtils.generateQrImageBitmap(url, 420) }
+    val review = form?.takeIf { volunteer }?.let { created ->
+        if (created.reviewRequired) {
+            SignupLinkReview(stringResource(Res.string.signup_link_review_on), warn = false, waits = true)
+        } else {
+            when (reviewNotice(reviewOn, readiness)) {
+                ReviewNotice.SITE_OUTDATED -> SignupLinkReview(stringResource(Res.string.onboarding_send_review_old_site), warn = true)
+                ReviewNotice.RULES_OUTDATED -> SignupLinkReview(
+                    stringResource(Res.string.onboarding_send_review_old_rules, NOCTULIST_FIRESTORE_RULES_VERSION),
+                    warn = true,
+                )
+                ReviewNotice.UNKNOWN -> SignupLinkReview(stringResource(Res.string.onboarding_send_review_unknown), warn = true)
+                // Off by choice, or ready since: the account of this link is active without validation.
+                ReviewNotice.OFF, ReviewNotice.WILL_WAIT -> SignupLinkReview(stringResource(Res.string.onboarding_send_review_off_short), warn = false)
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.portal_signup_link_title)) },
         text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                when {
-                    failed -> Text(
-                        stringResource(Res.string.portal_signup_link_failed),
-                        color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center,
-                    )
-                    form == null -> {
-                        CircularProgressIndicator(modifier = Modifier.size(32.dp))
-                        Text(stringResource(Res.string.portal_signup_link_creating), style = MaterialTheme.typography.bodyMedium)
-                    }
-                    state == SignupFormState.Completed -> DoneMessage(texts.done)
-                    state == SignupFormState.Expired -> Text(
-                        stringResource(Res.string.portal_signup_link_expired),
-                        color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center,
-                    )
-                    else -> {
-                        Text(texts.body, style = MaterialTheme.typography.bodyMedium)
-                        qr?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.size(200.dp)) }
-                        if (url.isNotBlank()) CopyableUrlBox(url = url)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Text(
-                                if (state == SignupFormState.Submitted) texts.received
-                                else stringResource(Res.string.portal_signup_link_waiting),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
-            }
+            SignupLinkContent(
+                failed = failed,
+                created = form != null,
+                state = state,
+                url = url,
+                texts = texts,
+                review = review,
+            )
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
+}
+
+/** States after which the link dialog stops asking. */
+private val SIGNUP_POLL_ENDS = setOf(SignupFormState.Completed, SignupFormState.Expired, SignupFormState.ToReview, SignupFormState.Refused)
+
+/** The line under the title of a volunteer link: whether its account waits for validation, and why not. */
+internal data class SignupLinkReview(val text: String, val warn: Boolean, val waits: Boolean = false)
+
+/** The body of the link dialog, apart from the view model. */
+@Composable
+internal fun SignupLinkContent(
+    failed: Boolean,
+    created: Boolean,
+    state: SignupFormState,
+    url: String,
+    texts: SignupLinkTexts,
+    review: SignupLinkReview?,
+) {
+    val qr: ImageBitmap? = remember(url) { if (url.isBlank()) null else QRCodeUtils.generateQrImageBitmap(url, 420) }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (review != null && !failed) SignupLinkReviewLine(review)
+        when {
+            failed -> Text(
+                stringResource(Res.string.portal_signup_link_failed),
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
+            !created -> {
+                CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                Text(stringResource(Res.string.portal_signup_link_creating), style = MaterialTheme.typography.bodyMedium)
+            }
+            state == SignupFormState.Completed -> DoneMessage(texts.done)
+            state == SignupFormState.ToReview -> DoneMessage(stringResource(Res.string.signup_link_to_review))
+            state == SignupFormState.Refused -> {
+                Icon(
+                    Icons.Outlined.Block,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(48.dp),
+                )
+                Text(
+                    stringResource(Res.string.signup_review_refused),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            state == SignupFormState.Expired -> Text(
+                stringResource(Res.string.portal_signup_link_expired),
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
+            else -> {
+                Text(texts.body, style = MaterialTheme.typography.bodyMedium)
+                qr?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.size(200.dp)) }
+                if (url.isNotBlank()) CopyableUrlBox(url = url)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        if (state == SignupFormState.Submitted) texts.received
+                        else stringResource(Res.string.portal_signup_link_waiting),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SignupLinkReviewLine(review: SignupLinkReview) {
+    val attention = pillColors(PillTone.ATTENTION)
+    val color = if (review.warn) attention.content else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .then(if (review.warn) Modifier.background(attention.container).padding(horizontal = 12.dp, vertical = 10.dp) else Modifier),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            if (review.warn) Icons.Outlined.WarningAmber else if (review.waits) Icons.Outlined.VerifiedUser else Icons.Outlined.Info,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.padding(top = 1.dp).size(18.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(review.text, style = MaterialTheme.typography.bodyMedium, color = color)
+    }
 }
 
 @Composable

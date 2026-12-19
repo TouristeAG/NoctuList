@@ -113,6 +113,8 @@ internal class OnboardingBoardActions(
     val onMoveColumn: (column: OnboardingColumn, by: Int) -> Unit,
     val onDeleteColumn: (OnboardingColumn) -> Unit,
     val onAddColumn: () -> Unit,
+    /** A tap on a card's « À valider » label: opens the review window of its form. */
+    val onReviewAccount: (OnboardingPerson) -> Unit = {},
 )
 
 /**
@@ -377,6 +379,7 @@ internal fun OnboardingBoardColumn(
                     checks = content.checks,
                     enabled = enabled,
                     onOpen = { actions.onOpen(person) },
+                    onReviewAccount = { actions.onReviewAccount(person) },
                     onToggleCheck = { checkId, on -> actions.onToggleCheck(person, checkId, on) },
                     moveTargets = targets,
                     onMoveTo = { toColumnId -> actions.onMovePerson(person, toColumnId) },

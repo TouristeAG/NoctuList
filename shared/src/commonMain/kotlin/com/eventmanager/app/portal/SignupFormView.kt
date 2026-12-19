@@ -1,5 +1,10 @@
 package com.eventmanager.app.portal
 
+import com.eventmanager.app.data.models.Volunteer
+import com.eventmanager.app.onboarding.emailKey
+import com.eventmanager.app.onboarding.phoneKey
+import com.eventmanager.app.onboarding.phonesMatch
+
 /** One document of volunteerSignupForms as the admin screens read it. Never logged. */
 data class SignupFormView(
     val formId: String,
@@ -88,3 +93,75 @@ fun reviewQueue(forms: List<SignupFormView>): List<SignupFormView> =
     forms
         .filter { !it.guest && it.status == VolunteerSignupForm.STATUS_REVIEW }
         .sortedWith(compareBy<SignupFormView>({ it.submittedAt }, { it.formId }))
+
+/** The lines of the review window, in this order. */
+enum class ReviewField { NAME, EMAIL, PHONE, BIRTH_DATE, GENDER }
+
+/**
+ * One line of the review window. [value] is the answer as given ([ReviewField.BIRTH_DATE] as the form stores it,
+ * [ReviewField.GENDER] as the gender's code): the window formats both. [changed]: the prefill had a value for it
+ * and the answer differs.
+ */
+data class ReviewRow(val field: ReviewField, val value: String, val changed: Boolean)
+
+private fun cleanText(text: String): String = text.trim().replace(Regex("\\s+"), " ").lowercase()
+
+/** True when the prefill held [key] and [answer] is not [same] as it. */
+private fun SignupFormView.differs(key: String, answer: String, same: (String, String) -> Boolean): Boolean {
+    val before = prefill[key]?.takeIf { it.isNotBlank() } ?: return false
+    return !same(before, answer)
+}
+
+private fun sameText(a: String, b: String): Boolean = cleanText(a) == cleanText(b)
+
+private fun sameEmail(a: String, b: String): Boolean = emailKey(a) == emailKey(b)
+
+/** The rule of the duplicates check: `+41 79 555 01 42` is `079 555 01 42`. */
+private fun samePhone(a: String, b: String): Boolean = phoneKey(a) == phoneKey(b) || phonesMatch(a, b)
+
+/** The answers of [form] as the review window lists them, each marked when the person changed its prefill. */
+fun reviewRows(form: SignupFormView): List<ReviewRow> = listOf(
+    ReviewRow(
+        ReviewField.NAME,
+        listOf(form.firstName, form.lastName).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" "),
+        form.differs("firstName", form.firstName, ::sameText) || form.differs("lastName", form.lastName, ::sameText),
+    ),
+    ReviewRow(ReviewField.EMAIL, form.email.trim(), form.differs("email", form.email, ::sameEmail)),
+    ReviewRow(ReviewField.PHONE, form.phone.trim(), form.differs("phone", form.phone, ::samePhone)),
+    ReviewRow(ReviewField.BIRTH_DATE, form.dateOfBirth.trim(), form.differs("dateOfBirth", form.dateOfBirth, ::sameText)),
+    ReviewRow(ReviewField.GENDER, form.gender.trim(), form.differs("gender", form.gender, ::sameText)),
+)
+
+/** What validating [SignupFormView] will do with a volunteer already on the roster. */
+sealed interface ExistingProfile {
+    /** The account is attached to this volunteer's profile. */
+    data class WillLink(val name: String) : ExistingProfile
+
+    /** This volunteer has the e-mail with another account: a second profile is created. */
+    data class WillDuplicate(val name: String) : ExistingProfile
+}
+
+private fun Volunteer.shownName(): String =
+    listOf(name, lastNameAbbreviation).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+
+/**
+ * The volunteer the processing of [form] will meet, as `VolunteerPortalService` decides: the one already holding the
+ * form's uid, else one of [orgId] with the form's e-mail and no account (both linked), else one of [orgId] with the
+ * e-mail and another account (a second profile). Null when nobody matches.
+ */
+fun existingProfile(
+    form: SignupFormView,
+    volunteers: List<Volunteer>,
+    orgId: String,
+): ExistingProfile? {
+    if (form.uid.isNotBlank()) {
+        volunteers.firstOrNull { it.portalUid == form.uid }?.let { return ExistingProfile.WillLink(it.shownName()) }
+    }
+    val email = emailKey(form.email)
+    if (email.isEmpty()) return null
+    val sameEmail = volunteers.filter {
+        emailKey(it.email) == email && (it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId)
+    }
+    sameEmail.firstOrNull { it.portalUid.isBlank() }?.let { return ExistingProfile.WillLink(it.shownName()) }
+    return sameEmail.firstOrNull()?.let { ExistingProfile.WillDuplicate(it.shownName()) }
+}

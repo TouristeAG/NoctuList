@@ -86,6 +86,11 @@ fun VolunteerScreen(
     val portalSignupAvailable = portalEnabled && viewModel?.isVolunteerSignupLinkAvailable() == true
     var showAddChoice by remember { mutableStateOf(false) }
     var showSignupLink by remember { mutableStateOf(false) }
+    // « Comptes à valider »: only in the admin area, and only while a request waits.
+    val reviewVisible = viewModel?.signupReviewVisible?.collectAsState()?.value == true
+    val signupForms = viewModel?.signupForms?.collectAsState()?.value.orEmpty()
+    val reviewCount = if (reviewVisible) com.eventmanager.app.portal.reviewQueue(signupForms).size else 0
+    var showReviewList by remember { mutableStateOf(false) }
     var portalGrant by remember { mutableStateOf<Pair<Volunteer, PortalGrantResult>?>(null) }
     val portalScope = rememberCoroutineScope()
     var showEditDialog by remember { mutableStateOf<Volunteer?>(null) }
@@ -187,6 +192,13 @@ fun VolunteerScreen(
             headerTitleRow()
             if (viewModel != null) {
                 com.eventmanager.app.ui.components.settings.certificate.CertificateReviewCard(viewModel, isPhone = isCompact)
+            }
+            if (reviewCount > 0) {
+                com.eventmanager.app.ui.components.SignupReviewRow(
+                    count = reviewCount,
+                    onClick = { showReviewList = true },
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
         }
     }
@@ -309,6 +321,14 @@ fun VolunteerScreen(
                 showSignupLink = true
             },
             onDismiss = { showAddChoice = false },
+        )
+    }
+
+    if (showReviewList && viewModel != null && reviewVisible) {
+        com.eventmanager.app.ui.components.SignupReviewListDialog(
+            viewModel = viewModel,
+            compact = isCompact,
+            onDismiss = { showReviewList = false },
         )
     }
 

@@ -21,6 +21,27 @@ class CardCreationOutcomesTest {
     }
 
     @Test
+    fun twoResultsAreShownOneAfterTheOther() {
+        val o = CardCreationOutcomes()
+        val other = saved.copy(id = "v2", name = "Hugo")
+        o.record(o.generation, "p1", typed, saved, marked = true, grant = PortalGrantResult.Created("first"))
+        o.record(o.generation, "p2", typed, other, marked = true, grant = PortalGrantResult.Created("second"))
+        // The second result waits behind the first one instead of replacing it.
+        assertEquals(saved to PortalGrantResult.Created("first"), o.grant.value)
+        o.consumeGrant()
+        assertEquals(other to PortalGrantResult.Created("second"), o.grant.value)
+        o.consumeGrant()
+        assertNull(o.grant.value)
+        // A clear empties every held result.
+        o.record(o.generation, "p1", typed, saved, marked = true, grant = PortalGrantResult.Created("third"))
+        o.record(o.generation, "p2", typed, other, marked = true, grant = PortalGrantResult.Created("fourth"))
+        o.clear()
+        assertNull(o.grant.value)
+        o.consumeGrant()
+        assertNull(o.grant.value)
+    }
+
+    @Test
     fun everythingIsForgottenOnClear() {
         val o = CardCreationOutcomes()
         o.record(o.generation, "p1", typed, saved, marked = false, grant = PortalGrantResult.Created("secret"))

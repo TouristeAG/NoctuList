@@ -2467,7 +2467,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="certificate_review_nothing">Aucun job à attester pour cette période et ces types.</string>
     <string name="certificate_review_sent_back">Revenue à valider : %1$s</string>
     <string name="certificate_review_refuse">Refuser</string>
-    <string name="certificate_review_refuse_title">Refuser cette demande ?</string>
+    <string name="certificate_review_refuse_title">Refuser cette demande&#160;?</string>
     <string name="certificate_review_refuse_note">Motif (facultatif)</string>
     <string name="certificate_review_refuse_hint">Le bénévole voit le motif dans son espace. Aucun e-mail n'est envoyé.</string>
     <string name="certificate_review_approve">Valider et envoyer</string>
@@ -3798,4 +3798,28 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="signup_mail_closing">À bientôt,</string>
     <string name="onboarding_send_link_closed">Ce lien ne marche plus. Ferme cette fenêtre pour en créer un autre.</string>
     <string name="onboarding_send_mail_bad_address">L'adresse e-mail de la fiche n'est pas valide</string>
+    <string name="signup_review_label">Validation</string>
+    <string name="signup_review_title">%1$s a rempli le formulaire</string>
+    <string name="signup_review_intro">Son compte est provisoire jusqu'à ta validation.</string>
+    <string name="signup_review_name">Nom</string>
+    <string name="signup_review_changed">Modifié par %1$s</string>
+    <string name="signup_review_photo">Photo</string>
+    <string name="signup_review_photo_added">Ajoutée</string>
+    <string name="signup_review_photo_none">Aucune</string>
+    <string name="signup_review_will_link">Un bénévole existe déjà avec cet e-mail&#160;: %1$s. Valider reliera le compte à ce profil.</string>
+    <string name="signup_review_will_duplicate">%1$s a déjà un compte avec cet e-mail. Valider créera un second profil.</string>
+    <string name="signup_review_validate">Valider</string>
+    <string name="signup_review_refuse">Refuser et supprimer</string>
+    <string name="signup_review_refuse_title">Refuser cette demande&#160;?</string>
+    <string name="signup_review_refuse_body">Le formulaire et la photo sont supprimés. Le compte de connexion créé par ce formulaire aussi, quand le site a son serveur. C'est définitif.</string>
+    <string name="signup_review_validated">Compte validé. Le profil arrive dans les bénévoles.</string>
+    <string name="signup_review_refused">Demande refusée</string>
+    <string name="signup_review_already">Déjà traitée sur un autre appareil</string>
+    <string name="signup_review_failed">L'action n'a pas abouti. Vérifie la connexion.</string>
+    <string name="signup_review_row">Comptes à valider</string>
+    <string name="signup_review_filled_on">Remplie le %1$s</string>
+    <string name="signup_review_from_onboarding">Intégration</string>
+    <string name="signup_review_list_empty">Plus aucun compte à valider</string>
+    <string name="signup_link_review_on">Le compte attendra ta validation.</string>
+    <string name="signup_link_to_review">Inscription reçue. Elle attend ta validation.</string>
 </resources>

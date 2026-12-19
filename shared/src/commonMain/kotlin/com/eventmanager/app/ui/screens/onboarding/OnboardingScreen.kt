@@ -105,6 +105,7 @@ import com.eventmanager.app.resources.save
 import com.eventmanager.app.resources.update_required_message
 import com.eventmanager.app.ui.components.settings.SettingsNotice
 import com.eventmanager.app.ui.components.PortalGrantResultDialog
+import com.eventmanager.app.ui.components.SignupReviewDialog
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -377,6 +378,8 @@ private fun BoardContent(
     var openId by remember { mutableStateOf<String?>(null) }
     // Saved: a theme or language change recreates the screen and must not close the window.
     var sendingId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The request open in the review window, by form id: from the fiche's « Relire » or the card's « À valider ».
+    var reviewingId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var archivesOpen by remember { mutableStateOf(false) }
     val openAdd: () -> Unit = { if (editable) adding = true }
@@ -417,6 +420,7 @@ private fun BoardContent(
             }
         },
         onAddColumn = { if (editable && board.columns.size < OnboardingLimits.COLUMNS) dialog = ColumnDialog.Add },
+        onReviewAccount = { person -> person.account.formId.takeIf { it.isNotBlank() }?.let { reviewingId = it } },
     )
     val content = OnboardingBoardContent(
         columns = shown,
@@ -510,7 +514,7 @@ private fun BoardContent(
             onClose = { openId = null },
             onSendForm = { sendingId = it.id },
             onShowLink = { sendingId = it.id },
-            onReview = {}, // Task 9
+            onReview = { form -> reviewingId = form.formId },
         )
     }
 
@@ -533,11 +537,29 @@ private fun BoardContent(
         }
     }
 
-    // The one-time password of « Créer à la main », held by the view model: shown here whether or not the fiche
-    // that asked for it is still open.
+    // The review window follows its form live; it opens only on a form the list knows, and stays on it once seen
+    // (a refused form is deleted a moment after the refusal, and the window still says so).
+    val liveReviewed = reviewingId?.let { id -> forms.firstOrNull { it.formId == id } }
+    var reviewedSeen by remember(reviewingId) { mutableStateOf<com.eventmanager.app.portal.SignupFormView?>(null) }
+    if (liveReviewed != null && liveReviewed != reviewedSeen) SideEffect { reviewedSeen = liveReviewed }
+    val reviewed = liveReviewed ?: reviewedSeen
+    LaunchedEffect(reviewingId, formsLoaded, reviewed == null) {
+        if (reviewingId != null && formsLoaded && reviewed == null) reviewingId = null
+    }
+    if (reviewed != null) {
+        key(reviewed.formId) {
+            SignupReviewDialog(viewModel = viewModel, form = reviewed, compact = compact, onDismiss = { reviewingId = null })
+        }
+    }
+
+    // The one-time passwords of « Créer à la main », held by the view model: shown here whether or not the fiche
+    // that asked for them is still open, one after the other.
     val cardGrant by viewModel.onboardingPortalGrant.collectAsState()
-    cardGrant?.let { (volunteer, result) ->
-        PortalGrantResultDialog(viewModel, volunteer, result, onDismiss = { viewModel.consumeOnboardingPortalGrant() })
+    cardGrant?.let { held ->
+        key(held) {
+            val (volunteer, result) = held
+            PortalGrantResultDialog(viewModel, volunteer, result, onDismiss = { viewModel.consumeOnboardingPortalGrant() })
+        }
     }
 
     if (adding) {
