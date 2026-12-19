@@ -846,7 +846,15 @@ actual fun AppRootContent(
                                         jobTypeConfigs = jobTypeConfigs,
                                         scrollBehavior = settingsManager.getScrollBehavior()
                                     )
-                                    AdminTab.Onboarding -> OnboardingScreen(viewModel, isPhone = false, modifier = Modifier.fillMaxSize())
+                                    AdminTab.Onboarding -> OnboardingScreen(
+                                        viewModel,
+                                        isPhone = false,
+                                        modifier = Modifier.fillMaxSize(),
+                                        onOpenFormSettings = {
+                                            viewModel.requestSettingsPage(com.eventmanager.app.ui.components.settings.nav.SettingsPageId.Onboarding)
+                                            selectedTab = AdminTab.Settings.index
+                                        },
+                                    )
                                     AdminTab.Settings -> settingsStateHolder.SaveableStateProvider("settings") {
                                         SettingsScreen(
                                             viewModel = viewModel,

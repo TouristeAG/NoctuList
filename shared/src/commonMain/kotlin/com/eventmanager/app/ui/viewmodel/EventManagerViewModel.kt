@@ -512,6 +512,42 @@ class EventManagerViewModel(
     private var onboardingServiceOrg: String = ""
     private var onboardingServiceJobs: List<kotlinx.coroutines.Job> = emptyList()
 
+    private val _onboardingChecking = MutableStateFlow(false)
+
+    /** True while this device reads the linked form. */
+    val onboardingChecking: StateFlow<Boolean> = _onboardingChecking.asStateFlow()
+
+    private val _onboardingCheckAbility = MutableStateFlow(com.eventmanager.app.onboarding.CheckAbility.NO_SOURCE)
+
+    /** What this device can do with the linked form; NO_SOURCE while the board service is off. */
+    val onboardingCheckAbility: StateFlow<com.eventmanager.app.onboarding.CheckAbility> = _onboardingCheckAbility.asStateFlow()
+
+    /** One check at a time on this device: tried, never queued. */
+    private val onboardingCheckMutex = Mutex()
+    private var onboardingChecker: com.eventmanager.app.onboarding.OnboardingChecker? = null
+    private var onboardingCheckJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Source key of the form a read on this device answered `NO_CONSENT` for, "" when none. Kept in memory only: the
+     * next opening of the admin area tries again, quietly. Cleared once consent is given.
+     */
+    private val onboardingConsentRefusedFor = MutableStateFlow("")
+
+    private val onboardingGoogleAuth by lazy { createGoogleUserApiAuth(platformContext) }
+
+    private val _settingsPageRequest = MutableStateFlow<com.eventmanager.app.ui.components.settings.nav.SettingsPageId?>(null)
+
+    /** A settings page another screen asked to open; the settings screen opens it, then consumes it. */
+    val settingsPageRequest: StateFlow<com.eventmanager.app.ui.components.settings.nav.SettingsPageId?> = _settingsPageRequest.asStateFlow()
+
+    fun requestSettingsPage(page: com.eventmanager.app.ui.components.settings.nav.SettingsPageId) {
+        _settingsPageRequest.value = page
+    }
+
+    fun consumeSettingsPageRequest() {
+        _settingsPageRequest.value = null
+    }
+
     private val _onboardingRulesOutdated = MutableStateFlow(false)
 
     /**
@@ -3975,10 +4011,33 @@ class EventManagerViewModel(
             serverReachable = ::isOnboardingServerReachable,
         )
         onboardingServiceOrg = org
+        val http = com.eventmanager.app.onboarding.google.GoogleUserHttp(onboardingGoogleAuth)
+        onboardingChecker = com.eventmanager.app.onboarding.OnboardingChecker(
+            service = service,
+            sheets = com.eventmanager.app.onboarding.google.GoogleSheetsReader(http, com.eventmanager.app.data.utils.AppTimeZone.zoneId),
+            forms = com.eventmanager.app.onboarding.google.GoogleFormsReader(http, System::currentTimeMillis),
+            // Reads the token store, may refresh it: the checker runs on Dispatchers.IO.
+            credentialReady = { onboardingGoogleAuth.requestInitializer() != null },
+        )
         service.start()
         onboardingServiceJobs = listOf(
             viewModelScope.launch {
                 service.people.collect { _onboardingUnseenCount.value = com.eventmanager.app.onboarding.unseenCount(it) }
+            },
+            viewModelScope.launch {
+                combine(service.source, onboardingConsentRefusedFor) { source, refusedFor ->
+                    com.eventmanager.app.onboarding.checkAbility(
+                        source = source,
+                        googleSupported = onboardingGoogleAuth.isSupported,
+                        consentRefused = refusedFor.isNotEmpty() && refusedFor == com.eventmanager.app.onboarding.onboardingSourceKey(source),
+                    )
+                }.collect { _onboardingCheckAbility.value = it }
+            },
+            viewModelScope.launch {
+                // The admin area was opened: one check once the board is there and the server answers.
+                service.loaded.first { it }
+                while (!isOnboardingServerReachable()) delay(ONBOARDING_PURGE_RETRY_MS)
+                startOnboardingCheck(service)
             },
             viewModelScope.launch {
                 service.loaded.first { it }
@@ -4034,9 +4093,86 @@ class EventManagerViewModel(
             _onboardingRulesOutdated.value = false
         }
         ensureOnboardingService()
+        val service = _onboardingService.value ?: return
+        if (!service.loaded.value) return // The opening check of the admin area comes once it has loaded.
+        val lastCheckAt = service.intake.value?.lastCheckAt ?: 0L
+        if (com.eventmanager.app.onboarding.shouldAutoCheck(lastCheckAt, System.currentTimeMillis())) startOnboardingCheck(service)
+    }
+
+    /** The admin asked to check the linked form now. */
+    fun checkOnboardingForm() {
+        val service = _onboardingService.value ?: return
+        startOnboardingCheck(service)
+    }
+
+    /**
+     * Reads the whole linked form again and updates the cards ([com.eventmanager.app.onboarding.ImportMode.REIMPORT]).
+     * [onDone] gets null when nothing could run (another check is running, the form cannot be read here, the update
+     * lock, no server) or the read failed.
+     */
+    fun reimportOnboardingForm(onDone: (com.eventmanager.app.onboarding.ImportResult?) -> Unit) {
+        val service = _onboardingService.value ?: return onDone(null)
+        val started = startOnboardingCheck(service, reimport = true) { outcome ->
+            onDone((outcome as? com.eventmanager.app.onboarding.CheckOutcome.Imported)?.result)
+        }
+        if (!started) onDone(null)
+    }
+
+    /**
+     * Starts one check of the linked form for [service] when this device can read it, the update lock is not
+     * engaged, the server answers, and no other check runs. Never asks for Google consent: a `NO_CONSENT` answer only
+     * marks the form, the board then says so. False when nothing was started.
+     */
+    private fun startOnboardingCheck(
+        service: com.eventmanager.app.onboarding.OnboardingService,
+        reimport: Boolean = false,
+        onDone: (com.eventmanager.app.onboarding.CheckOutcome) -> Unit = {},
+    ): Boolean {
+        val checker = onboardingChecker ?: return false
+        if (_onboardingService.value !== service || !service.loaded.value) return false
+        if (onboardingAbilityOf(service) != com.eventmanager.app.onboarding.CheckAbility.CAN_CHECK) return false
+        if (RequiredUpdateLock.isEngaged || !isOnboardingServerReachable()) return false
+        if (!onboardingCheckMutex.tryLock()) return false
+        _onboardingChecking.value = true
+        val job = viewModelScope.launch {
+            val key = com.eventmanager.app.onboarding.onboardingSourceKey(service.source.value)
+            val outcome = try {
+                withContext(Dispatchers.IO) { if (reimport) checker.reimport() else checker.check() }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.w(VM_LOG_TAG, "Onboarding check failed: ${e::class.simpleName}")
+                com.eventmanager.app.onboarding.CheckOutcome.NothingToRead
+            }
+            if (outcome == com.eventmanager.app.onboarding.CheckOutcome.ConsentNeeded) onboardingConsentRefusedFor.value = key
+            onDone(outcome)
+        }
+        // Runs however the job ends, even when it is cancelled before it started.
+        job.invokeOnCompletion {
+            _onboardingChecking.value = false
+            onboardingCheckMutex.unlock()
+        }
+        onboardingCheckJob = job
+        return true
+    }
+
+    /** [com.eventmanager.app.onboarding.checkAbility] for the form [service] shows now. */
+    private fun onboardingAbilityOf(service: com.eventmanager.app.onboarding.OnboardingService): com.eventmanager.app.onboarding.CheckAbility {
+        val source = service.source.value
+        val refusedFor = onboardingConsentRefusedFor.value
+        return com.eventmanager.app.onboarding.checkAbility(
+            source = source,
+            googleSupported = onboardingGoogleAuth.isSupported,
+            consentRefused = refusedFor.isNotEmpty() && refusedFor == com.eventmanager.app.onboarding.onboardingSourceKey(source),
+        )
     }
 
     private fun stopOnboardingService() {
+        onboardingCheckJob?.cancel()
+        onboardingCheckJob = null
+        onboardingChecker = null
+        onboardingConsentRefusedFor.value = ""
+        _onboardingCheckAbility.value = com.eventmanager.app.onboarding.CheckAbility.NO_SOURCE
         onboardingServiceJobs.forEach { it.cancel() }
         onboardingServiceJobs = emptyList()
         _onboardingService.value?.stop()

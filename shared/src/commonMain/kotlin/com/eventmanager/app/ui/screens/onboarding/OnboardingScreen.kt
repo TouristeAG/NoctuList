@@ -65,7 +65,10 @@ import com.eventmanager.app.data.remote.FirebaseSyncTransport
 import com.eventmanager.app.data.remote.NOCTULIST_FIRESTORE_RULES_VERSION
 import com.eventmanager.app.data.update.RequiredUpdateLock
 import com.eventmanager.app.data.utils.NanoIdGenerator
+import com.eventmanager.app.onboarding.CheckAbility
 import com.eventmanager.app.onboarding.OnboardingBoard
+import com.eventmanager.app.onboarding.checkLine
+import com.eventmanager.app.onboarding.checkStatus
 import com.eventmanager.app.onboarding.OnboardingColumn
 import com.eventmanager.app.onboarding.OnboardingDefaultsResult
 import com.eventmanager.app.onboarding.OnboardingField
@@ -229,9 +232,17 @@ private fun rememberIsOrgAdmin(): Boolean? {
     return isOrgAdmin
 }
 
-/** The Intégration tab: the board of people who signed up, in their columns. */
+/**
+ * The Intégration tab: the board of people who signed up, in their columns. [onOpenFormSettings] opens the settings
+ * page of the space (where the form is linked); without it the empty board does not offer to link one.
+ */
 @Composable
-fun OnboardingScreen(viewModel: EventManagerViewModel, isPhone: Boolean, modifier: Modifier = Modifier) {
+fun OnboardingScreen(
+    viewModel: EventManagerViewModel,
+    isPhone: Boolean,
+    modifier: Modifier = Modifier,
+    onOpenFormSettings: (() -> Unit)? = null,
+) {
     val service by viewModel.onboardingService.collectAsState()
     val readOnly = rememberOnboardingReadOnlyReason(viewModel)
     val noService = rememberOnboardingNoService(viewModel, waiting = service == null)
@@ -255,13 +266,19 @@ fun OnboardingScreen(viewModel: EventManagerViewModel, isPhone: Boolean, modifie
                 }
             }
         } else {
-            OnboardingServiceContent(current, compact, readOnly)
+            OnboardingServiceContent(viewModel, current, compact, readOnly, onOpenFormSettings)
         }
     }
 }
 
 @Composable
-private fun OnboardingServiceContent(service: OnboardingService, compact: Boolean, readOnly: OnboardingReadOnlyReason?) {
+private fun OnboardingServiceContent(
+    viewModel: EventManagerViewModel,
+    service: OnboardingService,
+    compact: Boolean,
+    readOnly: OnboardingReadOnlyReason?,
+    onOpenFormSettings: (() -> Unit)?,
+) {
     val people by service.people.collectAsState()
     val board by service.board.collectAsState()
     val fields by service.fields.collectAsState()
@@ -281,6 +298,7 @@ private fun OnboardingServiceContent(service: OnboardingService, compact: Boolea
         OnboardingAccess.UNAVAILABLE -> UnavailableContent(compact)
         OnboardingAccess.READ_ONLY, OnboardingAccess.EDIT -> if (shownBoard != null) {
             BoardContent(
+                viewModel = viewModel,
                 service = service,
                 board = shownBoard,
                 people = people,
@@ -288,6 +306,7 @@ private fun OnboardingServiceContent(service: OnboardingService, compact: Boolea
                 compact = compact,
                 editable = access == OnboardingAccess.EDIT,
                 readOnlyReason = if (access == OnboardingAccess.EDIT) null else readOnly,
+                onOpenFormSettings = onOpenFormSettings,
             )
         }
     }
@@ -302,6 +321,7 @@ private sealed interface ColumnDialog {
 
 @Composable
 private fun BoardContent(
+    viewModel: EventManagerViewModel,
     service: OnboardingService,
     board: OnboardingBoard,
     people: List<OnboardingPerson>,
@@ -309,8 +329,14 @@ private fun BoardContent(
     compact: Boolean,
     editable: Boolean,
     readOnlyReason: OnboardingReadOnlyReason?,
+    onOpenFormSettings: (() -> Unit)?,
 ) {
     val scope = rememberCoroutineScope()
+    val source by service.source.collectAsState()
+    val intake by service.intake.collectAsState()
+    val ability by viewModel.onboardingCheckAbility.collectAsState()
+    val checking by viewModel.onboardingChecking.collectAsState()
+    val checkLine = checkLine(checkStatus(source, intake, ability, checking), ability, source?.kind)
     var query by remember { mutableStateOf("") }
     var dialog by remember { mutableStateOf<ColumnDialog?>(null) }
 
@@ -393,9 +419,24 @@ private fun BoardContent(
                 onQuery = { query = it },
                 addEnabled = editable,
                 onAdd = openAdd,
+                status = checkLine?.let { line ->
+                    {
+                        FormCheckStatus(
+                            line = line,
+                            canCheck = ability == CheckAbility.CAN_CHECK,
+                            running = checking,
+                            // The same signals as every other action: the update lock and the server.
+                            checkEnabled = editable,
+                            onCheck = viewModel::checkOnboardingForm,
+                            onOpenSettings = onOpenFormSettings,
+                        )
+                    }
+                },
             )
             if (readOnlyReason != null) ReadOnlyLine(readOnlyReason, compact)
             when {
+                activeCount == 0 && source == null && onOpenFormSettings != null && rememberIsOrgAdmin() == true ->
+                    EmptyLinkLine(compact, onLink = onOpenFormSettings)
                 activeCount == 0 -> EmptyLine(stringResource(Res.string.onboarding_empty), compact)
                 shownCount == 0 && query.isNotBlank() -> EmptyLine(stringResource(Res.string.onboarding_search_empty), compact)
             }
@@ -498,8 +539,16 @@ private fun BoardContent(
     }
 }
 
+/** Title, state of the linked form ([status], absent without a form), search field and « Ajouter », as in the mockup. */
 @Composable
-private fun TopBar(compact: Boolean, query: String, onQuery: (String) -> Unit, addEnabled: Boolean, onAdd: () -> Unit) {
+private fun TopBar(
+    compact: Boolean,
+    query: String,
+    onQuery: (String) -> Unit,
+    addEnabled: Boolean,
+    onAdd: () -> Unit,
+    status: (@Composable () -> Unit)?,
+) {
     if (compact) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
@@ -509,6 +558,7 @@ private fun TopBar(compact: Boolean, query: String, onQuery: (String) -> Unit, a
                 Title(Modifier.weight(1f))
                 AddButton(enabled = addEnabled, onClick = onAdd)
             }
+            status?.invoke()
             SearchPill(query = query, onQuery = onQuery, modifier = Modifier.fillMaxWidth())
         }
     } else {
@@ -517,7 +567,9 @@ private fun TopBar(compact: Boolean, query: String, onQuery: (String) -> Unit, a
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Title(Modifier.weight(1f))
+            Title()
+            // The state follows the title; what is left of the width pushes the search field to the end.
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { status?.invoke() }
             SearchPill(query = query, onQuery = onQuery, modifier = Modifier.width(220.dp))
             AddButton(enabled = addEnabled, onClick = onAdd)
         }

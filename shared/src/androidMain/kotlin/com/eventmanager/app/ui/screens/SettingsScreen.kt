@@ -2021,6 +2021,18 @@ actual fun SettingsScreen(
     var showSpacesSettings by remember { mutableStateOf(false) }
     var showPhotoBoothAdmin by remember { mutableStateOf(false) }
     var showOnboardingSettings by remember { mutableStateOf(false) }
+    // Another screen asked for a page (the Intégration board's « Relier un formulaire »): open it once.
+    val pageRequest by viewModel.settingsPageRequest.collectAsState()
+    LaunchedEffect(pageRequest) {
+        val requested = pageRequest ?: return@LaunchedEffect
+        viewModel.consumeSettingsPageRequest()
+        if (requested != SettingsPageId.Onboarding || !enabledSpaces.onboarding) return@LaunchedEffect
+        showOnboardingSettings = true
+        if (variant == SettingsScreenVariant.Full) {
+            openTarget = SettingsNavTarget(SettingsPageId.Onboarding, null)
+            anchorRequest++
+        }
+    }
     val navIsFirebase =
         settingsManager.getBackendType() == com.eventmanager.app.data.remote.BackendType.FIREBASE
     val navGroups = remember(variant, enabledSpaces, guestFormsEnabled, navIsFirebase) {

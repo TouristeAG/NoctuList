@@ -267,9 +267,16 @@ class OnboardingService(
         return importBatch(batch.copy(keyToField = mapping.keyToField), ImportMode.NEW_ONLY, recordCheck = false)
     }
 
-    /** Stores a check that could not read the form. The cursor is not touched. */
-    suspend fun recordCheckFailure(code: String): Boolean {
+    /**
+     * Stores a check that could not read the form. The cursor is not touched. With [sourceKey] (the form that was
+     * read), nothing is stored once another form is linked or being linked on this device.
+     */
+    suspend fun recordCheckFailure(code: String, sourceKey: String? = null): Boolean {
         if (!_loaded.value) return false
+        if (sourceKey != null) {
+            val current = synchronized(pendingLock) { pendingSourceKey ?: onboardingSourceKey(_source.value) }
+            if (current != sourceKey) return false
+        }
         val now = clock()
         return write(
             OnboardingPaths.CONFIG,

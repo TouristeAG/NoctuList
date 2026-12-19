@@ -295,6 +295,13 @@ actual fun SettingsScreen(
             openTarget(SettingsNavTarget(SettingsPageId.Association, SettingsChildId.AssociationLogo))
         }
     }
+    // Another screen asked for a page (the Intégration board's « Relier un formulaire »): open it once.
+    val pageRequest by viewModel.settingsPageRequest.collectAsState()
+    LaunchedEffect(pageRequest, navGroups) {
+        val requested = pageRequest ?: return@LaunchedEffect
+        viewModel.consumeSettingsPageRequest()
+        navPages.firstOrNull { it.id == requested }?.let { openTarget(it.defaultTarget()) }
+    }
     LaunchedEffect(navGroups) {
         // A page can disappear while it is open (a space switched off, a backend change).
         val page = navPages.firstOrNull { it.id == selectedTarget.page }

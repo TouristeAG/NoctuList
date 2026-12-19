@@ -1555,7 +1555,14 @@ if (pageAnimationsEnabled) {
                             screenState == "tab:3" -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
                             screenState == "tab:4" -> key("benefits") { BenefitsScreenWithViewModel(viewModel) }
                             screenState == "tab:6" -> key("onboarding") {
-                                OnboardingScreen(viewModel, isPhone = !isTablet())
+                                OnboardingScreen(
+                                viewModel,
+                                isPhone = !isTablet(),
+                                onOpenFormSettings = {
+                                    viewModel.requestSettingsPage(com.eventmanager.app.ui.components.settings.nav.SettingsPageId.Onboarding)
+                                    selectedTab = AdminTab.Settings.index
+                                },
+                            )
                             }
                             screenState == "tab:5" -> key("settings") {
                                 settingsStateHolder.SaveableStateProvider("settings") {
@@ -1680,7 +1687,14 @@ if (pageAnimationsEnabled) {
                         selectedTab == 3 -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
                         selectedTab == 4 -> key("benefits") { BenefitsScreenWithViewModel(viewModel) }
                         selectedTab == AdminTab.Onboarding.index && AdminTab.Onboarding in adminTabs -> key("onboarding") {
-                            OnboardingScreen(viewModel, isPhone = !isTablet())
+                            OnboardingScreen(
+                                viewModel,
+                                isPhone = !isTablet(),
+                                onOpenFormSettings = {
+                                    viewModel.requestSettingsPage(com.eventmanager.app.ui.components.settings.nav.SettingsPageId.Onboarding)
+                                    selectedTab = AdminTab.Settings.index
+                                },
+                            )
                         }
                         selectedTab == 5 -> key("settings") {
                             settingsStateHolder.SaveableStateProvider("settings") {
