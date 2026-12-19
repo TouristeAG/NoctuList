@@ -379,7 +379,7 @@ internal fun OnboardingSendFormDialog(
             mail = mail,
             canMail = canMail,
             blockedReason = readOnlyText,
-            closed = closure ?: LinkClosure.GONE.takeIf { link == null },
+            closed = closure ?: LinkClosure.GONE.takeIf { link == null && formsLoaded },
         )
     } else {
         null

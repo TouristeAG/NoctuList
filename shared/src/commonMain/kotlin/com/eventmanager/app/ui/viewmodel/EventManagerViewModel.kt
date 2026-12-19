@@ -4910,11 +4910,14 @@ class EventManagerViewModel(
         texts: com.eventmanager.app.email.SignupMailTexts,
     ): com.eventmanager.app.email.FormMailResult {
         if (!signupAdminActionsAllowed()) return com.eventmanager.app.email.FormMailResult.UNAVAILABLE
-        // Only the link of a form still OPEN and in date, as the list read it, may leave.
+        // Only the link of a form still OPEN and in date may leave. A form the list does not hold yet (the listener
+        // is a beat behind a creation) is judged on the form that was passed.
         val live = _signupForms.value.firstOrNull { it.formId == form.formId }
-        if (live == null || live.status != VolunteerSignupForm.STATUS_OPEN || live.expiresAtMillis <= System.currentTimeMillis()) {
+        val now = System.currentTimeMillis()
+        if (live != null && (live.status != VolunteerSignupForm.STATUS_OPEN || live.expiresAtMillis <= now)) {
             return com.eventmanager.app.email.FormMailResult.UNAVAILABLE
         }
+        if (form.expiresAtMillis in 1..now) return com.eventmanager.app.email.FormMailResult.UNAVAILABLE
         val recipient = com.eventmanager.app.portal.PortalInputValidator.cleanEmail(to) ?: return com.eventmanager.app.email.FormMailResult.FAILED
         val link = volunteerSignupUrl(form).trim()
         if (link.isEmpty()) return com.eventmanager.app.email.FormMailResult.UNAVAILABLE
