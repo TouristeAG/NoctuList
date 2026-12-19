@@ -212,4 +212,30 @@ class OnboardingPrefillTest {
         assertEquals("Léane", row(corrected, PrefillField.FIRST_NAME).value)
         assertEquals(rows.filter { it.field != PrefillField.FIRST_NAME }, corrected.filter { it.field != PrefillField.FIRST_NAME })
     }
+
+    private fun fieldName(field: PrefillField): String = when (field) {
+        PrefillField.FIRST_NAME -> "Prénom"
+        PrefillField.LAST_NAME -> "Nom"
+        PrefillField.EMAIL -> "E-mail"
+        PrefillField.PHONE -> "Téléphone"
+        PrefillField.BIRTH_DATE -> "Date de naissance"
+        PrefillField.GENDER -> "Genre"
+    }
+
+    @Test
+    fun theSummaryNamesTheChosenFieldsInOrder() {
+        assertEquals(
+            "Prénom, nom, e-mail, téléphone",
+            prefillSummary(DEFAULT_PREFILL_FIELDS, ::fieldName, "Aucun champ choisi"),
+        )
+        assertEquals(
+            "Nom, genre",
+            prefillSummary(setOf(PrefillField.GENDER, PrefillField.LAST_NAME), ::fieldName, "Aucun champ choisi"),
+        )
+    }
+
+    @Test
+    fun anEmptyChoiceHasItsOwnLine() {
+        assertEquals("Aucun champ choisi", prefillSummary(emptySet(), ::fieldName, "Aucun champ choisi"))
+    }
 }

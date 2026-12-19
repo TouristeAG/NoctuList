@@ -3830,4 +3830,19 @@
     <string name="signup_review_list_empty">沒有待核准的帳號了</string>
     <string name="signup_link_review_on">帳號會等待你的核准。</string>
     <string name="signup_link_to_review">已收到報名，正在等待你的核准。</string>
+    <string name="signup_review_setting">啟用帳號前先進行驗證</string>
+    <string name="signup_review_setting_hint">被拒絕的帳號會被刪除</string>
+    <string name="signup_review_setting_old_site">尚未生效：已發佈的網站版本太舊。請重新發佈。</string>
+    <string name="signup_review_setting_old_rules">尚未生效：已發佈的 Firestore 規則太舊（需要版本 %1$d）。</string>
+    <string name="signup_review_setting_unknown">無法檢查網站。在此之前，帳號會不經驗證直接啟用。</string>
+    <string name="onboarding_accounts_help">建立帳號的表單從資料卡寄出。你在這裡選擇預設預先填入的內容。帳號驗證在線上功能中設定，因為它也適用於從志工畫面建立的表單。</string>
+    <string name="onboarding_accounts_prefill">預先填入 NoctuList 表單</string>
+    <string name="onboarding_accounts_prefill_none">未選擇任何欄位</string>
+    <string name="onboarding_accounts_choose">選擇</string>
+    <string name="onboarding_accounts_review_on">已開啟</string>
+    <string name="onboarding_accounts_review_off">已關閉</string>
+    <string name="onboarding_accounts_review_waiting">已開啟，等待網站或規則</string>
+    <string name="onboarding_accounts_open_online">開啟線上功能</string>
+    <string name="onboarding_duplicates_setting">標示已是志工的人</string>
+    <string name="onboarding_duplicates_setting_hint">電子郵件或電話相同</string>
 </resources>

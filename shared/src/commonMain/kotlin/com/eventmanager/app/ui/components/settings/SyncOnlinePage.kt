@@ -232,6 +232,7 @@ private fun PortalOptions(b: SyncSettingsBindings, canEdit: Boolean) {
         enabled = canEdit,
         onCheckedChange = b.onVolunteerPortalAutoAccessChange,
     )
+    SignupReviewOption(b, canEdit)
     SettingsSwitchRow(
         title = stringResource(Res.string.portal_guest_space_enabled),
         subtitle = null,
@@ -499,5 +500,35 @@ private fun PortalGoogleAutoOptions(b: SyncSettingsBindings, canEdit: Boolean) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** The validation switch, with the reason it is not active yet when the site or the rules cannot honour it. */
+@Composable
+private fun SignupReviewOption(b: SyncSettingsBindings, canEdit: Boolean) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { b.onSignupReviewShown() }
+    SettingsSwitchRow(
+        title = stringResource(Res.string.signup_review_setting),
+        subtitle = stringResource(Res.string.signup_review_setting_hint),
+        checked = b.signupReviewEnabled,
+        enabled = canEdit,
+        onCheckedChange = b.onSignupReviewEnabledChange,
+    )
+    val notice = if (b.signupReviewEnabled) b.signupReviewNotice else com.eventmanager.app.onboarding.ReviewNotice.OFF
+    val line = when (notice) {
+        com.eventmanager.app.onboarding.ReviewNotice.SITE_OUTDATED -> stringResource(Res.string.signup_review_setting_old_site)
+        com.eventmanager.app.onboarding.ReviewNotice.RULES_OUTDATED ->
+            stringResource(Res.string.signup_review_setting_old_rules, com.eventmanager.app.data.remote.NOCTULIST_FIRESTORE_RULES_VERSION)
+        com.eventmanager.app.onboarding.ReviewNotice.UNKNOWN -> stringResource(Res.string.signup_review_setting_unknown)
+        else -> null
+    }
+    if (line != null) {
+        val outdated = notice != com.eventmanager.app.onboarding.ReviewNotice.UNKNOWN
+        Text(
+            line,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (outdated) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = SettingsKitDefaults.RowHorizontalPadding, end = SettingsKitDefaults.RowHorizontalPadding, bottom = 10.dp),
+        )
     }
 }

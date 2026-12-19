@@ -3830,4 +3830,19 @@
     <string name="signup_review_list_empty">没有待批准的账号了</string>
     <string name="signup_link_review_on">账号会等待你的批准。</string>
     <string name="signup_link_to_review">已收到报名，正在等待你的批准。</string>
+    <string name="signup_review_setting">启用账号前先进行验证</string>
+    <string name="signup_review_setting_hint">被拒绝的账号会被删除</string>
+    <string name="signup_review_setting_old_site">尚未生效：已发布的网站版本太旧。请重新发布。</string>
+    <string name="signup_review_setting_old_rules">尚未生效：已发布的 Firestore 规则太旧（需要版本 %1$d）。</string>
+    <string name="signup_review_setting_unknown">无法检查网站。在此之前，账号会不经验证直接启用。</string>
+    <string name="onboarding_accounts_help">创建账号的表单从资料卡发送。你在这里选择默认预先填入的内容。账号验证在在线功能中设置，因为它也适用于从志愿者界面创建的表单。</string>
+    <string name="onboarding_accounts_prefill">预先填入 NoctuList 表单</string>
+    <string name="onboarding_accounts_prefill_none">未选择任何字段</string>
+    <string name="onboarding_accounts_choose">选择</string>
+    <string name="onboarding_accounts_review_on">已开启</string>
+    <string name="onboarding_accounts_review_off">已关闭</string>
+    <string name="onboarding_accounts_review_waiting">已开启，等待网站或规则</string>
+    <string name="onboarding_accounts_open_online">打开在线功能</string>
+    <string name="onboarding_duplicates_setting">标记已是志愿者的人</string>
+    <string name="onboarding_duplicates_setting_hint">电子邮件或电话相同</string>
 </resources>

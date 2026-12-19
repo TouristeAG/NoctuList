@@ -3835,4 +3835,19 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="signup_review_list_empty">Nulla ratio iam probanda</string>
     <string name="signup_link_review_on">Ratio probationem tuam exspectabit.</string>
     <string name="signup_link_to_review">Inscriptio accepta. Probationem tuam exspectat.</string>
+    <string name="signup_review_setting">Rationes ante activationem probare</string>
+    <string name="signup_review_setting_hint">Ratio repudiata deletur</string>
+    <string name="signup_review_setting_old_site">Nondum activum: situs editus nimis vetus est. Itera editionem.</string>
+    <string name="signup_review_setting_old_rules">Nondum activum: regulae Firestore editae nimis veteres sunt (versio %1$d exspectatur).</string>
+    <string name="signup_review_setting_unknown">Situs probari non potuit. Interim rationes sine probatione activae sunt.</string>
+    <string name="onboarding_accounts_help">Forma rationis creandae ex tabella mittitur. Hic eligis quid per defaltam praescribatur. Probatio rationum in muneribus online ordinatur, quia etiam formis ex pagina Voluntariorum creatis valet.</string>
+    <string name="onboarding_accounts_prefill">Formam NoctuList praescribere</string>
+    <string name="onboarding_accounts_prefill_none">Nullus ager electus</string>
+    <string name="onboarding_accounts_choose">Eligere</string>
+    <string name="onboarding_accounts_review_on">Activum</string>
+    <string name="onboarding_accounts_review_off">Inactivum</string>
+    <string name="onboarding_accounts_review_waiting">Activum, situm vel regulas exspectans</string>
+    <string name="onboarding_accounts_open_online">Munera online aperire</string>
+    <string name="onboarding_duplicates_setting">Eos qui iam voluntarii sunt notare</string>
+    <string name="onboarding_duplicates_setting_hint">Eadem epistula vel telephonum</string>
 </resources>

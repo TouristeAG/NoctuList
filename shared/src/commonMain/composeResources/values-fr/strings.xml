@@ -3822,4 +3822,19 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="signup_review_list_empty">Plus aucun compte à valider</string>
     <string name="signup_link_review_on">Le compte attendra ta validation.</string>
     <string name="signup_link_to_review">Inscription reçue. Elle attend ta validation.</string>
+    <string name="signup_review_setting">Valider les comptes avant de les activer</string>
+    <string name="signup_review_setting_hint">Un compte refusé est supprimé</string>
+    <string name="signup_review_setting_old_site">Pas encore actif : le site publié est trop ancien. Republie-le.</string>
+    <string name="signup_review_setting_old_rules">Pas encore actif : les règles Firestore publiées sont trop anciennes (version %1$d attendue).</string>
+    <string name="signup_review_setting_unknown">Le site n'a pas pu être vérifié. En attendant, les comptes sont actifs sans validation.</string>
+    <string name="onboarding_accounts_help">Le formulaire de création de compte s'envoie depuis une fiche. Tu choisis ici ce qui est prérempli par défaut. La validation des comptes se règle dans les fonctions en ligne, parce qu'elle vaut aussi pour les formulaires créés depuis l'écran Bénévoles.</string>
+    <string name="onboarding_accounts_prefill">Préremplir le formulaire NoctuList</string>
+    <string name="onboarding_accounts_prefill_none">Aucun champ choisi</string>
+    <string name="onboarding_accounts_choose">Choisir</string>
+    <string name="onboarding_accounts_review_on">Activé</string>
+    <string name="onboarding_accounts_review_off">Désactivé</string>
+    <string name="onboarding_accounts_review_waiting">Activé, en attente du site ou des règles</string>
+    <string name="onboarding_accounts_open_online">Ouvrir les fonctions en ligne</string>
+    <string name="onboarding_duplicates_setting">Signaler les personnes déjà bénévoles</string>
+    <string name="onboarding_duplicates_setting_hint">Par e-mail ou téléphone identique</string>
 </resources>

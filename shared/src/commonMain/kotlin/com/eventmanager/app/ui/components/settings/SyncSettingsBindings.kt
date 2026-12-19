@@ -129,6 +129,10 @@ class SyncSettingsBindings(
     val onTemporaryGuestPortalEnabledChange: (Boolean) -> Unit,
     val volunteerPortalAutoAccess: Boolean,
     val onVolunteerPortalAutoAccessChange: (Boolean) -> Unit,
+    val signupReviewEnabled: Boolean,
+    val onSignupReviewEnabledChange: (Boolean) -> Unit,
+    val signupReviewNotice: com.eventmanager.app.onboarding.ReviewNotice,
+    val onSignupReviewShown: () -> Unit,
     val volunteerPortalGoogleAuto: Boolean,
     val onVolunteerPortalGoogleAutoChange: (Boolean) -> Unit,
     val volunteerPortalGoogleTemplate: String,
@@ -219,6 +223,8 @@ fun rememberSyncSettingsBindings(
     val guestPortalEnabled by viewModel.guestPortalEnabled.collectAsState()
     val temporaryGuestPortalEnabled by viewModel.temporaryGuestPortalEnabled.collectAsState()
     val volunteerPortalAutoAccess by viewModel.volunteerPortalAutoAccess.collectAsState()
+    val signupReviewEnabled by viewModel.volunteerSignupReviewEnabled.collectAsState()
+    val signupReviewReadiness by viewModel.signupReviewReadiness.collectAsState()
     val volunteerPortalGoogleAuto by viewModel.volunteerPortalGoogleAuto.collectAsState()
     val volunteerPortalGoogleTemplate by viewModel.volunteerPortalGoogleTemplate.collectAsState()
     val portalServerStatus by viewModel.portalServerStatus.collectAsState()
@@ -436,6 +442,10 @@ fun rememberSyncSettingsBindings(
         onTemporaryGuestPortalEnabledChange = { viewModel.setTemporaryGuestPortalEnabled(it) },
         volunteerPortalAutoAccess = volunteerPortalAutoAccess,
         onVolunteerPortalAutoAccessChange = { viewModel.setVolunteerPortalAutoAccess(it) },
+        signupReviewEnabled = signupReviewEnabled,
+        onSignupReviewEnabledChange = { viewModel.setVolunteerSignupReviewEnabled(it) },
+        signupReviewNotice = com.eventmanager.app.onboarding.reviewNotice(signupReviewEnabled, signupReviewReadiness),
+        onSignupReviewShown = { viewModel.refreshSignupReviewReadiness() },
         volunteerPortalGoogleAuto = volunteerPortalGoogleAuto,
         onVolunteerPortalGoogleAutoChange = { viewModel.setVolunteerPortalGoogleAuto(it) },
         volunteerPortalGoogleTemplate = volunteerPortalGoogleTemplate,

@@ -3835,4 +3835,19 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="signup_review_list_empty">मंज़ूरी के लिए कोई खाता नहीं बचा</string>
     <string name="signup_link_review_on">खाता आपकी मंज़ूरी का इंतज़ार करेगा।</string>
     <string name="signup_link_to_review">पंजीकरण मिला। यह आपकी मंज़ूरी का इंतज़ार कर रहा है।</string>
+    <string name="signup_review_setting">खाते चालू करने से पहले उनकी पुष्टि करें</string>
+    <string name="signup_review_setting_hint">अस्वीकृत खाता हटा दिया जाता है</string>
+    <string name="signup_review_setting_old_site">अभी चालू नहीं: प्रकाशित साइट बहुत पुरानी है। उसे दोबारा प्रकाशित करें।</string>
+    <string name="signup_review_setting_old_rules">अभी चालू नहीं: प्रकाशित Firestore नियम बहुत पुराने हैं (संस्करण %1$d चाहिए)।</string>
+    <string name="signup_review_setting_unknown">साइट की जाँच नहीं हो सकी। तब तक खाते बिना पुष्टि के चालू रहते हैं।</string>
+    <string name="onboarding_accounts_help">खाता बनाने का फ़ॉर्म कार्ड से भेजा जाता है। यहाँ आप चुनते हैं कि डिफ़ॉल्ट रूप से क्या पहले से भरा हो। खातों की पुष्टि ऑनलाइन सुविधाओं में सेट होती है, क्योंकि यह स्वयंसेवक स्क्रीन से बने फ़ॉर्म पर भी लागू होती है।</string>
+    <string name="onboarding_accounts_prefill">NoctuList फ़ॉर्म पहले से भरें</string>
+    <string name="onboarding_accounts_prefill_none">कोई फ़ील्ड नहीं चुनी</string>
+    <string name="onboarding_accounts_choose">चुनें</string>
+    <string name="onboarding_accounts_review_on">चालू</string>
+    <string name="onboarding_accounts_review_off">बंद</string>
+    <string name="onboarding_accounts_review_waiting">चालू, साइट या नियमों की प्रतीक्षा में</string>
+    <string name="onboarding_accounts_open_online">ऑनलाइन सुविधाएँ खोलें</string>
+    <string name="onboarding_duplicates_setting">पहले से स्वयंसेवक लोगों को चिह्नित करें</string>
+    <string name="onboarding_duplicates_setting_hint">वही ईमेल या फ़ोन</string>
 </resources>

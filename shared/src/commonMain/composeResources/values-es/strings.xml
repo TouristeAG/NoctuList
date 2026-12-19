@@ -3830,4 +3830,19 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="signup_review_list_empty">No quedan cuentas por validar</string>
     <string name="signup_link_review_on">La cuenta esperará tu validación.</string>
     <string name="signup_link_to_review">Inscripción recibida. Espera tu validación.</string>
+    <string name="signup_review_setting">Validar las cuentas antes de activarlas</string>
+    <string name="signup_review_setting_hint">Una cuenta rechazada se elimina</string>
+    <string name="signup_review_setting_old_site">Aún no está activo: el sitio publicado es demasiado antiguo. Vuelve a publicarlo.</string>
+    <string name="signup_review_setting_old_rules">Aún no está activo: las reglas de Firestore publicadas son demasiado antiguas (se espera la versión %1$d).</string>
+    <string name="signup_review_setting_unknown">No se pudo comprobar el sitio. Mientras tanto, las cuentas se activan sin validación.</string>
+    <string name="onboarding_accounts_help">El formulario de creación de cuenta se envía desde una ficha. Aquí eliges lo que se rellena por defecto. La validación de cuentas se ajusta en las funciones en línea, porque también vale para los formularios creados desde la pantalla Voluntarios.</string>
+    <string name="onboarding_accounts_prefill">Rellenar el formulario de NoctuList</string>
+    <string name="onboarding_accounts_prefill_none">Ningún campo elegido</string>
+    <string name="onboarding_accounts_choose">Elegir</string>
+    <string name="onboarding_accounts_review_on">Activado</string>
+    <string name="onboarding_accounts_review_off">Desactivado</string>
+    <string name="onboarding_accounts_review_waiting">Activado, a la espera del sitio o de las reglas</string>
+    <string name="onboarding_accounts_open_online">Abrir las funciones en línea</string>
+    <string name="onboarding_duplicates_setting">Avisar de las personas que ya son voluntarias</string>
+    <string name="onboarding_duplicates_setting_hint">Mismo correo o teléfono</string>
 </resources>

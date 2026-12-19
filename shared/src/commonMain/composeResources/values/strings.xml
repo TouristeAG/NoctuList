@@ -3825,4 +3825,19 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="signup_review_list_empty">No more accounts to approve</string>
     <string name="signup_link_review_on">The account will wait for your approval.</string>
     <string name="signup_link_to_review">Registration received. It is waiting for your approval.</string>
+    <string name="signup_review_setting">Validate accounts before activating them</string>
+    <string name="signup_review_setting_hint">A refused account is deleted</string>
+    <string name="signup_review_setting_old_site">Not active yet: the published site is too old. Publish it again.</string>
+    <string name="signup_review_setting_old_rules">Not active yet: the published Firestore rules are too old (version %1$d expected).</string>
+    <string name="signup_review_setting_unknown">The site could not be checked. Until then, accounts are active without validation.</string>
+    <string name="onboarding_accounts_help">The account-creation form is sent from a card. Here you choose what is prefilled by default. Account validation is set in the online functions, because it also applies to forms made from the Volunteers screen.</string>
+    <string name="onboarding_accounts_prefill">Prefill the NoctuList form</string>
+    <string name="onboarding_accounts_prefill_none">No field chosen</string>
+    <string name="onboarding_accounts_choose">Choose</string>
+    <string name="onboarding_accounts_review_on">On</string>
+    <string name="onboarding_accounts_review_off">Off</string>
+    <string name="onboarding_accounts_review_waiting">On, waiting for the site or the rules</string>
+    <string name="onboarding_accounts_open_online">Open online functions</string>
+    <string name="onboarding_duplicates_setting">Flag people who are already volunteers</string>
+    <string name="onboarding_duplicates_setting_hint">Same e-mail or phone number</string>
 </resources>

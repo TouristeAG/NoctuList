@@ -206,6 +206,7 @@ private fun ServiceSettings(
     val people by service.people.collectAsState()
     val fieldsLocked by service.fieldsLocked.collectAsState()
     val source by service.source.collectAsState()
+    val duplicatesOn by viewModel.onboardingDuplicatesEnabled.collectAsState()
     val shownBoard = board
     if (load == OnboardingLoad.LOADING) {
         LoadingLine()
@@ -281,7 +282,17 @@ private fun ServiceSettings(
             onRemove = { if (boardEditable) dialog = SettingsDialog.RemoveCheck(it) },
             onAdd = { if (boardEditable && shownBoard.checks.size < OnboardingLimits.CHECKS) dialog = SettingsDialog.AddCheck },
         )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            OnboardingAccountsBlock(
+                viewModel = viewModel,
+                canEdit = canEditOrganisation,
+                enabled = writable,
+                compact = maxWidth < CompactWidth,
+            )
+        }
         DataBlock(
+            duplicatesOn = duplicatesOn,
+            onDuplicates = { if (orgEditable) viewModel.setOnboardingDuplicatesEnabled(it) },
             months = archiveMonths,
             enabled = orgEditable,
             showAdminLine = !canEditOrganisation,
@@ -843,8 +854,16 @@ private fun AddChip(onClick: () -> Unit) {
 }
 
 @Composable
-private fun DataBlock(months: Int, enabled: Boolean, showAdminLine: Boolean, onPick: (Int) -> Unit) {
+private fun DataBlock(duplicatesOn: Boolean, onDuplicates: (Boolean) -> Unit, months: Int, enabled: Boolean, showAdminLine: Boolean, onPick: (Int) -> Unit) {
     SettingsBlock(title = stringResource(Res.string.onboarding_settings_data)) {
+        SettingsSwitchRow(
+            title = stringResource(Res.string.onboarding_duplicates_setting),
+            subtitle = stringResource(Res.string.onboarding_duplicates_setting_hint),
+            checked = duplicatesOn,
+            enabled = enabled,
+            onCheckedChange = onDuplicates,
+        )
+        SettingsDivider()
         // A value set elsewhere that is not one of the choices stays shown as it is.
         val options = if (months in ARCHIVE_MONTHS) ARCHIVE_MONTHS else (ARCHIVE_MONTHS + months).sorted()
         SettingsRow(

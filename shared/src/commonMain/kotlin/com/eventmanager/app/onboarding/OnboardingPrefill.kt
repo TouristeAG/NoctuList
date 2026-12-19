@@ -92,6 +92,15 @@ fun withCorrection(rows: List<PrefillRow>, field: PrefillField, text: String): L
         }
     }
 
+/** The chosen names in the enum's order, joined by ", ": the first capitalised, the others lower-cased; [none] when empty. */
+fun prefillSummary(fields: Set<PrefillField>, names: (PrefillField) -> String, none: String): String {
+    val chosen = PrefillField.entries.filter { it in fields }.map { names(it) }
+    if (chosen.isEmpty()) return none
+    return chosen.mapIndexed { index, name ->
+        if (index == 0) name.replaceFirstChar { it.uppercase() } else name.lowercase()
+    }.joinToString(", ")
+}
+
 /** What the send window says about validation before the link is made. */
 enum class ReviewNotice { WILL_WAIT, OFF, SITE_OUTDATED, RULES_OUTDATED, UNKNOWN }
 
