@@ -64,10 +64,13 @@ internal fun LinkSourceDialog(
     var error by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var writing by remember { mutableStateOf(false) }
-    val busy = job != null
+    // Set before the launch and cleared in its own finally: a link that returns without suspending can never leave
+    // the dialog busy (a job reference could be assigned after its coroutine already ended).
+    var busy by remember { mutableStateOf(false) }
     val submit = {
         if (!busy && address.isNotBlank()) {
             error = null
+            busy = true
             job = scope.launch {
                 try {
                     when (val outcome = link(address.trim()) { writing = true }) {
@@ -75,7 +78,8 @@ internal fun LinkSourceDialog(
                         is LinkOutcome.Failed -> error = outcome.code
                     }
                 } finally {
-                    job = null
+                    busy = false
+                    writing = false
                 }
             }
         }
@@ -127,11 +131,30 @@ internal fun LinkSourceDialog(
                     }
                     else -> Unit
                 }
-                Text(
-                    stringResource(Res.string.onboarding_form_link_next),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (busy) {
+                    // What is happening, and that a Google window may open for consent.
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            stringResource(Res.string.onboarding_form_reading),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (!writing) {
+                            Text(
+                                stringResource(Res.string.onboarding_form_consent_may_open),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        stringResource(Res.string.onboarding_form_link_next),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         },
         confirmButton = {
@@ -204,7 +227,8 @@ private fun ImportLines(result: ImportResult) {
 @Composable
 internal fun LinkedDialog(done: LinkOutcome.Done, kindName: String, onDismiss: () -> Unit) {
     ResultDialog(title = stringResource(Res.string.onboarding_form_linked), onDismiss = onDismiss) {
-        Text(done.title.ifBlank { kindName }, fontWeight = FontWeight.SemiBold)
+        // Without a title the kind's name is already in the line below.
+        if (done.title.isNotBlank()) Text(done.title, fontWeight = FontWeight.SemiBold)
         Text(formSummaryText(kindName, done.questions), color = MaterialTheme.colorScheme.onSurfaceVariant)
         ImportLines(done.result)
     }

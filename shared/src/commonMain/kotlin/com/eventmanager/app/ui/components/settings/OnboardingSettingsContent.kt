@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -248,6 +249,7 @@ private fun ServiceSettings(
             onAdd = { if (fieldsEditable && fields.size < OnboardingLimits.FIELDS) dialog = SettingsDialog.AddField },
             unused = if (canEditOrganisation) unused else 0,
             onRemoveUnused = { if (fieldsEditable && unused > 0) dialog = SettingsDialog.RemoveUnused(unused) },
+            locked = fieldsLocked && canEditOrganisation,
         )
         ColumnsBlock(
             board = shownBoard,
@@ -296,7 +298,8 @@ private fun ServiceSettings(
             } else {
                 stringResource(Res.string.onboarding_settings_fields_unused_confirm_many, shown.count)
             },
-            confirmLabel = stringResource(Res.string.onboarding_delete),
+            // The same verb as the action and its question.
+            confirmLabel = stringResource(Res.string.remove),
             onConfirm = {
                 close()
                 scope.launch {
@@ -405,11 +408,14 @@ private fun FieldsBlock(
     onAdd: () -> Unit,
     unused: Int,
     onRemoveUnused: () -> Unit,
+    /** The stored fields were written by a newer app: the block says why it is off. */
+    locked: Boolean,
 ) {
     SettingsBlock(title = stringResource(Res.string.onboarding_settings_fields)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < CompactWidth
             Column(Modifier.fillMaxWidth()) {
+                if (locked) FieldsLockedLine()
                 if (fields.isNotEmpty()) FieldsHeader(compact)
                 fields.forEach { field ->
                     // Keyed by field, so an open menu stays on its field when the list changes elsewhere.
@@ -436,7 +442,7 @@ private fun FieldsBlock(
                 )
                 if (unused > 0) {
                     SettingsDivider()
-                    UnusedFieldsRow(unused, enabled, onRemoveUnused)
+                    UnusedFieldsRow(unused, compact, enabled, onRemoveUnused)
                 }
                 if (showAdminLine) AdminLine()
             }
@@ -884,13 +890,8 @@ private fun AdminLine() {
 /** The add button that closes a block, as in the mockup: a text button with a plus. */
 /** How many received fields hold no answer, and the action that removes them (with their questions). */
 @Composable
-private fun UnusedFieldsRow(count: Int, enabled: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = SettingsKitDefaults.RowHorizontalPadding, end = 8.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun UnusedFieldsRow(count: Int, compact: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val sentence: @Composable (Modifier) -> Unit = { modifier ->
         Text(
             if (count == 1) {
                 stringResource(Res.string.onboarding_settings_fields_unused_one)
@@ -899,9 +900,33 @@ private fun UnusedFieldsRow(count: Int, enabled: Boolean, onClick: () -> Unit) {
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
+            modifier = modifier,
         )
+    }
+    val action: @Composable () -> Unit = {
         TextButton(onClick = onClick, enabled = enabled) { Text(stringResource(Res.string.onboarding_settings_fields_unused)) }
+    }
+    if (compact) {
+        // Narrow: the long action would squeeze the sentence into a column; it goes under it.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = SettingsKitDefaults.RowHorizontalPadding, end = 8.dp, top = 10.dp, bottom = 4.dp),
+        ) {
+            sentence(Modifier.padding(end = 8.dp))
+            Box(Modifier.offset(x = (-12).dp)) { action() }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = SettingsKitDefaults.RowHorizontalPadding, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            sentence(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            action()
+        }
     }
 }
 

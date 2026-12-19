@@ -431,7 +431,7 @@ private fun BoardContent(
                 addEnabled = editable,
                 onAdd = openAdd,
                 status = checkLine?.let { line ->
-                    {
+                    { stacked ->
                         FormCheckStatus(
                             line = line,
                             local = localLine,
@@ -441,6 +441,7 @@ private fun BoardContent(
                             checkEnabled = editable,
                             onCheck = viewModel::checkOnboardingForm,
                             onOpenSettings = onOpenFormSettings,
+                            maxLines = if (stacked) 3 else 2,
                         )
                     }
                 },
@@ -559,7 +560,8 @@ private fun TopBar(
     onQuery: (String) -> Unit,
     addEnabled: Boolean,
     onAdd: () -> Unit,
-    status: (@Composable () -> Unit)?,
+    /** Gets whether it sits on a line of its own (stacked), where it may take three lines. */
+    status: (@Composable (stacked: Boolean) -> Unit)?,
 ) {
     // Measured from the bar's own width: the wide row only leaves enough room for the state from about 840 dp.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -586,7 +588,8 @@ private fun TopBarLayout(
     onQuery: (String) -> Unit,
     addEnabled: Boolean,
     onAdd: () -> Unit,
-    status: (@Composable () -> Unit)?,
+    /** Gets whether it sits on a line of its own (stacked), where it may take three lines. */
+    status: (@Composable (stacked: Boolean) -> Unit)?,
 ) {
     if (stacked && !compact) {
         // A desktop window between 600 and 840 dp: title, search and « Ajouter » on one row, the state under it.
@@ -599,7 +602,7 @@ private fun TopBarLayout(
                 SearchPill(query = query, onQuery = onQuery, modifier = Modifier.width(220.dp))
                 AddButton(enabled = addEnabled, onClick = onAdd)
             }
-            status?.invoke()
+            status?.invoke(true)
         }
     } else if (compact) {
         Column(
@@ -610,7 +613,7 @@ private fun TopBarLayout(
                 Title(Modifier.weight(1f))
                 AddButton(enabled = addEnabled, onClick = onAdd)
             }
-            status?.invoke()
+            status?.invoke(true)
             SearchPill(query = query, onQuery = onQuery, modifier = Modifier.fillMaxWidth())
         }
     } else {
@@ -621,7 +624,7 @@ private fun TopBarLayout(
         ) {
             Title()
             // The state follows the title; what is left of the width pushes the search field to the end.
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { status?.invoke() }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { status?.invoke(false) }
             SearchPill(query = query, onQuery = onQuery, modifier = Modifier.width(220.dp))
             AddButton(enabled = addEnabled, onClick = onAdd)
         }

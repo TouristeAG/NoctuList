@@ -153,7 +153,8 @@ private fun dotColor(line: CheckLine): Color {
     return when {
         line.error -> scheme.error
         line.kind == CheckLineKind.DONE -> pillColors(PillTone.OK).content
-        line.kind == CheckLineKind.RUNNING -> scheme.primary
+        // Not primary: in the light theme it is a red-orange too close to the error red.
+        line.kind == CheckLineKind.RUNNING -> scheme.secondary
         line.kind == CheckLineKind.CONSENT -> pillColors(PillTone.ATTENTION).content
         else -> scheme.outline
     }
@@ -163,7 +164,8 @@ private fun dotColor(line: CheckLine): Color {
  * The state of the linked form in the board's top bar, as in the mockup: a soft pill with a coloured dot and the
  * shared state, then, when this device has a problem of its own, a second line for it ([local]); then a small
  * « Vérifier » button when this device can check. A consent line the reader can act on ([CheckLine.actionable])
- * makes the pill open the settings through [onOpenSettings]. Each line wraps to two lines at most.
+ * makes the pill open the settings through [onOpenSettings], and so does an error that tells the organisation admin to
+ * relink in the settings. Each line wraps to [maxLines] at most (three where the pill has a line of its own).
  */
 @Composable
 internal fun FormCheckStatus(
@@ -175,10 +177,12 @@ internal fun FormCheckStatus(
     onCheck: () -> Unit,
     onOpenSettings: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    maxLines: Int = 2,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val tapToConsent = listOfNotNull(line, local).any { it.kind == CheckLineKind.CONSENT && it.actionable }
-    val opensSettings = tapToConsent && onOpenSettings != null
+    // Every line the reader can act on says « dans les réglages »: consent, a tab or address to relink, a form too big.
+    val actionable = listOfNotNull(line, local).any { it.actionable }
+    val opensSettings = actionable && onOpenSettings != null
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Row(
             modifier = Modifier
@@ -193,8 +197,8 @@ internal fun FormCheckStatus(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                StatusLine(line)
-                if (local != null) StatusLine(local)
+                StatusLine(line, maxLines, local = false)
+                if (local != null) StatusLine(local, maxLines, local = true)
             }
             if (opensSettings) {
                 Spacer(Modifier.width(2.dp))
@@ -213,13 +217,17 @@ internal fun FormCheckStatus(
     }
 }
 
-/** One line of the pill: its dot, then its sentence in `bodySmall`, red for an error. */
+/**
+ * One line of the pill: its dot, level with the first line, then its sentence in `bodySmall`, red for a shared error.
+ * This device's own problem ([local]) keeps the red dot but muted text, under the shared state.
+ */
 @Composable
-private fun StatusLine(line: CheckLine) {
+private fun StatusLine(line: CheckLine, maxLines: Int, local: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.Top) {
         Spacer(
             Modifier
+                .padding(top = 5.dp)
                 .size(7.dp)
                 .clip(CircleShape)
                 .background(dotColor(line)),
@@ -228,8 +236,8 @@ private fun StatusLine(line: CheckLine) {
         Text(
             onboardingCheckText(line),
             style = MaterialTheme.typography.bodySmall,
-            color = if (line.error) scheme.error else scheme.onSurfaceVariant,
-            maxLines = 2,
+            color = if (line.error && !local) scheme.error else scheme.onSurfaceVariant,
+            maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
         )
     }
