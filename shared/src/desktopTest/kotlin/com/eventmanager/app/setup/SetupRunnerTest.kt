@@ -87,9 +87,15 @@ private class FakeCli : SetupCli {
     override suspend fun webApps(projectId: String) = apps
     override suspend fun createWebApp(projectId: String, onLine: (String) -> Unit): String { calls += "createWebApp"; return "1:1:web:ab" }
     override suspend fun sdkConfig(projectId: String, appId: String) = WebConfig("AIzaKey", appId, projectId).also { calls += "sdkConfig" }
+    /** Lines a deploy prints before it fails (one list per failing deploy, in order). */
+    var deployOutputs = mutableListOf<List<String>>()
+    /** For each deploy: whether its firebase.json routes `/h/` to the reception link, and to which region. */
+    val hookRewrites = mutableListOf<String?>()
     override suspend fun deploy(projectId: String, dir: File, only: String, onLine: (String) -> Unit) {
         calls += "deploy $only"
         order?.add("deploy $only")
+        val config = dir.resolve("firebase.json").readText()
+        hookRewrites += Regex("\"region\"\\s*:\\s*\"([a-z0-9-]+)\"").find(config)?.groupValues?.get(1)?.takeIf { "/h/**" in config }
         try {
             blockDeploy?.await()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -98,7 +104,10 @@ private class FakeCli : SetupCli {
             events?.add("deploy cleaned up")
             throw e
         }
-        if (deployFailures.isNotEmpty()) fail(deployFailures.removeAt(0), SetupStepId.SERVER)
+        if (deployFailures.isNotEmpty()) {
+            deployOutputs.removeFirstOrNull()?.forEach(onLine)
+            fail(deployFailures.removeAt(0), SetupStepId.SERVER)
+        }
         if ("hosting" in only) onLine("\u001B[1mHosting URL:\u001B[22m https://site-for-$projectId.web.app")
     }
     override suspend fun createHostingSite(projectId: String, onLine: (String) -> Unit) { calls += "createHostingSite" }
@@ -1640,5 +1649,88 @@ class SetupRunnerTest {
         runner.sendTestMail()
         val state = awaitState(SetupStepId.SERVER) { it is StepState.Error }
         assertEquals(SetupErrorId.MAIL_AUTH_REFUSED, (state as StepState.Error).error.id)
+    }
+
+    // ---- the Intégration reception link (onboardingHook) ----
+
+    private fun refusalOutput(vararg failed: String, invoker: List<String> = failed.toList()) = listOf(
+        "\u001B[1m\u001B[32m✔ \u001B[39m\u001B[22m functions[noctulist:onSignupWritten(europe-west6)] Successful update operation.",
+        "",
+        "Functions deploy had errors with the following functions:",
+    ) + failed.map { "\t$it" } + listOf(
+        "",
+        "Unable to set the invoker for the IAM policy on the following functions:",
+    ) + invoker.map { "\t$it" } + listOf(
+        "",
+        "Some common causes of this:",
+        "",
+        "\u001B[1m\u001B[31mError:\u001B[39m\u001B[22m There was an error deploying functions",
+    )
+
+    @Test
+    fun theServerDeployRoutesTheReceptionLinkAndRemembersIt(): Unit = runBlocking {
+        ready()
+        runner.run(SetupStepId.SERVER, serverInput())
+        awaitServerDeployed()
+        assertEquals(listOf<String?>("europe-west6"), cli.hookRewrites)
+        assertEquals("demo-project", runner.progress.value.hookProject)
+        assertFalse(runner.info.value.hookRefused)
+    }
+
+    @Test
+    fun aRefusedPublicLinkReleasesTheSiteWithoutItAndFinishesTheStep(): Unit = runBlocking {
+        ready()
+        cli.deployFailures += "Error: There was an error deploying functions"
+        cli.deployOutputs += refusalOutput("noctulist:onboardingHook(europe-west6)")
+        runner.run(SetupStepId.SERVER, serverInput())
+        awaitServerDeployed()
+        assertEquals(listOf("deploy hosting,functions", "deploy hosting", "setpolicy europe-west6"), cli.calls.filter { it.startsWith("deploy") || it.startsWith("setpolicy") })
+        assertEquals(listOf<String?>("europe-west6", null), cli.hookRewrites)
+        assertTrue(runner.info.value.hookRefused)
+        assertEquals("demo-project", runner.progress.value.hookRefusedProject)
+        assertEquals("", runner.progress.value.hookProject)
+        assertTrue(sleeps.isEmpty(), "no waiting for a refusal that waiting cannot fix")
+
+        // A later site-only deploy keeps the link out.
+        runner.run(SetupStepId.SITE)
+        awaitState(SetupStepId.SITE) { it == StepState.Done }
+        assertEquals(null, cli.hookRewrites.last())
+    }
+
+    @Test
+    fun anotherFailedFunctionStillFailsTheServerStep(): Unit = runBlocking {
+        ready()
+        cli.deployFailures += "Error: There was an error deploying functions"
+        cli.deployOutputs += refusalOutput("noctulist:onboardingHook(europe-west6)", "noctulist:onSignupWritten(europe-west6)")
+        runner.run(SetupStepId.SERVER, serverInput())
+        awaitState(SetupStepId.SERVER) { it is StepState.Error }
+        assertTrue("deploy hosting" !in cli.calls)
+        assertFalse(runner.info.value.hookRefused)
+        assertEquals("", runner.progress.value.hookRefusedProject)
+    }
+
+    @Test
+    fun aSiteDeployAddsTheReceptionLinkOnlyAfterThisAppDeployedIt(): Unit = runBlocking {
+        // Functions online and the server step done, but deployed by an older app (no hook recorded): no rewrite.
+        ops.functions = activeFunctions()
+        settings.mailTestProject = "demo-project"
+        val older = refreshRunner()
+        older.refresh()
+        assertEquals(StepState.Done, older.states.value[SetupStepId.SERVER])
+        assertTrue(older.info.value.serverDeployed)
+        assertEquals("europe-west6", older.info.value.region)
+        older.run(SetupStepId.SITE)
+        withTimeout(5_000) { older.states.first { it[SetupStepId.SITE] == StepState.Done } }
+        assertEquals(listOf<String?>(null), cli.hookRewrites)
+        settings.progressJson = ""
+
+        ready()
+
+        runner.run(SetupStepId.SERVER, serverInput())
+        awaitServerDeployed()
+        runner.run(SetupStepId.SITE)
+        withTimeout(5_000) { while (cli.hookRewrites.size < 3) kotlinx.coroutines.delay(10) }
+        awaitState(SetupStepId.SITE) { it == StepState.Done }
+        assertEquals(listOf<String?>(null, "europe-west6", "europe-west6"), cli.hookRewrites)
     }
 }

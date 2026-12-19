@@ -869,6 +869,8 @@ export async function recordIntake(db: Firestore, orgId: string, sourceKey: stri
  * fieldsForSource applied to the stored `onboardingConfig/fields` in one transaction (the app's switch mutex),
  * saved whole (no merge) in the app's shape only when it changed. Never written when the document is absent (only
  * the app knows the default fields' names) or unreadable (the app locks it). [adopt]: see fieldsForSource.
+ * [sourceKey]: when given, the linked form is read in the same transaction and nothing is written (NOT_LINKED) unless
+ * it is still that form.
  */
 export async function syncFields(
   db: Firestore,
@@ -877,9 +879,15 @@ export async function syncFields(
   detachMissing: boolean,
   now: number,
   adopt = true,
-): Promise<"SAVED" | "UNCHANGED" | "NO_FIELDS" | "LOCKED"> {
+  sourceKey: string | null = null,
+): Promise<"SAVED" | "UNCHANGED" | "NO_FIELDS" | "LOCKED" | "NOT_LINKED"> {
   const ref = db.doc(configPath(orgId, "fields"));
+  const sourceRef = db.doc(configPath(orgId, "source"));
   return db.runTransaction(async (tx) => {
+    if (sourceKey !== null) {
+      const source = await tx.get(sourceRef);
+      if (sourceKey === "" || sourceKeyOf(source.exists ? formSourceFromMap(source.data()) : null) !== sourceKey) return "NOT_LINKED";
+    }
     const snap = await tx.get(ref);
     if (!snap.exists) return "NO_FIELDS";
     const current = fieldsFromMap(snap.data());

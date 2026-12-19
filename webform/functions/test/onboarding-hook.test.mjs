@@ -455,17 +455,18 @@ test("handleHook: a good call creates one card, adds its questions and fields, a
   assert.deepEqual(cards, [`orgs/${ORG}/onboardingPeople/${lib.responseDocId("WEBHOOK", "hook", "rsp-42")}`]);
   const card = db.docs.get(cards[0]);
   assert.equal(card.source.kind, "WEBHOOK");
-  assert.equal(card.fields[lib.questionFieldId("question_a")], "Léa");
+  assert.equal(card.fields.f_first, "Léa", "the free default field of its target is adopted: the card has a name");
+  assert.equal(card.fields[lib.questionFieldId("question_b")], "lea@example.org");
   assert.equal(db.docs.get(`${C()}/source`).questions.length, 7);
   const fields = db.docs.get(`${C()}/fields`).fields;
-  assert.equal(fields[0].sourceKey, "", "the default field is not adopted");
-  assert.equal(fields.length, 8);
+  assert.equal(fields[0].sourceKey, "question_a");
+  assert.equal(fields.length, 7);
   const intake = db.docs.get(`${C()}/intake`);
   assert.equal(intake.lastCheckBy, "SERVER");
   assert.equal(intake.lastCheckCount, 1);
   assert.equal(intake.lastErrorCode, "");
   assert.equal(intake.cursor, undefined);
-  assert.deepEqual(db.docs.get(`${P()}/hookRate`), { schema: 1, lastModified: NOW, hour: Math.floor(NOW / HOUR), count: 1 });
+  assert.deepEqual(db.docs.get(`${P()}/hookRate`), { schema: 1, lastModified: NOW, hour: Math.floor(NOW / HOUR), count: 1, questions: 0 });
 });
 
 test("handleHook: a retried delivery makes one card and still answers 200", async () => {
@@ -476,12 +477,35 @@ test("handleHook: a retried delivery makes one card and still answers 200", asyn
   assert.equal(db.docs.get(`${C()}/intake`).lastCheckCount, 0);
 });
 
-test("handleHook: without a fields document the card is still created and no fields document appears", async () => {
-  const db = fakeDb(orgDocs(ORG, { fields: null }));
-  assert.equal((await lib.handleHook(db, post({ "Prénom": "Léa" }), NOW)).status, 200);
-  assert.equal(cardsOf(db).length, 1);
-  assert.equal(db.docs.has(`${C()}/fields`), false);
-  assert.equal(db.docs.get(cardsOf(db)[0]).fields[lib.questionFieldId("Prénom")], "Léa");
+test("handleHook: without usable fields no card is written and the sender retries", async () => {
+  const absent = fakeDb(orgDocs(ORG, { fields: null }));
+  assert.equal((await lib.handleHook(absent, post({ "Prénom": "Léa" }), NOW)).status, 500);
+  assert.equal(cardsOf(absent).length, 0);
+  assert.equal(absent.docs.has(`${C()}/fields`), false, "the app owns the default fields");
+  const locked = fakeDb(orgDocs(ORG, { fields: { schema: 2, fields: [] } }));
+  assert.equal((await lib.handleHook(locked, post({ "Prénom": "Léa" }), NOW)).status, 500);
+  assert.equal(cardsOf(locked).length, 0);
+  const failing = fakeDb(orgDocs());
+  const run = failing.runTransaction;
+  failing.runTransaction = async (fn) => {
+    let fieldsRead = false;
+    const out = await run(async (tx) => fn({ ...tx, get: async (ref) => {
+      if (ref.path.endsWith("/fields")) fieldsRead = true;
+      return tx.get(ref);
+    } }));
+    if (fieldsRead) throw Object.assign(new Error("ABORTED"), { code: 10 });
+    return out;
+  };
+  assert.equal((await lib.handleHook(failing, post({ "Prénom": "Léa" }), NOW)).status, 500);
+  assert.equal(cardsOf(failing).length, 0);
+});
+
+test("syncFields re-checks the linked source inside its transaction", async () => {
+  const db = fakeDb(orgDocs(ORG, { source: { ...hookSource, kind: "GOOGLE_FORMS", sourceId: "F" } }));
+  const questions = [{ key: "a", label: "A" }];
+  assert.equal(await lib.syncFields(db, ORG, questions, false, NOW, true, "WEBHOOK|hook"), "NOT_LINKED");
+  assert.deepEqual(db.writes, []);
+  assert.equal(await lib.syncFields(db, ORG, questions, false, NOW, true, "GOOGLE_FORMS|F"), "SAVED");
 });
 
 test("handleHook: every refusal of the organisation is the same 404, and writes nothing", async () => {
@@ -502,7 +526,9 @@ test("handleHook: every refusal of the organisation is the same 404, and writes 
     assert.equal(r.status, 404, name);
     assert.deepEqual(db.writes, [], name);
     answers.push(r.body);
-    if (name !== "bad path") assert.equal(db.reads.length, 3, `${name}: the same reads`);
+    // Without the token: one read and nothing else, whatever exists. With it: the setting and the source too.
+    const withToken = ["disabled space", "google form linked", "no source"].includes(name);
+    if (name !== "bad path") assert.equal(db.reads.length, withToken ? 3 : 1, `${name}: reads`);
   }
   assert.equal(new Set(answers).size, 1);
   assert.ok(!answers[0].includes(TOKEN) && !answers[0].includes(ORG));
@@ -562,7 +588,7 @@ test("handleHook: known questions are not added twice and new ones are appended"
   await lib.handleHook(db, post({ "Prénom": "Noé", Ville: "Genève" }), NOW);
   assert.deepEqual(db.docs.get(`${C()}/source`).questions.map((q) => q.key), ["Prénom", "Nom", "Ville"]);
   const keys = db.docs.get(`${C()}/fields`).fields.map((f) => f.sourceKey);
-  assert.deepEqual(keys, ["", "Prénom", "Nom", "Ville"]);
+  assert.deepEqual(keys, ["Prénom", "Nom", "Ville"]);
 });
 
 test("handleHook: questions and fields stop at sixty", async () => {
@@ -573,4 +599,85 @@ test("handleHook: questions and fields stop at sixty", async () => {
   assert.equal((await lib.handleHook(db, post(body), NOW)).status, 200);
   assert.equal(db.docs.get(`${C()}/source`).questions.length, 60);
   assert.ok(db.docs.get(`${C()}/fields`).fields.length <= 60);
+});
+
+test("handleHook: a counter of another schema and a failing counter transaction keep the link closed", async () => {
+  const other = fakeDb({ ...orgDocs(), [`${P()}/hookRate`]: { schema: 2, hour: Math.floor(NOW / HOUR), count: 0 } });
+  assert.equal((await lib.handleHook(other, post(tallyBody), NOW)).status, 429);
+  assert.equal(cardsOf(other).length, 0);
+  const badQuestions = fakeDb({ ...orgDocs(), [`${P()}/hookRate`]: { schema: 1, hour: Math.floor(NOW / HOUR), count: 0, questions: "x" } });
+  assert.equal((await lib.handleHook(badQuestions, post(tallyBody), NOW)).status, 429);
+  const failing = fakeDb(orgDocs());
+  failing.runTransaction = async () => { throw Object.assign(new Error("UNAVAILABLE"), { code: 14 }); };
+  assert.equal((await lib.handleHook(failing, post(tallyBody), NOW)).status, 500);
+  assert.equal(cardsOf(failing).length, 0);
+});
+
+test("handleHook: at most ten new questions an hour once the link has questions", async () => {
+  const db = fakeDb(orgDocs(ORG, { source: { ...hookSource, questions: [{ key: "Prénom", label: "Prénom" }] } }));
+  const body = { "Prénom": "Léa" };
+  for (let i = 1; i <= 12; i++) body[`junk${i}`] = `v${i}`;
+  assert.equal((await lib.handleHook(db, post(body), NOW)).status, 200);
+  const keys = () => db.docs.get(`${C()}/source`).questions.map((q) => q.key);
+  assert.deepEqual(keys(), ["Prénom", ...Array.from({ length: 10 }, (_, i) => `junk${i + 1}`)]);
+  assert.equal(db.docs.get(`${P()}/hookRate`).questions, 10);
+  const card = db.docs.get(cardsOf(db)[0]);
+  assert.equal(card.fields.f_first, "Léa");
+  assert.equal(card.fields[lib.questionFieldId("junk10")], "v10");
+  assert.equal(card.fields[lib.questionFieldId("junk11")], undefined, "no answer under a question that was not let in");
+  assert.ok(!db.docs.get(`${C()}/fields`).fields.some((f) => f.sourceKey === "junk11"));
+  // Same hour: no budget left, the card still comes in.
+  assert.equal((await lib.handleHook(db, post({ "Prénom": "Noé", autre: "x" }), NOW + 1000)).status, 200);
+  assert.equal(cardsOf(db).length, 2);
+  assert.ok(!keys().includes("autre"));
+  // Known questions never use the budget; the next hour lets new ones in again.
+  assert.equal((await lib.handleHook(db, post({ "Prénom": "Ana", autre: "y" }), NOW + HOUR)).status, 200);
+  assert.ok(keys().includes("autre"));
+  assert.equal(db.docs.get(`${P()}/hookRate`).questions, 1);
+});
+
+test("handleHook: exactly ten new questions all come in", async () => {
+  const db = fakeDb(orgDocs(ORG, { source: { ...hookSource, questions: [{ key: "Prénom", label: "Prénom" }] } }));
+  const body = {};
+  for (let i = 1; i <= 10; i++) body[`q${i}`] = "x";
+  assert.equal((await lib.handleHook(db, post(body), NOW)).status, 200);
+  assert.equal(db.docs.get(`${C()}/source`).questions.length, 11);
+  assert.equal((await lib.handleHook(db, post({ q11: "x" }), NOW)).status, 200);
+  assert.equal(db.docs.get(`${C()}/source`).questions.length, 11);
+});
+
+test("handleHook: the first submission of a link may bring sixty questions", async () => {
+  const db = fakeDb(orgDocs());
+  const body = {};
+  for (let i = 1; i <= 60; i++) body[`q${i}`] = "x";
+  assert.equal((await lib.handleHook(db, post(body), NOW)).status, 200);
+  assert.equal(db.docs.get(`${C()}/source`).questions.length, 60);
+  assert.equal(db.docs.get(`${P()}/hookRate`).questions, 0);
+});
+
+// ---- small hardening ----
+
+test("a multipart text part that is not utf-8 is refused", () => {
+  const head = "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n";
+  const raw = Buffer.concat([Buffer.from(head, "latin1"), Buffer.from([0xe9]), Buffer.from("\r\n--b--\r\n", "latin1")]);
+  assert.equal(lib.parseHookBody(raw, "multipart/form-data; boundary=b"), null);
+  assert.equal(lib.parseMultipart(raw, "multipart/form-data; boundary=b"), null);
+});
+
+test("control and format characters leave labels and keys", () => {
+  const s = lib.parseHookBody(json({ "Pr\u00e9\u202enom\u0000\n": "L\u00e9a\u202e", "\u200b": "x", "k\u200b": "y" }), JSON_TYPE);
+  assert.deepEqual(s.questions, [{ key: "Prénom", label: "Prénom" }, { key: "k", label: "k" }]);
+  assert.deepEqual(s.answers, [["Prénom", "Léa\u202e"], ["k", "y"]]);
+  const t = lib.parseHookBody(json({ ...tallyBody, data: { ...tallyBody.data, fields: [{ key: "a", label: "\u202e\u0007", value: "v" }] } }), JSON_TYPE);
+  assert.deepEqual(t.questions, [{ key: "a", label: "a" }], "a label empty after cleaning is an untitled question");
+});
+
+test("a typeform with more than sixty questions keeps the answered ones", () => {
+  const fields = Array.from({ length: 70 }, (_, i) => ({ id: `f${i}`, ref: `r${i}`, title: `Q${i}`, type: "short_text" }));
+  const body = { form_response: { token: "t", submitted_at: "2026-12-19T09:30:00Z", definition: { fields },
+    answers: [{ type: "text", text: "late", field: { id: "f69", ref: "r69" } }, { type: "text", text: "early", field: { id: "f0", ref: "r0" } }] } };
+  const s = lib.parseHookBody(json(body), JSON_TYPE);
+  assert.equal(s.questions.length, 60);
+  assert.ok(s.questions.some((q) => q.key === "r69"));
+  assert.deepEqual(s.answers, [["r69", "late"], ["r0", "early"]]);
 });

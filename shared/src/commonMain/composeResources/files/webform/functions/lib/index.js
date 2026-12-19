@@ -3409,9 +3409,14 @@ async function recordIntake(db, orgId, sourceKey, data) {
     return true;
   });
 }
-async function syncFields(db, orgId, questions, detachMissing, now, adopt = true) {
+async function syncFields(db, orgId, questions, detachMissing, now, adopt = true, sourceKey = null) {
   const ref = db.doc(configPath(orgId, "fields"));
+  const sourceRef = db.doc(configPath(orgId, "source"));
   return db.runTransaction(async (tx) => {
+    if (sourceKey !== null) {
+      const source = await tx.get(sourceRef);
+      if (sourceKey === "" || sourceKeyOf(source.exists ? formSourceFromMap(source.data()) : null) !== sourceKey) return "NOT_LINKED";
+    }
     const snap = await tx.get(ref);
     if (!snap.exists) return "NO_FIELDS";
     const current = fieldsFromMap(snap.data());
@@ -4314,8 +4319,10 @@ ${delimiter}`, start);
     if (/;\s*filename\*?\s*=/i.test(disposition)) continue;
     const name = /;\s*name="([^"]*)"/i.exec(disposition) ?? /;\s*name=([^;\s]+)/i.exec(disposition);
     if (name === null) continue;
-    const utf8 = (s) => Buffer.from(s, "latin1").toString("utf8");
-    pairs.push([utf8(name[1]), utf8(part.slice(headEnd + 4))]);
+    const key = utf8Text(Buffer.from(name[1], "latin1"), false);
+    const value = utf8Text(Buffer.from(part.slice(headEnd + 4), "latin1"), false);
+    if (key === null || value === null) return null;
+    pairs.push([key, value]);
   }
 }
 function pairsToRecord(pairs) {
@@ -4330,17 +4337,18 @@ function parseMultipart(raw, contentType) {
   const pairs = multipartPairs(raw, contentType);
   return pairs === null ? null : pairsToRecord(pairs);
 }
+var visible = (text) => text.replace(/[\p{Cc}\p{Cf}]/gu, "");
 var Collector = class {
   questions = [];
   answers = [];
   keys = /* @__PURE__ */ new Set();
   add(rawKey, rawLabel, value) {
-    const key = take3(idTrim(rawKey), KEY_MAX);
+    const key = take3(idTrim(visible(rawKey)), KEY_MAX);
     if (key === "") return;
     if (!this.keys.has(key)) {
       if (this.questions.length >= ONBOARDING_LIMITS.FIELDS) return;
       this.keys.add(key);
-      const label = take3(kotlinTrim(rawLabel), ONBOARDING_LIMITS.QUESTION_LABEL);
+      const label = take3(kotlinTrim(visible(rawLabel)), ONBOARDING_LIMITS.QUESTION_LABEL);
       this.questions.push({ key, label: label === "" ? take3(key, ONBOARDING_LIMITS.QUESTION_LABEL) : label });
     }
     const answer = cleanAnswer(value);
@@ -4416,7 +4424,7 @@ function typeform(response, c) {
     if (ref !== null) labels.set(`ref:${ref}`, f.title);
     if (f.type !== "statement" && (ref ?? id) !== null) declared.push([ref ?? id, f.title]);
   }
-  for (const [key, label] of declared) c.add(key, label, "");
+  const answered = [];
   for (const a of Array.isArray(response.answers) ? response.answers : []) {
     if (!isRecord(a) || !isRecord(a.field)) continue;
     const ref = typeof a.field.ref === "string" && a.field.ref !== "" ? a.field.ref : null;
@@ -4424,11 +4432,21 @@ function typeform(response, c) {
     const key = ref ?? id;
     if (key === null) continue;
     const label = (ref !== null ? labels.get(`ref:${ref}`) : void 0) ?? (id !== null ? labels.get(`id:${id}`) : void 0) ?? key;
-    c.add(key, label, typeformValue(a));
+    answered.push([key, label, typeformValue(a)]);
   }
   if (isRecord(response.hidden)) {
-    for (const name of Object.keys(response.hidden)) c.add(`hidden.${name}`, name, textOf(response.hidden[name]));
+    for (const name of Object.keys(response.hidden)) answered.push([`hidden.${name}`, name, textOf(response.hidden[name])]);
   }
+  const withAnswer = new Set(answered.filter(([, , v]) => cleanAnswer(v) !== "").map(([k]) => k));
+  const all = [...declared];
+  const listed = new Set(declared.map(([k]) => k));
+  for (const [key, label] of answered) if (!listed.has(key)) all.push([key, label]), listed.add(key);
+  let room = ONBOARDING_LIMITS.FIELDS - [...listed].filter((k) => withAnswer.has(k)).length;
+  for (const [key, label] of all) {
+    if (withAnswer.has(key)) c.add(key, label, "");
+    else if (room-- > 0) c.add(key, label, "");
+  }
+  for (const [key, label, value] of answered) c.add(key, label, value);
   return providerId(response.token);
 }
 var JOTFORM_SKIP = /* @__PURE__ */ new Set(["submissionID", "formID", "ip", "rawRequest", "pretty", "webhookURL", "username", "type"]);
@@ -4449,10 +4467,10 @@ function parseJsonObject(text) {
     return null;
   }
 }
-function utf8Text(raw) {
+function utf8Text(raw, dropBom = true) {
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
-    return text.charCodeAt(0) === 65279 ? text.slice(1) : text;
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: !dropBom }).decode(raw);
+    return dropBom && text.charCodeAt(0) === 65279 ? text.slice(1) : text;
   } catch {
     return null;
   }
@@ -4513,20 +4531,25 @@ function parseHookBody(raw, contentType) {
   if (c.answers.length === 0) return null;
   return { format, responseId: id ?? hash, receivedAt, questions: c.questions, answers: c.answers };
 }
+var counter = (v) => Number.isSafeInteger(v) && v >= 0;
+var rateReadable = (d) => d.schema === SCHEMA3 && counter(d.hour) && counter(d.count) && (d.questions === void 0 || counter(d.questions));
 async function takeHookSlot(db, orgId, now) {
   const ref = db.doc(`orgs/${orgId}/onboardingPrivate/hookRate`);
   const hour = Math.floor(now / HOUR_MS);
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     let count = 0;
+    let questions = 0;
     if (snap.exists) {
       const d = snap.data() ?? {};
-      const readable = d.schema === SCHEMA3 && Number.isSafeInteger(d.hour) && Number.isSafeInteger(d.count) && d.count >= 0;
-      if (!readable) return false;
-      if (d.hour === hour) count = d.count;
+      if (!rateReadable(d)) return false;
+      if (d.hour === hour) {
+        count = d.count;
+        questions = d.questions ?? 0;
+      }
     }
     if (count >= HOOK_PER_HOUR) return false;
-    tx.set(ref, { schema: SCHEMA3, lastModified: now, hour, count: count + 1 });
+    tx.set(ref, { schema: SCHEMA3, lastModified: now, hour, count: count + 1, questions });
     return true;
   });
 }
@@ -4543,28 +4566,41 @@ function errorCode8(e) {
   const code2 = e?.code;
   return typeof code2 === "number" || typeof code2 === "string" ? String(code2).slice(0, 40) : "unknown";
 }
+var HOOK_NEW_QUESTIONS_PER_HOUR = 10;
 async function addQuestions(db, orgId, questions, now) {
   const ref = db.doc(`orgs/${orgId}/onboardingConfig/source`);
+  const rateRef = db.doc(`orgs/${orgId}/onboardingPrivate/hookRate`);
+  const hour = Math.floor(now / HOUR_MS);
   return db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
+    const [snap, rateSnap] = [await tx.get(ref), await tx.get(rateRef)];
     const source = snap.exists ? formSourceFromMap(snap.data()) : null;
-    if (sourceKeyOf(source) !== HOOK_KEY) return false;
-    const known = new Set(source.questions.map((q) => q.key));
-    const added = questions.filter((q) => !known.has(q.key));
-    const merged = [...source.questions, ...added].slice(0, ONBOARDING_LIMITS.FIELDS);
-    if (merged.length > source.questions.length) {
+    if (sourceKeyOf(source) !== HOOK_KEY) return { linked: false, accepted: /* @__PURE__ */ new Set(), added: 0, capped: 0 };
+    const current = source.questions;
+    const known = new Set(current.map((q) => q.key));
+    const fresh = questions.filter((q) => !known.has(q.key));
+    const first = current.length === 0;
+    const rate = rateSnap.exists ? rateSnap.data() ?? {} : null;
+    const used = rate !== null && rateReadable(rate) && rate.hour === hour ? rate.questions ?? 0 : 0;
+    const budget = first ? Infinity : rate !== null && rateReadable(rate) ? Math.max(0, HOOK_NEW_QUESTIONS_PER_HOUR - used) : 0;
+    const added = fresh.slice(0, Math.max(0, Math.min(budget, ONBOARDING_LIMITS.FIELDS - current.length)));
+    if (added.length > 0) {
+      const merged = [...current, ...added];
       tx.set(ref, { questions: merged.map((q) => ({ key: q.key, label: q.label })), lastModified: now }, { merge: true });
+      if (!first) tx.set(rateRef, { schema: SCHEMA3, lastModified: now, hour, questions: used + added.length }, { merge: true });
     }
-    return true;
+    const accepted = /* @__PURE__ */ new Set([...known, ...added.map((q) => q.key)]);
+    return { linked: true, accepted, added: added.length, capped: fresh.length - added.length };
   });
 }
 async function handleHook(db, req, now) {
   let orgId = "";
   let format = "";
   let code2 = "";
+  let newQuestions = 0;
+  let cappedQuestions = 0;
   const done = (answer, why) => {
     code2 = why;
-    logger10.info("onboarding hook", { orgId, status: answer.status, format, code: code2 });
+    logger10.info("onboarding hook", { orgId, status: answer.status, format, code: code2, newQuestions, cappedQuestions });
     return { status: answer.status, body: answer.body };
   };
   if (req.method !== "POST") return done(ANSWER.method, "METHOD");
@@ -4574,33 +4610,41 @@ async function handleHook(db, req, now) {
   const raw = Buffer.isBuffer(req.rawBody) ? req.rawBody : Buffer.alloc(0);
   if (raw.length > HOOK_MAX_BYTES) return done(ANSWER.tooBig, "TOO_BIG");
   try {
-    const [space, hook, sourceSnap] = await Promise.all([
+    const hook = await db.doc(`orgs/${orgId}/onboardingPrivate/webhook`).get();
+    if (!tokenMatches(target.token, hook.exists ? hook.get("token") : void 0)) return done(ANSWER.notFound, "NOT_FOUND");
+    const [space, sourceSnap] = await Promise.all([
       db.doc(`orgs/${orgId}/institutionSettings/space_onboarding_enabled`).get(),
-      db.doc(`orgs/${orgId}/onboardingPrivate/webhook`).get(),
       db.doc(`orgs/${orgId}/onboardingConfig/source`).get()
     ]);
-    const matches = tokenMatches(target.token, hook.exists ? hook.get("token") : void 0);
     const value = space.exists ? space.get("value") : void 0;
     const enabled = boolOf(typeof value === "string" ? value : value === true ? "true" : "");
     const linked = sourceKeyOf(sourceSnap.exists ? formSourceFromMap(sourceSnap.data()) : null) === HOOK_KEY;
-    if (!(matches && enabled && linked)) return done(ANSWER.notFound, "NOT_FOUND");
+    if (!(enabled && linked)) return done(ANSWER.notFound, "NOT_FOUND");
     if (!await takeHookSlot(db, orgId, now)) return done(ANSWER.rate, "RATE");
     const submission = parseHookBody(raw, req.contentType);
     if (submission === null) return done(ANSWER.badBody, "BAD_BODY");
     format = submission.format;
-    if (!await addQuestions(db, orgId, submission.questions, now)) return done(ANSWER.notFound, "NOT_LINKED");
+    const q = await addQuestions(db, orgId, submission.questions, now);
+    if (!q.linked) return done(ANSWER.notFound, "NOT_LINKED");
+    newQuestions = q.added;
+    cappedQuestions = q.capped;
+    if (q.capped > 0) code2 = "QUESTIONS_CAPPED";
+    const questions = submission.questions.filter((x) => q.accepted.has(x.key));
+    const answers = submission.answers.filter(([k]) => q.accepted.has(k));
+    let fields;
     try {
-      const fields = await syncFields(db, orgId, submission.questions, false, now, false);
-      if (fields === "LOCKED" || fields === "NO_FIELDS") code2 = fields;
+      fields = await syncFields(db, orgId, questions, false, now, true, HOOK_KEY);
     } catch (e) {
-      code2 = `FIELDS_${errorCode8(e)}`;
+      return done(ANSWER.retry, `FIELDS_${errorCode8(e)}`);
     }
+    if (fields === "NOT_LINKED") return done(ANSWER.notFound, "NOT_LINKED");
+    if (fields === "NO_FIELDS" || fields === "LOCKED") return done(ANSWER.retry, fields);
     const batch = {
       kind: "WEBHOOK",
       sourceId: "hook",
       title: "",
-      questions: submission.questions,
-      responses: [{ responseId: submission.responseId, receivedAt: submission.receivedAt, answers: submission.answers }],
+      questions,
+      responses: [{ responseId: submission.responseId, receivedAt: submission.receivedAt, answers }],
       cursor: "",
       timestamped: false
     };
@@ -4756,7 +4800,9 @@ function firestore() {
   return getFirestore();
 }
 var onboardingHook = onRequest(
-  { region: REGION2, invoker: "public", cors: false, maxInstances: 3, timeoutSeconds: 30 },
+  // concurrency 20: the framework reads and inflates a body before this code runs; fewer requests per instance bound
+  // that memory.
+  { region: REGION2, invoker: "public", cors: false, maxInstances: 3, concurrency: 20, timeoutSeconds: 30 },
   async (req, res) => {
     const result = await handleHook(
       firestore(),
@@ -4780,6 +4826,7 @@ export {
   GOOGLE_MAX_BYTES,
   GOOGLE_TIMEOUT_MS,
   HOOK_MAX_BYTES,
+  HOOK_NEW_QUESTIONS_PER_HOUR,
   HOOK_PER_HOUR,
   JsonNumber,
   MAX_RAW_LENGTH,

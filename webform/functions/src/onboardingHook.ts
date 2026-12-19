@@ -90,8 +90,10 @@ function multipartPairs(raw: Buffer, contentType: string): Array<[string, string
     if (/;\s*filename\*?\s*=/i.test(disposition)) continue;
     const name = /;\s*name="([^"]*)"/i.exec(disposition) ?? /;\s*name=([^;\s]+)/i.exec(disposition);
     if (name === null) continue;
-    const utf8 = (s: string): string => Buffer.from(s, "latin1").toString("utf8");
-    pairs.push([utf8(name[1]), utf8(part.slice(headEnd + 4))]);
+    const key = utf8Text(Buffer.from(name[1], "latin1"), false);
+    const value = utf8Text(Buffer.from(part.slice(headEnd + 4), "latin1"), false);
+    if (key === null || value === null) return null;
+    pairs.push([key, value]);
   }
 }
 
@@ -119,6 +121,12 @@ export interface HookSubmission {
   answers: Array<[string, string]>;
 }
 
+/**
+ * Keys and labels without control or format characters (NUL, line breaks, bidi overrides, zero width): a label shown
+ * in the settings cannot reorder or hide text. Answers keep their text.
+ */
+const visible = (text: string): string => text.replace(/[\p{Cc}\p{Cf}]/gu, "");
+
 /** Questions (keys unique, at most 60) and the answers of the kept questions. */
 class Collector {
   readonly questions: OnboardingQuestion[] = [];
@@ -126,12 +134,12 @@ class Collector {
   private readonly keys = new Set<string>();
 
   add(rawKey: string, rawLabel: string, value: string): void {
-    const key = take(idTrim(rawKey), KEY_MAX);
+    const key = take(idTrim(visible(rawKey)), KEY_MAX);
     if (key === "") return;
     if (!this.keys.has(key)) {
       if (this.questions.length >= ONBOARDING_LIMITS.FIELDS) return;
       this.keys.add(key);
-      const label = take(kotlinTrim(rawLabel), ONBOARDING_LIMITS.QUESTION_LABEL);
+      const label = take(kotlinTrim(visible(rawLabel)), ONBOARDING_LIMITS.QUESTION_LABEL);
       this.questions.push({ key, label: label === "" ? take(key, ONBOARDING_LIMITS.QUESTION_LABEL) : label });
     }
     const answer = cleanAnswer(value);
@@ -210,7 +218,10 @@ function typeformValue(answer: Data): string {
   return "";
 }
 
-/** Typeform: `form_response.answers[]` keyed by `field.ref` else `field.id`, labels from `definition.fields[]`. */
+/**
+ * Typeform: `form_response.answers[]` keyed by `field.ref` else `field.id`, labels from `definition.fields[]`. Every
+ * declared question is a question (so a first test answer prepares every field); past 60, the answered ones first.
+ */
 function typeform(response: Data, c: Collector): string | null {
   const labels = new Map<string, string>();
   const definition = isRecord(response.definition) && Array.isArray(response.definition.fields) ? response.definition.fields : [];
@@ -223,8 +234,7 @@ function typeform(response: Data, c: Collector): string | null {
     if (ref !== null) labels.set(`ref:${ref}`, f.title);
     if (f.type !== "statement" && (ref ?? id) !== null) declared.push([(ref ?? id) as string, f.title]);
   }
-  // Every question of the form, answered or not, so its field exists after a first test answer.
-  for (const [key, label] of declared) c.add(key, label, "");
+  const answered: Array<[string, string, string]> = [];
   for (const a of Array.isArray(response.answers) ? response.answers : []) {
     if (!isRecord(a) || !isRecord(a.field)) continue;
     const ref = typeof a.field.ref === "string" && a.field.ref !== "" ? a.field.ref : null;
@@ -232,12 +242,22 @@ function typeform(response: Data, c: Collector): string | null {
     const key = ref ?? id;
     if (key === null) continue;
     const label = (ref !== null ? labels.get(`ref:${ref}`) : undefined) ?? (id !== null ? labels.get(`id:${id}`) : undefined) ?? key;
-    c.add(key, label, typeformValue(a));
+    answered.push([key, label, typeformValue(a)]);
   }
   // Hidden fields are the form owner's own (set in the form's link): kept, under their own keys.
   if (isRecord(response.hidden)) {
-    for (const name of Object.keys(response.hidden)) c.add(`hidden.${name}`, name, textOf(response.hidden[name]));
+    for (const name of Object.keys(response.hidden)) answered.push([`hidden.${name}`, name, textOf(response.hidden[name])]);
   }
+  const withAnswer = new Set(answered.filter(([, , v]) => cleanAnswer(v) !== "").map(([k]) => k));
+  const all: Array<[string, string]> = [...declared];
+  const listed = new Set(declared.map(([k]) => k));
+  for (const [key, label] of answered) if (!listed.has(key)) all.push([key, label]), listed.add(key);
+  let room = ONBOARDING_LIMITS.FIELDS - [...listed].filter((k) => withAnswer.has(k)).length;
+  for (const [key, label] of all) {
+    if (withAnswer.has(key)) c.add(key, label, "");
+    else if (room-- > 0) c.add(key, label, "");
+  }
+  for (const [key, label, value] of answered) c.add(key, label, value);
   return providerId(response.token);
 }
 
@@ -267,11 +287,11 @@ function parseJsonObject(text: string): Data | null {
   }
 }
 
-/** The body as text, null when it is not valid UTF-8. A leading BOM is dropped. */
-function utf8Text(raw: Buffer): string | null {
+/** The bytes as text, null when they are not valid UTF-8. A leading BOM is dropped when [dropBom]. */
+function utf8Text(raw: Buffer, dropBom = true): string | null {
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
-    return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: !dropBom }).decode(raw);
+    return dropBom && text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   } catch {
     return null;
   }
@@ -343,9 +363,15 @@ export function parseHookBody(raw: Buffer, contentType: string): HookSubmission 
 
 // ---------------------------------------------------------------- rate
 
+const counter = (v: unknown): boolean => Number.isSafeInteger(v) && (v as number) >= 0;
+
+/** `{ schema: 1, hour, count, questions? }` with whole non-negative numbers; anything else keeps the link closed. */
+const rateReadable = (d: Data): boolean =>
+  d.schema === SCHEMA && counter(d.hour) && counter(d.count) && (d.questions === undefined || counter(d.questions));
+
 /**
- * One slot of the hour for [orgId]: a transaction on `onboardingPrivate/hookRate` `{ hour, count }`. A new hour starts
- * at 1; past HOOK_PER_HOUR it answers false without writing. A counter that cannot be read (another shape or schema)
+ * One slot of the hour for [orgId]: a transaction on `onboardingPrivate/hookRate` `{ hour, count, questions }`
+ * (`questions`: new questions let in this hour, see addQuestions). A new hour starts at 1; past HOOK_PER_HOUR it answers false without writing. A counter that cannot be read (another shape or schema)
  * also answers false: the link stays closed until the document is fixed or deleted, never open without a limit.
  */
 export async function takeHookSlot(db: Firestore, orgId: string, now: number): Promise<boolean> {
@@ -354,14 +380,17 @@ export async function takeHookSlot(db: Firestore, orgId: string, now: number): P
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     let count = 0;
+    let questions = 0;
     if (snap.exists) {
       const d = snap.data() ?? {};
-      const readable = d.schema === SCHEMA && Number.isSafeInteger(d.hour) && Number.isSafeInteger(d.count) && (d.count as number) >= 0;
-      if (!readable) return false;
-      if (d.hour === hour) count = d.count as number;
+      if (!rateReadable(d)) return false;
+      if (d.hour === hour) {
+        count = d.count as number;
+        questions = (d.questions as number | undefined) ?? 0;
+      }
     }
     if (count >= HOOK_PER_HOUR) return false;
-    tx.set(ref, { schema: SCHEMA, lastModified: now, hour, count: count + 1 });
+    tx.set(ref, { schema: SCHEMA, lastModified: now, hour, count: count + 1, questions });
     return true;
   });
 }
@@ -385,39 +414,61 @@ function errorCode(e: unknown): string {
   return typeof code === "number" || typeof code === "string" ? String(code).slice(0, 40) : "unknown";
 }
 
+/** New questions a reception link that already has questions lets in per hour and organisation. */
+export const HOOK_NEW_QUESTIONS_PER_HOUR = 10;
+
+interface QuestionsOutcome { linked: boolean; accepted: ReadonlySet<string>; added: number; capped: number }
+
 /**
- * Appends the questions not known yet to the linked reception link's `onboardingConfig/source` (60 at most), in one
- * transaction. False when the reception link is no longer the linked form.
+ * Appends the questions not known yet to the linked reception link's `onboardingConfig/source`, in one transaction
+ * with `onboardingPrivate/hookRate`. The first submission of a link (no question yet) may bring up to 60; after that,
+ * at most HOOK_NEW_QUESTIONS_PER_HOUR new questions an hour come in (counted in `hookRate.questions`, same hour as the
+ * calls; an unreadable counter lets none in), so one leaked link cannot fill the 60 slots with junk. `accepted`: the
+ * keys the card may carry (known and added).
  */
-async function addQuestions(db: Firestore, orgId: string, questions: readonly OnboardingQuestion[], now: number): Promise<boolean> {
+async function addQuestions(db: Firestore, orgId: string, questions: readonly OnboardingQuestion[], now: number): Promise<QuestionsOutcome> {
   const ref = db.doc(`orgs/${orgId}/onboardingConfig/source`);
+  const rateRef = db.doc(`orgs/${orgId}/onboardingPrivate/hookRate`);
+  const hour = Math.floor(now / HOUR_MS);
   return db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
+    const [snap, rateSnap] = [await tx.get(ref), await tx.get(rateRef)];
     const source = snap.exists ? formSourceFromMap(snap.data()) : null;
-    if (sourceKeyOf(source) !== HOOK_KEY) return false;
-    const known = new Set(source!.questions.map((q) => q.key));
-    const added = questions.filter((q) => !known.has(q.key));
-    const merged = [...source!.questions, ...added].slice(0, ONBOARDING_LIMITS.FIELDS);
-    if (merged.length > source!.questions.length) {
+    if (sourceKeyOf(source) !== HOOK_KEY) return { linked: false, accepted: new Set<string>(), added: 0, capped: 0 };
+    const current = source!.questions;
+    const known = new Set(current.map((q) => q.key));
+    const fresh = questions.filter((q) => !known.has(q.key));
+    const first = current.length === 0;
+    const rate = rateSnap.exists ? rateSnap.data() ?? {} : null;
+    const used = rate !== null && rateReadable(rate) && rate.hour === hour ? ((rate.questions as number | undefined) ?? 0) : 0;
+    const budget = first ? Infinity : rate !== null && rateReadable(rate) ? Math.max(0, HOOK_NEW_QUESTIONS_PER_HOUR - used) : 0;
+    const added = fresh.slice(0, Math.max(0, Math.min(budget, ONBOARDING_LIMITS.FIELDS - current.length)));
+    if (added.length > 0) {
+      const merged = [...current, ...added];
       tx.set(ref, { questions: merged.map((q) => ({ key: q.key, label: q.label })), lastModified: now }, { merge: true });
+      if (!first) tx.set(rateRef, { schema: SCHEMA, lastModified: now, hour, questions: used + added.length }, { merge: true });
     }
-    return true;
+    const accepted = new Set([...known, ...added.map((q) => q.key)]);
+    return { linked: true, accepted, added: added.length, capped: fresh.length - added.length };
   });
 }
 
 /**
  * The reception link, in this order: not POST 405; a path that is not `/h/{orgId}/{token}` 404; a raw body over
- * HOOK_MAX_BYTES 413; the space off, no token stored, a token that does not match or a linked form that is not the
- * reception link: the same 404 after the same three reads; no slot left this hour 429; an unreadable body 400; then the
- * import: 200 whether the card was created or already existed, 500 when a write failed (the sender tries again).
+ * HOOK_MAX_BYTES 413; no token stored or a token that does not match: 404 after one read (the token document) and a
+ * comparison, whatever exists; the space off or a linked form that is not the reception link: the same 404; no slot
+ * left this hour 429; an unreadable body 400; then the questions, the fields (adoption on) and the card: 200 whether
+ * the card was created or already existed, 500 when a write failed or the fields cannot be used (the sender tries
+ * again; no card is written then, so no answer is ever stored under a field id a default field later replaces).
  */
 export async function handleHook(db: Firestore, req: HookRequest, now: number): Promise<{ status: number; body: string }> {
   let orgId = "";
   let format = "";
   let code = "";
+  let newQuestions = 0;
+  let cappedQuestions = 0;
   const done = (answer: { status: number; body: string }, why: string): { status: number; body: string } => {
     code = why;
-    logger.info("onboarding hook", { orgId, status: answer.status, format, code });
+    logger.info("onboarding hook", { orgId, status: answer.status, format, code, newQuestions, cappedQuestions });
     return { status: answer.status, body: answer.body };
   };
   if (req.method !== "POST") return done(ANSWER.method, "METHOD");
@@ -427,38 +478,48 @@ export async function handleHook(db: Firestore, req: HookRequest, now: number): 
   const raw = Buffer.isBuffer(req.rawBody) ? req.rawBody : Buffer.alloc(0);
   if (raw.length > HOOK_MAX_BYTES) return done(ANSWER.tooBig, "TOO_BIG");
   try {
-    // Always the same three reads, whatever is missing: no answer and no timing tells which organisations exist.
-    const [space, hook, sourceSnap] = await Promise.all([
+    // One read and one comparison for anyone without the token, whatever exists: no answer and no cost tells which
+    // organisations exist, and a stranger never costs more than one read.
+    const hook = await db.doc(`orgs/${orgId}/onboardingPrivate/webhook`).get();
+    if (!tokenMatches(target.token, hook.exists ? hook.get("token") : undefined)) return done(ANSWER.notFound, "NOT_FOUND");
+    const [space, sourceSnap] = await Promise.all([
       db.doc(`orgs/${orgId}/institutionSettings/space_onboarding_enabled`).get(),
-      db.doc(`orgs/${orgId}/onboardingPrivate/webhook`).get(),
       db.doc(`orgs/${orgId}/onboardingConfig/source`).get(),
     ]);
-    const matches = tokenMatches(target.token, hook.exists ? hook.get("token") : undefined);
     // Read as institutionSetting does for the scheduled check: a string, or the boolean true.
     const value: unknown = space.exists ? space.get("value") : undefined;
     const enabled = boolOf(typeof value === "string" ? value : value === true ? "true" : "");
     const linked = sourceKeyOf(sourceSnap.exists ? formSourceFromMap(sourceSnap.data()) : null) === HOOK_KEY;
-    if (!(matches && enabled && linked)) return done(ANSWER.notFound, "NOT_FOUND");
+    if (!(enabled && linked)) return done(ANSWER.notFound, "NOT_FOUND");
 
     if (!(await takeHookSlot(db, orgId, now))) return done(ANSWER.rate, "RATE");
     const submission = parseHookBody(raw, req.contentType);
     if (submission === null) return done(ANSWER.badBody, "BAD_BODY");
     format = submission.format;
 
-    if (!(await addQuestions(db, orgId, submission.questions, now))) return done(ANSWER.notFound, "NOT_LINKED");
+    const q = await addQuestions(db, orgId, submission.questions, now);
+    if (!q.linked) return done(ANSWER.notFound, "NOT_LINKED");
+    newQuestions = q.added;
+    cappedQuestions = q.capped;
+    if (q.capped > 0) code = "QUESTIONS_CAPPED";
+    const questions = submission.questions.filter((x) => q.accepted.has(x.key));
+    const answers = submission.answers.filter(([k]) => q.accepted.has(k));
+    let fields: string;
     try {
-      // Never adopts an existing field and never creates the fields document (the app owns its default names).
-      const fields = await syncFields(db, orgId, submission.questions, false, now, false);
-      if (fields === "LOCKED" || fields === "NO_FIELDS") code = fields;
+      // Adoption on: a recognised question takes the free default field of its target, so the card has a name. The
+      // fields document is never created here (the app owns its default names).
+      fields = await syncFields(db, orgId, questions, false, now, true, HOOK_KEY);
     } catch (e) {
-      code = `FIELDS_${errorCode(e)}`;
+      return done(ANSWER.retry, `FIELDS_${errorCode(e)}`);
     }
+    if (fields === "NOT_LINKED") return done(ANSWER.notFound, "NOT_LINKED");
+    if (fields === "NO_FIELDS" || fields === "LOCKED") return done(ANSWER.retry, fields);
     const batch: ImportBatch = {
       kind: "WEBHOOK",
       sourceId: "hook",
       title: "",
-      questions: submission.questions,
-      responses: [{ responseId: submission.responseId, receivedAt: submission.receivedAt, answers: submission.answers }],
+      questions,
+      responses: [{ responseId: submission.responseId, receivedAt: submission.receivedAt, answers }],
       cursor: "",
       timestamped: false,
     };

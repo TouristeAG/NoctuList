@@ -63,7 +63,8 @@ describe("onboarding hook", () => {
     const card = list[0].data();
     assert.equal(card.source.kind, "WEBHOOK");
     assert.equal(card.columnId, "c_new");
-    assert.equal(card.fields[questionFieldId("question_a")], "Léa");
+    assert.equal(card.fields.f_first, "Léa", "the default first name field took the question");
+    assert.equal(card.fields[questionFieldId("question_b")], "Genève");
     const intake = (await config(org, "intake").get()).data();
     assert.equal(intake.lastCheckBy, "SERVER");
     assert.equal(intake.lastCheckCount, 1);
@@ -120,7 +121,7 @@ describe("onboarding hook", () => {
       NOW + HOUR,
     );
     assert.equal(next.status, 200);
-    assert.deepEqual((await db.doc(`orgs/${org}/onboardingPrivate/hookRate`).get()).data(), { schema: 1, lastModified: NOW + HOUR, hour: hour + 1, count: 1 });
+    assert.deepEqual((await db.doc(`orgs/${org}/onboardingPrivate/hookRate`).get()).data(), { schema: 1, lastModified: NOW + HOUR, hour: hour + 1, count: 1, questions: 0 });
     assert.equal((await cards(org)).length, 2);
   });
 
@@ -137,8 +138,7 @@ describe("onboarding hook", () => {
     ]);
     const fields = (await config(org, "fields").get()).data().fields;
     assert.deepEqual(fields.map((f) => [f.id, f.sourceKey]), [
-      ["f_first", ""],
-      [questionFieldId("question_a"), "question_a"],
+      ["f_first", "question_a"],
       [questionFieldId("question_b"), "question_b"],
       [questionFieldId("question_c"), "question_c"],
     ]);
@@ -193,5 +193,25 @@ describe("onboarding hook", () => {
       assert.equal(big.status, 413);
       assert.equal((await cards(org)).length, 0);
     });
+  });
+
+  test("without a fields document nothing is written and the sender retries", async () => {
+    const org = newOrg();
+    await seedOrg(org);
+    await config(org, "fields").delete();
+    assert.equal((await call(org, body)).status, 500);
+    assert.equal((await cards(org)).length, 0);
+    assert.equal((await config(org, "fields").get()).exists, false);
+  });
+
+  test("a link with questions lets ten new ones in an hour", async () => {
+    const org = newOrg();
+    await seedOrg(org);
+    await config(org, "source").update({ questions: [{ key: "question_a", label: "Prénom" }] });
+    const extra = Array.from({ length: 12 }, (_, i) => ({ key: `junk_${i}`, label: `Junk ${i}`, type: "INPUT_TEXT", value: "x" }));
+    assert.equal((await call(org, tally("rsp-cap", [body.data.fields[0], ...extra]))).status, 200);
+    assert.equal((await config(org, "source").get()).data().questions.length, 11);
+    assert.equal((await db.doc(`orgs/${org}/onboardingPrivate/hookRate`).get()).data().questions, 10);
+    assert.equal((await cards(org)).length, 1);
   });
 });

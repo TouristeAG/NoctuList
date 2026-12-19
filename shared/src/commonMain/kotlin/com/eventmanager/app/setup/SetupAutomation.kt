@@ -87,6 +87,11 @@ data class SetupInfo(
     val mailTestOk: Boolean = false,
     /** The site's server functions are deployed and running: the test mail can be sent. */
     val serverDeployed: Boolean = false,
+    /**
+     * The last server deploy of this project could not make the Intégration reception link public (organisation
+     * policy): the site has no `/h/` route and the link must not be offered.
+     */
+    val hookRefused: Boolean = false,
 )
 
 /** One repair the app ran for a step, with what it found. */

@@ -50,6 +50,14 @@ data class SetupProgress(
     val done: Set<SetupStepId> = emptySet(),
     val confirmed: Set<SetupStepId> = emptySet(),
     val extras: Set<SetupStepId> = emptySet(),
+    /**
+     * Project whose server was last deployed by this app with a public reception link (`onboardingHook`), "" when
+     * none: only then may a site-only deploy route `/h/` to it. An older app drops this key, so a bundle without
+     * the function never gets the rewrite.
+     */
+    val hookProject: String = "",
+    /** Project whose organisation policy refused to make the reception link public at the last server deploy. */
+    val hookRefusedProject: String = "",
 ) {
     fun encode(): String = json.encodeToString(serializer(), this)
 

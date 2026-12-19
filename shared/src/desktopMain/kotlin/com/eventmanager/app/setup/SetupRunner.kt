@@ -99,8 +99,8 @@ class SetupRunner(
 
     /** Re-checks every step it can see from here; a tick that is no longer true goes away. */
     override suspend fun refresh() = accountLock.withLock {
-        _info.update { it.copy(checking = true) }
         val pid = settings.projectId
+        _info.update { it.copy(checking = true, hookRefused = pid.isNotBlank() && _progress.value.hookRefusedProject == pid) }
         refreshProject = pid
         try {
             refreshLocked(pid)
@@ -669,7 +669,7 @@ class SetupRunner(
         c.npmInstall(dir.resolve("functions")) { log(step, it) }
         grantBuildRole(step, force = false)
         deleteFailedFunctions(step)
-        deployTo(step, c, pid, dir, "hosting,functions")
+        deployServer(step, c, pid, dir, region)
         c.setArtifactPolicy(pid, region) { log(step, it) }
         forgetDone(step)
         _info.update { it.copy(serverDeployed = true) }
@@ -729,45 +729,76 @@ class SetupRunner(
     private suspend fun deploy(step: SetupStepId, only: String) {
         val c = requireCli()
         val pid = projectId()
-        val dir = workspace.prepare(pid, withStorage = storageOn() || step == SetupStepId.PHOTOS, hookRegion = hookRegion(only))
+        val dir = workspace.prepare(pid, withStorage = storageOn() || step == SetupStepId.PHOTOS, hookRegion = siteHookRegion(pid))
         deployTo(step, c, pid, dir, only)
     }
 
     /**
-     * The functions' region for the reception link's rewrite: only when this deploy sends the functions or they are
-     * already online (server step done or functions found active), so hosting never points at a missing function.
+     * The functions' region for the reception link's rewrite in a deploy without the functions: only when this app's
+     * last server deploy of [pid] put a public `onboardingHook` online (an older bundle has no such function), so
+     * hosting never points `/h/` at a missing or private function.
      */
-    private fun hookRegion(only: String): String? {
-        val withFunctions = "functions" in only.split(',').map { it.trim() }
-        val serverOnline = _states.value[SetupStepId.SERVER] == StepState.Done || _info.value.serverDeployed
+    private fun siteHookRegion(pid: String): String? {
         val region = _info.value.region.trim()
-        return if ((withFunctions || serverOnline) && FUNCTIONS_REGION.matches(region)) region else null
+        return if (_progress.value.hookProject == pid && FUNCTIONS_REGION.matches(region)) region else null
+    }
+
+    /**
+     * Deploys hosting and functions with the reception link's rewrite. When the only failure is that the organisation
+     * refused to make `onboardingHook` public (HookDeployRefusal), every other function is online but hosting was not
+     * released: the site is deployed again without the `/h/` rewrite, the link is recorded as refused, and the step
+     * goes on. Any other failure is thrown as before.
+     */
+    private suspend fun deployServer(step: SetupStepId, c: SetupCli, pid: String, dir: File, region: String) {
+        val output = mutableListOf<String>()
+        try {
+            deployTo(step, c, pid, dir, "hosting,functions", output)
+        } catch (e: CliException) {
+            if (!HookDeployRefusal.onlyHookInvokerRefused(output)) throw e
+            log(step, "The organisation policy refused a public onboardingHook: the site is released without the reception link")
+            saveProgress { it.copy(hookProject = "", hookRefusedProject = pid) }
+            _info.update { it.copy(hookRefused = true) }
+            val siteOnly = workspace.prepare(pid, withStorage = storageOn(), hookRegion = null)
+            deployTo(step, c, pid, siteOnly, "hosting")
+            return
+        }
+        saveProgress { it.copy(hookProject = pid, hookRefusedProject = "") }
+        _info.update { it.copy(hookRefused = false) }
     }
 
     /** Deploys with retries; creates the Hosting site once if the project has none; reads the site URL. */
-    private suspend fun deployTo(step: SetupStepId, c: SetupCli, pid: String, dir: File, only: String) {
+    /** [output]: when given, holds the lines of the last attempt only. */
+    private suspend fun deployTo(step: SetupStepId, c: SetupCli, pid: String, dir: File, only: String, output: MutableList<String>? = null) {
         val onLine: (String) -> Unit = { line ->
+            output?.add(line)
             log(step, line)
             HOSTING_URL.find(line.replace(ANSI, ""))?.let { m -> _info.update { it.copy(siteUrl = m.groupValues[1]) } }
         }
         try {
-            withRetry(step) { c.deploy(pid, dir, only, onLine) }
+            withRetry(step, giveUp = { output != null && HookDeployRefusal.onlyHookInvokerRefused(output) }) {
+                output?.clear()
+                c.deploy(pid, dir, only, onLine)
+            }
         } catch (e: CliException) {
             if ("hosting" !in only || !NO_SITE.containsMatchIn(e.error.details)) throw e
             c.createHostingSite(pid, onLine)
             note(step, Repair.CREATE_HOSTING_SITE, "")
-            withRetry(step) { c.deploy(pid, dir, only, onLine) }
+            withRetry(step) {
+                output?.clear()
+                c.deploy(pid, dir, only, onLine)
+            }
         }
     }
 
-    private suspend fun withRetry(step: SetupStepId, block: suspend () -> Unit) {
+    /** [giveUp]: a failure that waiting cannot fix (checked before each wait). */
+    private suspend fun withRetry(step: SetupStepId, giveUp: () -> Boolean = { false }, block: suspend () -> Unit) {
         var attempt = 0
         while (true) {
             try {
                 block()
                 return
             } catch (e: CliException) {
-                if (e.error.retry != RetryPolicy.WAIT_AND_RETRY || attempt >= MAX_RETRIES) throw e
+                if (e.error.retry != RetryPolicy.WAIT_AND_RETRY || attempt >= MAX_RETRIES || giveUp()) throw e
                 attempt++
                 for (secondsLeft in RETRY_SECONDS downTo 1) {
                     setState(step, StepState.WaitingRetry(attempt, secondsLeft))
@@ -822,7 +853,7 @@ class SetupRunner(
     private fun switchProject(id: String) {
         saveProgress { it.copy(projectId = id, done = it.done.filter { s -> s in MACHINE_STEPS }.toSet(), confirmed = emptySet()) }
         // Mail state belongs to the old project's server: the new one shows its own after a refresh.
-        _info.update { it.copy(mailServiceAccount = null, mailTestOk = false, serverDeployed = false) }
+        _info.update { it.copy(mailServiceAccount = null, mailTestOk = false, serverDeployed = false, hookRefused = false) }
         _states.update { states ->
             states.mapValues { (step, state) ->
                 if (step in MACHINE_STEPS || state is StepState.Running || state is StepState.WaitingRetry) state else StepState.Todo

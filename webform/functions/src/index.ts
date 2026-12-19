@@ -57,7 +57,7 @@ export {
 } from "./onboardingReaders";
 export type { TextReply, TextGet, ReadOutcome, SheetMeta, FormsForm, FormsPage } from "./onboardingReaders";
 export { sheetZone, zoneOf, localToEpoch } from "./zones";
-export { HOOK_MAX_BYTES, HOOK_PER_HOUR, parseHookPath, tokenMatches, parseMultipart, parseHookBody, takeHookSlot, handleHook } from "./onboardingHook";
+export { HOOK_MAX_BYTES, HOOK_PER_HOUR, HOOK_NEW_QUESTIONS_PER_HOUR, parseHookPath, tokenMatches, parseMultipart, parseHookBody, takeHookSlot, handleHook } from "./onboardingHook";
 export type { HookSubmission, HookRequest } from "./onboardingHook";
 export type {
   OnboardingKind, OnboardingSourceKind, OnboardingTarget, OnboardingQuestion, RawResponse, ImportBatch, FieldDoc,
@@ -233,7 +233,9 @@ function firestore(): Firestore {
  * nor the body is ever logged here. No CORS: a browser page cannot read the answer.
  */
 export const onboardingHook = onRequest(
-  { region: REGION, invoker: "public", cors: false, maxInstances: 3, timeoutSeconds: 30 },
+  // concurrency 20: the framework reads and inflates a body before this code runs; fewer requests per instance bound
+  // that memory.
+  { region: REGION, invoker: "public", cors: false, maxInstances: 3, concurrency: 20, timeoutSeconds: 30 },
   async (req, res) => {
     const result = await handleHook(
       firestore(),
