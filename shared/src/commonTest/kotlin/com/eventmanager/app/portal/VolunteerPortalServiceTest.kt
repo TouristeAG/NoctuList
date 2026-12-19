@@ -2237,4 +2237,177 @@ class VolunteerPortalServiceTest {
     }
 
     // endregion
+
+    // region Forms that ask for validation
+
+    private val cardPrefill = mapOf(
+        "firstName" to "Max",
+        "lastName" to "Dupont",
+        "email" to "max@example.org",
+        "phone" to "",
+        "nickname" to "Maxou",
+    )
+
+    private val cardOptions = SignupFormOptions(reviewRequired = true, prefill = cardPrefill, onboardingPersonId = "person-1")
+
+    @Test
+    fun aPlainFormKeepsItsOldShape() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val form = service(gateway, host).createSignupForm()!!
+        val doc = gateway.docs["volunteerSignupForms/${form.formId}"]!!
+        assertEquals(
+            setOf("formId", "status", "photosEnabled", "associationName", "holderType", "venueName", "createdAt", "expiresAtMillis", "lastModified"),
+            doc.keys,
+        )
+        assertEquals("OPEN", doc["status"])
+        assertFalse(host.loadPendingSignupForms().single().reviewRequired)
+    }
+
+    @Test
+    fun aFormFromACardCarriesItsThreeFields() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val form = service(gateway, host).createSignupForm(options = cardOptions)!!
+        val doc = gateway.docs["volunteerSignupForms/${form.formId}"]!!
+        assertEquals(true, doc["reviewRequired"])
+        assertEquals("person-1", doc["onboardingPersonId"])
+        // Only the known keys with a value are written.
+        assertEquals(mapOf("firstName" to "Max", "lastName" to "Dupont", "email" to "max@example.org"), doc["prefill"])
+        assertEquals(12, doc.size)
+        // The device-local list keeps the ids, never a prefilled value.
+        val pending = host.loadPendingSignupForms().single()
+        assertTrue(pending.reviewRequired)
+        assertEquals("person-1", pending.onboardingPersonId)
+        assertFalse(VolunteerSignupForm.encodeList(host.loadPendingSignupForms()).contains("Dupont"))
+
+        // Validation alone, without prefill nor card.
+        val reviewOnly = service(gateway, host).createSignupForm(options = SignupFormOptions(reviewRequired = true))!!
+        val reviewDoc = gateway.docs["volunteerSignupForms/${reviewOnly.formId}"]!!
+        assertEquals(true, reviewDoc["reviewRequired"])
+        assertFalse("prefill" in reviewDoc)
+        assertFalse("onboardingPersonId" in reviewDoc)
+    }
+
+    @Test
+    fun aGuestFormNeverCarriesThem() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val form = service(gateway, host).createSignupForm(PortalHolderKind.GUEST, "Main hall", cardOptions)!!
+        val doc = gateway.docs["volunteerSignupForms/${form.formId}"]!!
+        assertFalse("reviewRequired" in doc)
+        assertFalse("prefill" in doc)
+        assertFalse("onboardingPersonId" in doc)
+        assertEquals(9, doc.size)
+        val pending = host.loadPendingSignupForms().single()
+        assertFalse(pending.reviewRequired)
+        assertEquals("", pending.onboardingPersonId)
+        // Whatever the data class holds, a guest map never carries them.
+        val forced = pending.copy(reviewRequired = true, onboardingPersonId = "person-1").toFirestoreMap("Asso", cardPrefill)
+        assertFalse("reviewRequired" in forced || "prefill" in forced || "onboardingPersonId" in forced)
+    }
+
+    @Test
+    fun theFormsFlowLeavesTheProbeOut() = runBlocking {
+        val gateway = FakeGateway()
+        val service = startedService(gateway, FakeHost(emptyList()))
+        assertFalse(service.signupFormsLoaded.value)
+        gateway.docs["volunteerSignupForms/f1"] = mapOf("status" to "OPEN", "holderType" to "VOLUNTEER", "reviewRequired" to true)
+        gateway.docs["volunteerSignupForms/${VolunteerSignupForm.RULES_PROBE}"] = mapOf("probe" to true, "status" to "PROBE")
+        gateway.push("volunteerSignupForms")
+
+        assertEquals(listOf("f1"), service.signupForms.value.map { it.formId })
+        assertTrue(service.signupForms.value.single().reviewRequired)
+        assertTrue(service.signupFormsLoaded.value)
+
+        service.stop()
+        assertTrue(service.signupForms.value.isEmpty())
+        assertFalse(service.signupFormsLoaded.value)
+    }
+
+    @Test
+    fun cancellingAnOpenFormEmptiesItsPrefillAndDeletesIt() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val form = service(gateway, host).createSignupForm(options = cardOptions)!!
+        val key = "volunteerSignupForms/${form.formId}"
+        // The document as the transaction left it, read just before the delete.
+        var atDelete: Map<String, Any?>? = null
+        val recording = object : FakeGatewayDelegate(gateway) {
+            override suspend fun deleteDocument(orgId: String, collection: String, docId: String) {
+                atDelete = gateway.docs["$collection/$docId"]
+                gateway.deleteDocument(orgId, collection, docId)
+            }
+        }
+        val service = VolunteerPortalService(ORG, recording, host, scope, publishDebounceMs = 0)
+
+        assertTrue(service.cancelSignupForm(form.formId))
+        assertEquals("CANCELLED", atDelete!!["status"])
+        assertEquals(emptyMap<String, Any?>(), atDelete!!["prefill"])
+        assertNull(gateway.docs[key])
+        assertTrue(key in gateway.deleted)
+        assertTrue(host.loadPendingSignupForms().isEmpty())
+    }
+
+    @Test
+    fun anAnsweredFormIsNotCancelled() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val service = service(gateway, host)
+        val form = service.createSignupForm(options = cardOptions)!!
+        val key = "volunteerSignupForms/${form.formId}"
+        val answered = gateway.docs[key]!! + submittedForm() + ("status" to "REVIEW")
+        gateway.docs[key] = answered
+
+        assertFalse(service.cancelSignupForm(form.formId))
+        assertEquals(answered, gateway.docs[key])
+        assertFalse(key in gateway.deleted)
+        // A form that no longer exists is not cancelled either.
+        assertFalse(service.cancelSignupForm("missing"))
+    }
+
+    @Test
+    fun aFormInReviewIsReportedToReview() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val service = service(gateway, host)
+        val form = service.createSignupForm(options = cardOptions)!!
+        gateway.docs["volunteerSignupForms/${form.formId}"] = submittedForm() + ("status" to "REVIEW")
+
+        assertEquals(SignupFormState.ToReview, service.signupFormState(form))
+    }
+
+    @Test
+    fun aRefusedFormIsNeverReportedCompleted() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val service = service(gateway, host)
+        val form = service.createSignupForm(options = cardOptions)!!
+        val key = "volunteerSignupForms/${form.formId}"
+        gateway.docs[key] = submittedForm() + ("status" to "REFUSED")
+        assertEquals(SignupFormState.Refused, service.signupFormState(form))
+
+        gateway.docs[key] = mapOf("status" to "CANCELLED")
+        assertEquals(SignupFormState.Expired, service.signupFormState(form))
+    }
+
+    // endregion
+}
+
+/** Forwards everything to [inner]; a test overrides what it records. */
+private open class FakeGatewayDelegate(private val inner: FakeGateway) : NoOpFirestoreGateway() {
+    override fun isAvailable() = inner.isAvailable()
+    override fun isServerReachable() = inner.isServerReachable()
+    override suspend fun setPlainDocument(orgId: String, collection: String, docId: String, data: Map<String, Any?>, merge: Boolean) =
+        inner.setPlainDocument(orgId, collection, docId, data, merge)
+    override suspend fun deleteDocument(orgId: String, collection: String, docId: String) = inner.deleteDocument(orgId, collection, docId)
+    override suspend fun getDocumentFromServer(orgId: String, collection: String, docId: String) =
+        inner.getDocumentFromServer(orgId, collection, docId)
+    override suspend fun claimDocument(
+        orgId: String,
+        collection: String,
+        docId: String,
+        claimable: (Map<String, Any?>) -> Boolean,
+        claimFields: Map<String, Any?>,
+    ) = inner.claimDocument(orgId, collection, docId, claimable, claimFields)
 }

@@ -20,20 +20,37 @@ data class VolunteerSignupForm(
     val holderType: PortalHolderKind = PortalHolderKind.VOLUNTEER,
     /** GUEST links: venue of the guest created from the answer, chosen by the admin. */
     val venueName: String = "",
+    /** VOLUNTEER links only: the answer waits for an admin's validation (status REVIEW). */
+    val reviewRequired: Boolean = false,
+    /** VOLUNTEER links sent from an Intégration card: the card's id. Empty otherwise. */
+    val onboardingPersonId: String = "",
 ) {
     fun isExpiredAt(now: Long): Boolean = now >= expiresAtMillis
 
-    fun toFirestoreMap(associationName: String): Map<String, Any?> = mapOf(
-        "formId" to formId,
-        "status" to STATUS_OPEN,
-        "photosEnabled" to photosEnabled,
-        "associationName" to associationName.trim().take(80),
-        "holderType" to holderType.name,
-        "venueName" to venueName,
-        "createdAt" to createdAt,
-        "expiresAtMillis" to expiresAtMillis,
-        "lastModified" to createdAt,
-    )
+    /**
+     * The document written at creation. [prefill] keeps only the keys of [SIGNUP_PREFILL_KEYS] with a value; it is
+     * never stored in this class, so the device-local list holds no prefilled value. A GUEST link never carries
+     * `reviewRequired`, `onboardingPersonId` nor `prefill`.
+     */
+    fun toFirestoreMap(associationName: String, prefill: Map<String, String> = emptyMap()): Map<String, Any?> {
+        val map = linkedMapOf<String, Any?>(
+            "formId" to formId,
+            "status" to STATUS_OPEN,
+            "photosEnabled" to photosEnabled,
+            "associationName" to associationName.trim().take(80),
+            "holderType" to holderType.name,
+            "venueName" to venueName,
+            "createdAt" to createdAt,
+            "expiresAtMillis" to expiresAtMillis,
+            "lastModified" to createdAt,
+        )
+        if (holderType == PortalHolderKind.GUEST) return map
+        if (reviewRequired) map["reviewRequired"] = true
+        if (onboardingPersonId.isNotBlank()) map["onboardingPersonId"] = onboardingPersonId
+        val kept = prefill.filter { (key, value) -> key in SIGNUP_PREFILL_KEYS && value.isNotBlank() }
+        if (kept.isNotEmpty()) map["prefill"] = kept
+        return map
+    }
 
     val photoStoragePath: String get() = photoStoragePath(orgId, formId)
 

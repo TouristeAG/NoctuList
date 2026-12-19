@@ -217,6 +217,15 @@ class VolunteerPortalService(
     /** Last run reported by the Cloud Functions, or null when none ever ran. */
     val serverStatus: StateFlow<PortalServerStatus?> = _serverStatus.asStateFlow()
 
+    private val _signupForms = MutableStateFlow<List<SignupFormView>>(emptyList())
+    private val _signupFormsLoaded = MutableStateFlow(false)
+
+    /** Every registration link of the organisation as the admin screens read it, the readiness probe left out. */
+    val signupForms: StateFlow<List<SignupFormView>> = _signupForms.asStateFlow()
+
+    /** True once the first snapshot of the links arrived. */
+    val signupFormsLoaded: StateFlow<Boolean> = _signupFormsLoaded.asStateFlow()
+
     fun start(
         volunteers: Flow<List<Volunteer>>,
         guests: Flow<List<Guest>>,
@@ -229,6 +238,8 @@ class VolunteerPortalService(
         started = true
         gateway.listenCollection(orgId, VolunteerSignupForm.COLLECTION) { docs ->
             latestSignupDocs = docs
+            _signupForms.value = docs.mapNotNull { (id, data) -> signupFormViewFromMap(id, data) }
+            _signupFormsLoaded.value = true
             processSignups(docs)
         }?.let { listeners += it }
         gateway.listenCollection(orgId, GuestListEdit.COLLECTION) { docs ->
@@ -299,16 +310,23 @@ class VolunteerPortalService(
         listeners.clear()
         publisherJob?.cancel()
         publisherJob = null
+        _signupForms.value = emptyList()
+        _signupFormsLoaded.value = false
     }
 
     // region Registration links
 
-    /** A single-use registration link; [venueName] is the venue of the guest a GUEST link creates. */
+    /**
+     * A single-use registration link; [venueName] is the venue of the guest a GUEST link creates. [options] apply
+     * to VOLUNTEER links only: a GUEST link never asks for validation, is never prefilled and names no card.
+     */
     suspend fun createSignupForm(
         holderType: PortalHolderKind = PortalHolderKind.VOLUNTEER,
         venueName: String = "",
+        options: SignupFormOptions = SignupFormOptions(),
     ): VolunteerSignupForm? {
         val now = clock()
+        val guest = holderType == PortalHolderKind.GUEST
         val form = VolunteerSignupForm(
             formId = NanoIdGenerator.generateGuestFormId(),
             orgId = orgId,
@@ -316,14 +334,16 @@ class VolunteerPortalService(
             expiresAtMillis = now + VolunteerSignupForm.VALIDITY_MILLIS,
             photosEnabled = host.profilePhotosEnabled(),
             holderType = holderType,
-            venueName = if (holderType == PortalHolderKind.GUEST) venueName.trim() else "",
+            venueName = if (guest) venueName.trim() else "",
+            reviewRequired = !guest && options.reviewRequired,
+            onboardingPersonId = if (guest) "" else options.onboardingPersonId.trim(),
         )
         return try {
             gateway.setPlainDocument(
                 orgId,
                 VolunteerSignupForm.COLLECTION,
                 form.formId,
-                form.toFirestoreMap(host.associationName()),
+                form.toFirestoreMap(host.associationName(), if (guest) emptyMap() else options.prefill),
                 merge = false,
             )
             host.savePendingSignupForms(host.loadPendingSignupForms() + form)
@@ -334,6 +354,40 @@ class VolunteerPortalService(
             println("Portal: signup form create failed: ${e.message}")
             null
         }
+    }
+
+    /** OPEN to CANCELLED in one transaction, prefill emptied, then the document is deleted. False when the form is no longer OPEN. */
+    suspend fun cancelSignupForm(formId: String): Boolean {
+        val id = formId.trim()
+        if (id.isBlank()) return false
+        val claimed = try {
+            gateway.claimDocument(
+                orgId,
+                VolunteerSignupForm.COLLECTION,
+                id,
+                claimable = { it["status"] == VolunteerSignupForm.STATUS_OPEN },
+                claimFields = mapOf(
+                    "status" to VolunteerSignupForm.STATUS_CANCELLED,
+                    "prefill" to emptyMap<String, Any?>(),
+                    "lastModified" to clock(),
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Portal: signup form cancel failed for $id: ${e::class.simpleName}")
+            null
+        } ?: return false
+        try {
+            gateway.deleteDocument(orgId, VolunteerSignupForm.COLLECTION, id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Cancelled and emptied already; the document goes when it expires.
+            println("Portal: cancelled signup form delete failed for $id: ${e::class.simpleName}")
+        }
+        host.savePendingSignupForms(host.loadPendingSignupForms().filterNot { it.formId == id })
+        return true
     }
 
     /** True once the volunteer behind [form] exists (the link dialog closes itself). */
@@ -352,6 +406,10 @@ class VolunteerPortalService(
         return when {
             status == VolunteerSignupForm.STATUS_OPEN && form.isExpiredAt(clock()) -> SignupFormState.Expired
             status == VolunteerSignupForm.STATUS_OPEN -> SignupFormState.Waiting
+            status == VolunteerSignupForm.STATUS_REVIEW -> SignupFormState.ToReview
+            status == VolunteerSignupForm.STATUS_REFUSED -> SignupFormState.Refused
+            // Never Completed: its text says a volunteer was added.
+            status == VolunteerSignupForm.STATUS_CANCELLED -> SignupFormState.Expired
             else -> SignupFormState.Submitted
         }
     }
@@ -2161,7 +2219,16 @@ class VolunteerPortalService(
     }
 }
 
-enum class SignupFormState { Waiting, Submitted, Completed, Expired }
+enum class SignupFormState { Waiting, Submitted, Completed, Expired, ToReview, Refused }
+
+/** What a VOLUNTEER link carries besides today's fields; ignored for a GUEST link. */
+data class SignupFormOptions(
+    val reviewRequired: Boolean = false,
+    /** Values keyed by [SIGNUP_PREFILL_KEYS]; written in the form document only, never stored on the device. */
+    val prefill: Map<String, String> = emptyMap(),
+    /** The Intégration card the link was sent from. */
+    val onboardingPersonId: String = "",
+)
 
 /** What happened to a request approved on a device. */
 enum class ApproveResult { SENT_TO_SERVER, ALREADY_HANDLED, TOO_LARGE, FAILED }
