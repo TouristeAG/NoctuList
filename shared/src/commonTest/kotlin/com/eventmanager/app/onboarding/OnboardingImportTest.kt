@@ -273,20 +273,23 @@ class OnboardingImportTest {
         assertEquals(OnboardingIntake("c2", 1000L, OnboardingCheckBy.DEVICE, 1, "", FORM_1), intake)
     }
 
+    /**
+     * A write refused on this device (offline, update lock, a moment's error) is this device's problem: the shared
+     * intake is left as it was, cursor included, so the next check reads the same responses again and the other
+     * devices keep the last good state.
+     */
     @Test
-    fun aFailedWriteKeepsTheCursor() = runBlocking<Unit> {
+    fun aFailedWriteLeavesTheIntakeAsItWas() = runBlocking<Unit> {
         val gateway = FakeGateway().apply { seedLinked() }
         gateway.deniedPaths += "$PEOPLE/${cardId("r1")}"
         val service = started(gateway)
+        val before = gateway.docs[INTAKE_KEY]
 
         val result = service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = true)
 
         assertEquals(1, result.failed)
-        val intake = intakeFromMap(gateway.docs[INTAKE_KEY]!!)!!
-        assertEquals("c1", intake.cursor)
-        assertEquals("WRITE_FAILED", intake.lastErrorCode)
-        assertEquals(1000L, intake.lastCheckAt)
-        assertEquals(0, intake.lastCheckCount)
+        assertEquals(before, gateway.docs[INTAKE_KEY])
+        assertEquals("c1", intakeFromMap(gateway.docs[INTAKE_KEY]!!)!!.cursor)
     }
 
     @Test

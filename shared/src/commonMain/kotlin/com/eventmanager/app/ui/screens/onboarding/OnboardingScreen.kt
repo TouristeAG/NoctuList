@@ -69,6 +69,9 @@ import com.eventmanager.app.onboarding.CheckAbility
 import com.eventmanager.app.onboarding.OnboardingBoard
 import com.eventmanager.app.onboarding.checkLine
 import com.eventmanager.app.onboarding.checkStatus
+import com.eventmanager.app.onboarding.localCheckLine
+import com.eventmanager.app.onboarding.onboardingSourceKey
+import com.eventmanager.app.onboarding.serverAlive
 import com.eventmanager.app.onboarding.OnboardingColumn
 import com.eventmanager.app.onboarding.OnboardingDefaultsResult
 import com.eventmanager.app.onboarding.OnboardingField
@@ -336,7 +339,15 @@ private fun BoardContent(
     val intake by service.intake.collectAsState()
     val ability by viewModel.onboardingCheckAbility.collectAsState()
     val checking by viewModel.onboardingChecking.collectAsState()
-    val checkLine = checkLine(checkStatus(source, intake, ability, checking), ability, source?.kind)
+    val server by service.server.collectAsState()
+    val localProblem by viewModel.onboardingLocalCheckProblem.collectAsState()
+    // Null until known: the wording for someone who cannot act is used meanwhile.
+    val isOrgAdmin = rememberIsOrgAdmin() == true
+    val status = checkStatus(source, intake, ability, checking)
+    val serverKnown = serverAlive(server, System.currentTimeMillis())
+    val checkLine = checkLine(status, ability, source?.kind, isOrgAdmin, serverKnown)
+    val localCode = localProblem?.takeIf { it.sourceKey == onboardingSourceKey(source) }?.code.orEmpty()
+    val localLine = localCheckLine(status, ability, localCode, source?.kind, isOrgAdmin)
     var query by remember { mutableStateOf("") }
     var dialog by remember { mutableStateOf<ColumnDialog?>(null) }
 
@@ -423,6 +434,7 @@ private fun BoardContent(
                     {
                         FormCheckStatus(
                             line = line,
+                            local = localLine,
                             canCheck = ability == CheckAbility.CAN_CHECK,
                             running = checking,
                             // The same signals as every other action: the update lock and the server.
@@ -435,7 +447,7 @@ private fun BoardContent(
             )
             if (readOnlyReason != null) ReadOnlyLine(readOnlyReason, compact)
             when {
-                activeCount == 0 && source == null && onOpenFormSettings != null && rememberIsOrgAdmin() == true ->
+                activeCount == 0 && source == null && onOpenFormSettings != null && isOrgAdmin ->
                     EmptyLinkLine(compact, onLink = onOpenFormSettings)
                 activeCount == 0 -> EmptyLine(stringResource(Res.string.onboarding_empty), compact)
                 shownCount == 0 && query.isNotBlank() -> EmptyLine(stringResource(Res.string.onboarding_search_empty), compact)
@@ -549,7 +561,47 @@ private fun TopBar(
     onAdd: () -> Unit,
     status: (@Composable () -> Unit)?,
 ) {
-    if (compact) {
+    // Measured from the bar's own width: the wide row only leaves enough room for the state from about 840 dp.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        TopBarLayout(
+            stacked = compact || (status != null && maxWidth < TOP_BAR_STACK_BELOW),
+            compact = compact,
+            query = query,
+            onQuery = onQuery,
+            addEnabled = addEnabled,
+            onAdd = onAdd,
+            status = status,
+        )
+    }
+}
+
+/** Below this width the state of the form gets its own line under the title, as on a phone. */
+private val TOP_BAR_STACK_BELOW = 840.dp
+
+@Composable
+private fun TopBarLayout(
+    stacked: Boolean,
+    compact: Boolean,
+    query: String,
+    onQuery: (String) -> Unit,
+    addEnabled: Boolean,
+    onAdd: () -> Unit,
+    status: (@Composable () -> Unit)?,
+) {
+    if (stacked && !compact) {
+        // A desktop window between 600 and 840 dp: title, search and « Ajouter » on one row, the state under it.
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Title(Modifier.weight(1f))
+                SearchPill(query = query, onQuery = onQuery, modifier = Modifier.width(220.dp))
+                AddButton(enabled = addEnabled, onClick = onAdd)
+            }
+            status?.invoke()
+        }
+    } else if (compact) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

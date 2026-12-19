@@ -533,6 +533,15 @@ class EventManagerViewModel(
      */
     private val onboardingConsentRefusedFor = MutableStateFlow("")
 
+    private val _onboardingLocalCheckProblem = MutableStateFlow<com.eventmanager.app.onboarding.LocalCheckProblem?>(null)
+
+    /**
+     * The last check on this device failed for a reason of its own (no network, Google busy, writes refused here):
+     * shown on this device under the shared state, never stored. Null when there is none.
+     */
+    val onboardingLocalCheckProblem: StateFlow<com.eventmanager.app.onboarding.LocalCheckProblem?> =
+        _onboardingLocalCheckProblem.asStateFlow()
+
     private val onboardingGoogleAuth by lazy { createGoogleUserApiAuth(platformContext) }
 
     private val _settingsPageRequest = MutableStateFlow<com.eventmanager.app.ui.components.settings.nav.SettingsPageId?>(null)
@@ -4011,6 +4020,7 @@ class EventManagerViewModel(
             serverReachable = ::isOnboardingServerReachable,
         )
         onboardingServiceOrg = org
+        val previousCheck = onboardingCheckJob
         val http = com.eventmanager.app.onboarding.google.GoogleUserHttp(onboardingGoogleAuth)
         onboardingChecker = com.eventmanager.app.onboarding.OnboardingChecker(
             service = service,
@@ -4034,7 +4044,9 @@ class EventManagerViewModel(
                 }.collect { _onboardingCheckAbility.value = it }
             },
             viewModelScope.launch {
-                // The admin area was opened: one check once the board is there and the server answers.
+                // The admin area was opened: one check once the board is there and the server answers. A check of the
+                // previous session may still be ending (it holds the lock): wait for it, so this one is not lost.
+                previousCheck?.join()
                 service.loaded.first { it }
                 while (!isOnboardingServerReachable()) delay(ONBOARDING_PURGE_RETRY_MS)
                 startOnboardingCheck(service)
@@ -4119,6 +4131,16 @@ class EventManagerViewModel(
     }
 
     /**
+     * Google consent was just given on this device (the settings call this after a granted consent): the form is no
+     * longer marked as needing it, and it is checked at once.
+     */
+    fun onOnboardingConsentGiven() {
+        onboardingConsentRefusedFor.value = ""
+        val service = _onboardingService.value ?: return
+        startOnboardingCheck(service)
+    }
+
+    /**
      * Starts one check of the linked form for [service] when this device can read it, the update lock is not
      * engaged, the server answers, and no other check runs. Never asks for Google consent: a `NO_CONSENT` answer only
      * marks the form, the board then says so. False when nothing was started.
@@ -4126,7 +4148,7 @@ class EventManagerViewModel(
     private fun startOnboardingCheck(
         service: com.eventmanager.app.onboarding.OnboardingService,
         reimport: Boolean = false,
-        onDone: (com.eventmanager.app.onboarding.CheckOutcome) -> Unit = {},
+        onDone: (com.eventmanager.app.onboarding.CheckOutcome?) -> Unit = {},
     ): Boolean {
         val checker = onboardingChecker ?: return false
         if (_onboardingService.value !== service || !service.loaded.value) return false
@@ -4134,6 +4156,9 @@ class EventManagerViewModel(
         if (RequiredUpdateLock.isEngaged || !isOnboardingServerReachable()) return false
         if (!onboardingCheckMutex.tryLock()) return false
         _onboardingChecking.value = true
+        // onDone runs exactly once: with the outcome, or with null when the check is cancelled (even before it started).
+        val delivered = java.util.concurrent.atomic.AtomicBoolean(false)
+        val deliver: (com.eventmanager.app.onboarding.CheckOutcome?) -> Unit = { if (delivered.compareAndSet(false, true)) onDone(it) }
         val job = viewModelScope.launch {
             val key = com.eventmanager.app.onboarding.onboardingSourceKey(service.source.value)
             val outcome = try {
@@ -4144,16 +4169,48 @@ class EventManagerViewModel(
                 AppLogger.w(VM_LOG_TAG, "Onboarding check failed: ${e::class.simpleName}")
                 com.eventmanager.app.onboarding.CheckOutcome.NothingToRead
             }
-            if (outcome == com.eventmanager.app.onboarding.CheckOutcome.ConsentNeeded) onboardingConsentRefusedFor.value = key
-            onDone(outcome)
+            noteOnboardingCheckOutcome(key, outcome)
+            deliver(outcome)
         }
-        // Runs however the job ends, even when it is cancelled before it started.
+        // Runs however the job ends, even when it is cancelled before it started. Order matters: a new check can only
+        // start once the lock is free, so it never sees "running" turned off under it.
         job.invokeOnCompletion {
             _onboardingChecking.value = false
             onboardingCheckMutex.unlock()
+            deliver(null)
         }
         onboardingCheckJob = job
         return true
+    }
+
+    /**
+     * What this device keeps for itself after a check of the form [key]: missing consent, or a local failure shown
+     * under the shared state. Any answer of Google other than "no consent" shows the credential works here.
+     */
+    private fun noteOnboardingCheckOutcome(key: String, outcome: com.eventmanager.app.onboarding.CheckOutcome) {
+        when (outcome) {
+            com.eventmanager.app.onboarding.CheckOutcome.NothingToRead -> Unit
+            com.eventmanager.app.onboarding.CheckOutcome.ConsentNeeded -> {
+                onboardingConsentRefusedFor.value = key
+                _onboardingLocalCheckProblem.value = null
+            }
+            is com.eventmanager.app.onboarding.CheckOutcome.Failed -> {
+                if (onboardingConsentRefusedFor.value == key) onboardingConsentRefusedFor.value = ""
+                _onboardingLocalCheckProblem.value = if (com.eventmanager.app.onboarding.isSharedFailure(outcome.code)) {
+                    null
+                } else {
+                    com.eventmanager.app.onboarding.LocalCheckProblem(key, outcome.code)
+                }
+            }
+            is com.eventmanager.app.onboarding.CheckOutcome.Imported -> {
+                if (onboardingConsentRefusedFor.value == key) onboardingConsentRefusedFor.value = ""
+                _onboardingLocalCheckProblem.value = if (outcome.result.failed > 0) {
+                    com.eventmanager.app.onboarding.LocalCheckProblem(key, "WRITE_FAILED")
+                } else {
+                    null
+                }
+            }
+        }
     }
 
     /** [com.eventmanager.app.onboarding.checkAbility] for the form [service] shows now. */
@@ -4168,10 +4225,13 @@ class EventManagerViewModel(
     }
 
     private fun stopOnboardingService() {
+        // The job is kept: the next session's opening check waits for it to end before it starts.
         onboardingCheckJob?.cancel()
-        onboardingCheckJob = null
         onboardingChecker = null
         onboardingConsentRefusedFor.value = ""
+        _onboardingLocalCheckProblem.value = null
+        // Nothing runs for the board any more, even if the cancelled call takes a moment to return.
+        _onboardingChecking.value = false
         _onboardingCheckAbility.value = com.eventmanager.app.onboarding.CheckAbility.NO_SOURCE
         onboardingServiceJobs.forEach { it.cancel() }
         onboardingServiceJobs = emptyList()

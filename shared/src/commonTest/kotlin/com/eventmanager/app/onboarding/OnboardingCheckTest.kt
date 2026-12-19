@@ -5,6 +5,8 @@ import com.eventmanager.app.onboarding.google.FORMS_CURSOR_MARGIN_MS
 import com.eventmanager.app.onboarding.google.GoogleFormsReader
 import com.eventmanager.app.onboarding.google.GoogleSheetsReader
 import com.eventmanager.app.onboarding.google.HttpReply
+import com.eventmanager.app.onboarding.google.googleErrorCode
+import com.eventmanager.app.onboarding.google.replyForFailure
 import com.eventmanager.app.portal.FakeGateway
 import kotlinx.coroutines.runBlocking
 import java.net.URLEncoder
@@ -25,8 +27,13 @@ private const val CONFIG = OnboardingPaths.CONFIG
 private const val SOURCE_KEY = "$CONFIG/${OnboardingPaths.SOURCE}"
 private const val INTAKE_KEY = "$CONFIG/${OnboardingPaths.INTAKE}"
 
+/** Same simple name as the OAuth client's refusal of a refresh, which [replyForFailure] recognises. */
+private class TokenResponseException : java.io.IOException("refused")
+
 /** Service on [FakeGateway], readers on [FakeOnboardingHttp]: nothing reaches Google or Firestore. */
 class OnboardingCheckTest {
+    private val forms = OnboardingSourceKind.GOOGLE_FORMS
+    private val sheets = OnboardingSourceKind.GOOGLE_SHEETS
     private val formId = "1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab"
     private val otherFormId = "1ZyXwVuTsRqPoNmLkJiHgFeDcBa_9876543210-zz"
     private val sheetId = "1SheetSheetSheetSheetSheet_0123456789-cd"
@@ -159,8 +166,11 @@ class OnboardingCheckTest {
         assertFalse(shouldAutoCheck(now - 120_000, now))
         assertTrue(shouldAutoCheck(now - 120_001, now))
         assertTrue(shouldAutoCheck(0, now))
-        // A check stamped in the future (another device's clock) does not block forever.
+        // A check stamped a little in the future (clocks differ slightly) counts as recent.
         assertFalse(shouldAutoCheck(now + 60_000, now))
+        assertFalse(shouldAutoCheck(now + 120_000, now))
+        // Further ahead (another device's clock is wrong), it does not hold the automatic check back.
+        assertTrue(shouldAutoCheck(now + 120_001, now))
     }
 
     // What a check does
@@ -367,13 +377,33 @@ class OnboardingCheckTest {
         assertEquals(CheckStatus.WaitingForFirstAnswer, checkStatus(hookSource, null, CheckAbility.SERVER_ONLY, running = false))
     }
 
-    /** This device's own refusal is newer than any stored check: the board says to give consent. */
+    /** Missing consent here is this device's line: the shared state stays, the consent line comes under it. */
     @Test
-    fun consentNeededHereComesBeforeAnEarlierCheck() {
+    fun consentNeededHereIsALocalLineUnderTheSharedState() {
         val done = linkedIntake.copy(lastCheckAt = now)
-        assertEquals(CheckStatus.ConsentNeeded, checkStatus(formSource, done, CheckAbility.CONSENT_NEEDED, running = false))
-        assertEquals(CheckStatus.ConsentNeeded, checkStatus(formSource, null, CheckAbility.CONSENT_NEEDED, running = false))
-        assertEquals(CheckStatus.Running, checkStatus(formSource, done, CheckAbility.CONSENT_NEEDED, running = true))
+        val consent = CheckAbility.CONSENT_NEEDED
+        val status = checkStatus(formSource, done, consent, running = false)
+        assertEquals(CheckStatus.Done(now, 0), status)
+        assertEquals(CheckLine(CheckLineKind.CONSENT, actionable = true), localCheckLine(status, consent, "", forms, isOrgAdmin = true))
+        // A member cannot give it in the settings: the same line, not a tap.
+        assertEquals(CheckLine(CheckLineKind.CONSENT), localCheckLine(status, consent, "", forms, isOrgAdmin = false))
+        // Without any check, consent is the state itself, not repeated below.
+        val never = checkStatus(formSource, null, consent, running = false)
+        assertEquals(CheckStatus.ConsentNeeded, never)
+        assertNull(localCheckLine(never, consent, "", forms, isOrgAdmin = true))
+        assertEquals(CheckStatus.Running, checkStatus(formSource, done, consent, running = true))
+        assertNull(localCheckLine(CheckStatus.Running, consent, "NETWORK", forms, isOrgAdmin = true))
+    }
+
+    @Test
+    fun aLocalFailureIsShownUnderTheSharedState() {
+        val done = CheckStatus.Done(now, 0)
+        val can = CheckAbility.CAN_CHECK
+        assertNull(localCheckLine(done, can, "", forms, isOrgAdmin = true))
+        assertEquals(CheckLine(CheckLineKind.ERROR_NETWORK, error = true, code = "NETWORK"), localCheckLine(done, can, "NETWORK", forms, true))
+        assertEquals(CheckLineKind.ERROR_BUSY, localCheckLine(done, can, "HTTP_503", forms, true)?.kind)
+        assertEquals(CheckLineKind.ERROR_WRITE, localCheckLine(done, can, "WRITE_FAILED", forms, true)?.kind)
+        assertNull(localCheckLine(CheckStatus.Hidden, can, "NETWORK", forms, true))
     }
 
     @Test
@@ -390,22 +420,30 @@ class OnboardingCheckTest {
 
     @Test
     fun everyStatusHasItsLine() {
-        val forms = OnboardingSourceKind.GOOGLE_FORMS
-        val sheets = OnboardingSourceKind.GOOGLE_SHEETS
-        fun line(status: CheckStatus, ability: CheckAbility = CheckAbility.CAN_CHECK, kind: OnboardingSourceKind = forms) =
-            checkLine(status, ability, kind)
+        fun line(
+            status: CheckStatus,
+            ability: CheckAbility = CheckAbility.CAN_CHECK,
+            kind: OnboardingSourceKind = forms,
+            admin: Boolean = true,
+            server: Boolean = false,
+        ) = checkLine(status, ability, kind, isOrgAdmin = admin, serverKnown = server)
 
         assertNull(line(CheckStatus.Hidden))
         assertEquals(CheckLine(CheckLineKind.DONE, at = now), line(CheckStatus.Done(now, 1)))
         assertEquals(CheckLine(CheckLineKind.RUNNING), line(CheckStatus.Running))
         assertEquals(CheckLine(CheckLineKind.NEVER), line(CheckStatus.Never))
+        // Android never promises a server that is not there.
         assertEquals(CheckLine(CheckLineKind.NEVER_HERE), line(CheckStatus.Never, CheckAbility.NO_GOOGLE_HERE))
+        assertEquals(CheckLine(CheckLineKind.NEVER_HERE_SERVER), line(CheckStatus.Never, CheckAbility.NO_GOOGLE_HERE, server = true))
         assertEquals(CheckLine(CheckLineKind.WAITING), line(CheckStatus.WaitingForFirstAnswer, CheckAbility.SERVER_ONLY))
-        assertEquals(CheckLine(CheckLineKind.CONSENT), line(CheckStatus.ConsentNeeded, CheckAbility.CONSENT_NEEDED))
-        // Missing consent is never shown as an error, whoever stored it.
+        assertEquals(CheckLine(CheckLineKind.CONSENT, actionable = true), line(CheckStatus.ConsentNeeded, CheckAbility.CONSENT_NEEDED))
+        assertEquals(CheckLine(CheckLineKind.CONSENT), line(CheckStatus.ConsentNeeded, CheckAbility.CONSENT_NEEDED, admin = false))
+        // A stored NO_CONSENT (older data) is never an error, and never a tap on Android or where this device can check.
         assertEquals(CheckLine(CheckLineKind.CONSENT), line(CheckStatus.Failed("NO_CONSENT")))
+        assertEquals(CheckLine(CheckLineKind.CONSENT), line(CheckStatus.Failed("NO_CONSENT"), CheckAbility.NO_GOOGLE_HERE))
 
-        fun error(code: String, kind: OnboardingSourceKind = forms) = line(CheckStatus.Failed(code), kind = kind)
+        fun error(code: String, kind: OnboardingSourceKind = forms, admin: Boolean = true) =
+            line(CheckStatus.Failed(code), kind = kind, admin = admin)
         assertEquals(CheckLine(CheckLineKind.ERROR_ACCESS, error = true, code = "NO_ACCESS"), error("NO_ACCESS"))
         assertEquals(CheckLineKind.ERROR_NOT_FOUND, error("NOT_FOUND")?.kind)
         assertEquals(CheckLineKind.ERROR_API, error("API_DISABLED")?.kind)
@@ -414,6 +452,7 @@ class OnboardingCheckTest {
         assertEquals(CheckLineKind.ERROR_ADDRESS, error("BAD_ADDRESS")?.kind)
         assertEquals(CheckLineKind.ERROR_ADDRESS, error("PUBLISHED_LINK")?.kind)
         assertEquals(CheckLineKind.ERROR_TOO_BIG, error("TOO_BIG")?.kind)
+        assertEquals(CheckLineKind.ERROR_SHEET_TOO_BIG, error("TOO_BIG", sheets)?.kind)
         assertEquals(CheckLineKind.ERROR_BUSY, error("HTTP_429")?.kind)
         assertEquals(CheckLineKind.ERROR_BUSY, error("HTTP_503")?.kind)
         assertEquals(CheckLineKind.ERROR_WRITE, error("WRITE_FAILED")?.kind)
@@ -422,6 +461,64 @@ class OnboardingCheckTest {
         assertEquals(CheckLine(CheckLineKind.ERROR_OTHER, error = true, code = "HTTP_302"), error("HTTP_302"))
         assertEquals(CheckLine(CheckLineKind.ERROR_OTHER, error = true, code = "NO_BOARD"), error("NO_BOARD"))
         assertTrue(listOf("NO_ACCESS", "NOT_FOUND", "NETWORK", "TOO_BIG", "HTTP_500").all { error(it)!!.error })
+
+        // Lines that ask to link again do so only for the organisation admin.
+        for (code in listOf("NO_TAB", "BAD_ADDRESS", "TOO_BIG")) {
+            assertTrue(error(code, admin = true)!!.actionable, code)
+            assertFalse(error(code, admin = false)!!.actionable, code)
+        }
+        assertFalse(error("TOO_BIG", sheets)!!.actionable)
+        assertFalse(error("NO_ACCESS")!!.actionable)
+    }
+
+    @Test
+    fun onlyFailuresEveryDeviceWouldGetAreShared() {
+        for (code in listOf("NO_ACCESS", "NOT_FOUND", "NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "API_DISABLED", "BAD_SHAPE", "TOO_BIG")) {
+            assertTrue(isSharedFailure(code), code)
+        }
+        for (code in listOf("NO_CONSENT", "NETWORK", "HTTP_429", "HTTP_503", "HTTP_302", "WRITE_FAILED", "")) {
+            assertFalse(isSharedFailure(code), code)
+        }
+    }
+
+    /** No network on this computer: nothing is stored, the others keep seeing the last good check. */
+    @Test
+    fun noAnswerLeavesTheSharedIntakeUnchanged() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seed(formSource, linkedIntake) }
+        val http = FakeOnboardingHttp(mutableMapOf(formUrl to HttpReply(0, "")))
+        assertEquals(CheckOutcome.Failed("NETWORK"), checker(started(gateway), http).check())
+        assertEquals(linkedIntake, gateway.intake())
+        val busy = FakeOnboardingHttp(mutableMapOf(formUrl to HttpReply(503, "<html>")))
+        assertEquals(CheckOutcome.Failed("HTTP_503"), checker(started(gateway), busy).check())
+        assertEquals(linkedIntake, gateway.intake())
+    }
+
+    /** A token refused on this computer (revoked, expired): sign in again here; nothing is stored. */
+    @Test
+    fun aRefusedTokenAsksForConsentAndLeavesTheIntakeUnchanged() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seed(formSource, linkedIntake) }
+        val http = FakeOnboardingHttp(mutableMapOf(formUrl to HttpReply(401, """{"error":{"status":"UNAUTHENTICATED"}}""")))
+        assertEquals(CheckOutcome.ConsentNeeded, checker(started(gateway), http).check())
+        val refresh = FakeOnboardingHttp(mutableMapOf(formUrl to replyForFailure(java.io.IOException("x", TokenResponseException()))))
+        assertEquals(CheckOutcome.ConsentNeeded, checker(started(gateway), refresh).check())
+        assertEquals(linkedIntake, gateway.intake())
+    }
+
+    @Test
+    fun aThrownCallIsNoAnswerUnlessTheTokenWasRefused() {
+        assertEquals("NO_CONSENT", googleErrorCode(replyForFailure(TokenResponseException())))
+        assertEquals("NO_CONSENT", googleErrorCode(replyForFailure(RuntimeException(TokenResponseException()))))
+        assertEquals("NETWORK", googleErrorCode(replyForFailure(java.net.SocketTimeoutException())))
+    }
+
+    /** Cards that could not be written here: the intake, cursor included, stays as it was. */
+    @Test
+    fun aCheckWhoseWritesFailedStoresNothing() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seed(formSource, linkedIntake) }
+        gateway.deniedPaths += "$PEOPLE/${responseDocId(OnboardingSourceKind.GOOGLE_FORMS, formId, "ACYDBNa")}"
+        val result = assertIs<CheckOutcome.Imported>(checker(started(gateway), formsHttp()).check()).result
+        assertEquals(1, result.failed)
+        assertEquals(linkedIntake, gateway.intake())
     }
 
     @Test
@@ -436,5 +533,18 @@ class OnboardingCheckTest {
         assertEquals(CheckAge.Hours(23), checkAge(now - 86_399_999, now))
         assertEquals(CheckAge.Days(1), checkAge(now - 86_400_000, now))
         assertEquals(CheckAge.Days(40), checkAge(now - 40 * 86_400_000L, now))
+        // Another device's clock far ahead: still "just now", never a negative age.
+        assertEquals(CheckAge.JustNow, checkAge(now + 3_600_000, now))
+    }
+
+    @Test
+    fun theAgeSentenceFollowsTheCount() {
+        assertEquals(CheckAgeSentence.NOW to 0L, checkAgeSentence(CheckAge.JustNow))
+        assertEquals(CheckAgeSentence.MINUTES_ONE to 1L, checkAgeSentence(CheckAge.Minutes(1)))
+        assertEquals(CheckAgeSentence.MINUTES_MANY to 2L, checkAgeSentence(CheckAge.Minutes(2)))
+        assertEquals(CheckAgeSentence.HOURS_ONE to 1L, checkAgeSentence(CheckAge.Hours(1)))
+        assertEquals(CheckAgeSentence.HOURS_MANY to 23L, checkAgeSentence(CheckAge.Hours(23)))
+        assertEquals(CheckAgeSentence.DAYS_ONE to 1L, checkAgeSentence(CheckAge.Days(1)))
+        assertEquals(CheckAgeSentence.DAYS_MANY to 40L, checkAgeSentence(CheckAge.Days(40)))
     }
 }

@@ -35,6 +35,12 @@ sealed interface ReadResult {
 const val ONBOARDING_HTTP_MAX_BYTES = 20 * 1024 * 1024
 const val STATUS_TOO_BIG = -1
 
+/**
+ * This device holds no usable Google credential: none stored, or Google refused to refresh it (revoked, expired
+ * refresh token). The person must sign in or give consent again on this device; maps to `NO_CONSENT`.
+ */
+const val STATUS_NO_CREDENTIAL = -2
+
 private val GOOGLE_HOSTS = listOf("https://sheets.googleapis.com/", "https://forms.googleapis.com/")
 private const val TIMEOUT_MS = 15_000
 
@@ -65,7 +71,7 @@ class GoogleUserHttp(private val auth: GoogleUserApiAuth) : OnboardingHttp {
         return try {
             withContext(Dispatchers.IO) {
                 // Loading the credential reads the token store and may refresh it: off the caller's thread.
-                val initializer = auth.requestInitializer() ?: return@withContext NO_ANSWER
+                val initializer = auth.requestInitializer() ?: return@withContext NO_CREDENTIAL
                 val request = GoogleNetHttpTransport.newTrustedTransport()
                     .createRequestFactory(initializer)
                     .buildGetRequest(GenericUrl(url))
@@ -93,31 +99,51 @@ class GoogleUserHttp(private val auth: GoogleUserApiAuth) : OnboardingHttp {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            NO_ANSWER
+            replyForFailure(e)
         }
     }
 
     private companion object {
         val NO_ANSWER = HttpReply(0, "")
+        val NO_CREDENTIAL = HttpReply(STATUS_NO_CREDENTIAL, "")
     }
+}
+
+/**
+ * The reply for a call that threw. A refused token refresh (`TokenResponseException`, for example `invalid_grant`
+ * after the access was revoked) is this device's credential problem, [STATUS_NO_CREDENTIAL]; anything else is no
+ * answer (0, `NETWORK`). Matched by class name along the cause chain, so no OAuth class is needed here.
+ */
+fun replyForFailure(e: Throwable): HttpReply {
+    var current: Throwable? = e
+    var depth = 0
+    while (current != null && depth < 8) {
+        if (current::class.java.simpleName == "TokenResponseException") return HttpReply(STATUS_NO_CREDENTIAL, "")
+        current = current.cause
+        depth++
+    }
+    return HttpReply(0, "")
 }
 
 private val SCOPE_MARKERS = listOf("ACCESS_TOKEN_SCOPE_INSUFFICIENT", "insufficientPermissions")
 
 /**
  * The code of a refused call. Google's text is only searched for its reason markers, never passed on:
- * 0 `NETWORK`; [STATUS_TOO_BIG] `TOO_BIG`; 403 with `SERVICE_DISABLED` or `accessNotConfigured` `API_DISABLED`;
- * 403 with `ACCESS_TOKEN_SCOPE_INSUFFICIENT` or `insufficientPermissions` in the body, or `insufficient_scope` in
- * `WWW-Authenticate`, `NO_CONSENT` (ask for consent); other 401 and 403 `NO_ACCESS`; 404 `NOT_FOUND`;
+ * 0 `NETWORK`; [STATUS_TOO_BIG] `TOO_BIG`; [STATUS_NO_CREDENTIAL] and 401 (the token itself was refused) `NO_CONSENT`;
+ * 403 with `SERVICE_DISABLED` or `accessNotConfigured` `API_DISABLED`; 403 with `ACCESS_TOKEN_SCOPE_INSUFFICIENT` or
+ * `insufficientPermissions` in the body, or `insufficient_scope` in `WWW-Authenticate`, `NO_CONSENT` (ask for
+ * consent); other 403 `NO_ACCESS`; 404 `NOT_FOUND`;
  * anything else `HTTP_{status}` (3xx: a redirect not followed; 429 and 5xx: try again later).
  */
 fun googleErrorCode(reply: HttpReply): String = when {
     reply.status == 0 -> "NETWORK"
     reply.status == STATUS_TOO_BIG -> "TOO_BIG"
+    reply.status == STATUS_NO_CREDENTIAL -> "NO_CONSENT"
     reply.status < 0 -> "NETWORK"
+    reply.status == 401 -> "NO_CONSENT"
     reply.status == 403 && ("SERVICE_DISABLED" in reply.body || "accessNotConfigured" in reply.body) -> "API_DISABLED"
     reply.status == 403 && (SCOPE_MARKERS.any { it in reply.body } || "insufficient_scope" in reply.authenticate) -> "NO_CONSENT"
-    reply.status == 401 || reply.status == 403 -> "NO_ACCESS"
+    reply.status == 403 -> "NO_ACCESS"
     reply.status == 404 -> "NOT_FOUND"
     else -> "HTTP_${reply.status}"
 }

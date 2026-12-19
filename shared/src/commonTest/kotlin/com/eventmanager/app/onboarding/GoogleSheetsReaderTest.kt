@@ -8,6 +8,7 @@ import com.eventmanager.app.onboarding.google.GoogleUserHttp
 import com.eventmanager.app.onboarding.google.HttpReply
 import com.eventmanager.app.onboarding.google.ONBOARDING_HTTP_MAX_BYTES
 import com.eventmanager.app.onboarding.google.ReadResult
+import com.eventmanager.app.onboarding.google.STATUS_NO_CREDENTIAL
 import com.eventmanager.app.onboarding.google.STATUS_TOO_BIG
 import com.eventmanager.app.onboarding.google.SheetRef
 import com.eventmanager.app.onboarding.google.googleErrorCode
@@ -224,8 +225,9 @@ class GoogleSheetsReaderTest {
         val refused = """{"error":{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED"}}"""
         val http = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(403, refused)))
         assertEquals("NO_ACCESS", failed(reader(http).read(SheetRef(id, 0))))
+        // A refused token is this device's problem: sign in or consent again.
         val expired = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(401, "{}")))
-        assertEquals("NO_ACCESS", failed(reader(expired).read(SheetRef(id, 0))))
+        assertEquals("NO_CONSENT", failed(reader(expired).read(SheetRef(id, 0))))
         // Refused on the second call too.
         val values = FakeOnboardingHttp(
             mutableMapOf(
@@ -248,7 +250,7 @@ class GoogleSheetsReaderTest {
             googleErrorCode(HttpReply(403, "{}", authenticate = "Bearer realm=\"https://accounts.google.com/\", error=\"insufficient_scope\"")),
         )
         assertEquals("NO_ACCESS", googleErrorCode(HttpReply(403, """{"error":{"status":"PERMISSION_DENIED"}}""")))
-        assertEquals("NO_ACCESS", googleErrorCode(HttpReply(401, "ACCESS_TOKEN_SCOPE_INSUFFICIENT")))
+        assertEquals("NO_CONSENT", googleErrorCode(HttpReply(401, "ACCESS_TOKEN_SCOPE_INSUFFICIENT")))
     }
 
     @Test
@@ -320,7 +322,7 @@ class GoogleSheetsReaderTest {
 
     @Test
     fun everyErrorIsACode() {
-        val statuses = listOf(STATUS_TOO_BIG, 0, 301, 400, 401, 403, 404, 409, 429, 500, 502, 503)
+        val statuses = listOf(STATUS_TOO_BIG, STATUS_NO_CREDENTIAL, 0, 301, 400, 401, 403, 404, 409, 429, 500, 502, 503)
         for (status in statuses) {
             val code = googleErrorCode(HttpReply(status, "Message from Google: <b>no</b>", authenticate = "x y"))
             assertTrue(Regex("^[A-Z0-9_]+$").matches(code), "code $code")
@@ -348,7 +350,7 @@ class GoogleSheetsReaderTest {
         )) {
             assertEquals(HttpReply(0, ""), http.get(url), url)
         }
-        // No credential: Google itself is not called either.
-        assertEquals(HttpReply(0, ""), GoogleUserHttp(UnsupportedGoogleUserApiAuth()).get(metaUrl()))
+        // No credential: Google itself is not called either, and it is this device's problem (sign in again).
+        assertEquals(HttpReply(STATUS_NO_CREDENTIAL, ""), GoogleUserHttp(UnsupportedGoogleUserApiAuth()).get(metaUrl()))
     }
 }

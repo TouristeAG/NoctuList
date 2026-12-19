@@ -35,9 +35,30 @@ fun checkAbility(source: OnboardingFormSource?, googleSupported: Boolean, consen
 /** Minimum age of the last check before opening the board checks again by itself. */
 const val ONBOARDING_AUTO_CHECK_MS = 120_000L
 
-/** True when no check was ever made, or the last one is more than [ONBOARDING_AUTO_CHECK_MS] old. */
+/**
+ * True when no check was ever made, or the last one is more than [ONBOARDING_AUTO_CHECK_MS] old. A check stamped more
+ * than that far in the future (another device's clock) does not hold the automatic check back either.
+ */
 fun shouldAutoCheck(lastCheckAt: Long, now: Long): Boolean =
-    lastCheckAt <= 0L || now - lastCheckAt > ONBOARDING_AUTO_CHECK_MS
+    lastCheckAt <= 0L || now - lastCheckAt > ONBOARDING_AUTO_CHECK_MS || lastCheckAt - now > ONBOARDING_AUTO_CHECK_MS
+
+/**
+ * Failures every device would get, and only those, are stored in the shared intake. Everything else (no network,
+ * Google busy, a token refused on this computer, missing consent, a write refused here) belongs to the device or the
+ * moment: it is shown on that device only, so it never replaces the good state the others see.
+ */
+private val SHARED_FAILURES = setOf(
+    "NO_ACCESS",
+    "NOT_FOUND",
+    "NO_TAB",
+    "BAD_ADDRESS",
+    "PUBLISHED_LINK",
+    "API_DISABLED",
+    "BAD_SHAPE",
+    "TOO_BIG",
+)
+
+fun isSharedFailure(code: String): Boolean = code in SHARED_FAILURES
 
 sealed interface CheckStatus {
     /** No linked form. */
@@ -53,19 +74,22 @@ sealed interface CheckStatus {
 }
 
 /**
- * What the board says about the form. A check counts whoever made it (another device, the server), as long as the
- * intake is not marked as another form's. This device's own refusal for missing consent comes first: it is newer
- * than any stored check, and the device cannot check until consent is given.
+ * The shared state of the form. A check counts whoever made it (another device, the server), as long as the intake
+ * is not marked as another form's. Without any check, missing consent on this device is the state; otherwise a local
+ * problem is shown next to it ([localCheckLine]).
  */
 fun checkStatus(source: OnboardingFormSource?, intake: OnboardingIntake?, ability: CheckAbility, running: Boolean): CheckStatus {
     if (source == null) return CheckStatus.Hidden
     if (running) return CheckStatus.Running
-    if (ability == CheckAbility.CONSENT_NEEDED) return CheckStatus.ConsentNeeded
     val mine = intake?.takeIf { it.sourceKey.isEmpty() || it.sourceKey == onboardingSourceKey(source) }
     if (mine != null && mine.lastCheckAt > 0L) {
         return if (mine.lastErrorCode.isNotBlank()) CheckStatus.Failed(mine.lastErrorCode) else CheckStatus.Done(mine.lastCheckAt, mine.lastCheckCount)
     }
-    return if (ability == CheckAbility.SERVER_ONLY) CheckStatus.WaitingForFirstAnswer else CheckStatus.Never
+    return when (ability) {
+        CheckAbility.CONSENT_NEEDED -> CheckStatus.ConsentNeeded
+        CheckAbility.SERVER_ONLY -> CheckStatus.WaitingForFirstAnswer
+        else -> CheckStatus.Never
+    }
 }
 
 /** The sentence the board shows; the UI picks the string. */
@@ -74,8 +98,11 @@ enum class CheckLineKind {
     RUNNING,
     NEVER,
 
-    /** Never checked, on a device without Google access (Android). */
+    /** Never checked, on a device without Google access (Android), no server known. */
     NEVER_HERE,
+
+    /** Never checked, on a device without Google access, and a server that checks is known. */
+    NEVER_HERE_SERVER,
     WAITING,
     CONSENT,
     ERROR_ACCESS,
@@ -84,43 +111,95 @@ enum class CheckLineKind {
     ERROR_NETWORK,
     ERROR_TAB,
     ERROR_ADDRESS,
+
+    /** A Google Forms with too many answers to be read by a device. */
     ERROR_TOO_BIG,
+    ERROR_SHEET_TOO_BIG,
     ERROR_BUSY,
     ERROR_SHEET_SHAPE,
     ERROR_WRITE,
     ERROR_OTHER,
 }
 
-/** [at]: time of the check for [CheckLineKind.DONE]; [code]: the raw code of a failure, shown by ERROR_OTHER. */
-data class CheckLine(val kind: CheckLineKind, val error: Boolean = false, val code: String = "", val at: Long = 0L)
+/**
+ * [at]: time of the check for [CheckLineKind.DONE]; [code]: the raw code of a failure, shown by ERROR_OTHER.
+ * [actionable]: the person reading can do what the line asks. For CONSENT, the line opens the settings to give it
+ * (an organisation admin, on a device that can check); for ERROR_TAB, ERROR_ADDRESS and ERROR_TOO_BIG, the line tells
+ * them to link again (an organisation admin), otherwise it says an admin must.
+ */
+data class CheckLine(
+    val kind: CheckLineKind,
+    val error: Boolean = false,
+    val code: String = "",
+    val at: Long = 0L,
+    val actionable: Boolean = false,
+)
 
-/** The line for [status], null when nothing is shown. Missing consent is never an error. */
-fun checkLine(status: CheckStatus, ability: CheckAbility, kind: OnboardingSourceKind?): CheckLine? = when (status) {
+/**
+ * The line of the shared [status], null when nothing is shown. Missing consent is never an error, and only a tap
+ * where consent can be given here. [serverKnown]: a server that checks the form ran recently (`serverAlive`).
+ */
+fun checkLine(
+    status: CheckStatus,
+    ability: CheckAbility,
+    kind: OnboardingSourceKind?,
+    isOrgAdmin: Boolean,
+    serverKnown: Boolean,
+): CheckLine? = when (status) {
     CheckStatus.Hidden -> null
     CheckStatus.Running -> CheckLine(CheckLineKind.RUNNING)
     is CheckStatus.Done -> CheckLine(CheckLineKind.DONE, at = status.at)
-    CheckStatus.Never -> CheckLine(if (ability == CheckAbility.NO_GOOGLE_HERE) CheckLineKind.NEVER_HERE else CheckLineKind.NEVER)
+    CheckStatus.Never -> CheckLine(
+        when {
+            ability != CheckAbility.NO_GOOGLE_HERE -> CheckLineKind.NEVER
+            serverKnown -> CheckLineKind.NEVER_HERE_SERVER
+            else -> CheckLineKind.NEVER_HERE
+        },
+    )
     CheckStatus.WaitingForFirstAnswer -> CheckLine(CheckLineKind.WAITING)
-    CheckStatus.ConsentNeeded -> CheckLine(CheckLineKind.CONSENT)
-    is CheckStatus.Failed -> failureLine(status.code, kind)
+    CheckStatus.ConsentNeeded -> consentLine(ability, isOrgAdmin)
+    is CheckStatus.Failed -> failureLine(status.code, ability, kind, isOrgAdmin)
 }
 
-private fun failureLine(code: String, kind: OnboardingSourceKind?): CheckLine {
+/**
+ * This device's own problem, shown under the shared state and never stored: missing consent here (when the shared
+ * state is not already about it), or the code of the last check on this device that failed for a local reason.
+ * Null while a check runs or when there is none.
+ */
+fun localCheckLine(
+    status: CheckStatus,
+    ability: CheckAbility,
+    localCode: String,
+    kind: OnboardingSourceKind?,
+    isOrgAdmin: Boolean,
+): CheckLine? = when {
+    status == CheckStatus.Hidden || status == CheckStatus.Running -> null
+    ability == CheckAbility.CONSENT_NEEDED -> if (status == CheckStatus.ConsentNeeded) null else consentLine(ability, isOrgAdmin)
+    localCode.isNotBlank() -> failureLine(localCode, ability, kind, isOrgAdmin)
+    else -> null
+}
+
+private fun consentLine(ability: CheckAbility, isOrgAdmin: Boolean) =
+    CheckLine(CheckLineKind.CONSENT, actionable = isOrgAdmin && ability == CheckAbility.CONSENT_NEEDED)
+
+private fun failureLine(code: String, ability: CheckAbility, kind: OnboardingSourceKind?, isOrgAdmin: Boolean): CheckLine {
     val lineKind = when {
-        code == "NO_CONSENT" -> return CheckLine(CheckLineKind.CONSENT)
+        code == "NO_CONSENT" -> return consentLine(ability, isOrgAdmin)
         code == "NO_ACCESS" -> CheckLineKind.ERROR_ACCESS
         code == "NOT_FOUND" -> CheckLineKind.ERROR_NOT_FOUND
         code == "API_DISABLED" -> CheckLineKind.ERROR_API
         code == "NETWORK" -> CheckLineKind.ERROR_NETWORK
         code == "NO_TAB" -> CheckLineKind.ERROR_TAB
         code == "BAD_ADDRESS" || code == "PUBLISHED_LINK" -> CheckLineKind.ERROR_ADDRESS
+        code == "TOO_BIG" && kind == OnboardingSourceKind.GOOGLE_SHEETS -> CheckLineKind.ERROR_SHEET_TOO_BIG
         code == "TOO_BIG" -> CheckLineKind.ERROR_TOO_BIG
         code == "HTTP_429" || BUSY.matches(code) -> CheckLineKind.ERROR_BUSY
         code == "BAD_SHAPE" && kind == OnboardingSourceKind.GOOGLE_SHEETS -> CheckLineKind.ERROR_SHEET_SHAPE
         code == "WRITE_FAILED" -> CheckLineKind.ERROR_WRITE
         else -> CheckLineKind.ERROR_OTHER
     }
-    return CheckLine(lineKind, error = true, code = code)
+    val asksToLink = lineKind == CheckLineKind.ERROR_TAB || lineKind == CheckLineKind.ERROR_ADDRESS || lineKind == CheckLineKind.ERROR_TOO_BIG
+    return CheckLine(lineKind, error = true, code = code, actionable = asksToLink && isOrgAdmin)
 }
 
 private val BUSY = Regex("^HTTP_5\\d\\d$")
@@ -143,6 +222,20 @@ fun checkAge(at: Long, now: Long): CheckAge {
     }
 }
 
+/** Which whole sentence says "Formulaire vérifié …" for an age: the count changes the sentence in some languages. */
+enum class CheckAgeSentence { NOW, MINUTES_ONE, MINUTES_MANY, HOURS_ONE, HOURS_MANY, DAYS_ONE, DAYS_MANY }
+
+/** The sentence of [age] and the count it shows (0 for [CheckAgeSentence.NOW]). */
+fun checkAgeSentence(age: CheckAge): Pair<CheckAgeSentence, Long> = when (age) {
+    CheckAge.JustNow -> CheckAgeSentence.NOW to 0L
+    is CheckAge.Minutes -> (if (age.count == 1L) CheckAgeSentence.MINUTES_ONE else CheckAgeSentence.MINUTES_MANY) to age.count
+    is CheckAge.Hours -> (if (age.count == 1L) CheckAgeSentence.HOURS_ONE else CheckAgeSentence.HOURS_MANY) to age.count
+    is CheckAge.Days -> (if (age.count == 1L) CheckAgeSentence.DAYS_ONE else CheckAgeSentence.DAYS_MANY) to age.count
+}
+
+/** A failure of the last check on this device that belongs to the device ([isSharedFailure] false), for form [sourceKey]. */
+data class LocalCheckProblem(val sourceKey: String, val code: String)
+
 /** What one check or re-import did. */
 sealed interface CheckOutcome {
     /** No form a device reads, the board is not loaded, or another form was linked meanwhile: nothing was done. */
@@ -151,8 +244,13 @@ sealed interface CheckOutcome {
     /** Google answered `NO_CONSENT`: this device needs consent. Nothing is stored. */
     data object ConsentNeeded : CheckOutcome
 
-    /** The read failed; the code is stored in the intake for every device. */
+    /**
+     * The read failed. The code is stored in the intake for every device only when [isSharedFailure]; otherwise it
+     * is this device's problem and the caller shows it here.
+     */
     data class Failed(val code: String) : CheckOutcome
+
+    /** [ImportResult.failed] > 0 means some cards could not be written here: the intake was left as it was. */
     data class Imported(val result: ImportResult) : CheckOutcome
 }
 
@@ -161,9 +259,10 @@ sealed interface CheckOutcome {
  * answer is handed back to the caller. A check of a form that is replaced while it reads stops without writing
  * (the service refuses the batch and the failure).
  *
- * [credentialReady]: whether this device holds a Google credential at all. Without one every call would come back
- * as "no answer" and be stored as a network failure for every device; it is reported as missing consent instead,
- * and nothing is read or stored.
+ * Only failures every device would get are stored ([isSharedFailure]); the others come back to the caller only.
+ *
+ * [credentialReady]: whether this device holds a Google credential at all. Without one it is reported as missing
+ * consent, and nothing is read or stored.
  */
 class OnboardingChecker(
     private val service: OnboardingService,
@@ -199,6 +298,7 @@ class OnboardingChecker(
         return when (read) {
             is ReadResult.Failed -> when {
                 read.code == NO_CONSENT -> CheckOutcome.ConsentNeeded
+                !isSharedFailure(read.code) -> CheckOutcome.Failed(read.code)
                 service.recordCheckFailure(read.code, sourceKey = key) -> CheckOutcome.Failed(read.code)
                 onboardingSourceKey(service.source.value) != key -> CheckOutcome.NothingToRead
                 else -> CheckOutcome.Failed(read.code)

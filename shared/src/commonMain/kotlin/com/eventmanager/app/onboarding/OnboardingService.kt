@@ -235,20 +235,18 @@ class OnboardingService(
         }
         val result = ImportResult(created, updated, skipped, failed)
         logImport(result)
-        if (recordCheck && batchMatchesSource(batch, epoch)) {
+        // A write refused here is this device's problem: the shared intake (and its cursor) is left as it was.
+        if (recordCheck && failed == 0 && batchMatchesSource(batch, epoch)) {
             val intake = mutableMapOf<String, Any?>(
                 "schema" to SCHEMA,
                 "lastModified" to firestoreMillis(now),
                 "lastCheckAt" to firestoreMillis(now),
                 "lastCheckBy" to OnboardingCheckBy.DEVICE.name,
                 "lastCheckCount" to created,
-                "lastErrorCode" to if (failed > 0) WRITE_FAILED else "",
+                "lastErrorCode" to "",
+                "cursor" to batch.cursor,
+                "sourceKey" to onboardingSourceKey(batch.kind, batch.sourceId),
             )
-            // A failed write keeps the stored cursor, so the next check reads the same responses again.
-            if (failed == 0) {
-                intake["cursor"] = batch.cursor
-                intake["sourceKey"] = onboardingSourceKey(batch.kind, batch.sourceId)
-            }
             write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intake, merge = true)
         }
         return result
@@ -645,7 +643,6 @@ class OnboardingService(
     private companion object {
         const val INSTITUTION_SETTINGS = "institutionSettings"
         const val DEFAULT_ARCHIVE_MONTHS = 12
-        const val WRITE_FAILED = "WRITE_FAILED"
         val LINKABLE = setOf(OnboardingSourceKind.GOOGLE_FORMS, OnboardingSourceKind.GOOGLE_SHEETS, OnboardingSourceKind.WEBHOOK)
     }
 
