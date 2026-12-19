@@ -2,6 +2,7 @@ package com.eventmanager.app.onboarding
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -170,5 +171,49 @@ class OnboardingCodecTest {
             ),
         )!!
         assertEquals(listOf("First", "G"), fields.map { it.label })
+    }
+
+    @Test
+    fun aCardWithoutAccountKeepsItsOldShape() {
+        val map = personToMap(person())
+        assertFalse("noctulist" in map)
+        assertEquals(OnboardingAccount(), personFromMap("p1", map)!!.account)
+    }
+
+    @Test
+    fun anAccountRoundTrips() {
+        val account = OnboardingAccount(OnboardingAccountState.FORM_SENT, "form-1", "", 1234L, "uid-1")
+        val p = person().copy(account = account)
+        val map = personToMap(p)
+        assertEquals(
+            mapOf("state" to "FORM_SENT", "formId" to "form-1", "volunteerId" to "", "at" to 1234.0, "uid" to "uid-1"),
+            map["noctulist"],
+        )
+        assertEquals(p, personFromMap(p.id, map))
+        val active = person().copy(account = OnboardingAccount(OnboardingAccountState.ACTIVE, "form-1", "vol-1", 9L, ""))
+        assertEquals(active, personFromMap(active.id, personToMap(active)))
+        val long = personToMap(person().copy(account = OnboardingAccount(OnboardingAccountState.ACTIVE, "f".repeat(100), "v".repeat(100), 1L, "u".repeat(100))))
+        @Suppress("UNCHECKED_CAST")
+        val stored = long["noctulist"] as Map<String, Any?>
+        assertEquals(64, (stored["formId"] as String).length)
+        assertEquals(64, (stored["volunteerId"] as String).length)
+        assertEquals(64, (stored["uid"] as String).length)
+    }
+
+    @Test
+    fun aDamagedAccountIsNone() {
+        assertEquals(OnboardingAccount(), personFromMap("a", base(mapOf("noctulist" to "ACTIVE")))!!.account)
+        assertEquals(OnboardingAccount(), personFromMap("a", base(mapOf("noctulist" to mapOf("state" to "LOST", "formId" to "f"))))!!.account)
+        assertEquals(OnboardingAccount(), personFromMap("a", base(mapOf("noctulist" to mapOf("formId" to "f"))))!!.account)
+        assertEquals(OnboardingAccount(), personFromMap("a", base())!!.account)
+        val lenient = personFromMap("a", base(mapOf("noctulist" to mapOf("state" to "ACTIVE", "formId" to 5L, "at" to "77"))))!!.account
+        assertEquals(OnboardingAccount(OnboardingAccountState.ACTIVE, "", "", 77L, ""), lenient)
+        assertEquals(OnboardingAccountState.TO_REVIEW, personFromMap("a", base(mapOf("noctulist" to mapOf("state" to "TO_REVIEW"))))!!.account.state)
+    }
+
+    @Test
+    fun aTombstoneForgetsTheAccount() {
+        val p = person().copy(account = OnboardingAccount(OnboardingAccountState.ACTIVE, "form-1", "vol-1", 9L, "uid-1"))
+        assertFalse("noctulist" in tombstoneMap(p, 77L))
     }
 }

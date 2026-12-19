@@ -764,6 +764,9 @@ class OnboardingService(
 
     suspend fun markSeen(id: String): Boolean = patch(id, mapOf("seen" to true))
 
+    /** Writes the card's `noctulist` with its five keys; an unknown card is refused. */
+    suspend fun setAccount(id: String, account: OnboardingAccount): Boolean = patch(id, accountPatch(account, clock()))
+
     suspend fun archive(id: String): Boolean =
         patch(id, mapOf("status" to OnboardingStatus.ARCHIVED.name, "archivedAt" to firestoreMillis(clock())))
 

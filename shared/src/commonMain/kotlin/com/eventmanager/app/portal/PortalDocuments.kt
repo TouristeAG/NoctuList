@@ -41,6 +41,16 @@ data class VolunteerSignupForm(
         const val COLLECTION = "volunteerSignupForms"
         const val STATUS_OPEN = "OPEN"
         const val STATUS_SUBMITTED = "SUBMITTED"
+        /** Answered, waiting for an admin's validation. Never claimed. */
+        const val STATUS_REVIEW = "REVIEW"
+        /** Refused by an admin: cleaned, never claimed nor processed. */
+        const val STATUS_REFUSED = "REFUSED"
+        /** Replaced or withdrawn while still OPEN. */
+        const val STATUS_CANCELLED = "CANCELLED"
+        /** Claim status set by the device or server that processes a SUBMITTED form. */
+        const val STATUS_PROCESSING = "PROCESSING"
+        /** Id of the document the readiness probe writes; never a form. */
+        const val RULES_PROBE = "rulesProbe"
         const val VALIDITY_MILLIS: Long = 7L * 24 * 60 * 60 * 1000
 
         fun photoStoragePath(orgId: String, formId: String): String =

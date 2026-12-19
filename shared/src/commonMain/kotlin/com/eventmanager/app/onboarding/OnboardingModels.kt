@@ -37,6 +37,18 @@ data class OnboardingSource(
 
 data class OnboardingMark(val on: Boolean, val at: Long, val by: String)
 
+/** Stored state of the card's NoctuList account. TO_REVIEW is read but never written: it is derived from the form. */
+enum class OnboardingAccountState { NONE, FORM_SENT, TO_REVIEW, ACTIVE, REFUSED }
+
+/** `noctulist` on the card: the form sent, the volunteer created, when, and the login uid once known. */
+data class OnboardingAccount(
+    val state: OnboardingAccountState = OnboardingAccountState.NONE,
+    val formId: String = "",
+    val volunteerId: String = "",
+    val at: Long = 0L,
+    val uid: String = "",
+)
+
 data class OnboardingPerson(
     val id: String,
     val status: OnboardingStatus,
@@ -51,6 +63,7 @@ data class OnboardingPerson(
     val edited: Set<String>,
     val checks: Map<String, OnboardingMark>,
     val note: String,
+    val account: OnboardingAccount = OnboardingAccount(),
 )
 
 data class OnboardingColumn(val id: String, val name: String)

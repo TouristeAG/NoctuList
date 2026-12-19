@@ -32,6 +32,31 @@ private fun sourceToMap(source: OnboardingSource): Map<String, Any?> = mapOf(
     "receivedAt" to firestoreMillis(source.receivedAt),
 )
 
+/** Longest id kept in `noctulist`: form ids, volunteer ids and uids are far shorter. */
+internal const val ACCOUNT_TEXT = 64
+
+/** Lenient: a missing map, a non-map or an unknown state give the default account. */
+internal fun accountFromMap(raw: Any?): OnboardingAccount {
+    val m = raw.asMap() ?: return OnboardingAccount()
+    val state = enumOrNull<OnboardingAccountState>(m["state"]) ?: return OnboardingAccount()
+    return OnboardingAccount(
+        state = state,
+        formId = m["formId"].asString().take(ACCOUNT_TEXT),
+        volunteerId = m["volunteerId"].asString().take(ACCOUNT_TEXT),
+        at = m["at"].asLong(),
+        uid = m["uid"].asString().take(ACCOUNT_TEXT),
+    )
+}
+
+/** All five keys, so a merge write never leaves a stale value. TO_REVIEW is stored as FORM_SENT. */
+internal fun accountToMap(account: OnboardingAccount): Map<String, Any?> = mapOf(
+    "state" to (if (account.state == OnboardingAccountState.TO_REVIEW) OnboardingAccountState.FORM_SENT else account.state).name,
+    "formId" to account.formId.trim().take(ACCOUNT_TEXT),
+    "volunteerId" to account.volunteerId.trim().take(ACCOUNT_TEXT),
+    "at" to firestoreMillis(account.at),
+    "uid" to account.uid.trim().take(ACCOUNT_TEXT),
+)
+
 fun personFromMap(id: String, map: Map<String, Any?>): OnboardingPerson? {
     if (!schemaOk(map)) return null
     val status = enumOrNull<OnboardingStatus>(map["status"]) ?: return null
@@ -76,9 +101,11 @@ fun personFromMap(id: String, map: Map<String, Any?>): OnboardingPerson? {
         edited = edited,
         checks = checks,
         note = map["note"].asString(),
+        account = accountFromMap(map["noctulist"]),
     )
 }
 
+/** `noctulist` is written only when the account differs from the default, so older cards keep their shape. */
 fun personToMap(person: OnboardingPerson): Map<String, Any?> = mapOf(
     "schema" to SCHEMA,
     "lastModified" to firestoreMillis(person.lastModified),
@@ -95,7 +122,7 @@ fun personToMap(person: OnboardingPerson): Map<String, Any?> = mapOf(
         mapOf("on" to m.on, "at" to firestoreMillis(m.at), "by" to m.by)
     },
     "note" to cleanText(person.note),
-)
+) + (if (person.account == OnboardingAccount()) emptyMap() else mapOf("noctulist" to accountToMap(person.account)))
 
 fun tombstoneMap(person: OnboardingPerson, now: Long): Map<String, Any?> = mapOf(
     "schema" to SCHEMA,

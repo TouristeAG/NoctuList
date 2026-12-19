@@ -466,6 +466,51 @@ class OnboardingServiceTest {
     }
 
     @Test
+    fun settingTheAccountWritesAllFiveKeys() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        gateway.seed(person("p1", fields = mapOf("f_first" to "Léa")))
+        gateway.seedBoard()
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+
+        val active = OnboardingAccount(OnboardingAccountState.ACTIVE, "form-1", "vol-1", 900L, "uid-1")
+        assertTrue(service.setAccount("p1", active))
+        val (key, data) = gateway.payloads.last()
+        assertEquals("$PEOPLE/p1", key)
+        assertEquals(setOf("noctulist", "lastModified"), data.keys)
+        assertEquals(
+            mapOf("state" to "ACTIVE", "formId" to "form-1", "volunteerId" to "vol-1", "at" to 900.0, "uid" to "uid-1"),
+            data["noctulist"],
+        )
+        assertEquals(1000.0, data["lastModified"])
+        assertEquals(active, gateway.stored("p1")!!.account)
+
+        // A merge never leaves the previous volunteer behind.
+        val refused = OnboardingAccount(OnboardingAccountState.REFUSED, "form-2", "", 950L, "")
+        assertTrue(service.setAccount("p1", refused))
+        assertEquals(refused, gateway.stored("p1")!!.account)
+        assertEquals("Léa", gateway.stored("p1")!!.fields["f_first"])
+
+        // TO_REVIEW is derived from the form, never stored.
+        assertTrue(service.setAccount("p1", OnboardingAccount(OnboardingAccountState.TO_REVIEW, "form-3", "", 960L, "uid-3")))
+        assertEquals(OnboardingAccount(OnboardingAccountState.FORM_SENT, "form-3", "", 960L, "uid-3"), gateway.stored("p1")!!.account)
+    }
+
+    @Test
+    fun anUnknownCardGetsNoAccount() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        gateway.seedBoard()
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+
+        assertFalse(service.setAccount("ghost", OnboardingAccount(OnboardingAccountState.ACTIVE, "form-1", "vol-1", 1L, "")))
+        assertTrue(gateway.payloads.none { it.first == "$PEOPLE/ghost" })
+        assertNull(gateway.docs["$PEOPLE/ghost"])
+    }
+
+    @Test
     fun stopClosesTheListenersAndResets() = runBlocking<Unit> {
         val gateway = FakeGateway()
         gateway.seed(person("p1"))

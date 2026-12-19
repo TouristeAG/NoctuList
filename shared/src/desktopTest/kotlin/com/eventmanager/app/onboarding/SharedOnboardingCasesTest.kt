@@ -193,6 +193,19 @@ class SharedOnboardingCasesTest {
     }
 
     @Test
+    fun accountPatchesMatchTheSharedCases() {
+        cases("accountPatches").forEach {
+            val now = it.jsonObject.getValue("now").jsonPrimitive.long
+            val patch = when (it.str("kind")) {
+                "ACTIVE" -> activePatch(it.str("formId"), it.str("volunteerId"), now)
+                "REFUSED" -> refusedPatch(it.str("formId"), now)
+                else -> error("unknown kind ${it.str("kind")}")
+            }
+            assertEquals(toPlain(it.jsonObject.getValue("patch")), comparable(patch), it.str("kind"))
+        }
+    }
+
+    @Test
     fun usableCursorsMatchTheSharedCases() {
         cases("intake").forEachIndexed { i, it ->
             val o = it.jsonObject
