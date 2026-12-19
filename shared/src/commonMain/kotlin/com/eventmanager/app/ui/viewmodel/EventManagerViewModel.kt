@@ -4224,6 +4224,82 @@ class EventManagerViewModel(
         )
     }
 
+    // The settings block « Formulaire » (organisation admin only; the UI says so and the rules refuse the rest).
+
+    /** Whether this device can read Google Forms and Sheets itself (desktop only). */
+    val onboardingGoogleSupported: Boolean get() = onboardingGoogleAuth.isSupported
+
+    /** Reads the Google Form at [address], links it and imports its responses. May open Google's consent screen. */
+    suspend fun linkOnboardingForm(address: String): com.eventmanager.app.onboarding.LinkOutcome =
+        linkOnboardingSource(com.eventmanager.app.onboarding.OnboardingSourceKind.GOOGLE_FORMS, address)
+
+    /** Reads the Google Sheet at [address] (the tab it names, else the first), links it and imports its rows. */
+    suspend fun linkOnboardingSheet(address: String): com.eventmanager.app.onboarding.LinkOutcome =
+        linkOnboardingSource(com.eventmanager.app.onboarding.OnboardingSourceKind.GOOGLE_SHEETS, address)
+
+    private suspend fun linkOnboardingSource(
+        kind: com.eventmanager.app.onboarding.OnboardingSourceKind,
+        address: String,
+    ): com.eventmanager.app.onboarding.LinkOutcome {
+        val linker = onboardingLinker() ?: return com.eventmanager.app.onboarding.LinkOutcome.Failed("NOT_SAVED")
+        val outcome = withContext(Dispatchers.IO) { linker.link(kind, address) }
+        if (outcome is com.eventmanager.app.onboarding.LinkOutcome.Done) {
+            // The new form was just read here: whatever this device kept about the old one no longer applies.
+            onboardingConsentRefusedFor.value = ""
+            noteOnboardingCheckOutcome(outcome.sourceKey, com.eventmanager.app.onboarding.CheckOutcome.Imported(outcome.result))
+        }
+        return outcome
+    }
+
+    /** Imports a CSV file next to the linked form (never replacing it). */
+    suspend fun importOnboardingCsv(bytes: ByteArray): com.eventmanager.app.onboarding.LinkOutcome {
+        val linker = onboardingLinker() ?: return com.eventmanager.app.onboarding.LinkOutcome.Failed("NOT_SAVED")
+        return withContext(Dispatchers.IO) { linker.importCsv(bytes) }
+    }
+
+    /** Removes the linked form; the cards stay and every field becomes one filled by hand. */
+    suspend fun unlinkOnboardingForm(): Boolean {
+        val service = _onboardingService.value ?: return false
+        if (RequiredUpdateLock.isEngaged || !isOnboardingServerReachable()) return false
+        val done = withContext(Dispatchers.IO) { service.unlinkSource() }
+        if (done) {
+            onboardingConsentRefusedFor.value = ""
+            _onboardingLocalCheckProblem.value = null
+        }
+        return done
+    }
+
+    /**
+     * Asks Google, on this computer, for the access the linked form needs. Only called from the organisation admin's
+     * tap on « Autoriser ». When it is given, the form is checked at once; a refused or closed screen changes nothing.
+     */
+    suspend fun requestOnboardingConsent(): Boolean {
+        val source = _onboardingService.value?.source?.value ?: return false
+        val scopes = com.eventmanager.app.onboarding.scopesFor(source.kind)
+        if (scopes.isEmpty() || !onboardingGoogleAuth.isSupported) return false
+        val granted = onboardingGoogleAuth.requestScopes(scopes) is com.eventmanager.app.data.drive.DriveConsentResult.Granted
+        if (granted) onOnboardingConsentGiven()
+        return granted
+    }
+
+    /** Null while no board runs here, the update lock is engaged or the server does not answer. */
+    private fun onboardingLinker(): com.eventmanager.app.onboarding.OnboardingFormLinker? {
+        val service = _onboardingService.value ?: return null
+        if (RequiredUpdateLock.isEngaged || !isOnboardingServerReachable()) return null
+        val http = com.eventmanager.app.onboarding.google.GoogleUserHttp(onboardingGoogleAuth)
+        val zone = com.eventmanager.app.data.utils.AppTimeZone.zoneId
+        return com.eventmanager.app.onboarding.OnboardingFormLinker(
+            service = service,
+            sheets = com.eventmanager.app.onboarding.google.GoogleSheetsReader(http, zone),
+            forms = com.eventmanager.app.onboarding.google.GoogleFormsReader(http, System::currentTimeMillis),
+            credentialReady = { onboardingGoogleAuth.requestInitializer() != null },
+            askConsent = { scopes ->
+                onboardingGoogleAuth.requestScopes(scopes) is com.eventmanager.app.data.drive.DriveConsentResult.Granted
+            },
+            zone = zone,
+        )
+    }
+
     private fun stopOnboardingService() {
         // The job is kept: the next session's opening check waits for it to end before it starts.
         onboardingCheckJob?.cancel()

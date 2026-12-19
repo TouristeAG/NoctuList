@@ -1,0 +1,621 @@
+package com.eventmanager.app.ui.components.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.eventmanager.app.onboarding.CheckAbility
+import com.eventmanager.app.onboarding.CheckLineKind
+import com.eventmanager.app.onboarding.CheckStatus
+import com.eventmanager.app.onboarding.ChoiceBlock
+import com.eventmanager.app.onboarding.FormChoice
+import com.eventmanager.app.onboarding.FormChoiceState
+import com.eventmanager.app.onboarding.ImportResult
+import com.eventmanager.app.onboarding.LinkOutcome
+import com.eventmanager.app.onboarding.OnboardingFormSource
+import com.eventmanager.app.onboarding.OnboardingService
+import com.eventmanager.app.onboarding.OnboardingSourceKind
+import com.eventmanager.app.onboarding.checkLine
+import com.eventmanager.app.onboarding.checkStatus
+import com.eventmanager.app.onboarding.formChoices
+import com.eventmanager.app.onboarding.localCheckLine
+import com.eventmanager.app.onboarding.onboardingSourceKey
+import com.eventmanager.app.onboarding.serverAlive
+import com.eventmanager.app.platform.LocalPlatformContext
+import com.eventmanager.app.resources.*
+import com.eventmanager.app.ui.platform.rememberOnboardingCsvPicker
+import com.eventmanager.app.ui.screens.onboarding.onboardingCheckText
+import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+/** Under this width the linked form's pill and « Changer » go on their own line. */
+private val SourceCompactWidth = 480.dp
+private val TileSize = 40.dp
+
+/** A dialog of the block. */
+private sealed interface FormDialog {
+    data class Link(val kind: OnboardingSourceKind, val address: String = "") : FormDialog
+    data class ConfirmChange(val kind: OnboardingSourceKind) : FormDialog
+    data object ConfirmRemove : FormDialog
+    data object ConfirmReimport : FormDialog
+    data class Linked(val done: LinkOutcome.Done, val kind: OnboardingSourceKind) : FormDialog
+    data class CsvResult(val outcome: LinkOutcome) : FormDialog
+    data class ReimportResult(val result: ImportResult?) : FormDialog
+    data class Message(val text: String) : FormDialog
+}
+
+/**
+ * The block « Formulaire », first on the Intégration settings page. Without a linked form: what the block is for and
+ * where answers land, then one row per way to bring sign-ups in. With one: the form and its state, the last check,
+ * consent when this computer needs it, re-import, and the CSV import, which stays available next to a form.
+ *
+ * Only the organisation admin ([canEdit]) changes it; « Vérifier » is open to anyone who can use the board. [enabled]
+ * is false while the update lock is engaged or the server is unreachable: every action is then off.
+ */
+@Composable
+fun OnboardingFormBlock(viewModel: EventManagerViewModel, service: OnboardingService, canEdit: Boolean, enabled: Boolean) {
+    val source by service.source.collectAsState()
+    val intake by service.intake.collectAsState()
+    val server by service.server.collectAsState()
+    val board by service.board.collectAsState()
+    val ability by viewModel.onboardingCheckAbility.collectAsState()
+    val checking by viewModel.onboardingChecking.collectAsState()
+    val localProblem by viewModel.onboardingLocalCheckProblem.collectAsState()
+    val googleSupported = viewModel.onboardingGoogleSupported
+    val platformContext = LocalPlatformContext.current
+    val scope = rememberCoroutineScope()
+    val canAct = enabled && canEdit
+    val linked = source
+
+    var dialog by remember { mutableStateOf<FormDialog?>(null) }
+    // The choices under a linked form, open after « Changer »; closed again when the linked form changes.
+    var changing by remember(onboardingSourceKey(linked)) { mutableStateOf(false) }
+    var csvBusy by remember { mutableStateOf(false) }
+    var reimportBusy by remember { mutableStateOf(false) }
+    var consentBusy by remember { mutableStateOf(false) }
+    var consentRefused by remember(onboardingSourceKey(linked)) { mutableStateOf(false) }
+
+    val pickCsv = rememberOnboardingCsvPicker(platformContext) { picked ->
+        picked.fold(
+            onSuccess = { (_, bytes) ->
+                csvBusy = true
+                scope.launch {
+                    try {
+                        dialog = FormDialog.CsvResult(viewModel.importOnboardingCsv(bytes))
+                    } finally {
+                        csvBusy = false
+                    }
+                }
+            },
+            onFailure = { dialog = FormDialog.CsvResult(LinkOutcome.Failed("UNREADABLE")) },
+        )
+    }
+    val choose: (FormChoice) -> Unit = { choice ->
+        when (choice) {
+            FormChoice.CSV -> if (canAct && !csvBusy) pickCsv()
+            FormChoice.GOOGLE_FORMS, FormChoice.GOOGLE_SHEETS -> if (canAct) {
+                val kind = if (choice == FormChoice.GOOGLE_FORMS) OnboardingSourceKind.GOOGLE_FORMS else OnboardingSourceKind.GOOGLE_SHEETS
+                dialog = if (linked != null) FormDialog.ConfirmChange(kind) else FormDialog.Link(kind)
+            }
+            // The reception link arrives with the server (Part 2b).
+            FormChoice.WEBHOOK -> Unit
+        }
+    }
+    val choices = formChoices(canEdit = canEdit, googleSupported = googleSupported, hookAvailable = null)
+
+    SettingsBlock(title = stringResource(Res.string.onboarding_settings_form)) {
+        if (linked == null) {
+            val arrival = board?.let { b -> b.columns.firstOrNull { it.id == b.arrivalColumnId }?.name }.orEmpty()
+            if (arrival.isNotBlank()) {
+                Text(
+                    stringResource(Res.string.onboarding_form_intro, arrival),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(
+                        start = SettingsKitDefaults.RowHorizontalPadding,
+                        end = SettingsKitDefaults.RowHorizontalPadding,
+                        top = 14.dp,
+                        bottom = 4.dp,
+                    ),
+                )
+            }
+            choices.forEachIndexed { index, state ->
+                key(state.choice) {
+                    if (index > 0) SettingsDivider()
+                    ChoiceRow(state, enabled = enabled, busy = state.choice == FormChoice.CSV && csvBusy, onClick = { choose(state.choice) })
+                }
+            }
+        } else {
+            LinkedSourceRow(
+                source = linked,
+                canChange = canEdit,
+                changeEnabled = canAct,
+                onChange = { changing = !changing },
+            )
+            if (changing && canEdit) {
+                choices.filter { it.choice != FormChoice.CSV }.forEach { state ->
+                    key(state.choice) {
+                        SettingsDivider()
+                        ChoiceRow(state, enabled = enabled, busy = false, onClick = { choose(state.choice) })
+                    }
+                }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    TextButton(onClick = { dialog = FormDialog.ConfirmRemove }, enabled = canAct) {
+                        Text(
+                            stringResource(Res.string.onboarding_form_remove),
+                            color = if (canAct) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                        )
+                    }
+                }
+            }
+
+            // Last check: the shared state of Task 7, then this device's own problem, if any.
+            SettingsDivider()
+            val consentHere = ability == CheckAbility.CONSENT_NEEDED && googleSupported && canEdit
+            val status = checkStatus(linked, intake, ability, checking)
+            val now = rememberMinuteClock()
+            val shared = checkLine(status, ability, linked.kind, isOrgAdmin = canEdit, serverKnown = serverAlive(server, now))
+                // The consent row below says what to do: the line only names the state.
+                ?.let { if (it.kind == CheckLineKind.CONSENT) it.copy(actionable = false) else it }
+            val localCode = localProblem?.takeIf { it.sourceKey == onboardingSourceKey(linked) }?.code.orEmpty()
+            val local = localCheckLine(status, ability, localCode, linked.kind, canEdit)
+                ?.takeUnless { consentHere && it.kind == CheckLineKind.CONSENT }
+            val sharedLine: Pair<String, Boolean>? = if (shared == null) {
+                null
+            } else {
+                val text = onboardingCheckText(shared)
+                val done = status as? CheckStatus.Done
+                val count = if (done != null) newAnswersText(done.created) else null
+                (if (count != null) stringResource(Res.string.onboarding_form_check_line, text, count) else text) to shared.error
+            }
+            val localLine: Pair<String, Boolean>? = if (local == null) null else onboardingCheckText(local) to local.error
+            val lines = listOfNotNull(sharedLine, localLine)
+            InfoRow(
+                title = stringResource(Res.string.onboarding_form_last_check),
+                lines = lines,
+                trailing = if (ability == CheckAbility.CAN_CHECK) {
+                    {
+                        OutlinedButton(
+                            onClick = { viewModel.checkOnboardingForm() },
+                            enabled = enabled && !checking,
+                            contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
+                        ) {
+                            if (checking) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+                            } else {
+                                Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(Res.string.onboarding_check_now))
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
+
+            if (consentHere) {
+                SettingsDivider()
+                InfoRow(
+                    title = stringResource(Res.string.onboarding_form_consent),
+                    lines = if (consentRefused) listOf(stringResource(Res.string.onboarding_form_error_consent) to true) else emptyList(),
+                    trailing = {
+                        FilledTonalButton(
+                            onClick = {
+                                consentBusy = true
+                                consentRefused = false
+                                scope.launch {
+                                    try {
+                                        consentRefused = !viewModel.requestOnboardingConsent()
+                                    } finally {
+                                        consentBusy = false
+                                    }
+                                }
+                            },
+                            enabled = canAct && !consentBusy,
+                        ) {
+                            if (consentBusy) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(stringResource(Res.string.onboarding_form_authorise))
+                        }
+                    },
+                )
+            }
+
+            if (linked.kind == OnboardingSourceKind.GOOGLE_SHEETS && !linked.timestamped) {
+                SettingsDivider()
+                WarningRow(stringResource(Res.string.onboarding_form_no_timestamp))
+            }
+
+            if (linked.kind == OnboardingSourceKind.GOOGLE_FORMS || linked.kind == OnboardingSourceKind.GOOGLE_SHEETS) {
+                SettingsDivider()
+                val canReimport = canAct && ability == CheckAbility.CAN_CHECK && !checking && !reimportBusy
+                SettingsRow(
+                    title = stringResource(Res.string.onboarding_form_reimport),
+                    subtitle = stringResource(
+                        if (googleSupported) Res.string.onboarding_form_reimport_hint else Res.string.onboarding_form_computer_only,
+                    ),
+                    onClick = { if (canReimport) dialog = FormDialog.ConfirmReimport },
+                    enabled = canReimport,
+                    trailing = if (reimportBusy) {
+                        { CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    } else {
+                        null
+                    },
+                )
+            }
+
+            SettingsDivider()
+            ChoiceRow(
+                state = choices.first { it.choice == FormChoice.CSV },
+                enabled = enabled,
+                busy = csvBusy,
+                onClick = { choose(FormChoice.CSV) },
+            )
+        }
+        if (!canEdit) AdminOnlyLine()
+    }
+
+    val close = { dialog = null }
+    when (val shown = dialog) {
+        null -> Unit
+        // Keyed: switching from Forms to Sheets starts a fresh dialog with the pasted address.
+        is FormDialog.Link -> key(shown) {
+            LinkSourceDialog(
+                kind = shown.kind,
+                initialAddress = shown.address,
+                link = { address ->
+                    if (shown.kind == OnboardingSourceKind.GOOGLE_SHEETS) viewModel.linkOnboardingSheet(address) else viewModel.linkOnboardingForm(address)
+                },
+                onLinked = { done -> dialog = FormDialog.Linked(done, shown.kind) },
+                onSwitch = { kind, address -> dialog = FormDialog.Link(kind, address) },
+                onDismiss = close,
+            )
+        }
+        is FormDialog.ConfirmChange -> FormConfirmDialog(
+            text = stringResource(Res.string.onboarding_form_change_confirm),
+            confirmLabel = stringResource(Res.string.onboarding_form_change),
+            destructive = false,
+            onConfirm = { dialog = FormDialog.Link(shown.kind) },
+            onDismiss = close,
+        )
+        FormDialog.ConfirmRemove -> {
+            val failed = stringResource(Res.string.onboarding_form_error_removed)
+            FormConfirmDialog(
+                text = stringResource(Res.string.onboarding_form_remove_confirm),
+                confirmLabel = stringResource(Res.string.remove),
+                destructive = true,
+                onConfirm = {
+                    close()
+                    scope.launch { if (!viewModel.unlinkOnboardingForm()) dialog = FormDialog.Message(failed) }
+                },
+                onDismiss = close,
+            )
+        }
+        FormDialog.ConfirmReimport -> FormConfirmDialog(
+            text = stringResource(Res.string.onboarding_form_reimport_confirm),
+            confirmLabel = stringResource(Res.string.onboarding_form_reimport_go),
+            destructive = false,
+            onConfirm = {
+                close()
+                reimportBusy = true
+                viewModel.reimportOnboardingForm { result ->
+                    reimportBusy = false
+                    dialog = FormDialog.ReimportResult(result)
+                }
+            },
+            onDismiss = close,
+        )
+        is FormDialog.Linked -> LinkedDialog(shown.done, kindName(shown.kind), onDismiss = close)
+        is FormDialog.CsvResult -> CsvResultDialog(shown.outcome, onDismiss = close)
+        is FormDialog.ReimportResult -> ReimportResultDialog(shown.result, onDismiss = close)
+        is FormDialog.Message -> FormMessageDialog(shown.text, onDismiss = close)
+    }
+}
+
+@Composable
+private fun newAnswersText(count: Int): String = when (count) {
+    0 -> stringResource(Res.string.onboarding_form_new_none)
+    1 -> stringResource(Res.string.onboarding_form_new_one)
+    else -> stringResource(Res.string.onboarding_form_new_many, count)
+}
+
+@Composable
+internal fun kindName(kind: OnboardingSourceKind): String = stringResource(
+    when (kind) {
+        OnboardingSourceKind.GOOGLE_FORMS -> Res.string.onboarding_form_google_forms
+        OnboardingSourceKind.GOOGLE_SHEETS -> Res.string.onboarding_form_google_sheets
+        OnboardingSourceKind.WEBHOOK -> Res.string.onboarding_form_webhook
+        OnboardingSourceKind.CSV, OnboardingSourceKind.MANUAL -> Res.string.onboarding_form_csv
+    },
+)
+
+private fun kindIcon(kind: OnboardingSourceKind): ImageVector = when (kind) {
+    OnboardingSourceKind.GOOGLE_FORMS -> Icons.AutoMirrored.Outlined.Assignment
+    OnboardingSourceKind.GOOGLE_SHEETS -> Icons.Outlined.TableChart
+    OnboardingSourceKind.WEBHOOK -> Icons.Outlined.Link
+    OnboardingSourceKind.CSV, OnboardingSourceKind.MANUAL -> Icons.Outlined.UploadFile
+}
+
+private fun choiceKind(choice: FormChoice): OnboardingSourceKind = when (choice) {
+    FormChoice.GOOGLE_FORMS -> OnboardingSourceKind.GOOGLE_FORMS
+    FormChoice.GOOGLE_SHEETS -> OnboardingSourceKind.GOOGLE_SHEETS
+    FormChoice.WEBHOOK -> OnboardingSourceKind.WEBHOOK
+    FormChoice.CSV -> OnboardingSourceKind.CSV
+}
+
+/** The icon of a source on a rounded tile, as in the mockup; [strong] for the linked form. */
+@Composable
+private fun SourceTile(icon: ImageVector, strong: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(TileSize)
+            .background(if (strong) scheme.primaryContainer else scheme.secondaryContainer, RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (strong) scheme.onPrimaryContainer else scheme.onSecondaryContainer,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+/**
+ * One way to bring sign-ups in: tile, name, what it is (or why it cannot be chosen here), and a chevron. A blocked
+ * choice, or any choice while [enabled] is false, is dimmed and does nothing.
+ */
+@Composable
+private fun ChoiceRow(state: FormChoiceState, enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
+    val active = enabled && state.blocked == null && !busy
+    val title = stringResource(
+        when (state.choice) {
+            FormChoice.GOOGLE_FORMS -> Res.string.onboarding_form_google_forms
+            FormChoice.GOOGLE_SHEETS -> Res.string.onboarding_form_google_sheets
+            FormChoice.WEBHOOK -> Res.string.onboarding_form_webhook
+            FormChoice.CSV -> Res.string.onboarding_form_csv
+        },
+    )
+    val subtitle = stringResource(
+        when (state.blocked) {
+            ChoiceBlock.COMPUTER_ONLY -> Res.string.onboarding_form_computer_only
+            ChoiceBlock.NEEDS_SERVER -> Res.string.onboarding_form_needs_server
+            // The admin line closes the block; the choice keeps saying what it is.
+            ChoiceBlock.NOT_ADMIN, null -> when (state.choice) {
+                FormChoice.GOOGLE_FORMS -> Res.string.onboarding_form_google_forms_hint
+                FormChoice.GOOGLE_SHEETS -> Res.string.onboarding_form_google_sheets_hint
+                FormChoice.WEBHOOK -> Res.string.onboarding_form_webhook_hint
+                FormChoice.CSV -> Res.string.onboarding_form_csv_hint
+            }
+        },
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = active, role = Role.Button, onClick = onClick)
+            .heightIn(min = SettingsKitDefaults.RowMinHeight)
+            .padding(horizontal = SettingsKitDefaults.RowHorizontalPadding, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f).alpha(if (active || busy) 1f else SettingsKitDefaults.DisabledAlpha),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SourceTile(kindIcon(choiceKind(state.choice)), strong = false)
+            Spacer(Modifier.width(14.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        if (busy) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp).alpha(if (active) 1f else SettingsKitDefaults.DisabledAlpha),
+            )
+        }
+    }
+}
+
+/** The linked form: tile, title (the kind's name when it has none), « Google Forms, 9 questions », « Connecté », « Changer ». */
+@Composable
+private fun LinkedSourceRow(source: OnboardingFormSource, canChange: Boolean, changeEnabled: Boolean, onChange: () -> Unit) {
+    val name = kindName(source.kind)
+    val title = source.title.ifBlank { name }
+    val summary = formSummaryText(name, source.questions.size)
+    val pill: @Composable () -> Unit = { ConnectedPill() }
+    val change: @Composable () -> Unit = {
+        if (canChange) {
+            TextButton(onClick = onChange, enabled = changeEnabled) { Text(stringResource(Res.string.onboarding_form_change)) }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < SourceCompactWidth
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = SettingsKitDefaults.RowHorizontalPadding, end = 8.dp, top = 14.dp, bottom = 14.dp),
+            verticalAlignment = if (compact) Alignment.Top else Alignment.CenterVertically,
+        ) {
+            SourceTile(kindIcon(source.kind), strong = true)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (compact) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                        pill()
+                        Spacer(Modifier.weight(1f))
+                        change()
+                    }
+                }
+            }
+            if (!compact) {
+                Spacer(Modifier.width(12.dp))
+                pill()
+                Spacer(Modifier.width(4.dp))
+                change()
+            }
+        }
+    }
+}
+
+/** « Connecté », green, with a check as in the mockup. */
+@Composable
+private fun ConnectedPill() {
+    val colors = pillColors(PillTone.OK)
+    Row(
+        modifier = Modifier
+            .background(colors.container, RoundedCornerShape(8.dp))
+            .padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Check, contentDescription = null, tint = colors.content, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(
+            stringResource(Res.string.onboarding_form_connected),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = colors.content,
+            maxLines = 1,
+        )
+    }
+}
+
+/** A row whose lines below the title are states; a line marked true is in the error colour. */
+@Composable
+private fun InfoRow(title: String, lines: List<Pair<String, Boolean>>, trailing: (@Composable () -> Unit)?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = SettingsKitDefaults.RowMinHeight)
+            .padding(horizontal = SettingsKitDefaults.RowHorizontalPadding, vertical = SettingsKitDefaults.RowVerticalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            lines.forEach { (text, error) ->
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(16.dp))
+            trailing()
+        }
+    }
+}
+
+/** A warning about the linked sheet, with an amber sign. */
+@Composable
+private fun WarningRow(text: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SettingsKitDefaults.RowHorizontalPadding, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            Icons.Outlined.WarningAmber,
+            contentDescription = null,
+            tint = pillColors(PillTone.ATTENTION).content,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The block's last line for anyone but the organisation admin. */
+@Composable
+private fun AdminOnlyLine() {
+    Text(
+        stringResource(Res.string.onboarding_settings_admin_only),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(
+            start = SettingsKitDefaults.RowHorizontalPadding,
+            end = SettingsKitDefaults.RowHorizontalPadding,
+            top = 4.dp,
+            bottom = 14.dp,
+        ),
+    )
+}
