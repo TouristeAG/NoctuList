@@ -148,7 +148,8 @@ interface VolunteerPortalHost {
 
     suspend fun downloadStorage(path: String): ByteArray?
     suspend fun uploadStorageJpeg(path: String, bytes: ByteArray): Boolean
-    suspend fun deleteStorage(path: String)
+    /** True when the object is gone: deleted now, or not there at all. */
+    suspend fun deleteStorage(path: String): Boolean
     /** JPEG bytes of the volunteer's current profile photo, or null. */
     suspend fun volunteerPhotoBytes(volunteer: Volunteer): ByteArray?
 
@@ -658,7 +659,18 @@ class VolunteerPortalService(
                 !(it.state == OnboardingAccountState.REFUSED && it.formId == formId)
             }
         }
-        runCatching { host.deleteStorage(VolunteerSignupForm.photoStoragePath(orgId, formId)) }
+        // The document is what a later try starts from: it goes only once the photo is gone (or never was).
+        val photoGone = try {
+            host.deleteStorage(VolunteerSignupForm.photoStoragePath(orgId, formId))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        if (!photoGone) {
+            println("Portal: refused signup photo delete failed for $formId, kept for the next try")
+            return
+        }
         try {
             gateway.deleteDocument(orgId, VolunteerSignupForm.COLLECTION, formId)
         } catch (e: CancellationException) {
@@ -723,7 +735,9 @@ class VolunteerPortalService(
 
     /**
      * The device that created a link removes it once it expired unanswered. Any device removes a CANCELLED form,
-     * and an expired OPEN form that still carries a prefilled value, so no prefilled value outlives its link.
+     * and an OPEN form that still carries a prefilled value once it expired more than [DEVICE_GRACE_MS] ago (a device
+     * clock running ahead must not remove a link someone is filling in), so no prefilled value outlives its link.
+     * Nothing is judged from the device's own list before the first snapshot of the forms.
      */
     private suspend fun cleanupExpiredForms() {
         val now = clock()
@@ -732,7 +746,10 @@ class VolunteerPortalService(
             val status = data["status"]?.toString()
             val expiresAt = firestoreMillisOf(data["expiresAtMillis"])
             val stale = status == VolunteerSignupForm.STATUS_CANCELLED ||
-                (status == VolunteerSignupForm.STATUS_OPEN && expiresAt != null && now >= expiresAt && hasPrefilledValue(data["prefill"]))
+                (
+                    status == VolunteerSignupForm.STATUS_OPEN && expiresAt != null && now >= expiresAt + DEVICE_GRACE_MS &&
+                        hasPrefilledValue(data["prefill"])
+                    )
             if (!stale) continue
             try {
                 gateway.deleteDocument(orgId, VolunteerSignupForm.COLLECTION, formId)
@@ -743,6 +760,8 @@ class VolunteerPortalService(
             }
         }
         val pending = host.loadPendingSignupForms()
+        // An unknown status means "not seen yet" until the forms are loaded: a form in REVIEW outlives its date.
+        if (!_signupFormsLoaded.value) return
         val expired = pending.filter { it.orgId == orgId && it.isExpiredAt(now) }
         if (expired.isEmpty()) return
         for (form in expired) {

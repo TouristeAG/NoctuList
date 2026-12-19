@@ -5235,9 +5235,8 @@ class EventManagerViewModel(
         override suspend fun uploadStorageJpeg(path: String, bytes: ByteArray): Boolean =
             profilePhotoStorage.uploadJpegToPath(path, bytes)
 
-        override suspend fun deleteStorage(path: String) {
+        override suspend fun deleteStorage(path: String): Boolean =
             profilePhotoStorage.delete(path)
-        }
 
         override suspend fun volunteerPhotoBytes(volunteer: Volunteer): ByteArray? =
             downloadProfilePhotoBytes(platformContext, volunteer.profilePhotoUrl, volunteer.resolvedProfilePhotoPath())

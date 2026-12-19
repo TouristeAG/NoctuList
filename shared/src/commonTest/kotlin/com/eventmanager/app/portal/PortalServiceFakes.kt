@@ -249,9 +249,13 @@ internal class FakeHost(initial: List<Volunteer>) : VolunteerPortalHost {
         storage[path] = bytes
         return true
     }
-    override suspend fun deleteStorage(path: String) {
+    /** Paths whose delete fails (the object stays). */
+    val failingStorageDeletes: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    override suspend fun deleteStorage(path: String): Boolean {
+        if (path in failingStorageDeletes) return false
         storageDeletes += path
         storage.remove(path)
+        return true
     }
     /** Photo bytes by volunteer id; none by default. */
     val volunteerPhotos = mutableMapOf<String, ByteArray>()
@@ -301,7 +305,12 @@ internal class FakeHost(initial: List<Volunteer>) : VolunteerPortalHost {
         mailed += volunteer
         return true
     }
-    override fun loadPendingSignupForms() = pending
+    /** Reads of the device-local link list: the portal service's clean-up makes one per retry tick. */
+    val pendingReads = java.util.concurrent.atomic.AtomicInteger()
+    override fun loadPendingSignupForms(): List<VolunteerSignupForm> {
+        pendingReads.incrementAndGet()
+        return pending
+    }
     override fun savePendingSignupForms(forms: List<VolunteerSignupForm>) {
         pending = forms
     }

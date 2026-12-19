@@ -2434,6 +2434,12 @@ class VolunteerPortalServiceTest {
             clock = clock.read, publishDebounceMs = 0, retryIntervalMs = retryMs,
         )
 
+    /** Waits for [count] more retry ticks of a service started with short ticks (one clean-up read per tick). */
+    private suspend fun awaitTicks(host: FakeHost, count: Int = 3) {
+        val target = host.pendingReads.get() + count
+        withTimeout(5_000) { while (host.pendingReads.get() < target) delay(10) }
+    }
+
     private fun VolunteerPortalService.started(host: FakeHost) = also {
         it.start(MutableStateFlow(host.volunteers.toList()), MutableStateFlow(emptyList<Guest>()), MutableStateFlow(emptyList<Job>()),
             MutableStateFlow(emptyList<AccountTransfer>()), MutableStateFlow(emptyList<JobTypeConfig>()))
@@ -2448,7 +2454,7 @@ class VolunteerPortalServiceTest {
         gateway.docs[formKey] = doc
         clocked(gateway, host, Clock(now), retryMs = 30).started(host)
         gateway.push("volunteerSignupForms")
-        delay(300) // several retry ticks
+        awaitTicks(host)
         assertTrue(host.created.isEmpty())
         assertEquals(doc, gateway.docs[formKey])
     }
@@ -2594,7 +2600,7 @@ class VolunteerPortalServiceTest {
             reviewDoc(now, status = "REFUSED") + mapOf("refusedAt" to now, "processingAt" to now - threeDays, "processingDevice" to "old")
         clocked(gateway, host, Clock(now), retryMs = 30).started(host)
         gateway.push("volunteerSignupForms")
-        delay(300)
+        awaitTicks(host)
         assertTrue(host.created.isEmpty())
         assertEquals("REFUSED", gateway.docs[formKey]!!["status"])
         assertEquals("REFUSED", gateway.docs["volunteerSignupForms/form00000102"]!!["status"])
@@ -2791,9 +2797,73 @@ class VolunteerPortalServiceTest {
         gateway.docs["volunteerSignupForms/form00000105"] = plain + mapOf("expiresAtMillis" to now + 86_400_000L, "prefill" to mapOf("firstName" to "Max"))
         clocked(gateway, host, Clock(now), retryMs = 30).started(host)
         gateway.push("volunteerSignupForms")
-        delay(300)
+        awaitTicks(host)
         assertTrue(gateway.deleted.none { it.startsWith("volunteerSignupForms/") })
         assertEquals(plain, gateway.docs[formKey])
+    }
+
+    @Test
+    fun anExpiredPrefilledFormIsLeftDuringTheMargin() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val clock = Clock(System.currentTimeMillis())
+        // Expired a minute ago by this device's clock, which may run ahead of the person's.
+        gateway.docs[formKey] = mapOf(
+            "status" to "OPEN", "holderType" to "VOLUNTEER", "createdAt" to clock.now - VolunteerSignupForm.VALIDITY_MILLIS,
+            "expiresAtMillis" to clock.now - 60_000, "prefill" to mapOf("firstName" to "Max"),
+        )
+        clocked(gateway, host, clock, retryMs = 30).started(host)
+        gateway.push("volunteerSignupForms")
+        awaitTicks(host)
+        assertFalse(formKey in gateway.deleted)
+
+        clock.now += VolunteerPortalService.DEVICE_GRACE_MS
+        withTimeout(5_000) { while (formKey !in gateway.deleted) delay(20) }
+        assertNull(gateway.docs[formKey])
+    }
+
+    @Test
+    fun nothingIsCleanedBeforeTheFirstSnapshot() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val now = System.currentTimeMillis()
+        val form = VolunteerSignupForm(formId, ORG, now - 8 * 86_400_000L, now - 86_400_000L, photosEnabled = true, reviewRequired = true)
+        host.savePendingSignupForms(listOf(form))
+        // Answered and waiting for validation past the link's date; this device has not seen it yet.
+        val waiting = reviewDoc(now)
+        gateway.docs[formKey] = waiting
+        clocked(gateway, host, Clock(now), retryMs = 30).started(host)
+        awaitTicks(host)
+        assertFalse(formKey in gateway.deleted)
+        assertEquals(waiting, gateway.docs[formKey])
+        assertEquals(listOf(form), host.loadPendingSignupForms())
+
+        // Once the forms are known, the request in REVIEW is kept; only the local entry goes.
+        gateway.push("volunteerSignupForms")
+        awaitTicks(host)
+        assertFalse(formKey in gateway.deleted)
+        assertEquals(waiting, gateway.docs[formKey])
+        assertTrue(host.loadPendingSignupForms().isEmpty())
+    }
+
+    @Test
+    fun aRefusedFormWhosePhotoCannotBeDeletedIsKeptForTheNextTry() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val clock = Clock(System.currentTimeMillis())
+        gateway.docs[formKey] = reviewDoc(clock.now, status = "REFUSED") + ("refusedAt" to clock.now - 150_000)
+        host.storage[ownPhoto] = byteArrayOf(1, 2, 3)
+        host.failingStorageDeletes += ownPhoto
+        clocked(gateway, host, clock).started(host)
+        gateway.push("volunteerSignupForms")
+        assertFalse(formKey in gateway.deleted)
+        assertEquals("REFUSED", gateway.docs[formKey]!!["status"])
+        assertTrue(host.created.isEmpty())
+
+        host.failingStorageDeletes.clear()
+        gateway.push("volunteerSignupForms")
+        assertTrue(ownPhoto in host.storageDeletes)
+        assertTrue(formKey in gateway.deleted)
     }
 
     @Test
