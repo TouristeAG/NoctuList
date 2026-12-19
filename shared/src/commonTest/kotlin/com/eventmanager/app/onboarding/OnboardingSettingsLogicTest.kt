@@ -108,4 +108,23 @@ class OnboardingSettingsLogicTest {
         // Never half an emoji.
         assertEquals("ab", capInput("ab\uD83D\uDE00", 3))
     }
+
+    @Test
+    fun aDisplayedLabelKeepsItsPunctuationWithTheWordBefore() {
+        val nbsp = '\u00A0'
+        assertEquals("Combien de temps peux-tu donner${nbsp}?", displayLabel("Combien de temps peux-tu donner ?"))
+        assertEquals("Attention${nbsp}! Note${nbsp}: oui${nbsp}; non", displayLabel("Attention ! Note : oui ; non"))
+        assertEquals("Le «${nbsp}Bar${nbsp}»", displayLabel("Le « Bar »"))
+        // Several spaces become one non-breaking space.
+        assertEquals("Quoi${nbsp}?", displayLabel("Quoi   ?"))
+    }
+
+    @Test
+    fun aDisplayedLabelLeavesEverythingElseAlone() {
+        assertEquals("What is your name?", displayLabel("What is your name?"))
+        assertEquals("E-mail", displayLabel("E-mail"))
+        assertEquals("", displayLabel(""))
+        assertEquals("a ? b", displayLabel("a ? b").replace('\u00A0', ' '))
+        assertEquals("?", displayLabel("?"))
+    }
 }

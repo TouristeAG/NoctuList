@@ -525,9 +525,9 @@ class EventManagerViewModel(
     private var onboardingRulesProbeJob: kotlinx.coroutines.Job? = null
     private var onboardingRulesProbeOrg: String = ""
 
-    /** True from an org switch in the admin area until the admin authenticated for it, cancelled, or it failed. */
+    /** From an org switch in the admin area until the admin authenticated for it, cancelled, it failed, or Welcome. */
     @Volatile
-    private var adminOrgSwitchAwaitingAuth: Boolean = false
+    private var adminOrgSwitch = com.eventmanager.app.onboarding.AdminOrgSwitchState()
 
     fun setAdminPanelActive(active: Boolean) {
         _adminPanelActive.value = active
@@ -551,14 +551,13 @@ class EventManagerViewModel(
     fun onAdminAreaLeft() {
         adminAreaOnScreen = false
         adminSessionName = ""
+        // A switch still waiting for its admin is abandoned: the next admin login starts from a clean state.
+        adminOrgSwitch = adminOrgSwitch.cleared()
         stopOnboardingService()
     }
 
     private val _adminAuthenticatedOrgId = MutableStateFlow<String?>(null)
     val adminAuthenticatedOrgId: StateFlow<String?> = _adminAuthenticatedOrgId.asStateFlow()
-
-    private val _adminReauthPreviousOrgId = MutableStateFlow<String?>(null)
-    val adminReauthPreviousOrgId: StateFlow<String?> = _adminReauthPreviousOrgId.asStateFlow()
 
     fun shouldScopeAdminByOrg(): Boolean =
         getActiveBackendType() == BackendType.FIREBASE
@@ -580,8 +579,7 @@ class EventManagerViewModel(
      */
     fun onAdminAuthSuccess(adminName: String = "") {
         _adminAuthenticatedOrgId.value = resolveAdminAuthTargetOrgId().trim().takeIf { it.isNotBlank() }
-        _adminReauthPreviousOrgId.value = null
-        adminOrgSwitchAwaitingAuth = false
+        adminOrgSwitch = adminOrgSwitch.cleared()
         adminSessionName = adminName
         adminAreaOnScreen = true
         ensureOnboardingService()
@@ -589,8 +587,7 @@ class EventManagerViewModel(
 
     fun clearAdminAuthSession() {
         _adminAuthenticatedOrgId.value = null
-        _adminReauthPreviousOrgId.value = null
-        adminOrgSwitchAwaitingAuth = false
+        adminOrgSwitch = adminOrgSwitch.cleared()
         adminSessionName = ""
     }
 
@@ -598,7 +595,8 @@ class EventManagerViewModel(
     @Volatile
     private var adminSessionName: String = ""
 
-    fun isAdminOrgReauthPending(): Boolean = _adminReauthPreviousOrgId.value != null
+    /** The same state keeps the Intégration board closed and decides where Back goes from the auth screen. */
+    fun isAdminOrgReauthPending(): Boolean = adminOrgSwitch.pending
 
     fun switchFirebaseOrgFromAdmin(orgId: String, onRequireReauth: () -> Unit) {
         val trimmed = orgId.trim()
@@ -611,15 +609,13 @@ class EventManagerViewModel(
             switchFirebaseOrgAsync(trimmed)
             return
         }
-        _adminReauthPreviousOrgId.value = authOrg.takeIf { it.isNotBlank() }
         // The Intégration board holds the organisation's sign-ups: it waits for the admin of the new org.
-        adminOrgSwitchAwaitingAuth = true
+        adminOrgSwitch = com.eventmanager.app.onboarding.AdminOrgSwitchState.started(authOrg)
         ensureOnboardingService()
         viewModelScope.launch {
             val result = switchFirebaseOrg(trimmed)
             if (result is SyncResult.Error) {
-                _adminReauthPreviousOrgId.value = null
-                adminOrgSwitchAwaitingAuth = false
+                adminOrgSwitch = adminOrgSwitch.cleared()
                 ensureOnboardingService()
                 showSyncErrorIfNotSuppressed(result.message)
                 return@launch
@@ -628,21 +624,26 @@ class EventManagerViewModel(
         }
     }
 
-    fun cancelAdminOrgSwitchReauth(onReverted: () -> Unit = {}) {
-        val previousOrg = _adminReauthPreviousOrgId.value?.trim().orEmpty()
-        _adminReauthPreviousOrgId.value = null
-        if (previousOrg.isBlank()) {
-            adminOrgSwitchAwaitingAuth = false
+    /**
+     * Abandons a pending org switch. [onDone] gets true when the admin area of the organisation the admin had
+     * authenticated for is restored, false when there was none: the caller then goes back to Welcome.
+     */
+    fun cancelAdminOrgSwitchReauth(onDone: (backToAdminArea: Boolean) -> Unit = {}) {
+        val switch = adminOrgSwitch
+        if (!switch.restoresAdminArea) {
+            adminOrgSwitch = switch.cleared()
             ensureOnboardingService()
-            onReverted()
+            onDone(false)
             return
         }
+        // Still pending (awaiting) until the previous organisation is back.
+        adminOrgSwitch = com.eventmanager.app.onboarding.AdminOrgSwitchState(awaitingAuth = true)
         viewModelScope.launch {
-            switchFirebaseOrg(previousOrg)
+            switchFirebaseOrg(switch.orgToRestore)
             // Back on the organisation the admin authenticated for.
-            adminOrgSwitchAwaitingAuth = false
+            adminOrgSwitch = adminOrgSwitch.cleared()
             ensureOnboardingService()
-            onReverted()
+            onDone(true)
         }
     }
 
@@ -3936,7 +3937,7 @@ class EventManagerViewModel(
             adminOnScreen = adminAreaOnScreen,
             spaceEnabled = _enabledSpaces.value.onboarding,
             orgId = org,
-            reauthPending = adminOrgSwitchAwaitingAuth || isAdminOrgReauthPending(),
+            reauthPending = isAdminOrgReauthPending(),
         )
         _onboardingRulesOutdated.value = wanted && org == onboardingRulesOutdatedOrg
         if (!wanted) {

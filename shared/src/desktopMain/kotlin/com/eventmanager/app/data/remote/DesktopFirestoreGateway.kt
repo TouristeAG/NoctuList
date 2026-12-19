@@ -239,6 +239,35 @@ internal class DesktopFirestoreGateway(
         fromRest
     }
 
+    override suspend fun readDocumentFromServerOrThrow(
+        orgId: String,
+        collection: String,
+        docId: String,
+    ): Map<String, Any?>? = withContext(Dispatchers.IO) {
+        require(orgId.isNotBlank() && collection.isNotBlank() && docId.isNotBlank()) { "Blank document path" }
+        if (transport != Transport.REST && gitlive.isAvailable()) {
+            try {
+                val answer = withTimeoutOrNull(READ_TIMEOUT_MS) {
+                    Result.success(gitlive.readDocumentFromServerOrThrow(orgId, collection, docId))
+                }
+                if (answer != null) {
+                    noteServerReachable(true)
+                    return@withContext answer.getOrNull()
+                }
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A refusal is an answer; anything else may still be answered over REST.
+                if (isFirestorePermissionDenied(e)) throw e
+            }
+        }
+        val client = rest ?: throw IllegalStateException("Firestore REST client is not ready")
+        // Throws on a refusal or a network error; null only for a confirmed missing document (HTTP 404).
+        val data = client.getDocument(orgId, collection, docId)
+        noteServerReachable(true)
+        data
+    }
+
     override suspend fun deleteDocument(orgId: String, collection: String, docId: String) =
         withContext(Dispatchers.IO) {
             if (tryGitLive { gitlive.deleteDocument(orgId, collection, docId) }) {

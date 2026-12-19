@@ -228,6 +228,20 @@ class GitLiveFirestoreGateway(
         return decodeSnapshot(snap)
     }
 
+    override suspend fun readDocumentFromServerOrThrow(
+        orgId: String,
+        collection: String,
+        docId: String,
+    ): Map<String, Any?>? {
+        val firestore = db() ?: throw IllegalStateException("Firestore is not initialized")
+        require(orgId.isNotBlank() && collection.isNotBlank() && docId.isNotBlank()) { "Blank document path" }
+        val snap = firestore.collection("orgs").document(orgId).collection(collection).document(docId)
+            .get(source = Source.SERVER)
+        noteServerReachability(true)
+        if (!snap.exists) return null
+        return decodeSnapshot(snap)
+    }
+
     override suspend fun setPlainDocument(
         orgId: String,
         collection: String,

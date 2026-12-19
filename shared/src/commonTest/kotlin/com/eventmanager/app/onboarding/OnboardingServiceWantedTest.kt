@@ -1,6 +1,7 @@
 package com.eventmanager.app.onboarding
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -47,5 +48,29 @@ class OnboardingServiceWantedTest {
         val back = onboardingServiceWanted(adminPanelActive = true, adminOnScreen = true, spaceEnabled = true, orgId = "org1", reauthPending = false)
         assertFalse(pending)
         assertTrue(back)
+    }
+
+    @Test
+    fun aSwitchFromNoScopedOrganisationIsPendingAndGoesBackToWelcome() {
+        // The admin was not scoped to any organisation: nothing to restore, the switch still waits.
+        val state = AdminOrgSwitchState.started(authOrg = "  ")
+        assertTrue(state.pending)
+        assertFalse(state.restoresAdminArea)
+        assertFalse(onboardingServiceWanted(adminPanelActive = true, adminOnScreen = true, spaceEnabled = true, orgId = "org2", reauthPending = state.pending))
+    }
+
+    @Test
+    fun aSwitchFromAScopedOrganisationRestoresIt() {
+        val state = AdminOrgSwitchState.started(authOrg = " org1 ")
+        assertTrue(state.pending)
+        assertTrue(state.restoresAdminArea)
+        assertEquals("org1", state.orgToRestore)
+    }
+
+    @Test
+    fun anAbandonedSwitchIsNoLongerPending() {
+        val cleared = AdminOrgSwitchState.started(authOrg = "").cleared()
+        assertFalse(cleared.pending)
+        assertTrue(onboardingServiceWanted(adminPanelActive = true, adminOnScreen = true, spaceEnabled = true, orgId = "org2", reauthPending = cleared.pending))
     }
 }

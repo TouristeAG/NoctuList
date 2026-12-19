@@ -448,8 +448,10 @@ actual fun AppRootContent(
                         },
                         onBack = {
                             if (viewModel.isAdminOrgReauthPending()) {
-                                viewModel.cancelAdminOrgSwitchReauth {
+                                viewModel.cancelAdminOrgSwitchReauth { backToAdminArea ->
                                     showAdminAuth = false
+                                    // No organisation to return to: the admin area is left, as without a switch.
+                                    if (!backToAdminArea) showWelcome = true
                                 }
                             } else {
                                 showAdminAuth = false

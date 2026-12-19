@@ -80,6 +80,13 @@ interface FirestoreGateway {
     suspend fun getDocumentFromServer(orgId: String, collection: String, docId: String): Map<String, Any?>? = null
 
     /**
+     * Server-backed get with a definite answer: the document, or null only when the server confirmed it is
+     * missing. Throws when the read is refused, the server cannot be reached, or the gateway cannot ask it.
+     */
+    suspend fun readDocumentFromServerOrThrow(orgId: String, collection: String, docId: String): Map<String, Any?>? =
+        throw IllegalStateException("Server reads are not available")
+
+    /**
      * Writes [data] exactly as given: no legacy `json` envelope, no flattening. Used for documents
      * read by the public pages (volunteer portal), whose shape the Firestore rules check.
      */

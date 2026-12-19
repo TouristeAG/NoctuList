@@ -76,3 +76,13 @@ fun setTarget(fields: List<OnboardingField>, fieldId: String, target: Onboarding
         }
     }
 }
+
+private val SPACE_BEFORE_MARK = Regex("[ \\t]+(?=[?!:;»])")
+private val SPACE_AFTER_GUILLEMET = Regex("(?<=«)[ \\t]+")
+
+/**
+ * A field label as displayed (never as stored): the space before `?`, `!`, `:`, `;` or `»` and after `«`
+ * becomes a non-breaking space, so a wrapped label never leaves a punctuation mark alone on a line.
+ */
+fun displayLabel(label: String): String =
+    label.replace(SPACE_BEFORE_MARK, "\u00A0").replace(SPACE_AFTER_GUILLEMET, "\u00A0")

@@ -30,6 +30,8 @@ internal class FakeGateway : NoOpFirestoreGateway() {
     @Volatile var serverReachable = false
     /** Makes [getDocumentFromServer] fail as if the server could not be reached. */
     @Volatile var failServerReads = false
+    /** "collection/id" keys whose server reads the rules refuse (permission denied). */
+    val deniedReads: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     override fun isAvailable() = true
 
@@ -71,6 +73,13 @@ internal class FakeGateway : NoOpFirestoreGateway() {
     override suspend fun getDocumentFromServer(orgId: String, collection: String, docId: String): Map<String, Any?>? {
         if (failServerReads) throw IllegalStateException("offline")
         return docs["$collection/$docId"]
+    }
+
+    override suspend fun readDocumentFromServerOrThrow(orgId: String, collection: String, docId: String): Map<String, Any?>? {
+        if (failServerReads) throw IllegalStateException("offline")
+        val key = "$collection/$docId"
+        if (key in deniedReads) throw IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
+        return docs[key]
     }
 
     override fun listenCollection(

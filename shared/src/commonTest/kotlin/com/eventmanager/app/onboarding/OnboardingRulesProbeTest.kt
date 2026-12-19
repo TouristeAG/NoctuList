@@ -9,6 +9,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val PROBE_KEY = "${OnboardingPaths.CONFIG}/${OnboardingPaths.RULES_PROBE}"
+private const val BOARD_KEY = "${OnboardingPaths.CONFIG}/${OnboardingPaths.BOARD}"
 
 class OnboardingRulesProbeTest {
     private val saved = mutableMapOf<String, Int>()
@@ -29,6 +30,37 @@ class OnboardingRulesProbeTest {
         assertEquals(OnboardingRulesState.READY, probe(gateway).check("org-a"))
         assertEquals(NOCTULIST_FIRESTORE_RULES_VERSION, saved["org-a"])
         assertNull(gateway.docs[PROBE_KEY])
+    }
+
+    @Test
+    fun aRefusedProbeCountsOnlyWhenTheAccountMayReadTheBoard() = runBlocking<Unit> {
+        val gateway = reachable()
+        gateway.deniedPaths += PROBE_KEY
+        gateway.docs[BOARD_KEY] = mapOf("columns" to emptyList<Any>())
+
+        assertEquals(OnboardingRulesState.READY, probe(gateway).check("org-a"))
+        assertEquals(NOCTULIST_FIRESTORE_RULES_VERSION, saved["org-a"])
+    }
+
+    @Test
+    fun aRefusedProbeWithARefusedBoardReadIsUnknownAndNotRemembered() = runBlocking<Unit> {
+        // Signed out, or not a member: the write is refused by the account, not by rules 26.
+        val gateway = reachable()
+        gateway.deniedPaths += PROBE_KEY
+        gateway.deniedReads += BOARD_KEY
+
+        assertEquals(OnboardingRulesState.UNKNOWN, probe(gateway).check("org-a"))
+        assertTrue(saved.isEmpty())
+    }
+
+    @Test
+    fun aRefusedProbeWithAnUnreachableServerIsUnknownAndNotRemembered() = runBlocking<Unit> {
+        val gateway = reachable()
+        gateway.deniedPaths += PROBE_KEY
+        gateway.failServerReads = true
+
+        assertEquals(OnboardingRulesState.UNKNOWN, probe(gateway).check("org-a"))
+        assertTrue(saved.isEmpty())
     }
 
     @Test

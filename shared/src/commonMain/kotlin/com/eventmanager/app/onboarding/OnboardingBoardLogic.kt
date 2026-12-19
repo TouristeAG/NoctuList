@@ -118,6 +118,28 @@ fun onboardingServiceWanted(
     reauthPending: Boolean = false,
 ): Boolean = adminPanelActive && adminOnScreen && spaceEnabled && orgId.isNotBlank() && !reauthPending
 
+/**
+ * An organisation switch in the admin area that waits for the admin of the new organisation. [pending] is
+ * what keeps the board closed and what the auth screen's Back reads; [previousOrgId] is the organisation
+ * the admin had authenticated for, null when the admin was not scoped to any.
+ */
+data class AdminOrgSwitchState(val previousOrgId: String? = null, val awaitingAuth: Boolean = false) {
+    val pending: Boolean get() = awaitingAuth || previousOrgId != null
+
+    val orgToRestore: String get() = previousOrgId?.trim().orEmpty()
+
+    /** Back from the auth screen returns to the admin area of [orgToRestore]; otherwise to Welcome. */
+    val restoresAdminArea: Boolean get() = orgToRestore.isNotBlank()
+
+    /** Authenticated, cancelled, failed, or the device went back to Welcome. */
+    fun cleared(): AdminOrgSwitchState = AdminOrgSwitchState()
+
+    companion object {
+        fun started(authOrg: String): AdminOrgSwitchState =
+            AdminOrgSwitchState(previousOrgId = authOrg.trim().takeIf { it.isNotBlank() }, awaitingAuth = true)
+    }
+}
+
 fun unseenCount(people: List<OnboardingPerson>): Int =
     people.count { it.status == OnboardingStatus.ACTIVE && !it.seen }
 

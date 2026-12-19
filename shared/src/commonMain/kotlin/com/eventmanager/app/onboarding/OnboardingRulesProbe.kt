@@ -23,7 +23,9 @@ enum class OnboardingRulesState {
  * Tells, before the Intégration board starts for an organisation, whether rules 26 are published, as
  * [com.eventmanager.app.photobooth.share.PhotoBoothShareReadiness] does for photo links. Rules 26 refuse
  * every write of `onboardingConfig/rulesProbe`; older rules let an admin or member write it through the
- * general member rule (the probe is then removed). A READY answer is remembered per organisation and
+ * general member rule (the probe is then removed). A refused write is taken as rules 26 only when, in the
+ * same check, a server read of `onboardingConfig/board` (allowed to admins and members) succeeds: a
+ * signed-out or non-member account is refused too, and must not store READY. A READY answer is remembered per organisation and
  * rules version through [readyVersion] and [saveReadyVersion]; the others are not. Logs nothing.
  */
 class OnboardingRulesProbe(
@@ -54,6 +56,9 @@ class OnboardingRulesProbe(
             false
         }
         if (!accepted) {
+            // A signed-out or non-member account is refused too: the refusal proves rules 26 only when
+            // this account may read the board document (a missing document is a valid answer).
+            if (!boardReadableOnServer(org)) return OnboardingRulesState.UNKNOWN
             saveReadyVersion(org, NOCTULIST_FIRESTORE_RULES_VERSION)
             return OnboardingRulesState.READY
         }
@@ -67,6 +72,17 @@ class OnboardingRulesProbe(
         } catch (_: Exception) {
         }
         return OnboardingRulesState.OUTDATED
+    }
+
+    private suspend fun boardReadableOnServer(org: String): Boolean = try {
+        withTimeoutOrNull(timeoutMs) {
+            gateway.readDocumentFromServerOrThrow(org, OnboardingPaths.CONFIG, OnboardingPaths.BOARD)
+            true
+        } ?: false
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
     }
 
     companion object {
