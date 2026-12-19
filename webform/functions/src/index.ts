@@ -31,6 +31,18 @@ export type { Approval, ApprovalCommon } from "./approvals";
 export { domainAllowed, parseDomains } from "./google";
 export { parseAutoDelete, autoDeleteCutoff, mailIsConfigured, runPhotoBoothMaintenance, maintainPhotoBoothOrganisation, removeDownloadTokens } from "./photobooth";
 export { touchStatus } from "./common";
+export {
+  ONBOARDING_LIMITS, ONBOARDING_NAME_MAX, idTrim, idBlank, fold, cleanValue, cleanAnswer, cleanErrorCode,
+  responseDocId, questionFieldId, isTimestamp, rowHash, tableResponseIds, sheetResponseIds, tableIsTimestamped,
+  parseTimestamp, tableBatch, responsesAfterCursor, cursorAfter, recogniseTarget, fieldsForSource, answersToFields,
+  importOrder, personDoc, formSourceFromMap, intakeFromMap, onboardingSourceKey, sourceKeyOf, usableCursor,
+  fieldsFromMap, fieldsToMap, isSharedFailure, intakeAfterFailure, intakeAfterImport, recordIntake, syncFields,
+  importResponses,
+} from "./onboarding";
+export type {
+  OnboardingKind, OnboardingSourceKind, OnboardingTarget, OnboardingQuestion, RawResponse, ImportBatch, FieldDoc,
+  FormSource, Intake, ImportOutcome,
+} from "./onboarding";
 
 const REGION = defineString("REGION", { default: "europe-west1" });
 /** The association's Gmail address that sends the QR e-mails. */

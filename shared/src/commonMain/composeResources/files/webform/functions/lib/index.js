@@ -3,7 +3,7 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import * as logger8 from "firebase-functions/logger";
+import * as logger9 from "firebase-functions/logger";
 import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { defineSecret, defineString } from "firebase-functions/params";
 
@@ -2651,6 +2651,745 @@ async function runPhotoBoothMaintenance(db, bucket, nowMillis, mailReady, hooks 
 
 // src/index.ts
 import { onSchedule } from "firebase-functions/v2/scheduler";
+
+// src/onboarding.ts
+import * as logger8 from "firebase-functions/logger";
+var ONBOARDING_LIMITS = { FIELDS: 60, TEXT: 2e3, QUESTION_LABEL: 200 };
+var ONBOARDING_NAME_MAX = 40;
+var COLUMNS_MAX = 12;
+var MAX_VALUES = 60;
+var ERROR_CODE_MAX = 40;
+var SCHEMA = 1;
+var LINKABLE = /* @__PURE__ */ new Set(["GOOGLE_FORMS", "GOOGLE_SHEETS", "WEBHOOK"]);
+var TARGETS = /* @__PURE__ */ new Set(["FIRST_NAME", "LAST_NAME", "FULL_NAME", "EMAIL", "PHONE", "BIRTH_DATE", "AGE", "GENDER", "CUSTOM"]);
+var KINDS = /* @__PURE__ */ new Set(["GOOGLE_FORMS", "GOOGLE_SHEETS", "WEBHOOK", "CSV", "MANUAL"]);
+var isIdSpace = (c) => c <= 32 || c === 160 || c === 65279;
+var isAnswerSpace = (c) => c <= 32 || c === 160 || c === 5760 || c >= 8192 && c <= 8202 || c === 8232 || c === 8233 || c === 8239 || c === 8287 || c === 12288 || c === 65279;
+function trimBy(text, space, start = true, end = true) {
+  let a = 0;
+  let b = text.length;
+  if (start) while (a < b && space(text.charCodeAt(a))) a++;
+  if (end) while (b > a && space(text.charCodeAt(b - 1))) b--;
+  return text.slice(a, b);
+}
+var idTrim = (text) => trimBy(text, isIdSpace);
+function idBlank(text) {
+  for (let i = 0; i < text.length; i++) if (!isIdSpace(text.charCodeAt(i))) return false;
+  return true;
+}
+var kotlinBlank = (text) => kotlinTrim(text) === "";
+var take = (text, n) => text.length <= n ? text : text.slice(0, n);
+var javaUtf8Safe = (text) => text.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "?");
+var sha256Hex = (text) => sha256(javaUtf8Safe(text));
+function toRecord(map) {
+  const out = {};
+  for (const [k, v] of map) Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true });
+  return out;
+}
+var own = (record, key) => record !== void 0 && Object.prototype.hasOwnProperty.call(record, key) ? record[key] : void 0;
+function fold(text) {
+  const nfd = kotlinTrim(text).normalize("NFD");
+  let out = "";
+  for (let i = 0; i < nfd.length; i++) {
+    const unit = nfd[i];
+    if (!new RegExp("^\\p{Mn}$", "u").test(unit)) out += unit;
+  }
+  return out.toLowerCase();
+}
+var cleanValue = (text) => take(kotlinTrim(text), ONBOARDING_LIMITS.TEXT);
+var cleanAnswer = (value) => trimBy(take(trimBy(value, isAnswerSpace), ONBOARDING_LIMITS.TEXT), isAnswerSpace, false, true);
+var cleanName2 = (raw) => kotlinTrim(take(kotlinTrim(raw), ONBOARDING_NAME_MAX));
+function cleanErrorCode(raw) {
+  let out = "";
+  for (const c of raw) if (c >= "A" && c <= "Z" || c >= "0" && c <= "9" || c === "_") out += c;
+  return take(out, ERROR_CODE_MAX);
+}
+var responseDocId = (kind, sourceId, responseId) => "r_" + sha256Hex(`${kind}|${sourceId}|${responseId}`).slice(0, 24);
+var questionFieldId = (key) => "q_" + sha256Hex(key).slice(0, 12);
+var TIMESTAMP = /^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}[ T,]+\d{1,2}:\d{2}/;
+var isTimestamp = (text) => TIMESTAMP.test(idTrim(text));
+function rowHash(cells) {
+  const trimmed = cells.map(idTrim);
+  while (trimmed.length > 0 && trimmed[trimmed.length - 1] === "") trimmed.pop();
+  return sha256Hex(trimmed.join(""));
+}
+var tableResponseIds = (rows) => issueIds(rows, () => null);
+function sheetResponseIds(rows, serials) {
+  return issueIds(rows, (row, r) => {
+    const serial = r < serials.length ? serials[r] : null;
+    const seconds = typeof serial === "string" ? serialSeconds(serial) : null;
+    return seconds !== null && isTimestamp(row[0] ?? "") ? `t${seconds}` : null;
+  });
+}
+var BIG_DECIMAL = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
+var INT_MAX = 2147483647;
+function serialSeconds(raw) {
+  const m = BIG_DECIMAL.exec(kotlinTrim(raw));
+  if (m === null) return null;
+  const [, sign, int, frac = ""] = m;
+  if (int === "" && frac === "") return null;
+  const expText = m[4] ?? "0";
+  if (expText.replace(/^[+-]?0*/, "").length > 10) return null;
+  const scale = frac.length - Number(expText);
+  if (scale > INT_MAX || scale < -INT_MAX - 1) return null;
+  const unscaled = BigInt(int + frac || "0");
+  if (unscaled === 0n) return "0";
+  if (sign === "-") return null;
+  const digits = unscaled.toString().length;
+  if (digits - 1 - scale >= 7) return null;
+  if (scale <= 0) {
+    const value = unscaled * 10n ** BigInt(-scale);
+    return value >= 10000000n ? null : (value * 86400n).toString();
+  }
+  if (scale > digits + 6) return "0";
+  const pow = 10n ** BigInt(scale);
+  if (unscaled >= 10000000n * pow) return null;
+  return ((unscaled * 86400n * 2n + pow) / (2n * pow)).toString();
+}
+function issueIds(rows, base) {
+  const issued = /* @__PURE__ */ new Set();
+  return rows.map((row, r) => {
+    if (row.every(idBlank)) return "";
+    const first = idTrim(row[0] ?? "");
+    const start = base(row, r) ?? (isTimestamp(first) ? first : null);
+    let id;
+    if (start !== null) {
+      let candidate = start;
+      let n = 2;
+      while (issued.has(candidate)) candidate = `${start}#${n++}`;
+      id = candidate;
+    } else {
+      id = rowHash(row);
+    }
+    issued.add(id);
+    return id;
+  });
+}
+var tableIsTimestamped = (rows) => rows.length === 0 || rows.some((row) => isTimestamp(row[0] ?? ""));
+var ISO_TIME = /^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?[ \t\n\x0B\f\r]*(Z|[+-]\d{2}(?::?\d{2})?)?$/;
+var LOCAL_TIME = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+function utcMillis(y, mo, d, h, mi, s) {
+  if (mo < 1 || mo > 12 || h > 23 || mi > 59 || s > 59) return null;
+  const leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
+  if (d < 1 || d > days) return null;
+  const date = /* @__PURE__ */ new Date(0);
+  date.setUTCFullYear(y, mo - 1, d);
+  date.setUTCHours(h, mi, s, 0);
+  return date.getTime();
+}
+function parseTimestamp(text) {
+  const t = idTrim(text);
+  const iso = ISO_TIME.exec(t);
+  if (iso !== null) {
+    const local = utcMillis(+iso[1], +iso[2], +iso[3], +iso[4], +iso[5], +(iso[6] ?? "0"));
+    if (local === null) return null;
+    const offset = iso[7] ?? "";
+    if (offset === "" || offset === "Z") return local;
+    const digits = offset.slice(1).replace(":", "");
+    const hours = +digits.slice(0, 2);
+    const minutes = digits.length > 2 ? +digits.slice(2) : 0;
+    const total = (hours * 3600 + minutes * 60) * (offset[0] === "-" ? -1 : 1);
+    if (Math.abs(total) > 18 * 3600) return null;
+    return local - total * 1e3;
+  }
+  const loc = LOCAL_TIME.exec(t);
+  if (loc !== null) {
+    const first = +loc[1];
+    const second = +loc[2];
+    const [day, month] = second > 12 ? [second, first] : [first, second];
+    return utcMillis(+loc[3], month, day, +loc[4], +loc[5], +(loc[6] ?? "0"));
+  }
+  return null;
+}
+var TIMESTAMP_HEADERS = /* @__PURE__ */ new Set([
+  "horodateur",
+  "horodatage",
+  "timestamp",
+  "submitted at",
+  "submission date",
+  "marca temporal",
+  "date de soumission"
+]);
+var WITH_SECONDS = /\d{1,2}:\d{2}:\d{2}/;
+var trimmedRow = (row) => {
+  const out = row.map(idTrim);
+  while (out.length > 0 && out[out.length - 1] === "") out.pop();
+  return out;
+};
+var sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+function tableBatch(kind, sourceId, title, rows, serials = null) {
+  if (rows.length === 0) return null;
+  const header = rows[0];
+  const data = rows.slice(1);
+  const timestamped = tableIsTimestamped(data);
+  const firstIsTime = data.length > 0 && timestamped || header.length > 0 && TIMESTAMP_HEADERS.has(fold(idTrim(header[0])));
+  const skip = firstIsTime ? 1 : 0;
+  const header2 = trimmedRow(header);
+  const usable = data.map((row) => header2.length > 0 && sameList(trimmedRow(row), header2) ? [] : row);
+  const used = /* @__PURE__ */ new Set();
+  const columns = [];
+  for (let index = skip; index < header.length; index++) {
+    if (columns.length >= ONBOARDING_LIMITS.FIELDS) break;
+    const trimmed = idTrim(header[index]);
+    if (trimmed === "" && usable.every((row) => idBlank(row[index] ?? ""))) continue;
+    const base = trimmed === "" ? `col_${index + 1}` : trimmed;
+    let key = base;
+    let n = 2;
+    while (used.has(key)) key = `${base} (${n++})`;
+    used.add(key);
+    columns.push([index, key]);
+  }
+  const ids = serials !== null ? sheetResponseIds(usable, serials) : responseIds(kind, usable);
+  const responses = [];
+  usable.forEach((row, r) => {
+    const id = ids[r];
+    if (id === "") return;
+    const answers = [];
+    for (const [index, key] of columns) {
+      const cell = row[index];
+      if (cell !== void 0 && !idBlank(cell)) answers.push([key, cell]);
+    }
+    responses.push({ responseId: id, receivedAt: (row.length > 0 ? parseTimestamp(row[0]) : null) ?? 0, answers });
+  });
+  return {
+    kind,
+    sourceId,
+    title,
+    questions: columns.map(([, key]) => ({ key, label: take(key, ONBOARDING_LIMITS.QUESTION_LABEL) })),
+    responses,
+    cursor: `${data.length}:${ids.length > 0 ? ids[ids.length - 1] : ""}`,
+    timestamped,
+    rows: ids
+  };
+}
+function responseIds(kind, rows) {
+  if (kind !== "CSV") return tableResponseIds(rows);
+  const minute = rows.map((row) => {
+    const first = idTrim(row[0] ?? "");
+    return row.some((c) => !idBlank(c)) && isTimestamp(first) && !WITH_SECONDS.test(first);
+  });
+  const others = tableResponseIds(rows.filter((_, i) => !minute[i]));
+  let next = 0;
+  return rows.map((row, i) => minute[i] ? rowHash(row) : others[next++]);
+}
+function responseRows(batch) {
+  const rows = batch.rows;
+  if (rows === void 0) return null;
+  const out = /* @__PURE__ */ new Map();
+  let k = 0;
+  rows.forEach((id, r) => {
+    if (id !== "" && k < batch.responses.length) out.set(batch.responses[k++], r);
+  });
+  return k === batch.responses.length && rows.filter((id) => id !== "").length === k ? out : null;
+}
+var TABLE_CURSOR = /^(\d{1,9}):/;
+function responsesAfterCursor(batch, cursor) {
+  const all = [...batch.responses];
+  if (batch.kind !== "GOOGLE_SHEETS") return all;
+  const rows = responseRows(batch);
+  const m = TABLE_CURSOR.exec(cursor);
+  if (rows === null || m === null) return all;
+  const count = Number(m[1]);
+  const id = cursor.slice(m[0].length);
+  if (count < 1 || count > batch.rows.length || batch.rows[count - 1] !== id) return all;
+  return all.filter((r) => (rows.get(r) ?? -1) >= count);
+}
+function cursorAfter(batch, processed, previous) {
+  if (processed.length === 0) return previous;
+  const done = new Set(processed);
+  if (batch.kind === "GOOGLE_SHEETS") {
+    const rows = responseRows(batch);
+    if (rows === null) return previous;
+    let last = -1;
+    for (const r of processed) last = Math.max(last, rows.get(r) ?? -1);
+    if (last < 0) return previous;
+    if (batch.responses.every((r) => (rows.get(r) ?? -1) <= last)) return batch.cursor;
+    return `${last + 1}:${batch.rows[last]}`;
+  }
+  if (batch.kind === "GOOGLE_FORMS") {
+    if (batch.responses.every((r) => done.has(r))) return batch.cursor;
+    const from = /^\d+$/.test(previous) ? Number(previous) : 0;
+    const latest = Math.max(from, ...processed.map((r) => r.receivedAt));
+    return latest > 0 ? String(latest) : previous;
+  }
+  return previous;
+}
+function foldLabel(label) {
+  let out = "";
+  for (const unit of fold(label).split("")) out += /^[\p{L}\p{Nd}\p{Mc}]$/u.test(unit) ? unit : " ";
+  return out.split(" ").filter((w) => w !== "").join(" ");
+}
+var isLetter = (unit) => new RegExp("^\\p{L}$", "u").test(unit);
+var K = {
+  EMAIL: ["email", "e mail", "mail", "courriel", "adresse electronique", "correo", "\u90AE\u7BB1", "\u90F5\u7BB1", "\u7535\u5B50\u90AE\u4EF6", "\u96FB\u5B50\u90F5\u4EF6", "\u0908\u092E\u0947\u0932"],
+  PHONE: [
+    "telephone",
+    "tel",
+    "phone",
+    "natel",
+    "numero de portable",
+    "numero de mobile",
+    "telefono",
+    "movil",
+    "celular",
+    "\u7535\u8BDD",
+    "\u96FB\u8A71",
+    "\u624B\u673A",
+    "\u624B\u6A5F",
+    "\u092B\u094B\u0928",
+    "\u092B\u093C\u094B\u0928"
+  ],
+  PHONE_LOOSE: ["mobile", "portable"],
+  BIRTH: [
+    "date de naissance",
+    "ne e le",
+    "ne le",
+    "nee le",
+    "birthdate",
+    "birthday",
+    "dob",
+    "date of birth",
+    "anniversaire",
+    "nacimiento",
+    "\u751F\u65E5",
+    "\u51FA\u751F",
+    "\u091C\u0928\u094D\u092E"
+  ],
+  BIRTH_BARE: ["naissance", "birth"],
+  AGE: ["age", "edad", "\u5E74\u9F84", "\u5E74\u9F61", "\u0909\u092E\u094D\u0930", "\u0906\u092F\u0941"],
+  GENDER: ["sexe", "sex", "gender", "genero", "sexo", "\u6027\u522B", "\u6027\u5225", "\u0932\u093F\u0902\u0917"],
+  FULL: ["nom complet", "full name", "your name", "nom et prenom", "prenom et nom", "nombre completo", "\u59D3\u540D", "\u0928\u093E\u092E"],
+  FULL_EXACT: ["name"],
+  FIRST: ["prenom", "first name", "firstname", "given name", "\u540D\u5B57"],
+  FIRST_EXACT: ["nombre", "\u540D"],
+  LAST: ["nom de famille", "nom d usage", "last name", "lastname", "surname", "family name", "apellido", "apellidos", "\u59D3\u6C0F"],
+  LAST_EXACT: ["\u59D3"],
+  BLOCK: [
+    "contact d urgence",
+    "urgence",
+    "emergency",
+    "parent",
+    "parents",
+    "tuteur",
+    "tuteurs",
+    "representant",
+    "newsletter",
+    "application",
+    "parrain",
+    "marraine",
+    "referent",
+    "referrer",
+    "proche",
+    "proches",
+    "ami",
+    "amie",
+    "amis",
+    "amies",
+    "conjoint",
+    "conjointe",
+    "partenaire",
+    "enfant",
+    "enfants",
+    "friend",
+    "friends",
+    "sponsor",
+    "guardian"
+  ],
+  OPENERS: [
+    "acceptes tu",
+    "acceptez vous",
+    "souhaites tu",
+    "souhaitez vous",
+    "veux tu",
+    "voulez vous",
+    "do you",
+    "would you",
+    "can we",
+    "as tu",
+    "avez vous",
+    "peut on"
+  ],
+  BY: /* @__PURE__ */ new Set(["par", "by", "via"]),
+  GENRE_PREFIX: /* @__PURE__ */ new Set(["ton", "votre", "quel", "est", "mon"]),
+  NAME_PREFIX: /* @__PURE__ */ new Set(["ton", "votre", "mon"]),
+  ARTICLES: /* @__PURE__ */ new Set(["le", "la", "l", "les", "un", "une", "ton", "ta", "tes", "votre", "vos", "mon", "ma", "mes", "your", "my", "the", "a"]),
+  GUARD: /* @__PURE__ */ new Set(["de", "du", "d", "des", "of", "for"])
+};
+var PARENTHESES = /\([^)]*\)/g;
+var isLatinKeyword = (folded) => /^[a-z0-9 ]*$/.test(folded);
+var NO_END = [-1];
+var Label = class {
+  folded;
+  words;
+  tooLong;
+  constructor(raw) {
+    this.folded = foldLabel(raw);
+    this.words = this.folded === "" ? [] : this.folded.split(" ");
+    this.tooLong = this.folded.split("").every((c) => !isLetter(c) || c.charCodeAt(0) < 592) && foldLabel(raw.replace(PARENTHESES, " ")).split(" ").filter((w) => w.split("").filter(isLetter).length >= 2).length > 6;
+  }
+  has(keyword) {
+    return this.ends([keyword]) !== null;
+  }
+  hasAny(keywords) {
+    return this.ends(keywords) !== null;
+  }
+  isExactly(keywords) {
+    return keywords.some((k) => this.folded === foldLabel(k));
+  }
+  ends(keywords, notAfter = /* @__PURE__ */ new Set()) {
+    const out = [];
+    for (const raw of keywords) {
+      const k = foldLabel(raw);
+      if (k === "") continue;
+      if (isLatinKeyword(k)) {
+        const kw = k.split(" ");
+        for (let i = 0; i <= this.words.length - kw.length; i++) {
+          if (!kw.every((w, j) => this.words[i + j] === w)) continue;
+          let start = i;
+          if (k === "mail" && start > 0 && this.words[start - 1] === "e") start--;
+          if (start > 0 && notAfter.has(this.words[start - 1])) continue;
+          out.push(i + kw.length);
+        }
+      } else if (this.folded.includes(k)) {
+        out.push(-1);
+      }
+    }
+    return out.length === 0 ? null : out;
+  }
+  stands(ends) {
+    return ends.some((e) => e < 0 || !(e + 1 < this.words.length && K.GUARD.has(this.words[e])));
+  }
+};
+function matchTarget(l) {
+  const opener = K.OPENERS.some((o) => l.folded.startsWith(o));
+  if (!opener) {
+    const email = l.ends(K.EMAIL, K.BY);
+    if (email !== null) return ["EMAIL", email];
+    const phone = l.ends(K.PHONE, K.BY);
+    if (phone !== null) return ["PHONE", phone];
+    if (l.words.length <= 3 && !l.has("ordinateur") && !l.folded.startsWith("es tu") && !l.folded.startsWith("etes vous")) {
+      const loose = l.ends(K.PHONE_LOOSE, K.BY);
+      if (loose !== null) return ["PHONE", loose];
+    }
+  }
+  const birth = l.ends(K.BIRTH);
+  if (birth !== null) return ["BIRTH_DATE", birth];
+  if (l.hasAny(K.BIRTH_BARE) && l.words.every((w) => K.BIRTH_BARE.includes(w) || K.ARTICLES.has(w))) return ["BIRTH_DATE", NO_END];
+  const age = l.ends(K.AGE);
+  if (age !== null) return ["AGE", age];
+  const gender = l.ends(K.GENDER);
+  if (gender !== null) return ["GENDER", gender];
+  if (l.words[l.words.length - 1] === "genre" && l.words.slice(0, -1).every((w) => K.GENRE_PREFIX.has(w))) return ["GENDER", NO_END];
+  const full = (l.has("prenom") ? l.ends(["nom"]) : null) ?? (l.has("nombre") ? l.ends(["apellido", "apellidos"]) : null) ?? l.ends(K.FULL) ?? (l.isExactly(K.FULL_EXACT) ? NO_END : null);
+  if (full !== null) return ["FULL_NAME", full];
+  const first = l.ends(K.FIRST) ?? (l.isExactly(K.FIRST_EXACT) ? NO_END : null);
+  if (first !== null) return ["FIRST_NAME", first];
+  if (l.words[l.words.length - 1] === "nom" && l.words.slice(0, -1).every((w) => K.NAME_PREFIX.has(w))) return ["LAST_NAME", NO_END];
+  const last = l.ends(K.LAST) ?? (l.isExactly(K.LAST_EXACT) ? NO_END : null);
+  if (last !== null) return ["LAST_NAME", last];
+  return null;
+}
+function recogniseTarget(label) {
+  const l = new Label(label);
+  if (l.folded === "" || l.tooLong || l.hasAny(K.BLOCK)) return "CUSTOM";
+  const match = matchTarget(l);
+  if (match === null) return "CUSTOM";
+  return l.stands(match[1]) ? match[0] : "CUSTOM";
+}
+function fieldsForSource(current, questions, detachMissing) {
+  const keys = /* @__PURE__ */ new Set();
+  for (const q of questions) {
+    const key = idTrim(q.key);
+    if (key !== "") keys.add(key);
+  }
+  const fields = current.map((f) => ({ ...f }));
+  if (detachMissing) {
+    fields.forEach((f, i) => {
+      if (!idBlank(f.sourceKey) && !keys.has(idTrim(f.sourceKey))) fields[i] = { ...f, sourceKey: "" };
+    });
+  }
+  const handled = /* @__PURE__ */ new Set();
+  for (const q of questions) {
+    const key = idTrim(q.key);
+    if (key === "" || handled.has(key)) continue;
+    handled.add(key);
+    if (fields.some((f) => idTrim(f.sourceKey) === key)) continue;
+    const id = questionFieldId(key);
+    const back = fields.findIndex((f) => f.id === id);
+    if (back >= 0) {
+      fields[back] = { ...fields[back], sourceKey: key };
+      continue;
+    }
+    const label = kotlinTrim(q.label);
+    const target = recogniseTarget(label);
+    const recognised = target !== "CUSTOM" && !fields.some((f) => f.target === target && !idBlank(f.sourceKey));
+    if (recognised) {
+      const adopt = fields.findIndex((f) => f.target === target && idBlank(f.sourceKey));
+      if (adopt >= 0) {
+        fields[adopt] = { ...fields[adopt], sourceKey: key };
+        continue;
+      }
+    }
+    if (fields.length >= ONBOARDING_LIMITS.FIELDS) continue;
+    const name = cleanName2(label);
+    fields.push({
+      id,
+      label: name === "" ? cleanName2(key) : name,
+      target: recognised ? target : "CUSTOM",
+      primary: recognised,
+      active: true,
+      sourceKey: key
+    });
+  }
+  return fields;
+}
+function answersToFields(answers, fields, keyToField = {}) {
+  return toRecord(answerMap(answers, fields, keyToField));
+}
+function answerMap(answers, fields, keyToField) {
+  const inactive = new Set(fields.filter((f) => !f.active).map((f) => f.id));
+  const result = /* @__PURE__ */ new Map();
+  for (const [rawKey, rawValue] of answers) {
+    const key = idTrim(rawKey);
+    if (key === "") continue;
+    const value = cleanAnswer(rawValue);
+    if (value === "") continue;
+    const fieldId = own(keyToField, key) ?? fields.find((f) => idTrim(f.sourceKey) === key)?.id ?? questionFieldId(key);
+    if (inactive.has(fieldId)) continue;
+    const previous = result.get(fieldId);
+    if (previous !== void 0) result.set(fieldId, cleanAnswer(`${previous}, ${value}`));
+    else if (result.size < MAX_VALUES) result.set(fieldId, value);
+  }
+  return result;
+}
+var importOrder = (now, index, columnMin = null) => Math.min(-now / 1e3, (columnMin ?? Infinity) - 1) - index * 1e-3;
+function personDoc(batch, response, fields, arrivalColumnId, index, now, columnMin = null) {
+  const cleaned = /* @__PURE__ */ new Map();
+  for (const [k, v] of answerMap(response.answers, fields, batch.keyToField ?? {})) cleaned.set(k, cleanValue(v));
+  return {
+    schema: SCHEMA,
+    lastModified: now,
+    status: "ACTIVE",
+    columnId: arrivalColumnId,
+    order: importOrder(now, index, columnMin),
+    seen: false,
+    createdAt: now,
+    archivedAt: 0,
+    source: { kind: batch.kind, responseId: response.responseId, receivedAt: response.receivedAt === 0 ? now : response.receivedAt },
+    fields: toRecord(cleaned),
+    edited: {},
+    checks: {},
+    note: ""
+  };
+}
+var asString = (v) => typeof v === "string" ? v : "";
+var asLong = (v) => millisOf(v) ?? 0;
+var asRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v) ? v : null;
+var asList = (v) => Array.isArray(v) ? v : [];
+var schemaOk = (map) => map.schema !== null && map.schema !== void 0 && asLong(map.schema) === SCHEMA;
+function cleanQuestionList(questions) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const q of questions) {
+    const key = idTrim(q.key);
+    if (key === "" || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, label: take(kotlinTrim(q.label), ONBOARDING_LIMITS.QUESTION_LABEL) });
+  }
+  return out.slice(0, ONBOARDING_LIMITS.FIELDS);
+}
+function formSourceFromMap(map) {
+  if (!map || !schemaOk(map)) return null;
+  const kind = typeof map.kind === "string" && KINDS.has(map.kind) ? map.kind : null;
+  if (kind === null || kind === "MANUAL" || kind === "CSV") return null;
+  const sourceId = asString(map.sourceId);
+  if (kotlinBlank(sourceId)) return null;
+  const questions = asList(map.questions).flatMap((item) => {
+    const m = asRecord(item);
+    return m === null ? [] : [{ key: asString(m.key), label: asString(m.label) }];
+  });
+  return {
+    kind,
+    sourceId,
+    title: asString(map.title),
+    questions: cleanQuestionList(questions),
+    timestamped: typeof map.timestamped === "boolean" ? map.timestamped : true
+  };
+}
+function intakeFromMap(map) {
+  if (!map || !schemaOk(map)) return null;
+  return {
+    cursor: asString(map.cursor),
+    lastCheckAt: asLong(map.lastCheckAt),
+    lastCheckBy: map.lastCheckBy === "SERVER" ? "SERVER" : "DEVICE",
+    lastCheckCount: Math.min(Math.max(asLong(map.lastCheckCount), 0), INT_MAX),
+    lastErrorCode: cleanErrorCode(asString(map.lastErrorCode)),
+    sourceKey: asString(map.sourceKey)
+  };
+}
+var onboardingSourceKey = (kind, sourceId) => `${kind}|${sourceId}`;
+var sourceKeyOf = (source) => source === null ? "" : onboardingSourceKey(source.kind, source.sourceId);
+function usableCursor(intake, source) {
+  if (intake === null || source === null) return "";
+  return intake.sourceKey === sourceKeyOf(source) ? intake.cursor : "";
+}
+function fieldsFromMap(map) {
+  if (!map || !schemaOk(map)) return null;
+  const targets = /* @__PURE__ */ new Set();
+  const ids = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const item of asList(map.fields)) {
+    const m = asRecord(item);
+    if (m === null) continue;
+    const id = asString(m.id);
+    if (kotlinBlank(id) || ids.has(id)) continue;
+    ids.add(id);
+    let target = typeof m.target === "string" && TARGETS.has(m.target) ? m.target : "CUSTOM";
+    if (target !== "CUSTOM") {
+      if (targets.has(target)) target = "CUSTOM";
+      else targets.add(target);
+    }
+    out.push({
+      id,
+      label: asString(m.label),
+      target,
+      primary: typeof m.primary === "boolean" ? m.primary : false,
+      active: typeof m.active === "boolean" ? m.active : true,
+      sourceKey: asString(m.sourceKey)
+    });
+  }
+  return out.slice(0, ONBOARDING_LIMITS.FIELDS);
+}
+var fieldsToMap = (fields, now) => ({
+  schema: SCHEMA,
+  lastModified: now,
+  fields: fields.slice(0, ONBOARDING_LIMITS.FIELDS).map((f) => ({
+    id: f.id,
+    label: f.label,
+    target: f.target,
+    primary: f.primary,
+    active: f.active,
+    sourceKey: f.sourceKey
+  }))
+});
+function arrivalColumnOf(map) {
+  if (!map || !schemaOk(map)) return null;
+  const seen = /* @__PURE__ */ new Set();
+  const columns = [];
+  for (const item of asList(map.columns)) {
+    const m = asRecord(item);
+    if (m === null) continue;
+    const id = asString(m.id);
+    if (kotlinBlank(id) || seen.has(id)) continue;
+    seen.add(id);
+    columns.push(id);
+  }
+  const kept = columns.slice(0, COLUMNS_MAX);
+  if (kept.length === 0) return null;
+  const arrival = asString(map.arrivalColumnId);
+  return kept.includes(arrival) ? arrival : kept[0];
+}
+var SHARED_FAILURES = /* @__PURE__ */ new Set([
+  "NO_ACCESS",
+  "NOT_FOUND",
+  "NO_TAB",
+  "BAD_ADDRESS",
+  "PUBLISHED_LINK",
+  "API_DISABLED",
+  "BAD_SHAPE",
+  "TOO_BIG"
+]);
+var isSharedFailure = (code2) => SHARED_FAILURES.has(code2);
+function intakeAfterFailure(code2, now) {
+  if (!isSharedFailure(code2)) return null;
+  return { schema: SCHEMA, lastModified: now, lastCheckAt: now, lastCheckBy: "SERVER", lastCheckCount: 0, lastErrorCode: cleanErrorCode(code2) };
+}
+function intakeAfterImport(batch, outcome, cursor, now) {
+  if (outcome.failed > 0 || outcome.code !== "") return null;
+  const data = { schema: SCHEMA, lastModified: now, lastCheckAt: now, lastCheckBy: "SERVER", lastCheckCount: outcome.created, lastErrorCode: "" };
+  if (cursor !== null) {
+    data.cursor = cursor;
+    data.sourceKey = onboardingSourceKey(batch.kind, batch.sourceId);
+  }
+  return data;
+}
+var configPath = (orgId, doc) => `orgs/${orgId}/onboardingConfig/${doc}`;
+async function recordIntake(db, orgId, sourceKey, data) {
+  const sourceRef = db.doc(configPath(orgId, "source"));
+  const intakeRef = db.doc(configPath(orgId, "intake"));
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(sourceRef);
+    const source = snap.exists ? formSourceFromMap(snap.data()) : null;
+    if (sourceKeyOf(source) !== sourceKey || sourceKey === "") return false;
+    tx.set(intakeRef, data, { merge: true });
+    return true;
+  });
+}
+async function syncFields(db, orgId, questions, detachMissing, now) {
+  const ref = db.doc(configPath(orgId, "fields"));
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return "NO_FIELDS";
+    const current = fieldsFromMap(snap.data());
+    if (current === null) return "LOCKED";
+    const next = fieldsForSource(current, questions, detachMissing);
+    if (JSON.stringify(next) === JSON.stringify(current)) return "UNCHANGED";
+    tx.set(ref, fieldsToMap(next, now));
+    return "SAVED";
+  });
+}
+var SOURCE_RECHECK = 20;
+function errorCode6(e) {
+  const code2 = e?.code;
+  if (typeof code2 === "number" || typeof code2 === "string") return String(code2);
+  return e?.name === void 0 ? "unknown" : String(e.name);
+}
+var alreadyExists = (e) => {
+  const code2 = e?.code;
+  return code2 === 6 || code2 === "6" || code2 === "already-exists" || code2 === "ALREADY_EXISTS";
+};
+async function importResponses(db, orgId, batch, responses, now) {
+  const outcome = { created: 0, existing: 0, failed: 0, code: "" };
+  const key = onboardingSourceKey(batch.kind, batch.sourceId);
+  const sourceRef = db.doc(configPath(orgId, "source"));
+  const linked = async () => {
+    const snap = await sourceRef.get();
+    return sourceKeyOf(snap.exists ? formSourceFromMap(snap.data()) : null) === key;
+  };
+  if (!LINKABLE.has(batch.kind) || !await linked()) return { ...outcome, code: "NOT_LINKED" };
+  const [boardSnap, fieldsSnap] = await Promise.all([db.doc(configPath(orgId, "board")).get(), db.doc(configPath(orgId, "fields")).get()]);
+  const arrival = boardSnap.exists ? arrivalColumnOf(boardSnap.data()) : null;
+  if (arrival === null) return { ...outcome, code: "NO_BOARD" };
+  const fields = (fieldsSnap.exists ? fieldsFromMap(fieldsSnap.data()) : null) ?? [];
+  const ordered = responses.map((r, i) => [r, i]).sort((a, b) => a[0].receivedAt - b[0].receivedAt || a[1] - b[1]).map(([r]) => r);
+  const handled = /* @__PURE__ */ new Set();
+  let tried = 0;
+  for (const response of ordered) {
+    const id = responseDocId(batch.kind, batch.sourceId, response.responseId);
+    if (handled.has(id)) {
+      outcome.existing++;
+      continue;
+    }
+    handled.add(id);
+    if (tried > 0 && tried % SOURCE_RECHECK === 0 && !await linked()) return { ...outcome, code: "NOT_LINKED" };
+    tried++;
+    try {
+      await db.doc(`orgs/${orgId}/onboardingPeople/${id}`).create(personDoc(batch, response, fields, arrival, outcome.created, now));
+      outcome.created++;
+    } catch (e) {
+      if (alreadyExists(e)) {
+        outcome.existing++;
+      } else {
+        outcome.failed++;
+        logger8.warn("onboarding card not created", { orgId, cardId: id, code: errorCode6(e) });
+      }
+    }
+  }
+  return outcome;
+}
+
+// src/index.ts
 var REGION = defineString("REGION", { default: "europe-west1" });
 var GMAIL_USER = defineString("GMAIL_USER");
 var MAIL_MODE = defineString("MAIL_MODE", { default: "app_password" });
@@ -2663,7 +3402,7 @@ function transport(db) {
     mode: () => {
       const mode = MAIL_MODE.value().trim().toLowerCase();
       if (mode === "workspace" || mode === "app_password") return mode;
-      logger8.warn("unknown MAIL_MODE, using app_password", { length: mode.length });
+      logger9.warn("unknown MAIL_MODE, using app_password", { length: mode.length });
       return "app_password";
     },
     user: () => GMAIL_USER.value(),
@@ -2683,7 +3422,7 @@ async function findEmailAccount(email) {
     return { uid: user.uid, password: user.providerData.some((p) => p.providerId === "password") };
   } catch (e) {
     const code2 = String(e?.code ?? "");
-    if (code2 !== "auth/user-not-found") logger8.error("account lookup failed", { code: code2 });
+    if (code2 !== "auth/user-not-found") logger9.error("account lookup failed", { code: code2 });
     return null;
   }
 }
@@ -2765,7 +3504,7 @@ var photoBoothHourly = onSchedule(
   async () => {
     const { db, bucket } = admin();
     const result = await runPhotoBoothMaintenance(db, bucket, Date.now(), mailIsConfigured(transport(db)));
-    logger8.info("photobooth hourly done", result);
+    logger9.info("photobooth hourly done", result);
   }
 );
 export {
@@ -2773,16 +3512,37 @@ export {
   MAX_SIGNER_IMAGE,
   MAX_TEXT_JSON,
   MailSendError,
+  ONBOARDING_LIMITS,
+  ONBOARDING_NAME_MAX,
+  answersToFields,
   autoDeleteCutoff,
   buildCertificateMail,
   buildQrMail,
   certificateFileName,
+  cleanAnswer,
   cleanEmail,
+  cleanErrorCode,
   cleanName,
   cleanPhone,
+  cleanValue,
+  cursorAfter,
   delegatedToken,
   domainAllowed,
+  fieldsForSource,
+  fieldsFromMap,
+  fieldsToMap,
+  fold,
+  formSourceFromMap,
   gmailSendRaw,
+  idBlank,
+  idTrim,
+  importOrder,
+  importResponses,
+  intakeAfterFailure,
+  intakeAfterImport,
+  intakeFromMap,
+  isSharedFailure,
+  isTimestamp,
   layoutParagraphs,
   mailIsConfigured,
   maintainPhotoBoothOrganisation,
@@ -2793,6 +3553,7 @@ export {
   onPortalGoogleClaimWritten,
   onPortalRequestWritten,
   onSignupWritten,
+  onboardingSourceKey,
   parseApproval,
   parseAutoDelete,
   parseDomains,
@@ -2802,14 +3563,29 @@ export {
   parseRequest,
   parseSignup,
   parseTemplate,
+  parseTimestamp,
+  personDoc,
   photoBoothHourly,
+  questionFieldId,
+  recogniseTarget,
+  recordIntake,
   removeDownloadTokens,
   renderCertificatePdf,
+  responseDocId,
+  responsesAfterCursor,
   rewriteHeaders,
+  rowHash,
   runPhotoBoothMaintenance,
   safeRecipient,
   sendMail,
   sendRawMail,
+  sheetResponseIds,
   smtpOptions,
-  touchStatus
+  sourceKeyOf,
+  syncFields,
+  tableBatch,
+  tableIsTimestamped,
+  tableResponseIds,
+  touchStatus,
+  usableCursor
 };
