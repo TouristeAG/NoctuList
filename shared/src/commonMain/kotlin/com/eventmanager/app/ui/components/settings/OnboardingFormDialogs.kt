@@ -41,14 +41,14 @@ import org.jetbrains.compose.resources.stringResource
  * Links a Google Form or a Google Sheet by its address: a help line, one field with an example under it, what happens
  * next, and « Relier », which shows progress while the source is read, consent is asked if Google needs it, and the
  * responses are imported. The error is shown under the field; an address of the other kind offers to switch.
- * Cancel during a link stops it while nothing is written. Once the source is written, Cancel is off and the import
- * runs to its end, so the result is always shown.
+ * Cancel during a link stops it while nothing is written. From the first write on, Cancel is off and the link and
+ * its import run to their end, so the result is always shown.
  */
 @Composable
 internal fun LinkSourceDialog(
     kind: OnboardingSourceKind,
     initialAddress: String,
-    link: suspend (address: String, onSaved: () -> Unit) -> LinkOutcome,
+    link: suspend (address: String, onWriting: () -> Unit) -> LinkOutcome,
     onLinked: (LinkOutcome.Done) -> Unit,
     onSwitch: (OnboardingSourceKind, String) -> Unit,
     onDismiss: () -> Unit,
@@ -58,14 +58,14 @@ internal fun LinkSourceDialog(
     var address by remember { mutableStateOf(initialAddress) }
     var error by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
-    var saved by remember { mutableStateOf(false) }
+    var writing by remember { mutableStateOf(false) }
     val busy = job != null
     val submit = {
         if (!busy && address.isNotBlank()) {
             error = null
             job = scope.launch {
                 try {
-                    when (val outcome = link(address.trim()) { saved = true }) {
+                    when (val outcome = link(address.trim()) { writing = true }) {
                         is LinkOutcome.Done -> onLinked(outcome)
                         is LinkOutcome.Failed -> error = outcome.code
                     }
@@ -144,7 +144,7 @@ internal fun LinkSourceDialog(
                     job?.cancel()
                     onDismiss()
                 },
-                enabled = !(busy && saved),
+                enabled = !(busy && writing),
             ) { Text(stringResource(Res.string.cancel)) }
         },
     )
@@ -161,6 +161,7 @@ internal fun linkProblemText(code: String, kind: OnboardingSourceKind): String =
     LinkProblem.NOT_SAVED -> stringResource(Res.string.onboarding_form_error_saved)
     LinkProblem.CSV_NOT_SAVED -> stringResource(Res.string.onboarding_form_csv_error_saved)
     LinkProblem.NOT_ADMIN -> stringResource(Res.string.onboarding_form_error_not_admin)
+    LinkProblem.FIELDS_UNSURE -> stringResource(Res.string.onboarding_form_error_fields_unsure)
     LinkProblem.NO_TAB -> stringResource(Res.string.onboarding_form_error_no_tab)
     LinkProblem.NOT_FOUND -> stringResource(Res.string.onboarding_form_error_not_found)
     LinkProblem.NO_ACCESS -> stringResource(Res.string.onboarding_form_error_no_access)

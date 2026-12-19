@@ -41,8 +41,11 @@ data class OnboardingPurgeResult(val deleted: Int, val failed: Int)
  * and owns every write to them. Card changes are merge writes of only the keys they change, so
  * two devices editing different parts of one card at once both keep their change.
  */
+/** What a link wrote: all of it, nothing, or nothing of the source but fields that could not be put back. */
+enum class LinkWrite { LINKED, REFUSED, FIELDS_UNSURE }
+
 class OnboardingService(
-    private val orgId: String,
+    val orgId: String,
     private val gateway: FirestoreGateway,
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String,
@@ -294,11 +297,23 @@ class OnboardingService(
     }
 
     /** Adapts the fields to the form, stores it as the linked form and forgets the cursor. Imports nothing. */
-    suspend fun linkSource(batch: ImportBatch): Boolean = switchMutex.withLock {
-        if (!_loaded.value || _fieldsLocked.value) return@withLock false
-        if (batch.kind !in LINKABLE || idBlank(batch.sourceId)) return@withLock false
+    suspend fun linkSource(batch: ImportBatch): Boolean = linkSourceWrite(batch) == LinkWrite.LINKED
+
+    /**
+     * [linkSource] with its answer. The writes (fields, source, intake) run as one unit the caller cannot cancel:
+     * a link either goes through or changes nothing, never a new form with the old fields. A refused source write
+     * puts the fields back; when that is refused too the answer is [LinkWrite.FIELDS_UNSURE].
+     */
+    suspend fun linkSourceWrite(batch: ImportBatch): LinkWrite = switchMutex.withLock {
+        withContext(NonCancellable) { linkUnderLock(batch) }
+    }
+
+    private suspend fun linkUnderLock(batch: ImportBatch): LinkWrite {
+        if (!_loaded.value || _fieldsLocked.value) return LinkWrite.REFUSED
+        if (batch.kind !in LINKABLE || idBlank(batch.sourceId)) return LinkWrite.REFUSED
         val source = OnboardingFormSource(batch.kind, batch.sourceId, batch.title, batch.questions, batch.timestamped)
         val key = onboardingSourceKey(source)
+        var answer = LinkWrite.REFUSED
         switching(key) {
             val fieldsBefore = _fields.value
             val hadStoredFields = storedFields != null
@@ -311,16 +326,22 @@ class OnboardingService(
                 }
                 sourceWritten = true
                 sourceChanged()
-                write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intakeToMap(OnboardingIntake(sourceKey = key), now), merge = false)
+                val linked = write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intakeToMap(OnboardingIntake(sourceKey = key), now), merge = false)
+                if (linked) answer = LinkWrite.LINKED
+                linked
             } finally {
-                // A refused or cancelled link changes nothing: the old form keeps the fields it had.
-                if (!sourceWritten) withContext(NonCancellable) { restoreFields(fieldsBefore, hadStoredFields) }
+                // A refused link changes nothing: the old form keeps the fields it had.
+                if (!sourceWritten && !restoreFields(fieldsBefore, hadStoredFields)) {
+                    println("Onboarding link: fields not restored ${LinkWrite.FIELDS_UNSURE}")
+                    answer = LinkWrite.FIELDS_UNSURE
+                }
             }
         }
+        return answer
     }
 
     /** Puts the fields back as they were before a link that did not happen; none stored before means none stored after. */
-    private suspend fun restoreFields(before: List<OnboardingField>, hadStored: Boolean) {
+    private suspend fun restoreFields(before: List<OnboardingField>, hadStored: Boolean): Boolean =
         if (hadStored) {
             saveFields(before)
         } else {
@@ -328,7 +349,6 @@ class OnboardingService(
                 gateway.deleteDocument(orgId, OnboardingPaths.CONFIG, OnboardingPaths.FIELDS)
             }
         }
-    }
 
     /** Every field becomes a field filled by hand, then the linked form and its reception link are removed. */
     suspend fun unlinkSource(): Boolean = switchMutex.withLock {

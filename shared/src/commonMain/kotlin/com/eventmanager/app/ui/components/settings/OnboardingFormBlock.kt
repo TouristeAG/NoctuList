@@ -331,11 +331,11 @@ fun OnboardingFormBlock(
             LinkSourceDialog(
                 kind = shown.kind,
                 initialAddress = shown.address,
-                link = { address, onSaved ->
+                link = { address, onWriting ->
                     if (shown.kind == OnboardingSourceKind.GOOGLE_SHEETS) {
-                        viewModel.linkOnboardingSheet(address, onSaved)
+                        viewModel.linkOnboardingSheet(address, onWriting)
                     } else {
-                        viewModel.linkOnboardingForm(address, onSaved)
+                        viewModel.linkOnboardingForm(address, onWriting)
                     }
                 },
                 onLinked = { done -> dialog = FormDialog.Linked(done, shown.kind) },

@@ -3664,8 +3664,8 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_form_error_removed">Le formulaire n'a pas pu être retiré.</string>
     <string name="onboarding_form_csv_error_saved">L'import n'a pas pu être enregistré.</string>
     <string name="onboarding_form_error_not_admin">Seul un admin de l'organisation peut changer le formulaire.</string>
-    <string name="onboarding_form_state_tab">L'onglet relié n'existe plus. Relie la feuille à nouveau avec Changer</string>
-    <string name="onboarding_form_state_address">L'adresse du formulaire n'est plus valable. Relie-le à nouveau avec Changer</string>
+    <string name="onboarding_form_state_tab">L'onglet relié n'existe plus. Relie la feuille à nouveau avec « Changer »</string>
+    <string name="onboarding_form_state_address">L'adresse du formulaire n'est plus valable. Relie-le à nouveau avec « Changer »</string>
     <string name="onboarding_form_consent_refused">Autorisation refusée</string>
     <string name="onboarding_form_reimport_hint_computer">Depuis un ordinateur. Les valeurs corrigées à la main ne changent pas</string>
     <string name="onboarding_form_ago_now">À l'instant</string>
@@ -3675,4 +3675,5 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_form_ago_hours_many">Il y a %1$d h</string>
     <string name="onboarding_form_ago_days_one">Il y a 1 jour</string>
     <string name="onboarding_form_ago_days_many">Il y a %1$d jours</string>
+    <string name="onboarding_form_error_fields_unsure">Le formulaire n'a pas pu être enregistré et les champs sont peut-être à vérifier.</string>
 </resources>

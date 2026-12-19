@@ -6,10 +6,14 @@ import com.eventmanager.app.onboarding.google.HttpReply
 import com.eventmanager.app.onboarding.google.OnboardingHttp
 import com.eventmanager.app.onboarding.google.SheetRef
 import com.eventmanager.app.portal.FakeGateway
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -20,6 +24,7 @@ private const val PEOPLE = OnboardingPaths.PEOPLE
 private const val CONFIG = OnboardingPaths.CONFIG
 private const val SOURCE_KEY = "$CONFIG/${OnboardingPaths.SOURCE}"
 private const val INTAKE_KEY = "$CONFIG/${OnboardingPaths.INTAKE}"
+private const val FIELDS_KEY = "$CONFIG/${OnboardingPaths.FIELDS}"
 
 /** The settings block's rules and its linking, on [FakeGateway] and [FakeOnboardingHttp]: nothing reaches Google. */
 class OnboardingFormSettingsLogicTest {
@@ -287,15 +292,76 @@ class OnboardingFormSettingsLogicTest {
     }
 
     @Test
-    fun theSourceWrittenIsAnnouncedOnce() = runBlocking<Unit> {
+    fun theWritesAreAnnouncedOnceBeforeTheyStart() = runBlocking<Unit> {
         val gateway = FakeGateway().apply { seed() }
-        var saved = 0
+        var announced = 0
         val l = linker(service(gateway), formsHttp())
-        assertIs<LinkOutcome.Done>(l.link(OnboardingSourceKind.GOOGLE_FORMS, formId) { saved++ })
-        assertEquals(1, saved)
+        assertIs<LinkOutcome.Done>(
+            l.link(OnboardingSourceKind.GOOGLE_FORMS, formId) {
+                // Nothing is written yet when the dialog turns Cancel off.
+                assertTrue(gateway.writes.isEmpty())
+                announced++
+                true
+            },
+        )
+        assertEquals(1, announced)
         val refused = linker(service(FakeGateway().apply { seed() }), FakeOnboardingHttp())
-        assertIs<LinkOutcome.Failed>(refused.link(OnboardingSourceKind.GOOGLE_FORMS, formId) { saved++ })
-        assertEquals(1, saved)
+        assertIs<LinkOutcome.Failed>(refused.link(OnboardingSourceKind.GOOGLE_FORMS, formId) { announced++; true })
+        assertEquals(1, announced)
+    }
+
+    @Test
+    fun aCancelDuringTheSourceWriteStillEndsWithTheFormLinkedAndImported() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seed() }
+        val l = linker(service(gateway), formsHttp())
+        val job = launch { l.link(OnboardingSourceKind.GOOGLE_FORMS, formId) }
+        gateway.afterWrite = { key -> if (key == SOURCE_KEY) job.cancel() }
+        job.join()
+        gateway.afterWrite = null
+
+        assertEquals(formId, formSourceFromMap(gateway.docs.getValue(SOURCE_KEY))!!.sourceId)
+        assertEquals(onboardingSourceKey(OnboardingSourceKind.GOOGLE_FORMS, formId), intakeFromMap(gateway.docs.getValue(INTAKE_KEY))!!.sourceKey)
+        assertEquals(2, gateway.cards().size)
+        assertTrue(fieldsFromMap(gateway.docs.getValue(FIELDS_KEY))!!.any { it.sourceKey == "2222bbbb" })
+    }
+
+    @Test
+    fun aCancelBeforeAnyWriteWritesNothing() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seed() }
+        val consent = Consent(grant = true)
+        val l = linker(service(gateway), formsHttp(), consent, credential = false)
+        lateinit var job: Job
+        consent.onGranted = { job.cancel() }
+        job = launch { l.link(OnboardingSourceKind.GOOGLE_FORMS, formId) }
+        job.join()
+        assertTrue(gateway.writes.isEmpty())
+        assertFalse(SOURCE_KEY in gateway.docs)
+
+        // The caller lost the race to cancel: the linker stops before its first write.
+        assertFailsWith<CancellationException> { l.link(OnboardingSourceKind.GOOGLE_FORMS, formId) { false } }
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun aRefusedRestoreIsReported() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seed() }
+        gateway.deniedPaths += SOURCE_KEY
+        // The fields write goes through, then the rules refuse the source and the fields put back.
+        gateway.afterWrite = { key -> if (key == FIELDS_KEY) gateway.deniedPaths += FIELDS_KEY }
+        val outcome = linker(service(gateway), formsHttp()).link(OnboardingSourceKind.GOOGLE_FORMS, formId)
+        assertEquals(LinkOutcome.Failed("FIELDS_UNSURE"), outcome)
+        assertEquals(LinkProblem.FIELDS_UNSURE, linkProblem("FIELDS_UNSURE", OnboardingSourceKind.GOOGLE_FORMS))
+    }
+
+    @Test
+    fun theAdminCheckHoldsOnlyForTheOrganisationWrittenTo() {
+        assertTrue(adminCheckHolds(isAdmin = true, checkedOrgBefore = "a", checkedOrgAfter = "a", serviceOrg = "a", serviceCurrent = true))
+        assertFalse(adminCheckHolds(isAdmin = false, checkedOrgBefore = "a", checkedOrgAfter = "a", serviceOrg = "a", serviceCurrent = true))
+        // The organisation changed while the role was read, or the service belongs to another one.
+        assertFalse(adminCheckHolds(isAdmin = true, checkedOrgBefore = "a", checkedOrgAfter = "b", serviceOrg = "a", serviceCurrent = true))
+        assertFalse(adminCheckHolds(isAdmin = true, checkedOrgBefore = "b", checkedOrgAfter = "b", serviceOrg = "a", serviceCurrent = true))
+        assertFalse(adminCheckHolds(isAdmin = true, checkedOrgBefore = "a", checkedOrgAfter = "a", serviceOrg = "a", serviceCurrent = false))
+        assertFalse(adminCheckHolds(isAdmin = true, checkedOrgBefore = "", checkedOrgAfter = "", serviceOrg = "", serviceCurrent = true))
     }
 
     @Test

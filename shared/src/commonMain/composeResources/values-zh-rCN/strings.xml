@@ -3683,4 +3683,5 @@
     <string name="onboarding_form_ago_hours_many">%1$d 小时前</string>
     <string name="onboarding_form_ago_days_one">1 天前</string>
     <string name="onboarding_form_ago_days_many">%1$d 天前</string>
+    <string name="onboarding_form_error_fields_unsure">无法保存表单，字段可能需要检查。</string>
 </resources>

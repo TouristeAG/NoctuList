@@ -33,13 +33,18 @@ internal class DesktopOAuthLoopbackReceiver(
     private var redirectUri: String = ""
     private val resultDeferred = CompletableDeferred<DesktopLoopbackOAuthResult>()
     private val stopped = AtomicBoolean(false)
+    private val socketLock = Any()
     private var acceptThread: Thread? = null
 
     val activeRedirectUri: String
         get() = redirectUri
 
+    /** Throws at once, opening nothing, when the receiver was already cancelled or stopped. */
     fun start(): String {
-        check(serverSocket == null) { "Loopback receiver already started" }
+        synchronized(socketLock) {
+            check(!stopped.get()) { "Loopback receiver already stopped" }
+            check(serverSocket == null) { "Loopback receiver already started" }
+        }
         for (port in ports) {
             val opened = runCatching {
                 ServerSocket(port, 1, InetAddress.getByName("127.0.0.1")).apply {
@@ -47,7 +52,14 @@ internal class DesktopOAuthLoopbackReceiver(
                 }
             }.getOrNull()
             if (opened != null) {
-                serverSocket = opened
+                synchronized(socketLock) {
+                    // Cancelled while the port was opening: close it rather than listen for 180 s.
+                    if (stopped.get()) {
+                        runCatching { opened.close() }
+                        error("Loopback receiver already stopped")
+                    }
+                    serverSocket = opened
+                }
                 redirectUri = InstitutionGoogleWebOAuth.loopbackRedirectUri(port)
                 break
             }
@@ -122,8 +134,10 @@ internal class DesktopOAuthLoopbackReceiver(
 
     fun stop() {
         if (!stopped.compareAndSet(false, true)) return
-        runCatching { serverSocket?.close() }
-        serverSocket = null
+        synchronized(socketLock) {
+            runCatching { serverSocket?.close() }
+            serverSocket = null
+        }
         acceptThread = null
     }
 

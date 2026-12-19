@@ -7,7 +7,10 @@ import com.eventmanager.app.onboarding.google.ReadResult
 import com.eventmanager.app.onboarding.google.SheetRef
 import com.eventmanager.app.onboarding.google.parseFormAddress
 import com.eventmanager.app.onboarding.google.parseSheetAddress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
 
@@ -92,6 +95,7 @@ enum class LinkProblem {
     NOT_SAVED,
     CSV_NOT_SAVED,
     NOT_ADMIN,
+    FIELDS_UNSURE,
     NO_TAB,
     NOT_FOUND,
     NO_ACCESS,
@@ -120,6 +124,7 @@ fun linkProblem(code: String, kind: OnboardingSourceKind): LinkProblem = when {
     code == CONSENT_REFUSED || code == NO_CONSENT -> LinkProblem.CONSENT_REFUSED
     code == NOT_SAVED -> if (kind == OnboardingSourceKind.CSV) LinkProblem.CSV_NOT_SAVED else LinkProblem.NOT_SAVED
     code == NOT_ADMIN -> LinkProblem.NOT_ADMIN
+    code == FIELDS_UNSURE -> LinkProblem.FIELDS_UNSURE
     code == "NO_TAB" -> LinkProblem.NO_TAB
     code == "NOT_FOUND" -> LinkProblem.NOT_FOUND
     code == "NO_ACCESS" -> LinkProblem.NO_ACCESS
@@ -148,6 +153,20 @@ private const val CONSENT_REFUSED = "CONSENT_REFUSED"
 private const val NOT_SAVED = "NOT_SAVED"
 private const val HEADER_ONLY = "HEADER_ONLY"
 private const val NOT_ADMIN = "NOT_ADMIN"
+private const val FIELDS_UNSURE = "FIELDS_UNSURE"
+
+/**
+ * The organisation admin's role was read for the organisation the action writes to: the role is admin, the
+ * organisation did not change while it was read, the service belongs to it and is still the one shown.
+ */
+fun adminCheckHolds(
+    isAdmin: Boolean,
+    checkedOrgBefore: String,
+    checkedOrgAfter: String,
+    serviceOrg: String,
+    serviceCurrent: Boolean,
+): Boolean = isAdmin && serviceCurrent && checkedOrgBefore.isNotBlank() &&
+    checkedOrgBefore == checkedOrgAfter && checkedOrgBefore == serviceOrg
 
 /** What linking a form or importing a CSV file did. */
 sealed interface LinkOutcome {
@@ -192,10 +211,11 @@ class OnboardingFormLinker(
     private val isOrgAdmin: suspend () -> Boolean,
 ) {
     /**
-     * [onSaved] runs once the source is written: from then on the import runs to its end even if the caller is
-     * cancelled, so a linked form never stays half imported without a result.
+     * [startWriting] runs once the form was read, just before the first write, and returns false when the caller
+     * was cancelled in the meantime. From then on the writes and the import run to their end even if the caller is
+     * cancelled: a link is all or nothing, and a linked form never stays half imported without a result.
      */
-    suspend fun link(kind: OnboardingSourceKind, address: String, onSaved: () -> Unit = {}): LinkOutcome {
+    suspend fun link(kind: OnboardingSourceKind, address: String, startWriting: () -> Boolean = { true }): LinkOutcome {
         if (!isOrgAdmin()) return LinkOutcome.Failed(NOT_ADMIN)
         val target = linkTarget(kind, address)
         if (target is LinkTarget.Refused) return LinkOutcome.Failed(target.code)
@@ -212,10 +232,17 @@ class OnboardingFormLinker(
             is ReadResult.Failed -> return LinkOutcome.Failed(read.code)
             is ReadResult.Ok -> read.batch
         }
-        if (!service.linkSource(batch)) return LinkOutcome.Failed(NOT_SAVED)
-        val result = withContext(NonCancellable) {
-            onSaved()
-            service.importBatch(batch, ImportMode.NEW_ONLY, recordCheck = true)
+        // Cancel works up to here. [startWriting] false means the caller cancelled first: nothing is written.
+        currentCoroutineContext().ensureActive()
+        if (!startWriting()) throw CancellationException("Link cancelled before writing")
+        val (written, imported) = withContext(NonCancellable) {
+            val written = service.linkSourceWrite(batch)
+            written to if (written == LinkWrite.LINKED) service.importBatch(batch, ImportMode.NEW_ONLY, recordCheck = true) else null
+        }
+        val result = when (written) {
+            LinkWrite.FIELDS_UNSURE -> return LinkOutcome.Failed(FIELDS_UNSURE)
+            LinkWrite.REFUSED -> return LinkOutcome.Failed(NOT_SAVED)
+            LinkWrite.LINKED -> imported ?: return LinkOutcome.Failed(NOT_SAVED)
         }
         return LinkOutcome.Done(
             result,

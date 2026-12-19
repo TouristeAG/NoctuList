@@ -3677,8 +3677,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_form_error_removed">Formula removeri non potuit.</string>
     <string name="onboarding_form_csv_error_saved">Importatio servari non potuit.</string>
     <string name="onboarding_form_error_not_admin">Solus administrator societatis formulam mutare potest.</string>
-    <string name="onboarding_form_state_tab">Pagina coniuncta iam non exstat. Tabulam per Muta iterum coniunge</string>
-    <string name="onboarding_form_state_address">Inscriptio formulae iam non valet. Eam per Muta iterum coniunge</string>
+    <string name="onboarding_form_state_tab">Pagina coniuncta iam non exstat. Tabulam per «Muta» iterum coniunge</string>
+    <string name="onboarding_form_state_address">Inscriptio formulae iam non valet. Eam per «Muta» iterum coniunge</string>
     <string name="onboarding_form_consent_refused">Licentia negata</string>
     <string name="onboarding_form_reimport_hint_computer">Ex computatro. Valores manu correcti non mutantur</string>
     <string name="onboarding_form_ago_now">Modo</string>
@@ -3688,4 +3688,5 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_form_ago_hours_many">Ante %1$d horas</string>
     <string name="onboarding_form_ago_days_one">Ante 1 diem</string>
     <string name="onboarding_form_ago_days_many">Ante %1$d dies</string>
+    <string name="onboarding_form_error_fields_unsure">Formula servari non potuit, et campi fortasse inspiciendi sunt.</string>
 </resources>

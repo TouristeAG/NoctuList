@@ -4,6 +4,7 @@ import com.eventmanager.app.portal.FakeGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlin.test.Test
@@ -449,6 +450,33 @@ class OnboardingImportTest {
 
         assertFalse(service.linkSource(otherForm))
         assertFalse(FIELDS_KEY in gateway.docs)
+    }
+
+    @Test
+    fun aCallerCancelledDuringTheSourceWriteLeavesTheNewFormWhole() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        val job = launch { service.linkSource(otherForm) }
+        gateway.afterWrite = { key -> if (key == SOURCE_KEY) job.cancel() }
+        job.join()
+        gateway.afterWrite = null
+
+        // Never the new form with the old form's fields: the whole link went through.
+        assertEquals("form-2", formSourceFromMap(gateway.docs[SOURCE_KEY]!!)!!.sourceId)
+        assertTrue(fieldsFromMap(gateway.docs[FIELDS_KEY]!!)!!.any { it.sourceKey == "size" })
+        assertEquals("GOOGLE_FORMS|form-2", intakeFromMap(gateway.docs[INTAKE_KEY]!!)!!.sourceKey)
+    }
+
+    @Test
+    fun aRefusedRestoreHasItsOwnAnswer() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        gateway.deniedPaths += SOURCE_KEY
+        val service = started(gateway)
+        gateway.afterWrite = { key -> if (key == FIELDS_KEY) gateway.deniedPaths += FIELDS_KEY }
+        assertEquals(LinkWrite.FIELDS_UNSURE, service.linkSourceWrite(otherForm))
+        gateway.afterWrite = null
+        gateway.deniedPaths -= FIELDS_KEY
+        assertEquals(LinkWrite.REFUSED, service.linkSourceWrite(otherForm))
     }
 
     @Test
