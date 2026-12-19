@@ -11,6 +11,18 @@ import java.time.ZoneOffset
 
 const val CSV_MAX_BYTES = 5 * 1024 * 1024
 
+/** The first [limit] bytes of [input], or all of it when shorter: a picked CSV file is read up to [CSV_MAX_BYTES] + 1. */
+fun readAtMost(input: java.io.InputStream, limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(64 * 1024)
+    while (out.size() < limit) {
+        val n = input.read(buffer, 0, minOf(buffer.size, limit - out.size()))
+        if (n < 0) break
+        out.write(buffer, 0, n)
+    }
+    return out.toByteArray()
+}
+
 sealed interface CsvRead {
     data class Ok(val rows: List<List<String>>) : CsvRead
 

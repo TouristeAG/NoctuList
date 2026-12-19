@@ -15,6 +15,14 @@ class OnboardingTableTest {
         assertIs<CsvRead.Ok>(parseCsv(text.toByteArray(Charsets.UTF_8))).rows
 
     @Test
+    fun aPickedFileIsReadUpToItsLimit() {
+        val bytes = ByteArray(200_000) { (it % 251).toByte() }
+        assertEquals(bytes.take(70_000), readAtMost(java.io.ByteArrayInputStream(bytes), 70_000).toList())
+        assertEquals(bytes.toList(), readAtMost(java.io.ByteArrayInputStream(bytes), 300_000).toList())
+        assertEquals(0, readAtMost(java.io.ByteArrayInputStream(ByteArray(0)), 10).size)
+    }
+
+    @Test
     fun commasAndSemicolonsAreDetected() {
         assertEquals(',', detectSeparator("a,b,c"))
         assertEquals(';', detectSeparator("a;b;c"))

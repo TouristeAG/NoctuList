@@ -619,10 +619,11 @@ export function fieldsForSource(
 }
 
 /**
- * visibleText (Kotlin): [text] without control or format characters (NUL, line breaks, bidi overrides, zero width), so
- * a label shown in the settings cannot reorder or hide text. Answers keep their text.
+ * visibleText (Kotlin): [text] without control characters (NUL, line breaks), bidi controls, U+200B and U+FEFF, so a
+ * label shown in the settings cannot reorder or hide text. ZWJ and ZWNJ stay (Hindi, Persian, emoji), as do the other
+ * format characters. Answers keep their text.
  */
-export const visibleText = (text: string): string => text.replace(/[\p{Cc}\p{Cf}]/gu, "");
+export const visibleText = (text: string): string => text.replace(/[\p{Cc}\u061C\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/gu, "");
 
 /**
  * questionsWithNew (Kotlin): [current] followed by the questions of [incoming] whose key it does not have yet, in their
@@ -841,19 +842,26 @@ function arrivalColumnOf(map: Data | undefined | null): string | null {
 
 // ---------------------------------------------------------------- intake (decided in Task 7's review)
 
-/** Failures every reader would get: the only ones stored in the shared intake (isSharedFailure, Kotlin). */
-const SHARED_FAILURES: ReadonlySet<string> = new Set([
-  "NO_ACCESS", "NOT_FOUND", "NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "API_DISABLED", "BAD_SHAPE", "TOO_BIG",
-]);
-
-export const isSharedFailure = (code: string): boolean => SHARED_FAILURES.has(code);
+/**
+ * The server's rule: failures about the content of the linked form. Every reader gets them, so the server shares
+ * them through the intake (serverFailureRoute, onboardingCheck.ts); its own access problems go to its note.
+ */
+export const SERVER_SHARED_FAILURES: ReadonlySet<string> = new Set(["NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "BAD_SHAPE", "TOO_BIG"]);
 
 /**
- * What a failed read stores in `onboardingConfig/intake` (merge), as recordCheckFailure: null when the failure is
- * not shared (network, 429, 5xx, a token): nothing is stored then. The cursor is never touched.
+ * The device's rule, mirrored from the app (isDeviceSharedFailure, OnboardingCheck.kt) for the tests that keep both in
+ * step; the server never applies it. A device also shares NOT_FOUND and API_DISABLED (the form is gone, or the
+ * association's project lacks the API: every device gets them); not NO_ACCESS, which depends on its Google account.
+ */
+export const isDeviceSharedFailure = (code: string): boolean =>
+  SERVER_SHARED_FAILURES.has(code) || code === "NOT_FOUND" || code === "API_DISABLED";
+
+/**
+ * What the server stores in `onboardingConfig/intake` (merge) after a failed read: null when the failure is not one
+ * of [SERVER_SHARED_FAILURES]: nothing is stored then. The cursor is never touched.
  */
 export function intakeAfterFailure(code: string, now: number): Data | null {
-  if (!isSharedFailure(code)) return null;
+  if (!SERVER_SHARED_FAILURES.has(code)) return null;
   return { schema: SCHEMA, lastModified: now, lastCheckAt: now, lastCheckBy: "SERVER", lastCheckCount: 0, lastErrorCode: cleanErrorCode(code) };
 }
 
@@ -923,6 +931,18 @@ export async function appendSourceQuestions(
  * [sourceKey]: when given, the linked form is read in the same transaction and nothing is written (NOT_LINKED) unless
  * it is still that form.
  */
+/**
+ * Whether [syncFields] (no adoption) would change the stored fields for [questions]: one plain read, no transaction.
+ * False without a readable fields document (syncFields would not write either).
+ */
+export async function fieldsLackQuestions(db: Firestore, orgId: string, questions: readonly OnboardingQuestion[]): Promise<boolean> {
+  const snap = await db.doc(configPath(orgId, "fields")).get();
+  if (!snap.exists) return false;
+  const current = fieldsFromMap(snap.data());
+  if (current === null) return false;
+  return JSON.stringify(fieldsForSource(current, questions, false, false)) !== JSON.stringify(current);
+}
+
 export async function syncFields(
   db: Firestore,
   orgId: string,

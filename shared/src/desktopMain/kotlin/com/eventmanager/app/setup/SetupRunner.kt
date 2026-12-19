@@ -100,7 +100,7 @@ class SetupRunner(
     /** Re-checks every step it can see from here; a tick that is no longer true goes away. */
     override suspend fun refresh() = accountLock.withLock {
         val pid = settings.projectId
-        _info.update { it.copy(checking = true, hookRefused = pid.isNotBlank() && _progress.value.hookRefusedProject == pid) }
+        _info.update { it.copy(checking = true, hookRefused = pid.isNotBlank() && pid in _progress.value.hookRefusedProjects) }
         refreshProject = pid
         try {
             refreshLocked(pid)
@@ -740,14 +740,14 @@ class SetupRunner(
      */
     private fun siteHookRegion(pid: String): String? {
         val region = _info.value.region.trim()
-        return if (_progress.value.hookProject == pid && FUNCTIONS_REGION.matches(region)) region else null
+        return if (pid in _progress.value.hookProjects && FUNCTIONS_REGION.matches(region)) region else null
     }
 
     /**
-     * Deploys hosting and functions with the reception link's rewrite. When the only failure is that the organisation
-     * refused to make `onboardingHook` public (HookDeployRefusal), every other function is online but hosting was not
-     * released: the site is deployed again without the `/h/` rewrite, the link is recorded as refused, and the step
-     * goes on. Any other failure is thrown as before.
+     * Deploys hosting and functions with the reception link's rewrite. When the only failure is that `onboardingHook`
+     * could not be made public (HookDeployRefusal: an organisation policy or a missing role), every other function is
+     * online but hosting was not released: the site is deployed again without the `/h/` rewrite, the link is recorded
+     * as refused, and the step goes on. Any other failure is thrown as before.
      */
     private suspend fun deployServer(step: SetupStepId, c: SetupCli, pid: String, dir: File, region: String) {
         val output = mutableListOf<String>()
@@ -755,14 +755,14 @@ class SetupRunner(
             deployTo(step, c, pid, dir, "hosting,functions", output)
         } catch (e: CliException) {
             if (!HookDeployRefusal.onlyHookInvokerRefused(output)) throw e
-            log(step, "The organisation policy refused a public onboardingHook: the site is released without the reception link")
-            saveProgress { it.copy(hookProject = "", hookRefusedProject = pid) }
+            log(step, "onboardingHook could not be made public (an organisation policy or a missing role): the site is released without the reception link")
+            saveProgress { it.withHook(pid, public = false) }
             _info.update { it.copy(hookRefused = true) }
             val siteOnly = workspace.prepare(pid, withStorage = storageOn(), hookRegion = null)
             deployTo(step, c, pid, siteOnly, "hosting")
             return
         }
-        saveProgress { it.copy(hookProject = pid, hookRefusedProject = "") }
+        saveProgress { it.withHook(pid, public = true) }
         _info.update { it.copy(hookRefused = false) }
     }
 

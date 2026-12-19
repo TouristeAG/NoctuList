@@ -248,6 +248,48 @@ class OnboardingImportTest {
         assertTrue(gateway.writes.isEmpty())
     }
 
+    /** Another device deleted the card after this one's snapshot: its answers are not written back into it. */
+    @Test
+    fun reimportLeavesACardDeletedMeanwhileAlone() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val card = importedPerson(batch(lea), lea, linkedFields, "c_new", -1.0, 500L)
+        gateway.docs["$PEOPLE/${card.id}"] = personToMap(card)
+        val other = response("r2", 150L, "first" to "Tom", "phone" to "079 1")
+        val otherCard = importedPerson(batch(other), other, linkedFields, "c_new", -1.0, 500L)
+        gateway.docs["$PEOPLE/${otherCard.id}"] = personToMap(otherCard)
+        val service = started(gateway)
+        assertEquals(2, service.people.value.size)
+        // Deleted on the server, not yet in this device's snapshot; and a second card purged altogether.
+        gateway.docs["$PEOPLE/${card.id}"] = tombstoneMap(card, 700L)
+        gateway.docs.remove("$PEOPLE/${otherCard.id}")
+        val changed = response("r1", 100L, "first" to "Léa", "email" to "new@a.ch", "phone" to "079 222")
+        val changedOther = response("r2", 150L, "first" to "Tom", "phone" to "079 2")
+
+        val result = service.importBatch(batch(changed, changedOther), ImportMode.REIMPORT, recordCheck = false)
+
+        assertEquals(0, result.updated)
+        assertEquals(0, result.failed)
+        assertTrue(gateway.writes.none { it.endsWith(card.id) || it.endsWith(otherCard.id) }, gateway.writes.toString())
+        assertEquals(OnboardingStatus.DELETED.name, gateway.docs["$PEOPLE/${card.id}"]!!["status"])
+        assertNull(gateway.docs["$PEOPLE/${otherCard.id}"])
+    }
+
+    /** A card that cannot be read again from the server is not written: it counts as failed. */
+    @Test
+    fun reimportDoesNotWriteACardItCannotReadAgain() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val card = importedPerson(batch(lea), lea, linkedFields, "c_new", -1.0, 500L)
+        gateway.docs["$PEOPLE/${card.id}"] = personToMap(card)
+        val service = started(gateway)
+        gateway.failServerReads = true
+        val changed = response("r1", 100L, "first" to "Léa", "email" to "new@a.ch", "phone" to "079 222")
+
+        val result = service.importBatch(batch(changed), ImportMode.REIMPORT, recordCheck = false)
+
+        assertEquals(ImportResult(0, 0, 0, 1), result)
+        assertTrue(gateway.writes.isEmpty())
+    }
+
     @Test
     fun reimportCreatesWhatIsMissingAndSkipsTombstones() = runBlocking<Unit> {
         val gateway = FakeGateway().apply { seedLinked() }

@@ -1673,7 +1673,7 @@ class SetupRunnerTest {
         runner.run(SetupStepId.SERVER, serverInput())
         awaitServerDeployed()
         assertEquals(listOf<String?>("europe-west6"), cli.hookRewrites)
-        assertEquals("demo-project", runner.progress.value.hookProject)
+        assertEquals(setOf("demo-project"), runner.progress.value.hookProjects)
         assertFalse(runner.info.value.hookRefused)
     }
 
@@ -1687,14 +1687,31 @@ class SetupRunnerTest {
         assertEquals(listOf("deploy hosting,functions", "deploy hosting", "setpolicy europe-west6"), cli.calls.filter { it.startsWith("deploy") || it.startsWith("setpolicy") })
         assertEquals(listOf<String?>("europe-west6", null), cli.hookRewrites)
         assertTrue(runner.info.value.hookRefused)
-        assertEquals("demo-project", runner.progress.value.hookRefusedProject)
-        assertEquals("", runner.progress.value.hookProject)
+        assertEquals(setOf("demo-project"), runner.progress.value.hookRefusedProjects)
+        assertEquals(emptySet(), runner.progress.value.hookProjects)
         assertTrue(sleeps.isEmpty(), "no waiting for a refusal that waiting cannot fix")
 
         // A later site-only deploy keeps the link out.
         runner.run(SetupStepId.SITE)
         awaitState(SetupStepId.SITE) { it == StepState.Done }
         assertEquals(null, cli.hookRewrites.last())
+    }
+
+    @Test
+    fun theReceptionLinkIsRememberedPerProjectAndTheOldSingleValueIsRead() {
+        val old = """{"projectId":"b","hookProject":"a","hookRefusedProject":"c"}"""
+        val read = SetupProgress.decode(old)
+        assertEquals(setOf("a"), read.hookProjects)
+        assertEquals(setOf("c"), read.hookRefusedProjects)
+        assertEquals("", read.hookProject)
+        // Switching projects forgets nothing; a refusal removes only that project.
+        val both = read.withHook("b", public = true)
+        assertEquals(setOf("a", "b"), both.hookProjects)
+        val refused = both.withHook("a", public = false)
+        assertEquals(setOf("b"), refused.hookProjects)
+        assertEquals(setOf("a", "c"), refused.hookRefusedProjects)
+        assertEquals(refused, SetupProgress.decode(refused.encode()))
+        assertTrue("hookProject\"" !in refused.encode(), "the single value is never written again")
     }
 
     @Test
@@ -1706,7 +1723,7 @@ class SetupRunnerTest {
         awaitState(SetupStepId.SERVER) { it is StepState.Error }
         assertTrue("deploy hosting" !in cli.calls)
         assertFalse(runner.info.value.hookRefused)
-        assertEquals("", runner.progress.value.hookRefusedProject)
+        assertEquals(emptySet(), runner.progress.value.hookRefusedProjects)
     }
 
     @Test

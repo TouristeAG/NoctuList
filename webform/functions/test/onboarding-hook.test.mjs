@@ -654,6 +654,34 @@ test("handleHook: at most ten new questions an hour once the link has questions"
   assert.equal(db.docs.get(`${P()}/hookRate`).questions, 1);
 });
 
+test("handleHook: answered new questions are let in before unanswered ones", async () => {
+  const db = fakeDb(orgDocs(ORG, { source: { ...hookSource, questions: [{ key: "Prénom", label: "Prénom" }] } }));
+  // Typeform style: every declared question comes, most without an answer; the answered one is last.
+  const body = { "Prénom": "Léa" };
+  for (let i = 1; i <= 12; i++) body[`empty${i}`] = "";
+  body.Ville = "Genève";
+  assert.equal((await lib.handleHook(db, post(body), NOW)).status, 200);
+  const keys = db.docs.get(`${C()}/source`).questions.map((q) => q.key);
+  assert.equal(keys.length, 11);
+  assert.ok(keys.includes("Ville"), keys.join());
+  // The ones let in keep the order they came in.
+  assert.deepEqual(keys.slice(1), [...Array.from({ length: 9 }, (_, i) => `empty${i + 1}`), "Ville"]);
+  assert.equal(db.docs.get(cardsOf(db)[0]).fields[lib.questionFieldId("Ville")], "Genève");
+});
+
+test("handleHook: the new-question counter is read only when a later submission brings new questions", async () => {
+  const rateReads = (db) => db.reads.filter((p) => p.endsWith("/hookRate")).length;
+  const db = fakeDb(orgDocs(ORG, { source: { ...hookSource, questions: [{ key: "Prénom", label: "Prénom" }] } }));
+  await lib.handleHook(db, post({ "Prénom": "Léa" }), NOW);
+  assert.equal(rateReads(db), 1, "the call slot only");
+  db.reads.length = 0;
+  await lib.handleHook(db, post({ "Prénom": "Noé", Ville: "Genève" }), NOW);
+  assert.equal(rateReads(db), 2, "the call slot and the question budget");
+  const first = fakeDb(orgDocs());
+  await lib.handleHook(first, post({ "Prénom": "Léa", Ville: "Genève" }), NOW);
+  assert.equal(rateReads(first), 1, "the first submission has no budget to read");
+});
+
 test("handleHook: exactly ten new questions all come in", async () => {
   const db = fakeDb(orgDocs(ORG, { source: { ...hookSource, questions: [{ key: "Prénom", label: "Prénom" }] } }));
   const body = {};

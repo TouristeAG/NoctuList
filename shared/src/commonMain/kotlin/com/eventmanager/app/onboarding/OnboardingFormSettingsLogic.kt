@@ -331,7 +331,10 @@ enum class HookState {
     /** The server ran once but not in the last 45 minutes. */
     SERVER_SILENT,
 
-    /** The server's link did not answer publicly: a policy of the Google organisation, or a missing role. */
+    /**
+     * The site does not reach the server's link: it could not be made public (a policy of the Google organisation, or
+     * a missing role), or the site was deployed without its `/h/` route.
+     */
     REFUSED,
 
     /** The server could not tell yet whether its link answers from the internet. */
@@ -449,8 +452,23 @@ enum class LinkedPill {
     FAILED,
 }
 
-fun linkedPill(source: OnboardingFormSource, status: CheckStatus): LinkedPill = when {
+/** [hook]: the server's word on the reception link; REFUSED means the site does not reach it (its red line says so). */
+fun linkedPill(source: OnboardingFormSource, status: CheckStatus, hook: HookState = HookState.AVAILABLE): LinkedPill = when {
     status is CheckStatus.Failed -> LinkedPill.FAILED
+    source.kind == OnboardingSourceKind.WEBHOOK && hook == HookState.REFUSED -> LinkedPill.FAILED
     source.kind == OnboardingSourceKind.WEBHOOK && status !is CheckStatus.Done -> LinkedPill.WAITING
     else -> LinkedPill.CONNECTED
+}
+
+private const val BREAK_POINT = '\u200B'
+
+/**
+ * [value] with a zero-width break opportunity after each `/`, `.` and `@` that is not the last character, so a long
+ * address wraps between its parts rather than mid-word. For display only: the copied value is always [value].
+ */
+fun displayBreaks(value: String): String = buildString(value.length + 16) {
+    value.forEachIndexed { i, c ->
+        append(c)
+        if ((c == '/' || c == '.' || c == '@') && i < value.length - 1) append(BREAK_POINT)
+    }
 }

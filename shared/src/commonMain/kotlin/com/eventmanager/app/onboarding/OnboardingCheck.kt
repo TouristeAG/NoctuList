@@ -43,12 +43,13 @@ fun shouldAutoCheck(lastCheckAt: Long, now: Long): Boolean =
     lastCheckAt <= 0L || now - lastCheckAt > ONBOARDING_AUTO_CHECK_MS || lastCheckAt - now > ONBOARDING_AUTO_CHECK_MS
 
 /**
- * Failures every device would get, and only those, are stored in the shared intake. Everything else (no network,
- * Google busy, a token refused on this computer, missing consent, a write refused here) belongs to the device or the
- * moment: it is shown on that device only, so it never replaces the good state the others see.
+ * The device's rule: failures every device would get, and only those, are stored in the shared intake. Everything
+ * else (no network, Google busy, a token refused on this computer, missing consent, no access for this computer's
+ * Google account, a write refused here) belongs to the device or the moment: it is shown on that device only, so it
+ * never replaces the good state the others see. An intake an older build stored with `NO_ACCESS` is still read, and
+ * the next good check overwrites it. The server has its own rule (`serverFailureRoute`, functions).
  */
-private val SHARED_FAILURES = setOf(
-    "NO_ACCESS",
+private val DEVICE_SHARED_FAILURES = setOf(
     "NOT_FOUND",
     "NO_TAB",
     "BAD_ADDRESS",
@@ -58,7 +59,7 @@ private val SHARED_FAILURES = setOf(
     "TOO_BIG",
 )
 
-fun isSharedFailure(code: String): Boolean = code in SHARED_FAILURES
+fun isDeviceSharedFailure(code: String): Boolean = code in DEVICE_SHARED_FAILURES
 
 sealed interface CheckStatus {
     /** No linked form. */
@@ -105,7 +106,12 @@ enum class CheckLineKind {
     NEVER_HERE_SERVER,
     WAITING,
     CONSENT,
+
+    /** A shared `NO_ACCESS`, stored by an older build. */
     ERROR_ACCESS,
+
+    /** This computer's Google account cannot open the form (a local line). */
+    ERROR_ACCESS_HERE,
     ERROR_NOT_FOUND,
     ERROR_API,
     ERROR_NETWORK,
@@ -175,6 +181,7 @@ fun localCheckLine(
 ): CheckLine? = when {
     status == CheckStatus.Hidden || status == CheckStatus.Running -> null
     ability == CheckAbility.CONSENT_NEEDED -> if (status == CheckStatus.ConsentNeeded) null else consentLine(ability, isOrgAdmin)
+    localCode == "NO_ACCESS" -> CheckLine(CheckLineKind.ERROR_ACCESS_HERE, error = true, code = localCode)
     localCode.isNotBlank() -> failureLine(localCode, ability, kind, isOrgAdmin)
     else -> null
 }
@@ -222,6 +229,9 @@ fun checkAge(at: Long, now: Long): CheckAge {
     }
 }
 
+/** A check less than a day old: the board shows its dot in the "done" colour, an older one in a neutral one. */
+fun checkIsFresh(at: Long, now: Long): Boolean = checkAge(at, now) !is CheckAge.Days
+
 /** Which whole sentence says "Formulaire vérifié …" for an age: the count changes the sentence in some languages. */
 enum class CheckAgeSentence { NOW, MINUTES_ONE, MINUTES_MANY, HOURS_ONE, HOURS_MANY, DAYS_ONE, DAYS_MANY }
 
@@ -233,7 +243,7 @@ fun checkAgeSentence(age: CheckAge): Pair<CheckAgeSentence, Long> = when (age) {
     is CheckAge.Days -> (if (age.count == 1L) CheckAgeSentence.DAYS_ONE else CheckAgeSentence.DAYS_MANY) to age.count
 }
 
-/** A failure of the last check on this device that belongs to the device ([isSharedFailure] false), for form [sourceKey]. */
+/** A failure of the last check on this device that belongs to the device ([isDeviceSharedFailure] false), for form [sourceKey]. */
 data class LocalCheckProblem(val sourceKey: String, val code: String)
 
 /** What one check or re-import did. */
@@ -245,7 +255,7 @@ sealed interface CheckOutcome {
     data object ConsentNeeded : CheckOutcome
 
     /**
-     * The read failed. The code is stored in the intake for every device only when [isSharedFailure]; otherwise it
+     * The read failed. The code is stored in the intake for every device only when [isDeviceSharedFailure]; otherwise it
      * is this device's problem and the caller shows it here.
      */
     data class Failed(val code: String) : CheckOutcome
@@ -259,7 +269,7 @@ sealed interface CheckOutcome {
  * answer is handed back to the caller. A check of a form that is replaced while it reads stops without writing
  * (the service refuses the batch and the failure).
  *
- * Only failures every device would get are stored ([isSharedFailure]); the others come back to the caller only.
+ * Only failures every device would get are stored ([isDeviceSharedFailure]); the others come back to the caller only.
  *
  * [credentialReady]: whether this device holds a Google credential at all. Without one it is reported as missing
  * consent, and nothing is read or stored.
@@ -303,7 +313,7 @@ class OnboardingChecker(
         return when (read) {
             is ReadResult.Failed -> when {
                 read.code == NO_CONSENT -> CheckOutcome.ConsentNeeded
-                !isSharedFailure(read.code) -> CheckOutcome.Failed(read.code)
+                !isDeviceSharedFailure(read.code) -> CheckOutcome.Failed(read.code)
                 service.recordCheckFailure(read.code, sourceKey = key) -> CheckOutcome.Failed(read.code)
                 onboardingSourceKey(service.source.value) != key -> CheckOutcome.NothingToRead
                 else -> CheckOutcome.Failed(read.code)

@@ -231,12 +231,14 @@ fun fieldsForSource(
     return fields
 }
 
-private val INVISIBLE = Regex("[\\p{Cc}\\p{Cf}]")
+private val INVISIBLE = Regex("[\\p{Cc}\\u061C\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF]")
 
 /**
- * [text] without control or format characters (line breaks, NUL, bidi overrides, zero width), as the reception link
- * cleans the keys and labels it receives: a label shown in the settings cannot reorder or hide text. Applied to the
- * labels of fields made from a source's questions. The server's `visibleText` is the same (vectors: "visibleLabels").
+ * [text] without control characters (line breaks, NUL), bidi controls (U+061C, U+200E, U+200F, U+202A-U+202E,
+ * U+2066-U+2069), U+200B and U+FEFF, as the reception link cleans the keys and labels it receives: a label shown in
+ * the settings cannot reorder or hide text. ZWJ and ZWNJ (U+200D, U+200C) stay, as do other format characters: they
+ * shape Hindi, Persian and emoji. Applied to the labels of fields made from a source's questions. The server's
+ * `visibleText` is the same (vectors: "visibleLabels").
  */
 fun visibleText(text: String): String = text.replace(INVISIBLE, "")
 

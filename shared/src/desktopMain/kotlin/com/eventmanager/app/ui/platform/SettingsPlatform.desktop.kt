@@ -51,24 +51,12 @@ actual fun rememberOnboardingCsvPicker(
             ) ?: return@launch
             val read = withContext(Dispatchers.IO) {
                 runCatching {
-                    file.inputStream().use { input -> readAtMost(input, com.eventmanager.app.onboarding.CSV_MAX_BYTES + 1) }
+                    file.inputStream().use { input -> com.eventmanager.app.onboarding.readAtMost(input, com.eventmanager.app.onboarding.CSV_MAX_BYTES + 1) }
                 }
             }
             onPicked(read.map { file.name to it })
         }
     }
-}
-
-/** The first [limit] bytes of [input], or all of it when shorter. */
-private fun readAtMost(input: java.io.InputStream, limit: Int): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(64 * 1024)
-    while (out.size() < limit) {
-        val n = input.read(buffer, 0, minOf(buffer.size, limit - out.size()))
-        if (n < 0) break
-        out.write(buffer, 0, n)
-    }
-    return out.toByteArray()
 }
 
 @Composable

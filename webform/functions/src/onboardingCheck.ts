@@ -10,8 +10,8 @@ import type { Firestore } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import { boolOf, institutionSetting, millisOf } from "./common";
 import {
-  appendSourceQuestions, cursorAfter, formSourceFromMap, importResponses, intakeAfterFailure, intakeAfterImport,
-  intakeFromMap, onboardingSourceKey, questionsWithNew, recordIntake, responsesAfterCursor, sourceKeyOf, syncFields,
+  appendSourceQuestions, cursorAfter, fieldsLackQuestions, formSourceFromMap, importResponses, intakeAfterFailure, intakeAfterImport,
+  intakeFromMap, onboardingSourceKey, questionsWithNew, SERVER_SHARED_FAILURES, recordIntake, responsesAfterCursor, sourceKeyOf, syncFields,
   usableCursor, visibleText, type ImportOutcome,
 } from "./onboarding";
 import { HOOK_PROBE_PATH } from "./onboardingHook";
@@ -211,8 +211,6 @@ export async function googleGet(url: string, scopes: readonly string[], deps: Go
   return retry;
 }
 
-/** Failures about the content of the linked form: every reader gets them, they are shared through the intake. */
-export const SERVER_SHARED_FAILURES: ReadonlySet<string> = new Set(["NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "BAD_SHAPE", "TOO_BIG"]);
 /**
  * Failures of the server's own access (its account, its token, the APIs of its project): a device may well read the
  * form, so they stay in `onboardingConfig/server` (`checkCode`), never in the shared intake. Plus every `TOKEN_*`.
@@ -222,7 +220,7 @@ export const SERVER_OWN_FAILURES: ReadonlySet<string> = new Set(["NO_ACCESS", "N
 /**
  * Where the server stores a read failure: `intake` (content failures, through intakeAfterFailure and recordIntake),
  * `server` (its own access problems, `checkCode` of its note) or `none` (transient: network, 429, 5xx, `DEADLINE`,
- * anything else; logged only, the next run tries again). The device keeps its own rule (isSharedFailure).
+ * anything else; logged only, the next run tries again). The device keeps its own rule (isDeviceSharedFailure).
  */
 export function serverFailureRoute(code: string): "intake" | "server" | "none" {
   if (SERVER_SHARED_FAILURES.has(code)) return "intake";
@@ -259,9 +257,10 @@ export function hookProbeUrl(env: Readonly<Record<string, string | undefined>>):
 /**
  * Whether the reception link answers from the internet through the site: one GET without credentials to [url]
  * ([hookProbeUrl]). The hook answers 405 to anything but POST before any read, so 405 means it is public and routed
- * (true); 401 or 403 mean the function is not public (false: a policy of the Google organisation, or a role missing
- * for whoever deployed it); anything else (404 or the site's page without the rewrite, 5xx, a redirect, a timeout, no
- * network) tells nothing (null: the notes keep what they held). [status]: for the log only.
+ * (true). Any other definite answer means it is not reachable there (false): 401 or 403 when it could not be made
+ * public (an organisation policy or a missing role), 404, the site's own page or a redirect when the site was
+ * deployed without the `/h/**` rewrite (an older app, another computer). Only a failure on the way (5xx, a timeout,
+ * no network) tells nothing (null: the notes keep what they held). [status]: for the log only.
  */
 export async function probeHook(url: string, deps: Pick<GoogleDeps, "fetch">): Promise<{ hook: boolean | null; status: number }> {
   try {
@@ -271,7 +270,7 @@ export async function probeHook(url: string, deps: Pick<GoogleDeps, "fetch">): P
     } catch {
       // The body is not needed.
     }
-    return { hook: r.status === 405 ? true : r.status === 401 || r.status === 403 ? false : null, status: r.status };
+    return { hook: r.status === 405 ? true : r.status >= 500 || r.status === 0 ? null : false, status: r.status };
   } catch {
     return { hook: null, status: 0 };
   }
@@ -423,12 +422,12 @@ async function importLinkedSource(db: Firestore, orgId: string, now: number, dep
   // cards are written. Never by adoption: answers to it may already be stored under its question id (the app's
   // syncFieldsWithSource does the same). Without a fields document only the app can add it (it knows the defaults).
   try {
-    // Nothing new (the usual run): no transaction at all.
-    if (questionsWithNew(source.questions, batch.questions) !== null) {
-      const key = sourceKeyOf(source);
-      await appendSourceQuestions(db, orgId, key, batch.questions, now);
-      await syncFields(db, orgId, batch.questions.map((q) => ({ key: q.key, label: visibleText(q.label) })), false, now, false, key);
-    }
+    // The usual run has nothing new and every question has its field: no transaction at all. A question already
+    // listed but without a field (a run that listed it, then failed on the fields) still gets one.
+    const key = sourceKeyOf(source);
+    const questions = batch.questions.map((q) => ({ key: q.key, label: visibleText(q.label) }));
+    if (questionsWithNew(source.questions, batch.questions) !== null) await appendSourceQuestions(db, orgId, key, batch.questions, now);
+    if (await fieldsLackQuestions(db, orgId, questions)) await syncFields(db, orgId, questions, false, now, false, key);
   } catch (e) {
     logger.warn("onboarding questions not added", { orgId, code: errorCode(e) });
   }

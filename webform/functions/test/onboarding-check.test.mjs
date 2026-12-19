@@ -494,8 +494,8 @@ test("failures are routed: content to the intake, the server's own access to its
     assert.equal(lib.serverFailureRoute(code), "server", code);
   }
   for (const code of ["NETWORK", "HTTP_429", "HTTP_503", "HTTP_302", "DEADLINE", "WRITE_FAILED", "ERROR_14", ""]) assert.equal(lib.serverFailureRoute(code), "none", code);
-  // The device's own rule is unchanged.
-  assert.equal(lib.isSharedFailure("NO_ACCESS"), true);
+  // The device's own rule never shares NO_ACCESS either: it depends on the account that reads.
+  assert.equal(lib.isDeviceSharedFailure("NO_ACCESS"), false);
 });
 
 test("a sheet the server cannot open stays in the server's note and the intake is untouched", async () => {
@@ -851,6 +851,21 @@ test("a question added to the sheet since the link reaches the stored form and g
   assert.deepEqual(db.txReads.filter((p) => p.endsWith("/source") || p.endsWith("/fields")), [`${C()}/source`]);
 });
 
+test("a question the stored form lists without a field still gets one (an earlier run failed after listing it)", async () => {
+  const listed = { ...sheetSource, questions: [{ key: "Prénom", label: "Prénom" }, { key: "E-mail", label: "E-mail" }] };
+  const db = fakeDb(org(ORG, { source: listed }));
+  await lib.checkOrganisation(db, ORG, NOW, depsOf(fakeGoogle({ api: sheetApi() })));
+  const stored = db.docs.get(`${C()}/fields`).fields;
+  assert.deepEqual(stored.map((f) => f.sourceKey), ["Prénom", "E-mail"]);
+  assert.deepEqual(db.docs.get(`${C()}/source`).questions, listed.questions, "the list was already complete");
+  // Then nothing is missing: no transaction on the fields any more.
+  const writes = db.writes.filter((p) => p.endsWith("/fields")).length;
+  db.txReads.length = 0;
+  await lib.checkOrganisation(db, ORG, NOW + 1, depsOf(fakeGoogle({ api: sheetApi() })));
+  assert.equal(db.writes.filter((p) => p.endsWith("/fields")).length, writes);
+  assert.deepEqual(db.txReads.filter((p) => p.endsWith("/fields")), []);
+});
+
 test("without a fields document the server lists the new question but leaves the fields to the app", async () => {
   const db = fakeDb(org());
   db.docs.delete(`${C()}/fields`);
@@ -910,14 +925,20 @@ test("the reception link is probed once per run and the note says what it answer
   assert.ok(probes[0].signal instanceof AbortSignal);
   assert.equal(db.docs.get(`${C("a")}/server`).hook, true);
   assert.equal(db.docs.get(`${C("b")}/server`).hook, true);
-  for (const status of [401, 403]) {
+  // A definite answer other than the hook's 405 means the link is not reachable on the site: refused (401, 403),
+  // or a site deployed without the /h/** rewrite (404, the site's page with 200, a redirect).
+  for (const status of [401, 403, 404, 200, 302]) {
+    await run(db, 405);
+    assert.equal(db.docs.get(`${C("a")}/server`).hook, true);
     await run(db, status);
     assert.equal(db.docs.get(`${C("a")}/server`).hook, false, String(status));
   }
-  // Anything else tells nothing: the note keeps what it held.
-  for (const reply of [404, 500, 302, 200, new Error("timeout")]) {
+  // Only a failure on the way tells nothing: the note keeps what it held.
+  for (const [held, reply] of [[405, 500], [405, 503], [405, new Error("timeout")], [404, 502], [404, new Error("network")]]) {
+    await run(db, held);
+    const before = db.docs.get(`${C("a")}/server`).hook;
     await run(db, reply);
-    assert.equal(db.docs.get(`${C("a")}/server`).hook, false, String(reply));
+    assert.equal(db.docs.get(`${C("a")}/server`).hook, before, String(reply));
   }
   await run(db, 405);
   assert.equal(db.docs.get(`${C("a")}/server`).hook, true);

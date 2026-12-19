@@ -49,10 +49,12 @@ import com.eventmanager.app.onboarding.CheckAgeSentence
 import com.eventmanager.app.onboarding.CheckLine
 import com.eventmanager.app.onboarding.CheckLineKind
 import com.eventmanager.app.onboarding.checkAge
+import com.eventmanager.app.onboarding.checkIsFresh
 import com.eventmanager.app.onboarding.checkAgeSentence
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.onboarding_check_consent
 import com.eventmanager.app.resources.onboarding_check_error_access
+import com.eventmanager.app.resources.onboarding_check_error_access_here
 import com.eventmanager.app.resources.onboarding_check_error_address
 import com.eventmanager.app.resources.onboarding_check_error_api
 import com.eventmanager.app.resources.onboarding_check_error_busy
@@ -104,6 +106,7 @@ fun onboardingCheckText(line: CheckLine): String = when (line.kind) {
         if (line.actionable) Res.string.onboarding_check_consent else Res.string.onboarding_check_consent_other,
     )
     CheckLineKind.ERROR_ACCESS -> stringResource(Res.string.onboarding_check_error_access)
+    CheckLineKind.ERROR_ACCESS_HERE -> stringResource(Res.string.onboarding_check_error_access_here)
     CheckLineKind.ERROR_NOT_FOUND -> stringResource(Res.string.onboarding_check_error_not_found)
     CheckLineKind.ERROR_API -> stringResource(Res.string.onboarding_check_error_api)
     CheckLineKind.ERROR_NETWORK -> stringResource(Res.string.onboarding_check_error_network)
@@ -146,13 +149,16 @@ fun rememberCheckedAgoText(at: Long): String {
     }
 }
 
-/** The colour of the dot in front of a line: green once checked, red on an error, amber when consent is missing. */
+/**
+ * The colour of the dot in front of a line: green after a check of the last day (neutral when older), red on an
+ * error, amber when consent is missing.
+ */
 @Composable
 private fun dotColor(line: CheckLine): Color {
     val scheme = MaterialTheme.colorScheme
     return when {
         line.error -> scheme.error
-        line.kind == CheckLineKind.DONE -> pillColors(PillTone.OK).content
+        line.kind == CheckLineKind.DONE && checkIsFresh(line.at, System.currentTimeMillis()) -> pillColors(PillTone.OK).content
         // Not primary: in the light theme it is a red-orange too close to the error red.
         line.kind == CheckLineKind.RUNNING -> scheme.secondary
         line.kind == CheckLineKind.CONSENT -> pillColors(PillTone.ATTENTION).content

@@ -3227,7 +3227,7 @@ function fieldsForSource(current, questions, detachMissing, adopt = true) {
   }
   return fields;
 }
-var visibleText = (text) => text.replace(/[\p{Cc}\p{Cf}]/gu, "");
+var visibleText = (text) => text.replace(/[\p{Cc}\u061C\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/gu, "");
 function questionsWithNew(current, incoming) {
   const known = new Set(current.map((q) => idTrim(q.key)));
   const added = [];
@@ -3386,19 +3386,10 @@ function arrivalColumnOf(map) {
   const arrival = asString(map.arrivalColumnId);
   return kept.includes(arrival) ? arrival : kept[0];
 }
-var SHARED_FAILURES = /* @__PURE__ */ new Set([
-  "NO_ACCESS",
-  "NOT_FOUND",
-  "NO_TAB",
-  "BAD_ADDRESS",
-  "PUBLISHED_LINK",
-  "API_DISABLED",
-  "BAD_SHAPE",
-  "TOO_BIG"
-]);
-var isSharedFailure = (code2) => SHARED_FAILURES.has(code2);
+var SERVER_SHARED_FAILURES = /* @__PURE__ */ new Set(["NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "BAD_SHAPE", "TOO_BIG"]);
+var isDeviceSharedFailure = (code2) => SERVER_SHARED_FAILURES.has(code2) || code2 === "NOT_FOUND" || code2 === "API_DISABLED";
 function intakeAfterFailure(code2, now) {
-  if (!isSharedFailure(code2)) return null;
+  if (!SERVER_SHARED_FAILURES.has(code2)) return null;
   return { schema: SCHEMA, lastModified: now, lastCheckAt: now, lastCheckBy: "SERVER", lastCheckCount: 0, lastErrorCode: cleanErrorCode(code2) };
 }
 function intakeAfterImport(batch, outcome, cursor, now) {
@@ -3434,6 +3425,13 @@ async function appendSourceQuestions(db, orgId, sourceKey, questions, now) {
     tx.set(ref, { questions: stored.map((q) => ({ key: q.key, label: q.label })), lastModified: now }, { merge: true });
     return stored.length - source.questions.length;
   });
+}
+async function fieldsLackQuestions(db, orgId, questions) {
+  const snap = await db.doc(configPath(orgId, "fields")).get();
+  if (!snap.exists) return false;
+  const current = fieldsFromMap(snap.data());
+  if (current === null) return false;
+  return JSON.stringify(fieldsForSource(current, questions, false, false)) !== JSON.stringify(current);
 }
 async function syncFields(db, orgId, questions, detachMissing, now, adopt = true, sourceKey = null) {
   const ref = db.doc(configPath(orgId, "fields"));
@@ -3808,22 +3806,31 @@ function errorCode7(e) {
   return typeof code2 === "number" || typeof code2 === "string" ? String(code2).slice(0, 40) : "unknown";
 }
 var HOOK_NEW_QUESTIONS_PER_HOUR = 10;
-async function addQuestions(db, orgId, questions, now) {
+async function addQuestions(db, orgId, questions, answered, now) {
   const ref = db.doc(`orgs/${orgId}/onboardingConfig/source`);
   const rateRef = db.doc(`orgs/${orgId}/onboardingPrivate/hookRate`);
   const hour = Math.floor(now / HOUR_MS);
   return db.runTransaction(async (tx) => {
-    const [snap, rateSnap] = [await tx.get(ref), await tx.get(rateRef)];
+    const snap = await tx.get(ref);
     const source = snap.exists ? formSourceFromMap(snap.data()) : null;
     if (sourceKeyOf(source) !== HOOK_KEY) return { linked: false, accepted: /* @__PURE__ */ new Set(), added: 0, capped: 0 };
     const current = source.questions;
     const known = new Set(current.map((q) => q.key));
     const fresh = questions.filter((q) => !known.has(q.key));
     const first = current.length === 0;
-    const rate = rateSnap.exists ? rateSnap.data() ?? {} : null;
-    const used = rate !== null && rateReadable(rate) && rate.hour === hour ? rate.questions ?? 0 : 0;
-    const budget = first ? Infinity : rate !== null && rateReadable(rate) ? Math.max(0, HOOK_NEW_QUESTIONS_PER_HOUR - used) : 0;
-    const added = fresh.slice(0, Math.max(0, Math.min(budget, ONBOARDING_LIMITS.FIELDS - current.length)));
+    let used = 0;
+    let budget = first ? Infinity : 0;
+    if (!first && fresh.length > 0) {
+      const rateSnap = await tx.get(rateRef);
+      const rate = rateSnap.exists ? rateSnap.data() ?? {} : null;
+      const readable = rate !== null && rateReadable(rate);
+      used = readable && rate.hour === hour ? rate.questions ?? 0 : 0;
+      budget = readable ? Math.max(0, HOOK_NEW_QUESTIONS_PER_HOUR - used) : 0;
+    }
+    const room = Math.max(0, Math.min(budget, ONBOARDING_LIMITS.FIELDS - current.length));
+    const byAnswer = [...fresh.filter((q) => answered.has(q.key)), ...fresh.filter((q) => !answered.has(q.key))];
+    const chosen = new Set(byAnswer.slice(0, room).map((q) => q.key));
+    const added = fresh.filter((q) => chosen.has(q.key));
     if (added.length > 0) {
       const merged = [...current, ...added];
       tx.set(ref, { questions: merged.map((q) => ({ key: q.key, label: q.label })), lastModified: now }, { merge: true });
@@ -3865,7 +3872,8 @@ async function handleHook(db, req, now) {
     const submission = parseHookBody(raw, req.contentType);
     if (submission === null) return done(ANSWER.badBody, "BAD_BODY");
     format = submission.format;
-    const q = await addQuestions(db, orgId, submission.questions, now);
+    const answered = new Set(submission.answers.filter(([, v]) => v.trim() !== "").map(([k]) => k));
+    const q = await addQuestions(db, orgId, submission.questions, answered, now);
     if (!q.linked) return done(ANSWER.notFound, "NOT_LINKED");
     newQuestions = q.added;
     cappedQuestions = q.capped;
@@ -4472,7 +4480,6 @@ async function googleGet(url, scopes, deps) {
   if (!scopeRefused(retry)) tokenMode = "signed";
   return retry;
 }
-var SERVER_SHARED_FAILURES = /* @__PURE__ */ new Set(["NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "BAD_SHAPE", "TOO_BIG"]);
 var SERVER_OWN_FAILURES = /* @__PURE__ */ new Set(["NO_ACCESS", "NOT_FOUND", "API_DISABLED", "NO_CONSENT"]);
 function serverFailureRoute(code2) {
   if (SERVER_SHARED_FAILURES.has(code2)) return "intake";
@@ -4500,7 +4507,7 @@ async function probeHook(url, deps) {
       await r.body?.cancel();
     } catch {
     }
-    return { hook: r.status === 405 ? true : r.status === 401 || r.status === 403 ? false : null, status: r.status };
+    return { hook: r.status === 405 ? true : r.status >= 500 || r.status === 0 ? null : false, status: r.status };
   } catch {
     return { hook: null, status: 0 };
   }
@@ -4601,11 +4608,10 @@ async function importLinkedSource(db, orgId, now, deps) {
   }
   const batch = read.batch;
   try {
-    if (questionsWithNew(source.questions, batch.questions) !== null) {
-      const key = sourceKeyOf(source);
-      await appendSourceQuestions(db, orgId, key, batch.questions, now);
-      await syncFields(db, orgId, batch.questions.map((q) => ({ key: q.key, label: visibleText(q.label) })), false, now, false, key);
-    }
+    const key = sourceKeyOf(source);
+    const questions = batch.questions.map((q) => ({ key: q.key, label: visibleText(q.label) }));
+    if (questionsWithNew(source.questions, batch.questions) !== null) await appendSourceQuestions(db, orgId, key, batch.questions, now);
+    if (await fieldsLackQuestions(db, orgId, questions)) await syncFields(db, orgId, questions, false, now, false, key);
   } catch (e) {
     logger10.warn("onboarding questions not added", { orgId, code: errorCode8(e) });
   }
@@ -4948,7 +4954,7 @@ export {
   intakeAfterFailure,
   intakeAfterImport,
   intakeFromMap,
-  isSharedFailure,
+  isDeviceSharedFailure,
   isTimestamp,
   javaUrlEncode,
   layoutParagraphs,

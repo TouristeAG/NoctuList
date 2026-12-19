@@ -213,14 +213,29 @@ class OnboardingCheckTest {
     @Test
     fun aFailedReadIsRecordedAndCreatesNothing() = runBlocking<Unit> {
         val gateway = FakeGateway().apply { seed(formSource, linkedIntake) }
+        val http = FakeOnboardingHttp(mutableMapOf(formUrl to HttpReply(404, """{"error":{"status":"NOT_FOUND"}}""")))
+        val outcome = checker(started(gateway), http).check()
+
+        assertEquals(CheckOutcome.Failed("NOT_FOUND"), outcome)
+        val intake = gateway.intake()
+        assertEquals("NOT_FOUND", intake.lastErrorCode)
+        assertEquals(cursor.toString(), intake.cursor)
+        assertEquals(now, intake.lastCheckAt)
+        assertTrue(gateway.cards().isEmpty())
+    }
+
+    /**
+     * No access depends on the Google account of the computer that checks: another admin's account must not make
+     * every device say the form is out of reach. It is this device's line only, and nothing is stored.
+     */
+    @Test
+    fun noAccessBelongsToThisComputerAndIsNotStored() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seed(formSource, linkedIntake) }
         val http = FakeOnboardingHttp(mutableMapOf(formUrl to HttpReply(403, """{"error":{"status":"PERMISSION_DENIED"}}""")))
         val outcome = checker(started(gateway), http).check()
 
         assertEquals(CheckOutcome.Failed("NO_ACCESS"), outcome)
-        val intake = gateway.intake()
-        assertEquals("NO_ACCESS", intake.lastErrorCode)
-        assertEquals(cursor.toString(), intake.cursor)
-        assertEquals(now, intake.lastCheckAt)
+        assertEquals(linkedIntake, gateway.intake())
         assertTrue(gateway.cards().isEmpty())
     }
 
@@ -403,6 +418,8 @@ class OnboardingCheckTest {
         assertEquals(CheckLine(CheckLineKind.ERROR_NETWORK, error = true, code = "NETWORK"), localCheckLine(done, can, "NETWORK", forms, true))
         assertEquals(CheckLineKind.ERROR_BUSY, localCheckLine(done, can, "HTTP_503", forms, true)?.kind)
         assertEquals(CheckLineKind.ERROR_WRITE, localCheckLine(done, can, "WRITE_FAILED", forms, true)?.kind)
+        // No access here is said about this computer's account.
+        assertEquals(CheckLine(CheckLineKind.ERROR_ACCESS_HERE, error = true, code = "NO_ACCESS"), localCheckLine(done, can, "NO_ACCESS", forms, true))
         assertNull(localCheckLine(CheckStatus.Hidden, can, "NETWORK", forms, true))
     }
 
@@ -438,6 +455,8 @@ class OnboardingCheckTest {
         assertEquals(CheckLine(CheckLineKind.WAITING), line(CheckStatus.WaitingForFirstAnswer, CheckAbility.SERVER_ONLY))
         assertEquals(CheckLine(CheckLineKind.CONSENT, actionable = true), line(CheckStatus.ConsentNeeded, CheckAbility.CONSENT_NEEDED))
         assertEquals(CheckLine(CheckLineKind.CONSENT), line(CheckStatus.ConsentNeeded, CheckAbility.CONSENT_NEEDED, admin = false))
+        // A stored NO_ACCESS (an older build shared it) is still read, until the next good check overwrites it.
+        assertEquals(CheckLine(CheckLineKind.ERROR_ACCESS, error = true, code = "NO_ACCESS"), line(CheckStatus.Failed("NO_ACCESS")))
         // A stored NO_CONSENT (older data) is never an error, and never a tap on Android or where this device can check.
         assertEquals(CheckLine(CheckLineKind.CONSENT), line(CheckStatus.Failed("NO_CONSENT")))
         assertEquals(CheckLine(CheckLineKind.CONSENT), line(CheckStatus.Failed("NO_CONSENT"), CheckAbility.NO_GOOGLE_HERE))
@@ -472,12 +491,23 @@ class OnboardingCheckTest {
     }
 
     @Test
+    fun aCheckOlderThanADayIsNoLongerShownAsFresh() {
+        val day = 86_400_000L
+        assertTrue(checkIsFresh(now - 60_000L, now))
+        assertTrue(checkIsFresh(now - day + 1, now))
+        assertFalse(checkIsFresh(now - day, now))
+        assertFalse(checkIsFresh(now - 3 * day, now))
+        // Another device's clock ahead: still fresh.
+        assertTrue(checkIsFresh(now + 60_000L, now))
+    }
+
+    @Test
     fun onlyFailuresEveryDeviceWouldGetAreShared() {
-        for (code in listOf("NO_ACCESS", "NOT_FOUND", "NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "API_DISABLED", "BAD_SHAPE", "TOO_BIG")) {
-            assertTrue(isSharedFailure(code), code)
+        for (code in listOf("NOT_FOUND", "NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "API_DISABLED", "BAD_SHAPE", "TOO_BIG")) {
+            assertTrue(isDeviceSharedFailure(code), code)
         }
-        for (code in listOf("NO_CONSENT", "NETWORK", "HTTP_429", "HTTP_503", "HTTP_302", "WRITE_FAILED", "")) {
-            assertFalse(isSharedFailure(code), code)
+        for (code in listOf("NO_ACCESS", "NO_CONSENT", "NETWORK", "HTTP_429", "HTTP_503", "HTTP_302", "WRITE_FAILED", "")) {
+            assertFalse(isDeviceSharedFailure(code), code)
         }
     }
 

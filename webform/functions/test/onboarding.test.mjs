@@ -269,14 +269,18 @@ test("the cursor after a partial run names the last processed row", () => {
   assert.equal(lib.cursorAfter(hook, hook.responses, "x"), "x");
 });
 
-test("shared failures are the ones every reader gets", () => {
-  for (const code of ["NO_ACCESS", "NOT_FOUND", "NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "API_DISABLED", "BAD_SHAPE", "TOO_BIG"]) {
-    assert.equal(lib.isSharedFailure(code), true, code);
+test("the server shares content failures only; the device's mirrored rule adds NOT_FOUND and API_DISABLED", () => {
+  for (const code of ["NO_TAB", "BAD_ADDRESS", "PUBLISHED_LINK", "BAD_SHAPE", "TOO_BIG"]) {
+    assert.equal(lib.isDeviceSharedFailure(code), true, code);
     const map = lib.intakeAfterFailure(code, 1000);
     assert.deepEqual(map, { schema: 1, lastModified: 1000, lastCheckAt: 1000, lastCheckBy: "SERVER", lastCheckCount: 0, lastErrorCode: code });
   }
-  for (const code of ["NETWORK", "HTTP_429", "HTTP_503", "TOKEN_METADATA_500", "NO_CONSENT", "WRITE_FAILED", ""]) {
-    assert.equal(lib.isSharedFailure(code), false, code);
+  for (const code of ["NOT_FOUND", "API_DISABLED"]) {
+    assert.equal(lib.isDeviceSharedFailure(code), true, code);
+    assert.equal(lib.intakeAfterFailure(code, 1000), null, `${code}: the server's own access, never in the intake`);
+  }
+  for (const code of ["NO_ACCESS", "NETWORK", "HTTP_429", "HTTP_503", "TOKEN_METADATA_500", "NO_CONSENT", "WRITE_FAILED", ""]) {
+    assert.equal(lib.isDeviceSharedFailure(code), false, code);
     assert.equal(lib.intakeAfterFailure(code, 1000), null, code);
   }
 });

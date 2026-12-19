@@ -427,25 +427,42 @@ interface QuestionsOutcome { linked: boolean; accepted: ReadonlySet<string>; add
  * Appends the questions not known yet to the linked reception link's `onboardingConfig/source`, in one transaction
  * with `onboardingPrivate/hookRate`. The first submission of a link (no question yet) may bring up to 60; after that,
  * at most HOOK_NEW_QUESTIONS_PER_HOUR new questions an hour come in (counted in `hookRate.questions`, same hour as the
- * calls; an unreadable counter lets none in), so one leaked link cannot fill the 60 slots with junk. `accepted`: the
- * keys the card may carry (known and added).
+ * calls; an unreadable counter lets none in), so one leaked link cannot fill the 60 slots with junk. The budget goes
+ * to the questions [answered] first (Typeform also sends the declared questions nobody answered), so an answered new
+ * question is never the one left out; those let in keep the order they came in. The counter is read only when a
+ * later submission brings new questions. `accepted`: the keys the card may carry (known and added).
  */
-async function addQuestions(db: Firestore, orgId: string, questions: readonly OnboardingQuestion[], now: number): Promise<QuestionsOutcome> {
+async function addQuestions(
+  db: Firestore,
+  orgId: string,
+  questions: readonly OnboardingQuestion[],
+  answered: ReadonlySet<string>,
+  now: number,
+): Promise<QuestionsOutcome> {
   const ref = db.doc(`orgs/${orgId}/onboardingConfig/source`);
   const rateRef = db.doc(`orgs/${orgId}/onboardingPrivate/hookRate`);
   const hour = Math.floor(now / HOUR_MS);
   return db.runTransaction(async (tx) => {
-    const [snap, rateSnap] = [await tx.get(ref), await tx.get(rateRef)];
+    const snap = await tx.get(ref);
     const source = snap.exists ? formSourceFromMap(snap.data()) : null;
     if (sourceKeyOf(source) !== HOOK_KEY) return { linked: false, accepted: new Set<string>(), added: 0, capped: 0 };
     const current = source!.questions;
     const known = new Set(current.map((q) => q.key));
     const fresh = questions.filter((q) => !known.has(q.key));
     const first = current.length === 0;
-    const rate = rateSnap.exists ? rateSnap.data() ?? {} : null;
-    const used = rate !== null && rateReadable(rate) && rate.hour === hour ? ((rate.questions as number | undefined) ?? 0) : 0;
-    const budget = first ? Infinity : rate !== null && rateReadable(rate) ? Math.max(0, HOOK_NEW_QUESTIONS_PER_HOUR - used) : 0;
-    const added = fresh.slice(0, Math.max(0, Math.min(budget, ONBOARDING_LIMITS.FIELDS - current.length)));
+    let used = 0;
+    let budget = first ? Infinity : 0;
+    if (!first && fresh.length > 0) {
+      const rateSnap = await tx.get(rateRef);
+      const rate = rateSnap.exists ? rateSnap.data() ?? {} : null;
+      const readable = rate !== null && rateReadable(rate);
+      used = readable && rate.hour === hour ? ((rate.questions as number | undefined) ?? 0) : 0;
+      budget = readable ? Math.max(0, HOOK_NEW_QUESTIONS_PER_HOUR - used) : 0;
+    }
+    const room = Math.max(0, Math.min(budget, ONBOARDING_LIMITS.FIELDS - current.length));
+    const byAnswer = [...fresh.filter((q) => answered.has(q.key)), ...fresh.filter((q) => !answered.has(q.key))];
+    const chosen = new Set(byAnswer.slice(0, room).map((q) => q.key));
+    const added = fresh.filter((q) => chosen.has(q.key));
     if (added.length > 0) {
       const merged = [...current, ...added];
       tx.set(ref, { questions: merged.map((q) => ({ key: q.key, label: q.label })), lastModified: now }, { merge: true });
@@ -501,7 +518,8 @@ export async function handleHook(db: Firestore, req: HookRequest, now: number): 
     if (submission === null) return done(ANSWER.badBody, "BAD_BODY");
     format = submission.format;
 
-    const q = await addQuestions(db, orgId, submission.questions, now);
+    const answered = new Set(submission.answers.filter(([, v]) => v.trim() !== "").map(([k]) => k));
+    const q = await addQuestions(db, orgId, submission.questions, answered, now);
     if (!q.linked) return done(ANSWER.notFound, "NOT_LINKED");
     newQuestions = q.added;
     cappedQuestions = q.capped;

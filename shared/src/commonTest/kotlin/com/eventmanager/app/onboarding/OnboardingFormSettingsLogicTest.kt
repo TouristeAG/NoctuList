@@ -668,6 +668,25 @@ class OnboardingFormSettingsLogicTest {
         assertEquals(LinkedPill.WAITING, linkedPill(hook, CheckStatus.Never))
         assertEquals(LinkedPill.CONNECTED, linkedPill(hook, CheckStatus.Done(1L, 1)))
         assertEquals(LinkedPill.FAILED, linkedPill(hook, CheckStatus.Failed("BAD_BODY")))
+        // A reception link the site no longer reaches is in error, whatever it received before.
+        assertEquals(LinkedPill.FAILED, linkedPill(hook, CheckStatus.Done(1L, 1), HookState.REFUSED))
+        assertEquals(LinkedPill.FAILED, linkedPill(hook, CheckStatus.WaitingForFirstAnswer, HookState.REFUSED))
+        assertEquals(LinkedPill.CONNECTED, linkedPill(hook, CheckStatus.Done(1L, 1), HookState.UNKNOWN))
+        // A Google form does not go through the site.
+        assertEquals(LinkedPill.CONNECTED, linkedPill(form, CheckStatus.Done(1L, 0), HookState.REFUSED))
+    }
+
+    @Test
+    fun addressesMayBreakAfterTheirSeparatorsOnScreenOnly() {
+        val zw = "\u200B"
+        assertEquals("https:/$zw/$zw" + "asso.$zw" + "web.$zw" + "app/${zw}h/${zw}org/${zw}Tok3n", displayBreaks("https://asso.web.app/h/org/Tok3n"))
+        assertEquals("check@${zw}asso-1.${zw}iam.${zw}gserviceaccount.${zw}com", displayBreaks("check@asso-1.iam.gserviceaccount.com"))
+        // Nothing after a final separator, nothing added to a word.
+        assertEquals("a/", displayBreaks("a/"))
+        assertEquals("Ville", displayBreaks("Ville"))
+        // What is shown, without the break points, is the value itself.
+        val shown = displayBreaks("https://asso.web.app/h/org/Tok3n")
+        assertEquals("https://asso.web.app/h/org/Tok3n", shown.replace(zw, ""))
     }
 
     @Test

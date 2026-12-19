@@ -2,8 +2,8 @@ package com.eventmanager.app.setup
 
 /**
  * Reads a failed `firebase deploy` for one case only: every function deployed except that the Intégration reception
- * link `onboardingHook` could not be made public (an organisation policy such as domain restricted sharing refuses
- * `allUsers`). firebase-tools 15.x then creates the function, fails its "set invoker" step, prints the two lists
+ * link `onboardingHook` could not be made public (an organisation policy, such as domain restricted sharing refusing
+ * `allUsers`, or a role missing for whoever deploys). firebase-tools 15.x then creates the function, fails its "set invoker" step, prints the two lists
  * below, throws "There was an error deploying functions" (exit 2) and skips the releases that come after functions,
  * hosting included. Anything else in the output (another function, an aborted delete, another error) is not this
  * case, so a real deploy failure is never hidden.

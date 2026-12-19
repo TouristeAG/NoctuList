@@ -25,7 +25,8 @@ data class OnboardingIntake(
 
 /**
  * `onboardingConfig/server`, written by the scheduled check. [hook]: the reception link answers from the internet
- * (true), the organisation refuses public functions (false), or the server could not tell yet (null). [checkCode]
+ * through the site (true); it is not reachable there (false: it could not be made public, by an organisation policy
+ * or a missing role, or the site no longer routes `/h/` to it); or the server could not tell yet (null). [checkCode]
  * and [checkKey]: the server's own access problem on its last read and the form it is about (see
  * [serverCheckCodeApplies]); [checkAt] the time of that read. [failedWriteRuns]: runs in a row whose cards could not
  * all be saved.

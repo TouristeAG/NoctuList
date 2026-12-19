@@ -223,6 +223,20 @@ class OnboardingService(
             if (mode == ImportMode.REIMPORT && card != null) {
                 val changes = reimportChanges(card, batch, response, fields)
                 if (changes.isEmpty()) continue
+                // The snapshot may be behind: a card another device deleted (a tombstone) or that was purged is not
+                // written back into. Only the cards with a change cost this read.
+                val onServer = try {
+                    gateway.readDocumentFromServerOrThrow(orgId, OnboardingPaths.PEOPLE, id)?.let { personFromMap(id, it) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    failed++
+                    continue
+                }
+                if (onServer == null || (onServer.status != OnboardingStatus.ACTIVE && onServer.status != OnboardingStatus.ARCHIVED)) {
+                    skipped++
+                    continue
+                }
                 val data = mapOf("fields" to changes, "lastModified" to firestoreMillis(now))
                 if (write(OnboardingPaths.PEOPLE, id, data, merge = true)) updated++ else failed++
                 continue

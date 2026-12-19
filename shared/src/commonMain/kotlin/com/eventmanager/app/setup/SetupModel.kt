@@ -51,20 +51,38 @@ data class SetupProgress(
     val confirmed: Set<SetupStepId> = emptySet(),
     val extras: Set<SetupStepId> = emptySet(),
     /**
-     * Project whose server was last deployed by this app with a public reception link (`onboardingHook`), "" when
-     * none: only then may a site-only deploy route `/h/` to it. An older app drops this key, so a bundle without
-     * the function never gets the rewrite.
+     * Projects whose server was last deployed by this app with a public reception link (`onboardingHook`): only for
+     * those may a site-only deploy route `/h/` to it. A set, so switching projects on one computer forgets nothing.
+     * An older app drops this key, so a bundle without the function never gets the rewrite.
      */
+    val hookProjects: Set<String> = emptySet(),
+    /** Projects where the last server deploy could not make the reception link public. */
+    val hookRefusedProjects: Set<String> = emptySet(),
+    /** The single project an earlier build stored; read by [decode] into [hookProjects], never written again. */
     val hookProject: String = "",
-    /** Project whose organisation policy refused to make the reception link public at the last server deploy. */
+    /** The single project an earlier build stored; read by [decode] into [hookRefusedProjects], never written again. */
     val hookRefusedProject: String = "",
 ) {
+    /** [pid]'s last server deploy put a public reception link online ([public]) or could not ([public] false). */
+    fun withHook(pid: String, public: Boolean): SetupProgress = copy(
+        hookProjects = if (public) hookProjects + pid else hookProjects - pid,
+        hookRefusedProjects = if (public) hookRefusedProjects - pid else hookRefusedProjects + pid,
+    )
+
     fun encode(): String = json.encodeToString(serializer(), this)
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
         fun decode(raw: String): SetupProgress =
-            runCatching { json.decodeFromString(serializer(), raw) }.getOrDefault(SetupProgress())
+            runCatching { json.decodeFromString(serializer(), raw) }.getOrDefault(SetupProgress()).migrated()
+
+        /** Moves the single-project values of an earlier build into the sets. */
+        private fun SetupProgress.migrated(): SetupProgress = copy(
+            hookProjects = hookProjects + listOf(hookProject).filter { it.isNotBlank() },
+            hookRefusedProjects = hookRefusedProjects + listOf(hookRefusedProject).filter { it.isNotBlank() },
+            hookProject = "",
+            hookRefusedProject = "",
+        )
     }
 }

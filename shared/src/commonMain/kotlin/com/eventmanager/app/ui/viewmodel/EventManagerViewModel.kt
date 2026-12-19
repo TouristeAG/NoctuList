@@ -4238,7 +4238,7 @@ class EventManagerViewModel(
             }
             is com.eventmanager.app.onboarding.CheckOutcome.Failed -> {
                 if (onboardingConsentRefusedFor.value == key) onboardingConsentRefusedFor.value = ""
-                _onboardingLocalCheckProblem.value = if (com.eventmanager.app.onboarding.isSharedFailure(outcome.code)) {
+                _onboardingLocalCheckProblem.value = if (com.eventmanager.app.onboarding.isDeviceSharedFailure(outcome.code)) {
                     null
                 } else {
                     com.eventmanager.app.onboarding.LocalCheckProblem(key, outcome.code)

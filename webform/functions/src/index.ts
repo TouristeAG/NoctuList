@@ -40,13 +40,13 @@ export {
   responseDocId, questionFieldId, isTimestamp, rowHash, tableResponseIds, sheetResponseIds, tableIsTimestamped,
   parseTimestamp, tableBatch, responsesAfterCursor, cursorAfter, recogniseTarget, fieldsForSource, answersToFields,
   importOrder, personDoc, formSourceFromMap, intakeFromMap, onboardingSourceKey, sourceKeyOf, usableCursor,
-  fieldsFromMap, fieldsToMap, isSharedFailure, intakeAfterFailure, intakeAfterImport, recordIntake, syncFields,
-  importResponses, visibleText, questionsWithNew, appendSourceQuestions,
+  fieldsFromMap, fieldsToMap, isDeviceSharedFailure, intakeAfterFailure, intakeAfterImport, recordIntake, syncFields,
+  importResponses, visibleText, questionsWithNew, appendSourceQuestions, SERVER_SHARED_FAILURES,
 } from "./onboarding";
 export {
   ONBOARDING_SCOPES, GOOGLE_TIMEOUT_MS, GOOGLE_MAX_BYTES, CHECK_CONCURRENCY, CHECK_BUDGET_MS, CHECK_HARD_STOP_MS,
   OnboardingTokenError, resetOnboardingGoogle, runtimeAccount, scopedToken, googleGet, googleErrorCode, archiveCutoff,
-  SERVER_SHARED_FAILURES, SERVER_OWN_FAILURES, serverFailureRoute, serverCheckCodeApplies,
+  SERVER_OWN_FAILURES, serverFailureRoute, serverCheckCodeApplies,
   checkOrganisation, runOnboardingCheck, HOOK_PROBE_TIMEOUT_MS, hookProbeUrl, probeHook,
 } from "./onboardingCheck";
 export type { GoogleDeps, CheckOutcome } from "./onboardingCheck";
