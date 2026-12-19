@@ -3754,6 +3754,7 @@
     <string name="onboarding_account_form_unavailable">发送表单需要志愿者门户和已发布的网站。</string>
     <string name="onboarding_account_card_not_saved">志愿者已创建，但资料卡无法更新。请将它关联到其个人资料。</string>
     <string name="onboarding_account_action_failed">操作未完成。请检查网络连接。</string>
+    <string name="onboarding_duplicate_header">已是志愿者</string>
     <string name="onboarding_duplicate_title">已是志愿者：%1$s</string>
     <string name="onboarding_duplicate_email">相同电子邮件</string>
     <string name="onboarding_duplicate_phone">相同电话</string>

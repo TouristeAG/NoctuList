@@ -3759,6 +3759,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_account_form_unavailable">Ad formulam mittendam porta voluntariorum et situs editus requiruntur.</string>
     <string name="onboarding_account_card_not_saved">Voluntarius creatus est, sed scheda renovari non potuit. Coniunge eam cum eius profilo.</string>
     <string name="onboarding_account_action_failed">Actio perfecta non est. Conexionem inspice.</string>
+    <string name="onboarding_duplicate_header">Iam voluntarius</string>
     <string name="onboarding_duplicate_title">Iam voluntarius: %1$s</string>
     <string name="onboarding_duplicate_email">Eadem epistula</string>
     <string name="onboarding_duplicate_phone">Idem telephonum</string>

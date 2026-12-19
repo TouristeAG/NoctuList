@@ -512,6 +512,13 @@ class EventManagerViewModel(
     /** The live Intégration board while the admin area is open and the space is on, else null. */
     val onboardingService: StateFlow<com.eventmanager.app.onboarding.OnboardingService?> = _onboardingService.asStateFlow()
 
+    /**
+     * What « Créer à la main » left for the board: the access result to show once, and the cards saved without
+     * their mark. Held here so closing the fiche loses nothing; cleared on organisation switch, logout and when
+     * the admin area is left. Never logged.
+     */
+    private val onboardingCardOutcomes = com.eventmanager.app.onboarding.CardCreationOutcomes()
+
     // Declared before every init block too: the portal service may start during construction.
     private val _signupForms = MutableStateFlow<List<com.eventmanager.app.portal.SignupFormView>>(emptyList())
 
@@ -643,6 +650,7 @@ class EventManagerViewModel(
         adminOrgSwitch = adminOrgSwitch.cleared()
         stopOnboardingService()
         resetSignupReviewReadiness()
+        onboardingCardOutcomes.clear()
     }
 
     private val _adminAuthenticatedOrgId = MutableStateFlow<String?>(null)
@@ -4665,6 +4673,8 @@ class EventManagerViewModel(
 
     /** Called whenever the portal service changes: mirrors its links, and forgets the readiness of the previous one. */
     private fun bindSignupForms(service: VolunteerPortalService?) {
+        // Another organisation (or none): what « Créer à la main » left belongs to the previous one.
+        onboardingCardOutcomes.clear()
         signupFormsJob?.cancel()
         signupFormsJob = null
         _signupForms.value = emptyList()
@@ -4812,8 +4822,9 @@ class EventManagerViewModel(
     /**
      * « Créer à la main »: saves the volunteer (with its portal access when [createPortalAccess]), then marks the card.
      * First: the card was updated. Second: the portal access opened, null when none was asked and the volunteer was
-     * saved; `Failed("LOCKED")`, `Failed("SAVE_FAILED")` or `Failed("UNAVAILABLE")` (refused by the guards) when the
-     * volunteer was not saved. Nothing is saved while the card's request waits for validation.
+     * saved; `Failed("LOCKED")`, `Failed("SAVE_FAILED")` or `Failed(CardCreationOutcomes.REFUSED)` (refused by the
+     * guards) when the volunteer was not saved. Nothing is saved while the card's request waits for validation. The
+     * access result and a card left unmarked are also kept in [onboardingPortalGrant] and [onboardingUnlinkedCards].
      */
     suspend fun createVolunteerFromCard(
         personId: String,
@@ -4822,20 +4833,37 @@ class EventManagerViewModel(
         createPortalAccess: Boolean,
     ): Pair<Boolean, PortalGrantResult?> {
         // Refused before anything is saved: reported as not saved, so the window never says the volunteer exists.
-        val actions = onboardingAccountActions() ?: return false to PortalGrantResult.Failed("UNAVAILABLE")
-        if (!actions.mayMarkActive(personId)) return false to PortalGrantResult.Failed("UNAVAILABLE")
+        val refused = PortalGrantResult.Failed(com.eventmanager.app.onboarding.CardCreationOutcomes.REFUSED)
+        val actions = onboardingAccountActions() ?: return false to refused
+        if (!actions.mayMarkActive(personId)) return false to refused
+        val started = onboardingCardOutcomes.generation
         if (createPortalAccess) {
             var marked = false
-            val grant = saveVolunteerWithPortalAccess(volunteer, photo) { saved ->
-                marked = actions.markCreatedByHand(personId, saved.id)
+            var saved: Volunteer? = null
+            val grant = saveVolunteerWithPortalAccess(volunteer, photo) { created ->
+                saved = created
+                marked = actions.markCreatedByHand(personId, created.id)
             }
+            onboardingCardOutcomes.record(started, personId, volunteer, saved, marked, grant)
             return marked to grant
         }
         if (rejectIfCrudSoftLocked("adding volunteers")) return false to PortalGrantResult.Failed("LOCKED")
         val saved = volunteerPortalHost.createVolunteer(volunteer, photo)
             ?: return false to PortalGrantResult.Failed("SAVE_FAILED")
-        return actions.markCreatedByHand(personId, saved.id) to null
+        val marked = actions.markCreatedByHand(personId, saved.id)
+        onboardingCardOutcomes.record(started, personId, volunteer, saved, marked, null)
+        return marked to null
     }
+
+    /** The access opened by « Créer à la main », with its one-time password; shown once by the board. */
+    val onboardingPortalGrant: StateFlow<Pair<Volunteer, PortalGrantResult>?> get() = onboardingCardOutcomes.grant
+
+    fun consumeOnboardingPortalGrant() = onboardingCardOutcomes.consumeGrant()
+
+    /** Card id to the volunteer saved for it by « Créer à la main » while the card could not be marked. */
+    val onboardingUnlinkedCards: StateFlow<Map<String, String>> get() = onboardingCardOutcomes.unlinked
+
+    fun forgetOnboardingUnlinkedCard(personId: String) = onboardingCardOutcomes.forget(personId)
 
     /** « Lier à ce profil ». */
     suspend fun linkOnboardingPerson(personId: String, volunteerId: String): Boolean =

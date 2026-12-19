@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.onboarding.AccountAction
 import com.eventmanager.app.onboarding.AccountDisplay
+import com.eventmanager.app.onboarding.CardCreationOutcomes
 import com.eventmanager.app.onboarding.DuplicateReason
 import com.eventmanager.app.onboarding.OnboardingAccount
 import com.eventmanager.app.onboarding.OnboardingField
@@ -57,6 +61,7 @@ import com.eventmanager.app.onboarding.OnboardingService
 import com.eventmanager.app.onboarding.VolunteerMatch
 import com.eventmanager.app.onboarding.accountActions
 import com.eventmanager.app.onboarding.accountState
+import com.eventmanager.app.onboarding.nextAccountExpiry
 import com.eventmanager.app.onboarding.volunteerDraft
 import com.eventmanager.app.onboarding.volunteerMatches
 import com.eventmanager.app.portal.PortalGrantResult
@@ -88,20 +93,20 @@ import com.eventmanager.app.resources.onboarding_duplicate_both
 import com.eventmanager.app.resources.onboarding_duplicate_confirm
 import com.eventmanager.app.resources.onboarding_duplicate_confirm_button
 import com.eventmanager.app.resources.onboarding_duplicate_email
+import com.eventmanager.app.resources.onboarding_duplicate_header
 import com.eventmanager.app.resources.onboarding_duplicate_link
 import com.eventmanager.app.resources.onboarding_duplicate_phone
 import com.eventmanager.app.resources.onboarding_duplicate_title
-import com.eventmanager.app.ui.components.PortalGrantResultDialog
 import com.eventmanager.app.ui.components.rememberProfilePhotosUploadEnabled
 import com.eventmanager.app.ui.components.rememberVolunteerPortalEnabled
 import com.eventmanager.app.ui.components.settings.PillTone
 import com.eventmanager.app.ui.components.settings.pillColors
-import com.eventmanager.app.ui.components.settings.rememberMinuteClock
 import com.eventmanager.app.ui.screens.AddVolunteerDialog
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -119,8 +124,8 @@ private val BUTTONS_INDENT_MIN = 380.dp
 
 private val BannerShape = RoundedCornerShape(16.dp)
 
-/** The code of `createVolunteerFromCard` when its guards refused before saving anything. */
-private const val UNAVAILABLE = "UNAVAILABLE"
+/** From this block width, a row's link button sits at the end of its text instead of under it. */
+private val INLINE_BUTTON_MIN = 360.dp
 
 /**
  * The account actions outlive the sheet: a volunteer being saved when the sheet closes still gets
@@ -128,8 +133,6 @@ private const val UNAVAILABLE = "UNAVAILABLE"
  */
 private val accountWrites = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-/** A line the block shows after an action of its own. */
-internal enum class AccountNotice { CARD_NOT_SAVED, FAILED }
 
 /** The dates the NoctuList row can show, from the form when it is there, otherwise from the card. */
 internal data class AccountDates(val sent: Long, val until: Long, val filled: Long, val since: Long, val refused: Long)
@@ -174,29 +177,35 @@ internal fun OnboardingAccountBlock(
     val autoAccess by viewModel.volunteerPortalAutoAccess.collectAsState()
     val portalEnabled = rememberVolunteerPortalEnabled(viewModel)
     val photosEnabled = rememberProfilePhotosUploadEnabled(viewModel)
-    val now = rememberMinuteClock()
+    val unlinked by viewModel.onboardingUnlinkedCards.collectAsState()
     val readOnly = rememberOnboardingReadOnlyReason(viewModel)
 
     val account = person.account
     val form = forms.firstOrNull { account.formId.isNotBlank() && it.formId == account.formId }
+    // The clock is only looked at again when this card's link expires.
+    val now = rememberAccountClock { at -> nextAccountExpiry(listOf(person), forms, formsLoaded, at) }
     val display = accountState(account, form, formsLoaded, now)
     val matches = remember(person, fields, volunteers, service.orgId) {
         volunteerMatches(person, fields, volunteers, service.orgId)
     }
     val profile = account.volunteerId.takeIf { it.isNotBlank() }?.let { id -> volunteers.firstOrNull { it.id == id } }
     val id = person.id
+    // The volunteer « Créer à la main » saved for this card while the card could not be marked.
+    val savedVolunteerId = unlinked[id]?.takeIf { display != AccountDisplay.ACTIVE }
+    LaunchedEffect(id, display, unlinked[id]) {
+        if (display == AccountDisplay.ACTIVE && unlinked[id] != null) viewModel.forgetOnboardingUnlinkedCard(id)
+    }
 
     var busy by remember(id) { mutableStateOf(false) }
-    var notice by remember(id) { mutableStateOf<AccountNotice?>(null) }
+    var failed by remember(id) { mutableStateOf(false) }
     var confirmCancel by remember(id) { mutableStateOf(false) }
     var confirmLink by remember(id) { mutableStateOf<Volunteer?>(null) }
     var adding by remember(id) { mutableStateOf(false) }
-    var grant by remember(id) { mutableStateOf<Pair<Volunteer, PortalGrantResult>?>(null) }
 
     fun act(block: suspend () -> Unit) {
         if (busy) return
         busy = true
-        notice = null
+        failed = false
         accountWrites.launch {
             try {
                 block()
@@ -213,7 +222,15 @@ internal fun OnboardingAccountBlock(
         matches = if (duplicatesOn) matches else emptyList(),
         linkAvailable = viewModel.isVolunteerSignupLinkAvailable(),
         enabled = enabled && !busy,
-        notice = notice,
+        failed = failed,
+        reviewReady = form != null,
+        cardNotSaved = savedVolunteerId != null,
+        onLinkSaved = {
+            val volunteerId = savedVolunteerId ?: return@OnboardingAccountSection
+            act {
+                if (viewModel.linkOnboardingPerson(id, volunteerId)) viewModel.forgetOnboardingUnlinkedCard(id) else failed = true
+            }
+        },
         readOnlyReason = readOnly?.takeIf { !enabled }?.let { stringResource(onboardingReadOnlyMessage(it)) },
         compact = compact,
         onAction = { action ->
@@ -242,7 +259,7 @@ internal fun OnboardingAccountBlock(
                             val answered = viewModel.signupForms.value
                                 .firstOrNull { it.formId == formId }
                                 ?.let { it.status != VolunteerSignupForm.STATUS_OPEN } == true
-                            if (!answered) notice = AccountNotice.FAILED
+                            if (!answered) failed = true
                         }
                     }
                 }) {
@@ -265,7 +282,7 @@ internal fun OnboardingAccountBlock(
             confirmButton = {
                 TextButton(onClick = {
                     confirmLink = null
-                    act { if (!viewModel.linkOnboardingPerson(id, volunteer.id)) notice = AccountNotice.FAILED }
+                    act { if (!viewModel.linkOnboardingPerson(id, volunteer.id)) failed = true }
                 }) { Text(stringResource(Res.string.onboarding_duplicate_confirm_button)) }
             },
             dismissButton = { TextButton(onClick = { confirmLink = null }) { Text(stringResource(Res.string.cancel)) } },
@@ -290,25 +307,33 @@ internal fun OnboardingAccountBlock(
                     gender = gender,
                 )
                 act {
-                    val (marked, result) = viewModel.createVolunteerFromCard(id, volunteer, photo, createPortalAccess)
-                    when {
-                        // Not saved: the window of the Volunteers screen says so when an access was asked.
-                        result is PortalGrantResult.Failed && createPortalAccess && result.code != UNAVAILABLE ->
-                            grant = volunteer to result
-                        result is PortalGrantResult.Failed -> notice = AccountNotice.FAILED
-                        else -> {
-                            if (result != null) grant = volunteer to result
-                            if (!marked) notice = AccountNotice.CARD_NOT_SAVED
-                        }
+                    // The access result and a card left unmarked are held by the view model, shown by the board and
+                    // by this block even after the fiche closed. Only a refusal, or a failed save without access
+                    // (no window then), is said here.
+                    val (_, result) = viewModel.createVolunteerFromCard(id, volunteer, photo, createPortalAccess)
+                    if (result is PortalGrantResult.Failed && (!createPortalAccess || result.code == CardCreationOutcomes.REFUSED)) {
+                        failed = true
                     }
                 }
             },
         )
     }
+}
 
-    grant?.let { (volunteer, result) ->
-        PortalGrantResultDialog(viewModel, volunteer, result, onDismiss = { grant = null })
+/**
+ * The time, looked at again only at [nextAfter] (the next expiry after a given time; null: never). The board
+ * does not recompose every 30 seconds for nothing.
+ */
+@Composable
+internal fun rememberAccountClock(nextAfter: (Long) -> Long?): Long {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    val next = nextAfter(now)
+    LaunchedEffect(next) {
+        if (next == null) return@LaunchedEffect
+        delay((next - System.currentTimeMillis()).coerceAtLeast(0L) + 1_000L)
+        now = System.currentTimeMillis()
     }
+    return now
 }
 
 /**
@@ -325,12 +350,17 @@ internal fun OnboardingAccountSection(
     matches: List<VolunteerMatch>,
     linkAvailable: Boolean,
     enabled: Boolean,
-    notice: AccountNotice?,
+    failed: Boolean,
     compact: Boolean,
     onAction: (AccountAction) -> Unit,
     onLink: (Volunteer) -> Unit,
     /** Why every button is off (update lock, offline): the full-screen sheet of a phone hides the board's line. */
     readOnlyReason: String? = null,
+    /** False while the card's form is not loaded: « Relire » has nothing to open yet. */
+    reviewReady: Boolean = true,
+    /** The volunteer was saved by « Créer à la main » but the card was not marked: [onLinkSaved] links them. */
+    cardNotSaved: Boolean = false,
+    onLinkSaved: () -> Unit = {},
 ) {
     val formatDate = rememberOnboardingDateFormatter()
     val showBanner = matches.isNotEmpty() &&
@@ -340,9 +370,10 @@ internal fun OnboardingAccountSection(
             val wide = !compact && maxWidth >= ACCOUNT_WIDE_MIN
             val buttonsMax = maxWidth * 0.55f
             val buttonsIndent = if (maxWidth >= BUTTONS_INDENT_MIN) TEXT_INSET - 4.dp else 0.dp
+            val inline = maxWidth >= INLINE_BUTTON_MIN
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showBanner) {
-                    DuplicateBanner(matches = matches, wide = wide, buttonsMax = buttonsMax, enabled = enabled, onLink = onLink)
+                    DuplicateBanner(matches = matches, wide = wide, inline = inline, buttonsMax = buttonsMax, enabled = enabled, onLink = onLink)
                 }
                 Block {
                     NoctuListRow(
@@ -352,7 +383,11 @@ internal fun OnboardingAccountSection(
                         actions = accountActions(display),
                         linkAvailable = linkAvailable,
                         enabled = enabled,
-                        notice = notice,
+                        reviewReady = reviewReady,
+                        failed = failed,
+                        cardNotSaved = cardNotSaved,
+                        onLinkSaved = onLinkSaved,
+                        inline = inline,
                         readOnlyReason = readOnlyReason?.takeIf { showBanner || accountActions(display).isNotEmpty() },
                         wide = wide,
                         buttonsMax = buttonsMax,
@@ -393,7 +428,11 @@ private fun NoctuListRow(
     actions: List<AccountAction>,
     linkAvailable: Boolean,
     enabled: Boolean,
-    notice: AccountNotice?,
+    reviewReady: Boolean,
+    failed: Boolean,
+    cardNotSaved: Boolean,
+    onLinkSaved: () -> Unit,
+    inline: Boolean,
     readOnlyReason: String?,
     wide: Boolean,
     buttonsMax: Dp,
@@ -435,7 +474,9 @@ private fun NoctuListRow(
                 AccountButton(
                     action = action,
                     primary = index == 0,
-                    enabled = enabled && (action != AccountAction.SEND_FORM || linkAvailable),
+                    enabled = enabled &&
+                        (action != AccountAction.SEND_FORM || linkAvailable) &&
+                        (action != AccountAction.REVIEW || reviewReady),
                     onClick = { onAction(action) },
                 )
             }
@@ -443,12 +484,13 @@ private fun NoctuListRow(
     }
     val unavailable = AccountAction.SEND_FORM in actions && !linkAvailable
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = if (wide) 10.dp else 16.dp, top = 12.dp, bottom = 12.dp)) {
-        Row(verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top) {
+        // Top-aligned also when wide: buttons wrapping on two lines keep the title at the top.
+        Row(verticalAlignment = Alignment.Top) {
             Icon(
                 Icons.Outlined.Badge,
                 contentDescription = null,
                 tint = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = if (wide) 0.dp else 1.dp).size(20.dp),
+                modifier = Modifier.padding(top = 1.dp).size(20.dp),
             )
             Spacer(Modifier.width(14.dp))
             texts(Modifier.weight(1f))
@@ -473,14 +515,12 @@ private fun NoctuListRow(
         if (readOnlyReason != null) {
             InfoLine(text = readOnlyReason, icon = Icons.Outlined.Info, color = scheme.onSurfaceVariant)
         }
-        if (notice != null) {
+        if (cardNotSaved) {
+            CardNotSavedLine(inline = inline, enabled = enabled, onLink = onLinkSaved)
+        }
+        if (failed) {
             InfoLine(
-                text = stringResource(
-                    when (notice) {
-                        AccountNotice.CARD_NOT_SAVED -> Res.string.onboarding_account_card_not_saved
-                        AccountNotice.FAILED -> Res.string.onboarding_account_action_failed
-                    },
-                ),
+                text = stringResource(Res.string.onboarding_account_action_failed),
                 icon = Icons.Outlined.ErrorOutline,
                 color = scheme.error,
             )
@@ -551,56 +591,83 @@ private fun AccountButton(action: AccountAction, primary: Boolean, enabled: Bool
     }
 }
 
-/** « Déjà bénévole »: one row per volunteer with the card's e-mail or phone, on the tertiary container. */
-@OptIn(ExperimentalLayoutApi::class)
+/** « Lier à ce profil », a text button with the link icon; [shift] lines its icon up with the text above it. */
+@Composable
+private fun LinkButton(enabled: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        colors = ButtonDefaults.textButtonColors(contentColor = color),
+        modifier = modifier.heightIn(min = 40.dp),
+    ) {
+        Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            stringResource(Res.string.onboarding_duplicate_link),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/**
+ * « Le bénévole est créé, mais la fiche n'a pas pu être mise à jour » with its own « Lier à ce profil »: at the
+ * end of the line when [inline], under it otherwise.
+ */
+@Composable
+private fun CardNotSavedLine(inline: Boolean, enabled: Boolean, onLink: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val line: @Composable (Modifier) -> Unit = { modifier ->
+        Row(modifier, verticalAlignment = Alignment.Top) {
+            Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = scheme.error, modifier = Modifier.padding(top = 1.dp).size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(Res.string.onboarding_account_card_not_saved), style = MaterialTheme.typography.bodySmall, color = scheme.error)
+        }
+    }
+    if (inline) {
+        Row(Modifier.padding(start = TEXT_INSET, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            line(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            LinkButton(enabled = enabled, color = scheme.primary, onClick = onLink)
+        }
+    } else {
+        Column(Modifier.padding(start = TEXT_INSET, top = 8.dp)) {
+            line(Modifier)
+            LinkButton(enabled = enabled, color = scheme.primary, onClick = onLink, modifier = Modifier.offset(x = (-10).dp))
+        }
+    }
+}
+
+@Composable
+private fun reasonText(reason: DuplicateReason): String = stringResource(
+    when (reason) {
+        DuplicateReason.EMAIL -> Res.string.onboarding_duplicate_email
+        DuplicateReason.PHONE -> Res.string.onboarding_duplicate_phone
+        DuplicateReason.BOTH -> Res.string.onboarding_duplicate_both
+    },
+)
+
+/**
+ * « Déjà bénévole », on the tertiary container. One match: its title with the name, the reason and the button.
+ * Several: one header, then a compact row per volunteer (name, reason), the button at the end of the row when
+ * [inline], under the texts otherwise.
+ */
 @Composable
 private fun DuplicateBanner(
     matches: List<VolunteerMatch>,
     wide: Boolean,
+    inline: Boolean,
     buttonsMax: Dp,
     enabled: Boolean,
     onLink: (Volunteer) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val content = scheme.onTertiaryContainer
+    val divider = content.copy(alpha = 0.14f)
     Column(Modifier.fillMaxWidth().clip(BannerShape).background(scheme.tertiaryContainer)) {
-        matches.forEachIndexed { index, match ->
-            if (index > 0) HorizontalDivider(color = content.copy(alpha = 0.14f))
-            val reason = stringResource(
-                when (match.reason) {
-                    DuplicateReason.EMAIL -> Res.string.onboarding_duplicate_email
-                    DuplicateReason.PHONE -> Res.string.onboarding_duplicate_phone
-                    DuplicateReason.BOTH -> Res.string.onboarding_duplicate_both
-                },
-            )
-            val texts: @Composable (Modifier) -> Unit = { modifier ->
-                Column(modifier) {
-                    Text(
-                        stringResource(Res.string.onboarding_duplicate_title, volunteerLabel(match.volunteer)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = content,
-                    )
-                    Text(reason, style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.8f))
-                }
-            }
-            val button: @Composable (Modifier) -> Unit = { modifier ->
-                TextButton(
-                    onClick = { onLink(match.volunteer) },
-                    enabled = enabled,
-                    contentPadding = PaddingValues(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = content),
-                    modifier = modifier.heightIn(min = 40.dp),
-                ) {
-                    Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        stringResource(Res.string.onboarding_duplicate_link),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
+        val single = matches.singleOrNull()
+        if (single != null) {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = if (wide) 8.dp else 16.dp, top = 12.dp, bottom = if (wide) 12.dp else 6.dp)) {
                 Row(verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top) {
                     Icon(
@@ -610,14 +677,61 @@ private fun DuplicateBanner(
                         modifier = Modifier.padding(top = if (wide) 0.dp else 1.dp).size(20.dp),
                     )
                     Spacer(Modifier.width(14.dp))
-                    texts(Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(Res.string.onboarding_duplicate_title, volunteerLabel(single.volunteer)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = content,
+                        )
+                        Text(reasonText(single.reason), style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.8f))
+                    }
                     if (wide) {
                         Spacer(Modifier.width(8.dp))
-                        button(Modifier.widthIn(max = buttonsMax))
+                        LinkButton(enabled, content, { onLink(single.volunteer) }, Modifier.widthIn(max = buttonsMax))
                     }
                 }
-                if (!wide) button(Modifier.padding(start = TEXT_INSET - 10.dp, top = 4.dp))
+                if (!wide) LinkButton(enabled, content, { onLink(single.volunteer) }, Modifier.padding(start = TEXT_INSET - 10.dp, top = 4.dp))
+            }
+            return@Column
+        }
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.HowToReg, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(14.dp))
+            Text(
+                stringResource(Res.string.onboarding_duplicate_header),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = content,
+            )
+        }
+        matches.forEachIndexed { index, match ->
+            if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp + TEXT_INSET), color = divider)
+            val texts: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier) {
+                    Text(
+                        volunteerLabel(match.volunteer),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = content,
+                    )
+                    Text(reasonText(match.reason), style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.8f))
+                }
+            }
+            val rowPadding = Modifier.fillMaxWidth().padding(start = 16.dp + TEXT_INSET, end = if (inline) 8.dp else 16.dp)
+            if (inline) {
+                Row(rowPadding.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    texts(Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    LinkButton(enabled, content, { onLink(match.volunteer) }, Modifier.widthIn(max = buttonsMax))
+                }
+            } else {
+                Column(rowPadding.padding(top = 8.dp)) {
+                    texts(Modifier)
+                    LinkButton(enabled, content, { onLink(match.volunteer) }, Modifier.offset(x = (-10).dp))
+                }
             }
         }
+        Spacer(Modifier.height(if (inline) 6.dp else 4.dp))
     }
 }

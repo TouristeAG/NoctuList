@@ -47,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -190,8 +189,7 @@ private fun AccountLabel(account: AccountDisplay, modifier: Modifier = Modifier)
         AccountDisplay.FORM_SENT, AccountDisplay.CREATING, AccountDisplay.NONE -> pillColors(PillTone.NEUTRAL).let { it.container to it.content }
         AccountDisplay.LINK_EXPIRED, AccountDisplay.TO_REVIEW -> pillColors(PillTone.ATTENTION).let { it.container to it.content }
         AccountDisplay.ACTIVE -> pillColors(PillTone.OK).let { it.container to it.content }
-        // The dark error container is a loud red: a muted one, as the other pills of the dark theme.
-        AccountDisplay.REFUSED -> if (scheme.surface.luminance() < 0.5f) Color(0xFF4A2222) to scheme.error else scheme.errorContainer to scheme.onErrorContainer
+        AccountDisplay.REFUSED -> scheme.errorContainer to scheme.onErrorContainer
     }
     val (icon, label) = when (account) {
         AccountDisplay.FORM_SENT, AccountDisplay.NONE -> Icons.AutoMirrored.Outlined.Send to Res.string.onboarding_badge_form_sent

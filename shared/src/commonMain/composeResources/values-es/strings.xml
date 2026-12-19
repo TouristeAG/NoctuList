@@ -3754,6 +3754,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="onboarding_account_form_unavailable">Enviar el formulario requiere el portal de voluntarios y el sitio publicado.</string>
     <string name="onboarding_account_card_not_saved">El voluntario está creado, pero la ficha no se pudo actualizar. Vincúlala a su perfil.</string>
     <string name="onboarding_account_action_failed">La acción no se completó. Revisa la conexión.</string>
+    <string name="onboarding_duplicate_header">Ya es voluntario</string>
     <string name="onboarding_duplicate_title">Ya es voluntario: %1$s</string>
     <string name="onboarding_duplicate_email">Mismo email</string>
     <string name="onboarding_duplicate_phone">Mismo teléfono</string>

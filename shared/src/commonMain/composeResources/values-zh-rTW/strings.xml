@@ -3754,6 +3754,7 @@
     <string name="onboarding_account_form_unavailable">傳送表單需要志工入口網站和已發布的網站。</string>
     <string name="onboarding_account_card_not_saved">志工已建立，但資料卡無法更新。請將它連結到其個人資料。</string>
     <string name="onboarding_account_action_failed">操作未完成。請檢查連線。</string>
+    <string name="onboarding_duplicate_header">已是志工</string>
     <string name="onboarding_duplicate_title">已是志工：%1$s</string>
     <string name="onboarding_duplicate_email">相同電子郵件</string>
     <string name="onboarding_duplicate_phone">相同電話</string>

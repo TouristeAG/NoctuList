@@ -236,4 +236,29 @@ class OnboardingAccountLogicTest {
     fun anActiveCardOffersNothing() {
         assertEquals(emptyList(), accountActions(AccountDisplay.ACTIVE))
     }
+
+    // ---- When the board must look again ----
+
+    private fun cardWith(id: String, account: OnboardingAccount) =
+        card("a@example.org", "").copy(id = id, account = account)
+
+    @Test
+    fun theBoardWakesAtTheNextExpiry() {
+        val early = cardWith("a", sent.copy(formId = "form-1"))
+        val late = cardWith("b", sent.copy(formId = "form-2", at = sentAt + 1_000))
+        val forms = listOf(form("OPEN"), form("OPEN", "form-2").copy(expiresAtMillis = expires + 1_000))
+        assertEquals(expires, nextAccountExpiry(listOf(early, late), forms, true, sentAt + 1))
+        // Past the first one, the second is next; past both, nothing.
+        assertEquals(expires + 1_000, nextAccountExpiry(listOf(early, late), forms, true, expires))
+        assertEquals(null, nextAccountExpiry(listOf(early, late), forms, true, expires + 1_000))
+    }
+
+    @Test
+    fun aBoardWithoutSentFormsNeverWakes() {
+        val none = cardWith("a", OnboardingAccount())
+        val review = cardWith("b", sent)
+        assertEquals(null, nextAccountExpiry(listOf(none, review), listOf(form("REVIEW")), true, sentAt + 1))
+        // Forms not loaded: the card's own date decides.
+        assertEquals(sentAt + VolunteerSignupForm.VALIDITY_MILLIS, nextAccountExpiry(listOf(review), emptyList(), false, sentAt + 1))
+    }
 }

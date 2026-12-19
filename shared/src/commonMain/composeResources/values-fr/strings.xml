@@ -3746,6 +3746,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_account_form_unavailable">L'envoi du formulaire demande la plateforme bénévole et le site publié.</string>
     <string name="onboarding_account_card_not_saved">Le bénévole est créé, mais la fiche n'a pas pu être mise à jour. Lie-la à son profil.</string>
     <string name="onboarding_account_action_failed">L'action n'a pas abouti. Vérifie la connexion.</string>
+    <string name="onboarding_duplicate_header">Déjà bénévole</string>
     <string name="onboarding_duplicate_title">Déjà bénévole&#160;: %1$s</string>
     <string name="onboarding_duplicate_email">Même e-mail</string>
     <string name="onboarding_duplicate_phone">Même téléphone</string>

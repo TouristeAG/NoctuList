@@ -3749,6 +3749,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="onboarding_account_form_unavailable">Sending the form needs the volunteer portal and the published site.</string>
     <string name="onboarding_account_card_not_saved">The volunteer is created, but the card could not be updated. Link it to their profile.</string>
     <string name="onboarding_account_action_failed">That did not go through. Check the connection.</string>
+    <string name="onboarding_duplicate_header">Already a volunteer</string>
     <string name="onboarding_duplicate_title">Already a volunteer: %1$s</string>
     <string name="onboarding_duplicate_email">Same email</string>
     <string name="onboarding_duplicate_phone">Same phone</string>

@@ -38,6 +38,21 @@ fun accountState(account: OnboardingAccount, form: SignupFormView?, formsLoaded:
     return if (now >= account.at + VolunteerSignupForm.VALIDITY_MILLIS) AccountDisplay.LINK_EXPIRED else AccountDisplay.FORM_SENT
 }
 
+/**
+ * The next moment a card shown « Formulaire envoyé » turns « Lien expiré », after [now]; null when no card waits
+ * for one. The board looks at the clock again only then.
+ */
+fun nextAccountExpiry(people: List<OnboardingPerson>, forms: List<SignupFormView>, formsLoaded: Boolean, now: Long): Long? {
+    val byId = forms.associateBy { it.formId }
+    return people.mapNotNull { person ->
+        val account = person.account
+        val form = account.formId.takeIf { it.isNotBlank() }?.let { byId[it] }
+        if (accountState(account, form, formsLoaded, now) != AccountDisplay.FORM_SENT) return@mapNotNull null
+        val end = if (form != null && form.status == VolunteerSignupForm.STATUS_OPEN) form.expiresAtMillis else account.at + VolunteerSignupForm.VALIDITY_MILLIS
+        end.takeIf { it > now }
+    }.minOrNull()
+}
+
 /** What the block « Comptes » offers for the NoctuList account. */
 enum class AccountAction { SEND_FORM, CREATE_BY_HAND, SHOW_LINK, CANCEL_FORM, REVIEW }
 
