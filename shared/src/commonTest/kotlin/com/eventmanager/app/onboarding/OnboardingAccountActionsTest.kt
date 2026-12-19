@@ -2,6 +2,7 @@ package com.eventmanager.app.onboarding
 
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.portal.FakeGateway
+import com.eventmanager.app.portal.FormOnServer
 import com.eventmanager.app.portal.PortalHolderKind
 import com.eventmanager.app.portal.ReviewReadiness
 import com.eventmanager.app.portal.SignupFormOptions
@@ -26,7 +27,16 @@ private class FakeSignupForms(private val now: () -> Long) : SignupFormsPort {
     val created = mutableListOf<SignupFormOptions>()
     val cancelled = mutableListOf<String>()
     var createFails = false
+    /** What a server read answers when it differs from the listener: a status, or null for a missing document. */
+    val onServer = mutableMapOf<String, String?>()
+    val unreadable = mutableSetOf<String>()
     private var counter = 0
+
+    override suspend fun signupFormOnServer(formId: String): FormOnServer {
+        if (formId in unreadable) return FormOnServer.Unreadable
+        if (formId in onServer) return onServer[formId]?.let { FormOnServer.Present(it) } ?: FormOnServer.Absent
+        return signupForms.value.firstOrNull { it.formId == formId }?.let { FormOnServer.Present(it.status) } ?: FormOnServer.Absent
+    }
 
     override suspend fun createSignupForm(holderType: PortalHolderKind, venueName: String, options: SignupFormOptions): VolunteerSignupForm? {
         assertEquals(PortalHolderKind.VOLUNTEER, holderType)
@@ -83,6 +93,8 @@ class OnboardingAccountActionsTest {
         var readiness = ReviewReadiness.READY
         var setting = true
         var readinessAsked = 0
+        /** Runs while the readiness is checked: what another device or the person does meanwhile. */
+        var meanwhile: (suspend () -> Unit)? = null
     }
 
     private fun card(id: String, account: OnboardingAccount = OnboardingAccount(), email: String = "") = OnboardingPerson(
@@ -119,7 +131,11 @@ class OnboardingAccountActionsTest {
         service = service,
         forms = forms,
         canWrite = { guards.canWrite },
-        readiness = { guards.readinessAsked++; guards.readiness },
+        readiness = {
+            guards.readinessAsked++
+            guards.meanwhile?.let { guards.meanwhile = null; it() }
+            guards.readiness
+        },
         reviewSetting = { guards.setting },
         now = { now },
     )
@@ -176,6 +192,7 @@ class OnboardingAccountActionsTest {
         val service = started(gateway, card("p1"))
         val forms = FakeSignupForms { now }
         gateway.refuseWrites = true
+        gateway.claimsRefused = true
 
         val result = actions(service, forms, Guards()).sendForm("p1", emptyMap())
 
@@ -218,6 +235,63 @@ class OnboardingAccountActionsTest {
         val service = started(gateway, card("p1", sent("old")))
         val forms = FakeSignupForms { now }.apply { put("other", VolunteerSignupForm.STATUS_REVIEW, "p2") }
         assertIs<SendFormResult.Sent>(actions(service, forms, Guards()).sendForm("p1", emptyMap()))
+    }
+
+    @Test
+    fun twoAdminsSendingAtOnceLeaveOneFormOnTheCard() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        val service = started(gateway, card("p1"))
+        val forms = FakeSignupForms { now }
+        val first = Guards()
+        // The other admin presses the button while this one waits for the readiness check.
+        first.meanwhile = {
+            assertIs<SendFormResult.Sent>(actions(service, forms, Guards()).sendForm("p1", emptyMap()))
+        }
+
+        val result = actions(service, forms, first).sendForm("p1", emptyMap())
+
+        assertEquals(SendFormResult.Failed("UNAVAILABLE"), result)
+        assertEquals("new-1", gateway.account("p1").formId)
+        assertEquals(listOf("new-1"), forms.signupForms.value.map { it.formId })
+        assertEquals(listOf("new-2"), forms.cancelled)
+    }
+
+    @Test
+    fun anAnswerArrivingDuringAResendKeepsTheCardOnIt() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        val service = started(gateway, card("p1", sent("old")))
+        val forms = FakeSignupForms { now }.apply { put("old", VolunteerSignupForm.STATUS_OPEN) }
+        // The person sends the form while this device still sees it OPEN.
+        val guards = Guards().apply { meanwhile = { forms.put("old", VolunteerSignupForm.STATUS_REVIEW) } }
+
+        val result = actions(service, forms, guards).sendForm("p1", emptyMap())
+
+        assertEquals(SendFormResult.Failed("ANSWERED"), result)
+        assertEquals(sent("old"), gateway.account("p1"))
+        assertEquals(listOf("old", "new-1"), forms.cancelled)
+        assertEquals(listOf("old"), forms.signupForms.value.map { it.formId })
+    }
+
+    @Test
+    fun aFormStillOnTheServerIsNotRepairedAway() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        val service = started(
+            gateway,
+            card("p1", sent("f1", uid = "uid-1")),
+            card("p2", sent("f2", uid = "uid-2")),
+            card("p3", sent("f3", uid = "uid-3")),
+        )
+        // The listener serves a snapshot without any of the three forms.
+        val forms = FakeSignupForms { now }.apply {
+            onServer["f1"] = VolunteerSignupForm.STATUS_REVIEW
+            unreadable += "f2"
+        }
+        val volunteers = listOf(volunteer("v1", "a@example.org", "uid-1"), volunteer("v2", "b@example.org", "uid-2"), volunteer("v3", "c@example.org", "uid-3"))
+
+        assertEquals(1, actions(service, forms, Guards()).reconcile(volunteers))
+        assertEquals(sent("f1", uid = "uid-1"), gateway.account("p1"))
+        assertEquals(sent("f2", uid = "uid-2"), gateway.account("p2"))
+        assertEquals(OnboardingAccount(OnboardingAccountState.ACTIVE, "f3", "v3", now, "uid-3"), gateway.account("p3"))
     }
 
     @Test

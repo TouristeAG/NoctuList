@@ -616,7 +616,7 @@ class EventManagerViewModel(
             clearAdminAuthSession()
         }
         ensureOnboardingService()
-        if (active) refreshSignupReviewReadiness()
+        if (active) refreshSignupReviewReadinessIfUsed()
     }
 
     /**
@@ -664,7 +664,7 @@ class EventManagerViewModel(
         adminSessionName = adminName
         adminAreaOnScreen = true
         ensureOnboardingService()
-        refreshSignupReviewReadiness()
+        refreshSignupReviewReadinessIfUsed()
     }
 
     fun clearAdminAuthSession() {
@@ -4710,6 +4710,13 @@ class EventManagerViewModel(
         val service = volunteerPortalService ?: return
         signupReviewJob?.cancel()
         signupReviewJob = viewModelScope.launch { checkSignupReviewReadiness(service) }
+    }
+
+    /** The admin area opened: checked only when validation or prefill would use the answer. */
+    private fun refreshSignupReviewReadinessIfUsed() {
+        val settings = settingsManagerCached ?: return
+        if (!settings.isVolunteerSignupReviewEnabled() && !settings.isOnboardingPrefillEnabled()) return
+        refreshSignupReviewReadiness()
     }
 
     /** The admin area is open and on screen, no organisation switch waits for its admin, no update lock, server reachable. */

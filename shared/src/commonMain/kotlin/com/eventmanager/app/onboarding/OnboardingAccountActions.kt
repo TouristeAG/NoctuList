@@ -1,6 +1,7 @@
 package com.eventmanager.app.onboarding
 
 import com.eventmanager.app.data.models.Volunteer
+import com.eventmanager.app.portal.FormOnServer
 import com.eventmanager.app.portal.PortalHolderKind
 import com.eventmanager.app.portal.ReviewReadiness
 import com.eventmanager.app.portal.SignupFormOptions
@@ -21,6 +22,9 @@ interface SignupFormsPort {
 
     /** False when the form was not cancelled: answered meanwhile, or offline, refused, update lock. */
     suspend fun cancelSignupForm(formId: String): Boolean
+
+    /** The form read from the server, not from the listener's (possibly cached) snapshot. */
+    suspend fun signupFormOnServer(formId: String): FormOnServer
 }
 
 /** What « Créer le lien » did. */
@@ -73,6 +77,24 @@ class OnboardingAccountActions(
     private fun answered(form: SignupFormView?): Boolean =
         form != null && form.status != VolunteerSignupForm.STATUS_OPEN && form.status != VolunteerSignupForm.STATUS_CANCELLED
 
+    /** Read from the server: the person answered (neither OPEN nor being cancelled). */
+    private suspend fun answeredOnServer(formId: String): Boolean {
+        if (formId.isBlank()) return false
+        val read = forms.signupFormOnServer(formId) as? FormOnServer.Present ?: return false
+        return read.status != VolunteerSignupForm.STATUS_OPEN && read.status != VolunteerSignupForm.STATUS_CANCELLED
+    }
+
+    /**
+     * Why the guarded card write of [sendForm] did not land, from the server: the card still names [expected] (or
+     * cannot be read), so the write failed; or another form took its place, answered or not.
+     */
+    private suspend fun lostWriteCode(personId: String, expected: String): String {
+        val stored = service.accountOnServer(personId) ?: return SendFormResult.CARD_NOT_SAVED
+        val formId = stored.formId.trim()
+        if (formId == expected) return SendFormResult.CARD_NOT_SAVED
+        return if (answeredOnServer(formId)) SendFormResult.ANSWERED else SendFormResult.UNAVAILABLE
+    }
+
     /** A request that waits for an admin or is turning into a volunteer. */
     private fun pending(form: SignupFormView?): Boolean = form?.status in PENDING
 
@@ -86,6 +108,8 @@ class OnboardingAccountActions(
         if (person.account.state == OnboardingAccountState.ACTIVE) return SendFormResult.Failed(SendFormResult.UNAVAILABLE)
         val previous = formOf(person)
         if (answered(previous)) return SendFormResult.Failed(SendFormResult.ANSWERED)
+        // The card is written only over the form read here: two admins at once leave one form on it.
+        val expected = person.account.formId.trim()
         val settingOn = reviewSetting()
         // The check reads the site and probes the rules: not asked when the setting is off.
         val review = settingOn && reviewRequiredFor(settingOn, readiness())
@@ -96,17 +120,23 @@ class OnboardingAccountActions(
             "",
             SignupFormOptions(reviewRequired = review, prefill = prefill, onboardingPersonId = person.id),
         ) ?: return SendFormResult.Failed(SendFormResult.NOT_CREATED)
-        val marked = service.setAccount(
+        val marked = service.setAccountIfFormId(
             person.id,
+            expected,
             OnboardingAccount(OnboardingAccountState.FORM_SENT, created.formId, "", now(), ""),
         )
         if (!marked) {
             forms.cancelSignupForm(created.formId)
-            return SendFormResult.Failed(SendFormResult.CARD_NOT_SAVED)
+            return SendFormResult.Failed(lostWriteCode(person.id, expected))
         }
         if (previous != null && previous.status == VolunteerSignupForm.STATUS_OPEN && previous.formId != created.formId) {
-            // A failure leaves the old link working until it expires; the card already points to the new one.
-            forms.cancelSignupForm(previous.formId)
+            if (!forms.cancelSignupForm(previous.formId) && answeredOnServer(previous.formId)) {
+                // The person answered the old link meanwhile: the card goes back to it, the new link goes.
+                service.setAccountIfFormId(person.id, created.formId, person.account)
+                forms.cancelSignupForm(created.formId)
+                return SendFormResult.Failed(SendFormResult.ANSWERED)
+            }
+            // Otherwise a failure leaves the old link working until it expires; the card points to the new one.
         }
         return SendFormResult.Sent(created, review)
     }
@@ -176,10 +206,13 @@ class OnboardingAccountActions(
             val found = (if (uid.isNotEmpty()) ours.firstOrNull { it.portalUid.trim() == uid } else null)
                 ?: if (email.isNotEmpty()) ours.firstOrNull { it.portalUid.isNotBlank() && emailKey(it.email) == email } else null
             if (found == null) continue
+            // The listener may serve a cached snapshot: only a server that answers "no such form" counts.
+            if (forms.signupFormOnServer(formId) != FormOnServer.Absent) continue
             // Re-checked per card: the organisation or the lock may change during the loop.
             if (!canWrite()) break
-            val done = service.setAccount(
+            val done = service.setAccountIfFormId(
                 person.id,
+                account.formId,
                 OnboardingAccount(OnboardingAccountState.ACTIVE, account.formId, found.id, now(), account.uid),
             )
             if (done) repaired++

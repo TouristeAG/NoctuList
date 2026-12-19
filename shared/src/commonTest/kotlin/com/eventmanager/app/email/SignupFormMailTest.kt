@@ -59,4 +59,14 @@ class SignupFormMailTest {
         assertTrue("Il marche jusqu'au 27 décembre et ne sert qu'une fois." in lines)
         assertEquals("Les Hiboux", lines.last())
     }
+
+    @Test
+    fun markupInANameIsEscapedInTheHtmlPart() {
+        val text = SignupFormMail.plainText(texts, "<b>&\"", "Les Hiboux", link, "27 décembre 2026")
+        val html = SignupFormMail.html(text)
+
+        assertTrue(html.startsWith("Bonjour &lt;b&gt;&amp;&quot;,<br>"), html)
+        assertFalse(html.contains("<b>"))
+        assertTrue(html.contains(link))
+    }
 }

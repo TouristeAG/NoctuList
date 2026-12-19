@@ -625,6 +625,19 @@ class VolunteerPortalService(
         writeCard(personId, formId, accountPatch(account.copy(uid = uid), now)) { it == account }
     }
 
+    override suspend fun signupFormOnServer(formId: String): FormOnServer {
+        val id = formId.trim()
+        if (id.isBlank() || id == VolunteerSignupForm.RULES_PROBE) return FormOnServer.Unreadable
+        val data = try {
+            gateway.readDocumentFromServerOrThrow(orgId, VolunteerSignupForm.COLLECTION, id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return FormOnServer.Unreadable
+        } ?: return FormOnServer.Absent
+        return FormOnServer.Present((data["status"] as? String).orEmpty())
+    }
+
     /** JPEG bytes of the photo a form in REVIEW carries, or null. Only the form's own upload path is ever read. */
     suspend fun signupPhoto(form: SignupFormView): ByteArray? {
         if (form.status != VolunteerSignupForm.STATUS_REVIEW || form.guest) return null

@@ -767,6 +767,46 @@ class OnboardingService(
     /** Writes the card's `noctulist` with its five keys; an unknown card is refused. */
     suspend fun setAccount(id: String, account: OnboardingAccount): Boolean = patch(id, accountPatch(account, clock()))
 
+    /**
+     * [setAccount] in one transaction, only while the card's stored `formId` is still [expectedFormId] and the card is
+     * not a tombstone. False when another write came first, and when the write itself failed.
+     */
+    suspend fun setAccountIfFormId(id: String, expectedFormId: String, account: OnboardingAccount): Boolean {
+        if (find(id) == null || !gateway.isAvailable()) return false
+        val expected = expectedFormId.trim()
+        return try {
+            gateway.claimDocument(
+                orgId,
+                OnboardingPaths.PEOPLE,
+                id,
+                claimable = { stored ->
+                    val person = personFromMap(id, stored)
+                    person != null && person.status != OnboardingStatus.DELETED && person.account.formId.trim() == expected
+                },
+                claimFields = accountPatch(account, clock()),
+            ) != null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Onboarding write failed: ${OnboardingPaths.PEOPLE}/$id ${e::class.simpleName}")
+            false
+        }
+    }
+
+    /** The card's account as the server holds it; null when unreadable, absent or a tombstone. */
+    suspend fun accountOnServer(id: String): OnboardingAccount? {
+        if (!gateway.isAvailable()) return null
+        val stored = try {
+            gateway.readDocumentFromServerOrThrow(orgId, OnboardingPaths.PEOPLE, id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        val person = personFromMap(id, stored) ?: return null
+        return if (person.status == OnboardingStatus.DELETED) null else person.account
+    }
+
     suspend fun archive(id: String): Boolean =
         patch(id, mapOf("status" to OnboardingStatus.ARCHIVED.name, "archivedAt" to firestoreMillis(clock())))
 

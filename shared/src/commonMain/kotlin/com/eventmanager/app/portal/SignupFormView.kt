@@ -23,6 +23,17 @@ data class SignupFormView(
     val photoPath: String,
 )
 
+/** A form document as a server read finds it. */
+sealed interface FormOnServer {
+    data class Present(val status: String) : FormOnServer
+
+    /** The server answered: no such document. */
+    data object Absent : FormOnServer
+
+    /** No answer (offline, refused, update lock): nothing can be concluded. */
+    data object Unreadable : FormOnServer
+}
+
 /** The keys a form may be prefilled with, as the public page reads them. */
 val SIGNUP_PREFILL_KEYS: Set<String> = setOf("firstName", "lastName", "email", "phone", "dateOfBirth", "gender")
 
