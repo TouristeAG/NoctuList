@@ -10,6 +10,7 @@ import com.eventmanager.app.data.remote.NoOpFirestoreGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -2343,7 +2344,7 @@ class VolunteerPortalServiceTest {
 
         assertTrue(service.cancelSignupForm(form.formId))
         assertEquals("CANCELLED", atDelete!!["status"])
-        assertEquals(emptyMap<String, Any?>(), atDelete!!["prefill"])
+        assertNoPrefilledValue(atDelete!!)
         assertNull(gateway.docs[key])
         assertTrue(key in gateway.deleted)
         assertTrue(host.loadPendingSignupForms().isEmpty())
@@ -2389,6 +2390,438 @@ class VolunteerPortalServiceTest {
 
         gateway.docs[key] = mapOf("status" to "CANCELLED")
         assertEquals(SignupFormState.Expired, service.signupFormState(form))
+    }
+
+    // endregion
+
+    // region Validation and refusal on a device
+
+    private val formId = "form00000101"
+    private val formKey = "volunteerSignupForms/$formId"
+    private val cardKey = "onboardingPeople/person-1"
+    private val ownPhoto = VolunteerSignupForm.photoStoragePath(ORG, formId)
+    private val threeDays = 3L * 24 * 60 * 60 * 1000
+
+    private fun assertNoPrefilledValue(doc: Map<String, Any?>) {
+        val prefill = doc["prefill"] as? Map<*, *> ?: return
+        assertTrue(prefill.values.all { it == null || it == "" }, "a prefilled value remains")
+    }
+
+    private fun reviewDoc(now: Long, personId: String? = "person-1", status: String = "REVIEW") =
+        submittedForm(photoPath = ownPhoto) + mapOf(
+            "status" to status,
+            "holderType" to "VOLUNTEER",
+            "reviewRequired" to true,
+            "submittedAt" to now - threeDays,
+            "prefill" to mapOf("firstName" to "Max", "email" to "max@example.org"),
+        ) + (personId?.let { mapOf("onboardingPersonId" to it) } ?: emptyMap())
+
+    private fun card(status: String = "ACTIVE", state: String = "FORM_SENT", cardFormId: String = formId) = mapOf(
+        "status" to status,
+        "schema" to 1L,
+        "noctulist" to mapOf("state" to state, "formId" to cardFormId, "volunteerId" to "", "at" to 1000.0, "uid" to ""),
+    )
+
+    private fun account(gateway: FakeGateway): Map<*, *>? = gateway.docs[cardKey]?.get("noctulist") as? Map<*, *>
+
+    private class Clock(var now: Long) {
+        val read: () -> Long = { now }
+    }
+
+    private fun clocked(gateway: FakeGateway, host: FakeHost, clock: Clock, retryMs: Long = 60_000L) =
+        VolunteerPortalService(
+            ORG, gateway, host, scope, authClientFactory = { FakeAuth(PortalAuthResult.Sent) },
+            clock = clock.read, publishDebounceMs = 0, retryIntervalMs = retryMs,
+        )
+
+    private fun VolunteerPortalService.started(host: FakeHost) = also {
+        it.start(MutableStateFlow(host.volunteers.toList()), MutableStateFlow(emptyList<Guest>()), MutableStateFlow(emptyList<Job>()),
+            MutableStateFlow(emptyList<AccountTransfer>()), MutableStateFlow(emptyList<JobTypeConfig>()))
+    }
+
+    @Test
+    fun aFormInReviewIsNotProcessed() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val now = System.currentTimeMillis()
+        val doc = reviewDoc(now)
+        gateway.docs[formKey] = doc
+        clocked(gateway, host, Clock(now), retryMs = 30).started(host)
+        gateway.push("volunteerSignupForms")
+        delay(300) // several retry ticks
+        assertTrue(host.created.isEmpty())
+        assertEquals(doc, gateway.docs[formKey])
+    }
+
+    @Test
+    fun validatingMakesItSubmittedWithItsDateAndNoPrefill() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val clock = Clock(5_000_000L)
+        gateway.docs[formKey] = reviewDoc(clock.now)
+        gateway.docs[cardKey] = card()
+
+        assertEquals(ReviewOutcome.DONE, clocked(gateway, host, clock).reviewSignupForm(formId, accept = true))
+        val doc = gateway.docs[formKey]!!
+        assertEquals("SUBMITTED", doc["status"])
+        assertEquals(clock.now, doc["reviewedAt"])
+        assertEquals(clock.now, doc["lastModified"])
+        assertFalse("refusedAt" in doc)
+        assertNoPrefilledValue(doc)
+        // Only the keys rules 27 allow on a form in REVIEW.
+        val sent = gateway.payloads.last { it.first == formKey }.second
+        assertEquals(setOf("status", "reviewedAt", "prefill", "lastModified"), sent.keys)
+        // The card learns the login's uid and keeps everything else.
+        val account = account(gateway)!!
+        assertEquals("FORM_SENT", account["state"])
+        assertEquals(formId, account["formId"])
+        assertEquals(UID, account["uid"])
+        assertEquals(1000.0, account["at"])
+        assertEquals("", account["volunteerId"])
+        assertTrue(host.created.isEmpty())
+    }
+
+    @Test
+    fun anEmptiedPrefillLeavesNoValueUnderADeepMerge() = runBlocking {
+        val gateway = FakeGateway().apply { deepMergeClaims = true }
+        val host = FakeHost(emptyList())
+        val clock = Clock(5_000_000L)
+        gateway.docs[formKey] = reviewDoc(clock.now)
+        val service = clocked(gateway, host, clock)
+        assertEquals(ReviewOutcome.DONE, service.reviewSignupForm(formId, accept = false))
+        assertNoPrefilledValue(gateway.docs[formKey]!!)
+        assertTrue(signupFormViewFromMap(formId, gateway.docs[formKey]!!)!!.prefill.isEmpty())
+
+        val form = service.createSignupForm(options = cardOptions)!!
+        assertTrue(service.cancelSignupForm(form.formId))
+        val cancelled = gateway.payloads.last { it.first == "volunteerSignupForms/${form.formId}" }.second
+        assertEquals(SIGNUP_PREFILL_KEYS, (cancelled["prefill"] as Map<*, *>).keys)
+        assertNoPrefilledValue(cancelled)
+    }
+
+    @Test
+    fun aValidatedFormBecomesAVolunteerAndTheCardIsActive() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val clock = Clock(System.currentTimeMillis())
+        gateway.docs[formKey] = reviewDoc(clock.now)
+        gateway.docs[cardKey] = card()
+        host.storage[ownPhoto] = byteArrayOf(1, 2, 3)
+        val service = clocked(gateway, host, clock).started(host)
+        var cardAtDelete: Map<*, *>? = null
+        gateway.afterWrite = { key -> if (key == formKey && gateway.docs[formKey] == null) cardAtDelete = account(gateway) }
+
+        assertEquals(ReviewOutcome.DONE, service.reviewSignupForm(formId, accept = true))
+        clock.now += 150_000
+        gateway.push("volunteerSignupForms")
+
+        val created = host.created.single()
+        assertEquals(UID, created.portalUid)
+        assertNull(gateway.docs[formKey])
+        assertEquals("ACTIVE", cardAtDelete!!["state"])
+        assertEquals(created.id, cardAtDelete!!["volunteerId"])
+        assertEquals(formId, cardAtDelete!!["formId"])
+        assertTrue(gateway.writes.lastIndexOf(cardKey) > gateway.writes.lastIndexOf(formKey))
+        assertFalse(host.storage.containsKey(ownPhoto))
+    }
+
+    @Test
+    fun aValidatedFormWaitsTwoMinutesForTheServerFromItsValidation() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val clock = Clock(System.currentTimeMillis())
+        gateway.docs[formKey] = reviewDoc(clock.now, status = "SUBMITTED") + ("reviewedAt" to clock.now - 60_000)
+        clocked(gateway, host, clock).started(host)
+        gateway.push("volunteerSignupForms")
+        assertTrue(host.created.isEmpty())
+        assertEquals("SUBMITTED", gateway.docs[formKey]!!["status"])
+
+        clock.now += 90_000
+        gateway.push("volunteerSignupForms")
+        assertEquals(1, host.created.size)
+    }
+
+    @Test
+    fun validatingAFormWhoseEmailIsAVolunteerLinksInsteadOfCreating() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(listOf(volunteer("V1", "Max@Example.org")))
+        val clock = Clock(System.currentTimeMillis())
+        gateway.docs[formKey] = reviewDoc(clock.now)
+        gateway.docs[cardKey] = card()
+        val service = clocked(gateway, host, clock).started(host)
+
+        assertEquals(ReviewOutcome.DONE, service.reviewSignupForm(formId, accept = true))
+        clock.now += 150_000
+        gateway.push("volunteerSignupForms")
+
+        assertTrue(host.created.isEmpty())
+        assertEquals(UID, host.volunteers.single().portalUid)
+        assertEquals("ACTIVE", account(gateway)!!["state"])
+        assertEquals("V1", account(gateway)!!["volunteerId"])
+        assertNull(gateway.docs[formKey])
+    }
+
+    @Test
+    fun refusingMakesItRefusedAndMarksTheCard() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val clock = Clock(5_000_000L)
+        gateway.docs[formKey] = reviewDoc(clock.now)
+        gateway.docs[cardKey] = card()
+
+        assertEquals(ReviewOutcome.DONE, clocked(gateway, host, clock).reviewSignupForm(formId, accept = false))
+        val doc = gateway.docs[formKey]!!
+        assertEquals("REFUSED", doc["status"])
+        assertEquals(clock.now, doc["refusedAt"])
+        assertEquals(clock.now, doc["lastModified"])
+        assertFalse("reviewedAt" in doc)
+        assertNoPrefilledValue(doc)
+        assertEquals(setOf("status", "refusedAt", "prefill", "lastModified"), gateway.payloads.last { it.first == formKey }.second.keys)
+        val account = account(gateway)!!
+        assertEquals("REFUSED", account["state"])
+        assertEquals(formId, account["formId"])
+        assertTrue(host.created.isEmpty())
+    }
+
+    @Test
+    fun aRefusedFormIsNeverProcessed() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val now = System.currentTimeMillis()
+        gateway.docs[formKey] = reviewDoc(now, status = "REFUSED") + ("refusedAt" to now)
+        // Refused after a claim was left behind: still not a stale claim.
+        gateway.docs["volunteerSignupForms/form00000102"] =
+            reviewDoc(now, status = "REFUSED") + mapOf("refusedAt" to now, "processingAt" to now - threeDays, "processingDevice" to "old")
+        clocked(gateway, host, Clock(now), retryMs = 30).started(host)
+        gateway.push("volunteerSignupForms")
+        delay(300)
+        assertTrue(host.created.isEmpty())
+        assertEquals("REFUSED", gateway.docs[formKey]!!["status"])
+        assertEquals("REFUSED", gateway.docs["volunteerSignupForms/form00000102"]!!["status"])
+    }
+
+    @Test
+    fun aRefusedFormIsCleanedAfterTwoMinutes() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val clock = Clock(System.currentTimeMillis())
+        gateway.docs[formKey] = reviewDoc(clock.now, status = "REFUSED") + ("refusedAt" to clock.now - 30_000)
+        gateway.docs[cardKey] = card()
+        host.storage[ownPhoto] = byteArrayOf(1, 2, 3)
+        var photoGoneAtDelete = false
+        gateway.afterWrite = { key -> if (key == formKey && gateway.docs[formKey] == null) photoGoneAtDelete = ownPhoto in host.storageDeletes }
+        clocked(gateway, host, clock).started(host)
+        gateway.push("volunteerSignupForms")
+        assertTrue(host.storageDeletes.isEmpty())
+        assertFalse(formKey in gateway.deleted)
+
+        clock.now += 120_000
+        gateway.push("volunteerSignupForms")
+        assertTrue(ownPhoto in host.storageDeletes)
+        assertTrue(formKey in gateway.deleted)
+        assertTrue(photoGoneAtDelete)
+        assertEquals("REFUSED", account(gateway)!!["state"])
+        assertTrue(host.created.isEmpty())
+    }
+
+    @Test
+    fun validateAndRefuseAtOnceOneWins() = runBlocking {
+        val gateway = FakeGateway()
+        val clock = Clock(5_000_000L)
+        gateway.docs[formKey] = reviewDoc(clock.now)
+        gateway.docs[cardKey] = card()
+        val first = clocked(gateway, FakeHost(emptyList()), clock)
+        val second = clocked(gateway, FakeHost(emptyList()), clock)
+        val accepting = async(Dispatchers.Default) { first.reviewSignupForm(formId, accept = true) }
+        val refusing = async(Dispatchers.Default) { second.reviewSignupForm(formId, accept = false) }
+        val accepted = accepting.await()
+        val refused = refusing.await()
+
+        assertEquals(setOf(ReviewOutcome.DONE, ReviewOutcome.ALREADY_HANDLED), setOf(accepted, refused))
+        val doc = gateway.docs[formKey]!!
+        if (accepted == ReviewOutcome.DONE) {
+            assertEquals("SUBMITTED", doc["status"])
+            assertFalse("refusedAt" in doc)
+            assertEquals("FORM_SENT", account(gateway)!!["state"])
+        } else {
+            assertEquals("REFUSED", doc["status"])
+            assertFalse("reviewedAt" in doc)
+            assertEquals("REFUSED", account(gateway)!!["state"])
+        }
+    }
+
+    @Test
+    fun aGuestFormCannotBeReviewed() = runBlocking {
+        val gateway = FakeGateway()
+        val clock = Clock(5_000_000L)
+        val doc = reviewDoc(clock.now) + ("holderType" to "GUEST")
+        gateway.docs[formKey] = doc
+        gateway.docs[cardKey] = card()
+        val service = clocked(gateway, FakeHost(emptyList()), clock)
+        assertEquals(ReviewOutcome.ALREADY_HANDLED, service.reviewSignupForm(formId, accept = true))
+        assertEquals(ReviewOutcome.ALREADY_HANDLED, service.reviewSignupForm(formId, accept = false))
+        assertEquals(doc, gateway.docs[formKey])
+        assertEquals(card(), gateway.docs[cardKey])
+    }
+
+    @Test
+    fun aFormThatIsNotInReviewCannotBeReviewed() = runBlocking {
+        for (status in listOf("OPEN", "SUBMITTED", "REFUSED")) {
+            val gateway = FakeGateway()
+            val clock = Clock(5_000_000L)
+            val doc = reviewDoc(clock.now, status = status)
+            gateway.docs[formKey] = doc
+            gateway.docs[cardKey] = card()
+            val service = clocked(gateway, FakeHost(emptyList()), clock)
+            assertEquals(ReviewOutcome.ALREADY_HANDLED, service.reviewSignupForm(formId, accept = true), status)
+            assertEquals(ReviewOutcome.ALREADY_HANDLED, service.reviewSignupForm(formId, accept = false), status)
+            assertEquals(doc, gateway.docs[formKey], status)
+            assertEquals(card(), gateway.docs[cardKey], status)
+        }
+        // A form that no longer exists was handled elsewhere.
+        assertEquals(ReviewOutcome.ALREADY_HANDLED, clocked(FakeGateway(), FakeHost(emptyList()), Clock(1L)).reviewSignupForm("missing", true))
+    }
+
+    @Test
+    fun aRefusedWriteIsAFailureNotAnAnswer() = runBlocking {
+        val gateway = FakeGateway().apply { claimsRefused = true }
+        val clock = Clock(5_000_000L)
+        gateway.docs[formKey] = reviewDoc(clock.now)
+        val service = clocked(gateway, FakeHost(emptyList()), clock)
+        // The form is still in REVIEW: nobody handled it, the write did not go through.
+        assertEquals(ReviewOutcome.FAILED, service.reviewSignupForm(formId, accept = true))
+        gateway.failServerReads = true
+        assertEquals(ReviewOutcome.FAILED, service.reviewSignupForm(formId, accept = false))
+        assertEquals("REVIEW", gateway.docs[formKey]!!["status"])
+    }
+
+    @Test
+    fun aCardThatIsGoneDoesNotStopTheAccount() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val clock = Clock(System.currentTimeMillis())
+        gateway.docs[formKey] = reviewDoc(clock.now)
+        gateway.docs[cardKey] = card()
+        gateway.deniedPaths += cardKey
+        val service = clocked(gateway, host, clock).started(host)
+
+        assertEquals(ReviewOutcome.DONE, service.reviewSignupForm(formId, accept = true))
+        clock.now += 150_000
+        gateway.push("volunteerSignupForms")
+        assertEquals(1, host.created.size)
+        assertNull(gateway.docs[formKey])
+        assertEquals(card(), gateway.docs[cardKey])
+
+        // A card that does not exist at all.
+        gateway.docs.remove(cardKey)
+        gateway.deniedPaths -= cardKey
+        gateway.docs["volunteerSignupForms/form00000103"] = reviewDoc(clock.now) + ("submittedUid" to "PortalUid000000000000002") +
+            ("email" to "other@example.org")
+        assertEquals(ReviewOutcome.DONE, service.reviewSignupForm("form00000103", accept = true))
+        clock.now += 150_000
+        gateway.push("volunteerSignupForms")
+        assertEquals(2, host.created.size)
+        assertNull(gateway.docs[cardKey])
+    }
+
+    @Test
+    fun aTombstoneGetsNoAccount() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val clock = Clock(System.currentTimeMillis())
+        val tombstone = mapOf("status" to "DELETED", "schema" to 1L, "lastModified" to 1.0)
+        gateway.docs[formKey] = reviewDoc(clock.now)
+        gateway.docs[cardKey] = tombstone
+        val service = clocked(gateway, host, clock).started(host)
+
+        assertEquals(ReviewOutcome.DONE, service.reviewSignupForm(formId, accept = true))
+        clock.now += 150_000
+        gateway.push("volunteerSignupForms")
+        assertEquals(1, host.created.size)
+        assertNull(gateway.docs[formKey])
+        assertEquals(tombstone, gateway.docs[cardKey])
+    }
+
+    @Test
+    fun aCardOfANewerFormIsLeftAlone() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val clock = Clock(System.currentTimeMillis())
+        val newer = card(cardFormId = "form00000999")
+        gateway.docs[formKey] = reviewDoc(clock.now)
+        gateway.docs[cardKey] = newer
+        val service = clocked(gateway, host, clock).started(host)
+
+        assertEquals(ReviewOutcome.DONE, service.reviewSignupForm(formId, accept = true))
+        clock.now += 150_000
+        gateway.push("volunteerSignupForms")
+        assertEquals(1, host.created.size)
+        assertEquals(newer, gateway.docs[cardKey])
+    }
+
+    @Test
+    fun anExpiredPrefilledFormIsRemovedByAnyDevice() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val now = System.currentTimeMillis()
+        gateway.docs[formKey] = mapOf(
+            "status" to "OPEN", "holderType" to "VOLUNTEER", "createdAt" to now - 8 * 86_400_000L,
+            "expiresAtMillis" to now - 86_400_000L, "prefill" to mapOf("firstName" to "Max"),
+        )
+        clocked(gateway, host, Clock(now), retryMs = 30).started(host)
+        gateway.push("volunteerSignupForms")
+        withTimeout(5_000) { while (formKey !in gateway.deleted) delay(20) }
+        assertNull(gateway.docs[formKey])
+    }
+
+    @Test
+    fun anExpiredPlainFormOfAnotherDeviceIsLeft() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val now = System.currentTimeMillis()
+        val plain = mapOf(
+            "status" to "OPEN", "holderType" to "VOLUNTEER", "createdAt" to now - 8 * 86_400_000L,
+            "expiresAtMillis" to now - 86_400_000L,
+        )
+        // An emptied prefill carries no value either.
+        val emptied = plain + ("prefill" to emptiedPrefill())
+        gateway.docs[formKey] = plain
+        gateway.docs["volunteerSignupForms/form00000104"] = emptied
+        // Not expired yet: kept whatever it carries.
+        gateway.docs["volunteerSignupForms/form00000105"] = plain + mapOf("expiresAtMillis" to now + 86_400_000L, "prefill" to mapOf("firstName" to "Max"))
+        clocked(gateway, host, Clock(now), retryMs = 30).started(host)
+        gateway.push("volunteerSignupForms")
+        delay(300)
+        assertTrue(gateway.deleted.none { it.startsWith("volunteerSignupForms/") })
+        assertEquals(plain, gateway.docs[formKey])
+    }
+
+    @Test
+    fun aCancelledFormIsRemoved() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val now = System.currentTimeMillis()
+        gateway.docs[formKey] = mapOf("status" to "CANCELLED", "holderType" to "VOLUNTEER", "expiresAtMillis" to now + 86_400_000L, "prefill" to emptiedPrefill())
+        clocked(gateway, host, Clock(now), retryMs = 30).started(host)
+        gateway.push("volunteerSignupForms")
+        withTimeout(5_000) { while (formKey !in gateway.deleted) delay(20) }
+        assertNull(gateway.docs[formKey])
+    }
+
+    @Test
+    fun theSignupPhotoIsReadOnlyFromTheFormsOwnPath() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList())
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 1)
+        host.storage[ownPhoto] = jpeg
+        host.storage["orgs/$ORG/portalPhotos/other.jpg"] = jpeg
+        val service = clocked(gateway, host, Clock(1L))
+        val form = signupFormViewFromMap(formId, reviewDoc(1L))!!
+        assertTrue(jpeg.contentEquals(service.signupPhoto(form)))
+        assertNull(service.signupPhoto(form.copy(photoPath = "orgs/$ORG/portalPhotos/other.jpg")))
+        assertNull(service.signupPhoto(form.copy(status = "SUBMITTED")))
+        host.storage[ownPhoto] = byteArrayOf(1, 2, 3)
+        assertNull(service.signupPhoto(form))
     }
 
     // endregion

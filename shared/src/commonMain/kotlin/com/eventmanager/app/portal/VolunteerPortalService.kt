@@ -11,6 +11,14 @@ import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.remote.FirestoreGateway
 import com.eventmanager.app.data.utils.DateTimeUtils
 import com.eventmanager.app.data.utils.NanoIdGenerator
+import com.eventmanager.app.onboarding.OnboardingAccount
+import com.eventmanager.app.onboarding.OnboardingAccountState
+import com.eventmanager.app.onboarding.OnboardingPaths
+import com.eventmanager.app.onboarding.OnboardingStatus
+import com.eventmanager.app.onboarding.accountFromMap
+import com.eventmanager.app.onboarding.accountPatch
+import com.eventmanager.app.onboarding.activePatch
+import com.eventmanager.app.onboarding.refusedPatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job as CoroutineJob
@@ -241,6 +249,7 @@ class VolunteerPortalService(
             _signupForms.value = docs.mapNotNull { (id, data) -> signupFormViewFromMap(id, data) }
             _signupFormsLoaded.value = true
             processSignups(docs)
+            cleanupRefusedForms(docs)
         }?.let { listeners += it }
         gateway.listenCollection(orgId, GuestListEdit.COLLECTION) { docs ->
             latestListEditDocs = docs
@@ -283,6 +292,7 @@ class VolunteerPortalService(
                 staleTick.update { it + 1 }
                 runCatchingLogged("retry") {
                     processSignups(latestSignupDocs)
+                    cleanupRefusedForms(latestSignupDocs)
                     processRequests(latestRequestDocs)
                     processListEdits(latestListEditDocs)
                     processClaims(latestClaimDocs)
@@ -368,7 +378,7 @@ class VolunteerPortalService(
                 claimable = { it["status"] == VolunteerSignupForm.STATUS_OPEN },
                 claimFields = mapOf(
                     "status" to VolunteerSignupForm.STATUS_CANCELLED,
-                    "prefill" to emptyMap<String, Any?>(),
+                    "prefill" to emptiedPrefill(),
                     "lastModified" to clock(),
                 ),
             )
@@ -416,10 +426,9 @@ class VolunteerPortalService(
 
     private suspend fun processSignups(docs: List<Pair<String, Map<String, Any?>>>) {
         for ((formId, data) in docs) {
-            val status = data["status"]?.toString().orEmpty()
-            val retryable = status == VolunteerSignupForm.STATUS_SUBMITTED || isStaleProcessing(data)
-            if (!retryable) continue
-            if (isFreshForServer(data["submittedAt"])) continue
+            if (!isProcessable(data)) continue
+            // The server's grace runs from the validation when there was one.
+            if (isFreshForServer(data["reviewedAt"]?.takeIf { firestoreMillisOf(it) != null } ?: data["submittedAt"])) continue
             // Guest space off: guest registrations wait, like the guest requests.
             if (isGuestSignup(data) && !host.guestPortalEnabled()) continue
             mutex.withLock { runCatchingLogged("signup $formId") { processSignup(formId) } }
@@ -432,10 +441,7 @@ class VolunteerPortalService(
             orgId,
             VolunteerSignupForm.COLLECTION,
             formId,
-            claimable = {
-                (it["status"] == VolunteerSignupForm.STATUS_SUBMITTED || isStaleProcessing(it)) &&
-                    (!isGuestSignup(it) || host.guestPortalEnabled())
-            },
+            claimable = { isProcessable(it) && (!isGuestSignup(it) || host.guestPortalEnabled()) },
             claimFields = processingFields(now),
         ) ?: return
         val submission = PortalInputValidator.parseSignup(formId, orgId, claimed.withStatus(VolunteerSignupForm.STATUS_SUBMITTED))
@@ -452,7 +458,10 @@ class VolunteerPortalService(
         }
         val all = host.volunteers()
         val alreadyLinked = all.firstOrNull { it.portalUid == submission.uid }
-        if (alreadyLinked == null) {
+        val volunteerId: String
+        if (alreadyLinked != null) {
+            volunteerId = alreadyLinked.id
+        } else {
             val sameEmail = all.firstOrNull {
                 it.email.trim().equals(submission.email, ignoreCase = true) && it.portalUid.isBlank() &&
                     (it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId)
@@ -464,6 +473,7 @@ class VolunteerPortalService(
                 if (!host.saveVolunteer(linked)) return
                 if (photo != null && linked.profilePhotoPath.isBlank()) host.attachVolunteerPhoto(linked, photo)
                 applyGoogleAddressRule(linked.id)
+                volunteerId = linked.id
             } else {
                 val created = host.createVolunteer(
                     Volunteer(
@@ -480,11 +490,184 @@ class VolunteerPortalService(
                     ),
                     photo,
                 ) ?: return
-                println("Portal: registered volunteer ${created.name} from link $formId")
+                println("Portal: registered a volunteer from link $formId")
                 applyGoogleAddressRule(created.id)
+                volunteerId = created.id
             }
         }
+        onboardingPersonOf(claimed)?.let { writeCard(it, formId, activePatch(formId, volunteerId, now)) }
         finishSignup(formId, submission.photoPath)
+    }
+
+    /**
+     * Only a SUBMITTED form or a stale claim is ever processed. REVIEW, REFUSED and CANCELLED never are, whatever
+     * else the document carries (a refused form with an old `processingAt` is not a stale claim).
+     */
+    private fun isProcessable(data: Map<String, Any?>): Boolean {
+        val status = data["status"]?.toString().orEmpty()
+        if (status in NEVER_PROCESSED) return false
+        return status == VolunteerSignupForm.STATUS_SUBMITTED || isStaleProcessing(data)
+    }
+
+    /** The card a volunteer form names, or null (a guest form, or a form made outside the Intégration board). */
+    private fun onboardingPersonOf(data: Map<String, Any?>): String? {
+        if (isGuestSignup(data)) return null
+        return (data["onboardingPersonId"] as? String)?.trim()?.takeIf { it.isNotEmpty() && '/' !in it }
+    }
+
+    /**
+     * Best effort: merges [patch] into the card [personId] in one transaction, only while the card is ACTIVE or
+     * ARCHIVED and does not name another form, and only when [accepts] its current account. A missing card, a
+     * tombstone or a refused write changes nothing and never stops the caller.
+     */
+    private suspend fun writeCard(
+        personId: String,
+        formId: String,
+        patch: Map<String, Any?>,
+        accepts: (OnboardingAccount) -> Boolean = { true },
+    ) {
+        try {
+            gateway.claimDocument(
+                orgId,
+                OnboardingPaths.PEOPLE,
+                personId,
+                claimable = { card ->
+                    val status = card["status"]
+                    val account = accountFromMap(card["noctulist"])
+                    (status == OnboardingStatus.ACTIVE.name || status == OnboardingStatus.ARCHIVED.name) &&
+                        (account.formId.isBlank() || account.formId == formId) &&
+                        accepts(account)
+                },
+                claimFields = patch,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Portal: card update failed for link $formId: ${e::class.simpleName}")
+        }
+    }
+
+    /**
+     * REVIEW to SUBMITTED ([accept]) or REFUSED, in one transaction. Never touches a form in another status nor a
+     * guest form. Writes only `status`, `reviewedAt` or `refusedAt`, `prefill` and `lastModified`; the card follows
+     * (best effort), the processing and the clean-up do the rest.
+     */
+    suspend fun reviewSignupForm(formId: String, accept: Boolean): ReviewOutcome {
+        val id = formId.trim()
+        if (id.isBlank() || id == VolunteerSignupForm.RULES_PROBE) return ReviewOutcome.ALREADY_HANDLED
+        val now = clock()
+        val fields = if (accept) {
+            mapOf(
+                "status" to VolunteerSignupForm.STATUS_SUBMITTED,
+                "reviewedAt" to now,
+                "prefill" to emptiedPrefill(),
+                "lastModified" to now,
+            )
+        } else {
+            mapOf(
+                "status" to VolunteerSignupForm.STATUS_REFUSED,
+                "refusedAt" to now,
+                "prefill" to emptiedPrefill(),
+                "lastModified" to now,
+            )
+        }
+        val claimed = try {
+            gateway.claimDocument(orgId, VolunteerSignupForm.COLLECTION, id, claimable = ::isReviewable, claimFields = fields)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Portal: signup review failed for $id: ${e::class.simpleName}")
+            return ReviewOutcome.FAILED
+        } ?: return unclaimedOutcome(id)
+        println("Portal: signup form $id ${if (accept) "validated" else "refused"}")
+        val personId = onboardingPersonOf(claimed) ?: return ReviewOutcome.DONE
+        if (accept) {
+            markCardUid(personId, id, (claimed["submittedUid"] as? String).orEmpty().trim(), now)
+        } else {
+            writeCard(personId, id, refusedPatch(id, now))
+        }
+        return ReviewOutcome.DONE
+    }
+
+    private fun isReviewable(data: Map<String, Any?>): Boolean =
+        data["status"] == VolunteerSignupForm.STATUS_REVIEW && !isGuestSignup(data)
+
+    /**
+     * The gateway answers null both when another device won and when the write itself was refused or offline:
+     * a form still in REVIEW on the server means nobody handled it, so it is a failure, not an answer.
+     */
+    private suspend fun unclaimedOutcome(formId: String): ReviewOutcome {
+        val current = try {
+            gateway.readDocumentFromServerOrThrow(orgId, VolunteerSignupForm.COLLECTION, formId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return ReviewOutcome.FAILED
+        }
+        return if (current != null && isReviewable(current)) ReviewOutcome.FAILED else ReviewOutcome.ALREADY_HANDLED
+    }
+
+    /** After a validation: the card keeps its stored account and learns the login's uid, unless it changed meanwhile. */
+    private suspend fun markCardUid(personId: String, formId: String, uid: String, now: Long) {
+        if (uid.isBlank()) return
+        val stored = try {
+            gateway.readDocumentFromServerOrThrow(orgId, OnboardingPaths.PEOPLE, personId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Portal: card read failed for link $formId: ${e::class.simpleName}")
+            null
+        } ?: return
+        val account = accountFromMap(stored["noctulist"])
+        if (account.formId != formId) return
+        // The transaction only writes over the very account read here.
+        writeCard(personId, formId, accountPatch(account.copy(uid = uid), now)) { it == account }
+    }
+
+    /** JPEG bytes of the photo a form in REVIEW carries, or null. Only the form's own upload path is ever read. */
+    suspend fun signupPhoto(form: SignupFormView): ByteArray? {
+        if (form.status != VolunteerSignupForm.STATUS_REVIEW || form.guest) return null
+        val own = VolunteerSignupForm.photoStoragePath(orgId, form.formId)
+        if (form.photoPath != own) return null
+        val bytes = try {
+            host.downloadStorage(own)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Portal: signup photo read failed for ${form.formId}: ${e::class.simpleName}")
+            null
+        } ?: return null
+        return bytes.takeIf { isJpeg(it) }
+    }
+
+    /**
+     * A refused form is never claimed: once its refusal is older than [DEVICE_GRACE_MS] (or undated), the card is
+     * marked, the form's own photo deleted, then the document. A device whose role may not delete changes nothing.
+     */
+    private suspend fun cleanupRefusedForms(docs: List<Pair<String, Map<String, Any?>>>) {
+        for ((formId, data) in docs) {
+            if (data["status"] != VolunteerSignupForm.STATUS_REFUSED) continue
+            if (isFreshForServer(data["refusedAt"])) continue
+            mutex.withLock { runCatchingLogged("refused signup $formId") { cleanRefused(formId, data) } }
+        }
+    }
+
+    private suspend fun cleanRefused(formId: String, data: Map<String, Any?>) {
+        onboardingPersonOf(data)?.let { personId ->
+            writeCard(personId, formId, refusedPatch(formId, clock())) {
+                !(it.state == OnboardingAccountState.REFUSED && it.formId == formId)
+            }
+        }
+        runCatching { host.deleteStorage(VolunteerSignupForm.photoStoragePath(orgId, formId)) }
+        try {
+            gateway.deleteDocument(orgId, VolunteerSignupForm.COLLECTION, formId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Portal: refused signup form delete failed for $formId: ${e::class.simpleName}")
+            return
+        }
+        host.savePendingSignupForms(host.loadPendingSignupForms().filterNot { it.formId == formId })
     }
 
     /**
@@ -538,9 +721,27 @@ class VolunteerPortalService(
         host.savePendingSignupForms(host.loadPendingSignupForms().filterNot { it.formId == formId })
     }
 
-    /** The device that created a link removes it once it expired unanswered. */
+    /**
+     * The device that created a link removes it once it expired unanswered. Any device removes a CANCELLED form,
+     * and an expired OPEN form that still carries a prefilled value, so no prefilled value outlives its link.
+     */
     private suspend fun cleanupExpiredForms() {
         val now = clock()
+        for ((formId, data) in latestSignupDocs) {
+            if (formId == VolunteerSignupForm.RULES_PROBE) continue
+            val status = data["status"]?.toString()
+            val expiresAt = firestoreMillisOf(data["expiresAtMillis"])
+            val stale = status == VolunteerSignupForm.STATUS_CANCELLED ||
+                (status == VolunteerSignupForm.STATUS_OPEN && expiresAt != null && now >= expiresAt && hasPrefilledValue(data["prefill"]))
+            if (!stale) continue
+            try {
+                gateway.deleteDocument(orgId, VolunteerSignupForm.COLLECTION, formId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                println("Portal: stale signup form delete failed for $formId: ${e::class.simpleName}")
+            }
+        }
         val pending = host.loadPendingSignupForms()
         val expired = pending.filter { it.orgId == orgId && it.isExpiredAt(now) }
         if (expired.isEmpty()) return
@@ -2176,6 +2377,12 @@ class VolunteerPortalService(
 
     companion object {
         private const val STATUS_PROCESSING = "PROCESSING"
+        /** Form statuses no device ever claims nor processes. */
+        private val NEVER_PROCESSED = setOf(
+            VolunteerSignupForm.STATUS_REVIEW,
+            VolunteerSignupForm.STATUS_REFUSED,
+            VolunteerSignupForm.STATUS_CANCELLED,
+        )
         const val BRANDING_COLLECTION = "portalBranding"
         const val BRANDING_DOC = "default"
         const val MAIL_COLLECTION = "portalMail"
@@ -2218,6 +2425,8 @@ class VolunteerPortalService(
             }.getOrDefault(emptyMap())
     }
 }
+
+enum class ReviewOutcome { DONE, ALREADY_HANDLED, FAILED }
 
 enum class SignupFormState { Waiting, Submitted, Completed, Expired, ToReview, Refused }
 

@@ -37,6 +37,18 @@ class SignupFormViewTest {
     }
 
     @Test
+    fun anEmptiedPrefillReadsAsNoPrefill() {
+        assertEquals(SIGNUP_PREFILL_KEYS, emptiedPrefill().keys)
+        assertTrue(emptiedPrefill().values.all { it.isEmpty() })
+        assertFalse(hasPrefilledValue(emptiedPrefill()))
+        assertEquals(emptyMap(), signupFormViewFromMap("f1", doc("REFUSED", mapOf("prefill" to emptiedPrefill())))!!.prefill)
+        val partly = signupFormViewFromMap("f1", doc("OPEN", mapOf("prefill" to mapOf("firstName" to "Léa", "email" to " "))))!!
+        assertEquals(mapOf("firstName" to "Léa"), partly.prefill)
+        assertTrue(hasPrefilledValue(mapOf("firstName" to "", "email" to "lea@example.org")))
+        assertFalse(hasPrefilledValue(null))
+    }
+
+    @Test
     fun prefillKeepsKnownKeysOnly() {
         val form = signupFormViewFromMap(
             "f1",

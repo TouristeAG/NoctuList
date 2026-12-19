@@ -105,13 +105,20 @@ internal class FakeGateway : NoOpFirestoreGateway() {
     ): Map<String, Any?>? {
         if (claimsRefused) return null
         val key = "$collection/$docId"
+        // The real gateway swallows a refused transaction and answers null.
+        if (key in deniedPaths) return null
         synchronized(docs) {
             val current = docs[key] ?: return null
             if (!claimable(current)) return null
-            docs[key] = current + claimFields
+            docs[key] = if (deepMergeClaims) deepMerge(current, claimFields) else current + claimFields
+            writes += key
+            payloads += key to claimFields
             return current
         }
     }
+
+    /** Claims merge map fields key by key, as a Firestore `set(merge = true)` may; off: a map field is replaced whole. */
+    @Volatile var deepMergeClaims = false
 
     private fun deepMerge(base: Map<String, Any?>, patch: Map<String, Any?>): Map<String, Any?> {
         val out = base.toMutableMap()

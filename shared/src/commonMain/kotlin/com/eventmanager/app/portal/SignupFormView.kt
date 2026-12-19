@@ -26,6 +26,15 @@ data class SignupFormView(
 /** The keys a form may be prefilled with, as the public page reads them. */
 val SIGNUP_PREFILL_KEYS: Set<String> = setOf("firstName", "lastName", "email", "phone", "dateOfBirth", "gender")
 
+/**
+ * `prefill` as written when a form is validated, refused or cancelled: every known key set to "". A merge write
+ * overwrites each value whether it merges maps key by key or replaces the map, so no prefilled value survives.
+ */
+fun emptiedPrefill(): Map<String, String> = SIGNUP_PREFILL_KEYS.associateWith { "" }
+
+/** True when [prefill] (a raw `prefill` field) holds at least one non-blank value. */
+fun hasPrefilledValue(prefill: Any?): Boolean = (prefill as? Map<*, *>)?.values?.any { it is String && it.isNotBlank() } == true
+
 private fun Any?.text(): String = this as? String ?: ""
 
 private fun Any?.millis(): Long = firestoreMillisOf(this) ?: 0L
@@ -36,7 +45,7 @@ fun signupFormViewFromMap(formId: String, map: Map<String, Any?>): SignupFormVie
     val status = (map["status"] as? String)?.takeIf { it.isNotBlank() } ?: return null
     val prefill = (map["prefill"] as? Map<*, *>)
         ?.entries
-        ?.mapNotNull { (k, v) -> if (k is String && k in SIGNUP_PREFILL_KEYS && v is String) k to v else null }
+        ?.mapNotNull { (k, v) -> if (k is String && k in SIGNUP_PREFILL_KEYS && v is String && v.isNotBlank()) k to v else null }
         ?.toMap()
         ?: emptyMap()
     return SignupFormView(
