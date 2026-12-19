@@ -1,9 +1,12 @@
 package com.eventmanager.app.onboarding
 
+import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.portal.SignupFormView
 import com.eventmanager.app.portal.VolunteerSignupForm
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class OnboardingAccountLogicTest {
     private val sentAt = 1_766_000_000_000L
@@ -115,5 +118,77 @@ class OnboardingAccountLogicTest {
             ),
             refusedPatch("form-1", 8L),
         )
+    }
+
+    // ---- Duplicates ----
+
+    private val fields = listOf(
+        OnboardingField("f_email", "E-mail", OnboardingTarget.EMAIL, true, true, ""),
+        OnboardingField("f_phone", "Téléphone", OnboardingTarget.PHONE, true, true, ""),
+    )
+
+    private fun card(email: String, phone: String) = OnboardingPerson(
+        id = "p1", status = OnboardingStatus.ACTIVE, columnId = "c", order = 0.0, seen = true,
+        createdAt = 1L, archivedAt = 0L, lastModified = 1L, source = OnboardingSource(OnboardingSourceKind.MANUAL),
+        fields = mapOf("f_email" to email, "f_phone" to phone), edited = emptySet(), checks = emptyMap(), note = "",
+    )
+
+    private fun volunteer(id: String, email: String = "", phone: String = "", org: String = "org-a") =
+        Volunteer(id = id, name = id, lastNameAbbreviation = "", email = email, phoneNumber = phone, firebaseOrgId = org)
+
+    @Test
+    fun sameEmailInAnotherCaseIsADuplicate() {
+        assertEquals("lea@example.org", emailKey("  Lea@Example.ORG "))
+        val matches = volunteerMatches(card("Lea@Example.org", ""), fields, listOf(volunteer("v1", email = " lea@example.ORG")), "org-a")
+        assertEquals(listOf("v1" to DuplicateReason.EMAIL), matches.map { it.volunteer.id to it.reason })
+    }
+
+    @Test
+    fun anInternationalAndANationalNumberMatch() {
+        assertEquals("41795550142", phoneKey("+41 79 555 01 42"))
+        assertEquals("795550142", phoneKey("079 555 01 42"))
+        assertEquals("41795550142", phoneKey("0041795550142"))
+        assertTrue(phonesMatch("+41 79 555 01 42", "079 555 01 42"))
+        assertTrue(phonesMatch("0041795550142", "+41 79 555 01 42"))
+        assertTrue(phonesMatch("079 555 01 42", "0041795550142"))
+        val matches = volunteerMatches(card("", "079 555 01 42"), fields, listOf(volunteer("v1", phone = "+41795550142")), "org-a")
+        assertEquals(listOf("v1" to DuplicateReason.PHONE), matches.map { it.volunteer.id to it.reason })
+    }
+
+    @Test
+    fun shortNumbersNeverMatchByTheirEnd() {
+        assertFalse(phonesMatch("5550142", "+41795550142"))
+        assertFalse(phonesMatch("", ""))
+        assertFalse(phonesMatch("abc", "abc"))
+        assertTrue(phonesMatch("5550142", "555 01 42"))
+    }
+
+    @Test
+    fun aBlankEmailMatchesNobody() {
+        val volunteers = listOf(volunteer("v1", email = ""), volunteer("v2", email = "  "))
+        assertTrue(volunteerMatches(card(" ", ""), fields, volunteers, "org-a").isEmpty())
+    }
+
+    @Test
+    fun aVolunteerOfAnotherOrganisationIsNotADuplicate() {
+        val volunteers = listOf(
+            volunteer("other", email = "lea@example.org", org = "org-b"),
+            volunteer("legacy", email = "lea@example.org", org = ""),
+        )
+        assertEquals(listOf("legacy"), volunteerMatches(card("lea@example.org", ""), fields, volunteers, "org-a").map { it.volunteer.id })
+    }
+
+    @Test
+    fun emailMatchesComeFirstAndThreeAtMost() {
+        val volunteers = listOf(
+            volunteer("phone1", phone = "079 555 01 42"),
+            volunteer("mail1", email = "lea@example.org"),
+            volunteer("both", email = "LEA@example.org", phone = "+41795550142"),
+            volunteer("mail2", email = "lea@example.org"),
+            volunteer("none", email = "ana@example.org", phone = "078 000 00 00"),
+        )
+        val matches = volunteerMatches(card("lea@example.org", "+41 79 555 01 42"), fields, volunteers, "org-a")
+        assertEquals(listOf("mail1", "both", "mail2"), matches.map { it.volunteer.id })
+        assertEquals(DuplicateReason.BOTH, matches[1].reason)
     }
 }

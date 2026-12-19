@@ -1,5 +1,6 @@
 package com.eventmanager.app.onboarding
 
+import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.remote.firestoreMillis
 import com.eventmanager.app.portal.SignupFormView
 import com.eventmanager.app.portal.VolunteerSignupForm
@@ -46,3 +47,54 @@ fun activePatch(formId: String, volunteerId: String, now: Long): Map<String, Any
 
 fun refusedPatch(formId: String, now: Long): Map<String, Any?> =
     accountPatch(OnboardingAccount(OnboardingAccountState.REFUSED, formId, "", now, ""), now)
+
+// ---- Duplicates ----
+
+enum class DuplicateReason { EMAIL, PHONE, BOTH }
+
+data class VolunteerMatch(val volunteer: Volunteer, val reason: DuplicateReason)
+
+private const val MAX_MATCHES = 3
+private const val MIN_PHONE_SUFFIX = 8
+
+fun emailKey(text: String): String = text.trim().lowercase()
+
+/** Digits only, without a leading `00`, then without one leading `0`. */
+fun phoneKey(text: String): String = text.filter { it in '0'..'9' }.removePrefix("00").removePrefix("0")
+
+/** Both keys non-empty, and equal, or the longer ends with the shorter when the shorter has at least 8 digits. */
+fun phonesMatch(a: String, b: String): Boolean {
+    val x = phoneKey(a)
+    val y = phoneKey(b)
+    if (x.isEmpty() || y.isEmpty()) return false
+    if (x == y) return true
+    val (shorter, longer) = if (x.length <= y.length) x to y else y to x
+    return shorter.length >= MIN_PHONE_SUFFIX && longer.endsWith(shorter)
+}
+
+/** Volunteers of [orgId] with the card's e-mail or phone; e-mail matches first, three at most. */
+fun volunteerMatches(
+    person: OnboardingPerson,
+    fields: List<OnboardingField>,
+    volunteers: List<Volunteer>,
+    orgId: String,
+): List<VolunteerMatch> {
+    val email = emailKey(valueOf(person, fields, OnboardingTarget.EMAIL))
+    val phone = valueOf(person, fields, OnboardingTarget.PHONE)
+    return volunteers
+        .asSequence()
+        .filter { it.firebaseOrgId.isBlank() || it.firebaseOrgId == orgId }
+        .mapNotNull { v ->
+            val byEmail = email.isNotEmpty() && emailKey(v.email) == email
+            val byPhone = phonesMatch(phone, v.phoneNumber)
+            when {
+                byEmail && byPhone -> VolunteerMatch(v, DuplicateReason.BOTH)
+                byEmail -> VolunteerMatch(v, DuplicateReason.EMAIL)
+                byPhone -> VolunteerMatch(v, DuplicateReason.PHONE)
+                else -> null
+            }
+        }
+        .sortedBy { if (it.reason == DuplicateReason.PHONE) 1 else 0 }
+        .take(MAX_MATCHES)
+        .toList()
+}
