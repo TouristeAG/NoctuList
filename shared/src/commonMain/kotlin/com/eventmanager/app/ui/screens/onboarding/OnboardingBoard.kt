@@ -171,9 +171,13 @@ internal fun OnboardingBoardRow(
             }
         }
         // Desktop: a scrollbar under the columns when they do not fit (nothing on Android, where a swipe scrolls).
+        // It starts after the admin shell's scanner button, as the footer does.
         BoardHorizontalScrollbar(
             scroll = scroll,
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = maxOf(20.dp, FooterStartClearance), end = 20.dp, top = 2.dp, bottom = 2.dp),
         )
     }
 }

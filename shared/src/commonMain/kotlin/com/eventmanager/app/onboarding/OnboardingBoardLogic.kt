@@ -123,8 +123,13 @@ fun onboardingServiceWanted(
  * what keeps the board closed and what the auth screen's Back reads; [previousOrgId] is the organisation
  * the admin had authenticated for, null when the admin was not scoped to any.
  */
-data class AdminOrgSwitchState(val previousOrgId: String? = null, val awaitingAuth: Boolean = false) {
-    val pending: Boolean get() = awaitingAuth || previousOrgId != null
+data class AdminOrgSwitchState(
+    val previousOrgId: String? = null,
+    val awaitingAuth: Boolean = false,
+    /** A cancel is switching back to [previousOrgId]'s organisation; the switch stays pending until it lands. */
+    val isRestoring: Boolean = false,
+) {
+    val pending: Boolean get() = awaitingAuth || previousOrgId != null || isRestoring
 
     val orgToRestore: String get() = previousOrgId?.trim().orEmpty()
 
@@ -134,10 +139,31 @@ data class AdminOrgSwitchState(val previousOrgId: String? = null, val awaitingAu
     /** Authenticated, cancelled, failed, or the device went back to Welcome. */
     fun cleared(): AdminOrgSwitchState = AdminOrgSwitchState()
 
+    /** What Back on the auth screen does with this switch. */
+    fun cancel(): AdminOrgSwitchCancel = when {
+        isRestoring -> AdminOrgSwitchCancel.IGNORE
+        restoresAdminArea -> AdminOrgSwitchCancel.RESTORE
+        else -> AdminOrgSwitchCancel.LEAVE_AREA
+    }
+
+    /** While the cancel switches back: still pending, so nothing of either organisation starts. */
+    fun restoring(): AdminOrgSwitchState = AdminOrgSwitchState(awaitingAuth = true, isRestoring = true)
+
     companion object {
         fun started(authOrg: String): AdminOrgSwitchState =
             AdminOrgSwitchState(previousOrgId = authOrg.trim().takeIf { it.isNotBlank() }, awaitingAuth = true)
     }
+}
+
+enum class AdminOrgSwitchCancel {
+    /** No organisation to return to: the admin area is left (Welcome) before anything is re-evaluated. */
+    LEAVE_AREA,
+
+    /** Switch back to the organisation the admin had authenticated for, then return to the admin area. */
+    RESTORE,
+
+    /** A restore is already running: a second Back does nothing. */
+    IGNORE,
 }
 
 fun unseenCount(people: List<OnboardingPerson>): Int =

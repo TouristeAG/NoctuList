@@ -205,16 +205,25 @@ fun onboardingRulesOutdatedText(isOrgAdmin: Boolean): String =
 /** The icon of the "rules too old" state, on the board and on the settings page: not the offline cloud. */
 val OnboardingRulesIcon: ImageVector get() = Icons.Outlined.Shield
 
-/** Whether the signed-in account is an admin of the organisation, read from the server; false until known. */
+/**
+ * Whether the signed-in account is an admin of the organisation, read from the server: null until known,
+ * false when the read fails (the member wording is then shown).
+ */
 @Composable
-private fun rememberIsOrgAdmin(): Boolean {
+private fun rememberIsOrgAdmin(): Boolean? {
     val platformContext = LocalPlatformContext.current
-    var isOrgAdmin by remember { mutableStateOf(false) }
+    var isOrgAdmin by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(platformContext) {
-        isOrgAdmin = withContext(Dispatchers.Default) {
-            val settings = settingsManagerFor(platformContext)
-            settings.getBackendType() == BackendType.FIREBASE &&
-                FirebaseOrgAdminAccess.currentUserIsOrgAdmin(platformContext, settings)
+        isOrgAdmin = try {
+            withContext(Dispatchers.Default) {
+                val settings = settingsManagerFor(platformContext)
+                settings.getBackendType() == BackendType.FIREBASE &&
+                    FirebaseOrgAdminAccess.currentUserIsOrgAdmin(platformContext, settings)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            false
         }
     }
     return isOrgAdmin
@@ -235,7 +244,15 @@ fun OnboardingScreen(viewModel: EventManagerViewModel, isPhone: Boolean, modifie
                     CircularProgressIndicator()
                 }
                 OnboardingNoService.UNAVAILABLE -> UnavailableContent(compact)
-                OnboardingNoService.RULES_OUTDATED -> RulesOutdatedContent(compact, onboardingRulesOutdatedText(rememberIsOrgAdmin()))
+                OnboardingNoService.RULES_OUTDATED -> {
+                    // Neither wording before the role is known: the same wait as while loading.
+                    val isOrgAdmin = rememberIsOrgAdmin()
+                    if (isOrgAdmin == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    } else {
+                        RulesOutdatedContent(compact, onboardingRulesOutdatedText(isOrgAdmin))
+                    }
+                }
             }
         } else {
             OnboardingServiceContent(current, compact, readOnly)

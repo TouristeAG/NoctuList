@@ -73,4 +73,24 @@ class OnboardingServiceWantedTest {
         assertFalse(cleared.pending)
         assertTrue(onboardingServiceWanted(adminPanelActive = true, adminOnScreen = true, spaceEnabled = true, orgId = "org2", reauthPending = cleared.pending))
     }
+
+    @Test
+    fun cancellingWithNothingToRestoreLeavesTheAdminArea() {
+        assertEquals(AdminOrgSwitchCancel.LEAVE_AREA, AdminOrgSwitchState.started(authOrg = "").cancel())
+    }
+
+    @Test
+    fun cancellingWithAnOrganisationToRestoreRestoresItAndStaysPending() {
+        val state = AdminOrgSwitchState.started(authOrg = "org1")
+        assertEquals(AdminOrgSwitchCancel.RESTORE, state.cancel())
+        val restoring = state.restoring()
+        assertTrue(restoring.pending)
+        assertFalse(onboardingServiceWanted(adminPanelActive = true, adminOnScreen = true, spaceEnabled = true, orgId = "org2", reauthPending = restoring.pending))
+    }
+
+    @Test
+    fun aSecondCancelDuringARestoreIsIgnored() {
+        val restoring = AdminOrgSwitchState.started(authOrg = "org1").restoring()
+        assertEquals(AdminOrgSwitchCancel.IGNORE, restoring.cancel())
+    }
 }

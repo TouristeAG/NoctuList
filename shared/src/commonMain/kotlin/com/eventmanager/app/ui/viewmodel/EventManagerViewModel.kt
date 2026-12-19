@@ -630,20 +630,31 @@ class EventManagerViewModel(
      */
     fun cancelAdminOrgSwitchReauth(onDone: (backToAdminArea: Boolean) -> Unit = {}) {
         val switch = adminOrgSwitch
-        if (!switch.restoresAdminArea) {
-            adminOrgSwitch = switch.cleared()
-            ensureOnboardingService()
-            onDone(false)
-            return
-        }
-        // Still pending (awaiting) until the previous organisation is back.
-        adminOrgSwitch = com.eventmanager.app.onboarding.AdminOrgSwitchState(awaitingAuth = true)
-        viewModelScope.launch {
-            switchFirebaseOrg(switch.orgToRestore)
-            // Back on the organisation the admin authenticated for.
-            adminOrgSwitch = adminOrgSwitch.cleared()
-            ensureOnboardingService()
-            onDone(true)
+        when (switch.cancel()) {
+            com.eventmanager.app.onboarding.AdminOrgSwitchCancel.IGNORE -> return
+            com.eventmanager.app.onboarding.AdminOrgSwitchCancel.LEAVE_AREA -> {
+                // The active organisation is already the new one: leave the admin area first, so the board
+                // never starts there before anyone authenticated for it.
+                onAdminAreaLeft()
+                onDone(false)
+            }
+            com.eventmanager.app.onboarding.AdminOrgSwitchCancel.RESTORE -> {
+                // Still pending until the previous organisation is back.
+                adminOrgSwitch = switch.restoring()
+                viewModelScope.launch {
+                    val result = switchFirebaseOrg(switch.orgToRestore)
+                    if (result is SyncResult.Error) {
+                        // Still on the new organisation: the admin area is not reopened there.
+                        onAdminAreaLeft()
+                        onDone(false)
+                        return@launch
+                    }
+                    // Back on the organisation the admin authenticated for.
+                    adminOrgSwitch = adminOrgSwitch.cleared()
+                    ensureOnboardingService()
+                    onDone(true)
+                }
+            }
         }
     }
 

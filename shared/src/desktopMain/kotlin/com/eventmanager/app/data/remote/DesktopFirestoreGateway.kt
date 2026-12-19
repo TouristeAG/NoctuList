@@ -256,8 +256,8 @@ internal class DesktopFirestoreGateway(
                 }
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                // A refusal is an answer; anything else may still be answered over REST.
+            } catch (e: Throwable) {
+                // A refusal is an answer; anything else (gRPC errors included, as in tryGitLive) may still be answered over REST.
                 if (isFirestorePermissionDenied(e)) throw e
             }
         }
