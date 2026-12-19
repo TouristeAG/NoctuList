@@ -1,0 +1,437 @@
+package com.eventmanager.app.onboarding
+
+import com.eventmanager.app.portal.FakeGateway
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val ORG = "org-a"
+private const val PEOPLE = OnboardingPaths.PEOPLE
+private const val CONFIG = OnboardingPaths.CONFIG
+private const val SOURCE_KEY = "$CONFIG/${OnboardingPaths.SOURCE}"
+private const val INTAKE_KEY = "$CONFIG/${OnboardingPaths.INTAKE}"
+private const val FIELDS_KEY = "$CONFIG/${OnboardingPaths.FIELDS}"
+
+/** The project has no kotlinx-coroutines-test: the service's suspend calls run under [runBlocking], as in the Part 1 tests. */
+class OnboardingImportTest {
+    private val names = OnboardingDefaultNames(
+        columns = listOf("Nouveaux", "Contactés", "En cours", "Comptes", "Intégrés"),
+        checks = listOf("Visite", "Formation"),
+        firstName = "Prénom",
+        lastName = "Nom",
+        email = "E-mail",
+        phone = "Téléphone",
+    )
+
+    private val questions = listOf(
+        OnboardingQuestion("first", "Prénom"),
+        OnboardingQuestion("email", "E-mail"),
+        OnboardingQuestion("phone", "Téléphone"),
+    )
+
+    private val linkedFields = defaultFields(names).map {
+        when (it.id) {
+            "f_first" -> it.copy(sourceKey = "first")
+            "f_email" -> it.copy(sourceKey = "email")
+            "f_phone" -> it.copy(sourceKey = "phone")
+            else -> it
+        }
+    }
+
+    private fun service(gateway: FakeGateway): OnboardingService {
+        var counter = 0
+        return OnboardingService(ORG, gateway, clock = { 1000L }, newId = { "n${++counter}" }, actor = { "Leo" })
+    }
+
+    private fun response(id: String, at: Long = 100L, vararg answers: Pair<String, String>) =
+        RawResponse(id, at, answers.toList())
+
+    private fun batch(
+        vararg responses: RawResponse,
+        sourceId: String = "form-1",
+        kind: OnboardingSourceKind = OnboardingSourceKind.GOOGLE_FORMS,
+        cursor: String = "c2",
+    ) = ImportBatch(kind, sourceId, "Inscriptions", questions, responses.toList(), cursor)
+
+    private fun cardId(responseId: String, sourceId: String = "form-1") =
+        responseDocId(OnboardingSourceKind.GOOGLE_FORMS, sourceId, responseId)
+
+    /** Board, linked fields, linked form `form-1` and an intake with cursor `c1`. */
+    private fun FakeGateway.seedLinked() {
+        docs["$CONFIG/${OnboardingPaths.BOARD}"] = boardToMap(defaultBoard(names), 1L)
+        docs[FIELDS_KEY] = fieldsToMap(linkedFields, 1L)
+        docs[SOURCE_KEY] = formSourceToMap(
+            OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "form-1", "Inscriptions", questions),
+            1L,
+        )
+        docs[INTAKE_KEY] = intakeToMap(OnboardingIntake(cursor = "c1", lastCheckAt = 5L), 1L)
+    }
+
+    private suspend fun FakeGateway.pushAll() {
+        push(PEOPLE)
+        push(CONFIG)
+    }
+
+    private fun FakeGateway.stored(id: String): OnboardingPerson? = docs["$PEOPLE/$id"]?.let { personFromMap(id, it) }
+
+    private fun FakeGateway.peopleDocs() = docs.keys.filter { it.startsWith("$PEOPLE/") }
+
+    private suspend fun started(gateway: FakeGateway): OnboardingService {
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+        return service
+    }
+
+    private val lea = response("r1", 100L, "first" to "Léa", "email" to "lea@a.ch", "phone" to "079 111")
+
+    @Test
+    fun aResponseBecomesOneCardHoweverOftenItIsImported() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+
+        val first = service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = false)
+        assertEquals(ImportResult(1, 0, 0, 0), first)
+        gateway.push(PEOPLE)
+        val second = service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = false)
+        assertEquals(ImportResult(0, 0, 1, 0), second)
+        assertEquals(listOf("$PEOPLE/${cardId("r1")}"), gateway.peopleDocs())
+        val card = gateway.stored(cardId("r1"))!!
+        assertEquals("Léa", card.fields["f_first"])
+        assertEquals(OnboardingSourceKind.GOOGLE_FORMS, card.source.kind)
+        assertEquals("c_new", card.columnId)
+    }
+
+    @Test
+    fun aDeletedResponseNeverComesBack() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = false)
+        gateway.push(PEOPLE)
+        assertTrue(service.delete(cardId("r1")))
+        gateway.push(PEOPLE)
+
+        val again = service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = false)
+
+        assertEquals(0, again.created)
+        assertEquals(OnboardingStatus.DELETED.name, gateway.docs["$PEOPLE/${cardId("r1")}"]!!["status"])
+    }
+
+    @Test
+    fun tombstonesCountAsKnown() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val gone = importedPerson(batch(lea), lea, linkedFields, "c_new", -1.0, 500L)
+        gateway.docs["$PEOPLE/${gone.id}"] = tombstoneMap(gone, 600L)
+        gateway.docs["$PEOPLE/other"] = personToMap(gone.copy(id = "other"))
+        val service = started(gateway)
+
+        assertEquals(setOf(gone.id, "other"), service.knownIds())
+        assertEquals(listOf("other"), service.people.value.map { it.id })
+        val writesBefore = gateway.writes.size
+        assertEquals(ImportResult(0, 0, 1, 0), service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = false))
+        assertEquals(writesBefore, gateway.writes.size)
+    }
+
+    @Test
+    fun twoDevicesImportingAtOnceMakeOneCard() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val one = service(gateway).apply { start() }
+        gateway.pushAll()
+        // FakeGateway keeps one listener per collection: the second device gets its own snapshot here.
+        val two = service(gateway).apply { start() }
+        gateway.pushAll()
+
+        assertEquals(ImportResult(1, 0, 0, 0), one.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = false))
+        assertEquals(ImportResult(0, 0, 1, 0), two.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = false))
+        assertEquals(1, gateway.peopleDocs().size)
+    }
+
+    @Test
+    fun newCardsLandOnTopOfArrivalNewestFirst() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val existing = importedPerson(batch(lea), lea, linkedFields, "c_new", -5.0, 500L).copy(id = "old")
+        gateway.docs["$PEOPLE/old"] = personToMap(existing)
+        val service = started(gateway)
+        val older = response("r1", 100L, "first" to "Léa")
+        val newer = response("r2", 200L, "first" to "Tom")
+
+        // Given newest first on purpose: the service sorts them by arrival.
+        val result = service.importBatch(batch(newer, older), ImportMode.NEW_ONLY, recordCheck = false)
+
+        assertEquals(2, result.created)
+        val olderOrder = gateway.stored(cardId("r1"))!!.order
+        val newerOrder = gateway.stored(cardId("r2"))!!.order
+        assertTrue(newerOrder < olderOrder)
+        assertTrue(olderOrder < -5.0)
+    }
+
+    @Test
+    fun theCardIsCreatedWithEveryKeyTheRulesAskFor() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+
+        service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = false)
+
+        val (key, data) = gateway.payloads.single { it.first.startsWith("$PEOPLE/") }
+        assertEquals("$PEOPLE/${cardId("r1")}", key)
+        assertTrue(data.keys.containsAll(listOf("schema", "status", "columnId", "createdAt")))
+        assertEquals(OnboardingStatus.ACTIVE.name, data["status"])
+        assertEquals("c_new", data["columnId"])
+    }
+
+    @Test
+    fun reimportUpdatesOnlyUneditedFields() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val base = importedPerson(batch(lea), lea, linkedFields, "c_new", -1.0, 500L)
+        val card = base.copy(
+            columnId = "c_contacted",
+            edited = setOf("f_email"),
+            fields = base.fields + ("f_email" to "fixed@a.ch"),
+            note = "Rappeler",
+            checks = mapOf("k_visit" to OnboardingMark(true, 600L, "Leo")),
+        )
+        gateway.docs["$PEOPLE/${card.id}"] = personToMap(card)
+        val service = started(gateway)
+        val changed = response("r1", 100L, "first" to "Léa", "email" to "new@a.ch", "phone" to "079 222")
+
+        val result = service.importBatch(batch(changed), ImportMode.REIMPORT, recordCheck = false)
+
+        assertEquals(ImportResult(0, 1, 0, 0), result)
+        val stored = gateway.stored(card.id)!!
+        assertEquals("079 222", stored.fields["f_phone"])
+        assertEquals("fixed@a.ch", stored.fields["f_email"])
+        assertEquals("Léa", stored.fields["f_first"])
+        assertEquals("c_contacted", stored.columnId)
+        assertEquals("Rappeler", stored.note)
+        assertEquals(true, stored.checks["k_visit"]?.on)
+        val data = gateway.payloads.last().second
+        assertEquals(setOf("fields", "lastModified"), data.keys)
+        assertEquals(mapOf("f_phone" to "079 222"), data["fields"])
+    }
+
+    @Test
+    fun reimportEmptiesAnAnswerThatWasRemoved() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val card = importedPerson(batch(lea), lea, linkedFields, "c_new", -1.0, 500L)
+        gateway.docs["$PEOPLE/${card.id}"] = personToMap(card)
+        val service = started(gateway)
+        val withoutPhone = response("r1", 100L, "first" to "Léa", "email" to "lea@a.ch")
+
+        val result = service.importBatch(batch(withoutPhone), ImportMode.REIMPORT, recordCheck = false)
+
+        assertEquals(1, result.updated)
+        assertEquals(mapOf("f_phone" to ""), gateway.payloads.last().second["fields"])
+        assertEquals("", gateway.stored(card.id)!!.fields["f_phone"].orEmpty())
+    }
+
+    @Test
+    fun reimportWritesNothingWhenNothingChanged() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val card = importedPerson(batch(lea), lea, linkedFields, "c_new", -1.0, 500L)
+        gateway.docs["$PEOPLE/${card.id}"] = personToMap(card)
+        val service = started(gateway)
+
+        val result = service.importBatch(batch(lea), ImportMode.REIMPORT, recordCheck = false)
+
+        assertEquals(ImportResult(0, 0, 0, 0), result)
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun reimportCreatesWhatIsMissingAndSkipsTombstones() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val gone = response("r2", 150L, "first" to "Tom")
+        val goneCard = importedPerson(batch(gone), gone, linkedFields, "c_new", -1.0, 500L)
+        gateway.docs["$PEOPLE/${goneCard.id}"] = tombstoneMap(goneCard, 600L)
+        val service = started(gateway)
+
+        val result = service.importBatch(batch(lea, gone), ImportMode.REIMPORT, recordCheck = false)
+
+        assertEquals(ImportResult(1, 0, 1, 0), result)
+        assertNotNull(gateway.stored(cardId("r1")))
+        assertEquals(OnboardingStatus.DELETED.name, gateway.docs["$PEOPLE/${goneCard.id}"]!!["status"])
+    }
+
+    @Test
+    fun aCheckIsRecordedWithTheNewCursor() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+
+        service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = true)
+
+        val intake = intakeFromMap(gateway.docs[INTAKE_KEY]!!)!!
+        assertEquals(OnboardingIntake("c2", 1000L, OnboardingCheckBy.DEVICE, 1, ""), intake)
+    }
+
+    @Test
+    fun aFailedWriteKeepsTheCursor() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        gateway.deniedPaths += "$PEOPLE/${cardId("r1")}"
+        val service = started(gateway)
+
+        val result = service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = true)
+
+        assertEquals(1, result.failed)
+        val intake = intakeFromMap(gateway.docs[INTAKE_KEY]!!)!!
+        assertEquals("c1", intake.cursor)
+        assertEquals("WRITE_FAILED", intake.lastErrorCode)
+        assertEquals(1000L, intake.lastCheckAt)
+        assertEquals(0, intake.lastCheckCount)
+    }
+
+    @Test
+    fun aCheckFailureKeepsTheCursorAndCleansTheCode() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+
+        assertTrue(service.recordCheckFailure("HTTP_403 forbidden"))
+
+        val intake = intakeFromMap(gateway.docs[INTAKE_KEY]!!)!!
+        assertEquals("c1", intake.cursor)
+        assertEquals("HTTP_403", intake.lastErrorCode)
+        assertEquals(1000L, intake.lastCheckAt)
+        assertEquals(0, intake.lastCheckCount)
+        assertEquals(OnboardingCheckBy.DEVICE, intake.lastCheckBy)
+    }
+
+    @Test
+    fun aBatchOfAnotherFormIsIgnored() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+
+        val result = service.importBatch(batch(lea, sourceId = "form-2"), ImportMode.NEW_ONLY, recordCheck = true)
+
+        assertEquals(ImportResult(0, 0, 0, 0), result)
+        assertTrue(gateway.writes.isEmpty())
+        val sheets = batch(lea, kind = OnboardingSourceKind.GOOGLE_SHEETS)
+        assertEquals(ImportResult(0, 0, 0, 0), service.importBatch(sheets, ImportMode.REIMPORT, recordCheck = true))
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun aBatchReadBeforeAnotherFormWasLinkedIsIgnored() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        val oldRead = batch(lea)
+
+        // The new form is linked on this device; its snapshot has not come back yet.
+        assertTrue(service.linkSource(batch(sourceId = "form-2")))
+        val writesBefore = gateway.writes.size
+        val result = service.importBatch(oldRead, ImportMode.NEW_ONLY, recordCheck = true)
+
+        assertEquals(ImportResult(0, 0, 0, 0), result)
+        assertEquals(writesBefore, gateway.writes.size)
+    }
+
+    @Test
+    fun aCsvBatchIsNotComparedWithTheLinkedForm() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        val csv = batch(lea, kind = OnboardingSourceKind.CSV, sourceId = "")
+
+        assertEquals(1, service.importBatch(csv, ImportMode.NEW_ONLY, recordCheck = false).created)
+        assertNotNull(gateway.stored(responseDocId(OnboardingSourceKind.CSV, "", "r1")))
+    }
+
+    @Test
+    fun nothingIsImportedBeforeTheBoardIsLoaded() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = service(gateway)
+        assertEquals(ImportResult(0, 0, 0, 0), service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = true))
+        service.start()
+        gateway.push(PEOPLE)
+        assertEquals(ImportResult(0, 0, 0, 0), service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = true))
+        assertFalse(service.recordCheckFailure("X"))
+        gateway.push(CONFIG)
+        service.stop()
+        assertEquals(ImportResult(0, 0, 0, 0), service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = true))
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun theConfigFlowsFollowTheListenerAndStopResetsThem() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        gateway.docs["$CONFIG/${OnboardingPaths.SERVER}"] =
+            mapOf("schema" to 1L, "lastModified" to 1L, "runAt" to 900L, "account" to "srv@x", "hook" to true)
+        val service = started(gateway)
+
+        assertEquals("form-1", service.source.value?.sourceId)
+        assertEquals("c1", service.intake.value?.cursor)
+        assertEquals(OnboardingServerInfo(900L, "srv@x", true), service.server.value)
+        service.stop()
+        assertNull(service.source.value)
+        assertNull(service.intake.value)
+        assertNull(service.server.value)
+        assertTrue(service.knownIds().isEmpty())
+    }
+
+    @Test
+    fun linkingWritesFieldsThenSourceAndForgetsTheCursor() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        val newQuestions = listOf(OnboardingQuestion("mail", "Adresse e-mail"), OnboardingQuestion("why", "Pourquoi nous ?"))
+        val link = ImportBatch(OnboardingSourceKind.GOOGLE_SHEETS, "sheet:0", "Réponses", newQuestions, listOf(lea), "x", timestamped = false)
+
+        assertTrue(service.linkSource(link))
+
+        assertEquals(listOf(FIELDS_KEY, SOURCE_KEY, INTAKE_KEY), gateway.writes)
+        val fields = fieldsFromMap(gateway.docs[FIELDS_KEY]!!)!!
+        assertEquals("", fields.single { it.id == "f_first" }.sourceKey)
+        assertEquals("", fields.single { it.id == "f_phone" }.sourceKey)
+        assertEquals("", fields.single { it.id == "f_email" }.sourceKey)
+        assertEquals("mail", fields.single { it.id == questionFieldId("mail") }.sourceKey)
+        assertEquals("why", fields.single { it.id == questionFieldId("why") }.sourceKey)
+        assertEquals(
+            OnboardingFormSource(OnboardingSourceKind.GOOGLE_SHEETS, "sheet:0", "Réponses", newQuestions, timestamped = false),
+            formSourceFromMap(gateway.docs[SOURCE_KEY]!!),
+        )
+        val intake = intakeFromMap(gateway.docs[INTAKE_KEY]!!)!!
+        assertEquals("", intake.cursor)
+        assertEquals("", intake.lastErrorCode)
+        assertTrue(gateway.peopleDocs().isEmpty())
+    }
+
+    @Test
+    fun theSourceIsNotWrittenWhenTheFieldsCannotBeSaved() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        gateway.deniedPaths += FIELDS_KEY
+        val service = started(gateway)
+
+        assertFalse(service.linkSource(batch(sourceId = "form-2")))
+        assertEquals("form-1", formSourceFromMap(gateway.docs[SOURCE_KEY]!!)!!.sourceId)
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun linkingIsRefusedWhileTheFieldsAreLocked() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        gateway.docs[FIELDS_KEY] = mapOf("schema" to 99L, "lastModified" to 1L)
+        val service = started(gateway)
+        assertTrue(service.fieldsLocked.value)
+
+        assertFalse(service.linkSource(batch(sourceId = "form-2")))
+        assertFalse(service.unlinkSource())
+        assertTrue(gateway.writes.isEmpty())
+        assertTrue(gateway.deleted.isEmpty())
+    }
+
+    @Test
+    fun unlinkingTurnsEveryFieldIntoAManualOne() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        gateway.docs["${OnboardingPaths.PRIVATE}/${OnboardingPaths.WEBHOOK}"] = mapOf("schema" to 1L)
+        val service = started(gateway)
+
+        assertTrue(service.unlinkSource())
+
+        val fields = fieldsFromMap(gateway.docs[FIELDS_KEY]!!)!!
+        assertEquals(linkedFields.map { it.id }, fields.map { it.id })
+        assertTrue(fields.all { it.sourceKey.isEmpty() })
+        assertNull(gateway.docs[SOURCE_KEY])
+        assertTrue(SOURCE_KEY in gateway.deleted)
+        assertTrue("${OnboardingPaths.PRIVATE}/${OnboardingPaths.WEBHOOK}" in gateway.deleted)
+    }
+}

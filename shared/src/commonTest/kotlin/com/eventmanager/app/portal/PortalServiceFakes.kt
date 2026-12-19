@@ -52,6 +52,7 @@ internal class FakeGateway : NoOpFirestoreGateway() {
     override suspend fun createDocumentIfAbsent(orgId: String, collection: String, docId: String, data: Map<String, Any?>): Boolean {
         if (refuseWrites) throw IllegalStateException("offline")
         val key = "$collection/$docId"
+        if (key in deniedPaths) throw IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
         synchronized(docs) {
             if (docs.containsKey(key)) return false
             writes += key

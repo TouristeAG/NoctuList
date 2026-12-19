@@ -23,6 +23,11 @@ enum class OnboardingDefaultsResult {
     WAITING,
 }
 
+enum class ImportMode { NEW_ONLY, REIMPORT }
+
+/** Outcome of one import: cards created, cards updated by a re-import, responses skipped, writes that failed. */
+data class ImportResult(val created: Int, val updated: Int, val skipped: Int, val failed: Int)
+
 /** Outcome of one archive purge: people deleted, and deletes that failed. */
 data class OnboardingPurgeResult(val deleted: Int, val failed: Int)
 
@@ -65,6 +70,33 @@ class OnboardingService(
      */
     val fieldsLocked: StateFlow<Boolean> = _fieldsLocked.asStateFlow()
 
+    private val _source = MutableStateFlow<OnboardingFormSource?>(null)
+    private val _intake = MutableStateFlow<OnboardingIntake?>(null)
+    private val _server = MutableStateFlow<OnboardingServerInfo?>(null)
+
+    /** The linked form, null when no form is linked. */
+    val source: StateFlow<OnboardingFormSource?> = _source.asStateFlow()
+
+    /** State of the last check of the form, null until one is stored. */
+    val intake: StateFlow<OnboardingIntake?> = _intake.asStateFlow()
+
+    /** What the server says about itself, null when it never ran. */
+    val server: StateFlow<OnboardingServerInfo?> = _server.asStateFlow()
+
+    @Volatile private var allIds: Set<String> = emptySet()
+
+    /**
+     * Bumped by [linkSource] and [unlinkSource] on this device: an import that started before stops
+     * writing, even while the listener has not brought the new source back yet.
+     */
+    @Volatile private var sourceEpoch = 0
+
+    /**
+     * The source this device just linked ("" once unlinked), until the listener brings it back: a batch
+     * read from the old form is refused in between.
+     */
+    @Volatile private var pendingSourceKey: String? = null
+
     private val listeners = mutableListOf<AutoCloseable>()
     private val lock = Any()
     @Volatile private var generation = 0
@@ -81,6 +113,7 @@ class OnboardingService(
         val opened = listOfNotNull(
             gateway.listenCollection(orgId, OnboardingPaths.PEOPLE) { docs ->
                 if (gen != generation) return@listenCollection
+                allIds = docs.mapTo(HashSet()) { it.first }
                 _people.value = docs.mapNotNull { (id, map) -> personFromMap(id, map) }
                     .filter { it.status != OnboardingStatus.DELETED }
                 peopleLoaded = true
@@ -93,6 +126,10 @@ class OnboardingService(
                 val rawFields = byId[OnboardingPaths.FIELDS]
                 storedFields = rawFields?.let(::fieldsFromMap)
                 _fieldsLocked.value = rawFields != null && storedFields == null
+                _source.value = byId[OnboardingPaths.SOURCE]?.let(::formSourceFromMap)
+                if (pendingSourceKey == sourceKey(_source.value)) pendingSourceKey = null
+                _intake.value = byId[OnboardingPaths.INTAKE]?.let(::intakeFromMap)
+                _server.value = byId[OnboardingPaths.SERVER]?.let(::serverInfoFromMap)
                 refreshFields()
                 configLoaded = true
                 refreshLoaded()
@@ -115,7 +152,190 @@ class OnboardingService(
         _board.value = null
         _fields.value = emptyList()
         _fieldsLocked.value = false
+        _source.value = null
+        _intake.value = null
+        _server.value = null
+        allIds = emptySet()
+        pendingSourceKey = null
         _loaded.value = false
+    }
+
+    /** Every document id of onboardingPeople, tombstones included. */
+    fun knownIds(): Set<String> = allIds
+
+    /**
+     * Turns [batch] into cards. Nothing happens until the board is loaded, nor for a batch of a form
+     * other than the linked one (CSV is not compared). A new card is made with the gateway's atomic
+     * "create if absent" under the response's deterministic id, so two devices (or a device and the
+     * server) importing one response at once make one card. Logs counts only.
+     */
+    suspend fun importBatch(batch: ImportBatch, mode: ImportMode, recordCheck: Boolean): ImportResult {
+        val none = ImportResult(0, 0, 0, 0)
+        if (!_loaded.value) return none
+        val board = _board.value ?: return none
+        val epoch = sourceEpoch
+        if (!batchMatchesSource(batch, epoch)) return none
+        val fields = _fields.value
+        val arrival = board.arrivalColumnId
+        val columnMin = _people.value
+            .filter { it.status == OnboardingStatus.ACTIVE && it.columnId == arrival }
+            .minOfOrNull { it.order }
+        val byId = _people.value.associateBy { it.id }
+        val known = knownIds()
+        val now = clock()
+        val handled = HashSet<String>()
+        var created = 0
+        var updated = 0
+        var skipped = 0
+        var failed = 0
+        val ordered = batch.responses.withIndex()
+            .sortedWith(compareBy<IndexedValue<RawResponse>> { it.value.receivedAt }.thenBy { it.index })
+            .map { it.value }
+        for (response in ordered) {
+            if (!batchMatchesSource(batch, epoch)) return ImportResult(created, updated, skipped, failed).also(::logImport)
+            val id = responseDocId(batch.kind, batch.sourceId, response.responseId)
+            if (!handled.add(id)) {
+                skipped++
+                continue
+            }
+            val card = byId[id]
+            if (mode == ImportMode.REIMPORT && card != null) {
+                val changes = reimportChanges(card, batch, response, fields)
+                if (changes.isEmpty()) continue
+                val data = mapOf("fields" to changes, "lastModified" to firestoreMillis(now))
+                if (write(OnboardingPaths.PEOPLE, id, data, merge = true)) updated++ else failed++
+                continue
+            }
+            if (id in known) {
+                skipped++
+                continue
+            }
+            val person = importedPerson(batch, response, fields, arrival, importOrder(now, created, columnMin), now)
+            when (createIfAbsent(OnboardingPaths.PEOPLE, id, personToMap(person))) {
+                true -> created++
+                false -> skipped++
+                null -> failed++
+            }
+        }
+        val result = ImportResult(created, updated, skipped, failed)
+        logImport(result)
+        if (recordCheck && batchMatchesSource(batch, epoch)) {
+            val intake = mutableMapOf<String, Any?>(
+                "schema" to SCHEMA,
+                "lastModified" to firestoreMillis(now),
+                "lastCheckAt" to firestoreMillis(now),
+                "lastCheckBy" to OnboardingCheckBy.DEVICE.name,
+                "lastCheckCount" to created,
+                "lastErrorCode" to if (failed > 0) WRITE_FAILED else "",
+            )
+            // A failed write keeps the stored cursor, so the next check reads the same responses again.
+            if (failed == 0) intake["cursor"] = batch.cursor
+            write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intake, merge = true)
+        }
+        return result
+    }
+
+    /** Stores a check that could not read the form. The cursor is not touched. */
+    suspend fun recordCheckFailure(code: String): Boolean {
+        if (!_loaded.value) return false
+        val now = clock()
+        return write(
+            OnboardingPaths.CONFIG,
+            OnboardingPaths.INTAKE,
+            mapOf(
+                "schema" to SCHEMA,
+                "lastModified" to firestoreMillis(now),
+                "lastCheckAt" to firestoreMillis(now),
+                "lastCheckBy" to OnboardingCheckBy.DEVICE.name,
+                "lastCheckCount" to 0,
+                "lastErrorCode" to cleanErrorCode(code),
+            ),
+            merge = true,
+        )
+    }
+
+    /** Adapts the fields to the form, stores it as the linked form and forgets the cursor. Imports nothing. */
+    suspend fun linkSource(batch: ImportBatch): Boolean {
+        if (!_loaded.value || _fieldsLocked.value) return false
+        if (batch.kind !in LINKABLE || idBlank(batch.sourceId)) return false
+        sourceEpoch++
+        if (!saveFields(fieldsForSource(_fields.value, batch.questions, detachMissing = true))) return false
+        val now = clock()
+        val source = OnboardingFormSource(batch.kind, batch.sourceId, batch.title, batch.questions, batch.timestamped)
+        if (!write(OnboardingPaths.CONFIG, OnboardingPaths.SOURCE, formSourceToMap(source, now), merge = false)) return false
+        pendingSourceKey = sourceKey(source)
+        return write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intakeToMap(OnboardingIntake(), now), merge = false)
+    }
+
+    /** Every field becomes a field filled by hand, then the linked form and its reception link are removed. */
+    suspend fun unlinkSource(): Boolean {
+        if (!_loaded.value || _fieldsLocked.value) return false
+        sourceEpoch++
+        if (!saveFields(fieldsForSource(_fields.value, emptyList(), detachMissing = true))) return false
+        if (!guarded { gateway.deleteDocument(orgId, OnboardingPaths.CONFIG, OnboardingPaths.SOURCE) }) return false
+        pendingSourceKey = ""
+        // Reserved to the organisation admin; a refusal leaves a key that no source uses any more.
+        guarded { gateway.deleteDocument(orgId, OnboardingPaths.PRIVATE, OnboardingPaths.WEBHOOK) }
+        return true
+    }
+
+    /** CSV is never compared; the other kinds must be the linked form, unchanged since the import began. */
+    private fun batchMatchesSource(batch: ImportBatch, epoch: Int): Boolean {
+        if (epoch != sourceEpoch) return false
+        return when (batch.kind) {
+            OnboardingSourceKind.CSV -> true
+            OnboardingSourceKind.MANUAL -> false
+            else -> (pendingSourceKey ?: sourceKey(_source.value)) == "${batch.kind.name}|${batch.sourceId}"
+        }
+    }
+
+    private fun sourceKey(source: OnboardingFormSource?): String =
+        source?.let { "${it.kind.name}|${it.sourceId}" } ?: ""
+
+    /**
+     * The fields a re-import changes on [card]: new or different answers, and answers that are gone
+     * (written as ""), never on a field corrected by hand nor on an inactive field.
+     */
+    private fun reimportChanges(
+        card: OnboardingPerson,
+        batch: ImportBatch,
+        response: RawResponse,
+        fields: List<OnboardingField>,
+    ): Map<String, String> {
+        val answers = answersToFields(response.answers, fields, batch.keyToField)
+        val changes = LinkedHashMap<String, String>()
+        for ((fieldId, value) in answers) {
+            if (fieldId in card.edited) continue
+            if (card.fields[fieldId].orEmpty() != value) changes[fieldId] = value
+        }
+        val inactive = fields.filter { !it.active }.mapTo(HashSet()) { it.id }
+        for (question in batch.questions) {
+            val key = idTrim(question.key)
+            if (key.isEmpty()) continue
+            val fieldId = batch.keyToField[key]
+                ?: fields.firstOrNull { idTrim(it.sourceKey) == key }?.id
+                ?: continue
+            if (fieldId in inactive || fieldId in card.edited || fieldId in answers) continue
+            if (card.fields[fieldId].orEmpty().isNotEmpty()) changes[fieldId] = ""
+        }
+        return changes
+    }
+
+    private fun logImport(result: ImportResult) {
+        println("Onboarding import: ${result.created} created, ${result.updated} updated, ${result.skipped} skipped, ${result.failed} failed")
+    }
+
+    /** True when created, false when the document already exists, null when the write failed. */
+    private suspend fun createIfAbsent(collection: String, docId: String, data: Map<String, Any?>): Boolean? {
+        if (!gateway.isAvailable()) return null
+        return try {
+            gateway.createDocumentIfAbsent(orgId, collection, docId, data)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Onboarding create failed: ${e.message}")
+            null
+        }
     }
 
     /**
@@ -333,6 +553,8 @@ class OnboardingService(
     private companion object {
         const val INSTITUTION_SETTINGS = "institutionSettings"
         const val DEFAULT_ARCHIVE_MONTHS = 12
+        const val WRITE_FAILED = "WRITE_FAILED"
+        val LINKABLE = setOf(OnboardingSourceKind.GOOGLE_FORMS, OnboardingSourceKind.GOOGLE_SHEETS, OnboardingSourceKind.WEBHOOK)
     }
 
     private fun refreshLoaded() {
