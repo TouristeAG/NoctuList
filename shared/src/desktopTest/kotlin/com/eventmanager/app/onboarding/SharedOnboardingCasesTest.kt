@@ -58,4 +58,19 @@ class SharedOnboardingCasesTest {
             assertEquals(it.jsonObject.getValue("is").jsonPrimitive.boolean, isTimestamp(it.str("text")), it.str("text"))
         }
     }
+
+    @Test
+    fun tablesMatch() {
+        cases("tables").forEachIndexed { i, it ->
+            val rows = it.jsonObject.getValue("rows").jsonArray.map { r -> r.jsonArray.map { c -> c.jsonPrimitive.content } }
+            val ids = it.jsonObject.getValue("ids").jsonArray.map { c -> c.jsonPrimitive.content }
+            assertEquals(ids, tableResponseIds(rows), "table $i")
+            assertEquals(it.jsonObject.getValue("timestamped").jsonPrimitive.boolean, tableIsTimestamped(rows), "table $i")
+        }
+    }
+
+    @Test
+    fun errorCodesMatch() {
+        cases("errorCodes").forEach { assertEquals(it.str("code"), cleanErrorCode(it.str("raw"))) }
+    }
 }

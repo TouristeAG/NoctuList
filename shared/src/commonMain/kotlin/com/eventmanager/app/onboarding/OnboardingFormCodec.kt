@@ -5,15 +5,21 @@ import com.eventmanager.app.data.remote.firestoreMillis
 private const val SERVER_ALIVE_MS = 45L * 60L * 1000L
 private const val ERROR_CODE_MAX = 40
 
-private fun cleanQuestions(raw: List<Any?>): List<OnboardingQuestion> {
+private fun cleanQuestionList(questions: List<OnboardingQuestion>): List<OnboardingQuestion> {
     val seen = mutableSetOf<String>()
-    return raw.mapNotNull { item ->
-        val m = item.asMap() ?: return@mapNotNull null
-        val key = m["key"].asString()
-        if (key.isBlank() || !seen.add(key)) return@mapNotNull null
-        OnboardingQuestion(key, m["label"].asString().trim().take(OnboardingLimits.QUESTION_LABEL))
+    return questions.mapNotNull { q ->
+        val key = idTrim(q.key)
+        if (key.isEmpty() || !seen.add(key)) return@mapNotNull null
+        OnboardingQuestion(key, q.label.trim().take(OnboardingLimits.QUESTION_LABEL))
     }.take(OnboardingLimits.FIELDS)
 }
+
+private fun cleanQuestions(raw: List<Any?>): List<OnboardingQuestion> = cleanQuestionList(
+    raw.mapNotNull { item ->
+        val m = item.asMap() ?: return@mapNotNull null
+        OnboardingQuestion(m["key"].asString(), m["label"].asString())
+    },
+)
 
 fun formSourceFromMap(map: Map<String, Any?>): OnboardingFormSource? {
     if (!schemaOk(map)) return null
@@ -36,8 +42,7 @@ fun formSourceToMap(source: OnboardingFormSource, now: Long): Map<String, Any?> 
     "kind" to source.kind.name,
     "sourceId" to source.sourceId,
     "title" to source.title,
-    "questions" to cleanQuestions(source.questions.map { mapOf("key" to it.key, "label" to it.label) })
-        .map { mapOf("key" to it.key, "label" to it.label) },
+    "questions" to cleanQuestionList(source.questions).map { mapOf("key" to it.key, "label" to it.label) },
     "timestamped" to source.timestamped,
 )
 

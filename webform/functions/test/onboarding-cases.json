@@ -6,7 +6,8 @@
     { "kind": "WEBHOOK", "sourceId": "hook", "responseId": "abc", "id": "r_407ab353583c7152bcfca5e0" }
   ],
   "rowHashes": [
-    { "cells": [" Léa ", "Martin", "lea@example.org", "", ""], "hash": "a57d0d13b3fe0f757a7737ad33921c321df9b0d04ab159a77838222f1138ad61" }
+    { "cells": [" Léa ", "Martin", "lea@example.org", "", ""], "hash": "a57d0d13b3fe0f757a7737ad33921c321df9b0d04ab159a77838222f1138ad61" },
+    { "cells": ["\u00a0Léa\u00a0", "\ufeffMartin"], "hash": "6bd91e2f009c07095802be438528ded78d6b3724fac8441984d2734f75e6c5c9" }
   ],
   "fieldIds": [
     { "key": "Prénom", "id": "q_e325bf8f903f" },
@@ -16,5 +17,22 @@
     { "text": "12/12/2026 14:02:11", "is": true }, { "text": " 2026-12-12T14:02:11Z", "is": true },
     { "text": "12.12.2026, 14:02", "is": true }, { "text": "12/12/2026", "is": false },
     { "text": "Léa", "is": false }, { "text": "2026", "is": false }, { "text": "", "is": false }
+  ],
+  "tables": [
+    {"rows": [["12/12/2026 14:02:11", "A"], ["12/12/2026 14:02:11", "B"], ["12/12/2026 14:02:11", "C"]], "ids": ["12/12/2026 14:02:11", "12/12/2026 14:02:11#2", "12/12/2026 14:02:11#3"], "timestamped": true},
+    {"rows": [["12/12/2026 14:02:11", "A"], ["", "", " "], ["12/12/2026 15:00:00", "B"]], "ids": ["12/12/2026 14:02:11", "", "12/12/2026 15:00:00"], "timestamped": true},
+    {"rows": [["12/12/2026 14:02:11", "A"], ["à rappeler", "B"], ["12/12/2026 15:00:00", "C"]], "ids": ["12/12/2026 14:02:11", "60c106159cc8696bf2ed2ef00a562080c02a53a19d96cf8904bf7f1f1f3b42af", "12/12/2026 15:00:00"], "timestamped": true},
+    {"rows": [["Léa", "Martin"], ["Léa", "Martin"]], "ids": ["6bd91e2f009c07095802be438528ded78d6b3724fac8441984d2734f75e6c5c9", "6bd91e2f009c07095802be438528ded78d6b3724fac8441984d2734f75e6c5c9"], "timestamped": false},
+    {"rows": [["12/12/2026 14:02:11", "A"], ["12/12/2026 14:02:11", "B"], ["12/12/2026 14:02:11#2", "C"]], "ids": ["12/12/2026 14:02:11", "12/12/2026 14:02:11#2", "12/12/2026 14:02:11#2#2"], "timestamped": true},
+    {"rows": [["12/12/2026 14:02:11#2", "A"], ["12/12/2026 14:02:11", "B"], ["12/12/2026 14:02:11", "C"]], "ids": ["12/12/2026 14:02:11#2", "12/12/2026 14:02:11", "12/12/2026 14:02:11#3"], "timestamped": true},
+    {"rows": [["\ufeff12/12/2026 14:02:11", "A"], ["\u00a012/12/2026 15:00:00\u00a0", "B"]], "ids": ["12/12/2026 14:02:11", "12/12/2026 15:00:00"], "timestamped": true},
+    {"rows": [["Léa", "Martin"], ["Max", "Dupont"]], "ids": ["6bd91e2f009c07095802be438528ded78d6b3724fac8441984d2734f75e6c5c9", "4a85ed307acfdc0f2c8250f94d779f25daedbfc4ac44decd0d0d55c235427f6a"], "timestamped": false},
+    {"rows": [], "ids": [], "timestamped": true}
+  ],
+  "errorCodes": [
+    {"raw": "NO_ACCESS: léa@x", "code": "NO_ACCESS"},
+    {"raw": "NO ACCESS FOR LEA", "code": "NOACCESSFORLEA"},
+    {"raw": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "code": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+    {"raw": "", "code": ""}
   ]
 }

@@ -51,6 +51,12 @@ class OnboardingFormCodecTest {
     }
 
     @Test
+    fun questionKeysAreTrimmedBeforeTheyAreKept() {
+        val raw = listOf(mapOf("key" to "  k\u00A0", "label" to "x"), mapOf("key" to "k", "label" to "y"))
+        assertEquals(listOf(OnboardingQuestion("k", "x")), formSourceFromMap(map("questions" to raw))!!.questions)
+    }
+
+    @Test
     fun anIntakeRoundTripsAndToleratesDamage() {
         val intake = OnboardingIntake("5:abc", 1234L, OnboardingCheckBy.SERVER, 3, "NO_ACCESS")
         assertEquals(intake, intakeFromMap(intakeToMap(intake, 9L)))
@@ -71,6 +77,8 @@ class OnboardingFormCodecTest {
         val now = 10_000_000_000L
         val min = 60_000L
         assertTrue(serverAlive(OnboardingServerInfo(now - 44 * min, "a", true), now))
+        assertTrue(serverAlive(OnboardingServerInfo(now - 45 * min, "a", true), now))
+        assertTrue(serverAlive(OnboardingServerInfo(now + 5 * min, "a", true), now))
         assertFalse(serverAlive(OnboardingServerInfo(now - 46 * min, "a", true), now))
         assertFalse(serverAlive(null, now))
     }

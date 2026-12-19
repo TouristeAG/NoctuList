@@ -52,4 +52,19 @@ class OnboardingResponseIdsTest {
         assertTrue(tableIsTimestamped(listOf(listOf("Léa"), listOf("12/12/2026 14:02:11", "x"))))
         assertFalse(tableIsTimestamped(listOf(listOf("Léa"), listOf("Max"))))
     }
+
+    @Test
+    fun aGeneratedSuffixNeverCollidesWithARealId() {
+        val t = "12/12/2026 14:02:11"
+        assertEquals(listOf(t, "$t#2", "$t#2#2"), tableResponseIds(listOf(listOf(t), listOf(t), listOf("$t#2"))))
+        assertEquals(listOf("$t#2", t, "$t#3"), tableResponseIds(listOf(listOf("$t#2"), listOf(t), listOf(t))))
+    }
+
+    @Test
+    fun noBreakSpaceAndBomAreWhitespaceForIds() {
+        val t = "12/12/2026 14:02:11"
+        assertEquals(listOf(t), tableResponseIds(listOf(listOf("\uFEFF$t", "x"))))
+        assertEquals(rowHash(listOf("Léa", "Martin")), rowHash(listOf("\u00A0Léa\u00A0", "Martin")))
+        assertEquals(listOf(""), tableResponseIds(listOf(listOf("\u00A0", "\u001F"))))
+    }
 }
