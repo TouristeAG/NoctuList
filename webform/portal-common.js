@@ -208,6 +208,48 @@ export function cleanPhone(value) {
   return PHONE_RE.test(v) ? v : null;
 }
 
+function signupIsGuest(formData) {
+  return formData?.holderType === "GUEST";
+}
+
+/**
+ * The values the app prefilled on a volunteer form, each "" unless valid by this page's own checks.
+ * A guest form is never prefilled. Nothing here is written back, logged or put in the address.
+ */
+export function signupPrefill(formData) {
+  if (signupIsGuest(formData)) return {};
+  const raw = formData?.prefill;
+  const p = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const str = (key) => (typeof p[key] === "string" ? p[key] : "");
+  const email = str("email").trim().toLowerCase();
+  const dateOfBirth = str("dateOfBirth").trim();
+  const gender = str("gender").trim();
+  return {
+    email: EMAIL_RE.test(email) ? email : "",
+    firstName: cleanName(str("firstName")) || "",
+    lastName: cleanName(str("lastName")) || "",
+    phone: cleanPhone(str("phone")) || "",
+    dateOfBirth: DATE_RE.test(dateOfBirth) ? dateOfBirth : "",
+    gender: GENDERS.includes(gender) ? gender : "",
+  };
+}
+
+function signupWantsReview(formData) {
+  return !signupIsGuest(formData) && formData?.reviewRequired === true;
+}
+
+/** The status of the answer: REVIEW when the app asked for validation, else SUBMITTED (rules 27). */
+export function signupStatus(formData) {
+  return signupWantsReview(formData) ? "REVIEW" : "SUBMITTED";
+}
+
+/** The i18n keys of the end screen: volunteer, volunteer waiting for validation, guest. */
+export function signupDoneKeys(formData) {
+  if (signupIsGuest(formData)) return { title: "doneTitle", body: "doneBodyGuest", button: "openPortalGuest" };
+  if (signupWantsReview(formData)) return { title: "doneTitleReview", body: "doneBodyReview", button: "openPortal" };
+  return { title: "doneTitle", body: "doneBody", button: "openPortal" };
+}
+
 const COMMON = new Set([
   "1234567890", "12345678910", "0123456789", "1111111111", "0000000000", "azertyuiop", "qwertyuiop",
   "motdepasse", "motdepasse1", "motdepasse123", "password12", "password123", "password1234", "passwort123",

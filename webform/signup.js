@@ -27,7 +27,7 @@ import {
   uploadBytes,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 import { EMULATOR_PORTS, isLocalDev, loadConfig, parseOrgPath } from "./firebase-env.js?v=portal-1";
-import { applyStaticI18n, bindLanguageSelect, currentLang, t } from "./portal-i18n.js?v=pwa-1";
+import { applyStaticI18n, bindLanguageSelect, currentLang, t } from "./portal-i18n.js?v=review-1";
 import {
   DATE_RE,
   EMAIL_RE,
@@ -39,8 +39,11 @@ import {
   el,
   passwordProblem,
   passwordStrength,
+  signupDoneKeys,
+  signupPrefill,
+  signupStatus,
   toJpeg,
-} from "./portal-common.js?v=periods-1";
+} from "./portal-common.js?v=review-1";
 
 const $ = (id) => document.getElementById(id);
 const states = ["state-loading", "state-closed", "state-done", "form"].map($);
@@ -62,6 +65,19 @@ let previewUrl = null;
 let busy = false;
 /** Guest form: no date of birth or gender (the rules refuse both keys). */
 let isGuest = false;
+/** What the app prefilled ("" = nothing), applied once per step to the fields still empty. */
+let prefill = {};
+const PREFILL_FIELDS = { 1: { email: "email" }, 2: { firstName: "firstName", lastName: "lastName", phone: "phone", dob: "dateOfBirth", gender: "gender" } };
+const prefilledSteps = new Set();
+
+function applyPrefill(n) {
+  if (prefilledSteps.has(n)) return;
+  prefilledSteps.add(n);
+  Object.entries(PREFILL_FIELDS[n] || {}).forEach(([id, key]) => {
+    const input = $(id);
+    if (input && !input.value && prefill[key]) input.value = prefill[key];
+  });
+}
 
 /** The guest wording of a text when the form is for a guest. */
 function variant(key) {
@@ -111,7 +127,7 @@ function renderTexts() {
   renderStepper();
   updateMeter();
   $("choose").textContent = photoBlob ? t("changePhoto") : t("choosePhoto");
-  if (formData) $("done-body").textContent = t(variant("doneBody"), { email: auth?.currentUser?.email || $("email").value.trim() });
+  if (formData) $("done-body").textContent = t(signupDoneKeys(formData).body, { email: auth?.currentUser?.email || $("email").value.trim() });
 }
 
 function renderStepper() {
@@ -131,6 +147,7 @@ function renderStepper() {
 
 function goTo(n) {
   step = n;
+  applyPrefill(n);
   formEl.querySelectorAll(".step").forEach((fs) => fs.classList.toggle("hidden", Number(fs.dataset.step) !== n));
   backBtn.classList.toggle("invisible", n === 1 || Boolean(auth?.currentUser && n === 2 && accountLocked));
   const last = n === totalSteps;
@@ -223,7 +240,7 @@ async function submitAll() {
       }
     }
     await updateDoc(doc(db, "orgs", path.orgId, "volunteerSignupForms", path.id), {
-      status: "SUBMITTED",
+      status: signupStatus(formData),
       submittedUid: user.uid,
       email: user.email,
       ...profile,
@@ -239,7 +256,7 @@ async function submitAll() {
       // Already verified (existing account) or a transient problem: they can resend from the portal.
       console.warn("verification e-mail not sent", error?.code);
     }
-    $("done-body").textContent = t(variant("doneBody"), { email: user.email });
+    $("done-body").textContent = t(signupDoneKeys(formData).body, { email: user.email });
     $("open-portal").href = `/v/${encodeURIComponent(path.orgId)}`;
     await signOut(auth).catch(() => {});
     show($("state-done"));
@@ -363,9 +380,12 @@ async function main() {
     $("dob-gender").classList.add("hidden");
     // Static texts follow the language select through their data-i18n key.
     document.querySelector("#form h1").dataset.i18n = "signupTitleGuest";
-    $("open-portal").dataset.i18n = "openPortalGuest";
-    applyStaticI18n();
   }
+  const doneKeys = signupDoneKeys(formData);
+  $("done-title").dataset.i18n = doneKeys.title;
+  $("open-portal").dataset.i18n = doneKeys.button;
+  applyStaticI18n();
+  prefill = signupPrefill(formData);
   totalSteps = formData.photosEnabled === true ? 3 : 2;
   $("open-portal").href = `/v/${encodeURIComponent(path.orgId)}`;
   ["password", "email"].forEach((id) => $(id).addEventListener("input", updateMeter));

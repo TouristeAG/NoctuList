@@ -1,7 +1,7 @@
 // Volunteer certificate request: the pure parts (grouping of job types, default period and
 // selection, request fields). No Firebase and no DOM here, so they can be unit tested in Node.
 
-import { isWaiting, millisOf } from "./portal-common.js?v=guest-3";
+import { isWaiting, millisOf } from "./portal-common.js?v=review-1";
 
 /** Categories in the order of the certificate, as published by the devices. */
 export const CATEGORIES = ["MANDATE", "SHIFT", "PHOTO", "GRAPHIC_EVENT", "GRAPHIC_ASSOCIATION", "OTHER", "MEETING"];
