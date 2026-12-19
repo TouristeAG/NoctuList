@@ -57,6 +57,7 @@ fun intakeFromMap(map: Map<String, Any?>): OnboardingIntake? {
         lastCheckBy = enumOrNull<OnboardingCheckBy>(map["lastCheckBy"]) ?: OnboardingCheckBy.DEVICE,
         lastCheckCount = map["lastCheckCount"].asLong().coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
         lastErrorCode = cleanErrorCode(map["lastErrorCode"].asString()),
+        sourceKey = map["sourceKey"].asString(),
     )
 }
 
@@ -68,7 +69,28 @@ fun intakeToMap(intake: OnboardingIntake, now: Long): Map<String, Any?> = mapOf(
     "lastCheckBy" to intake.lastCheckBy.name,
     "lastCheckCount" to intake.lastCheckCount,
     "lastErrorCode" to cleanErrorCode(intake.lastErrorCode),
+    "sourceKey" to intake.sourceKey,
 )
+
+/**
+ * Names one form: `{kind}|{sourceId}`, for example `GOOGLE_SHEETS|{spreadsheetId}:{gid}`. Stored in
+ * `intake.sourceKey` next to the cursor. The server builds it the same way (vectors: "intake").
+ */
+fun onboardingSourceKey(kind: OnboardingSourceKind, sourceId: String): String = "${kind.name}|$sourceId"
+
+/** [onboardingSourceKey] of [source], "" when no form is linked. */
+fun onboardingSourceKey(source: OnboardingFormSource?): String =
+    source?.let { onboardingSourceKey(it.kind, it.sourceId) } ?: ""
+
+/**
+ * The stored cursor when it belongs to the linked [source], else "" (read everything again). The only way
+ * the device check and the server read the cursor: a cursor of a form linked before is never used for
+ * another one, even when the intake reset of the new link has not arrived.
+ */
+fun usableCursor(intake: OnboardingIntake?, source: OnboardingFormSource?): String {
+    if (intake == null || source == null) return ""
+    return if (intake.sourceKey == onboardingSourceKey(source)) intake.cursor else ""
+}
 
 fun serverInfoFromMap(map: Map<String, Any?>): OnboardingServerInfo? {
     if (!schemaOk(map)) return null

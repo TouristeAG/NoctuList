@@ -15,6 +15,7 @@ private const val CONFIG = OnboardingPaths.CONFIG
 private const val SOURCE_KEY = "$CONFIG/${OnboardingPaths.SOURCE}"
 private const val INTAKE_KEY = "$CONFIG/${OnboardingPaths.INTAKE}"
 private const val FIELDS_KEY = "$CONFIG/${OnboardingPaths.FIELDS}"
+private const val FORM_1 = "GOOGLE_FORMS|form-1"
 
 /** The project has no kotlinx-coroutines-test: the service's suspend calls run under [runBlocking], as in the Part 1 tests. */
 class OnboardingImportTest {
@@ -68,7 +69,7 @@ class OnboardingImportTest {
             OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "form-1", "Inscriptions", questions),
             1L,
         )
-        docs[INTAKE_KEY] = intakeToMap(OnboardingIntake(cursor = "c1", lastCheckAt = 5L), 1L)
+        docs[INTAKE_KEY] = intakeToMap(OnboardingIntake(cursor = "c1", lastCheckAt = 5L, sourceKey = FORM_1), 1L)
     }
 
     private suspend fun FakeGateway.pushAll() {
@@ -264,7 +265,7 @@ class OnboardingImportTest {
         service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = true)
 
         val intake = intakeFromMap(gateway.docs[INTAKE_KEY]!!)!!
-        assertEquals(OnboardingIntake("c2", 1000L, OnboardingCheckBy.DEVICE, 1, ""), intake)
+        assertEquals(OnboardingIntake("c2", 1000L, OnboardingCheckBy.DEVICE, 1, "", FORM_1), intake)
     }
 
     @Test
@@ -433,5 +434,93 @@ class OnboardingImportTest {
         assertNull(gateway.docs[SOURCE_KEY])
         assertTrue(SOURCE_KEY in gateway.deleted)
         assertTrue("${OnboardingPaths.PRIVATE}/${OnboardingPaths.WEBHOOK}" in gateway.deleted)
+    }
+
+    private fun FakeGateway.linkElsewhere(sourceId: String) {
+        docs[SOURCE_KEY] = formSourceToMap(
+            OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, sourceId, "Autre", questions),
+            1L,
+        )
+    }
+
+    @Test
+    fun anUnlinkWhoseSnapshotCameFirstDoesNotBlockTheNextForm() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        // The local snapshot without a source fires before unlinkSource returns.
+        gateway.afterWrite = { key -> if (key == SOURCE_KEY) gateway.push(CONFIG) }
+        assertTrue(service.unlinkSource())
+        gateway.afterWrite = null
+
+        // Another admin links form-3 on their device.
+        gateway.linkElsewhere("form-3")
+        gateway.push(CONFIG)
+
+        assertEquals(1, service.importBatch(batch(lea, sourceId = "form-3"), ImportMode.NEW_ONLY, recordCheck = false).created)
+    }
+
+    @Test
+    fun aLinkThatFailedHalfwayFollowsTheNextFormLinkedElsewhere() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        gateway.deniedPaths += INTAKE_KEY
+        val service = started(gateway)
+        gateway.afterWrite = { key -> if (key == SOURCE_KEY) gateway.push(CONFIG) }
+        assertFalse(service.linkSource(batch(sourceId = "form-2")))
+        gateway.afterWrite = null
+
+        gateway.linkElsewhere("form-3")
+        gateway.push(CONFIG)
+
+        assertEquals(ImportResult(0, 0, 0, 0), service.importBatch(batch(lea, sourceId = "form-2"), ImportMode.NEW_ONLY, recordCheck = false))
+        assertEquals(1, service.importBatch(batch(lea, sourceId = "form-3"), ImportMode.NEW_ONLY, recordCheck = false).created)
+    }
+
+    @Test
+    fun aCheckOfTheOldFormFinishingDuringTheLinkIsIgnored() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        var during: ImportResult? = null
+        // The old form's check completes while the link waits on its first write.
+        gateway.afterWrite = { key ->
+            if (key == FIELDS_KEY && during == null) during = service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = true)
+        }
+
+        assertTrue(service.linkSource(batch(sourceId = "form-2")))
+
+        assertEquals(ImportResult(0, 0, 0, 0), during)
+        assertEquals(listOf(FIELDS_KEY, SOURCE_KEY, INTAKE_KEY), gateway.writes)
+        val intake = intakeFromMap(gateway.docs[INTAKE_KEY]!!)!!
+        assertEquals("", intake.cursor)
+        assertEquals("GOOGLE_FORMS|form-2", intake.sourceKey)
+    }
+
+    @Test
+    fun aCursorOfTheOldFormIsNotUsableOnceAnotherIsLinked() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        assertEquals("c1", usableCursor(service.intake.value, service.source.value))
+
+        // form-2 linked elsewhere; its intake reset never arrived.
+        gateway.linkElsewhere("form-2")
+        gateway.push(CONFIG)
+
+        assertEquals("c1", service.intake.value?.cursor)
+        assertEquals("", usableCursor(service.intake.value, service.source.value))
+    }
+
+    @Test
+    fun aRecordedCheckMarksItsCursorWithTheForm() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        gateway.docs[INTAKE_KEY] = intakeToMap(OnboardingIntake(cursor = "c1"), 1L)
+        val service = started(gateway)
+        assertEquals("", usableCursor(service.intake.value, service.source.value))
+
+        service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = true)
+        gateway.push(CONFIG)
+        assertEquals("c2", usableCursor(service.intake.value, service.source.value))
+
+        assertTrue(service.recordCheckFailure("HTTP_500"))
+        gateway.push(CONFIG)
+        assertEquals(FORM_1, service.intake.value?.sourceKey)
     }
 }

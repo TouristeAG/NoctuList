@@ -28,6 +28,8 @@ internal class FakeGateway : NoOpFirestoreGateway() {
     val deniedPaths: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** Whether the last snapshot came from the server. False by default, as the real gateway before its first snapshot. */
     @Volatile var serverReachable = false
+    /** Runs after each plain write or delete is applied, with its "collection/id" (a snapshot or a call landing mid-operation). */
+    @Volatile var afterWrite: (suspend (String) -> Unit)? = null
     /** Makes [getDocumentFromServer] fail as if the server could not be reached. */
     @Volatile var failServerReads = false
     /** "collection/id" keys whose server reads the rules refuse (permission denied). */
@@ -47,6 +49,7 @@ internal class FakeGateway : NoOpFirestoreGateway() {
         payloads += key to data
         // Firestore merges map fields key by key, so a merge write here is deep too.
         synchronized(docs) { docs[key] = if (merge) deepMerge(docs[key].orEmpty(), data) else data }
+        afterWrite?.invoke(key)
     }
 
     override suspend fun createDocumentIfAbsent(orgId: String, collection: String, docId: String, data: Map<String, Any?>): Boolean {
@@ -69,6 +72,7 @@ internal class FakeGateway : NoOpFirestoreGateway() {
         }
         docs.remove("$collection/$docId")
         deleted += "$collection/$docId"
+        afterWrite?.invoke("$collection/$docId")
     }
 
     override suspend fun getDocumentFromServer(orgId: String, collection: String, docId: String): Map<String, Any?>? {

@@ -58,7 +58,7 @@ class OnboardingFormCodecTest {
 
     @Test
     fun anIntakeRoundTripsAndToleratesDamage() {
-        val intake = OnboardingIntake("5:abc", 1234L, OnboardingCheckBy.SERVER, 3, "NO_ACCESS")
+        val intake = OnboardingIntake("5:abc", 1234L, OnboardingCheckBy.SERVER, 3, "NO_ACCESS", "GOOGLE_SHEETS|s:0")
         assertEquals(intake, intakeFromMap(intakeToMap(intake, 9L)))
         val damaged = intakeFromMap(
             mapOf(
@@ -70,6 +70,15 @@ class OnboardingFormCodecTest {
         assertEquals(OnboardingCheckBy.DEVICE, damaged.lastCheckBy)
         assertEquals(0, damaged.lastCheckCount)
         assertEquals("NO_ACCESS", damaged.lastErrorCode)
+        assertEquals("", damaged.sourceKey)
+    }
+
+    @Test
+    fun theSourceKeyIsKindAndSourceId() {
+        assertEquals("GOOGLE_SHEETS|s:0", onboardingSourceKey(OnboardingSourceKind.GOOGLE_SHEETS, "s:0"))
+        val source = OnboardingFormSource(OnboardingSourceKind.WEBHOOK, "hook", "", emptyList())
+        assertEquals("WEBHOOK|hook", onboardingSourceKey(source))
+        assertEquals("", onboardingSourceKey(null))
     }
 
     @Test

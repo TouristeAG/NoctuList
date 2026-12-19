@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicInteger
 
 /** What [OnboardingService.ensureDefaults] found or did. */
 enum class OnboardingDefaultsResult {
@@ -89,13 +90,19 @@ class OnboardingService(
      * Bumped by [linkSource] and [unlinkSource] on this device: an import that started before stops
      * writing, even while the listener has not brought the new source back yet.
      */
-    @Volatile private var sourceEpoch = 0
+    private val sourceEpoch = AtomicInteger(0)
+
+    private val pendingLock = Any()
 
     /**
-     * The source this device just linked ("" once unlinked), until the listener brings it back: a batch
-     * read from the old form is refused in between.
+     * The source this device is linking ("" when unlinking), from before the first write until the
+     * listener shows it, or shows that the server moved on from [pendingFrom]: a batch of the old form is
+     * refused in between. Guarded by [pendingLock].
      */
     @Volatile private var pendingSourceKey: String? = null
+
+    /** The listener's source key when the pending link or unlink began. Guarded by [pendingLock]. */
+    private var pendingFrom: String? = null
 
     private val listeners = mutableListOf<AutoCloseable>()
     private val lock = Any()
@@ -127,7 +134,11 @@ class OnboardingService(
                 storedFields = rawFields?.let(::fieldsFromMap)
                 _fieldsLocked.value = rawFields != null && storedFields == null
                 _source.value = byId[OnboardingPaths.SOURCE]?.let(::formSourceFromMap)
-                if (pendingSourceKey == sourceKey(_source.value)) pendingSourceKey = null
+                synchronized(pendingLock) {
+                    val key = onboardingSourceKey(_source.value)
+                    // Our own change came back, or the server moved on to something else: it wins.
+                    if (pendingSourceKey != null && (key == pendingSourceKey || key != pendingFrom)) clearPending()
+                }
                 _intake.value = byId[OnboardingPaths.INTAKE]?.let(::intakeFromMap)
                 _server.value = byId[OnboardingPaths.SERVER]?.let(::serverInfoFromMap)
                 refreshFields()
@@ -156,7 +167,7 @@ class OnboardingService(
         _intake.value = null
         _server.value = null
         allIds = emptySet()
-        pendingSourceKey = null
+        synchronized(pendingLock) { clearPending() }
         _loaded.value = false
     }
 
@@ -173,7 +184,7 @@ class OnboardingService(
         val none = ImportResult(0, 0, 0, 0)
         if (!_loaded.value) return none
         val board = _board.value ?: return none
-        val epoch = sourceEpoch
+        val epoch = sourceEpoch.get()
         if (!batchMatchesSource(batch, epoch)) return none
         val fields = _fields.value
         val arrival = board.arrivalColumnId
@@ -229,7 +240,10 @@ class OnboardingService(
                 "lastErrorCode" to if (failed > 0) WRITE_FAILED else "",
             )
             // A failed write keeps the stored cursor, so the next check reads the same responses again.
-            if (failed == 0) intake["cursor"] = batch.cursor
+            if (failed == 0) {
+                intake["cursor"] = batch.cursor
+                intake["sourceKey"] = onboardingSourceKey(batch.kind, batch.sourceId)
+            }
             write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intake, merge = true)
         }
         return result
@@ -258,39 +272,65 @@ class OnboardingService(
     suspend fun linkSource(batch: ImportBatch): Boolean {
         if (!_loaded.value || _fieldsLocked.value) return false
         if (batch.kind !in LINKABLE || idBlank(batch.sourceId)) return false
-        sourceEpoch++
-        if (!saveFields(fieldsForSource(_fields.value, batch.questions, detachMissing = true))) return false
-        val now = clock()
         val source = OnboardingFormSource(batch.kind, batch.sourceId, batch.title, batch.questions, batch.timestamped)
-        if (!write(OnboardingPaths.CONFIG, OnboardingPaths.SOURCE, formSourceToMap(source, now), merge = false)) return false
-        pendingSourceKey = sourceKey(source)
-        return write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intakeToMap(OnboardingIntake(), now), merge = false)
+        val key = onboardingSourceKey(source)
+        beginSwitch(key)
+        if (!saveFields(fieldsForSource(_fields.value, batch.questions, detachMissing = true))) return abandonSwitch(key)
+        val now = clock()
+        if (!write(OnboardingPaths.CONFIG, OnboardingPaths.SOURCE, formSourceToMap(source, now), merge = false)) return abandonSwitch(key)
+        settleSwitch()
+        return write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intakeToMap(OnboardingIntake(sourceKey = onboardingSourceKey(source)), now), merge = false)
     }
 
     /** Every field becomes a field filled by hand, then the linked form and its reception link are removed. */
     suspend fun unlinkSource(): Boolean {
         if (!_loaded.value || _fieldsLocked.value) return false
-        sourceEpoch++
-        if (!saveFields(fieldsForSource(_fields.value, emptyList(), detachMissing = true))) return false
-        if (!guarded { gateway.deleteDocument(orgId, OnboardingPaths.CONFIG, OnboardingPaths.SOURCE) }) return false
-        pendingSourceKey = ""
+        beginSwitch("")
+        if (!saveFields(fieldsForSource(_fields.value, emptyList(), detachMissing = true))) return abandonSwitch("")
+        val sourcePath = "${OnboardingPaths.CONFIG}/${OnboardingPaths.SOURCE}"
+        if (!guarded(sourcePath) { gateway.deleteDocument(orgId, OnboardingPaths.CONFIG, OnboardingPaths.SOURCE) }) {
+            return abandonSwitch("")
+        }
+        settleSwitch()
         // Reserved to the organisation admin; a refusal leaves a key that no source uses any more.
-        guarded { gateway.deleteDocument(orgId, OnboardingPaths.PRIVATE, OnboardingPaths.WEBHOOK) }
+        guarded("${OnboardingPaths.PRIVATE}/${OnboardingPaths.WEBHOOK}") {
+            gateway.deleteDocument(orgId, OnboardingPaths.PRIVATE, OnboardingPaths.WEBHOOK)
+        }
         return true
+    }
+
+    /** Before any write of a link or unlink: imports in flight stop, batches of the old form are refused. */
+    private fun beginSwitch(key: String) = synchronized(pendingLock) {
+        sourceEpoch.incrementAndGet()
+        pendingFrom = onboardingSourceKey(_source.value)
+        pendingSourceKey = key
+    }
+
+    /** The source was not changed: the listener's view is right again. Always false, for the caller to return. */
+    private fun abandonSwitch(key: String): Boolean {
+        synchronized(pendingLock) { if (pendingSourceKey == key) clearPending() }
+        return false
+    }
+
+    /** The source write is done: clears the pending key at once if the listener already shows it. */
+    private fun settleSwitch() = synchronized(pendingLock) {
+        if (pendingSourceKey != null && pendingSourceKey == onboardingSourceKey(_source.value)) clearPending()
+    }
+
+    private fun clearPending() {
+        pendingSourceKey = null
+        pendingFrom = null
     }
 
     /** CSV is never compared; the other kinds must be the linked form, unchanged since the import began. */
     private fun batchMatchesSource(batch: ImportBatch, epoch: Int): Boolean {
-        if (epoch != sourceEpoch) return false
+        if (epoch != sourceEpoch.get()) return false
         return when (batch.kind) {
             OnboardingSourceKind.CSV -> true
             OnboardingSourceKind.MANUAL -> false
-            else -> (pendingSourceKey ?: sourceKey(_source.value)) == "${batch.kind.name}|${batch.sourceId}"
+            else -> (pendingSourceKey ?: onboardingSourceKey(_source.value)) == onboardingSourceKey(batch.kind, batch.sourceId)
         }
     }
-
-    private fun sourceKey(source: OnboardingFormSource?): String =
-        source?.let { "${it.kind.name}|${it.sourceId}" } ?: ""
 
     /**
      * The fields a re-import changes on [card]: new or different answers, and answers that are gone
@@ -333,7 +373,7 @@ class OnboardingService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            println("Onboarding create failed: ${e.message}")
+            println("Onboarding create failed: $collection/$docId ${e::class.simpleName}")
             null
         }
     }
@@ -358,7 +398,7 @@ class OnboardingService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            println("Onboarding default board failed: ${e.message}")
+            println("Onboarding default board failed: ${e::class.simpleName}")
             OnboardingDefaultsResult.FAILED
         }
     }
@@ -518,7 +558,7 @@ class OnboardingService(
 
     private suspend fun remove(person: OnboardingPerson): Boolean =
         if (person.source.kind == OnboardingSourceKind.MANUAL) {
-            guarded { gateway.deleteDocument(orgId, OnboardingPaths.PEOPLE, person.id) }
+            guarded("${OnboardingPaths.PEOPLE}/${person.id}") { gateway.deleteDocument(orgId, OnboardingPaths.PEOPLE, person.id) }
         } else {
             write(OnboardingPaths.PEOPLE, person.id, tombstoneMap(person, clock()), merge = false)
         }
@@ -531,9 +571,10 @@ class OnboardingService(
         find(id) != null && write(OnboardingPaths.PEOPLE, id, changes + ("lastModified" to firestoreMillis(clock())), merge = true)
 
     private suspend fun write(collection: String, docId: String, data: Map<String, Any?>, merge: Boolean): Boolean =
-        guarded { gateway.setPlainDocument(orgId, collection, docId, data, merge) }
+        guarded("$collection/$docId") { gateway.setPlainDocument(orgId, collection, docId, data, merge) }
 
-    private suspend fun guarded(block: suspend () -> Unit): Boolean {
+    /** Logs the document path and the error's class only, so no value can reach a log. */
+    private suspend fun guarded(path: String, block: suspend () -> Unit): Boolean {
         if (!gateway.isAvailable()) return false
         return try {
             block()
@@ -541,7 +582,7 @@ class OnboardingService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            println("Onboarding write failed: ${e.message}")
+            println("Onboarding write failed: $path ${e::class.simpleName}")
             false
         }
     }

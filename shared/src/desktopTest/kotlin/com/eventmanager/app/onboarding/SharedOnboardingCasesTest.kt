@@ -155,4 +155,19 @@ class SharedOnboardingCasesTest {
             assertEquals(toPlain(it.jsonObject.getValue("expected")), comparable(personToMap(person)))
         }
     }
+
+    @Test
+    fun usableCursorsMatchTheSharedCases() {
+        cases("intake").forEachIndexed { i, it ->
+            val o = it.jsonObject
+            val source = o.getValue("source").let { v ->
+                if (v is JsonNull) null else OnboardingFormSource(OnboardingSourceKind.valueOf(v.str("kind")), v.str("sourceId"), "", emptyList())
+            }
+            @Suppress("UNCHECKED_CAST")
+            val stored = o.getValue("intake").let { v -> if (v is JsonNull) null else toPlain(v) as Map<String, Any?> }
+            val intake = stored?.let(::intakeFromMap)
+            assertEquals(o.getValue("sourceKey").jsonPrimitive.content, onboardingSourceKey(source), "intake $i")
+            assertEquals(o.getValue("cursor").jsonPrimitive.content, usableCursor(intake, source), "intake $i")
+        }
+    }
 }

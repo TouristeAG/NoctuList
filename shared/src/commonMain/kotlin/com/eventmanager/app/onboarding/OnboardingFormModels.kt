@@ -19,6 +19,8 @@ data class OnboardingIntake(
     val lastCheckBy: OnboardingCheckBy = OnboardingCheckBy.DEVICE,
     val lastCheckCount: Int = 0,
     val lastErrorCode: String = "",
+    /** [onboardingSourceKey] of the form [cursor] belongs to, "" when none. Read the cursor through [usableCursor]. */
+    val sourceKey: String = "",
 )
 
 data class OnboardingServerInfo(val runAt: Long, val account: String, val hook: Boolean)

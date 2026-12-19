@@ -139,5 +139,23 @@
         "edited": {}, "checks": {}, "note": ""
       }
     }
+  ],
+  "intake": [
+    { "source": { "kind": "GOOGLE_FORMS", "sourceId": "form-1" }, "sourceKey": "GOOGLE_FORMS|form-1",
+      "intake": { "schema": 1, "cursor": "1766000000000", "sourceKey": "GOOGLE_FORMS|form-1" }, "cursor": "1766000000000" },
+    { "source": { "kind": "GOOGLE_FORMS", "sourceId": "form-2" }, "sourceKey": "GOOGLE_FORMS|form-2",
+      "intake": { "schema": 1, "cursor": "1766000000000", "sourceKey": "GOOGLE_FORMS|form-1" }, "cursor": "" },
+    { "source": { "kind": "GOOGLE_SHEETS", "sourceId": "form-1" }, "sourceKey": "GOOGLE_SHEETS|form-1",
+      "intake": { "schema": 1, "cursor": "12:abc", "sourceKey": "GOOGLE_FORMS|form-1" }, "cursor": "" },
+    { "source": { "kind": "GOOGLE_SHEETS", "sourceId": "sheet-1:0" }, "sourceKey": "GOOGLE_SHEETS|sheet-1:0",
+      "intake": { "schema": 1, "cursor": "12:abc", "sourceKey": "GOOGLE_SHEETS|sheet-1:0" }, "cursor": "12:abc" },
+    { "source": { "kind": "GOOGLE_FORMS", "sourceId": "form-1" }, "sourceKey": "GOOGLE_FORMS|form-1",
+      "intake": { "schema": 1, "cursor": "1766000000000" }, "cursor": "" },
+    { "source": { "kind": "WEBHOOK", "sourceId": "hook" }, "sourceKey": "WEBHOOK|hook",
+      "intake": null, "cursor": "" },
+    { "source": null, "sourceKey": "",
+      "intake": { "schema": 1, "cursor": "1766000000000", "sourceKey": "" }, "cursor": "" },
+    { "source": { "kind": "GOOGLE_FORMS", "sourceId": "form-1" }, "sourceKey": "GOOGLE_FORMS|form-1",
+      "intake": { "schema": 2, "cursor": "1766000000000", "sourceKey": "GOOGLE_FORMS|form-1" }, "cursor": "" }
   ]
 }
