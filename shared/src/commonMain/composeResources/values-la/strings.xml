@@ -3415,7 +3415,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_add_more_fields">Alii campi</string>
     <string name="onboarding_readonly_offline">Sine conexione es. Mutationes redeunt cum conexio redit.</string>
     <string name="onboarding_search_empty">Nihil inventum</string>
-    <string name="onboarding_settings_field_question">Quaestio formulae</string>
+    <string name="onboarding_settings_field_question">Quaestio</string>
     <string name="onboarding_settings_field_target">Campus NoctuList</string>
     <string name="onboarding_check_running">Inspicitur</string>
     <string name="onboarding_check_never">Formula nondum inspecta</string>
@@ -3628,9 +3628,9 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_form_new_many">%1$d nova responsa</string>
     <string name="onboarding_form_consent">Permitte formulam legi per rationem tuam Google</string>
     <string name="onboarding_form_authorise">Permitte</string>
-    <string name="onboarding_form_no_timestamp">Haec tabula columnam temporis non habet. Versus in tabula correctus ut nova inscriptio adveniet.</string>
+    <string name="onboarding_form_no_timestamp">Haec tabula columnam temporis non habet. Versus in tabula correctus ut nova inscriptio adveniet</string>
     <string name="onboarding_form_reimport">Responsa iterum importa</string>
-    <string name="onboarding_form_reimport_hint">Post campos correctos. Valores manu correcti non mutantur.</string>
+    <string name="onboarding_form_reimport_hint">Post campos correctos. Valores manu correcti non mutantur</string>
     <string name="onboarding_form_reimport_confirm">Totamne formulam iterum legere et schedas renovare?</string>
     <string name="onboarding_form_reimport_done">Schedae renovatae: %1$d. Additae: %2$d.</string>
     <string name="onboarding_form_link">Coniunge</string>
@@ -3644,7 +3644,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_form_error_published">Hic est nexus ad respondendum. Nexus paginae mutandi requiritur.</string>
     <string name="onboarding_form_error_consent">Licentia Google negata est.</string>
     <string name="onboarding_form_error_saved">Formula servari non potuit.</string>
-    <string name="onboarding_form_change_confirm">Schedae iam acceptae manent. Campi sine quaestione in nova formula fiunt campi manu implendi.</string>
+    <string name="onboarding_form_change_confirm">Aliamne formulam coniungere? Schedae iam acceptae manent. Campi sine quaestione in nova formula fiunt campi manu implendi.</string>
     <string name="onboarding_form_csv_done">Personae additae: %1$d. Iam praesentes: %2$d.</string>
     <string name="onboarding_form_csv_too_big">Hic fasciculus 5 MB excedit.</string>
     <string name="onboarding_form_csv_unreadable">Hic fasciculus non est CSV legibilis.</string>
@@ -3671,9 +3671,21 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_form_reimport_go">Iterum lege</string>
     <string name="onboarding_form_reimport_failed">Formula iterum legi non potuit.</string>
     <string name="onboarding_form_check_line">%1$s, %2$s</string>
-    <string name="onboarding_settings_field_name">Nomen campi</string>
     <string name="onboarding_form_webhook">Nexus receptionis</string>
     <string name="onboarding_form_webhook_hint">Tally, Typeform, Jotform, situs interretialis</string>
     <string name="onboarding_form_needs_server">Cum servitore societatis praesto</string>
     <string name="onboarding_form_error_removed">Formula removeri non potuit.</string>
+    <string name="onboarding_form_csv_error_saved">Importatio servari non potuit.</string>
+    <string name="onboarding_form_error_not_admin">Solus administrator societatis formulam mutare potest.</string>
+    <string name="onboarding_form_state_tab">Pagina coniuncta iam non exstat. Tabulam per Muta iterum coniunge</string>
+    <string name="onboarding_form_state_address">Inscriptio formulae iam non valet. Eam per Muta iterum coniunge</string>
+    <string name="onboarding_form_consent_refused">Licentia negata</string>
+    <string name="onboarding_form_reimport_hint_computer">Ex computatro. Valores manu correcti non mutantur</string>
+    <string name="onboarding_form_ago_now">Modo</string>
+    <string name="onboarding_form_ago_minutes_one">Ante 1 min</string>
+    <string name="onboarding_form_ago_minutes_many">Ante %1$d min</string>
+    <string name="onboarding_form_ago_hours_one">Ante 1 horam</string>
+    <string name="onboarding_form_ago_hours_many">Ante %1$d horas</string>
+    <string name="onboarding_form_ago_days_one">Ante 1 diem</string>
+    <string name="onboarding_form_ago_days_many">Ante %1$d dies</string>
 </resources>

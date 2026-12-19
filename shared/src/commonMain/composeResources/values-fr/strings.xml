@@ -3402,7 +3402,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_add_more_fields">Autres champs</string>
     <string name="onboarding_readonly_offline">Tu es hors ligne. Les modifications reprennent au retour de la connexion.</string>
     <string name="onboarding_search_empty">Aucun résultat</string>
-    <string name="onboarding_settings_field_question">Question du formulaire</string>
+    <string name="onboarding_settings_field_question">Question</string>
     <string name="onboarding_settings_field_target">Champ NoctuList</string>
     <string name="onboarding_check_running">Vérification en cours</string>
     <string name="onboarding_check_never">Formulaire pas encore vérifié</string>
@@ -3615,9 +3615,9 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_form_new_many">%1$d nouvelles réponses</string>
     <string name="onboarding_form_consent">Autorise la lecture du formulaire avec ton compte Google</string>
     <string name="onboarding_form_authorise">Autoriser</string>
-    <string name="onboarding_form_no_timestamp">Cette feuille n'a pas de colonne d'horodatage. Une ligne corrigée dans la feuille arrivera comme une nouvelle inscription.</string>
+    <string name="onboarding_form_no_timestamp">Cette feuille n'a pas de colonne d'horodatage. Une ligne corrigée dans la feuille arrivera comme une nouvelle inscription</string>
     <string name="onboarding_form_reimport">Réimporter les réponses</string>
-    <string name="onboarding_form_reimport_hint">Après une correction des champs. Les valeurs corrigées à la main ne changent pas.</string>
+    <string name="onboarding_form_reimport_hint">Après une correction des champs. Les valeurs corrigées à la main ne changent pas</string>
     <string name="onboarding_form_reimport_confirm">Relire tout le formulaire et mettre les fiches à jour ?</string>
     <string name="onboarding_form_reimport_done">Fiches mises à jour : %1$d. Ajoutées : %2$d.</string>
     <string name="onboarding_form_link">Relier</string>
@@ -3631,7 +3631,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_form_error_published">C'est le lien pour répondre. Il faut l'adresse de la page de modification.</string>
     <string name="onboarding_form_error_consent">L'autorisation Google a été refusée.</string>
     <string name="onboarding_form_error_saved">Le formulaire n'a pas pu être enregistré.</string>
-    <string name="onboarding_form_change_confirm">Les fiches déjà reçues restent. Les champs sans question dans le nouveau formulaire deviennent des champs remplis à la main.</string>
+    <string name="onboarding_form_change_confirm">Relier un autre formulaire ? Les fiches déjà reçues restent. Les champs sans question dans le nouveau formulaire deviennent des champs remplis à la main.</string>
     <string name="onboarding_form_csv_done">Personnes ajoutées : %1$d. Déjà présentes : %2$d.</string>
     <string name="onboarding_form_csv_too_big">Ce fichier dépasse 5 Mo.</string>
     <string name="onboarding_form_csv_unreadable">Ce fichier n'est pas un CSV lisible.</string>
@@ -3658,9 +3658,21 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_form_reimport_go">Relire</string>
     <string name="onboarding_form_reimport_failed">Le formulaire n'a pas pu être relu.</string>
     <string name="onboarding_form_check_line">%1$s, %2$s</string>
-    <string name="onboarding_settings_field_name">Nom du champ</string>
     <string name="onboarding_form_webhook">Lien de réception</string>
     <string name="onboarding_form_webhook_hint">Tally, Typeform, Jotform, site web</string>
     <string name="onboarding_form_needs_server">Disponible avec le serveur de l'association</string>
     <string name="onboarding_form_error_removed">Le formulaire n'a pas pu être retiré.</string>
+    <string name="onboarding_form_csv_error_saved">L'import n'a pas pu être enregistré.</string>
+    <string name="onboarding_form_error_not_admin">Seul un admin de l'organisation peut changer le formulaire.</string>
+    <string name="onboarding_form_state_tab">L'onglet relié n'existe plus. Relie la feuille à nouveau avec Changer</string>
+    <string name="onboarding_form_state_address">L'adresse du formulaire n'est plus valable. Relie-le à nouveau avec Changer</string>
+    <string name="onboarding_form_consent_refused">Autorisation refusée</string>
+    <string name="onboarding_form_reimport_hint_computer">Depuis un ordinateur. Les valeurs corrigées à la main ne changent pas</string>
+    <string name="onboarding_form_ago_now">À l'instant</string>
+    <string name="onboarding_form_ago_minutes_one">Il y a 1 min</string>
+    <string name="onboarding_form_ago_minutes_many">Il y a %1$d min</string>
+    <string name="onboarding_form_ago_hours_one">Il y a 1 h</string>
+    <string name="onboarding_form_ago_hours_many">Il y a %1$d h</string>
+    <string name="onboarding_form_ago_days_one">Il y a 1 jour</string>
+    <string name="onboarding_form_ago_days_many">Il y a %1$d jours</string>
 </resources>

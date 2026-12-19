@@ -18,8 +18,15 @@ import com.google.api.client.util.store.FileDataStoreFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.StringReader
+import java.util.concurrent.atomic.AtomicReference
 
 private const val TAG = "DriveUserApiAuth"
+
+/**
+ * The consent waiting on its browser answer, if any, for the whole app: a new consent ends it first, so only one
+ * loopback receiver listens at a time.
+ */
+private val pendingReceiver = AtomicReference<DesktopOAuthLoopbackReceiver?>(null)
 
 /**
  * Reuses the credential the desktop Firebase sign-in already stored in
@@ -103,6 +110,8 @@ class DesktopGoogleUserApiAuth(
             "Institution Web client ID and secret are required before granting Google access.",
         ) to null
         val receiver = DesktopOAuthLoopbackReceiver()
+        // A consent left open in the browser (closed tab, dialog cancelled) answers « cancelled » and stops listening.
+        pendingReceiver.getAndSet(receiver)?.let { runCatching { it.cancel() } }
         val redirectUri = try {
             receiver.start()
         } catch (e: Exception) {
@@ -149,6 +158,7 @@ class DesktopGoogleUserApiAuth(
             DriveConsentResult.Denied(e.message ?: "Google authorization failed") to null
         } finally {
             runCatching { receiver.stop() }
+            pendingReceiver.compareAndSet(receiver, null)
         }
     }
 

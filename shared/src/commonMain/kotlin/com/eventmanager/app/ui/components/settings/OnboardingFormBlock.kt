@@ -49,6 +49,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.onboarding.CheckAbility
+import com.eventmanager.app.onboarding.CheckAgeSentence
+import com.eventmanager.app.onboarding.CheckLine
+import com.eventmanager.app.onboarding.checkAge
+import com.eventmanager.app.onboarding.checkAgeSentence
 import com.eventmanager.app.onboarding.CheckLineKind
 import com.eventmanager.app.onboarding.CheckStatus
 import com.eventmanager.app.onboarding.ChoiceBlock
@@ -95,10 +99,17 @@ private sealed interface FormDialog {
  * consent when this computer needs it, re-import, and the CSV import, which stays available next to a form.
  *
  * Only the organisation admin ([canEdit]) changes it; « Vérifier » is open to anyone who can use the board. [enabled]
- * is false while the update lock is engaged or the server is unreachable: every action is then off.
+ * is false while the update lock is engaged or the server is unreachable: every action is then off. While
+ * [fieldsLocked] (fields written by a newer app), changing the form, importing and re-importing are off too.
  */
 @Composable
-fun OnboardingFormBlock(viewModel: EventManagerViewModel, service: OnboardingService, canEdit: Boolean, enabled: Boolean) {
+fun OnboardingFormBlock(
+    viewModel: EventManagerViewModel,
+    service: OnboardingService,
+    canEdit: Boolean,
+    enabled: Boolean,
+    fieldsLocked: Boolean,
+) {
     val source by service.source.collectAsState()
     val intake by service.intake.collectAsState()
     val server by service.server.collectAsState()
@@ -109,10 +120,11 @@ fun OnboardingFormBlock(viewModel: EventManagerViewModel, service: OnboardingSer
     val googleSupported = viewModel.onboardingGoogleSupported
     val platformContext = LocalPlatformContext.current
     val scope = rememberCoroutineScope()
-    val canAct = enabled && canEdit
+    val canAct = enabled && canEdit && !fieldsLocked
     val linked = source
 
-    var dialog by remember { mutableStateOf<FormDialog?>(null) }
+    // Keyed on the service: switching organisation closes any dialog, so it can never act on the new one.
+    var dialog by remember(service) { mutableStateOf<FormDialog?>(null) }
     // The choices under a linked form, open after « Changer »; closed again when the linked form changes.
     var changing by remember(onboardingSourceKey(linked)) { mutableStateOf(false) }
     var csvBusy by remember { mutableStateOf(false) }
@@ -167,7 +179,7 @@ fun OnboardingFormBlock(viewModel: EventManagerViewModel, service: OnboardingSer
             choices.forEachIndexed { index, state ->
                 key(state.choice) {
                     if (index > 0) SettingsDivider()
-                    ChoiceRow(state, enabled = enabled, busy = state.choice == FormChoice.CSV && csvBusy, onClick = { choose(state.choice) })
+                    ChoiceRow(state, enabled = canAct, busy = state.choice == FormChoice.CSV && csvBusy, onClick = { choose(state.choice) })
                 }
             }
         } else {
@@ -181,7 +193,13 @@ fun OnboardingFormBlock(viewModel: EventManagerViewModel, service: OnboardingSer
                 choices.filter { it.choice != FormChoice.CSV }.forEach { state ->
                     key(state.choice) {
                         SettingsDivider()
-                        ChoiceRow(state, enabled = enabled, busy = false, onClick = { choose(state.choice) })
+                        ChoiceRow(
+                            state,
+                            enabled = canAct,
+                            busy = false,
+                            selected = choiceKind(state.choice) == linked.kind,
+                            onClick = { choose(state.choice) },
+                        )
                     }
                 }
                 Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
@@ -208,12 +226,12 @@ fun OnboardingFormBlock(viewModel: EventManagerViewModel, service: OnboardingSer
             val sharedLine: Pair<String, Boolean>? = if (shared == null) {
                 null
             } else {
-                val text = onboardingCheckText(shared)
                 val done = status as? CheckStatus.Done
-                val count = if (done != null) newAnswersText(done.created) else null
+                val text = if (shared.kind == CheckLineKind.DONE) checkedAgoShort(shared.at, now) else blockCheckText(shared)
+                val count = if (done != null && shared.kind == CheckLineKind.DONE) newAnswersText(done.created) else null
                 (if (count != null) stringResource(Res.string.onboarding_form_check_line, text, count) else text) to shared.error
             }
-            val localLine: Pair<String, Boolean>? = if (local == null) null else onboardingCheckText(local) to local.error
+            val localLine: Pair<String, Boolean>? = if (local == null) null else blockCheckText(local) to local.error
             val lines = listOfNotNull(sharedLine, localLine)
             InfoRow(
                 title = stringResource(Res.string.onboarding_form_last_check),
@@ -243,7 +261,7 @@ fun OnboardingFormBlock(viewModel: EventManagerViewModel, service: OnboardingSer
                 SettingsDivider()
                 InfoRow(
                     title = stringResource(Res.string.onboarding_form_consent),
-                    lines = if (consentRefused) listOf(stringResource(Res.string.onboarding_form_error_consent) to true) else emptyList(),
+                    lines = if (consentRefused) listOf(stringResource(Res.string.onboarding_form_consent_refused) to true) else emptyList(),
                     trailing = {
                         FilledTonalButton(
                             onClick = {
@@ -274,13 +292,15 @@ fun OnboardingFormBlock(viewModel: EventManagerViewModel, service: OnboardingSer
                 WarningRow(stringResource(Res.string.onboarding_form_no_timestamp))
             }
 
-            if (linked.kind == OnboardingSourceKind.GOOGLE_FORMS || linked.kind == OnboardingSourceKind.GOOGLE_SHEETS) {
+            // Only the organisation admin re-imports: hidden for everyone else rather than shown dimmed.
+            if (canEdit && (linked.kind == OnboardingSourceKind.GOOGLE_FORMS || linked.kind == OnboardingSourceKind.GOOGLE_SHEETS)) {
                 SettingsDivider()
                 val canReimport = canAct && ability == CheckAbility.CAN_CHECK && !checking && !reimportBusy
                 SettingsRow(
                     title = stringResource(Res.string.onboarding_form_reimport),
+                    // Where this device cannot read Google, the hint still says that hand-corrected values never change.
                     subtitle = stringResource(
-                        if (googleSupported) Res.string.onboarding_form_reimport_hint else Res.string.onboarding_form_computer_only,
+                        if (googleSupported) Res.string.onboarding_form_reimport_hint else Res.string.onboarding_form_reimport_hint_computer,
                     ),
                     onClick = { if (canReimport) dialog = FormDialog.ConfirmReimport },
                     enabled = canReimport,
@@ -295,7 +315,7 @@ fun OnboardingFormBlock(viewModel: EventManagerViewModel, service: OnboardingSer
             SettingsDivider()
             ChoiceRow(
                 state = choices.first { it.choice == FormChoice.CSV },
-                enabled = enabled,
+                enabled = canAct,
                 busy = csvBusy,
                 onClick = { choose(FormChoice.CSV) },
             )
@@ -311,8 +331,12 @@ fun OnboardingFormBlock(viewModel: EventManagerViewModel, service: OnboardingSer
             LinkSourceDialog(
                 kind = shown.kind,
                 initialAddress = shown.address,
-                link = { address ->
-                    if (shown.kind == OnboardingSourceKind.GOOGLE_SHEETS) viewModel.linkOnboardingSheet(address) else viewModel.linkOnboardingForm(address)
+                link = { address, onSaved ->
+                    if (shown.kind == OnboardingSourceKind.GOOGLE_SHEETS) {
+                        viewModel.linkOnboardingSheet(address, onSaved)
+                    } else {
+                        viewModel.linkOnboardingForm(address, onSaved)
+                    }
                 },
                 onLinked = { done -> dialog = FormDialog.Linked(done, shown.kind) },
                 onSwitch = { kind, address -> dialog = FormDialog.Link(kind, address) },
@@ -358,6 +382,33 @@ fun OnboardingFormBlock(viewModel: EventManagerViewModel, service: OnboardingSer
         is FormDialog.ReimportResult -> ReimportResultDialog(shown.result, onDismiss = close)
         is FormDialog.Message -> FormMessageDialog(shown.text, onDismiss = close)
     }
+}
+
+/** « À l'instant », « Il y a 2 min »: the short age of the last check, under the title « Dernière vérification ». */
+@Composable
+private fun checkedAgoShort(at: Long, now: Long): String {
+    val (sentence, count) = checkAgeSentence(checkAge(at, now))
+    val n = count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    return when (sentence) {
+        CheckAgeSentence.NOW -> stringResource(Res.string.onboarding_form_ago_now)
+        CheckAgeSentence.MINUTES_ONE -> stringResource(Res.string.onboarding_form_ago_minutes_one)
+        CheckAgeSentence.MINUTES_MANY -> stringResource(Res.string.onboarding_form_ago_minutes_many, n)
+        CheckAgeSentence.HOURS_ONE -> stringResource(Res.string.onboarding_form_ago_hours_one)
+        CheckAgeSentence.HOURS_MANY -> stringResource(Res.string.onboarding_form_ago_hours_many, n)
+        CheckAgeSentence.DAYS_ONE -> stringResource(Res.string.onboarding_form_ago_days_one)
+        CheckAgeSentence.DAYS_MANY -> stringResource(Res.string.onboarding_form_ago_days_many, n)
+    }
+}
+
+/**
+ * The board's sentence for a check line, except where the board sends the admin to the settings: here they already
+ * are, so the line points at « Changer » instead.
+ */
+@Composable
+private fun blockCheckText(line: CheckLine): String = when {
+    line.actionable && line.kind == CheckLineKind.ERROR_TAB -> stringResource(Res.string.onboarding_form_state_tab)
+    line.actionable && line.kind == CheckLineKind.ERROR_ADDRESS -> stringResource(Res.string.onboarding_form_state_address)
+    else -> onboardingCheckText(line)
 }
 
 @Composable
@@ -415,7 +466,7 @@ private fun SourceTile(icon: ImageVector, strong: Boolean) {
  * choice, or any choice while [enabled] is false, is dimmed and does nothing.
  */
 @Composable
-private fun ChoiceRow(state: FormChoiceState, enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
+private fun ChoiceRow(state: FormChoiceState, enabled: Boolean, busy: Boolean, selected: Boolean = false, onClick: () -> Unit) {
     val active = enabled && state.blocked == null && !busy
     val title = stringResource(
         when (state.choice) {
@@ -447,10 +498,10 @@ private fun ChoiceRow(state: FormChoiceState, enabled: Boolean, busy: Boolean, o
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier.weight(1f).alpha(if (active || busy) 1f else SettingsKitDefaults.DisabledAlpha),
+            modifier = Modifier.weight(1f).alpha(if (active || busy || selected) 1f else SettingsKitDefaults.DisabledAlpha),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SourceTile(kindIcon(choiceKind(state.choice)), strong = false)
+            SourceTile(kindIcon(choiceKind(state.choice)), strong = selected)
             Spacer(Modifier.width(14.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -469,6 +520,14 @@ private fun ChoiceRow(state: FormChoiceState, enabled: Boolean, busy: Boolean, o
         Spacer(Modifier.width(12.dp))
         if (busy) {
             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else if (selected) {
+            // The kind linked now, as the mockup's active tile. Still a choice: another form of the same kind.
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = stringResource(Res.string.onboarding_form_connected),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
         } else {
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,

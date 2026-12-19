@@ -7,6 +7,8 @@ import com.eventmanager.app.onboarding.google.ReadResult
 import com.eventmanager.app.onboarding.google.SheetRef
 import com.eventmanager.app.onboarding.google.parseFormAddress
 import com.eventmanager.app.onboarding.google.parseSheetAddress
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
 
 /** The ways a form can be linked, in the order the settings block shows them. */
@@ -43,6 +45,23 @@ fun questionOf(field: OnboardingField, source: OnboardingFormSource?): String? {
     return source?.questions?.firstOrNull { idTrim(it.key) == key }?.label?.takeIf { !idBlank(it) } ?: field.label
 }
 
+/** What the « Champs » table shows under a field's name. */
+sealed interface FieldOrigin {
+    /** Filled by hand: « Rempli à la main ». */
+    data object Manual : FieldOrigin
+
+    /** Filled from a question worded as the field's name (the usual case after an import): nothing more to show. */
+    data object SameAsName : FieldOrigin
+
+    /** Filled from a question that says more than the field's name. */
+    data class Question(val text: String) : FieldOrigin
+}
+
+fun fieldOrigin(field: OnboardingField, source: OnboardingFormSource?): FieldOrigin {
+    val question = questionOf(field, source) ?: return FieldOrigin.Manual
+    return if (displayLabel(idTrim(question)) == displayLabel(idTrim(field.label))) FieldOrigin.SameAsName else FieldOrigin.Question(question)
+}
+
 /** What a pasted address is, for the kind of source chosen. */
 sealed interface LinkTarget {
     data class Form(val formId: String) : LinkTarget
@@ -71,6 +90,8 @@ enum class LinkProblem {
     IS_FORM,
     CONSENT_REFUSED,
     NOT_SAVED,
+    CSV_NOT_SAVED,
+    NOT_ADMIN,
     NO_TAB,
     NOT_FOUND,
     NO_ACCESS,
@@ -97,7 +118,8 @@ fun linkProblem(code: String, kind: OnboardingSourceKind): LinkProblem = when {
     code == IS_SHEET -> LinkProblem.IS_SHEET
     code == IS_FORM -> LinkProblem.IS_FORM
     code == CONSENT_REFUSED || code == NO_CONSENT -> LinkProblem.CONSENT_REFUSED
-    code == NOT_SAVED -> LinkProblem.NOT_SAVED
+    code == NOT_SAVED -> if (kind == OnboardingSourceKind.CSV) LinkProblem.CSV_NOT_SAVED else LinkProblem.NOT_SAVED
+    code == NOT_ADMIN -> LinkProblem.NOT_ADMIN
     code == "NO_TAB" -> LinkProblem.NO_TAB
     code == "NOT_FOUND" -> LinkProblem.NOT_FOUND
     code == "NO_ACCESS" -> LinkProblem.NO_ACCESS
@@ -125,6 +147,7 @@ private const val NO_CONSENT = "NO_CONSENT"
 private const val CONSENT_REFUSED = "CONSENT_REFUSED"
 private const val NOT_SAVED = "NOT_SAVED"
 private const val HEADER_ONLY = "HEADER_ONLY"
+private const val NOT_ADMIN = "NOT_ADMIN"
 
 /** What linking a form or importing a CSV file did. */
 sealed interface LinkOutcome {
@@ -143,7 +166,7 @@ sealed interface LinkOutcome {
     ) : LinkOutcome
 
     /**
-     * BAD_ADDRESS, PUBLISHED_LINK, IS_SHEET, IS_FORM, CONSENT_REFUSED, NOT_SAVED, a read code of the readers, or for a
+     * NOT_ADMIN, BAD_ADDRESS, PUBLISHED_LINK, IS_SHEET, IS_FORM, CONSENT_REFUSED, NOT_SAVED, a read code of the readers, or for a
      * CSV file TOO_BIG, UNREADABLE, EMPTY, HEADER_ONLY. Nothing was linked and nothing was imported.
      */
     data class Failed(val code: String) : LinkOutcome
@@ -154,6 +177,9 @@ sealed interface LinkOutcome {
  * is written, so a failed read links nothing; then it is linked under the id the reader resolved (for a sheet, the
  * tab actually read) and its responses are imported. Google consent is asked ([askConsent], an interactive screen)
  * only when Google answered that it is missing, or when this device holds no Google credential at all.
+ *
+ * Every change is refused, before anything is read or written, unless [isOrgAdmin] says the signed-in account is the
+ * organisation admin: the rules let any admin write cards, so the settings' own gate is not enough.
  */
 class OnboardingFormLinker(
     private val service: OnboardingService,
@@ -163,8 +189,14 @@ class OnboardingFormLinker(
     /** True when consent for these scopes was given. */
     private val askConsent: suspend (List<String>) -> Boolean,
     private val zone: ZoneId,
+    private val isOrgAdmin: suspend () -> Boolean,
 ) {
-    suspend fun link(kind: OnboardingSourceKind, address: String): LinkOutcome {
+    /**
+     * [onSaved] runs once the source is written: from then on the import runs to its end even if the caller is
+     * cancelled, so a linked form never stays half imported without a result.
+     */
+    suspend fun link(kind: OnboardingSourceKind, address: String, onSaved: () -> Unit = {}): LinkOutcome {
+        if (!isOrgAdmin()) return LinkOutcome.Failed(NOT_ADMIN)
         val target = linkTarget(kind, address)
         if (target is LinkTarget.Refused) return LinkOutcome.Failed(target.code)
         if (!service.loaded.value) return LinkOutcome.Failed(NOT_SAVED)
@@ -181,7 +213,10 @@ class OnboardingFormLinker(
             is ReadResult.Ok -> read.batch
         }
         if (!service.linkSource(batch)) return LinkOutcome.Failed(NOT_SAVED)
-        val result = service.importBatch(batch, ImportMode.NEW_ONLY, recordCheck = true)
+        val result = withContext(NonCancellable) {
+            onSaved()
+            service.importBatch(batch, ImportMode.NEW_ONLY, recordCheck = true)
+        }
         return LinkOutcome.Done(
             result,
             batch.title,
@@ -191,6 +226,9 @@ class OnboardingFormLinker(
         )
     }
 
+    /** Removes the linked form; the cards stay. False, with nothing written, for anyone but the organisation admin. */
+    suspend fun unlink(): Boolean = isOrgAdmin() && service.unlinkSource()
+
     private suspend fun read(target: LinkTarget): ReadResult = when (target) {
         is LinkTarget.Form -> forms.read(target.formId, "")
         is LinkTarget.Sheet -> sheets.read(target.ref)
@@ -199,6 +237,7 @@ class OnboardingFormLinker(
 
     /** Imports a CSV file next to the linked form, which it never replaces (plan decision 7). */
     suspend fun importCsv(bytes: ByteArray): LinkOutcome {
+        if (!isOrgAdmin()) return LinkOutcome.Failed(NOT_ADMIN)
         val rows = when (val parsed = parseCsv(bytes)) {
             is CsvRead.Failed -> return LinkOutcome.Failed(parsed.code)
             is CsvRead.Ok -> parsed.rows

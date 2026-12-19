@@ -4,6 +4,8 @@ import com.eventmanager.app.data.remote.FirestoreGateway
 import com.eventmanager.app.data.remote.firestoreMillis
 import com.eventmanager.app.data.sync.InstitutionSettingsKeys
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -298,11 +300,33 @@ class OnboardingService(
         val source = OnboardingFormSource(batch.kind, batch.sourceId, batch.title, batch.questions, batch.timestamped)
         val key = onboardingSourceKey(source)
         switching(key) {
-            if (!saveFields(fieldsForSource(_fields.value, batch.questions, detachMissing = true))) return@switching false
-            val now = clock()
-            if (!write(OnboardingPaths.CONFIG, OnboardingPaths.SOURCE, formSourceToMap(source, now), merge = false)) return@switching false
-            sourceChanged()
-            write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intakeToMap(OnboardingIntake(sourceKey = key), now), merge = false)
+            val fieldsBefore = _fields.value
+            val hadStoredFields = storedFields != null
+            if (!saveFields(fieldsForSource(fieldsBefore, batch.questions, detachMissing = true))) return@switching false
+            var sourceWritten = false
+            try {
+                val now = clock()
+                if (!write(OnboardingPaths.CONFIG, OnboardingPaths.SOURCE, formSourceToMap(source, now), merge = false)) {
+                    return@switching false
+                }
+                sourceWritten = true
+                sourceChanged()
+                write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intakeToMap(OnboardingIntake(sourceKey = key), now), merge = false)
+            } finally {
+                // A refused or cancelled link changes nothing: the old form keeps the fields it had.
+                if (!sourceWritten) withContext(NonCancellable) { restoreFields(fieldsBefore, hadStoredFields) }
+            }
+        }
+    }
+
+    /** Puts the fields back as they were before a link that did not happen; none stored before means none stored after. */
+    private suspend fun restoreFields(before: List<OnboardingField>, hadStored: Boolean) {
+        if (hadStored) {
+            saveFields(before)
+        } else {
+            guarded("${OnboardingPaths.CONFIG}/${OnboardingPaths.FIELDS}") {
+                gateway.deleteDocument(orgId, OnboardingPaths.CONFIG, OnboardingPaths.FIELDS)
+            }
         }
     }
 

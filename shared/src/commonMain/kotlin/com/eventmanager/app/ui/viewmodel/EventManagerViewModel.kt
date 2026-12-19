@@ -137,6 +137,7 @@ import com.eventmanager.app.photobooth.share.ShareReadiness
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -4124,10 +4125,14 @@ class EventManagerViewModel(
      */
     fun reimportOnboardingForm(onDone: (com.eventmanager.app.onboarding.ImportResult?) -> Unit) {
         val service = _onboardingService.value ?: return onDone(null)
-        val started = startOnboardingCheck(service, reimport = true) { outcome ->
-            onDone((outcome as? com.eventmanager.app.onboarding.CheckOutcome.Imported)?.result)
+        viewModelScope.launch {
+            // A re-import rewrites cards the rules let any admin write: only the organisation admin may start one.
+            if (!isOnboardingOrgAdmin() || _onboardingService.value !== service) return@launch onDone(null)
+            val started = startOnboardingCheck(service, reimport = true) { outcome ->
+                onDone((outcome as? com.eventmanager.app.onboarding.CheckOutcome.Imported)?.result)
+            }
+            if (!started) onDone(null)
         }
-        if (!started) onDone(null)
     }
 
     /**
@@ -4229,26 +4234,44 @@ class EventManagerViewModel(
     /** Whether this device can read Google Forms and Sheets itself (desktop only). */
     val onboardingGoogleSupported: Boolean get() = onboardingGoogleAuth.isSupported
 
-    /** Reads the Google Form at [address], links it and imports its responses. May open Google's consent screen. */
-    suspend fun linkOnboardingForm(address: String): com.eventmanager.app.onboarding.LinkOutcome =
-        linkOnboardingSource(com.eventmanager.app.onboarding.OnboardingSourceKind.GOOGLE_FORMS, address)
+    /**
+     * Reads the Google Form at [address], links it and imports its responses. May open Google's consent screen.
+     * [onSaved] runs once the form is linked: from then on cancelling the caller no longer stops the import.
+     */
+    suspend fun linkOnboardingForm(address: String, onSaved: () -> Unit = {}): com.eventmanager.app.onboarding.LinkOutcome =
+        linkOnboardingSource(com.eventmanager.app.onboarding.OnboardingSourceKind.GOOGLE_FORMS, address, onSaved)
 
     /** Reads the Google Sheet at [address] (the tab it names, else the first), links it and imports its rows. */
-    suspend fun linkOnboardingSheet(address: String): com.eventmanager.app.onboarding.LinkOutcome =
-        linkOnboardingSource(com.eventmanager.app.onboarding.OnboardingSourceKind.GOOGLE_SHEETS, address)
+    suspend fun linkOnboardingSheet(address: String, onSaved: () -> Unit = {}): com.eventmanager.app.onboarding.LinkOutcome =
+        linkOnboardingSource(com.eventmanager.app.onboarding.OnboardingSourceKind.GOOGLE_SHEETS, address, onSaved)
 
     private suspend fun linkOnboardingSource(
         kind: com.eventmanager.app.onboarding.OnboardingSourceKind,
         address: String,
+        onSaved: () -> Unit,
     ): com.eventmanager.app.onboarding.LinkOutcome {
         val linker = onboardingLinker() ?: return com.eventmanager.app.onboarding.LinkOutcome.Failed("NOT_SAVED")
-        val outcome = withContext(Dispatchers.IO) { linker.link(kind, address) }
-        if (outcome is com.eventmanager.app.onboarding.LinkOutcome.Done) {
-            // The new form was just read here: whatever this device kept about the old one no longer applies.
-            onboardingConsentRefusedFor.value = ""
-            noteOnboardingCheckOutcome(outcome.sourceKey, com.eventmanager.app.onboarding.CheckOutcome.Imported(outcome.result))
+        var saved = false
+        // Runs in the view model's scope: once the source is written, a cancelled caller (dialog closed, Cancel)
+        // leaves the import and its bookkeeping to finish instead of a form linked and half imported.
+        val work = viewModelScope.async(Dispatchers.IO) {
+            val outcome = linker.link(kind, address) {
+                saved = true
+                onSaved()
+            }
+            if (outcome is com.eventmanager.app.onboarding.LinkOutcome.Done) {
+                // The new form was just read here: whatever this device kept about the old one no longer applies.
+                onboardingConsentRefusedFor.value = ""
+                noteOnboardingCheckOutcome(outcome.sourceKey, com.eventmanager.app.onboarding.CheckOutcome.Imported(outcome.result))
+            }
+            outcome
         }
-        return outcome
+        try {
+            return work.await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            if (!saved) work.cancel()
+            throw e
+        }
     }
 
     /** Imports a CSV file next to the linked form (never replacing it). */
@@ -4259,9 +4282,8 @@ class EventManagerViewModel(
 
     /** Removes the linked form; the cards stay and every field becomes one filled by hand. */
     suspend fun unlinkOnboardingForm(): Boolean {
-        val service = _onboardingService.value ?: return false
-        if (RequiredUpdateLock.isEngaged || !isOnboardingServerReachable()) return false
-        val done = withContext(Dispatchers.IO) { service.unlinkSource() }
+        val linker = onboardingLinker() ?: return false
+        val done = withContext(Dispatchers.IO) { linker.unlink() }
         if (done) {
             onboardingConsentRefusedFor.value = ""
             _onboardingLocalCheckProblem.value = null
@@ -4277,6 +4299,7 @@ class EventManagerViewModel(
         val source = _onboardingService.value?.source?.value ?: return false
         val scopes = com.eventmanager.app.onboarding.scopesFor(source.kind)
         if (scopes.isEmpty() || !onboardingGoogleAuth.isSupported) return false
+        if (!isOnboardingOrgAdmin()) return false
         val granted = onboardingGoogleAuth.requestScopes(scopes) is com.eventmanager.app.data.drive.DriveConsentResult.Granted
         if (granted) onOnboardingConsentGiven()
         return granted
@@ -4297,7 +4320,18 @@ class EventManagerViewModel(
                 onboardingGoogleAuth.requestScopes(scopes) is com.eventmanager.app.data.drive.DriveConsentResult.Granted
             },
             zone = zone,
+            isOrgAdmin = ::isOnboardingOrgAdmin,
         )
+    }
+
+    /** Asks the server whether the signed-in account is the organisation admin; false when it cannot tell. */
+    private suspend fun isOnboardingOrgAdmin(): Boolean {
+        val settings = settingsManagerCached ?: return false
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                com.eventmanager.app.data.remote.FirebaseOrgAdminAccess.currentUserIsOrgAdmin(platformContext, settings)
+            }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else false }
+        }
     }
 
     private fun stopOnboardingService() {

@@ -103,6 +103,17 @@ class OnboardingFormSettingsLogicTest {
     }
 
     @Test
+    fun aFieldShowsItsQuestionOnlyWhenItSaysMoreThanItsName() {
+        assertEquals(FieldOrigin.Manual, fieldOrigin(field("f1", ""), formSource))
+        // Imported fields are named after their question: nothing more to show.
+        assertEquals(FieldOrigin.SameAsName, fieldOrigin(field("f1", "1111aaaa", label = "Ton prénom"), formSource))
+        assertEquals(FieldOrigin.SameAsName, fieldOrigin(field("f2", "2222bbbb", label = "Quel poste ?"), formSource))
+        assertEquals(FieldOrigin.Question("Ton prénom"), fieldOrigin(field("f1", "1111aaaa", label = "Prénom"), formSource))
+        // A question the form no longer lists reads as the field's own name.
+        assertEquals(FieldOrigin.SameAsName, fieldOrigin(field("f3", "9999zzzz", label = "Ancien"), formSource))
+    }
+
+    @Test
     fun aManualFieldShowsNone() {
         assertNull(questionOf(field("f1", ""), formSource))
         assertNull(questionOf(field("f1", "  "), formSource))
@@ -161,7 +172,9 @@ class OnboardingFormSettingsLogicTest {
         assertEquals(LinkProblem.IS_FORM, linkProblem("IS_FORM", sheets))
         assertEquals(LinkProblem.CONSENT_REFUSED, linkProblem("CONSENT_REFUSED", forms))
         assertEquals(LinkProblem.CONSENT_REFUSED, linkProblem("NO_CONSENT", sheets))
-        assertEquals(LinkProblem.NOT_SAVED, linkProblem("NOT_SAVED", csv))
+        assertEquals(LinkProblem.NOT_SAVED, linkProblem("NOT_SAVED", forms))
+        assertEquals(LinkProblem.CSV_NOT_SAVED, linkProblem("NOT_SAVED", csv))
+        assertEquals(LinkProblem.NOT_ADMIN, linkProblem("NOT_ADMIN", csv))
         assertEquals(LinkProblem.NO_TAB, linkProblem("NO_TAB", sheets))
         assertEquals(LinkProblem.NOT_FOUND, linkProblem("NOT_FOUND", forms))
         assertEquals(LinkProblem.NO_ACCESS, linkProblem("NO_ACCESS", sheets))
@@ -206,6 +219,7 @@ class OnboardingFormSettingsLogicTest {
         http: OnboardingHttp,
         consent: Consent = Consent(grant = false),
         credential: Boolean = true,
+        admin: Boolean = true,
     ) = OnboardingFormLinker(
         service = service,
         sheets = GoogleSheetsReader(http, zone),
@@ -217,6 +231,7 @@ class OnboardingFormSettingsLogicTest {
             consent.grant
         },
         zone = zone,
+        isOrgAdmin = { admin },
     )
 
     private val formUrl = "https://forms.googleapis.com/v1/forms/$formId?prettyPrint=false" +
@@ -269,6 +284,56 @@ class OnboardingFormSettingsLogicTest {
         assertEquals(now, intake.lastCheckAt)
         assertEquals(2, intake.lastCheckCount)
         assertEquals(onboardingSourceKey(source), intake.sourceKey)
+    }
+
+    @Test
+    fun theSourceWrittenIsAnnouncedOnce() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seed() }
+        var saved = 0
+        val l = linker(service(gateway), formsHttp())
+        assertIs<LinkOutcome.Done>(l.link(OnboardingSourceKind.GOOGLE_FORMS, formId) { saved++ })
+        assertEquals(1, saved)
+        val refused = linker(service(FakeGateway().apply { seed() }), FakeOnboardingHttp())
+        assertIs<LinkOutcome.Failed>(refused.link(OnboardingSourceKind.GOOGLE_FORMS, formId) { saved++ })
+        assertEquals(1, saved)
+    }
+
+    @Test
+    fun anImportThatFailsAfterTheLinkSaysWhatItDid() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seed() }
+        gateway.deniedPaths += "$PEOPLE/${responseDocId(OnboardingSourceKind.GOOGLE_FORMS, formId, "ACYDBNa")}"
+        val outcome = assertIs<LinkOutcome.Done>(linker(service(gateway), formsHttp()).link(OnboardingSourceKind.GOOGLE_FORMS, formId))
+        assertEquals(1, outcome.result.created)
+        assertEquals(1, outcome.result.failed)
+        // Linked, but the check is not recorded: the next check reads everything again.
+        val intake = intakeFromMap(gateway.docs.getValue(INTAKE_KEY))!!
+        assertEquals(0L, intake.lastCheckAt)
+        assertEquals("", intake.cursor)
+        assertEquals(outcome.sourceKey, intake.sourceKey)
+    }
+
+    @Test
+    fun onlyTheOrganisationAdminChangesTheForm() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seed(formSource) }
+        val before = gateway.docs.toMap()
+        val http = formsHttp()
+        val consent = Consent(grant = true)
+        val l = linker(service(gateway), http, consent, admin = false)
+        assertEquals(LinkOutcome.Failed("NOT_ADMIN"), l.link(OnboardingSourceKind.GOOGLE_FORMS, formId))
+        // Columns that all match existing fields would only write cards, which the rules allow to any admin.
+        assertEquals(LinkOutcome.Failed("NOT_ADMIN"), l.importCsv(csv("Prénom;Nom\nLéa;Martin\n")))
+        assertFalse(l.unlink())
+        assertTrue(http.requested.isEmpty())
+        assertTrue(consent.asked.isEmpty())
+        assertEquals(before, gateway.docs.toMap())
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun theOrganisationAdminUnlinks() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seed(formSource) }
+        assertTrue(linker(service(gateway), FakeOnboardingHttp()).unlink())
+        assertFalse(SOURCE_KEY in gateway.docs)
     }
 
     @Test

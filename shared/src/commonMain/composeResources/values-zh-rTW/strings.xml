@@ -3410,7 +3410,7 @@
     <string name="onboarding_add_more_fields">其他欄位</string>
     <string name="onboarding_readonly_offline">你已離線。連線恢復後即可繼續修改。</string>
     <string name="onboarding_search_empty">沒有結果</string>
-    <string name="onboarding_settings_field_question">表單問題</string>
+    <string name="onboarding_settings_field_question">問題</string>
     <string name="onboarding_settings_field_target">NoctuList 欄位</string>
     <string name="onboarding_check_running">正在檢查</string>
     <string name="onboarding_check_never">表單尚未檢查</string>
@@ -3623,9 +3623,9 @@
     <string name="onboarding_form_new_many">%1$d 則新回覆</string>
     <string name="onboarding_form_consent">允許使用你的 Google 帳號讀取表單</string>
     <string name="onboarding_form_authorise">允許</string>
-    <string name="onboarding_form_no_timestamp">這份試算表沒有時間戳記欄。在試算表中修正過的列會當成新的報名送達。</string>
+    <string name="onboarding_form_no_timestamp">這份試算表沒有時間戳記欄。在試算表中修正過的列會當成新的報名送達</string>
     <string name="onboarding_form_reimport">重新匯入回覆</string>
-    <string name="onboarding_form_reimport_hint">適用於修正欄位之後。手動修正過的值不會改變。</string>
+    <string name="onboarding_form_reimport_hint">適用於修正欄位之後。手動修正過的值不會改變</string>
     <string name="onboarding_form_reimport_confirm">要重新讀取整份表單並更新資料卡嗎？</string>
     <string name="onboarding_form_reimport_done">已更新資料卡：%1$d。已新增：%2$d。</string>
     <string name="onboarding_form_link">連結</string>
@@ -3639,7 +3639,7 @@
     <string name="onboarding_form_error_published">這是填寫表單的連結。需要的是編輯頁面的網址。</string>
     <string name="onboarding_form_error_consent">Google 授權被拒絕。</string>
     <string name="onboarding_form_error_saved">無法儲存表單。</string>
-    <string name="onboarding_form_change_confirm">已收到的資料卡會保留。新表單中沒有對應問題的欄位會變成手動填寫的欄位。</string>
+    <string name="onboarding_form_change_confirm">要連結另一個表單嗎？已收到的資料卡會保留。新表單中沒有對應問題的欄位會變成手動填寫的欄位。</string>
     <string name="onboarding_form_csv_done">已新增人數：%1$d。已存在：%2$d。</string>
     <string name="onboarding_form_csv_too_big">這個檔案超過 5 MB。</string>
     <string name="onboarding_form_csv_unreadable">這個檔案不是可讀取的 CSV。</string>
@@ -3666,9 +3666,21 @@
     <string name="onboarding_form_reimport_go">重新讀取</string>
     <string name="onboarding_form_reimport_failed">無法重新讀取表單。</string>
     <string name="onboarding_form_check_line">%1$s，%2$s</string>
-    <string name="onboarding_settings_field_name">欄位名稱</string>
     <string name="onboarding_form_webhook">接收連結</string>
     <string name="onboarding_form_webhook_hint">Tally、Typeform、Jotform、網站</string>
     <string name="onboarding_form_needs_server">需搭配組織的伺服器</string>
     <string name="onboarding_form_error_removed">無法移除表單。</string>
+    <string name="onboarding_form_csv_error_saved">無法儲存匯入的資料。</string>
+    <string name="onboarding_form_error_not_admin">只有組織管理員可以變更表單。</string>
+    <string name="onboarding_form_state_tab">連結的工作表分頁已不存在。請用「變更」重新連結試算表</string>
+    <string name="onboarding_form_state_address">表單網址已失效。請用「變更」重新連結</string>
+    <string name="onboarding_form_consent_refused">授權被拒絕</string>
+    <string name="onboarding_form_reimport_hint_computer">需在電腦上操作。手動修正過的值不會改變</string>
+    <string name="onboarding_form_ago_now">剛剛</string>
+    <string name="onboarding_form_ago_minutes_one">1 分鐘前</string>
+    <string name="onboarding_form_ago_minutes_many">%1$d 分鐘前</string>
+    <string name="onboarding_form_ago_hours_one">1 小時前</string>
+    <string name="onboarding_form_ago_hours_many">%1$d 小時前</string>
+    <string name="onboarding_form_ago_days_one">1 天前</string>
+    <string name="onboarding_form_ago_days_many">%1$d 天前</string>
 </resources>

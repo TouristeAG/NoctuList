@@ -415,6 +415,42 @@ class OnboardingImportTest {
         assertTrue(gateway.writes.isEmpty())
     }
 
+    private val otherForm = ImportBatch(
+        OnboardingSourceKind.GOOGLE_FORMS,
+        "form-2",
+        "Autre",
+        listOf(OnboardingQuestion("size", "Taille de t-shirt")),
+        emptyList(),
+        "",
+    )
+
+    @Test
+    fun aRefusedSourceWriteLeavesTheFieldsAsTheyWere() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        gateway.deniedPaths += SOURCE_KEY
+        val service = started(gateway)
+
+        assertFalse(service.linkSource(otherForm))
+        // The fields were detached for form-2, then put back: form-1 keeps its question keys.
+        assertEquals(linkedFields, fieldsFromMap(gateway.docs[FIELDS_KEY]!!))
+        assertEquals("form-1", formSourceFromMap(gateway.docs[SOURCE_KEY]!!)!!.sourceId)
+        assertEquals(1, service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = false).created)
+    }
+
+    @Test
+    fun aRefusedSourceWriteLeavesNoFieldsDocumentWhereThereWasNone() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply {
+            seedLinked()
+            docs.remove(FIELDS_KEY)
+        }
+        gateway.deniedPaths += SOURCE_KEY
+        val service = started(gateway)
+        service.ensureDefaults(names)
+
+        assertFalse(service.linkSource(otherForm))
+        assertFalse(FIELDS_KEY in gateway.docs)
+    }
+
     @Test
     fun linkingIsRefusedWhileTheFieldsAreLocked() = runBlocking<Unit> {
         val gateway = FakeGateway().apply { seedLinked() }

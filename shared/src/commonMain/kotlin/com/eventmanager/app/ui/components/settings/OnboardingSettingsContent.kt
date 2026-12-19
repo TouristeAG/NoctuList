@@ -72,8 +72,9 @@ import com.eventmanager.app.onboarding.OnboardingBoard
 import com.eventmanager.app.onboarding.OnboardingCheck
 import com.eventmanager.app.onboarding.OnboardingColumn
 import com.eventmanager.app.onboarding.OnboardingField
+import com.eventmanager.app.onboarding.FieldOrigin
 import com.eventmanager.app.onboarding.OnboardingFormSource
-import com.eventmanager.app.onboarding.questionOf
+import com.eventmanager.app.onboarding.fieldOrigin
 import com.eventmanager.app.onboarding.OnboardingLimits
 import com.eventmanager.app.onboarding.OnboardingService
 import com.eventmanager.app.onboarding.OnboardingStatus
@@ -115,9 +116,6 @@ private val IconSlot = 40.dp
 
 /** Under this width the field and column rows take two lines. */
 private val CompactWidth = 520.dp
-
-/** The field rows have two text columns (question, name) next to their controls: they take two lines sooner. */
-private val FieldsCompactWidth = 640.dp
 
 /**
  * The Intégration settings: fields, columns, follow-up boxes and archive deletion. Every change is
@@ -227,7 +225,7 @@ private fun ServiceSettings(
         // The host (desktop header, Android category card) already shows the space's name.
         showTitle = false,
     ) {
-        OnboardingFormBlock(viewModel = viewModel, service = service, canEdit = canEditOrganisation, enabled = writable)
+        OnboardingFormBlock(viewModel = viewModel, service = service, canEdit = canEditOrganisation, enabled = writable, fieldsLocked = fieldsLocked)
         FieldsBlock(
             fields = fields,
             source = source,
@@ -379,7 +377,7 @@ private fun FieldsBlock(
 ) {
     SettingsBlock(title = stringResource(Res.string.onboarding_settings_fields)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val compact = maxWidth < FieldsCompactWidth
+            val compact = maxWidth < CompactWidth
             Column(Modifier.fillMaxWidth()) {
                 if (fields.isNotEmpty()) FieldsHeader(compact)
                 fields.forEach { field ->
@@ -388,7 +386,7 @@ private fun FieldsBlock(
                         SettingsDivider()
                         FieldRow(
                             field = field,
-                            question = questionOf(field, source),
+                            origin = fieldOrigin(field, source),
                             compact = compact,
                             enabled = enabled,
                             onTarget = { onChange(setTarget(fields, field.id, it)) },
@@ -412,8 +410,8 @@ private fun FieldsBlock(
 }
 
 /**
- * Titles over the columns of the field rows: the form's question, the field's name, the NoctuList field it fills,
- * the star and the switch. Narrow, where a row takes two lines, only the star and the switch are titled.
+ * Titles over the columns of the field rows: the question, the NoctuList field it fills, the star and
+ * the switch. Narrow, where a row takes two lines, only the star and the switch are titled.
  */
 @Composable
 private fun FieldsHeader(compact: Boolean) {
@@ -427,8 +425,6 @@ private fun FieldsHeader(compact: Boolean) {
             Spacer(Modifier.weight(1f))
         } else {
             HeaderText(stringResource(Res.string.onboarding_settings_field_question), Modifier.weight(1f), TextAlign.Start)
-            Spacer(Modifier.width(8.dp))
-            HeaderText(stringResource(Res.string.onboarding_settings_field_name), Modifier.weight(1f), TextAlign.Start)
             Spacer(Modifier.width(8.dp))
             HeaderText(stringResource(Res.string.onboarding_settings_field_target), Modifier.width(FieldTargetWidth), TextAlign.Start)
         }
@@ -455,7 +451,7 @@ private fun HeaderText(text: String, modifier: Modifier, align: TextAlign = Text
 @Composable
 private fun FieldRow(
     field: OnboardingField,
-    question: String?,
+    origin: FieldOrigin,
     compact: Boolean,
     enabled: Boolean,
     onTarget: (OnboardingTarget) -> Unit,
@@ -473,16 +469,32 @@ private fun FieldRow(
             modifier = modifier.alpha((if (enabled) 1f else SettingsKitDefaults.DisabledAlpha) * dim),
         )
     }
-    // The form's question this field is filled from, or « Rempli à la main » in the muted colour.
-    val questionText: @Composable (Modifier, Boolean) -> Unit = { modifier, small ->
-        Text(
-            question ?: stringResource(Res.string.onboarding_settings_field_manual),
-            style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
-            color = if (question != null && !small) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = modifier.alpha((if (enabled) 1f else SettingsKitDefaults.DisabledAlpha) * dim),
-        )
+    // The field's name with its pencil, then a small line: the form's question when it says more than the name,
+    // « Rempli à la main » for a field without one. The same in both layouts.
+    val note = when (origin) {
+        FieldOrigin.Manual -> stringResource(Res.string.onboarding_settings_field_manual)
+        is FieldOrigin.Question -> displayLabel(origin.text)
+        FieldOrigin.SameAsName -> null
+    }
+    val name: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                label(Modifier.weight(1f, fill = false))
+                RowIcon(Icons.Outlined.Edit, stringResource(Res.string.onboarding_column_rename), enabled, onRename)
+            }
+            if (note != null) {
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(bottom = 6.dp)
+                        .alpha((if (enabled) 1f else SettingsKitDefaults.DisabledAlpha) * dim),
+                )
+            }
+        }
     }
     val target: @Composable (Modifier) -> Unit = { modifier ->
         MenuButton(
@@ -516,12 +528,8 @@ private fun FieldRow(
                 .fillMaxWidth()
                 .padding(start = SettingsKitDefaults.RowHorizontalPadding, end = 8.dp, top = 6.dp, bottom = 8.dp),
         ) {
-            questionText(Modifier.padding(top = 4.dp), true)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    label(Modifier.weight(1f, fill = false))
-                    RowIcon(Icons.Outlined.Edit, stringResource(Res.string.onboarding_column_rename), enabled, onRename)
-                }
+                name(Modifier.weight(1f))
                 delete()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -537,12 +545,7 @@ private fun FieldRow(
                 .padding(start = SettingsKitDefaults.RowHorizontalPadding, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            questionText(Modifier.weight(1f), false)
-            Spacer(Modifier.width(8.dp))
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                label(Modifier.weight(1f, fill = false))
-                RowIcon(Icons.Outlined.Edit, stringResource(Res.string.onboarding_column_rename), enabled, onRename)
-            }
+            name(Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             target(Modifier.width(FieldTargetWidth))
             toggles()
