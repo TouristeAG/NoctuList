@@ -3409,6 +3409,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_archives_after_months">Post %1$d menses</string>
     <string name="onboarding_settings_admin_only">Solus administrator societatis haec mutare potest.</string>
     <string name="onboarding_rules_outdated">Regulae Firestore editae nimis veteres sunt ad Inductionem. Versionem %1$d in consolatorio Firebase ede, deinde hanc paginam iterum aperi.</string>
+    <string name="onboarding_rules_outdated_member">Inductio hic nondum praesto est. Administrator societatis prius novas regulas Firestore edere debet.</string>
+    <string name="onboarding_column_menu_cd">Optiones columnae %1$s</string>
     <string name="onboarding_answer_add">Responsum adde</string>
     <string name="onboarding_add_more_fields">Alii campi</string>
     <string name="onboarding_readonly_offline">Sine conexione es. Mutationes redeunt cum conexio redit.</string>

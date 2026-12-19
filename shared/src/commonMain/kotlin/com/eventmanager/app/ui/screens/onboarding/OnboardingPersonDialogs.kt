@@ -61,6 +61,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.eventmanager.app.onboarding.OnboardingField
@@ -97,6 +101,7 @@ private val AddDialogMargin = 24.dp
  * window, and its fields scroll inside. [onAdd] receives the trimmed values, without the blank ones,
  * and is only reachable with at least one value and while [enabled].
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OnboardingAddDialog(
     fields: List<OnboardingField>,
@@ -109,6 +114,14 @@ fun OnboardingAddDialog(
     val first = remember(active) { active.filter { it.primary }.ifEmpty { active } }
     val more = remember(active, first) { active.filter { it !in first } }
     var moreOpen by remember { mutableStateOf(false) }
+    // Opening "Other fields" scrolls the first of them into view; closing scrolls nothing.
+    val firstMore = remember { BringIntoViewRequester() }
+    var revealMore by remember { mutableStateOf(0) }
+    LaunchedEffect(revealMore) {
+        if (revealMore == 0) return@LaunchedEffect
+        withFrameNanos { }
+        firstMore.bringIntoView()
+    }
     val values = remember { mutableStateMapOf<String, String>() }
     val cleaned = active
         .associate { it.id to values[it.id].orEmpty().trim() }
@@ -154,10 +167,19 @@ fun OnboardingAddDialog(
                                 onValue = { values[field.id] = it.take(OnboardingLimits.TEXT) },
                                 last = index == shown.lastIndex,
                                 onDone = confirm,
-                                modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                                modifier = when (index) {
+                                    0 -> Modifier.focusRequester(firstFocus)
+                                    first.size -> Modifier.bringIntoViewRequester(firstMore)
+                                    else -> Modifier
+                                },
                             )
                         }
-                        if (!moreOpen && more.isNotEmpty()) MoreFieldsRow(open = false) { moreOpen = true }
+                        if (!moreOpen && more.isNotEmpty()) {
+                            MoreFieldsRow(open = false) {
+                                moreOpen = true
+                                revealMore++
+                            }
+                        }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -380,7 +402,9 @@ private fun ArchivesHeader(compact: Boolean, query: String, onQuery: (String) ->
             .fillMaxWidth()
             .padding(
                 start = if (compact) 4.dp else 24.dp,
-                end = if (compact) 16.dp else 24.dp,
+                // In the large window the close button sits in the corner: the search field stays clear of it
+                // when the list column takes the whole width.
+                end = if (compact) 16.dp else ArchivesCloseClearance,
                 top = if (compact) 8.dp else 18.dp,
                 bottom = 14.dp,
             ),
@@ -409,6 +433,9 @@ private fun ArchivesHeader(compact: Boolean, query: String, onQuery: (String) ->
         }
     }
 }
+
+/** Room kept at the end of the archives header for the corner close button (12 dp margin, 48 dp button, 12 dp gap). */
+private val ArchivesCloseClearance = 72.dp
 
 /** Width of the archives list inside the large window. */
 private val ArchivesMaxWidth = 720.dp

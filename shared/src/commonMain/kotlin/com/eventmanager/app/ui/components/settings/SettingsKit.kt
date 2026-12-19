@@ -66,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -193,21 +194,27 @@ fun SettingsPage(
 
 /**
  * The tinted box that tells why a page cannot be changed right now (read-only notice). Shared by the
- * settings pages and the screens that show the same state, so both say it the same way.
+ * settings pages and the screens that show the same state, so both say it the same way. [icon], when
+ * given, starts the box and names the kind of state (for example the rules one).
  */
 @Composable
-fun SettingsNotice(text: String, modifier: Modifier = Modifier) {
+fun SettingsNotice(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
+        Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
+            }
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -75,6 +76,7 @@ import com.eventmanager.app.onboarding.OnboardingPerson
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.onboarding_column_add
 import com.eventmanager.app.resources.onboarding_column_delete
+import com.eventmanager.app.resources.onboarding_column_menu_cd
 import com.eventmanager.app.resources.onboarding_column_move_left
 import com.eventmanager.app.resources.onboarding_column_move_right
 import com.eventmanager.app.resources.onboarding_column_rename
@@ -87,9 +89,6 @@ private val ColumnGap = 12.dp
 private val ColumnMinWidth = 240.dp
 private val ColumnMaxWidth = 280.dp
 private val AddTileSize = 44.dp
-
-/** Room under the columns for the desktop scrollbar. */
-private val BoardScrollbarSpace = 12.dp
 
 /** Key of the add-column tile; column ids never take this form. */
 private const val ADD_TILE_KEY = "onboarding:add-column"
@@ -216,6 +215,24 @@ internal fun OnboardingBoardPager(
                     arrival = boardColumn.column.id == content.arrivalColumnId,
                     selected = index == pager.currentPage,
                     onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                    // The column menu sits in the selected tab; a read-only board shows none.
+                    menu = if (index == pager.currentPage && enabled) {
+                        {
+                            ColumnMenu(
+                                enabled = true,
+                                canMoveLeft = index > 0,
+                                canMoveRight = index < columns.lastIndex,
+                                canDelete = boardColumn.column.id != content.arrivalColumnId,
+                                onRename = { actions.onRenameColumn(boardColumn.column) },
+                                onMove = { by -> actions.onMoveColumn(boardColumn.column, by) },
+                                onDelete = { actions.onDeleteColumn(boardColumn.column) },
+                                description = stringResource(Res.string.onboarding_column_menu_cd, boardColumn.column.name),
+                                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
             if (canAdd) {
@@ -228,7 +245,7 @@ internal fun OnboardingBoardPager(
             contentPadding = PaddingValues(horizontal = 16.dp),
             pageSpacing = ColumnGap,
             verticalAlignment = Alignment.Top,
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
         ) { page ->
             val boardColumn = columns.getOrNull(page) ?: return@HorizontalPager
             OnboardingBoardColumn(
@@ -240,8 +257,8 @@ internal fun OnboardingBoardPager(
                 modifier = columnModifier(boardColumn.column).fillMaxWidth(),
                 cardModifier = cardModifier,
                 drag = drag,
-                // The selected tab already names the column and its count: the header keeps only the menu.
-                showTitle = false,
+                // The selected tab names the column, gives its count and holds its menu: no header here.
+                showHeader = false,
             )
         }
     }
@@ -261,7 +278,7 @@ internal fun OnboardingBoardColumn(
     modifier: Modifier = Modifier,
     cardModifier: (OnboardingPerson) -> Modifier = { Modifier },
     drag: OnboardingDragState? = null,
-    showTitle: Boolean = true,
+    showHeader: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val arrival = column.column.id == content.arrivalColumnId
@@ -301,12 +318,11 @@ internal fun OnboardingBoardColumn(
                 }
             },
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = if (showTitle) 6.dp else 2.dp, bottom = 2.dp),
+        if (showHeader) Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (showTitle) Arrangement.Start else Arrangement.End,
         ) {
-            if (showTitle && arrival) {
+            if (arrival) {
                 Icon(
                     Icons.Outlined.Inbox,
                     contentDescription = null,
@@ -314,7 +330,7 @@ internal fun OnboardingBoardColumn(
                     modifier = Modifier.padding(end = 6.dp).size(18.dp),
                 )
             }
-            if (showTitle) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     column.column.name,
                     style = MaterialTheme.typography.titleSmall,
@@ -343,7 +359,7 @@ internal fun OnboardingBoardColumn(
                 .weight(1f, fill = false)
                 .heightIn(min = 56.dp)
                 .onGloballyPositioned { dragSlot.list = it },
-            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 2.dp, bottom = 10.dp),
+            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = if (showHeader) 2.dp else 6.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(column.cards, key = { it.id }) { person ->
@@ -400,6 +416,9 @@ private fun ColumnMenu(
     onRename: () -> Unit,
     onMove: (by: Int) -> Unit,
     onDelete: () -> Unit,
+    description: String = stringResource(Res.string.settings_more_options_cd),
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    buttonModifier: Modifier = Modifier.size(40.dp),
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -407,12 +426,12 @@ private fun ColumnMenu(
         IconButton(
             onClick = { open = true },
             enabled = enabled,
-            modifier = Modifier.size(40.dp),
-            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            modifier = buttonModifier,
+            colors = IconButtonDefaults.iconButtonColors(contentColor = iconTint),
         ) {
             Icon(
                 Icons.Filled.MoreVert,
-                contentDescription = stringResource(Res.string.settings_more_options_cd),
+                contentDescription = description,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -455,9 +474,19 @@ private fun ColumnMenu(
     }
 }
 
-/** Phone tab of one column: name and count, filled while its page is shown. */
+/**
+ * Phone tab of one column: name and count, filled while its page is shown. [menu], given on the selected tab
+ * only, ends the chip with the column's ⋮ (a 40 dp touch target, as tall as the chip).
+ */
 @Composable
-private fun ColumnTab(name: String, count: Int, arrival: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun ColumnTab(
+    name: String,
+    count: Int,
+    arrival: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    menu: (@Composable () -> Unit)? = null,
+) {
     val scheme = MaterialTheme.colorScheme
     val content = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
     Row(
@@ -466,7 +495,7 @@ private fun ColumnTab(name: String, count: Int, arrival: Boolean, selected: Bool
             .clip(CircleShape)
             .background(if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow)
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(start = 14.dp, end = 10.dp),
+            .padding(start = 14.dp, end = if (menu != null) 0.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (arrival) {
@@ -488,6 +517,7 @@ private fun ColumnTab(name: String, count: Int, arrival: Boolean, selected: Bool
         )
         Spacer(Modifier.width(6.dp))
         CountPill(count)
+        if (menu != null) menu()
     }
 }
 

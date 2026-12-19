@@ -11,7 +11,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+internal actual val BoardScrollbarSpace: Dp = 12.dp
+
+/** The scanner FloatingActionButton of the desktop admin shell: 16 dp margin, 56 dp, then a 12 dp gap. */
+internal actual val FooterStartClearance: Dp = 84.dp
+
+internal actual val FooterBottomClearance: Dp = 0.dp
 
 @Composable
 internal actual fun BoardHorizontalScrollbar(scroll: ScrollState, modifier: Modifier) {

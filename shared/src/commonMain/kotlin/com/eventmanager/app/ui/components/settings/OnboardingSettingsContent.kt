@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
 import com.eventmanager.app.data.utils.NanoIdGenerator
 import com.eventmanager.app.onboarding.OnboardingBoard
 import com.eventmanager.app.onboarding.OnboardingCheck
@@ -75,6 +77,7 @@ import com.eventmanager.app.onboarding.OnboardingService
 import com.eventmanager.app.onboarding.OnboardingStatus
 import com.eventmanager.app.onboarding.OnboardingTarget
 import com.eventmanager.app.onboarding.addCheck
+import com.eventmanager.app.onboarding.displayLabel
 import com.eventmanager.app.onboarding.addColumn
 import com.eventmanager.app.onboarding.addManualField
 import com.eventmanager.app.onboarding.moveItem
@@ -88,6 +91,7 @@ import com.eventmanager.app.ui.screens.onboarding.OnboardingColumnNameDialog
 import com.eventmanager.app.ui.screens.onboarding.onboardingReadOnlyMessage
 import com.eventmanager.app.ui.screens.onboarding.OnboardingLoad
 import com.eventmanager.app.ui.screens.onboarding.OnboardingNoService
+import com.eventmanager.app.ui.screens.onboarding.OnboardingRulesIcon
 import com.eventmanager.app.ui.screens.onboarding.onboardingRulesOutdatedText
 import com.eventmanager.app.ui.screens.onboarding.rememberOnboardingNoService
 import com.eventmanager.app.ui.screens.onboarding.rememberOnboardingLoad
@@ -128,7 +132,10 @@ fun OnboardingSettingsContent(viewModel: EventManagerViewModel, canEditOrganisat
             when (noService) {
                 OnboardingNoService.LOADING -> LoadingLine()
                 OnboardingNoService.UNAVAILABLE -> UnavailableLine()
-                OnboardingNoService.RULES_OUTDATED -> UnavailableLine(onboardingRulesOutdatedText())
+                OnboardingNoService.RULES_OUTDATED -> SettingsNotice(
+                    onboardingRulesOutdatedText(isOrgAdmin = canEditOrganisation),
+                    icon = OnboardingRulesIcon,
+                )
             }
         } else {
             ServiceSettings(
@@ -445,14 +452,9 @@ private fun FieldRow(
     val deletable = field.sourceKey.isBlank()
     val dim = if (field.active) 1f else InactiveFieldAlpha
     val label: @Composable (Modifier) -> Unit = { modifier ->
-        // A long question wraps on a second line before it is cut.
-        Text(
-            field.label,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+        // A long question wraps on a second line before it is cut, never leaving a "?" alone there.
+        TightText(
+            displayLabel(field.label),
             modifier = modifier.alpha((if (enabled) 1f else SettingsKitDefaults.DisabledAlpha) * dim),
         )
     }
@@ -489,8 +491,10 @@ private fun FieldRow(
                 .padding(start = SettingsKitDefaults.RowHorizontalPadding, end = 8.dp, top = 6.dp, bottom = 8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                label(Modifier.weight(1f))
-                RowIcon(Icons.Outlined.Edit, stringResource(Res.string.onboarding_column_rename), enabled, onRename)
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    label(Modifier.weight(1f, fill = false))
+                    RowIcon(Icons.Outlined.Edit, stringResource(Res.string.onboarding_column_rename), enabled, onRename)
+                }
                 delete()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -516,6 +520,36 @@ private fun FieldRow(
             delete()
         }
     }
+}
+
+/**
+ * A field label of up to two lines, as wide as its longest line: a wrapped label is otherwise as wide as the
+ * room it was given, and the rename pencil after it would sit far from the text.
+ */
+@Composable
+private fun TightText(text: String, modifier: Modifier = Modifier) {
+    // Written by onTextLayout during the Text's own measure, read right after it in the same pass.
+    val widest = remember { floatArrayOf(-1f) }
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { result ->
+            widest[0] = (0 until result.lineCount).maxOfOrNull { result.getLineRight(it) } ?: -1f
+        },
+        modifier = modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            val width = if (widest[0] < 0f) {
+                placeable.width
+            } else {
+                ceil(widest[0]).toInt().coerceIn(constraints.minWidth, placeable.width)
+            }
+            layout(width, placeable.height) { placeable.place(0, 0) }
+        },
+    )
 }
 
 /** The "highlighted" star: primary when on, outline when off, and the standard disabled colour when it cannot change. */

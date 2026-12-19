@@ -3399,6 +3399,8 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="onboarding_archives_after_months">After %1$d months</string>
     <string name="onboarding_settings_admin_only">Only an organisation admin can change these settings.</string>
     <string name="onboarding_rules_outdated">The published Firestore rules are too old for Onboarding. Publish version %1$d in the Firebase console, then reopen this page.</string>
+    <string name="onboarding_rules_outdated_member">Onboarding isn't available here yet. An organization admin must first publish the new Firestore rules.</string>
+    <string name="onboarding_column_menu_cd">Options for the column %1$s</string>
     <string name="onboarding_answer_add">Add an answer</string>
     <string name="onboarding_add_more_fields">Other fields</string>
     <string name="onboarding_readonly_offline">You are offline. Changes resume when the connection is back.</string>

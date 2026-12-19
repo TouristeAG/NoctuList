@@ -3404,6 +3404,8 @@
     <string name="onboarding_archives_after_months">%1$d 个月后</string>
     <string name="onboarding_settings_admin_only">只有组织管理员可以更改这些设置。</string>
     <string name="onboarding_rules_outdated">已发布的 Firestore 规则版本过旧，无法用于迎新。请在 Firebase 控制台发布第 %1$d 版，然后重新打开此页面。</string>
+    <string name="onboarding_rules_outdated_member">迎新目前在此尚无法使用。组织管理员必须先发布新的 Firestore 规则。</string>
+    <string name="onboarding_column_menu_cd">“%1$s”列的选项</string>
     <string name="onboarding_answer_add">添加回答</string>
     <string name="onboarding_add_more_fields">其他字段</string>
     <string name="onboarding_readonly_offline">你已离线。连接恢复后即可继续修改。</string>

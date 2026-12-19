@@ -3396,6 +3396,8 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_archives_after_months">Après %1$d mois</string>
     <string name="onboarding_settings_admin_only">Seul un admin de l'organisation peut changer ces réglages.</string>
     <string name="onboarding_rules_outdated">Les règles Firestore publiées sont trop anciennes pour Intégration. Publie la version %1$d dans la console Firebase, puis rouvre cette page.</string>
+    <string name="onboarding_rules_outdated_member">Intégration n'est pas encore disponible ici. Un admin de l'organisation doit d'abord publier les nouvelles règles Firestore.</string>
+    <string name="onboarding_column_menu_cd">Options de la colonne %1$s</string>
     <string name="onboarding_answer_add">Ajouter une réponse</string>
     <string name="onboarding_add_more_fields">Autres champs</string>
     <string name="onboarding_readonly_offline">Tu es hors ligne. Les modifications reprennent au retour de la connexion.</string>

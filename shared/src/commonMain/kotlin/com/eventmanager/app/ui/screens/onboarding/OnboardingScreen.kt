@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -42,6 +43,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.eventmanager.app.data.remote.BackendType
+import com.eventmanager.app.data.remote.FirebaseOrgAdminAccess
+import com.eventmanager.app.data.sync.settingsManagerFor
+import com.eventmanager.app.platform.LocalPlatformContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +85,7 @@ import com.eventmanager.app.resources.onboarding_empty
 import com.eventmanager.app.resources.onboarding_in_progress
 import com.eventmanager.app.resources.onboarding_readonly_offline
 import com.eventmanager.app.resources.onboarding_rules_outdated
+import com.eventmanager.app.resources.onboarding_rules_outdated_member
 import com.eventmanager.app.resources.onboarding_search
 import com.eventmanager.app.resources.onboarding_search_empty
 import com.eventmanager.app.resources.onboarding_title
@@ -181,9 +190,35 @@ fun rememberOnboardingNoService(viewModel: EventManagerViewModel, waiting: Boole
     }
 }
 
-/** The line shown when the published rules are too old for the space. */
+/**
+ * The line shown when the published rules are too old for the space: what to publish for an organisation
+ * admin, who can do it; that an admin must do it for anyone else.
+ */
 @Composable
-fun onboardingRulesOutdatedText(): String = stringResource(Res.string.onboarding_rules_outdated, NOCTULIST_FIRESTORE_RULES_VERSION)
+fun onboardingRulesOutdatedText(isOrgAdmin: Boolean): String =
+    if (isOrgAdmin) {
+        stringResource(Res.string.onboarding_rules_outdated, NOCTULIST_FIRESTORE_RULES_VERSION)
+    } else {
+        stringResource(Res.string.onboarding_rules_outdated_member)
+    }
+
+/** The icon of the "rules too old" state, on the board and on the settings page: not the offline cloud. */
+val OnboardingRulesIcon: ImageVector get() = Icons.Outlined.Shield
+
+/** Whether the signed-in account is an admin of the organisation, read from the server; false until known. */
+@Composable
+private fun rememberIsOrgAdmin(): Boolean {
+    val platformContext = LocalPlatformContext.current
+    var isOrgAdmin by remember { mutableStateOf(false) }
+    LaunchedEffect(platformContext) {
+        isOrgAdmin = withContext(Dispatchers.Default) {
+            val settings = settingsManagerFor(platformContext)
+            settings.getBackendType() == BackendType.FIREBASE &&
+                FirebaseOrgAdminAccess.currentUserIsOrgAdmin(platformContext, settings)
+        }
+    }
+    return isOrgAdmin
+}
 
 /** The Intégration tab: the board of people who signed up, in their columns. */
 @Composable
@@ -200,7 +235,7 @@ fun OnboardingScreen(viewModel: EventManagerViewModel, isPhone: Boolean, modifie
                     CircularProgressIndicator()
                 }
                 OnboardingNoService.UNAVAILABLE -> UnavailableContent(compact)
-                OnboardingNoService.RULES_OUTDATED -> UnavailableContent(compact, onboardingRulesOutdatedText())
+                OnboardingNoService.RULES_OUTDATED -> RulesOutdatedContent(compact, onboardingRulesOutdatedText(rememberIsOrgAdmin()))
             }
         } else {
             OnboardingServiceContent(current, compact, readOnly)
@@ -580,15 +615,35 @@ private fun EmptyLine(text: String, compact: Boolean) {
     )
 }
 
+/**
+ * The count of people in progress, then the « Archives » pill at the end. The admin shell draws its
+ * scanner button over the bottom start corner (and, on Android, the sync pill over the end one): the
+ * footer keeps clear of them through [FooterStartClearance] and [FooterBottomClearance].
+ */
 @Composable
 private fun Footer(compact: Boolean, archiveCount: Int, activeCount: Int, onArchives: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val edge = if (compact) 16.dp else 24.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = if (compact) 16.dp else 24.dp, end = if (compact) 16.dp else 24.dp, top = 10.dp, bottom = 14.dp),
+            .padding(
+                start = maxOf(edge, FooterStartClearance),
+                end = edge,
+                top = 10.dp,
+                bottom = 14.dp + FooterBottomClearance,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Text(
+            stringResource(Res.string.onboarding_in_progress, activeCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(12.dp))
         Row(
             modifier = Modifier
                 .heightIn(min = 40.dp)
@@ -615,13 +670,27 @@ private fun Footer(compact: Boolean, archiveCount: Int, activeCount: Int, onArch
             Spacer(Modifier.width(8.dp))
             CountPill(archiveCount)
         }
-        Spacer(Modifier.weight(1f).widthIn(min = 12.dp))
-        Text(
-            stringResource(Res.string.onboarding_in_progress, activeCount),
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+    }
+}
+
+/** Older rules: the title, then the tinted notice the settings page shows too, with the rules icon. */
+@Composable
+private fun RulesOutdatedContent(compact: Boolean, message: String) {
+    Column(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxWidth().padding(
+                start = if (compact) 16.dp else 24.dp,
+                end = if (compact) 16.dp else 24.dp,
+                top = if (compact) 14.dp else 18.dp,
+                bottom = 14.dp,
+            ),
+        ) { Title() }
+        SettingsNotice(
+            message,
+            icon = OnboardingRulesIcon,
+            modifier = Modifier
+                .padding(horizontal = if (compact) 16.dp else 24.dp)
+                .widthIn(max = 720.dp),
         )
     }
 }
