@@ -1,4 +1,13 @@
 {
+  "sheetIds": [
+    {"note": "day first display", "rows": [["18/12/2026 20:15:03", "Léa"], ["18/12/2026 20:15:03", "Noé"], [], ["19/12/2026 08:00:00", "Ana"]], "serials": ["46374.84378472222", "46374.84378472222", null, "46375.333333333336"], "ids": ["t4006786503", "t4006786503#2", "", "t4006828800"]},
+    {"note": "same rows, month first display", "rows": [["12/18/2026 8:15:03 PM", "Léa"], ["12/18/2026 8:15:03 PM", "Noé"], [], ["2026-12-19 08:00", "Ana"]], "serials": ["46374.84378472222", "46374.84378472222", null, "46375.333333333336"], "ids": ["t4006786503", "t4006786503#2", "", "t4006828800"]},
+    {"note": "text timestamp, no serial", "rows": [["12/12/2026 14:02:11", "A"], ["12/12/2026 14:02:11", "B"]], "serials": [null, null], "ids": ["12/12/2026 14:02:11", "12/12/2026 14:02:11#2"]},
+    {"note": "not a timestamp: row hash, even with a number in column A", "rows": [["42", "Léa"], ["Note", "x"]], "serials": ["42", null], "ids": ["685fddfc6daf1bbff4047157af240efba265109c27958e2a0f58b09b6f1bb635", "be211a23966e861a7ef0fa60238f2c841de565dac3812802162aeb539e0cb8f0"]},
+    {"note": "blank row with a serial stays blank", "rows": [["", " "], ["18/12/2026 20:15:03", "A"]], "serials": ["46374.84378472222", "46374.84378472222"], "ids": ["", "t4006786503"]},
+    {"note": "half a second rounds up, exponent form, a missing serial", "rows": [["1/1/2026 0:00:13", "A"], ["1/1/2026 0:00:00", "B"], ["1/1/2026 0:00:00", "C"]], "serials": ["0.00015625", "4.6E4"], "ids": ["t14", "t3974400000", "1/1/2026 0:00:00"]},
+    {"note": "a serial id and the same text never collide; a repeat of a serial id", "rows": [["18/12/2026 20:15:03", "A"], ["18/12/2026 20:15:03", "B"], ["18/12/2026 20:15:03", "C"]], "serials": ["46374.84378472222", null, "46374.84378472222"], "ids": ["t4006786503", "18/12/2026 20:15:03", "t4006786503#2"]}
+  ],
   "docIds": [
     { "kind": "GOOGLE_FORMS", "sourceId": "form-1", "responseId": "resp-1", "id": "r_2ffdc90e8fef9d8f426855da" },
     { "kind": "GOOGLE_SHEETS", "sourceId": "sheet-1:0", "responseId": "12/12/2026 14:02:11", "id": "r_c57e4d242d2eb53a1b035679" },

@@ -74,6 +74,17 @@ class SharedOnboardingCasesTest {
     }
 
     @Test
+    fun sheetIdsMatch() {
+        cases("sheetIds").forEach {
+            val o = it.jsonObject
+            val rows = o.getValue("rows").jsonArray.map { r -> r.jsonArray.map { c -> c.jsonPrimitive.content } }
+            val serials = o.getValue("serials").jsonArray.map { c -> if (c is JsonNull) null else c.jsonPrimitive.content }
+            val ids = o.getValue("ids").jsonArray.map { c -> c.jsonPrimitive.content }
+            assertEquals(ids, sheetResponseIds(rows, serials), it.str("note"))
+        }
+    }
+
+    @Test
     fun errorCodesMatch() {
         cases("errorCodes").forEach { assertEquals(it.str("code"), cleanErrorCode(it.str("raw"))) }
     }

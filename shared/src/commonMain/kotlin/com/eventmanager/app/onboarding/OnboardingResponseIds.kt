@@ -1,5 +1,7 @@
 package com.eventmanager.app.onboarding
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.security.MessageDigest
 
 /**
@@ -37,15 +39,49 @@ fun rowHash(cells: List<String>): String {
  * n >= 2 not yet issued (so a real cell "t#2" can never be taken twice). Any other row takes [rowHash]:
  * identical rows stay one response.
  */
-fun tableResponseIds(dataRows: List<List<String>>): List<String> {
+fun tableResponseIds(dataRows: List<List<String>>): List<String> = issueIds(dataRows) { _, _ -> null }
+
+/**
+ * Google Sheets ids, independent of the sheet's locale and of column A's display format. [serials] holds, per data
+ * row, column A read with `valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`, as the text of
+ * the JSON number Google sent (null when that cell is not a JSON number, or past the end of the list).
+ * A non-blank row whose serial is a number in [0, 10^7) AND whose formatted first cell passes [isTimestamp] has the
+ * base id `"t" + round(serial × 86400)`: the product is computed exactly on the decimal text (no binary floating
+ * point), rounded half up (ties away from zero) to whole seconds and written as plain decimal digits.
+ * Every other row follows [tableResponseIds]: a timestamp text, else [rowHash]; a blank row is "".
+ * One issued set for the whole sheet, in sheet order: a repeated base id takes "#2", "#3"... as in [tableResponseIds].
+ */
+fun sheetResponseIds(rows: List<List<String>>, serials: List<String?>): List<String> =
+    issueIds(rows) { row, r ->
+        val seconds = serials.getOrNull(r)?.let(::serialSeconds)
+        if (seconds != null && isTimestamp(row.firstOrNull().orEmpty())) "t$seconds" else null
+    }
+
+private val SERIAL_MAX = BigDecimal("10000000")
+private val SECONDS_PER_DAY = BigDecimal(86400)
+
+/** Whole seconds of a serial date-time given as decimal text, null when it is not a number in [0, 10^7). */
+private fun serialSeconds(text: String): String? {
+    val serial = try {
+        BigDecimal(text.trim())
+    } catch (e: NumberFormatException) {
+        return null
+    }
+    if (serial.signum() < 0 || serial >= SERIAL_MAX) return null
+    return serial.multiply(SECONDS_PER_DAY).setScale(0, RoundingMode.HALF_UP).toPlainString()
+}
+
+/** [base] gives a row's id before de-duplication, or null for the text rule (timestamp text, else [rowHash]). */
+private inline fun issueIds(rows: List<List<String>>, base: (List<String>, Int) -> String?): List<String> {
     val issued = mutableSetOf<String>()
-    return dataRows.map { row ->
-        if (row.all { idBlank(it) }) return@map ""
+    return rows.mapIndexed { r, row ->
+        if (row.all { idBlank(it) }) return@mapIndexed ""
         val first = idTrim(row.firstOrNull().orEmpty())
-        val id = if (isTimestamp(first)) {
-            var candidate = first
+        val start = base(row, r) ?: if (isTimestamp(first)) first else null
+        val id = if (start != null) {
+            var candidate = start
             var n = 2
-            while (candidate in issued) candidate = "$first#${n++}"
+            while (candidate in issued) candidate = "$start#${n++}"
             candidate
         } else {
             rowHash(row)

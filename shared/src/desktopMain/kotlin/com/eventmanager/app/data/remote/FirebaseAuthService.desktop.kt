@@ -127,7 +127,8 @@ class DesktopFirebaseAuthService(
                     },
                 )
             } else {
-                settings.setDriveImportGrantedScopes(emptySet())
+                // What Google says is granted (scopes kept from earlier consents included), not an empty set.
+                settings.setDriveImportGrantedScopes(success.grantedScopes)
                 settings.setDriveImportScopeError("")
             }
 
@@ -217,6 +218,8 @@ class DesktopFirebaseAuthService(
             val authUrl = flow.newAuthorizationUrl()
                 .setRedirectUri(redirectUri)
                 .set("prompt", "consent")
+                // Keep every scope granted before (Intégration's Sheets and Forms access): a new sign-in must not drop it.
+                .set("include_granted_scopes", "true")
                 .build()
             runCatching { openExternalBrowser(authUrl) }
                 .getOrElse { browserError ->

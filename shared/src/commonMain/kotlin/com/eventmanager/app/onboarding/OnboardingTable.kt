@@ -263,6 +263,9 @@ private fun isMinuteTimestamp(row: List<String>): Boolean {
  *
  * For [OnboardingSourceKind.CSV] only, a row whose first cell is a timestamp without seconds takes [rowHash] as id:
  * all CSV files share the empty source id, so two files with the same minute would otherwise collide.
+ *
+ * [serials] (Google Sheets only): column A of each data row unformatted, see [sheetResponseIds]; ids then follow
+ * that rule. Null keeps the rule above.
  */
 fun tableBatch(
     kind: OnboardingSourceKind,
@@ -270,6 +273,7 @@ fun tableBatch(
     title: String,
     rows: List<List<String>>,
     zone: ZoneId,
+    serials: List<String?>? = null,
 ): ImportBatch? {
     if (rows.isEmpty()) return null
     val header = rows[0]
@@ -296,7 +300,7 @@ fun tableBatch(
         columns.add(index to key)
     }
 
-    val ids = responseIds(kind, usable)
+    val ids = if (serials != null) sheetResponseIds(usable, serials) else responseIds(kind, usable)
     val responses = usable.indices.mapNotNull { r ->
         val id = ids[r]
         if (id.isEmpty()) return@mapNotNull null

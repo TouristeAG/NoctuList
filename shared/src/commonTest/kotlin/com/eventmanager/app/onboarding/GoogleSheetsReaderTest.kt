@@ -1,27 +1,35 @@
 package com.eventmanager.app.onboarding
 
+import com.eventmanager.app.data.drive.DriveConsentResult
+import com.eventmanager.app.data.drive.GoogleUserApiAuth
 import com.eventmanager.app.data.drive.UnsupportedGoogleUserApiAuth
 import com.eventmanager.app.onboarding.google.GoogleSheetsReader
 import com.eventmanager.app.onboarding.google.GoogleUserHttp
 import com.eventmanager.app.onboarding.google.HttpReply
+import com.eventmanager.app.onboarding.google.ONBOARDING_HTTP_MAX_BYTES
 import com.eventmanager.app.onboarding.google.ReadResult
+import com.eventmanager.app.onboarding.google.STATUS_TOO_BIG
 import com.eventmanager.app.onboarding.google.SheetRef
 import com.eventmanager.app.onboarding.google.googleErrorCode
 import com.eventmanager.app.onboarding.google.parseSheetAddress
+import com.eventmanager.app.onboarding.google.readLimited
 import com.eventmanager.app.onboarding.google.sheetRefOf
+import com.google.api.client.http.HttpRequestInitializer
 import kotlinx.coroutines.runBlocking
+import java.io.ByteArrayInputStream
 import java.time.ZoneId
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** No test calls Google: every answer is canned in [FakeOnboardingHttp]. */
 class GoogleSheetsReaderTest {
     private val id = "1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab"
     private val zone = ZoneId.of("Europe/Zurich")
-    private val now = 1_766_000_000_000L
 
     private fun metaUrl(spreadsheetId: String = id) =
         "https://sheets.googleapis.com/v4/spreadsheets/$spreadsheetId?fields=properties.title,sheets.properties(sheetId,title)"
@@ -29,6 +37,14 @@ class GoogleSheetsReaderTest {
     private fun valuesUrl(encodedRange: String, spreadsheetId: String = id) =
         "https://sheets.googleapis.com/v4/spreadsheets/$spreadsheetId/values/$encodedRange" +
             "?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE"
+
+    /** Column A of the same tab, unformatted: `{range}!A:A`. */
+    private fun serialsUrl(encodedRange: String, spreadsheetId: String = id) =
+        "https://sheets.googleapis.com/v4/spreadsheets/$spreadsheetId/values/$encodedRange%21A%3AA" +
+            "?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER"
+
+    private val reponses = "%27R%C3%A9ponses%27"
+    private val feuille1 = "%27Feuille%201%27"
 
     private val meta = """
         {"properties":{"title":"Inscriptions 2027"},
@@ -48,15 +64,32 @@ class GoogleSheetsReaderTest {
         ]}
     """.trimIndent()
 
+    /** Column A of [responses] unformatted: date-times as serial numbers. */
+    private val responseSerials = """
+        {"range":"'Réponses'!A1:A1000","majorDimension":"ROWS","values":[
+          ["Horodateur"],[46374.84378472222],[46374.84378472222],[],[46375.333333333336]
+        ]}
+    """.trimIndent()
+
     private val firstTab = """
         {"range":"'Feuille 1'!A1:Z1000","majorDimension":"ROWS","values":[["Nom"],["Zoé"]]}
     """.trimIndent()
 
-    private fun reader(http: FakeOnboardingHttp) = GoogleSheetsReader(http, { now }, zone)
+    private val firstTabSerials = """{"values":[["Nom"],["Zoé"]]}"""
+
+    private fun reader(http: FakeOnboardingHttp) = GoogleSheetsReader(http, zone)
 
     private fun ok(result: ReadResult): ImportBatch = assertIs<ReadResult.Ok>(result).batch
 
     private fun failed(result: ReadResult): String = assertIs<ReadResult.Failed>(result).code
+
+    private fun responsesHttp() = FakeOnboardingHttp(
+        mutableMapOf(
+            metaUrl() to HttpReply(200, meta),
+            valuesUrl(reponses) to HttpReply(200, responses),
+            serialsUrl(reponses) to HttpReply(200, responseSerials),
+        ),
+    )
 
     @Test
     fun addressesAreRead() {
@@ -64,55 +97,74 @@ class GoogleSheetsReaderTest {
         assertEquals(SheetRef(id, 123), ref)
         assertEquals(SheetRef(id, 5), parseSheetAddress("https://docs.google.com/spreadsheets/d/$id/edit?gid=5#gid=5"))
         assertEquals(SheetRef(id, 7), parseSheetAddress("https://docs.google.com/spreadsheets/d/$id/edit?usp=sharing&gid=7"))
-        assertEquals(SheetRef(id, 0), parseSheetAddress(id))
-        assertEquals(SheetRef(id, 0), parseSheetAddress("  https://docs.google.com/spreadsheets/d/$id/edit  "))
+        assertEquals(SheetRef(id, 0), parseSheetAddress("https://docs.google.com/spreadsheets/d/$id/edit#gid=0"))
+        // No gid in the address: the tab is resolved when reading.
+        assertEquals(SheetRef(id, null), parseSheetAddress(id))
+        assertEquals(SheetRef(id, null), parseSheetAddress("  https://docs.google.com/spreadsheets/d/$id/edit  "))
+        // A second signed-in account.
+        assertEquals(SheetRef(id, 9), parseSheetAddress("https://docs.google.com/spreadsheets/u/1/d/$id/edit#gid=9"))
         assertNull(parseSheetAddress("https://example.org"))
         assertNull(parseSheetAddress(""))
         assertNull(parseSheetAddress("short_id"))
         assertNull(parseSheetAddress("https://docs.google.com/forms/d/$id/edit"))
+        // A gid too large for a Long is not tab 0.
+        assertNull(parseSheetAddress("https://docs.google.com/spreadsheets/d/$id/edit#gid=99999999999999999999"))
         assertEquals(ref, sheetRefOf(ref!!.sourceId))
         assertEquals("$id:123", ref.sourceId)
+        assertEquals(SheetRef(id, 0), sheetRefOf("$id:0"))
         assertNull(sheetRefOf("$id:x"))
+        assertNull(sheetRefOf("$id:"))
+        assertNull(sheetRefOf("$id:99999999999999999999"))
         assertNull(sheetRefOf("nothing"))
     }
 
     @Test
     fun theTabOfTheAddressIsRead() = runBlocking<Unit> {
-        val http = FakeOnboardingHttp(
-            mutableMapOf(
-                metaUrl() to HttpReply(200, meta),
-                valuesUrl("%27R%C3%A9ponses%27") to HttpReply(200, responses),
-            ),
-        )
+        val http = responsesHttp()
         val batch = ok(reader(http).read(SheetRef(id, 123)))
         assertEquals(OnboardingSourceKind.GOOGLE_SHEETS, batch.kind)
         assertEquals("$id:123", batch.sourceId)
         assertEquals("Inscriptions 2027", batch.title)
         assertEquals(listOf("Prénom", "Nom", "E-mail"), batch.questions.map { it.key })
-        assertEquals(listOf(metaUrl(), valuesUrl("%27R%C3%A9ponses%27")), http.requested)
+        assertEquals(listOf(metaUrl(), valuesUrl(reponses), serialsUrl(reponses)), http.requested)
     }
 
     @Test
-    fun theFirstTabIsTheFallbackForGidZero() = runBlocking<Unit> {
-        val noZero = """{"properties":{"title":"T"},"sheets":[{"properties":{"sheetId":456,"title":"Feuille 1"}}]}"""
+    fun withoutAGidTheFirstTabIsReadAndItsIdIsKept() = runBlocking<Unit> {
+        val noZero = """{"properties":{"title":"T"},"sheets":[{"properties":{"sheetId":456,"title":"Feuille 1"}},""" +
+            """{"properties":{"sheetId":0,"title":"Autre"}}]}"""
         val http = FakeOnboardingHttp(
             mutableMapOf(
                 metaUrl() to HttpReply(200, noZero),
-                valuesUrl("%27Feuille%201%27") to HttpReply(200, firstTab),
+                valuesUrl(feuille1) to HttpReply(200, firstTab),
+                serialsUrl(feuille1) to HttpReply(200, firstTabSerials),
             ),
         )
-        val batch = ok(reader(http).read(SheetRef(id, 0)))
+        val batch = ok(reader(http).read(SheetRef(id, null)))
+        assertEquals("$id:456", batch.sourceId, "the resolved tab, not 0")
         assertEquals(listOf("Nom"), batch.questions.map { it.key })
         assertEquals(1, batch.responses.size)
     }
 
     @Test
-    fun anUnknownTabIsNotFound() = runBlocking<Unit> {
+    fun aTabThatIsGoneIsNeverReplacedByTheFirstOne() = runBlocking<Unit> {
         val http = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(200, meta)))
-        assertEquals("NOT_FOUND", failed(reader(http).read(SheetRef(id, 999))))
+        assertEquals("NO_TAB", failed(reader(http).read(SheetRef(id, 999))))
         assertEquals(listOf(metaUrl()), http.requested)
+        val noZero = """{"properties":{"title":"T"},"sheets":[{"properties":{"sheetId":456,"title":"Feuille 1"}}]}"""
+        val gidZero = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(200, noZero)))
+        assertEquals("NO_TAB", failed(reader(gidZero).read(SheetRef(id, 0))))
         val empty = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(200, """{"properties":{"title":"T"},"sheets":[]}""")))
-        assertEquals("NOT_FOUND", failed(reader(empty).read(SheetRef(id, 0))))
+        assertEquals("NO_TAB", failed(reader(empty).read(SheetRef(id, null))))
+    }
+
+    @Test
+    fun aBadRefIsRefusedBeforeAnyCall() = runBlocking<Unit> {
+        val http = FakeOnboardingHttp()
+        assertEquals("BAD_ADDRESS", failed(reader(http).read(SheetRef("short", 0))))
+        assertEquals("BAD_ADDRESS", failed(reader(http).read(SheetRef("$id/../x", 0))))
+        assertEquals("BAD_ADDRESS", failed(reader(http).read(SheetRef(id, -1))))
+        assertEquals(emptyList(), http.requested)
     }
 
     @Test
@@ -126,23 +178,45 @@ class GoogleSheetsReaderTest {
 
     @Test
     fun rowsBecomeResponsesWithTimestampIds() = runBlocking<Unit> {
-        val http = FakeOnboardingHttp(
-            mutableMapOf(
-                metaUrl() to HttpReply(200, meta),
-                valuesUrl("%27R%C3%A9ponses%27") to HttpReply(200, responses),
-            ),
-        )
+        val batch = ok(reader(responsesHttp()).read(SheetRef(id, 123)))
+        assertEquals(listOf("t4006786503", "t4006786503#2", "t4006828800"), batch.responses.map { it.responseId })
+        assertEquals(listOf("Prénom" to "Léa", "Nom" to "Muller", "E-mail" to "lea@example.org"), batch.responses[0].answers)
+        assertEquals(listOf("Prénom" to "Noé", "Nom" to "Favre"), batch.responses[1].answers)
+        assertEquals(listOf("Prénom" to "Ana", "E-mail" to "ana@example.org"), batch.responses[2].answers)
+        assertEquals(parseTimestamp("18/12/2026 20:15:03", zone), batch.responses[0].receivedAt)
+        assertEquals("4:t4006828800", batch.cursor)
+        assertTrue(batch.timestamped)
+    }
+
+    @Test
+    fun anotherDisplayFormatGivesTheSameIds() = runBlocking<Unit> {
+        val american = responses
+            .replace("18/12/2026 20:15:03", "12/18/2026 8:15:03 PM")
+            .replace("19/12/2026 08:00:00", "2026-12-19 08:00")
+        val http = responsesHttp().apply { replies[valuesUrl(reponses)] = HttpReply(200, american) }
+        val before = ok(reader(responsesHttp()).read(SheetRef(id, 123)))
+        val after = ok(reader(http).read(SheetRef(id, 123)))
+        assertEquals(before.responses.map { it.responseId }, after.responses.map { it.responseId })
+        assertEquals(before.cursor, after.cursor)
+    }
+
+    @Test
+    fun aTextFirstColumnKeepsTheTextRule() = runBlocking<Unit> {
+        val text = """{"values":[["Horodateur"],["18/12/2026 20:15:03"],["18/12/2026 20:15:03"],[],["19/12/2026 08:00:00"]]}"""
+        val http = responsesHttp().apply { replies[serialsUrl(reponses)] = HttpReply(200, text) }
         val batch = ok(reader(http).read(SheetRef(id, 123)))
         assertEquals(
             listOf("18/12/2026 20:15:03", "18/12/2026 20:15:03#2", "19/12/2026 08:00:00"),
             batch.responses.map { it.responseId },
         )
-        assertEquals(listOf("Prénom" to "Léa", "Nom" to "Muller", "E-mail" to "lea@example.org"), batch.responses[0].answers)
-        assertEquals(listOf("Prénom" to "Noé", "Nom" to "Favre"), batch.responses[1].answers)
-        assertEquals(listOf("Prénom" to "Ana", "E-mail" to "ana@example.org"), batch.responses[2].answers)
-        assertEquals(parseTimestamp("18/12/2026 20:15:03", zone), batch.responses[0].receivedAt)
-        assertEquals("4:19/12/2026 08:00:00", batch.cursor)
-        assertTrue(batch.timestamped)
+    }
+
+    @Test
+    fun theUnformattedReadIsCheckedLikeTheOthers() = runBlocking<Unit> {
+        val refused = responsesHttp().apply { replies[serialsUrl(reponses)] = HttpReply(429, "busy") }
+        assertEquals("HTTP_429", failed(reader(refused).read(SheetRef(id, 123))))
+        val garbage = responsesHttp().apply { replies[serialsUrl(reponses)] = HttpReply(200, "[1,2]") }
+        assertEquals("BAD_SHAPE", failed(reader(garbage).read(SheetRef(id, 123))))
     }
 
     @Test
@@ -152,17 +226,29 @@ class GoogleSheetsReaderTest {
         assertEquals("NO_ACCESS", failed(reader(http).read(SheetRef(id, 0))))
         val expired = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(401, "{}")))
         assertEquals("NO_ACCESS", failed(reader(expired).read(SheetRef(id, 0))))
-        val scope = """{"error":{"code":403,"status":"PERMISSION_DENIED","details":[{"reason":"ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]}}"""
-        val noConsent = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(403, scope)))
-        assertEquals("NO_ACCESS", failed(reader(noConsent).read(SheetRef(id, 0))))
         // Refused on the second call too.
         val values = FakeOnboardingHttp(
             mutableMapOf(
                 metaUrl() to HttpReply(200, meta),
-                valuesUrl("%27R%C3%A9ponses%27") to HttpReply(403, refused),
+                valuesUrl(reponses) to HttpReply(403, refused),
             ),
         )
         assertEquals("NO_ACCESS", failed(reader(values).read(SheetRef(id, 123))))
+    }
+
+    @Test
+    fun aMissingConsentIsNotAMissingAccess() = runBlocking<Unit> {
+        val scope = """{"error":{"code":403,"message":"Request had insufficient authentication scopes.",""" +
+            """"status":"PERMISSION_DENIED","details":[{"reason":"ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]}}"""
+        val http = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(403, scope)))
+        assertEquals("NO_CONSENT", failed(reader(http).read(SheetRef(id, 0))))
+        assertEquals("NO_CONSENT", googleErrorCode(HttpReply(403, """{"error":{"errors":[{"reason":"insufficientPermissions"}]}}""")))
+        assertEquals(
+            "NO_CONSENT",
+            googleErrorCode(HttpReply(403, "{}", authenticate = "Bearer realm=\"https://accounts.google.com/\", error=\"insufficient_scope\"")),
+        )
+        assertEquals("NO_ACCESS", googleErrorCode(HttpReply(403, """{"error":{"status":"PERMISSION_DENIED"}}""")))
+        assertEquals("NO_ACCESS", googleErrorCode(HttpReply(401, "ACCESS_TOKEN_SCOPE_INSUFFICIENT")))
     }
 
     @Test
@@ -188,12 +274,25 @@ class GoogleSheetsReaderTest {
         val broken = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(503, "<html>Service Unavailable</html>")))
         assertEquals("HTTP_503", failed(reader(broken).read(SheetRef(id, 0))))
         assertEquals("HTTP_500", googleErrorCode(HttpReply(500, "")))
+        // Redirects are not followed: they come back as their own code.
+        assertEquals("HTTP_302", googleErrorCode(HttpReply(302, "")))
     }
 
     @Test
     fun noAnswerIsANetworkError() = runBlocking<Unit> {
         val http = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(0, "")))
         assertEquals("NETWORK", failed(reader(http).read(SheetRef(id, 0))))
+    }
+
+    @Test
+    fun aHugeAnswerIsRefused() = runBlocking<Unit> {
+        assertEquals(20 * 1024 * 1024, ONBOARDING_HTTP_MAX_BYTES)
+        val http = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(STATUS_TOO_BIG, "")))
+        assertEquals("TOO_BIG", failed(reader(http).read(SheetRef(id, 0))))
+        val bytes = ByteArray(10) { it.toByte() }
+        assertContentEquals(bytes, readLimited(ByteArrayInputStream(bytes), 10))
+        assertNull(readLimited(ByteArrayInputStream(bytes), 9))
+        assertContentEquals(ByteArray(0), readLimited(ByteArrayInputStream(ByteArray(0)), 9))
     }
 
     @Test
@@ -204,46 +303,52 @@ class GoogleSheetsReaderTest {
         assertEquals("BAD_SHAPE", failed(reader(noSheets).read(SheetRef(id, 0))))
         val wrongType = FakeOnboardingHttp(mutableMapOf(metaUrl() to HttpReply(200, """{"sheets":"x"}""")))
         assertEquals("BAD_SHAPE", failed(reader(wrongType).read(SheetRef(id, 0))))
-        val emptyTab = FakeOnboardingHttp(
+        fun firstTabWith(body: String) = FakeOnboardingHttp(
             mutableMapOf(
                 metaUrl() to HttpReply(200, meta),
-                valuesUrl("%27Feuille%201%27") to HttpReply(200, """{"range":"'Feuille 1'!A1:Z1000","majorDimension":"ROWS"}"""),
+                valuesUrl(feuille1) to HttpReply(200, body),
+                serialsUrl(feuille1) to HttpReply(200, firstTabSerials),
             ),
         )
+        val emptyTab = firstTabWith("""{"range":"'Feuille 1'!A1:Z1000","majorDimension":"ROWS"}""")
         assertEquals("BAD_SHAPE", failed(reader(emptyTab).read(SheetRef(id, 0))))
-        val blankHeader = FakeOnboardingHttp(
-            mutableMapOf(
-                metaUrl() to HttpReply(200, meta),
-                valuesUrl("%27Feuille%201%27") to HttpReply(200, """{"values":[["",""],["a","b"]]}"""),
-            ),
-        )
+        val blankHeader = firstTabWith("""{"values":[["",""],["a","b"]]}""")
         assertEquals("BAD_SHAPE", failed(reader(blankHeader).read(SheetRef(id, 0))))
-        val badValues = FakeOnboardingHttp(
-            mutableMapOf(
-                metaUrl() to HttpReply(200, meta),
-                valuesUrl("%27Feuille%201%27") to HttpReply(200, """{"values":[{"a":1}]}"""),
-            ),
-        )
+        val badValues = firstTabWith("""{"values":[{"a":1}]}""")
         assertEquals("BAD_SHAPE", failed(reader(badValues).read(SheetRef(id, 0))))
     }
 
     @Test
     fun everyErrorIsACode() {
-        val replies = listOf(0, 400, 401, 403, 404, 409, 429, 500, 502, 503).map { HttpReply(it, "Message from Google: <b>no</b>") }
-        for (reply in replies) {
-            val code = googleErrorCode(reply)
+        val statuses = listOf(STATUS_TOO_BIG, 0, 301, 400, 401, 403, 404, 409, 429, 500, 502, 503)
+        for (status in statuses) {
+            val code = googleErrorCode(HttpReply(status, "Message from Google: <b>no</b>", authenticate = "x y"))
             assertTrue(Regex("^[A-Z0-9_]+$").matches(code), "code $code")
         }
     }
 
+    /** Fails the test as soon as anyone asks for the credential. */
+    private class NoCredentialAllowed : GoogleUserApiAuth {
+        override val isSupported = true
+        override fun grantedScopes(): Set<String> = emptySet()
+        override fun requestInitializer(): HttpRequestInitializer? = fail("the credential was loaded for a non-Google address")
+        override suspend fun requestDriveConsent(): DriveConsentResult = fail("no consent")
+        override suspend fun requestScopes(scopes: List<String>): DriveConsentResult = fail("no consent")
+    }
+
     @Test
     fun nothingButGoogleIsEverCalled() = runBlocking<Unit> {
-        assertEquals(HttpReply(0, ""), GoogleUserHttp(UnsupportedGoogleUserApiAuth()).get("https://example.org/x"))
+        val http = GoogleUserHttp(NoCredentialAllowed())
+        for (url in listOf(
+            "https://example.org/x",
+            "https://sheets.googleapis.com.example.org/v4/spreadsheets/x",
+            "http://sheets.googleapis.com/v4/spreadsheets/x",
+            "https://sheets.googleapis.com@example.org/x",
+            "https://www.googleapis.com/drive/v3/files",
+        )) {
+            assertEquals(HttpReply(0, ""), http.get(url), url)
+        }
         // No credential: Google itself is not called either.
         assertEquals(HttpReply(0, ""), GoogleUserHttp(UnsupportedGoogleUserApiAuth()).get(metaUrl()))
-        assertEquals(
-            HttpReply(0, ""),
-            GoogleUserHttp(UnsupportedGoogleUserApiAuth()).get("https://sheets.googleapis.com.example.org/v4/spreadsheets/x"),
-        )
     }
 }
