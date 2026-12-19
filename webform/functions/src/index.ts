@@ -1,5 +1,6 @@
-// Cloud Functions of the volunteer portal: Firestore triggers only, never retried, no HTTP endpoint,
-// plus the hourly PhotoBooth task (photobooth.ts) and the Intégration check every 15 minutes (onboardingCheck.ts).
+// Cloud Functions of the volunteer portal: Firestore triggers, never retried, the hourly PhotoBooth task
+// (photobooth.ts), the Intégration check every 15 minutes (onboardingCheck.ts) and one public HTTP endpoint, the
+// Intégration reception link (onboardingHook.ts), reached through the site's `/h/**` rewrite.
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
@@ -15,7 +16,9 @@ import { onGoogleClaimDocument, type EmailAccount } from "./google";
 import { onApprovalCreated } from "./approvals";
 import { mailIsConfigured, runPhotoBoothMaintenance } from "./photobooth";
 import { runOnboardingCheck } from "./onboardingCheck";
+import { handleHook } from "./onboardingHook";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onRequest } from "firebase-functions/v2/https";
 
 export { cleanName, cleanPhone, cleanEmail, parseSignup, parseRequest, parseGoogleClaim } from "./validate";
 export type { SignupSubmission, PortalRequest, PortalRequestType, PortalGoogleClaim, PortalGoogleClaimType } from "./validate";
@@ -54,6 +57,8 @@ export {
 } from "./onboardingReaders";
 export type { TextReply, TextGet, ReadOutcome, SheetMeta, FormsForm, FormsPage } from "./onboardingReaders";
 export { sheetZone, zoneOf, localToEpoch } from "./zones";
+export { HOOK_MAX_BYTES, HOOK_PER_HOUR, parseHookPath, tokenMatches, parseMultipart, parseHookBody, takeHookSlot, handleHook } from "./onboardingHook";
+export type { HookSubmission, HookRequest } from "./onboardingHook";
 export type {
   OnboardingKind, OnboardingSourceKind, OnboardingTarget, OnboardingQuestion, RawResponse, ImportBatch, FieldDoc,
   FormSource, Intake, ImportOutcome,
@@ -213,5 +218,32 @@ export const onboardingCheck = onSchedule(
     const { db } = admin();
     const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now });
     logger.info("onboarding check done", result);
+  },
+);
+
+/** Firestore only: the reception link needs no Storage bucket. */
+function firestore(): Firestore {
+  if (!getApps().some((app) => app.name === "[DEFAULT]")) initializeApp();
+  return getFirestore();
+}
+
+/**
+ * The Intégration reception link (onboardingHook.ts): `POST /h/{orgId}/{token}` from Tally, Typeform, Jotform or a
+ * website. Public by necessity (form tools cannot sign in); the token in the path is the only key, and neither the URL
+ * nor the body is ever logged here. No CORS: a browser page cannot read the answer.
+ */
+export const onboardingHook = onRequest(
+  { region: REGION, invoker: "public", cors: false, maxInstances: 3, timeoutSeconds: 30 },
+  async (req, res) => {
+    const result = await handleHook(
+      firestore(),
+      { method: req.method, path: req.path, contentType: String(req.get("content-type") ?? ""), rawBody: req.rawBody },
+      Date.now(),
+    );
+    res.set("Cache-Control", "no-store");
+    res.set("Content-Type", "application/json; charset=utf-8");
+    res.set("X-Content-Type-Options", "nosniff");
+    if (result.status === 405) res.set("Allow", "POST");
+    res.status(result.status).send(result.body);
   },
 );

@@ -24,7 +24,8 @@ class SiteWorkspaceTest {
         "files/webform/functions/package.json" to "{}",
         "files/webform/functions/lib/index.js" to "export {}",
         "files/webform/firebase.json" to """
-            {"hosting":{"public":".","ignore":["firebase.json","**/.*","functions/**"]},
+            {"hosting":{"public":".","ignore":["firebase.json","**/.*","functions/**"],
+              "rewrites":[{"source":"/g/**","destination":"/index.html"},{"source":"/v/**","destination":"/portal.html"}]},
              "functions":[{"source":"functions","codebase":"noctulist","runtime":"nodejs22"}]}
         """.trimIndent(),
         "files/firestore.rules" to "rules_version = '2';\nservice cloud.firestore {}",
@@ -125,5 +126,28 @@ class SiteWorkspaceTest {
         val secret = "abcd efgh ijkl mnop"
         assertFalse(dir.walkTopDown().filter { it.isFile }.any { it.readText().contains(secret) })
         assertTrue(config(dir).getValue("functions") is JsonArray)
+    }
+
+    @Test
+    fun theReceptionRewriteIsThereOnlyWithTheServer() = runBlocking {
+        val others = listOf("/g/**" to "/index.html", "/v/**" to "/portal.html")
+        fun rewrites(dir: File) = config(dir).getValue("hosting").jsonObject.getValue("rewrites").jsonArray.map { it.jsonObject }
+        fun plain(list: List<JsonObject>) = list.filter { "destination" in it }
+            .map { it.getValue("source").jsonPrimitive.content to it.getValue("destination").jsonPrimitive.content }
+
+        val withHook = rewrites(workspace.prepare("demo-project", withStorage = false, hookRegion = "europe-west6"))
+        val first = withHook.first()
+        assertEquals("/h/**", first.getValue("source").jsonPrimitive.content)
+        val function = first.getValue("function").jsonObject
+        assertEquals("onboardingHook", function.getValue("functionId").jsonPrimitive.content)
+        assertEquals("europe-west6", function.getValue("region").jsonPrimitive.content)
+        assertEquals(1, withHook.count { it["source"]?.jsonPrimitive?.content == "/h/**" })
+        assertEquals(others, plain(withHook.drop(1)))
+        assertEquals(withHook.size - 1, plain(withHook).size)
+
+        val without = rewrites(workspace.prepare("demo-project", withStorage = false))
+        assertTrue(without.none { it["source"]?.jsonPrimitive?.content == "/h/**" })
+        assertEquals(others, plain(without))
+        assertEquals(others.size, without.size)
     }
 }

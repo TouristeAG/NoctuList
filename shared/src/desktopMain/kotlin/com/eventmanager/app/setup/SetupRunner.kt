@@ -661,7 +661,7 @@ class SetupRunner(
         } else {
             ""
         }
-        val dir = workspace.prepare(pid, withStorage = storageOn())
+        val dir = workspace.prepare(pid, withStorage = storageOn(), hookRegion = region)
         workspace.writeFunctionParams(dir, pid, gmail, region, mode, from, sa)
         settings.mailWorkspaceProject = if (mode == MailMode.WORKSPACE) pid else ""
         if (mode == MailMode.APP_PASSWORD) _info.update { it.copy(mailServiceAccount = null) }
@@ -729,8 +729,19 @@ class SetupRunner(
     private suspend fun deploy(step: SetupStepId, only: String) {
         val c = requireCli()
         val pid = projectId()
-        val dir = workspace.prepare(pid, withStorage = storageOn() || step == SetupStepId.PHOTOS)
+        val dir = workspace.prepare(pid, withStorage = storageOn() || step == SetupStepId.PHOTOS, hookRegion = hookRegion(only))
         deployTo(step, c, pid, dir, only)
+    }
+
+    /**
+     * The functions' region for the reception link's rewrite: only when this deploy sends the functions or they are
+     * already online (server step done or functions found active), so hosting never points at a missing function.
+     */
+    private fun hookRegion(only: String): String? {
+        val withFunctions = "functions" in only.split(',').map { it.trim() }
+        val serverOnline = _states.value[SetupStepId.SERVER] == StepState.Done || _info.value.serverDeployed
+        val region = _info.value.region.trim()
+        return if ((withFunctions || serverOnline) && FUNCTIONS_REGION.matches(region)) region else null
     }
 
     /** Deploys with retries; creates the Hosting site once if the project has none; reads the site URL. */
@@ -894,6 +905,7 @@ class SetupRunner(
         const val MAX_RETRIES = 5
         const val RETRY_SECONDS = 120
         const val MAX_LOG_LINES = 200
+        val FUNCTIONS_REGION = Regex("^[a-z]+-[a-z]+[0-9]+$")
         val SERVER_FUNCTIONS = listOf("onSignupWritten", "onPortalRequestWritten", "onMailOutboxWritten", "photoBoothHourly")
         private val SITE_ORIGIN = Regex("^https://([A-Za-z0-9.-]+)(?::443)?(?:/.*)?$")
         val MACHINE_STEPS = setOf(SetupStepId.TOOLS, SetupStepId.LOGIN)

@@ -558,8 +558,18 @@ export function recogniseTarget(label: string): OnboardingTarget {
   return l.stands(match[1]) ? match[0] : "CUSTOM";
 }
 
-/** fieldsForSource (Kotlin): [current] adapted to [questions]; [detachMissing] frees the fields of a question that is gone. */
-export function fieldsForSource(current: readonly FieldDoc[], questions: readonly OnboardingQuestion[], detachMissing: boolean): FieldDoc[] {
+/**
+ * fieldsForSource (Kotlin): [current] adapted to [questions]; [detachMissing] frees the fields of a question that is gone.
+ * [adopt] false (server only, the reception link): a new question never takes over an existing unlinked field (adoption
+ * happens only when a form is linked, on a device); it gets its own `q_` field, with its recognised target only when no
+ * field has that target yet, so targets stay unique.
+ */
+export function fieldsForSource(
+  current: readonly FieldDoc[],
+  questions: readonly OnboardingQuestion[],
+  detachMissing: boolean,
+  adopt = true,
+): FieldDoc[] {
   const keys = new Set<string>();
   for (const q of questions) {
     const key = idTrim(q.key);
@@ -586,11 +596,11 @@ export function fieldsForSource(current: readonly FieldDoc[], questions: readonl
     }
     const label = kotlinTrim(q.label);
     const target = recogniseTarget(label);
-    const recognised = target !== "CUSTOM" && !fields.some((f) => f.target === target && !idBlank(f.sourceKey));
-    if (recognised) {
-      const adopt = fields.findIndex((f) => f.target === target && idBlank(f.sourceKey));
-      if (adopt >= 0) {
-        fields[adopt] = { ...fields[adopt], sourceKey: key };
+    const recognised = target !== "CUSTOM" && !fields.some((f) => f.target === target && (!adopt || !idBlank(f.sourceKey)));
+    if (recognised && adopt) {
+      const free = fields.findIndex((f) => f.target === target && idBlank(f.sourceKey));
+      if (free >= 0) {
+        fields[free] = { ...fields[free], sourceKey: key };
         continue;
       }
     }
@@ -858,7 +868,7 @@ export async function recordIntake(db: Firestore, orgId: string, sourceKey: stri
 /**
  * fieldsForSource applied to the stored `onboardingConfig/fields` in one transaction (the app's switch mutex),
  * saved whole (no merge) in the app's shape only when it changed. Never written when the document is absent (only
- * the app knows the default fields' names) or unreadable (the app locks it).
+ * the app knows the default fields' names) or unreadable (the app locks it). [adopt]: see fieldsForSource.
  */
 export async function syncFields(
   db: Firestore,
@@ -866,6 +876,7 @@ export async function syncFields(
   questions: readonly OnboardingQuestion[],
   detachMissing: boolean,
   now: number,
+  adopt = true,
 ): Promise<"SAVED" | "UNCHANGED" | "NO_FIELDS" | "LOCKED"> {
   const ref = db.doc(configPath(orgId, "fields"));
   return db.runTransaction(async (tx) => {
@@ -873,7 +884,7 @@ export async function syncFields(
     if (!snap.exists) return "NO_FIELDS";
     const current = fieldsFromMap(snap.data());
     if (current === null) return "LOCKED";
-    const next = fieldsForSource(current, questions, detachMissing);
+    const next = fieldsForSource(current, questions, detachMissing, adopt);
     if (JSON.stringify(next) === JSON.stringify(current)) return "UNCHANGED";
     tx.set(ref, fieldsToMap(next, now));
     return "SAVED";

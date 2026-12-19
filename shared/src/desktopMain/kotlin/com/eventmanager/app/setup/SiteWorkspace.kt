@@ -17,8 +17,14 @@ class SiteWorkspace(
     private val siteFiles: List<String>,
     private val readResource: suspend (String) -> ByteArray,
 ) {
-    suspend fun prepare(projectId: String, withStorage: Boolean): File {
+    /**
+     * [hookRegion]: the functions' region when the functions are (or are being) deployed. The Intégration reception
+     * link (every path under `/h/`) is then routed to `onboardingHook`; without it no such rewrite is written, so a
+     * hosting-only deploy never depends on a function that does not exist.
+     */
+    suspend fun prepare(projectId: String, withStorage: Boolean, hookRegion: String? = null): File {
         require(SetupValidators.projectId(projectId)) { "invalid project id" }
+        require(hookRegion == null || REGION.matches(hookRegion)) { "invalid region" }
         val dir = root.resolve(projectId).apply { mkdirs() }
         for (name in siteFiles) {
             if (name == FIREBASE_JSON) continue
@@ -32,7 +38,7 @@ class SiteWorkspace(
 
         val bundled = Json.parseToJsonElement(readResource("files/webform/$FIREBASE_JSON").decodeToString()).jsonObject
         val config = JsonObject(
-            bundled + mapOf("hosting" to hostingWithoutRules(bundled["hosting"])) + buildMap {
+            bundled + mapOf("hosting" to withHook(hostingWithoutRules(bundled["hosting"]), hookRegion)) + buildMap {
                 put("firestore", buildJsonObject { put("rules", FIRESTORE_RULES) })
                 if (withStorage) put("storage", buildJsonObject { put("rules", STORAGE_RULES) })
             },
@@ -49,6 +55,21 @@ class SiteWorkspace(
         val ignore = (h["ignore"] as? kotlinx.serialization.json.JsonArray)?.toList().orEmpty()
         val extra = listOf(FIRESTORE_RULES, STORAGE_RULES).map(::JsonPrimitive).filterNot { it in ignore }
         return JsonObject(h + ("ignore" to kotlinx.serialization.json.JsonArray(ignore + extra)))
+    }
+
+    /** The reception link's rewrite first, so no other rule can take a path under `/h/`. */
+    private fun withHook(hosting: JsonObject, hookRegion: String?): JsonObject {
+        if (hookRegion == null) return hosting
+        val rewrites = (hosting["rewrites"] as? kotlinx.serialization.json.JsonArray)?.toList().orEmpty()
+        val hook = buildJsonObject {
+            put("source", HOOK_SOURCE)
+            put("function", buildJsonObject {
+                put("functionId", HOOK_FUNCTION)
+                put("region", hookRegion)
+            })
+        }
+        val others = rewrites.filterNot { (it as? JsonObject)?.get("source") == JsonPrimitive(HOOK_SOURCE) }
+        return JsonObject(hosting + ("rewrites" to kotlinx.serialization.json.JsonArray(listOf(hook) + others)))
     }
 
     /**
@@ -71,6 +92,8 @@ class SiteWorkspace(
         const val FIREBASE_JSON = "firebase.json"
         const val FIRESTORE_RULES = "firestore.rules"
         const val STORAGE_RULES = "storage.rules"
+        const val HOOK_SOURCE = "/h/**"
+        const val HOOK_FUNCTION = "onboardingHook"
         val REGION = Regex("^[a-z]+-[a-z]+[0-9]+$")
         val prettyJson = Json { prettyPrint = true }
     }
