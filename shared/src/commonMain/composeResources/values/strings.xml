@@ -3799,4 +3799,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="signup_mail_body">Here is the link to create your volunteer account at %1$s:</string>
     <string name="signup_mail_validity">It works until %1$s and can be used once.</string>
     <string name="signup_mail_closing">See you soon,</string>
+    <string name="onboarding_send_link_closed">This link no longer works. Close this window to create another one.</string>
+    <string name="onboarding_send_mail_bad_address">The email address on the card is not valid</string>
 </resources>

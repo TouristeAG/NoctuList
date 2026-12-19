@@ -4903,6 +4903,11 @@ class EventManagerViewModel(
         texts: com.eventmanager.app.email.SignupMailTexts,
     ): com.eventmanager.app.email.FormMailResult {
         if (!signupAdminActionsAllowed()) return com.eventmanager.app.email.FormMailResult.UNAVAILABLE
+        // Only the link of a form still OPEN and in date, as the list read it, may leave.
+        val live = _signupForms.value.firstOrNull { it.formId == form.formId }
+        if (live == null || live.status != VolunteerSignupForm.STATUS_OPEN || live.expiresAtMillis <= System.currentTimeMillis()) {
+            return com.eventmanager.app.email.FormMailResult.UNAVAILABLE
+        }
         val recipient = com.eventmanager.app.portal.PortalInputValidator.cleanEmail(to) ?: return com.eventmanager.app.email.FormMailResult.FAILED
         val link = volunteerSignupUrl(form).trim()
         if (link.isEmpty()) return com.eventmanager.app.email.FormMailResult.UNAVAILABLE

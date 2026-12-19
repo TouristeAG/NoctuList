@@ -3809,4 +3809,6 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="signup_mail_body">%1$s में अपना स्वयंसेवक खाता बनाने का लिंक यह है:</string>
     <string name="signup_mail_validity">यह %1$s तक चलता है और केवल एक बार काम आता है।</string>
     <string name="signup_mail_closing">जल्द मिलते हैं,</string>
+    <string name="onboarding_send_link_closed">यह लिंक अब काम नहीं करता। नया बनाने के लिए यह विंडो बंद करें।</string>
+    <string name="onboarding_send_mail_bad_address">कार्ड पर दिया ई-मेल पता मान्य नहीं है</string>
 </resources>

@@ -7,6 +7,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
+import com.eventmanager.app.resources.onboarding_send_mail_bad_address
+import com.eventmanager.app.resources.onboarding_send_link_closed
+import com.eventmanager.app.portal.PortalInputValidator
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -184,17 +191,59 @@ internal data class SendChoiceState(
     val blockedReason: String?,
 )
 
+/** Why the link of step 2 no longer works. */
+internal enum class LinkClosure {
+    /** The person answered: the request waits for validation or is being processed. */
+    ANSWERED,
+
+    /** Cancelled, replaced, refused, removed or past its date. */
+    GONE,
+}
+
+/**
+ * Whether the form [shownId] of step 2 still works, read from the live list: null while it does. A form
+ * absent from the list counts as gone only once the list is [loaded] and the form was [seen] in it (a form
+ * just created may arrive a moment after its creation). [createdExpiry] is the form's last moment as its
+ * creation returned it (0 when unknown).
+ */
+internal fun linkClosure(
+    shownId: String?,
+    live: SignupFormView?,
+    seen: Boolean,
+    loaded: Boolean,
+    createdExpiry: Long,
+    now: Long,
+): LinkClosure? {
+    if (shownId == null) return null
+    if (live != null) {
+        return when (live.status) {
+            VolunteerSignupForm.STATUS_REVIEW, VolunteerSignupForm.STATUS_SUBMITTED, VolunteerSignupForm.STATUS_PROCESSING -> LinkClosure.ANSWERED
+            VolunteerSignupForm.STATUS_OPEN -> if (live.expiresAtMillis <= now) LinkClosure.GONE else null
+            else -> LinkClosure.GONE
+        }
+    }
+    if (loaded && seen) return LinkClosure.GONE
+    if (createdExpiry in 1..now) return LinkClosure.GONE
+    return null
+}
+
 /** Step 2, as plain state. [address] is the card's e-mail, never a corrected prefill value. */
 internal data class SendLinkState(
     val url: String,
     val validUntil: String,
     val reviewRequired: Boolean,
+    /** Step 1 said the account would wait for validation, and this form does not ask for it. */
+    val reviewDowngraded: Boolean,
     val address: String,
+    /** The card's address is not one a mail can go to. */
+    val addressValid: Boolean,
     val mail: SendMailState,
     /** This device has Gmail or the site's relay. */
     val canMail: Boolean,
     /** Why the mail cannot leave now (offline, update); null when it can. */
     val blockedReason: String?,
+    /** Set when the link no longer works: only this line and « Fermer » remain. */
+    val closed: LinkClosure? = null,
 )
 
 /** What the buttons and fields of the window do; the stateless content calls them. */
@@ -235,15 +284,42 @@ internal fun OnboardingSendFormDialog(
     val reviewOn by viewModel.volunteerSignupReviewEnabled.collectAsState()
     val readiness by viewModel.signupReviewReadiness.collectAsState()
     val checking by viewModel.signupReviewChecking.collectAsState()
+    val forms by viewModel.signupForms.collectAsState()
+    val formsLoaded by viewModel.signupFormsLoaded.collectAsState()
     val readOnly = rememberOnboardingReadOnlyReason(viewModel)
     val formatDate = rememberOnboardingDateFormatter()
     val id = person.id
 
-    // The form shown in step 2: the card's open form at opening, or the one just created.
-    var link by remember(id) {
-        mutableStateOf(existing?.takeIf { it.openAt(System.currentTimeMillis()) }?.let(viewModel::signupFormOf))
+    // Step 2 shows the form [shownId], read live from the list: the card's open form at opening, the one
+    // just created, or the one the card points to once a creation started elsewhere (a window closed and
+    // opened again while « Créer le lien » ran) has landed.
+    var shownId by remember(id) {
+        mutableStateOf(existing?.takeIf { it.openAt(System.currentTimeMillis()) }?.formId)
     }
+    var created by remember(id) { mutableStateOf<VolunteerSignupForm?>(null) }
+    var promised by remember(id) { mutableStateOf(false) }
     LaunchedEffect(id) { viewModel.refreshSignupReviewReadiness() }
+    val live = shownId?.let { formId -> forms.firstOrNull { it.formId == formId } }
+    var seen by remember(id, shownId) { mutableStateOf(false) }
+    if (live != null && !seen) SideEffect { seen = true }
+    val expiry = live?.expiresAtMillis ?: created?.takeIf { it.formId == shownId }?.expiresAtMillis
+    val now = rememberAccountClock { t -> expiry?.takeIf { it > t } ?: existing?.expiresAtMillis?.takeIf { it > t } }
+    LaunchedEffect(existing?.formId, existing?.status, existing?.expiresAtMillis, now) {
+        if (shownId == null && existing != null && existing.openAt(now)) shownId = existing.formId
+    }
+    val closure = linkClosure(
+        shownId = shownId,
+        live = live,
+        seen = seen,
+        loaded = formsLoaded,
+        createdExpiry = created?.takeIf { it.formId == shownId }?.expiresAtMillis ?: 0L,
+        now = now,
+    )
+    val link: VolunteerSignupForm? = created?.takeIf { it.formId == shownId } ?: live?.let(viewModel::signupFormOf)
+    // Read again when the window comes back to the front and on each press: a Gmail sign-in made meanwhile counts.
+    val focused = LocalWindowInfo.current.isWindowFocused
+    var canMail by remember(id) { mutableStateOf(viewModel.canSendFormMail()) }
+    LaunchedEffect(focused) { canMail = viewModel.canSendFormMail() }
 
     var prefillOn by remember(id) { mutableStateOf(prefillEnabled) }
     val corrections = remember(id) { mutableStateMapOf<PrefillField, String>() }
@@ -276,8 +352,7 @@ internal fun OnboardingSendFormDialog(
         closing = stringResource(Res.string.signup_mail_closing),
     )
 
-    val shownLink = link
-    val choice = if (shownLink == null) {
+    val choice = if (shownId == null) {
         SendChoiceState(
             prefillOn = prefillOn && !siteOutdated,
             siteOutdated = siteOutdated,
@@ -292,16 +367,22 @@ internal fun OnboardingSendFormDialog(
     } else {
         null
     }
-    val linkState = shownLink?.let { form ->
+    val linkState = if (shownId != null) {
+        val reviewRequired = live?.reviewRequired ?: link?.reviewRequired ?: false
         SendLinkState(
-            url = viewModel.volunteerSignupUrl(form),
-            validUntil = formatDate(form.expiresAtMillis),
-            reviewRequired = form.reviewRequired,
+            url = link?.let(viewModel::volunteerSignupUrl).orEmpty(),
+            validUntil = (live?.expiresAtMillis ?: link?.expiresAtMillis)?.let(formatDate).orEmpty(),
+            reviewRequired = reviewRequired,
+            reviewDowngraded = promised && !reviewRequired,
             address = address,
+            addressValid = address.isBlank() || PortalInputValidator.cleanEmail(address) != null,
             mail = mail,
-            canMail = viewModel.canSendFormMail(),
+            canMail = canMail,
             blockedReason = readOnlyText,
+            closed = closure ?: LinkClosure.GONE.takeIf { link == null },
         )
+    } else {
+        null
     }
 
     fun confirmEdit() {
@@ -332,6 +413,7 @@ internal fun OnboardingSendFormDialog(
                 if (editing != null) confirmEdit()
                 creating = true
                 failure = null
+                val promise = reviewNotice(reviewOn, readiness) == ReviewNotice.WILL_WAIT
                 val prefill = if (prefillOn && !siteOutdated) prefillMap(final) else emptyMap()
                 sendWrites.launch {
                     val result = try {
@@ -343,7 +425,11 @@ internal fun OnboardingSendFormDialog(
                     }
                     creating = false
                     when (result) {
-                        is SendFormResult.Sent -> link = result.form.copy(reviewRequired = result.reviewRequired)
+                        is SendFormResult.Sent -> {
+                            created = result.form.copy(reviewRequired = result.reviewRequired)
+                            promised = promise
+                            shownId = result.form.formId
+                        }
                         is SendFormResult.Failed -> failure = result.code
                     }
                 }
@@ -351,7 +437,10 @@ internal fun OnboardingSendFormDialog(
         },
         onMail = {
             val form = link
-            if (form != null && mail != SendMailState.SENDING) {
+            canMail = viewModel.canSendFormMail()
+            if (!canMail) {
+                mail = SendMailState.UNAVAILABLE
+            } else if (form != null && closure == null && mail != SendMailState.SENDING) {
                 mail = SendMailState.SENDING
                 sendWrites.launch {
                     val result = try {
@@ -366,6 +455,7 @@ internal fun OnboardingSendFormDialog(
                         FormMailResult.FAILED -> SendMailState.FAILED
                         FormMailResult.UNAVAILABLE -> SendMailState.UNAVAILABLE
                     }
+                    canMail = viewModel.canSendFormMail()
                 }
             }
         },
@@ -487,7 +577,7 @@ internal fun OnboardingSendFormWindow(
                         Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
                             .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp),
                     ) { body() }
-                    Box(Modifier.fillMaxWidth().padding(start = 24.dp, end = 18.dp, top = 12.dp, bottom = 18.dp)) { footer() }
+                    Box(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 18.dp)) { footer() }
                 }
             }
         }
@@ -747,23 +837,46 @@ private fun ReviewNoticeLine(notice: ReviewNotice, compact: Boolean, retryEnable
         }
     }
     val withRetry = notice == ReviewNotice.UNKNOWN
+    NoticeBox(
+        text = text,
+        icon = icon,
+        warn = warn,
+        trailing = if (withRetry && !compact) retry else null,
+        below = if (withRetry && compact) retry else null,
+    )
+}
+
+/**
+ * One line that matters: plain with its icon when [warn] is false, on the amber container otherwise.
+ * [trailing] sits at the end of the text, [below] under it (a phone puts its button there).
+ */
+@Composable
+private fun NoticeBox(
+    text: String,
+    icon: ImageVector,
+    warn: Boolean,
+    trailing: (@Composable (Modifier) -> Unit)? = null,
+    below: (@Composable (Modifier) -> Unit)? = null,
+) {
+    val attention = pillColors(PillTone.ATTENTION)
+    val color = if (warn) attention.content else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         Modifier.fillMaxWidth().clip(NoticeShape)
             .then(if (warn) Modifier.background(attention.container) else Modifier)
             .padding(start = if (warn) 12.dp else 0.dp, end = if (warn) 6.dp else 0.dp, top = if (warn) 10.dp else 0.dp, bottom = if (warn) 10.dp else 0.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.Top) {
+            Row(Modifier.weight(1f).padding(end = if (warn && trailing == null) 6.dp else 0.dp), verticalAlignment = Alignment.Top) {
                 Icon(icon, contentDescription = null, tint = color, modifier = Modifier.padding(top = 1.dp).size(18.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
             }
-            if (withRetry && !compact) {
+            if (trailing != null) {
                 Spacer(Modifier.width(8.dp))
-                retry(Modifier)
+                trailing(Modifier)
             }
         }
-        if (withRetry && compact) retry(Modifier.padding(start = 16.dp, top = 2.dp))
+        below?.invoke(Modifier.padding(start = 16.dp, top = 2.dp))
     }
 }
 
@@ -774,6 +887,20 @@ private fun ReviewNoticeLine(notice: ReviewNotice, compact: Boolean, retryEnable
 @Composable
 private fun LinkBody(state: SendLinkState, compact: Boolean, qrShown: Boolean, actions: SendFormActions) {
     val scheme = MaterialTheme.colorScheme
+    state.closed?.let { closed ->
+        // The link, its QR code and the mail go: only why, and « Fermer » in the footer.
+        NoticeBox(
+            text = stringResource(
+                when (closed) {
+                    LinkClosure.ANSWERED -> Res.string.onboarding_send_answered
+                    LinkClosure.GONE -> Res.string.onboarding_send_link_closed
+                },
+            ),
+            icon = Icons.Outlined.LinkOff,
+            warn = true,
+        )
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             IconLine(
@@ -782,28 +909,38 @@ private fun LinkBody(state: SendLinkState, compact: Boolean, qrShown: Boolean, a
                 color = scheme.onSurface,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            IconLine(
-                text = stringResource(
-                    if (state.reviewRequired) Res.string.onboarding_send_review_on else Res.string.onboarding_send_review_off_short,
-                ),
-                icon = if (state.reviewRequired) Icons.Outlined.VerifiedUser else Icons.Outlined.Info,
-                color = scheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
+            val reviewText = stringResource(
+                if (state.reviewRequired) Res.string.onboarding_send_review_on else Res.string.onboarding_send_review_off_short,
             )
+            if (state.reviewDowngraded) {
+                // Step 1 said the opposite: the change must not be missed.
+                Spacer(Modifier.height(2.dp))
+                NoticeBox(text = reviewText, icon = Icons.Outlined.WarningAmber, warn = true)
+            } else {
+                IconLine(
+                    text = reviewText,
+                    icon = if (state.reviewRequired) Icons.Outlined.VerifiedUser else Icons.Outlined.Info,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
         CopyableUrlBox(url = state.url)
         if (compact) {
-            // On a phone the mail comes first; the QR code waits behind its button.
-            MailBlock(state, actions, Modifier.fillMaxWidth())
-            TextButton(
-                onClick = actions.onToggleQr,
-                contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-                // The icon lines up with the texts above it.
-                modifier = Modifier.offset(x = (-12).dp),
-            ) {
-                Icon(Icons.Outlined.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.onboarding_send_qr), fontWeight = FontWeight.SemiBold)
+            // On a phone the mail comes first; the QR code waits behind its button. A mail sent ends the
+            // block with « Renvoyer », a text button like « Code QR »: no extra gap between the two.
+            Column(verticalArrangement = Arrangement.spacedBy(if (state.mail == SendMailState.SENT) 0.dp else 14.dp)) {
+                MailBlock(state, actions, Modifier.fillMaxWidth())
+                TextButton(
+                    onClick = actions.onToggleQr,
+                    contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                    // The icon lines up with the texts above it.
+                    modifier = Modifier.offset(x = (-12).dp),
+                ) {
+                    Icon(Icons.Outlined.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.onboarding_send_qr), fontWeight = FontWeight.SemiBold)
+                }
             }
             if (qrShown) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrCode(state.url) }
@@ -843,9 +980,11 @@ private fun QrCode(url: String) {
 private fun MailBlock(state: SendLinkState, actions: SendFormActions, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val noAddress = state.address.isBlank()
+    val badAddress = !noAddress && !state.addressValid
+    // A refusal does not stick: the button stays pressable as long as the device can send.
     val unavailable = !state.canMail || state.mail == SendMailState.UNAVAILABLE
     val sending = state.mail == SendMailState.SENDING
-    val enabled = !noAddress && !unavailable && !sending && state.blockedReason == null
+    val enabled = !noAddress && !badAddress && state.canMail && !sending && state.blockedReason == null
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.mail == SendMailState.SENT) {
             IconLine(
@@ -886,6 +1025,11 @@ private fun MailBlock(state: SendLinkState, actions: SendFormActions, modifier: 
                     icon = Icons.Outlined.Info,
                     color = scheme.onSurfaceVariant,
                 )
+                badAddress -> IconLine(
+                    text = stringResource(Res.string.onboarding_send_mail_bad_address),
+                    icon = Icons.Outlined.Info,
+                    color = scheme.onSurfaceVariant,
+                )
                 unavailable -> IconLine(
                     text = stringResource(Res.string.onboarding_send_mail_unavailable),
                     icon = Icons.Outlined.Info,
@@ -898,10 +1042,10 @@ private fun MailBlock(state: SendLinkState, actions: SendFormActions, modifier: 
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
-            if (!noAddress && !unavailable && state.blockedReason != null) {
+            if (!noAddress && !badAddress && !unavailable && state.blockedReason != null) {
                 IconLine(text = state.blockedReason, icon = Icons.Outlined.Info, color = scheme.onSurfaceVariant)
             }
-            if (state.mail == SendMailState.FAILED) {
+            if (state.mail == SendMailState.FAILED && !badAddress) {
                 IconLine(
                     text = stringResource(Res.string.onboarding_send_mail_failed),
                     icon = Icons.Outlined.ErrorOutline,

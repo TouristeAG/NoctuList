@@ -3804,4 +3804,6 @@
     <string name="signup_mail_body">這是在 %1$s 建立志工帳號的連結：</string>
     <string name="signup_mail_validity">連結有效至 %1$s，只能使用一次。</string>
     <string name="signup_mail_closing">期待很快見到你，</string>
+    <string name="onboarding_send_link_closed">此連結已失效。請關閉此視窗再建立新的連結。</string>
+    <string name="onboarding_send_mail_bad_address">資料卡上的電子郵件地址無效</string>
 </resources>

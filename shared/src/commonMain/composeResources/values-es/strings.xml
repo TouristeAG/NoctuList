@@ -3804,4 +3804,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="signup_mail_body">Aquí tienes el enlace para crear tu cuenta de voluntario en %1$s:</string>
     <string name="signup_mail_validity">Funciona hasta el %1$s y solo sirve una vez.</string>
     <string name="signup_mail_closing">Hasta pronto,</string>
+    <string name="onboarding_send_link_closed">Este enlace ya no funciona. Cierra esta ventana para crear otro.</string>
+    <string name="onboarding_send_mail_bad_address">El email de la ficha no es válido</string>
 </resources>

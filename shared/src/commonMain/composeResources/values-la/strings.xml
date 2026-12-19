@@ -3809,4 +3809,6 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="signup_mail_body">Ecce nexus ad rationem voluntarii tui creandam apud %1$s:</string>
     <string name="signup_mail_validity">Usque ad %1$s valet et semel tantum servit.</string>
     <string name="signup_mail_closing">Vale,</string>
+    <string name="onboarding_send_link_closed">Hic nexus iam non valet. Hanc fenestram claude ut alium crees.</string>
+    <string name="onboarding_send_mail_bad_address">Epistula electronica in scheda non valet</string>
 </resources>

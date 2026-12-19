@@ -187,6 +187,35 @@ class OnboardingAccountActionsTest {
     }
 
     @Test
+    fun anOldSiteGetsNoPrefill() = runBlocking<Unit> {
+        val prefill = mapOf("firstName" to "Léa", "email" to "lea@example.org")
+        // The setting off does not spare the check when something would be prefilled.
+        for (setting in listOf(true, false)) {
+            val gateway = FakeGateway()
+            val service = started(gateway, card("p1"))
+            val forms = FakeSignupForms { now }
+            val guards = Guards().apply { readiness = ReviewReadiness.SITE_OUTDATED; this.setting = setting }
+
+            assertIs<SendFormResult.Sent>(actions(service, forms, guards).sendForm("p1", prefill))
+
+            assertEquals(SignupFormOptions(false, emptyMap(), "p1"), forms.created.single(), "setting $setting")
+            service.stop()
+        }
+        // Any other answer keeps it.
+        for (readiness in listOf(ReviewReadiness.UNKNOWN, ReviewReadiness.RULES_OUTDATED, ReviewReadiness.READY)) {
+            val gateway = FakeGateway()
+            val service = started(gateway, card("p1"))
+            val forms = FakeSignupForms { now }
+            val guards = Guards().apply { this.readiness = readiness }
+
+            assertIs<SendFormResult.Sent>(actions(service, forms, guards).sendForm("p1", prefill))
+
+            assertEquals(prefill, forms.created.single().prefill, "$readiness")
+            service.stop()
+        }
+    }
+
+    @Test
     fun aCardThatCannotBeSavedLeavesNoFormBehind() = runBlocking<Unit> {
         val gateway = FakeGateway()
         val service = started(gateway, card("p1"))

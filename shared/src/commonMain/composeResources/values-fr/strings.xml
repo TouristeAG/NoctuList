@@ -3796,4 +3796,6 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="signup_mail_body">Voici le lien pour créer ton compte bénévole chez %1$s&#160;:</string>
     <string name="signup_mail_validity">Il marche jusqu'au %1$s et ne sert qu'une fois.</string>
     <string name="signup_mail_closing">À bientôt,</string>
+    <string name="onboarding_send_link_closed">Ce lien ne marche plus. Ferme cette fenêtre pour en créer un autre.</string>
+    <string name="onboarding_send_mail_bad_address">L'adresse e-mail de la fiche n'est pas valide</string>
 </resources>

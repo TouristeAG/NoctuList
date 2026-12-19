@@ -111,14 +111,17 @@ class OnboardingAccountActions(
         // The card is written only over the form read here: two admins at once leave one form on it.
         val expected = person.account.formId.trim()
         val settingOn = reviewSetting()
-        // The check reads the site and probes the rules: not asked when the setting is off.
-        val review = settingOn && reviewRequiredFor(settingOn, readiness())
+        // The check reads the site and probes the rules: not asked when neither validation nor a prefill needs it.
+        val ready = if (settingOn || prefill.isNotEmpty()) readiness() else null
+        val review = settingOn && ready != null && reviewRequiredFor(settingOn, ready)
+        // An old page ignores `prefill`: the values would only be stored for nothing.
+        val sentPrefill = if (ready == ReviewReadiness.SITE_OUTDATED) emptyMap() else prefill
         // The check may take seconds: the organisation, the lock or the server may have changed meanwhile.
         if (!canWrite()) return SendFormResult.Failed(SendFormResult.UNAVAILABLE)
         val created = forms.createSignupForm(
             PortalHolderKind.VOLUNTEER,
             "",
-            SignupFormOptions(reviewRequired = review, prefill = prefill, onboardingPersonId = person.id),
+            SignupFormOptions(reviewRequired = review, prefill = sentPrefill, onboardingPersonId = person.id),
         ) ?: return SendFormResult.Failed(SendFormResult.NOT_CREATED)
         val marked = service.setAccountIfFormId(
             person.id,

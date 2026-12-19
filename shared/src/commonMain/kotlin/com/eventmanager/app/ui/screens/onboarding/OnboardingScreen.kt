@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.eventmanager.app.data.remote.BackendType
 import com.eventmanager.app.data.remote.FirebaseOrgAdminAccess
@@ -374,7 +375,8 @@ private fun BoardContent(
     val archiveCount = people.count { it.status == OnboardingStatus.ARCHIVED }
 
     var openId by remember { mutableStateOf<String?>(null) }
-    var sendingId by remember { mutableStateOf<String?>(null) }
+    // Saved: a theme or language change recreates the screen and must not close the window.
+    var sendingId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var archivesOpen by remember { mutableStateOf(false) }
     val openAdd: () -> Unit = { if (editable) adding = true }

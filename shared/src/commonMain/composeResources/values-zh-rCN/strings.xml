@@ -3804,4 +3804,6 @@
     <string name="signup_mail_body">这是在 %1$s 创建志愿者账号的链接：</string>
     <string name="signup_mail_validity">链接有效期至 %1$s，只能使用一次。</string>
     <string name="signup_mail_closing">期待很快见到你，</string>
+    <string name="onboarding_send_link_closed">此链接已失效。请关闭此窗口再创建新的链接。</string>
+    <string name="onboarding_send_mail_bad_address">资料卡上的电子邮件地址无效</string>
 </resources>
