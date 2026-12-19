@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 sealed interface StoredHookToken {
     data class Found(val token: String) : StoredHookToken
 
-    /** No secret, or one the server would refuse: « Nouveau lien » makes one. */
+    /** No secret, or one the server would refuse: « Nouvelle adresse » makes one. */
     data object Absent : StoredHookToken
 
     /** The read failed (offline, refused): try again. */
@@ -24,7 +24,7 @@ sealed interface HookAddressRead {
     data object Unreadable : HookAddressRead
 }
 
-/** What « Nouveau lien » did, read back from the server after the attempt. */
+/** What « Nouvelle adresse » did, read back from the server after the attempt. */
 sealed interface HookRotation {
     /** The new secret is stored. [address]: the new address. [forgetFailed]: the received questions were not forgotten. */
     data class Done(val address: String, val forgetFailed: Boolean = false) : HookRotation
@@ -68,7 +68,7 @@ class OnboardingAdminActions(
     }
 
     /**
-     * « Nouveau lien »: a new secret, so the old address stops at once. With [forgetQuestions], the questions received
+     * « Nouvelle adresse »: a new secret, so the old address stops at once. With [forgetQuestions], the questions received
      * so far are forgotten and the received fields without any answer go. Works while the server is silent too:
      * closing a leaked address must not wait for it. The outcome is worded from the secret the server holds afterwards,
      * never from the result of a later step.

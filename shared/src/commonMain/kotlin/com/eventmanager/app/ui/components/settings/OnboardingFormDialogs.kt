@@ -318,7 +318,7 @@ private fun ResultDialog(title: String, onDismiss: () -> Unit, content: @Composa
 }
 
 /**
- * « Nouveau lien »: says that the old address stops and that the form tool must be given the new one, and offers to
+ * « Nouvelle adresse »: says that the old address stops and that the form tool must be given the new one, and offers to
  * forget the questions received so far (after a leaked link). [onConfirm] gets that choice.
  */
 @Composable

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import { kotlinTrim } from "./validate";
 
-export const SERVER_VERSION = "1.0.0";
+export const SERVER_VERSION = "1.1.0";
 export const STATUS_PROCESSING = "PROCESSING";
 export const PROJECTION_SCHEMA = 2;
 /** GuestPortalProjectionBuilder.SCHEMA. */

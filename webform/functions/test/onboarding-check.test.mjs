@@ -934,7 +934,7 @@ test("the reception link is probed once per run and the note says what it answer
     assert.equal(db.docs.get(`${C("a")}/server`).hook, false, String(status));
   }
   // Only a failure on the way tells nothing: the note keeps what it held.
-  for (const [held, reply] of [[405, 500], [405, 503], [405, new Error("timeout")], [404, 502], [404, new Error("network")]]) {
+  for (const [held, reply] of [[405, 500], [405, 503], [405, 408], [405, 429], [404, 408], [404, 429], [405, new Error("timeout")], [404, 502], [404, new Error("network")]]) {
     await run(db, held);
     const before = db.docs.get(`${C("a")}/server`).hook;
     await run(db, reply);

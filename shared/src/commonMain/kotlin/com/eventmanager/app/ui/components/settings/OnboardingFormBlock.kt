@@ -224,7 +224,7 @@ fun OnboardingFormBlock(
                 dialog = if (linked != null) FormDialog.ConfirmChange(kind) else FormDialog.Link(kind)
             }
             FormChoice.WEBHOOK -> when {
-                // Already the reception link: « Nouveau lien » is its own button, under the address.
+                // Already the reception link: « Nouvelle adresse » is its own button, under the address.
                 !canAct || hookBusy || linked?.kind == OnboardingSourceKind.WEBHOOK -> Unit
                 hook != HookState.AVAILABLE -> Unit
                 linked != null -> dialog = FormDialog.ConfirmHookChange
@@ -581,7 +581,7 @@ private fun hookReasonText(state: HookState): String? = when (state) {
 
 /**
  * The linked reception link: for the organisation admin, the address to paste with a copy button ([address] null for
- * anyone else), then what is missing (the server's state, a first test answer), « Aide » and « Nouveau lien ».
+ * anyone else), then what is missing (the server's state, a first test answer), « Aide » and « Nouvelle adresse ».
  */
 @Composable
 private fun HookSection(
@@ -617,7 +617,7 @@ private fun HookSection(
                     )
                     TextButton(onClick = onRetry) { Text(stringResource(Res.string.onboarding_retry)) }
                 }
-                // No secret on the server: reading again cannot help, « Nouveau lien » below makes one.
+                // No secret on the server: reading again cannot help, « Nouvelle adresse » below makes one.
                 HookAddressRead.Absent -> Text(
                     stringResource(Res.string.onboarding_form_hook_absent),
                     style = MaterialTheme.typography.bodyMedium,

@@ -259,8 +259,8 @@ export function hookProbeUrl(env: Readonly<Record<string, string | undefined>>):
  * ([hookProbeUrl]). The hook answers 405 to anything but POST before any read, so 405 means it is public and routed
  * (true). Any other definite answer means it is not reachable there (false): 401 or 403 when it could not be made
  * public (an organisation policy or a missing role), 404, the site's own page or a redirect when the site was
- * deployed without the `/h/**` rewrite (an older app, another computer). Only a failure on the way (5xx, a timeout,
- * no network) tells nothing (null: the notes keep what they held). [status]: for the log only.
+ * deployed without the `/h/**` rewrite (an older app, another computer). Only a failure on the way (5xx, 408, 429, a
+ * timeout, no network) tells nothing (null: the notes keep what they held). [status]: for the log only.
  */
 export async function probeHook(url: string, deps: Pick<GoogleDeps, "fetch">): Promise<{ hook: boolean | null; status: number }> {
   try {
@@ -270,7 +270,7 @@ export async function probeHook(url: string, deps: Pick<GoogleDeps, "fetch">): P
     } catch {
       // The body is not needed.
     }
-    return { hook: r.status === 405 ? true : r.status >= 500 || r.status === 0 ? null : false, status: r.status };
+    return { hook: r.status === 405 ? true : r.status >= 500 || r.status === 0 || r.status === 408 || r.status === 429 ? null : false, status: r.status };
   } catch {
     return { hook: null, status: 0 };
   }

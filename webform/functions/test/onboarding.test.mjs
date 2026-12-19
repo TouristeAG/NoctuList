@@ -95,15 +95,12 @@ test("people match the shared cases", () => {
   }
 });
 
-// The server writes these card patches from Task 13 of Part 3 on, where this test calls its function.
-// Until then the vectors are checked against the shape both sides agree on, so the group is not skipped.
-test("account patches of the shared cases keep their agreed shape", () => {
+// The card patches the server writes (signupReview.ts), the same as the devices'.
+test("account patches match the shared cases", () => {
   for (const c of cases("accountPatches")) {
     assert.ok(c.kind === "ACTIVE" || c.kind === "REFUSED", c.kind);
-    assert.deepEqual(Object.keys(c.patch).sort(), ["lastModified", "noctulist"]);
-    assert.deepEqual(c.patch.noctulist, { state: c.kind, formId: c.formId, volunteerId: c.volunteerId, at: c.now, uid: "" });
-    assert.equal(c.patch.lastModified, c.now);
-    if (c.kind === "REFUSED") assert.equal(c.volunteerId, "");
+    const patch = c.kind === "ACTIVE" ? lib.activePatch(c.formId, c.volunteerId, c.now) : lib.refusedPatch(c.formId, c.now);
+    assert.deepEqual(patch, c.patch, c.kind);
   }
 });
 

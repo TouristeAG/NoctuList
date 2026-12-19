@@ -1,14 +1,14 @@
 // src/index.ts
 import { getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
+import { getAuth as getAuth2 } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import * as logger11 from "firebase-functions/logger";
+import * as logger12 from "firebase-functions/logger";
 import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { defineSecret, defineString } from "firebase-functions/params";
 
 // src/requests.ts
-import * as logger4 from "firebase-functions/logger";
+import * as logger5 from "firebase-functions/logger";
 import { FieldValue } from "firebase-admin/firestore";
 
 // src/common.ts
@@ -180,7 +180,7 @@ function parseGoogleClaim(googleUid, data) {
 }
 
 // src/common.ts
-var SERVER_VERSION = "1.0.0";
+var SERVER_VERSION = "1.1.0";
 var STATUS_PROCESSING = "PROCESSING";
 var PROJECTION_SCHEMA = 2;
 var GUEST_PROJECTION_SCHEMA = 1;
@@ -821,8 +821,8 @@ async function gmailSendRaw(token, user, raw, f, timeoutMs = DEFAULT_TIMEOUT_MS)
   });
   if (r.ok) return;
   const body = await jsonOf(r);
-  const error8 = body.error ?? {};
-  const reason = safePart(error8.errors?.[0]?.reason ?? error8.status, "unknown");
+  const error9 = body.error ?? {};
+  const reason = safePart(error9.errors?.[0]?.reason ?? error9.status, "unknown");
   throw new MailSendError(code(`gmail:${r.status}:${reason}`));
 }
 
@@ -1083,7 +1083,7 @@ async function sendMail(msg, transport2) {
 import { randomUUID } from "node:crypto";
 
 // src/signup.ts
-import * as logger3 from "firebase-functions/logger";
+import * as logger4 from "firebase-functions/logger";
 
 // src/nanoid.ts
 import { randomInt } from "node:crypto";
@@ -1095,12 +1095,168 @@ function volunteerId() {
   return id;
 }
 
+// src/signupReview.ts
+import { getAuth } from "firebase-admin/auth";
+import * as logger3 from "firebase-functions/logger";
+var STATUS_REFUSED = "REFUSED";
+var CARD_ID = /^[A-Za-z0-9_-]{1,64}$/;
+var MAX_ORGS = 200;
+var PORTAL_PAGES = ["volunteerPortal", "guestPortal", "temporaryGuestPortal", "guestListPortal"];
+var errorCode2 = (e) => {
+  const code2 = e?.code;
+  return code2 === void 0 ? "" : String(code2);
+};
+function adminAccounts() {
+  return {
+    async get(uid) {
+      try {
+        const user = await getAuth().getUser(uid);
+        const created = Date.parse(user.metadata.creationTime);
+        return {
+          email: user.email ?? "",
+          createdAt: Number.isFinite(created) ? created : 0,
+          providers: user.providerData.map((p) => p.providerId)
+        };
+      } catch (e) {
+        if (errorCode2(e) === "auth/user-not-found") return null;
+        throw e;
+      }
+    },
+    async remove(uid) {
+      try {
+        await getAuth().deleteUser(uid);
+      } catch (e) {
+        if (errorCode2(e) !== "auth/user-not-found") throw e;
+      }
+    }
+  };
+}
+function accountPatch(state, formId, volunteerId2, now) {
+  return { noctulist: { state, formId, volunteerId: volunteerId2, at: now, uid: "" }, lastModified: now };
+}
+function activePatch(formId, volunteerId2, now) {
+  return accountPatch("ACTIVE", formId, volunteerId2, now);
+}
+function refusedPatch(formId, now) {
+  return accountPatch("REFUSED", formId, "", now);
+}
+async function noteCard(db, orgId, personId, patch) {
+  if (typeof personId !== "string" || !CARD_ID.test(personId)) return false;
+  const formId = stringOf(patch.noctulist?.formId);
+  const ref = db.doc(`orgs/${orgId}/onboardingPeople/${personId}`);
+  try {
+    return await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return false;
+      const status = snap.get("status");
+      if (status !== "ACTIVE" && status !== "ARCHIVED") return false;
+      const stored = snap.get("noctulist");
+      const storedForm = stringOf(stored?.formId).trim();
+      if (storedForm !== "" && storedForm !== formId) return false;
+      tx.update(ref, patch);
+      return true;
+    });
+  } catch (e) {
+    logger3.error("card not written", { orgId, formId, code: errorCode2(e) });
+    return false;
+  }
+}
+var cleanEmail2 = (v) => v.trim().toLowerCase();
+function refusedAccountVerdict(f) {
+  if (f.status !== STATUS_REFUSED || f.guest || !f.reviewRequired) return "KEEP_NOT_REFUSED";
+  if (f.unsure) return "KEEP_UNSURE";
+  if (f.account === null) return "KEEP_NO_ACCOUNT";
+  if (f.account.providers.length !== 1 || f.account.providers[0] !== "password") return "KEEP_PROVIDER";
+  const email = cleanEmail2(f.account.email);
+  if (email === "" || email !== cleanEmail2(f.formEmail)) return "KEEP_EMAIL";
+  if (f.formCreatedAt <= 0 || f.account.createdAt < f.formCreatedAt) return "KEEP_OLDER";
+  if (f.linked) return "KEEP_LINKED";
+  if (f.otherForm) return "KEEP_OTHER_FORM";
+  return "DELETE";
+}
+var worthScanning = (f) => f.status === STATUS_REFUSED && !f.guest && f.reviewRequired && f.account !== null && !f.unsure;
+async function readRefused(db, accounts, orgId, formId) {
+  const snap = await db.doc(`orgs/${orgId}/volunteerSignupForms/${formId}`).get();
+  const d = snap.exists ? snap.data() : {};
+  const facts = {
+    status: stringOf(d.status),
+    guest: d.holderType === "GUEST",
+    reviewRequired: d.reviewRequired === true,
+    formCreatedAt: snap.exists && snap.createTime ? millisOf(snap.createTime) ?? 0 : 0,
+    formEmail: stringOf(d.email),
+    uid: stringOf(d.submittedUid).trim(),
+    account: null,
+    linked: false,
+    otherForm: false,
+    unsure: false
+  };
+  if (facts.status !== STATUS_REFUSED || facts.uid === "") return { facts, personId: d.onboardingPersonId };
+  try {
+    facts.account = await accounts.get(facts.uid);
+  } catch {
+    facts.unsure = true;
+  }
+  if (worthScanning(facts)) await scanOrganisations(db, orgId, formId, facts);
+  return { facts, personId: d.onboardingPersonId };
+}
+async function scanOrganisations(db, orgId, formId, facts) {
+  const uid = facts.uid;
+  try {
+    const orgs = await db.collection("orgs").listDocuments();
+    if (orgs.length > MAX_ORGS) {
+      facts.unsure = true;
+      return;
+    }
+    for (const org of orgs) {
+      const base = `orgs/${org.id}`;
+      const [volunteer, guest, forms, ...pages] = await Promise.all([
+        db.collection(`${base}/volunteers`).where("portalUid", "==", uid).limit(1).get(),
+        db.collection(`${base}/guests`).where("portalUid", "==", uid).limit(1).get(),
+        db.collection(`${base}/volunteerSignupForms`).where("submittedUid", "==", uid).limit(2).get(),
+        ...PORTAL_PAGES.map((p) => db.doc(`${base}/${p}/${uid}`).get())
+      ]);
+      if (!volunteer.empty || !guest.empty || pages.some((p) => p.exists)) facts.linked = true;
+      if (forms.docs.some((f) => !(org.id === orgId && f.id === formId))) facts.otherForm = true;
+    }
+  } catch {
+    facts.unsure = true;
+  }
+}
+async function refusedFacts(db, accounts, orgId, formId) {
+  return (await readRefused(db, accounts, orgId, formId)).facts;
+}
+async function onRefusedForm(db, bucket, accounts, orgId, formId) {
+  let verdict = "KEEP_UNSURE";
+  try {
+    const { facts, personId } = await readRefused(db, accounts, orgId, formId);
+    verdict = refusedAccountVerdict(facts);
+    if (verdict === "KEEP_NOT_REFUSED") {
+      logger3.info("signup refused", { orgId, formId, reason: verdict });
+      return verdict;
+    }
+    if (verdict === "DELETE") await accounts.remove(facts.uid);
+    await noteCard(db, orgId, personId, refusedPatch(formId, Date.now()));
+    await bucket.file(signupPhotoPath(orgId, formId)).delete({ ignoreNotFound: true });
+    const ref = db.doc(`orgs/${orgId}/volunteerSignupForms/${formId}`);
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (snap.exists && snap.get("status") === STATUS_REFUSED) tx.delete(ref);
+    });
+  } catch (e) {
+    logger3.error("signup refused", { orgId, formId, reason: verdict, code: errorCode2(e) });
+    return verdict;
+  }
+  logger3.info("signup refused", { orgId, formId, reason: verdict });
+  return verdict;
+}
+
 // src/signup.ts
 var STATUS_SUBMITTED = "SUBMITTED";
+var STATUS_REFUSED2 = "REFUSED";
 var MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 var isClaimable2 = (d) => d.status === STATUS_SUBMITTED;
 var isBlank2 = (v) => typeof v !== "string" || v.trim() === "";
-var errorCode2 = (e) => {
+var errorCode3 = (e) => {
   const code2 = e?.code;
   return code2 === void 0 ? "" : String(code2);
 };
@@ -1109,14 +1265,19 @@ var volunteerPhotoPath = (orgId, id) => `orgs/${orgId.trim()}/profilePhotos/volu
 var guestPhotoPath = (orgId, nanoId) => `orgs/${orgId.trim()}/profilePhotos/guests/${nanoId.trim()}.jpg`;
 var portalPhotoPath = (orgId, uid) => `orgs/${orgId}/portalPhotos/${uid}.jpg`;
 var portalUploadPath = (orgId, uid) => `orgs/${orgId}/portalPhotoUploads/${uid}.jpg`;
-async function onSignupDocument(db, bucket, orgId, formId, current) {
-  if (current === void 0 || !isClaimable2(current)) return;
+async function onSignupDocument(db, bucket, orgId, formId, current, accounts) {
+  if (current === void 0) return;
+  if (current.status === STATUS_REFUSED2) {
+    await onRefusedForm(db, bucket, accounts ?? adminAccounts(), orgId, formId);
+    return;
+  }
+  if (!isClaimable2(current)) return;
   if (!await portalEnabled(db, orgId)) {
-    logger3.info("signup skipped", { orgId, formId, reason: "PORTAL_OFF" });
+    logger4.info("signup skipped", { orgId, formId, reason: "PORTAL_OFF" });
     return;
   }
   if (current.holderType === "GUEST" && !await guestPortalEnabled(db, orgId)) {
-    logger3.info("signup skipped", { orgId, formId, reason: "GUEST_SPACE_OFF" });
+    logger4.info("signup skipped", { orgId, formId, reason: "GUEST_SPACE_OFF" });
     return;
   }
   const ref = db.doc(`orgs/${orgId}/volunteerSignupForms/${formId}`);
@@ -1126,15 +1287,15 @@ async function onSignupDocument(db, bucket, orgId, formId, current) {
   try {
     outcome = await processClaimed(db, bucket, orgId, formId, ref, claimed);
   } catch (e) {
-    logger3.error("signup failed", { orgId, formId, reason: "FAILED", code: errorCode2(e) });
+    logger4.error("signup failed", { orgId, formId, reason: "FAILED", code: errorCode3(e) });
     return;
   }
   try {
     await touchStatus(db, orgId);
   } catch (e) {
-    logger3.error("server status not written", { orgId, formId, code: errorCode2(e) });
+    logger4.error("server status not written", { orgId, formId, code: errorCode3(e) });
   }
-  logger3.info("signup processed", { orgId, formId, reason: outcome });
+  logger4.info("signup processed", { orgId, formId, reason: outcome });
 }
 async function processClaimed(db, bucket, orgId, formId, ref, claimed) {
   const submission = parseSignup(formId, { ...claimed, status: STATUS_SUBMITTED }, orgId);
@@ -1150,20 +1311,24 @@ async function processClaimed(db, bucket, orgId, formId, ref, claimed) {
   }
   const volunteers2 = await db.collection(`orgs/${orgId}/volunteers`).select("email", "portalUid", "profilePhotoPath", "profilePhotoUrl").get();
   let outcome;
-  if (volunteers2.docs.some((d) => d.get("portalUid") === submission.uid)) {
+  let volunteerDocId;
+  const linkedAlready = volunteers2.docs.find((d) => d.get("portalUid") === submission.uid);
+  if (linkedAlready !== void 0) {
+    volunteerDocId = linkedAlready.id;
     outcome = "ALREADY_LINKED";
   } else {
     const sameEmail = volunteers2.docs.find(
       (d) => typeof d.get("email") === "string" && d.get("email").trim().toLowerCase() === submission.email && isBlank2(d.get("portalUid"))
     );
     if (sameEmail !== void 0) {
-      await link(db, bucket, orgId, sameEmail.ref, submission, photo);
+      volunteerDocId = await link(db, bucket, orgId, sameEmail.ref, submission, photo);
       outcome = "LINKED";
     } else {
-      await create(db, bucket, orgId, submission, photo);
+      volunteerDocId = await create(db, bucket, orgId, submission, photo);
       outcome = "CREATED";
     }
   }
+  await noteCard(db, orgId, claimed.onboardingPersonId, activePatch(formId, volunteerDocId, Date.now()));
   await finish(bucket, ref, orgId, formId);
   return outcome;
 }
@@ -1196,7 +1361,7 @@ async function link(db, bucket, orgId, ref, submission, photo) {
     return snap.data();
   });
   if (linked === null) throw Object.assign(new Error("link conflict"), { code: "LINK_CONFLICT" });
-  if (photo === null || !isBlank2(linked.profilePhotoPath) || !isBlank2(linked.profilePhotoUrl)) return;
+  if (photo === null || !isBlank2(linked.profilePhotoPath) || !isBlank2(linked.profilePhotoUrl)) return ref.id;
   const path = volunteerPhotoPath(orgId, ref.id);
   await saveJpeg(bucket, path, photo);
   await db.runTransaction(async (tx) => {
@@ -1204,6 +1369,7 @@ async function link(db, bucket, orgId, ref, submission, photo) {
     if (!snap.exists || !isBlank2(snap.get("profilePhotoPath")) || !isBlank2(snap.get("profilePhotoUrl"))) return;
     tx.update(ref, { profilePhotoPath: path, lastModified: Date.now(), sourceDeviceId: SERVER_SOURCE });
   });
+  return ref.id;
 }
 async function create(db, bucket, orgId, submission, photo) {
   const id = volunteerId();
@@ -1261,6 +1427,7 @@ async function create(db, bucket, orgId, submission, photo) {
     });
   }
   await batch.commit();
+  return id;
 }
 async function registerGuest(db, bucket, orgId, submission, photo) {
   const all = await db.collection(`orgs/${orgId}/guests`).select("email", "portalUid", "isTemporaryGuest", "isVolunteerBenefit").get();
@@ -1396,7 +1563,7 @@ var Deferred = class extends Error {
   code = "DEFERRED";
 };
 var isOwner = (d, uid) => boolOf(d.get("portalEnabled")) && stringOf(d.get("portalUid")) === uid;
-var errorCode3 = (e) => {
+var errorCode4 = (e) => {
   const code2 = e?.code;
   return code2 === void 0 ? "" : String(code2);
 };
@@ -1406,12 +1573,12 @@ async function onRequestDocument(db, bucket, mail, orgId, requestId, current) {
   const ref = db.doc(`orgs/${orgId}/portalRequests/${requestId}`);
   try {
     if (!await portalEnabled(db, orgId)) {
-      logger4.info("request skipped", { orgId, requestId, reason: "PORTAL_OFF" });
+      logger5.info("request skipped", { orgId, requestId, reason: "PORTAL_OFF" });
       return;
     }
     const wait = await waitReason(db, orgId, current.type);
     if (wait !== null) {
-      logger4.info("request skipped", { orgId, requestId, reason: wait });
+      logger5.info("request skipped", { orgId, requestId, reason: wait });
       return;
     }
     const claimed = await claim(ref, isClaimable3);
@@ -1421,18 +1588,18 @@ async function onRequestDocument(db, bucket, mail, orgId, requestId, current) {
   } catch (e) {
     if (e instanceof Deferred) {
       await release(ref).catch(() => void 0);
-      logger4.info("request skipped", { orgId, requestId, reason: e.message });
+      logger5.info("request skipped", { orgId, requestId, reason: e.message });
       return;
     }
-    logger4.error("request failed", { orgId, requestId, reason: "FAILED", code: errorCode3(e) });
+    logger5.error("request failed", { orgId, requestId, reason: "FAILED", code: errorCode4(e) });
     return;
   }
   try {
     await touchStatus(db, orgId);
   } catch (e) {
-    logger4.error("server status not written", { orgId, requestId, code: errorCode3(e) });
+    logger5.error("server status not written", { orgId, requestId, code: errorCode4(e) });
   }
-  logger4.info("request processed", { orgId, requestId, status: result.status, reason: result.reason });
+  logger5.info("request processed", { orgId, requestId, status: result.status, reason: result.reason });
 }
 async function waitReason(db, orgId, type) {
   if (TEMP_TYPES.includes(type)) return await temporaryGuestPortalEnabled(db, orgId) ? null : "TEMP_SPACE_OFF";
@@ -1512,7 +1679,7 @@ async function renameTemporaryGuest(db, orgId, requestId, request) {
       return DONE2;
     });
   } catch (e) {
-    logger4.error("name not saved", { orgId, requestId, code: errorCode3(e) });
+    logger5.error("name not saved", { orgId, requestId, code: errorCode4(e) });
     return rejected2("SAVE_FAILED");
   }
 }
@@ -1592,7 +1759,7 @@ async function saveProfile(db, bucket, orgId, requestId, request, kind) {
     try {
       photo = await savePhoto(bucket, orgId, k.photoPath(orgId, owner.id), accountPhoto ? request.uid : null, bytes);
     } catch (e) {
-      logger4.error("photo not saved", { orgId, requestId, code: errorCode3(e) });
+      logger5.error("photo not saved", { orgId, requestId, code: errorCode4(e) });
       return rejected2("SAVE_FAILED");
     }
     ownerId = owner.id;
@@ -1623,7 +1790,7 @@ async function saveProfile(db, bucket, orgId, requestId, request, kind) {
       return DONE2;
     });
   } catch (e) {
-    logger4.error("profile not saved", { orgId, requestId, code: errorCode3(e) });
+    logger5.error("profile not saved", { orgId, requestId, code: errorCode4(e) });
     return rejected2("SAVE_FAILED");
   }
 }
@@ -1709,7 +1876,7 @@ async function handleClaim(db, orgId, requestId, request) {
       return DONE2;
     });
   } catch (e) {
-    logger4.error("claim not saved", { orgId, requestId, code: errorCode3(e) });
+    logger5.error("claim not saved", { orgId, requestId, code: errorCode4(e) });
     return rejected2("SAVE_FAILED");
   }
 }
@@ -1779,7 +1946,7 @@ async function reviewCertificate(db, orgId, request) {
 }
 
 // src/outbox.ts
-import * as logger5 from "firebase-functions/logger";
+import * as logger6 from "firebase-functions/logger";
 import { randomUUID as randomUUID2 } from "node:crypto";
 import { FieldValue as FieldValue2 } from "firebase-admin/firestore";
 var OUTBOX_SCHEMA = 1;
@@ -1833,7 +2000,7 @@ function rewriteHeaders(raw, from, fromName, to, now) {
   return head.join("\r\n") + "\r\n" + raw.slice(end + eol.length);
 }
 var isClaimable4 = (d) => d.status === "PENDING";
-var errorCode4 = (e) => {
+var errorCode5 = (e) => {
   const code2 = e?.code;
   return code2 === void 0 ? "" : String(code2);
 };
@@ -1851,7 +2018,7 @@ async function onOutboxDocument(db, mail, orgId, id, current) {
       { merge: true }
     );
   } catch (e) {
-    logger5.error("outbox mail failed", { orgId, id, code: errorCode4(e) });
+    logger6.error("outbox mail failed", { orgId, id, code: errorCode5(e) });
     try {
       await ref.update({ raw: FieldValue2.delete(), to: FieldValue2.delete() });
     } catch {
@@ -1861,9 +2028,9 @@ async function onOutboxDocument(db, mail, orgId, id, current) {
   try {
     await touchStatus(db, orgId);
   } catch (e) {
-    logger5.error("server status not written", { orgId, id, code: errorCode4(e) });
+    logger6.error("server status not written", { orgId, id, code: errorCode5(e) });
   }
-  logger5.info("outbox mail processed", { orgId, id, reason: answer.reason, failure: answer.failure });
+  logger6.info("outbox mail processed", { orgId, id, reason: answer.reason, failure: answer.failure });
 }
 async function sendClaimed(mail, claimed) {
   const parsed = parseOutbox(claimed);
@@ -1878,7 +2045,7 @@ async function sendClaimed(mail, claimed) {
 }
 
 // src/approvals.ts
-import * as logger6 from "firebase-functions/logger";
+import * as logger7 from "firebase-functions/logger";
 import { FieldValue as FieldValue3 } from "firebase-admin/firestore";
 
 // src/certificatePdf.ts
@@ -2285,7 +2452,7 @@ var DEFAULT_MAIL = {
   es: { subject: "Tu certificado de voluntariado", body: "Hola {firstName}, aqu\xED tienes tu certificado de voluntariado para {association}. Va adjunto a este correo." }
 };
 var fillMail = (text, firstName, association) => text.split("{firstName}").join(firstName).split("{association}").join(association);
-var errorCode5 = (e) => {
+var errorCode6 = (e) => {
   const code2 = e?.code;
   return code2 === void 0 ? "" : String(code2);
 };
@@ -2310,7 +2477,7 @@ async function renderAndSend(db, mail, orgId, approval, to, firstName, lastName)
       title: approval.title
     });
   } catch (e) {
-    logger6.error("certificate not rendered", { reason: "RENDER_FAILED", code: errorCode5(e) });
+    logger7.error("certificate not rendered", { reason: "RENDER_FAILED", code: errorCode6(e) });
     return false;
   }
   if (isCapture()) {
@@ -2338,7 +2505,7 @@ async function onApprovalCreated(db, mail, orgId, approvalId, raw) {
     if (raw.kind === "DIRECT") await sendDirect(db, mail, orgId, ref, raw);
     else await sendForRequest(db, mail, orgId, ref, approvalId, raw);
   } catch (e) {
-    logger6.error("certificate approval failed", { orgId, reason: "FAILED", code: errorCode5(e) });
+    logger7.error("certificate approval failed", { orgId, reason: "FAILED", code: errorCode6(e) });
   }
 }
 async function sendDirect(db, mail, orgId, ref, raw) {
@@ -2350,7 +2517,7 @@ async function sendDirect(db, mail, orgId, ref, raw) {
   });
   if (claimed === null) return;
   const fail = async (reason) => {
-    logger6.info("certificate not sent", { orgId, type: "DIRECT", reason });
+    logger7.info("certificate not sent", { orgId, type: "DIRECT", reason });
     await ref.update({ status: "FAILED", reason, processedAt: Date.now() });
   };
   const approval = parseApproval(claimed);
@@ -2361,7 +2528,7 @@ async function sendDirect(db, mail, orgId, ref, raw) {
   try {
     sent = await renderAndSend(db, mail, orgId, approval, to, approval.firstName, approval.lastName);
   } catch (e) {
-    logger6.error("certificate not sent", { orgId, reason: "SEND_FAILED", code: errorCode5(e) });
+    logger7.error("certificate not sent", { orgId, reason: "SEND_FAILED", code: errorCode6(e) });
   }
   if (!sent) return fail("SEND_FAILED");
   await ref.delete();
@@ -2384,11 +2551,11 @@ async function sendForRequest(db, mail, orgId, ref, approvalId, raw) {
       return data;
     });
     if (request === null) {
-      logger6.info("approval ignored", { orgId, type: "REQUEST", reason: "NOT_APPROVED" });
+      logger7.info("approval ignored", { orgId, type: "REQUEST", reason: "NOT_APPROVED" });
       return;
     }
     const back = async (reason) => {
-      logger6.info("certificate not sent", { orgId, uid: stringOf(request.uid), type: "REQUEST", reason });
+      logger7.info("certificate not sent", { orgId, uid: stringOf(request.uid), type: "REQUEST", reason });
       await requestRef.update({
         status: "PENDING_REVIEW",
         reason,
@@ -2408,10 +2575,10 @@ async function sendForRequest(db, mail, orgId, ref, approvalId, raw) {
     try {
       sent = await renderAndSend(db, mail, orgId, approval, to, stringOf(owner.get("name")), stringOf(owner.get("lastNameAbbreviation")));
     } catch (e) {
-      logger6.error("certificate not sent", { orgId, uid, reason: "SEND_FAILED", code: errorCode5(e) });
+      logger7.error("certificate not sent", { orgId, uid, reason: "SEND_FAILED", code: errorCode6(e) });
     }
     if (!sent) return back("SEND_FAILED");
-    logger6.info("certificate sent", { orgId, uid, type: "REQUEST" });
+    logger7.info("certificate sent", { orgId, uid, type: "REQUEST" });
     await requestRef.update({ status: "DONE", reason: "", processedAt: Date.now(), approvalId: FieldValue3.delete() });
   } finally {
     await ref.delete().catch(() => void 0);
@@ -2419,7 +2586,7 @@ async function sendForRequest(db, mail, orgId, ref, approvalId, raw) {
 }
 
 // src/photobooth.ts
-import * as logger7 from "firebase-functions/logger";
+import * as logger8 from "firebase-functions/logger";
 var HOUR = 36e5;
 var DAY = 864e5;
 var LINK_GRACE = 7 * DAY;
@@ -2477,7 +2644,7 @@ async function autoDelete(r) {
       r.result.photosDeleted++;
     } catch (e) {
       r.result.errors++;
-      logger7.warn("photobooth photo not deleted", { exception: errorName(e) });
+      logger8.warn("photobooth photo not deleted", { exception: errorName(e) });
     }
   }
 }
@@ -2493,7 +2660,7 @@ async function cleanLinks(r) {
       r.result.linksDeleted++;
     } catch (e) {
       r.result.errors++;
-      logger7.warn("photobooth link not deleted", { exception: errorName(e) });
+      logger8.warn("photobooth link not deleted", { exception: errorName(e) });
     }
   }
 }
@@ -2535,7 +2702,7 @@ async function seal(r) {
       r.result.sealed++;
     } catch (e) {
       r.result.errors++;
-      logger7.warn("photobooth photo not sealed", { exception: errorName(e) });
+      logger8.warn("photobooth photo not sealed", { exception: errorName(e) });
     }
   }
 }
@@ -2560,7 +2727,7 @@ async function orphans(r) {
       r.result.orphans++;
     } catch (e) {
       r.result.errors++;
-      logger7.warn("photobooth record not checked", { exception: errorName(e) });
+      logger8.warn("photobooth record not checked", { exception: errorName(e) });
     }
   }
   const prefix = `orgs/${r.orgId}/photoBooth/`;
@@ -2580,7 +2747,7 @@ async function orphans(r) {
         r.result.orphans++;
       } catch (e) {
         r.result.errors++;
-        logger7.warn("photobooth file not deleted", { exception: errorName(e) });
+        logger8.warn("photobooth file not deleted", { exception: errorName(e) });
       }
     }
     query = next ?? null;
@@ -2596,7 +2763,7 @@ async function oldOutbox(r) {
       r.result.outboxDeleted++;
     } catch (e) {
       r.result.errors++;
-      logger7.warn("photobooth outbox mail not deleted", { exception: errorName(e) });
+      logger8.warn("photobooth outbox mail not deleted", { exception: errorName(e) });
     }
   }
 }
@@ -2627,7 +2794,7 @@ async function maintainPhotoBoothOrganisation(db, bucket, orgId, nowMillis, mail
       failed2.push(`${name}:${errorName(e)}`);
     }
   }
-  logger7.info("photobooth run", {
+  logger8.info("photobooth run", {
     photosDeleted: result.photosDeleted,
     linksDeleted: result.linksDeleted,
     sealed: result.sealed,
@@ -2650,10 +2817,10 @@ async function runPhotoBoothMaintenance(db, bucket, nowMillis, mailReady, hooks 
 }
 
 // src/onboardingCheck.ts
-import * as logger10 from "firebase-functions/logger";
+import * as logger11 from "firebase-functions/logger";
 
 // src/onboarding.ts
-import * as logger8 from "firebase-functions/logger";
+import * as logger9 from "firebase-functions/logger";
 
 // src/zones.ts
 var UTC = { offset: 0 };
@@ -3452,7 +3619,7 @@ async function syncFields(db, orgId, questions, detachMissing, now, adopt = true
   });
 }
 var SOURCE_RECHECK = 20;
-function errorCode6(e) {
+function errorCode7(e) {
   const code2 = e?.code;
   if (typeof code2 === "number" || typeof code2 === "string") return String(code2);
   return e?.name === void 0 ? "unknown" : String(e.name);
@@ -3494,7 +3661,7 @@ async function importResponses(db, orgId, batch, responses, now) {
         outcome.existing++;
       } else {
         outcome.failed++;
-        logger8.warn("onboarding card not created", { orgId, cardId: id, code: errorCode6(e) });
+        logger9.warn("onboarding card not created", { orgId, cardId: id, code: errorCode7(e) });
       }
     }
   }
@@ -3503,7 +3670,7 @@ async function importResponses(db, orgId, batch, responses, now) {
 
 // src/onboardingHook.ts
 import { createHash as createHash2, timingSafeEqual } from "node:crypto";
-import * as logger9 from "firebase-functions/logger";
+import * as logger10 from "firebase-functions/logger";
 var HOOK_MAX_BYTES = 65536;
 var HOOK_PROBE_PATH = "/h/probe/x";
 var HOOK_PER_HOUR = 60;
@@ -3801,7 +3968,7 @@ var ANSWER = {
   rate: { status: 429, body: '{"error":"too_many_requests"}' },
   retry: { status: 500, body: '{"error":"try_again"}' }
 };
-function errorCode7(e) {
+function errorCode8(e) {
   const code2 = e?.code;
   return typeof code2 === "number" || typeof code2 === "string" ? String(code2).slice(0, 40) : "unknown";
 }
@@ -3848,7 +4015,7 @@ async function handleHook(db, req, now) {
   let cappedQuestions = 0;
   const done = (answer, why) => {
     code2 = why;
-    logger9.info("onboarding hook", { orgId, status: answer.status, format, code: code2, newQuestions, cappedQuestions });
+    logger10.info("onboarding hook", { orgId, status: answer.status, format, code: code2, newQuestions, cappedQuestions });
     return { status: answer.status, body: answer.body };
   };
   if (req.method !== "POST") return done(ANSWER.method, req.path === HOOK_PROBE_PATH ? "PROBE" : "METHOD");
@@ -3884,7 +4051,7 @@ async function handleHook(db, req, now) {
     try {
       fields = await syncFields(db, orgId, questions, false, now, true, HOOK_KEY);
     } catch (e) {
-      return done(ANSWER.retry, `FIELDS_${errorCode7(e)}`);
+      return done(ANSWER.retry, `FIELDS_${errorCode8(e)}`);
     }
     if (fields === "NOT_LINKED") return done(ANSWER.notFound, "NOT_LINKED");
     if (fields === "NO_FIELDS" || fields === "LOCKED") return done(ANSWER.retry, fields);
@@ -3906,12 +4073,12 @@ async function handleHook(db, req, now) {
       try {
         await recordIntake(db, orgId, HOOK_KEY, intake);
       } catch (e) {
-        code2 = `INTAKE_${errorCode7(e)}`;
+        code2 = `INTAKE_${errorCode8(e)}`;
       }
     }
     return done(ANSWER.ok, code2 !== "" ? code2 : outcome.created > 0 ? "" : "EXISTING");
   } catch (e) {
-    return done(ANSWER.retry, `ERROR_${errorCode7(e)}`);
+    return done(ANSWER.retry, `ERROR_${errorCode8(e)}`);
   }
 }
 
@@ -4157,9 +4324,9 @@ var take3 = (text, n) => text.length <= n ? text : text.slice(0, n);
 function parseFormsForm(body) {
   const root = obj(body);
   if (root === null) return null;
-  const info10 = obj(own3(root, "info"));
-  const t = str2(info10, "title");
-  const title = t !== null && !idBlank(t) ? t : str2(info10, "documentTitle") ?? "";
+  const info11 = obj(own3(root, "info"));
+  const t = str2(info11, "title");
+  const title = t !== null && !idBlank(t) ? t : str2(info11, "documentTitle") ?? "";
   const rawItems = own3(root, "items");
   let items;
   if (rawItems === void 0 || rawItems === null) items = [];
@@ -4507,7 +4674,7 @@ async function probeHook(url, deps) {
       await r.body?.cancel();
     } catch {
     }
-    return { hook: r.status === 405 ? true : r.status >= 500 || r.status === 0 ? null : false, status: r.status };
+    return { hook: r.status === 405 ? true : r.status >= 500 || r.status === 0 || r.status === 408 || r.status === 429 ? null : false, status: r.status };
   } catch {
     return { hook: null, status: 0 };
   }
@@ -4521,7 +4688,7 @@ var PURGE_MAX = 200;
 var IMPORT_MAX = 300;
 var INT_MAX2 = 2147483647;
 var configPath2 = (orgId, doc) => `orgs/${orgId}/onboardingConfig/${doc}`;
-function errorCode8(e) {
+function errorCode9(e) {
   if (e instanceof OnboardingTokenError) return e.code;
   const code2 = e?.code;
   const text = typeof code2 === "number" || typeof code2 === "string" ? String(code2) : "";
@@ -4613,7 +4780,7 @@ async function importLinkedSource(db, orgId, now, deps) {
     if (questionsWithNew(source.questions, batch.questions) !== null) await appendSourceQuestions(db, orgId, key, batch.questions, now);
     if (await fieldsLackQuestions(db, orgId, questions)) await syncFields(db, orgId, questions, false, now, false, key);
   } catch (e) {
-    logger10.warn("onboarding questions not added", { orgId, code: errorCode8(e) });
+    logger11.warn("onboarding questions not added", { orgId, code: errorCode9(e) });
   }
   const todo = responsesAfterCursor(batch, cursor).slice(0, IMPORT_MAX);
   const outcome = await importResponses(db, orgId, batch, todo, now);
@@ -4624,7 +4791,7 @@ async function importLinkedSource(db, orgId, now, deps) {
       await recordIntake(db, orgId, onboardingSourceKey(batch.kind, batch.sourceId), data);
     } catch (e) {
       failedWrites = true;
-      logger10.warn("onboarding intake not written", { orgId, code: errorCode8(e) });
+      logger11.warn("onboarding intake not written", { orgId, code: errorCode9(e) });
     }
   }
   const code2 = outcome.code !== "" ? outcome.code : outcome.failed > 0 ? "WRITE_FAILED" : "";
@@ -4644,7 +4811,7 @@ async function checkOrganisation(db, orgId, now, deps, hook = null) {
   try {
     if (!boolOf(await institutionSetting(db, orgId, "space_onboarding_enabled"))) return outcome;
   } catch (e) {
-    problem(errorCode8(e));
+    problem(errorCode9(e));
     return outcome;
   }
   const serverRef = db.doc(configPath2(orgId, "server"));
@@ -4661,16 +4828,16 @@ async function checkOrganisation(db, orgId, now, deps, hook = null) {
     try {
       note.account = await runtimeAccount(deps);
     } catch (e) {
-      problem(errorCode8(e));
+      problem(errorCode9(e));
     }
     await serverRef.set(note, { merge: true });
   } catch (e) {
-    problem(errorCode8(e));
+    problem(errorCode9(e));
   }
   try {
     outcome.purged = await purgeArchives(db, orgId, now);
   } catch (e) {
-    problem(errorCode8(e));
+    problem(errorCode9(e));
   }
   try {
     const imported = await importLinkedSource(db, orgId, now, deps);
@@ -4690,7 +4857,7 @@ async function checkOrganisation(db, orgId, now, deps, hook = null) {
     }
   } catch (e) {
     outcome.checked = true;
-    problem(errorCode8(e));
+    problem(errorCode9(e));
   }
   return outcome;
 }
@@ -4704,7 +4871,7 @@ async function runOnboardingCheck(db, now, deps) {
   if (typeof deps.hookUrl === "string" && deps.hookUrl !== "") {
     const probe = await probeHook(deps.hookUrl, deps);
     hook = probe.hook;
-    logger10.info("onboarding hook probe", { status: probe.status });
+    logger11.info("onboarding hook probe", { status: probe.status });
   }
   const refs = await db.collection("orgs").listDocuments();
   const order = await Promise.all(
@@ -4728,16 +4895,16 @@ async function runOnboardingCheck(db, now, deps) {
       try {
         outcome = await checkOrganisation(db, id, now, runDeps, hook);
       } catch (e) {
-        outcome = { orgId: id, checked: false, created: 0, purged: 0, code: errorCode8(e) };
+        outcome = { orgId: id, checked: false, created: 0, purged: 0, code: errorCode9(e) };
       }
       total.created += outcome.created;
       total.purged += outcome.purged;
       if (outcome.code !== "") total.errors++;
-      if (outcome.checked || outcome.purged > 0 || outcome.code !== "") logger10.info("onboarding check", { ...outcome });
+      if (outcome.checked || outcome.purged > 0 || outcome.code !== "") logger11.info("onboarding check", { ...outcome });
     }
   };
   await Promise.all(Array.from({ length: CHECK_CONCURRENCY }, worker));
-  if (next < order.length) logger10.warn("onboarding check stopped at its deadline", { started: total.orgs, left: order.length - next });
+  if (next < order.length) logger11.warn("onboarding check stopped at its deadline", { started: total.orgs, left: order.length - next });
   return total;
 }
 
@@ -4756,7 +4923,7 @@ function transport(db) {
     mode: () => {
       const mode = MAIL_MODE.value().trim().toLowerCase();
       if (mode === "workspace" || mode === "app_password") return mode;
-      logger11.warn("unknown MAIL_MODE, using app_password", { length: mode.length });
+      logger12.warn("unknown MAIL_MODE, using app_password", { length: mode.length });
       return "app_password";
     },
     user: () => GMAIL_USER.value(),
@@ -4772,11 +4939,11 @@ function admin() {
 }
 async function findEmailAccount(email) {
   try {
-    const user = await getAuth().getUserByEmail(email);
+    const user = await getAuth2().getUserByEmail(email);
     return { uid: user.uid, password: user.providerData.some((p) => p.providerId === "password") };
   } catch (e) {
     const code2 = String(e?.code ?? "");
-    if (code2 !== "auth/user-not-found") logger11.error("account lookup failed", { code: code2 });
+    if (code2 !== "auth/user-not-found") logger12.error("account lookup failed", { code: code2 });
     return null;
   }
 }
@@ -4786,7 +4953,7 @@ var onSignupWritten = onDocumentWritten(
     const after = event.data?.after;
     if (!after?.exists) return;
     const { db, bucket } = admin();
-    await onSignupDocument(db, bucket, event.params.orgId, event.params.formId, after.data());
+    await onSignupDocument(db, bucket, event.params.orgId, event.params.formId, after.data(), adminAccounts());
   }
 );
 var onPortalRequestWritten = onDocumentWritten(
@@ -4858,7 +5025,7 @@ var photoBoothHourly = onSchedule(
   async () => {
     const { db, bucket } = admin();
     const result = await runPhotoBoothMaintenance(db, bucket, Date.now(), mailIsConfigured(transport(db)));
-    logger11.info("photobooth hourly done", result);
+    logger12.info("photobooth hourly done", result);
   }
 );
 var onboardingCheck = onSchedule(
@@ -4868,7 +5035,7 @@ var onboardingCheck = onSchedule(
     const { db } = admin();
     const hookUrl = hookProbeUrl(process.env);
     const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now, hookUrl });
-    logger11.info("onboarding check done", result);
+    logger12.info("onboarding check done", result);
   }
 );
 function firestore() {
@@ -4919,6 +5086,8 @@ export {
   SERVER_SHARED_FAILURES,
   STATUS_DEADLINE,
   STATUS_TOO_BIG,
+  activePatch,
+  adminAccounts,
   answersToFields,
   appendSourceQuestions,
   archiveCutoff,
@@ -4961,12 +5130,14 @@ export {
   localToEpoch,
   mailIsConfigured,
   maintainPhotoBoothOrganisation,
+  noteCard,
   onApprovalCreated,
   onCertificateApprovalCreated,
   onMailOutboxWritten,
   onOutboxDocument,
   onPortalGoogleClaimWritten,
   onPortalRequestWritten,
+  onRefusedForm,
   onSignupWritten,
   onboardingCheck,
   onboardingHook,
@@ -5000,6 +5171,9 @@ export {
   readSheet,
   recogniseTarget,
   recordIntake,
+  refusedAccountVerdict,
+  refusedFacts,
+  refusedPatch,
   removeDownloadTokens,
   renderCertificatePdf,
   resetOnboardingGoogle,

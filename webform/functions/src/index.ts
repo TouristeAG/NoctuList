@@ -11,6 +11,7 @@ import { defineSecret, defineString } from "firebase-functions/params";
 import type { MailTransport } from "./mail";
 import { onRequestDocument } from "./requests";
 import { onSignupDocument } from "./signup";
+import { adminAccounts } from "./signupReview";
 import { onOutboxDocument } from "./outbox";
 import { onGoogleClaimDocument, type EmailAccount } from "./google";
 import { onApprovalCreated } from "./approvals";
@@ -35,6 +36,8 @@ export type { Approval, ApprovalCommon } from "./approvals";
 export { domainAllowed, parseDomains } from "./google";
 export { parseAutoDelete, autoDeleteCutoff, mailIsConfigured, runPhotoBoothMaintenance, maintainPhotoBoothOrganisation, removeDownloadTokens } from "./photobooth";
 export { touchStatus } from "./common";
+export { adminAccounts, activePatch, refusedPatch, noteCard, refusedAccountVerdict, refusedFacts, onRefusedForm } from "./signupReview";
+export type { AccountInfo, AccountAdmin, RefusedFacts, AccountVerdict } from "./signupReview";
 export {
   ONBOARDING_LIMITS, ONBOARDING_NAME_MAX, idTrim, idBlank, fold, cleanValue, cleanAnswer, cleanErrorCode,
   responseDocId, questionFieldId, isTimestamp, rowHash, tableResponseIds, sheetResponseIds, tableIsTimestamped,
@@ -121,7 +124,7 @@ export const onSignupWritten = onDocumentWritten(
     const after = event.data?.after;
     if (!after?.exists) return;
     const { db, bucket } = admin();
-    await onSignupDocument(db, bucket, event.params.orgId, event.params.formId, after.data());
+    await onSignupDocument(db, bucket, event.params.orgId, event.params.formId, after.data(), adminAccounts());
   },
 );
 

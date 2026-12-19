@@ -22,6 +22,7 @@ import {
 import { googleLinkAllowed } from "./google";
 import { volunteerId } from "./nanoid";
 import { parseSignup, type SignupSubmission } from "./validate";
+import { activePatch, adminAccounts, noteCard, onRefusedForm, type AccountAdmin } from "./signupReview";
 
 export type PhotoBucket = ReturnType<Storage["bucket"]>;
 
@@ -29,6 +30,7 @@ type Data = Record<string, unknown>;
 type Outcome = "CREATED" | "LINKED" | "ALREADY_LINKED" | "INVALID";
 
 const STATUS_SUBMITTED = "SUBMITTED";
+const STATUS_REFUSED = "REFUSED";
 /** Same cap as the Storage rules for the signup upload. */
 const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 
@@ -56,8 +58,10 @@ export const portalUploadPath = (orgId: string, uid: string): string => `orgs/${
 
 /**
  * Handles one write of `orgs/{orgId}/volunteerSignupForms/{formId}`. The trigger also fires on
- * our own claim and delete, and on device claims: anything but a fresh answer is ignored before
- * reading or writing anything.
+ * our own claim and delete, and on device claims: anything but a fresh answer or a refusal is
+ * ignored before reading or writing anything (REVIEW and CANCELLED included). A refused form is
+ * cleaned without being claimed, even when the portal was turned off since ([accounts]: the login
+ * accounts, firebase-admin/auth by default).
  */
 export async function onSignupDocument(
   db: Firestore,
@@ -65,8 +69,14 @@ export async function onSignupDocument(
   orgId: string,
   formId: string,
   current: Data | undefined,
+  accounts?: AccountAdmin,
 ): Promise<void> {
-  if (current === undefined || !isClaimable(current)) return;
+  if (current === undefined) return;
+  if (current.status === STATUS_REFUSED) {
+    await onRefusedForm(db, bucket, accounts ?? adminAccounts(), orgId, formId);
+    return;
+  }
+  if (!isClaimable(current)) return;
   if (!(await portalEnabled(db, orgId))) {
     logger.info("signup skipped", { orgId, formId, reason: "PORTAL_OFF" });
     return;
@@ -123,7 +133,10 @@ async function processClaimed(
     .select("email", "portalUid", "profilePhotoPath", "profilePhotoUrl")
     .get();
   let outcome: Outcome;
-  if (volunteers.docs.some((d) => d.get("portalUid") === submission.uid)) {
+  let volunteerDocId: string;
+  const linkedAlready = volunteers.docs.find((d) => d.get("portalUid") === submission.uid);
+  if (linkedAlready !== undefined) {
+    volunteerDocId = linkedAlready.id;
     outcome = "ALREADY_LINKED";
   } else {
     const sameEmail = volunteers.docs.find(
@@ -134,13 +147,15 @@ async function processClaimed(
     if (sameEmail !== undefined) {
       // Same person already on the roster: link instead of creating a duplicate profile.
       // Reading the portal still requires verifying this e-mail address, so nothing is published.
-      await link(db, bucket, orgId, sameEmail.ref, submission, photo);
+      volunteerDocId = await link(db, bucket, orgId, sameEmail.ref, submission, photo);
       outcome = "LINKED";
     } else {
-      await create(db, bucket, orgId, submission, photo);
+      volunteerDocId = await create(db, bucket, orgId, submission, photo);
       outcome = "CREATED";
     }
   }
+  // A form sent from an Intégration card: the card learns its account (best effort, never throws).
+  await noteCard(db, orgId, claimed.onboardingPersonId, activePatch(formId, volunteerDocId, Date.now()));
   await finish(bucket, ref, orgId, formId);
   return outcome;
 }
@@ -186,7 +201,7 @@ async function link(
   ref: DocumentReference,
   submission: SignupSubmission,
   photo: Buffer | null,
-): Promise<void> {
+): Promise<string> {
   const linked = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     // Linked by someone else since the scan: leave the answer for a later retry.
@@ -196,7 +211,7 @@ async function link(
   });
   if (linked === null) throw Object.assign(new Error("link conflict"), { code: "LINK_CONFLICT" });
   // Only a roster entry without any photo gets the one from the form.
-  if (photo === null || !isBlank(linked.profilePhotoPath) || !isBlank(linked.profilePhotoUrl)) return;
+  if (photo === null || !isBlank(linked.profilePhotoPath) || !isBlank(linked.profilePhotoUrl)) return ref.id;
   const path = volunteerPhotoPath(orgId, ref.id);
   await saveJpeg(bucket, path, photo);
   await db.runTransaction(async (tx) => {
@@ -204,6 +219,7 @@ async function link(
     if (!snap.exists || !isBlank(snap.get("profilePhotoPath")) || !isBlank(snap.get("profilePhotoUrl"))) return;
     tx.update(ref, { profilePhotoPath: path, lastModified: Date.now(), sourceDeviceId: SERVER_SOURCE });
   });
+  return ref.id;
 }
 
 async function create(
@@ -212,7 +228,7 @@ async function create(
   orgId: string,
   submission: SignupSubmission,
   photo: Buffer | null,
-): Promise<void> {
+): Promise<string> {
   const id = volunteerId();
   let profilePhotoPath = "";
   if (photo !== null) {
@@ -269,6 +285,7 @@ async function create(
     });
   }
   await batch.commit();
+  return id;
 }
 
 /**

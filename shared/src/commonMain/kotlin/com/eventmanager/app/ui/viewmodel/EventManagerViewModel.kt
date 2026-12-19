@@ -4484,7 +4484,7 @@ class EventManagerViewModel(
         return withContext(Dispatchers.IO) { onboardingAdminActions(service).create() }
     }
 
-    /** « Nouveau lien », worded from the secret the server holds afterwards ([OnboardingAdminActions.rotate]). */
+    /** « Nouvelle adresse », worded from the secret the server holds afterwards ([OnboardingAdminActions.rotate]). */
     suspend fun rotateOnboardingHook(forgetQuestions: Boolean): com.eventmanager.app.onboarding.HookRotation {
         val service = _onboardingService.value ?: return com.eventmanager.app.onboarding.HookRotation.Refused
         return withContext(Dispatchers.IO) { onboardingAdminActions(service).rotate(forgetQuestions) }

@@ -925,13 +925,6 @@ export async function appendSourceQuestions(
 }
 
 /**
- * fieldsForSource applied to the stored `onboardingConfig/fields` in one transaction (the app's switch mutex),
- * saved whole (no merge) in the app's shape only when it changed. Never written when the document is absent (only
- * the app knows the default fields' names) or unreadable (the app locks it). [adopt]: see fieldsForSource.
- * [sourceKey]: when given, the linked form is read in the same transaction and nothing is written (NOT_LINKED) unless
- * it is still that form.
- */
-/**
  * Whether [syncFields] (no adoption) would change the stored fields for [questions]: one plain read, no transaction.
  * False without a readable fields document (syncFields would not write either).
  */
@@ -943,6 +936,13 @@ export async function fieldsLackQuestions(db: Firestore, orgId: string, question
   return JSON.stringify(fieldsForSource(current, questions, false, false)) !== JSON.stringify(current);
 }
 
+/**
+ * fieldsForSource applied to the stored `onboardingConfig/fields` in one transaction (the app's switch mutex),
+ * saved whole (no merge) in the app's shape only when it changed. Never written when the document is absent (only
+ * the app knows the default fields' names) or unreadable (the app locks it). [adopt]: see fieldsForSource.
+ * [sourceKey]: when given, the linked form is read in the same transaction and nothing is written (NOT_LINKED) unless
+ * it is still that form.
+ */
 export async function syncFields(
   db: Firestore,
   orgId: string,
