@@ -920,7 +920,7 @@ class OnboardingImportTest {
     fun aSyncWaitsForTheDefaultFields() = runBlocking<Unit> {
         val gateway = FakeGateway().apply {
             seedBoardOnly()
-            docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.WEBHOOK, "hook", "", questions), 1L)
+            docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "form-1", "", questions), 1L)
         }
         val service = started(gateway)
 
@@ -996,5 +996,105 @@ class OnboardingImportTest {
         assertFalse(service.forgetWebhookQuestions())
         assertNull(service.removeUnusedReceivedFields())
         assertTrue(gateway.writes.isEmpty())
+    }
+
+    // Fix round 1
+
+    @Test
+    fun aSyncLeavesTheReceptionLinkToTheServer() = runBlocking<Unit> {
+        // The hook wrote the questions, then (another transaction) the fields with Prénom adopted. A device sees the
+        // questions first: writing its stale fields without adoption would make Prénom a question field for good.
+        val received = listOf(OnboardingQuestion("question_a", "Prénom"), OnboardingQuestion("ville", "Ville"))
+        val gateway = FakeGateway().apply { seedHook(emptyList(), defaultFields(names)) }
+        val service = started(gateway)
+        service.ensureDefaults(names)
+        gateway.docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.WEBHOOK, "hook", "", received), 2L)
+        gateway.push(CONFIG)
+
+        assertFalse(fieldsNeedSync(service.fields.value, service.source.value))
+        assertFalse(service.syncFieldsWithSource())
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun aSyncStartsFromTheServersFieldsNotFromTheSnapshot() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        service.ensureDefaults(names)
+        val withVille = questions + OnboardingQuestion("ville", "Ville")
+        gateway.docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "form-1", "Inscriptions", withVille), 2L)
+        gateway.push(CONFIG)
+        // Another device added a field the listener has not shown here yet.
+        val taille = OnboardingField("f_taille", "Taille", OnboardingTarget.CUSTOM, false, true, "")
+        gateway.docs[FIELDS_KEY] = fieldsToMap(linkedFields + taille, 2L)
+
+        assertTrue(service.syncFieldsWithSource())
+
+        val fields = gateway.fields()!!
+        assertEquals(linkedFields + taille, fields.take(linkedFields.size + 1))
+        assertEquals("ville", fields.last().sourceKey)
+    }
+
+    @Test
+    fun aSyncWritesNothingWhenTheServerCannotBeRead() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        service.ensureDefaults(names)
+        val withVille = questions + OnboardingQuestion("ville", "Ville")
+        gateway.docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "form-1", "Inscriptions", withVille), 2L)
+        gateway.push(CONFIG)
+        gateway.failServerReads = true
+
+        assertFalse(service.syncFieldsWithSource())
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun aSyncIsDroppedWhenAnotherFormWasLinkedMeanwhile() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        service.ensureDefaults(names)
+        val withVille = questions + OnboardingQuestion("ville", "Ville")
+        gateway.docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "form-1", "Inscriptions", withVille), 2L)
+        gateway.push(CONFIG)
+        gateway.docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "form-2", "Autre", questions), 3L)
+
+        assertFalse(service.syncFieldsWithSource())
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun newQuestionsAreNotWrittenOverAnotherForm() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        // Another device linked form-2; this device's listener still shows form-1.
+        gateway.docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "form-2", "Autre", questions), 2L)
+        val before = gateway.docs[SOURCE_KEY]
+        val newer = ImportBatch(
+            OnboardingSourceKind.GOOGLE_FORMS, "form-1", "Inscriptions",
+            questions + OnboardingQuestion("ville", "Ville"), emptyList(), "",
+        )
+
+        assertFalse(service.addNewQuestions(newer))
+
+        assertEquals(before, gateway.docs[SOURCE_KEY])
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun newQuestionsAreAddedToTheServersList() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        // Another device already added "age"; the listener here has not shown it.
+        val withAge = questions + OnboardingQuestion("age", "Âge")
+        gateway.docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "form-1", "Inscriptions", withAge), 2L)
+        val newer = ImportBatch(
+            OnboardingSourceKind.GOOGLE_FORMS, "form-1", "Inscriptions",
+            questions + OnboardingQuestion("ville", "Ville"), emptyList(), "",
+        )
+
+        assertTrue(service.addNewQuestions(newer))
+
+        assertEquals(withAge + OnboardingQuestion("ville", "Ville"), gateway.source()!!.questions)
     }
 }

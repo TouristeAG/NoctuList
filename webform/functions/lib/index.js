@@ -2650,7 +2650,7 @@ async function runPhotoBoothMaintenance(db, bucket, nowMillis, mailReady, hooks 
 }
 
 // src/onboardingCheck.ts
-import * as logger9 from "firebase-functions/logger";
+import * as logger10 from "firebase-functions/logger";
 
 // src/onboarding.ts
 import * as logger8 from "firebase-functions/logger";
@@ -3503,6 +3503,410 @@ async function importResponses(db, orgId, batch, responses, now) {
   return outcome;
 }
 
+// src/onboardingHook.ts
+import { createHash as createHash2, timingSafeEqual } from "node:crypto";
+import * as logger9 from "firebase-functions/logger";
+var HOOK_MAX_BYTES = 65536;
+var HOOK_PROBE_PATH = "/h/probe/x";
+var HOOK_PER_HOUR = 60;
+var HOUR_MS = 36e5;
+var HOOK_KEY = onboardingSourceKey("WEBHOOK", "hook");
+var KEY_MAX = 200;
+var ID_MAX = 200;
+var VALUE_DEPTH = 6;
+var MULTIPART_PARTS_MAX = 300;
+var SCHEMA2 = 1;
+var PATH = /^\/h\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9]{32})$/;
+var TOKEN = /^[A-Za-z0-9]{32}$/;
+var RESERVED_ID = /^__.*__$/;
+var isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+var own2 = (o, key) => Object.prototype.hasOwnProperty.call(o, key);
+var sha256Hex2 = (data) => createHash2("sha256").update(data).digest("hex");
+var take2 = (text, n) => text.length <= n ? text : text.slice(0, n);
+function parseHookPath(path) {
+  const m = PATH.exec(path);
+  if (m === null || RESERVED_ID.test(m[1])) return null;
+  return { orgId: m[1], token: m[2] };
+}
+function tokenMatches(given, stored) {
+  const usable = typeof stored === "string" && TOKEN.test(stored);
+  const a = createHash2("sha256").update(String(given)).digest();
+  const b = createHash2("sha256").update(usable ? stored : "\0no token").digest();
+  return timingSafeEqual(a, b) && usable && TOKEN.test(given);
+}
+var mimeOf = (contentType) => (contentType.split(";")[0] ?? "").trim().toLowerCase();
+function multipartPairs(raw, contentType) {
+  const m = /;\s*boundary=(?:"([^"]{1,70})"|([^\s;"]{1,70}))/i.exec(contentType);
+  if (m === null) return null;
+  const delimiter = `--${m[1] ?? m[2]}`;
+  const text = raw.toString("latin1");
+  let pos = text.indexOf(delimiter);
+  if (pos < 0) return null;
+  const pairs = [];
+  for (let count = 0; ; count++) {
+    pos += delimiter.length;
+    if (text.startsWith("--", pos)) return pairs;
+    if (count >= MULTIPART_PARTS_MAX || !text.startsWith("\r\n", pos)) return null;
+    const start = pos + 2;
+    const next = text.indexOf(`\r
+${delimiter}`, start);
+    if (next < 0) return null;
+    const part = text.slice(start, next);
+    pos = next + 2;
+    const headEnd = part.indexOf("\r\n\r\n");
+    if (headEnd < 0) return null;
+    const disposition = part.slice(0, headEnd).split("\r\n").find((line) => /^content-disposition\s*:/i.test(line));
+    if (disposition === void 0) continue;
+    if (/;\s*filename\*?\s*=/i.test(disposition)) continue;
+    const name = /;\s*name="([^"]*)"/i.exec(disposition) ?? /;\s*name=([^;\s]+)/i.exec(disposition);
+    if (name === null) continue;
+    const key = utf8Text(Buffer.from(name[1], "latin1"), false);
+    const value = utf8Text(Buffer.from(part.slice(headEnd + 4), "latin1"), false);
+    if (key === null || value === null) return null;
+    pairs.push([key, value]);
+  }
+}
+function pairsToRecord(pairs) {
+  const out = {};
+  for (const [k, v] of pairs) {
+    const value = own2(out, k) ? `${out[k]}, ${v}` : v;
+    Object.defineProperty(out, k, { value, enumerable: true, writable: true, configurable: true });
+  }
+  return out;
+}
+function parseMultipart(raw, contentType) {
+  const pairs = multipartPairs(raw, contentType);
+  return pairs === null ? null : pairsToRecord(pairs);
+}
+var visible = visibleText;
+var Collector = class {
+  questions = [];
+  answers = [];
+  keys = /* @__PURE__ */ new Set();
+  add(rawKey, rawLabel, value) {
+    const key = take2(idTrim(visible(rawKey)), KEY_MAX);
+    if (key === "") return;
+    if (!this.keys.has(key)) {
+      if (this.questions.length >= ONBOARDING_LIMITS.FIELDS) return;
+      this.keys.add(key);
+      const label = take2(kotlinTrim(visible(rawLabel)), ONBOARDING_LIMITS.QUESTION_LABEL);
+      this.questions.push({ key, label: label === "" ? take2(key, ONBOARDING_LIMITS.QUESTION_LABEL) : label });
+    }
+    const answer = cleanAnswer(value);
+    if (answer !== "") this.answers.push([key, answer]);
+  }
+};
+function textOf(value, option = () => null, depth = 0) {
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (depth >= VALUE_DEPTH) return "";
+  const limit = ONBOARDING_LIMITS.TEXT + 1;
+  if (Array.isArray(value)) {
+    let out = "";
+    for (const item of value) {
+      const text = option(item) ?? textOf(item, option, depth + 1);
+      if (kotlinTrim(text) === "") continue;
+      out = out === "" ? text : `${out}, ${text}`;
+      if (out.length > limit) break;
+    }
+    return out;
+  }
+  if (isRecord(value)) {
+    if (own2(value, "url") && typeof value.url === "string") return value.url;
+    let out = "";
+    for (const key of Object.keys(value)) {
+      const text = textOf(value[key], () => null, depth + 1);
+      if (kotlinTrim(text) === "") continue;
+      out = out === "" ? text : `${out} ${text}`;
+      if (out.length > limit) break;
+    }
+    return out;
+  }
+  return "";
+}
+function providerId(value) {
+  const text = typeof value === "string" ? idTrim(value) : typeof value === "number" && Number.isSafeInteger(value) ? String(value) : "";
+  return text === "" || text.length > ID_MAX ? null : text;
+}
+var timeOf = (value) => typeof value === "string" ? parseTimestamp(value) ?? 0 : 0;
+function tally(data, c) {
+  const fields = data.fields.filter(isRecord);
+  const choiceKeys = fields.filter((f) => Array.isArray(f.options) && typeof f.key === "string").map((f) => `${f.key}_`);
+  for (const f of fields) {
+    const key = typeof f.key === "string" ? f.key : "";
+    if (typeof f.value === "boolean" && choiceKeys.some((prefix) => key.startsWith(prefix))) continue;
+    const options = /* @__PURE__ */ new Map();
+    if (Array.isArray(f.options)) {
+      for (const o of f.options) if (isRecord(o) && typeof o.id === "string" && typeof o.text === "string") options.set(o.id, o.text);
+    }
+    const option = (item) => typeof item === "string" ? options.get(item) ?? null : null;
+    c.add(key, typeof f.label === "string" ? f.label : "", textOf(f.value, option));
+  }
+  return providerId(data.responseId) ?? providerId(data.submissionId);
+}
+var TYPEFORM_VALUES = ["text", "email", "phone_number", "number", "boolean", "date", "url", "file_url", "file_urls"];
+function typeformValue(answer) {
+  for (const name of TYPEFORM_VALUES) if (own2(answer, name)) return textOf(answer[name]);
+  if (isRecord(answer.choice)) return textOf([answer.choice.label, answer.choice.other]);
+  if (isRecord(answer.choices)) return textOf([answer.choices.labels, answer.choices.other]);
+  if (isRecord(answer.multi_format)) return textOf(answer.multi_format.text);
+  return "";
+}
+function typeform(response, c) {
+  const labels = /* @__PURE__ */ new Map();
+  const definition = isRecord(response.definition) && Array.isArray(response.definition.fields) ? response.definition.fields : [];
+  const declared = [];
+  for (const f of definition) {
+    if (!isRecord(f) || typeof f.title !== "string") continue;
+    const ref = typeof f.ref === "string" && f.ref !== "" ? f.ref : null;
+    const id = typeof f.id === "string" && f.id !== "" ? f.id : null;
+    if (id !== null) labels.set(`id:${id}`, f.title);
+    if (ref !== null) labels.set(`ref:${ref}`, f.title);
+    if (f.type !== "statement" && (ref ?? id) !== null) declared.push([ref ?? id, f.title]);
+  }
+  const answered = [];
+  for (const a of Array.isArray(response.answers) ? response.answers : []) {
+    if (!isRecord(a) || !isRecord(a.field)) continue;
+    const ref = typeof a.field.ref === "string" && a.field.ref !== "" ? a.field.ref : null;
+    const id = typeof a.field.id === "string" && a.field.id !== "" ? a.field.id : null;
+    const key = ref ?? id;
+    if (key === null) continue;
+    const label = (ref !== null ? labels.get(`ref:${ref}`) : void 0) ?? (id !== null ? labels.get(`id:${id}`) : void 0) ?? key;
+    answered.push([key, label, typeformValue(a)]);
+  }
+  if (isRecord(response.hidden)) {
+    for (const name of Object.keys(response.hidden)) answered.push([`hidden.${name}`, name, textOf(response.hidden[name])]);
+  }
+  const withAnswer = new Set(answered.filter(([, , v]) => cleanAnswer(v) !== "").map(([k]) => k));
+  const all = [...declared];
+  const listed = new Set(declared.map(([k]) => k));
+  for (const [key, label] of answered) if (!listed.has(key)) all.push([key, label]), listed.add(key);
+  let room = ONBOARDING_LIMITS.FIELDS - [...listed].filter((k) => withAnswer.has(k)).length;
+  for (const [key, label] of all) {
+    if (withAnswer.has(key)) c.add(key, label, "");
+    else if (room-- > 0) c.add(key, label, "");
+  }
+  for (const [key, label, value] of answered) c.add(key, label, value);
+  return providerId(response.token);
+}
+var JOTFORM_SKIP = /* @__PURE__ */ new Set(["submissionID", "formID", "ip", "rawRequest", "pretty", "webhookURL", "username", "type"]);
+var JOTFORM_QUESTION = /^q\d+_(.+)$/;
+function jotform(entries, c) {
+  const kept = entries.filter(([k]) => !JOTFORM_SKIP.has(k) && !k.startsWith("event") && !k.startsWith("slug"));
+  const questions = kept.filter(([k]) => JOTFORM_QUESTION.test(k));
+  for (const [key, value] of questions.length > 0 ? questions : kept) {
+    c.add(key, JOTFORM_QUESTION.exec(key)?.[1] ?? key, textOf(value));
+  }
+}
+var objectEntries = (o) => Object.keys(o).map((k) => [k, o[k]]);
+function parseJsonObject(text) {
+  try {
+    const value = JSON.parse(text);
+    return isRecord(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+function utf8Text(raw, dropBom = true) {
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: !dropBom }).decode(raw);
+    return dropBom && text.charCodeAt(0) === 65279 ? text.slice(1) : text;
+  } catch {
+    return null;
+  }
+}
+function parseHookBody(raw, contentType) {
+  if (!Buffer.isBuffer(raw) || raw.length === 0 || raw.length > HOOK_MAX_BYTES) return null;
+  const mime = mimeOf(contentType);
+  const c = new Collector();
+  let format = "flat";
+  let id = null;
+  let hash;
+  let receivedAt = 0;
+  if (mime === "application/json") {
+    const text = utf8Text(raw);
+    const body = text === null ? null : parseJsonObject(text);
+    if (body === null) return null;
+    hash = sha256Hex2(raw);
+    if (isRecord(body.data) && Array.isArray(body.data.fields)) {
+      format = "tally";
+      id = tally(body.data, c);
+      receivedAt = timeOf(body.data.createdAt);
+    } else if (isRecord(body.form_response)) {
+      format = "typeform";
+      id = typeform(body.form_response, c);
+      receivedAt = timeOf(body.form_response.submitted_at);
+    } else if (own2(body, "submissionID")) {
+      format = "jotform";
+      id = providerId(body.submissionID);
+      const inner = typeof body.rawRequest === "string" ? parseJsonObject(body.rawRequest) : isRecord(body.rawRequest) ? body.rawRequest : null;
+      jotform(objectEntries(inner ?? body), c);
+    } else {
+      for (const [key, value] of objectEntries(body)) c.add(key, key, textOf(value));
+    }
+  } else if (mime === "application/x-www-form-urlencoded" || mime === "multipart/form-data") {
+    let pairs;
+    if (mime === "multipart/form-data") {
+      pairs = multipartPairs(raw, contentType);
+      hash = sha256Hex2(JSON.stringify(pairs));
+    } else {
+      const text = utf8Text(raw);
+      pairs = text === null ? null : [...new URLSearchParams(text)];
+      hash = sha256Hex2(raw);
+    }
+    if (pairs === null) return null;
+    const field2 = (name) => pairs.find(([k]) => k === name)?.[1];
+    const rawRequest = field2("rawRequest");
+    const inner = rawRequest === void 0 ? null : parseJsonObject(rawRequest);
+    if (field2("submissionID") !== void 0 || inner !== null) {
+      format = "jotform";
+      id = providerId(field2("submissionID"));
+      jotform(inner !== null ? objectEntries(inner) : pairs, c);
+    } else {
+      for (const [key, value] of pairs) c.add(key, key, value);
+    }
+  } else {
+    return null;
+  }
+  if (c.answers.length === 0) return null;
+  return { format, responseId: id ?? hash, receivedAt, questions: c.questions, answers: c.answers };
+}
+var counter = (v) => Number.isSafeInteger(v) && v >= 0;
+var rateReadable = (d) => d.schema === SCHEMA2 && counter(d.hour) && counter(d.count) && (d.questions === void 0 || counter(d.questions));
+async function takeHookSlot(db, orgId, now) {
+  const ref = db.doc(`orgs/${orgId}/onboardingPrivate/hookRate`);
+  const hour = Math.floor(now / HOUR_MS);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    let count = 0;
+    let questions = 0;
+    if (snap.exists) {
+      const d = snap.data() ?? {};
+      if (!rateReadable(d)) return false;
+      if (d.hour === hour) {
+        count = d.count;
+        questions = d.questions ?? 0;
+      }
+    }
+    if (count >= HOOK_PER_HOUR) return false;
+    tx.set(ref, { schema: SCHEMA2, lastModified: now, hour, count: count + 1, questions });
+    return true;
+  });
+}
+var ANSWER = {
+  ok: { status: 200, body: '{"ok":true}' },
+  badBody: { status: 400, body: '{"error":"bad_request"}' },
+  notFound: { status: 404, body: '{"error":"not_found"}' },
+  method: { status: 405, body: '{"error":"method_not_allowed"}' },
+  tooBig: { status: 413, body: '{"error":"too_large"}' },
+  rate: { status: 429, body: '{"error":"too_many_requests"}' },
+  retry: { status: 500, body: '{"error":"try_again"}' }
+};
+function errorCode7(e) {
+  const code2 = e?.code;
+  return typeof code2 === "number" || typeof code2 === "string" ? String(code2).slice(0, 40) : "unknown";
+}
+var HOOK_NEW_QUESTIONS_PER_HOUR = 10;
+async function addQuestions(db, orgId, questions, now) {
+  const ref = db.doc(`orgs/${orgId}/onboardingConfig/source`);
+  const rateRef = db.doc(`orgs/${orgId}/onboardingPrivate/hookRate`);
+  const hour = Math.floor(now / HOUR_MS);
+  return db.runTransaction(async (tx) => {
+    const [snap, rateSnap] = [await tx.get(ref), await tx.get(rateRef)];
+    const source = snap.exists ? formSourceFromMap(snap.data()) : null;
+    if (sourceKeyOf(source) !== HOOK_KEY) return { linked: false, accepted: /* @__PURE__ */ new Set(), added: 0, capped: 0 };
+    const current = source.questions;
+    const known = new Set(current.map((q) => q.key));
+    const fresh = questions.filter((q) => !known.has(q.key));
+    const first = current.length === 0;
+    const rate = rateSnap.exists ? rateSnap.data() ?? {} : null;
+    const used = rate !== null && rateReadable(rate) && rate.hour === hour ? rate.questions ?? 0 : 0;
+    const budget = first ? Infinity : rate !== null && rateReadable(rate) ? Math.max(0, HOOK_NEW_QUESTIONS_PER_HOUR - used) : 0;
+    const added = fresh.slice(0, Math.max(0, Math.min(budget, ONBOARDING_LIMITS.FIELDS - current.length)));
+    if (added.length > 0) {
+      const merged = [...current, ...added];
+      tx.set(ref, { questions: merged.map((q) => ({ key: q.key, label: q.label })), lastModified: now }, { merge: true });
+      if (!first) tx.set(rateRef, { schema: SCHEMA2, lastModified: now, hour, questions: used + added.length }, { merge: true });
+    }
+    const accepted = /* @__PURE__ */ new Set([...known, ...added.map((q) => q.key)]);
+    return { linked: true, accepted, added: added.length, capped: fresh.length - added.length };
+  });
+}
+async function handleHook(db, req, now) {
+  let orgId = "";
+  let format = "";
+  let code2 = "";
+  let newQuestions = 0;
+  let cappedQuestions = 0;
+  const done = (answer, why) => {
+    code2 = why;
+    logger9.info("onboarding hook", { orgId, status: answer.status, format, code: code2, newQuestions, cappedQuestions });
+    return { status: answer.status, body: answer.body };
+  };
+  if (req.method !== "POST") return done(ANSWER.method, req.path === HOOK_PROBE_PATH ? "PROBE" : "METHOD");
+  const target = parseHookPath(req.path);
+  if (target === null) return done(ANSWER.notFound, "NOT_FOUND");
+  orgId = target.orgId;
+  const raw = Buffer.isBuffer(req.rawBody) ? req.rawBody : Buffer.alloc(0);
+  if (raw.length > HOOK_MAX_BYTES) return done(ANSWER.tooBig, "TOO_BIG");
+  try {
+    const hook = await db.doc(`orgs/${orgId}/onboardingPrivate/webhook`).get();
+    if (!tokenMatches(target.token, hook.exists ? hook.get("token") : void 0)) return done(ANSWER.notFound, "NOT_FOUND");
+    const [space, sourceSnap] = await Promise.all([
+      db.doc(`orgs/${orgId}/institutionSettings/space_onboarding_enabled`).get(),
+      db.doc(`orgs/${orgId}/onboardingConfig/source`).get()
+    ]);
+    const value = space.exists ? space.get("value") : void 0;
+    const enabled = boolOf(typeof value === "string" ? value : value === true ? "true" : "");
+    const linked = sourceKeyOf(sourceSnap.exists ? formSourceFromMap(sourceSnap.data()) : null) === HOOK_KEY;
+    if (!(enabled && linked)) return done(ANSWER.notFound, "NOT_FOUND");
+    if (!await takeHookSlot(db, orgId, now)) return done(ANSWER.rate, "RATE");
+    const submission = parseHookBody(raw, req.contentType);
+    if (submission === null) return done(ANSWER.badBody, "BAD_BODY");
+    format = submission.format;
+    const q = await addQuestions(db, orgId, submission.questions, now);
+    if (!q.linked) return done(ANSWER.notFound, "NOT_LINKED");
+    newQuestions = q.added;
+    cappedQuestions = q.capped;
+    if (q.capped > 0) code2 = "QUESTIONS_CAPPED";
+    const questions = submission.questions.filter((x) => q.accepted.has(x.key));
+    const answers = submission.answers.filter(([k]) => q.accepted.has(k));
+    let fields;
+    try {
+      fields = await syncFields(db, orgId, questions, false, now, true, HOOK_KEY);
+    } catch (e) {
+      return done(ANSWER.retry, `FIELDS_${errorCode7(e)}`);
+    }
+    if (fields === "NOT_LINKED") return done(ANSWER.notFound, "NOT_LINKED");
+    if (fields === "NO_FIELDS" || fields === "LOCKED") return done(ANSWER.retry, fields);
+    const batch = {
+      kind: "WEBHOOK",
+      sourceId: "hook",
+      title: "",
+      questions,
+      responses: [{ responseId: submission.responseId, receivedAt: submission.receivedAt, answers }],
+      cursor: "",
+      timestamped: false
+    };
+    const outcome = await importResponses(db, orgId, batch, batch.responses, now);
+    if (outcome.code === "NOT_LINKED") return done(ANSWER.notFound, "NOT_LINKED");
+    if (outcome.code !== "") return done(ANSWER.retry, outcome.code);
+    if (outcome.failed > 0) return done(ANSWER.retry, "WRITE_FAILED");
+    const intake = intakeAfterImport(batch, outcome, null, now);
+    if (intake !== null) {
+      try {
+        await recordIntake(db, orgId, HOOK_KEY, intake);
+      } catch (e) {
+        code2 = `INTAKE_${errorCode7(e)}`;
+      }
+    }
+    return done(ANSWER.ok, code2 !== "" ? code2 : outcome.created > 0 ? "" : "EXISTING");
+  } catch (e) {
+    return done(ANSWER.retry, `ERROR_${errorCode7(e)}`);
+  }
+}
+
 // src/onboardingReaders.ts
 var STATUS_TOO_BIG = -1;
 var STATUS_DEADLINE = -3;
@@ -3736,19 +4140,19 @@ var RESPONSE_FIELDS = "responses(responseId,createTime,lastSubmittedTime,answers
 var FORM_ID = /^[A-Za-z0-9_-]{20,}$/;
 var PUBLISHED_ID = /^1FAIpQL[A-Za-z0-9_-]{13,}$/;
 var obj = (v) => v !== null && typeof v === "object" && !Array.isArray(v) ? v : null;
-var own2 = (o, key) => o !== null && Object.prototype.hasOwnProperty.call(o, key) ? o[key] : void 0;
+var own3 = (o, key) => o !== null && Object.prototype.hasOwnProperty.call(o, key) ? o[key] : void 0;
 var str2 = (o, key) => {
-  const v = own2(o, key);
+  const v = own3(o, key);
   return typeof v === "string" ? v : null;
 };
-var take2 = (text, n) => text.length <= n ? text : text.slice(0, n);
+var take3 = (text, n) => text.length <= n ? text : text.slice(0, n);
 function parseFormsForm(body) {
   const root = obj(body);
   if (root === null) return null;
-  const info10 = obj(own2(root, "info"));
+  const info10 = obj(own3(root, "info"));
   const t = str2(info10, "title");
   const title = t !== null && !idBlank(t) ? t : str2(info10, "documentTitle") ?? "";
-  const rawItems = own2(root, "items");
+  const rawItems = own3(root, "items");
   let items;
   if (rawItems === void 0 || rawItems === null) items = [];
   else if (Array.isArray(rawItems)) {
@@ -3765,21 +4169,21 @@ function parseFormsForm(body) {
     if (key === null || idBlank(key) || questions.length >= ONBOARDING_LIMITS.FIELDS) return;
     if (seen.has(key)) return;
     seen.add(key);
-    questions.push({ key, label: take2(label(`Question ${questions.length + 1}`), ONBOARDING_LIMITS.QUESTION_LABEL) });
+    questions.push({ key, label: take3(label(`Question ${questions.length + 1}`), ONBOARDING_LIMITS.QUESTION_LABEL) });
   };
   for (const item of items) {
     const itemTitle = idTrim(str2(item, "title") ?? "");
-    const single = obj(own2(obj(own2(item, "questionItem")), "question"));
+    const single = obj(own3(obj(own3(item, "questionItem")), "question"));
     if (single !== null) {
       add(str2(single, "questionId"), (fallback) => itemTitle === "" ? fallback : itemTitle);
       continue;
     }
-    const group = own2(obj(own2(item, "questionGroupItem")), "questions");
+    const group = own3(obj(own3(item, "questionGroupItem")), "questions");
     if (!Array.isArray(group)) continue;
     for (const row of group) {
       const question = obj(row);
       if (question === null) continue;
-      const rowTitle = idTrim(str2(obj(own2(question, "rowQuestion")), "title") ?? "");
+      const rowTitle = idTrim(str2(obj(own3(question, "rowQuestion")), "title") ?? "");
       add(str2(question, "questionId"), (fallback) => {
         const r = rowTitle === "" ? fallback : rowTitle;
         return itemTitle === "" ? r : `${itemTitle} / ${r}`;
@@ -3790,14 +4194,14 @@ function parseFormsForm(body) {
 }
 function answerValues(answer) {
   const list = (o) => {
-    const a = own2(obj(o), "answers");
+    const a = own3(obj(o), "answers");
     return Array.isArray(a) ? a : [];
   };
-  const texts = list(own2(answer, "textAnswers")).flatMap((v) => {
+  const texts = list(own3(answer, "textAnswers")).flatMap((v) => {
     const s = str2(obj(v), "value");
     return s === null ? [] : [s];
   });
-  const files = list(own2(answer, "fileUploadAnswers")).flatMap((v) => {
+  const files = list(own3(answer, "fileUploadAnswers")).flatMap((v) => {
     const o = obj(v);
     if (o === null) return [];
     const name = str2(o, "fileName");
@@ -3809,7 +4213,7 @@ function answerValues(answer) {
 function parseFormsResponses(body) {
   const root = obj(body);
   if (root === null) return null;
-  const raw = own2(root, "responses");
+  const raw = own3(root, "responses");
   let list;
   if (raw === void 0 || raw === null) list = [];
   else if (Array.isArray(raw)) {
@@ -3822,7 +4226,7 @@ function parseFormsResponses(body) {
   } else return null;
   const responses = [];
   for (const response of list) {
-    const rawAnswers = own2(response, "answers");
+    const rawAnswers = own3(response, "answers");
     let answersObject;
     if (rawAnswers === void 0 || rawAnswers === null) answersObject = {};
     else {
@@ -4076,7 +4480,7 @@ function serverFailureRoute(code2) {
   return "none";
 }
 var HOOK_PROBE_TIMEOUT_MS = 5e3;
-function hookProbeUrl(region, env) {
+function hookProbeUrl(env) {
   let project = env.GCLOUD_PROJECT ?? "";
   if (project === "" && env.FIREBASE_CONFIG !== void 0) {
     try {
@@ -4086,8 +4490,8 @@ function hookProbeUrl(region, env) {
     } catch {
     }
   }
-  if (!/^[a-z]+-[a-z]+[0-9]+$/.test(region) || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) return null;
-  return `https://${region}-${project}.cloudfunctions.net/onboardingHook`;
+  if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) return null;
+  return `https://${project}.web.app${HOOK_PROBE_PATH}`;
 }
 async function probeHook(url, deps) {
   try {
@@ -4104,13 +4508,13 @@ async function probeHook(url, deps) {
 function archiveCutoff(now, months) {
   return months <= 0 ? null : now - months * 30 * 864e5;
 }
-var SCHEMA2 = 1;
+var SCHEMA3 = 1;
 var DEFAULT_ARCHIVE_MONTHS = 12;
 var PURGE_MAX = 200;
 var IMPORT_MAX = 300;
 var INT_MAX2 = 2147483647;
 var configPath2 = (orgId, doc) => `orgs/${orgId}/onboardingConfig/${doc}`;
-function errorCode7(e) {
+function errorCode8(e) {
   if (e instanceof OnboardingTokenError) return e.code;
   const code2 = e?.code;
   const text = typeof code2 === "number" || typeof code2 === "string" ? String(code2) : "";
@@ -4138,7 +4542,7 @@ async function purgeArchives(db, orgId, now) {
       if (!snap.exists) return false;
       const d = snap.data();
       const archivedAt = d.archivedAt;
-      if (millisOf(d.schema) !== SCHEMA2 || d.status !== "ARCHIVED") return false;
+      if (millisOf(d.schema) !== SCHEMA3 || d.status !== "ARCHIVED") return false;
       if (typeof archivedAt !== "number" || !Number.isFinite(archivedAt) || archivedAt < 1 || archivedAt >= cutoff) return false;
       const updated = snap.updateTime?.toMillis();
       if (typeof updated !== "number" || updated >= cutoff) return false;
@@ -4148,7 +4552,7 @@ async function purgeArchives(db, orgId, now) {
         tx.delete(candidate.ref);
       } else {
         tx.set(candidate.ref, {
-          schema: SCHEMA2,
+          schema: SCHEMA3,
           status: "DELETED",
           source: { kind, responseId: typeof source.responseId === "string" ? source.responseId : "", receivedAt: millisOf(source.receivedAt) ?? 0 },
           lastModified: now
@@ -4197,11 +4601,13 @@ async function importLinkedSource(db, orgId, now, deps) {
   }
   const batch = read.batch;
   try {
-    const key = sourceKeyOf(source);
-    await appendSourceQuestions(db, orgId, key, batch.questions, now);
-    await syncFields(db, orgId, batch.questions.map((q) => ({ key: q.key, label: visibleText(q.label) })), false, now, false, key);
+    if (questionsWithNew(source.questions, batch.questions) !== null) {
+      const key = sourceKeyOf(source);
+      await appendSourceQuestions(db, orgId, key, batch.questions, now);
+      await syncFields(db, orgId, batch.questions.map((q) => ({ key: q.key, label: visibleText(q.label) })), false, now, false, key);
+    }
   } catch (e) {
-    logger9.warn("onboarding questions not added", { orgId, code: errorCode7(e) });
+    logger10.warn("onboarding questions not added", { orgId, code: errorCode8(e) });
   }
   const todo = responsesAfterCursor(batch, cursor).slice(0, IMPORT_MAX);
   const outcome = await importResponses(db, orgId, batch, todo, now);
@@ -4212,7 +4618,7 @@ async function importLinkedSource(db, orgId, now, deps) {
       await recordIntake(db, orgId, onboardingSourceKey(batch.kind, batch.sourceId), data);
     } catch (e) {
       failedWrites = true;
-      logger9.warn("onboarding intake not written", { orgId, code: errorCode7(e) });
+      logger10.warn("onboarding intake not written", { orgId, code: errorCode8(e) });
     }
   }
   const code2 = outcome.code !== "" ? outcome.code : outcome.failed > 0 ? "WRITE_FAILED" : "";
@@ -4232,7 +4638,7 @@ async function checkOrganisation(db, orgId, now, deps, hook = null) {
   try {
     if (!boolOf(await institutionSetting(db, orgId, "space_onboarding_enabled"))) return outcome;
   } catch (e) {
-    problem(errorCode7(e));
+    problem(errorCode8(e));
     return outcome;
   }
   const serverRef = db.doc(configPath2(orgId, "server"));
@@ -4244,21 +4650,21 @@ async function checkOrganisation(db, orgId, now, deps, hook = null) {
     staleCode = typeof held === "string" && held !== "";
     const runs = previous.exists ? previous.get("failedWriteRuns") : 0;
     failedRuns = typeof runs === "number" && Number.isFinite(runs) && runs > 0 ? Math.floor(runs) : 0;
-    const note = { schema: SCHEMA2, lastModified: now, runAt: now };
+    const note = { schema: SCHEMA3, lastModified: now, runAt: now };
     if (hook !== null) note.hook = hook;
     try {
       note.account = await runtimeAccount(deps);
     } catch (e) {
-      problem(errorCode7(e));
+      problem(errorCode8(e));
     }
     await serverRef.set(note, { merge: true });
   } catch (e) {
-    problem(errorCode7(e));
+    problem(errorCode8(e));
   }
   try {
     outcome.purged = await purgeArchives(db, orgId, now);
   } catch (e) {
-    problem(errorCode7(e));
+    problem(errorCode8(e));
   }
   try {
     const imported = await importLinkedSource(db, orgId, now, deps);
@@ -4278,7 +4684,7 @@ async function checkOrganisation(db, orgId, now, deps, hook = null) {
     }
   } catch (e) {
     outcome.checked = true;
-    problem(errorCode7(e));
+    problem(errorCode8(e));
   }
   return outcome;
 }
@@ -4292,7 +4698,7 @@ async function runOnboardingCheck(db, now, deps) {
   if (typeof deps.hookUrl === "string" && deps.hookUrl !== "") {
     const probe = await probeHook(deps.hookUrl, deps);
     hook = probe.hook;
-    logger9.info("onboarding hook probe", { status: probe.status });
+    logger10.info("onboarding hook probe", { status: probe.status });
   }
   const refs = await db.collection("orgs").listDocuments();
   const order = await Promise.all(
@@ -4316,420 +4722,17 @@ async function runOnboardingCheck(db, now, deps) {
       try {
         outcome = await checkOrganisation(db, id, now, runDeps, hook);
       } catch (e) {
-        outcome = { orgId: id, checked: false, created: 0, purged: 0, code: errorCode7(e) };
+        outcome = { orgId: id, checked: false, created: 0, purged: 0, code: errorCode8(e) };
       }
       total.created += outcome.created;
       total.purged += outcome.purged;
       if (outcome.code !== "") total.errors++;
-      if (outcome.checked || outcome.purged > 0 || outcome.code !== "") logger9.info("onboarding check", { ...outcome });
+      if (outcome.checked || outcome.purged > 0 || outcome.code !== "") logger10.info("onboarding check", { ...outcome });
     }
   };
   await Promise.all(Array.from({ length: CHECK_CONCURRENCY }, worker));
-  if (next < order.length) logger9.warn("onboarding check stopped at its deadline", { started: total.orgs, left: order.length - next });
+  if (next < order.length) logger10.warn("onboarding check stopped at its deadline", { started: total.orgs, left: order.length - next });
   return total;
-}
-
-// src/onboardingHook.ts
-import { createHash as createHash2, timingSafeEqual } from "node:crypto";
-import * as logger10 from "firebase-functions/logger";
-var HOOK_MAX_BYTES = 65536;
-var HOOK_PER_HOUR = 60;
-var HOUR_MS = 36e5;
-var HOOK_KEY = onboardingSourceKey("WEBHOOK", "hook");
-var KEY_MAX = 200;
-var ID_MAX = 200;
-var VALUE_DEPTH = 6;
-var MULTIPART_PARTS_MAX = 300;
-var SCHEMA3 = 1;
-var PATH = /^\/h\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9]{32})$/;
-var TOKEN = /^[A-Za-z0-9]{32}$/;
-var RESERVED_ID = /^__.*__$/;
-var isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-var own3 = (o, key) => Object.prototype.hasOwnProperty.call(o, key);
-var sha256Hex2 = (data) => createHash2("sha256").update(data).digest("hex");
-var take3 = (text, n) => text.length <= n ? text : text.slice(0, n);
-function parseHookPath(path) {
-  const m = PATH.exec(path);
-  if (m === null || RESERVED_ID.test(m[1])) return null;
-  return { orgId: m[1], token: m[2] };
-}
-function tokenMatches(given, stored) {
-  const usable = typeof stored === "string" && TOKEN.test(stored);
-  const a = createHash2("sha256").update(String(given)).digest();
-  const b = createHash2("sha256").update(usable ? stored : "\0no token").digest();
-  return timingSafeEqual(a, b) && usable && TOKEN.test(given);
-}
-var mimeOf = (contentType) => (contentType.split(";")[0] ?? "").trim().toLowerCase();
-function multipartPairs(raw, contentType) {
-  const m = /;\s*boundary=(?:"([^"]{1,70})"|([^\s;"]{1,70}))/i.exec(contentType);
-  if (m === null) return null;
-  const delimiter = `--${m[1] ?? m[2]}`;
-  const text = raw.toString("latin1");
-  let pos = text.indexOf(delimiter);
-  if (pos < 0) return null;
-  const pairs = [];
-  for (let count = 0; ; count++) {
-    pos += delimiter.length;
-    if (text.startsWith("--", pos)) return pairs;
-    if (count >= MULTIPART_PARTS_MAX || !text.startsWith("\r\n", pos)) return null;
-    const start = pos + 2;
-    const next = text.indexOf(`\r
-${delimiter}`, start);
-    if (next < 0) return null;
-    const part = text.slice(start, next);
-    pos = next + 2;
-    const headEnd = part.indexOf("\r\n\r\n");
-    if (headEnd < 0) return null;
-    const disposition = part.slice(0, headEnd).split("\r\n").find((line) => /^content-disposition\s*:/i.test(line));
-    if (disposition === void 0) continue;
-    if (/;\s*filename\*?\s*=/i.test(disposition)) continue;
-    const name = /;\s*name="([^"]*)"/i.exec(disposition) ?? /;\s*name=([^;\s]+)/i.exec(disposition);
-    if (name === null) continue;
-    const key = utf8Text(Buffer.from(name[1], "latin1"), false);
-    const value = utf8Text(Buffer.from(part.slice(headEnd + 4), "latin1"), false);
-    if (key === null || value === null) return null;
-    pairs.push([key, value]);
-  }
-}
-function pairsToRecord(pairs) {
-  const out = {};
-  for (const [k, v] of pairs) {
-    const value = own3(out, k) ? `${out[k]}, ${v}` : v;
-    Object.defineProperty(out, k, { value, enumerable: true, writable: true, configurable: true });
-  }
-  return out;
-}
-function parseMultipart(raw, contentType) {
-  const pairs = multipartPairs(raw, contentType);
-  return pairs === null ? null : pairsToRecord(pairs);
-}
-var visible = visibleText;
-var Collector = class {
-  questions = [];
-  answers = [];
-  keys = /* @__PURE__ */ new Set();
-  add(rawKey, rawLabel, value) {
-    const key = take3(idTrim(visible(rawKey)), KEY_MAX);
-    if (key === "") return;
-    if (!this.keys.has(key)) {
-      if (this.questions.length >= ONBOARDING_LIMITS.FIELDS) return;
-      this.keys.add(key);
-      const label = take3(kotlinTrim(visible(rawLabel)), ONBOARDING_LIMITS.QUESTION_LABEL);
-      this.questions.push({ key, label: label === "" ? take3(key, ONBOARDING_LIMITS.QUESTION_LABEL) : label });
-    }
-    const answer = cleanAnswer(value);
-    if (answer !== "") this.answers.push([key, answer]);
-  }
-};
-function textOf(value, option = () => null, depth = 0) {
-  if (typeof value === "string") return value;
-  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
-  if (typeof value === "boolean") return value ? "true" : "false";
-  if (depth >= VALUE_DEPTH) return "";
-  const limit = ONBOARDING_LIMITS.TEXT + 1;
-  if (Array.isArray(value)) {
-    let out = "";
-    for (const item of value) {
-      const text = option(item) ?? textOf(item, option, depth + 1);
-      if (kotlinTrim(text) === "") continue;
-      out = out === "" ? text : `${out}, ${text}`;
-      if (out.length > limit) break;
-    }
-    return out;
-  }
-  if (isRecord(value)) {
-    if (own3(value, "url") && typeof value.url === "string") return value.url;
-    let out = "";
-    for (const key of Object.keys(value)) {
-      const text = textOf(value[key], () => null, depth + 1);
-      if (kotlinTrim(text) === "") continue;
-      out = out === "" ? text : `${out} ${text}`;
-      if (out.length > limit) break;
-    }
-    return out;
-  }
-  return "";
-}
-function providerId(value) {
-  const text = typeof value === "string" ? idTrim(value) : typeof value === "number" && Number.isSafeInteger(value) ? String(value) : "";
-  return text === "" || text.length > ID_MAX ? null : text;
-}
-var timeOf = (value) => typeof value === "string" ? parseTimestamp(value) ?? 0 : 0;
-function tally(data, c) {
-  const fields = data.fields.filter(isRecord);
-  const choiceKeys = fields.filter((f) => Array.isArray(f.options) && typeof f.key === "string").map((f) => `${f.key}_`);
-  for (const f of fields) {
-    const key = typeof f.key === "string" ? f.key : "";
-    if (typeof f.value === "boolean" && choiceKeys.some((prefix) => key.startsWith(prefix))) continue;
-    const options = /* @__PURE__ */ new Map();
-    if (Array.isArray(f.options)) {
-      for (const o of f.options) if (isRecord(o) && typeof o.id === "string" && typeof o.text === "string") options.set(o.id, o.text);
-    }
-    const option = (item) => typeof item === "string" ? options.get(item) ?? null : null;
-    c.add(key, typeof f.label === "string" ? f.label : "", textOf(f.value, option));
-  }
-  return providerId(data.responseId) ?? providerId(data.submissionId);
-}
-var TYPEFORM_VALUES = ["text", "email", "phone_number", "number", "boolean", "date", "url", "file_url", "file_urls"];
-function typeformValue(answer) {
-  for (const name of TYPEFORM_VALUES) if (own3(answer, name)) return textOf(answer[name]);
-  if (isRecord(answer.choice)) return textOf([answer.choice.label, answer.choice.other]);
-  if (isRecord(answer.choices)) return textOf([answer.choices.labels, answer.choices.other]);
-  if (isRecord(answer.multi_format)) return textOf(answer.multi_format.text);
-  return "";
-}
-function typeform(response, c) {
-  const labels = /* @__PURE__ */ new Map();
-  const definition = isRecord(response.definition) && Array.isArray(response.definition.fields) ? response.definition.fields : [];
-  const declared = [];
-  for (const f of definition) {
-    if (!isRecord(f) || typeof f.title !== "string") continue;
-    const ref = typeof f.ref === "string" && f.ref !== "" ? f.ref : null;
-    const id = typeof f.id === "string" && f.id !== "" ? f.id : null;
-    if (id !== null) labels.set(`id:${id}`, f.title);
-    if (ref !== null) labels.set(`ref:${ref}`, f.title);
-    if (f.type !== "statement" && (ref ?? id) !== null) declared.push([ref ?? id, f.title]);
-  }
-  const answered = [];
-  for (const a of Array.isArray(response.answers) ? response.answers : []) {
-    if (!isRecord(a) || !isRecord(a.field)) continue;
-    const ref = typeof a.field.ref === "string" && a.field.ref !== "" ? a.field.ref : null;
-    const id = typeof a.field.id === "string" && a.field.id !== "" ? a.field.id : null;
-    const key = ref ?? id;
-    if (key === null) continue;
-    const label = (ref !== null ? labels.get(`ref:${ref}`) : void 0) ?? (id !== null ? labels.get(`id:${id}`) : void 0) ?? key;
-    answered.push([key, label, typeformValue(a)]);
-  }
-  if (isRecord(response.hidden)) {
-    for (const name of Object.keys(response.hidden)) answered.push([`hidden.${name}`, name, textOf(response.hidden[name])]);
-  }
-  const withAnswer = new Set(answered.filter(([, , v]) => cleanAnswer(v) !== "").map(([k]) => k));
-  const all = [...declared];
-  const listed = new Set(declared.map(([k]) => k));
-  for (const [key, label] of answered) if (!listed.has(key)) all.push([key, label]), listed.add(key);
-  let room = ONBOARDING_LIMITS.FIELDS - [...listed].filter((k) => withAnswer.has(k)).length;
-  for (const [key, label] of all) {
-    if (withAnswer.has(key)) c.add(key, label, "");
-    else if (room-- > 0) c.add(key, label, "");
-  }
-  for (const [key, label, value] of answered) c.add(key, label, value);
-  return providerId(response.token);
-}
-var JOTFORM_SKIP = /* @__PURE__ */ new Set(["submissionID", "formID", "ip", "rawRequest", "pretty", "webhookURL", "username", "type"]);
-var JOTFORM_QUESTION = /^q\d+_(.+)$/;
-function jotform(entries, c) {
-  const kept = entries.filter(([k]) => !JOTFORM_SKIP.has(k) && !k.startsWith("event") && !k.startsWith("slug"));
-  const questions = kept.filter(([k]) => JOTFORM_QUESTION.test(k));
-  for (const [key, value] of questions.length > 0 ? questions : kept) {
-    c.add(key, JOTFORM_QUESTION.exec(key)?.[1] ?? key, textOf(value));
-  }
-}
-var objectEntries = (o) => Object.keys(o).map((k) => [k, o[k]]);
-function parseJsonObject(text) {
-  try {
-    const value = JSON.parse(text);
-    return isRecord(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-function utf8Text(raw, dropBom = true) {
-  try {
-    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: !dropBom }).decode(raw);
-    return dropBom && text.charCodeAt(0) === 65279 ? text.slice(1) : text;
-  } catch {
-    return null;
-  }
-}
-function parseHookBody(raw, contentType) {
-  if (!Buffer.isBuffer(raw) || raw.length === 0 || raw.length > HOOK_MAX_BYTES) return null;
-  const mime = mimeOf(contentType);
-  const c = new Collector();
-  let format = "flat";
-  let id = null;
-  let hash;
-  let receivedAt = 0;
-  if (mime === "application/json") {
-    const text = utf8Text(raw);
-    const body = text === null ? null : parseJsonObject(text);
-    if (body === null) return null;
-    hash = sha256Hex2(raw);
-    if (isRecord(body.data) && Array.isArray(body.data.fields)) {
-      format = "tally";
-      id = tally(body.data, c);
-      receivedAt = timeOf(body.data.createdAt);
-    } else if (isRecord(body.form_response)) {
-      format = "typeform";
-      id = typeform(body.form_response, c);
-      receivedAt = timeOf(body.form_response.submitted_at);
-    } else if (own3(body, "submissionID")) {
-      format = "jotform";
-      id = providerId(body.submissionID);
-      const inner = typeof body.rawRequest === "string" ? parseJsonObject(body.rawRequest) : isRecord(body.rawRequest) ? body.rawRequest : null;
-      jotform(objectEntries(inner ?? body), c);
-    } else {
-      for (const [key, value] of objectEntries(body)) c.add(key, key, textOf(value));
-    }
-  } else if (mime === "application/x-www-form-urlencoded" || mime === "multipart/form-data") {
-    let pairs;
-    if (mime === "multipart/form-data") {
-      pairs = multipartPairs(raw, contentType);
-      hash = sha256Hex2(JSON.stringify(pairs));
-    } else {
-      const text = utf8Text(raw);
-      pairs = text === null ? null : [...new URLSearchParams(text)];
-      hash = sha256Hex2(raw);
-    }
-    if (pairs === null) return null;
-    const field2 = (name) => pairs.find(([k]) => k === name)?.[1];
-    const rawRequest = field2("rawRequest");
-    const inner = rawRequest === void 0 ? null : parseJsonObject(rawRequest);
-    if (field2("submissionID") !== void 0 || inner !== null) {
-      format = "jotform";
-      id = providerId(field2("submissionID"));
-      jotform(inner !== null ? objectEntries(inner) : pairs, c);
-    } else {
-      for (const [key, value] of pairs) c.add(key, key, value);
-    }
-  } else {
-    return null;
-  }
-  if (c.answers.length === 0) return null;
-  return { format, responseId: id ?? hash, receivedAt, questions: c.questions, answers: c.answers };
-}
-var counter = (v) => Number.isSafeInteger(v) && v >= 0;
-var rateReadable = (d) => d.schema === SCHEMA3 && counter(d.hour) && counter(d.count) && (d.questions === void 0 || counter(d.questions));
-async function takeHookSlot(db, orgId, now) {
-  const ref = db.doc(`orgs/${orgId}/onboardingPrivate/hookRate`);
-  const hour = Math.floor(now / HOUR_MS);
-  return db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    let count = 0;
-    let questions = 0;
-    if (snap.exists) {
-      const d = snap.data() ?? {};
-      if (!rateReadable(d)) return false;
-      if (d.hour === hour) {
-        count = d.count;
-        questions = d.questions ?? 0;
-      }
-    }
-    if (count >= HOOK_PER_HOUR) return false;
-    tx.set(ref, { schema: SCHEMA3, lastModified: now, hour, count: count + 1, questions });
-    return true;
-  });
-}
-var ANSWER = {
-  ok: { status: 200, body: '{"ok":true}' },
-  badBody: { status: 400, body: '{"error":"bad_request"}' },
-  notFound: { status: 404, body: '{"error":"not_found"}' },
-  method: { status: 405, body: '{"error":"method_not_allowed"}' },
-  tooBig: { status: 413, body: '{"error":"too_large"}' },
-  rate: { status: 429, body: '{"error":"too_many_requests"}' },
-  retry: { status: 500, body: '{"error":"try_again"}' }
-};
-function errorCode8(e) {
-  const code2 = e?.code;
-  return typeof code2 === "number" || typeof code2 === "string" ? String(code2).slice(0, 40) : "unknown";
-}
-var HOOK_NEW_QUESTIONS_PER_HOUR = 10;
-async function addQuestions(db, orgId, questions, now) {
-  const ref = db.doc(`orgs/${orgId}/onboardingConfig/source`);
-  const rateRef = db.doc(`orgs/${orgId}/onboardingPrivate/hookRate`);
-  const hour = Math.floor(now / HOUR_MS);
-  return db.runTransaction(async (tx) => {
-    const [snap, rateSnap] = [await tx.get(ref), await tx.get(rateRef)];
-    const source = snap.exists ? formSourceFromMap(snap.data()) : null;
-    if (sourceKeyOf(source) !== HOOK_KEY) return { linked: false, accepted: /* @__PURE__ */ new Set(), added: 0, capped: 0 };
-    const current = source.questions;
-    const known = new Set(current.map((q) => q.key));
-    const fresh = questions.filter((q) => !known.has(q.key));
-    const first = current.length === 0;
-    const rate = rateSnap.exists ? rateSnap.data() ?? {} : null;
-    const used = rate !== null && rateReadable(rate) && rate.hour === hour ? rate.questions ?? 0 : 0;
-    const budget = first ? Infinity : rate !== null && rateReadable(rate) ? Math.max(0, HOOK_NEW_QUESTIONS_PER_HOUR - used) : 0;
-    const added = fresh.slice(0, Math.max(0, Math.min(budget, ONBOARDING_LIMITS.FIELDS - current.length)));
-    if (added.length > 0) {
-      const merged = [...current, ...added];
-      tx.set(ref, { questions: merged.map((q) => ({ key: q.key, label: q.label })), lastModified: now }, { merge: true });
-      if (!first) tx.set(rateRef, { schema: SCHEMA3, lastModified: now, hour, questions: used + added.length }, { merge: true });
-    }
-    const accepted = /* @__PURE__ */ new Set([...known, ...added.map((q) => q.key)]);
-    return { linked: true, accepted, added: added.length, capped: fresh.length - added.length };
-  });
-}
-async function handleHook(db, req, now) {
-  let orgId = "";
-  let format = "";
-  let code2 = "";
-  let newQuestions = 0;
-  let cappedQuestions = 0;
-  const done = (answer, why) => {
-    code2 = why;
-    logger10.info("onboarding hook", { orgId, status: answer.status, format, code: code2, newQuestions, cappedQuestions });
-    return { status: answer.status, body: answer.body };
-  };
-  if (req.method !== "POST") return done(ANSWER.method, "METHOD");
-  const target = parseHookPath(req.path);
-  if (target === null) return done(ANSWER.notFound, "NOT_FOUND");
-  orgId = target.orgId;
-  const raw = Buffer.isBuffer(req.rawBody) ? req.rawBody : Buffer.alloc(0);
-  if (raw.length > HOOK_MAX_BYTES) return done(ANSWER.tooBig, "TOO_BIG");
-  try {
-    const hook = await db.doc(`orgs/${orgId}/onboardingPrivate/webhook`).get();
-    if (!tokenMatches(target.token, hook.exists ? hook.get("token") : void 0)) return done(ANSWER.notFound, "NOT_FOUND");
-    const [space, sourceSnap] = await Promise.all([
-      db.doc(`orgs/${orgId}/institutionSettings/space_onboarding_enabled`).get(),
-      db.doc(`orgs/${orgId}/onboardingConfig/source`).get()
-    ]);
-    const value = space.exists ? space.get("value") : void 0;
-    const enabled = boolOf(typeof value === "string" ? value : value === true ? "true" : "");
-    const linked = sourceKeyOf(sourceSnap.exists ? formSourceFromMap(sourceSnap.data()) : null) === HOOK_KEY;
-    if (!(enabled && linked)) return done(ANSWER.notFound, "NOT_FOUND");
-    if (!await takeHookSlot(db, orgId, now)) return done(ANSWER.rate, "RATE");
-    const submission = parseHookBody(raw, req.contentType);
-    if (submission === null) return done(ANSWER.badBody, "BAD_BODY");
-    format = submission.format;
-    const q = await addQuestions(db, orgId, submission.questions, now);
-    if (!q.linked) return done(ANSWER.notFound, "NOT_LINKED");
-    newQuestions = q.added;
-    cappedQuestions = q.capped;
-    if (q.capped > 0) code2 = "QUESTIONS_CAPPED";
-    const questions = submission.questions.filter((x) => q.accepted.has(x.key));
-    const answers = submission.answers.filter(([k]) => q.accepted.has(k));
-    let fields;
-    try {
-      fields = await syncFields(db, orgId, questions, false, now, true, HOOK_KEY);
-    } catch (e) {
-      return done(ANSWER.retry, `FIELDS_${errorCode8(e)}`);
-    }
-    if (fields === "NOT_LINKED") return done(ANSWER.notFound, "NOT_LINKED");
-    if (fields === "NO_FIELDS" || fields === "LOCKED") return done(ANSWER.retry, fields);
-    const batch = {
-      kind: "WEBHOOK",
-      sourceId: "hook",
-      title: "",
-      questions,
-      responses: [{ responseId: submission.responseId, receivedAt: submission.receivedAt, answers }],
-      cursor: "",
-      timestamped: false
-    };
-    const outcome = await importResponses(db, orgId, batch, batch.responses, now);
-    if (outcome.code === "NOT_LINKED") return done(ANSWER.notFound, "NOT_LINKED");
-    if (outcome.code !== "") return done(ANSWER.retry, outcome.code);
-    if (outcome.failed > 0) return done(ANSWER.retry, "WRITE_FAILED");
-    const intake = intakeAfterImport(batch, outcome, null, now);
-    if (intake !== null) {
-      try {
-        await recordIntake(db, orgId, HOOK_KEY, intake);
-      } catch (e) {
-        code2 = `INTAKE_${errorCode8(e)}`;
-      }
-    }
-    return done(ANSWER.ok, code2 !== "" ? code2 : outcome.created > 0 ? "" : "EXISTING");
-  } catch (e) {
-    return done(ANSWER.retry, `ERROR_${errorCode8(e)}`);
-  }
 }
 
 // src/index.ts
@@ -4857,7 +4860,7 @@ var onboardingCheck = onSchedule(
   { schedule: "every 15 minutes", region: REGION2, timeoutSeconds: 300, retryCount: 0, memory: "512MiB" },
   async () => {
     const { db } = admin();
-    const hookUrl = hookProbeUrl(REGION2.value(), process.env);
+    const hookUrl = hookProbeUrl(process.env);
     const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now, hookUrl });
     logger11.info("onboarding check done", result);
   }
@@ -4895,6 +4898,7 @@ export {
   HOOK_MAX_BYTES,
   HOOK_NEW_QUESTIONS_PER_HOUR,
   HOOK_PER_HOUR,
+  HOOK_PROBE_PATH,
   HOOK_PROBE_TIMEOUT_MS,
   JsonNumber,
   MAX_RAW_LENGTH,

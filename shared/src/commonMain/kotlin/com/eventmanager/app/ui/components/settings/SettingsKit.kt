@@ -276,7 +276,7 @@ fun SettingsBlock(
 }
 
 @Composable
-private fun RowTexts(title: String, subtitle: String?, modifier: Modifier = Modifier) {
+private fun RowTexts(title: String, subtitle: String?, modifier: Modifier = Modifier, subtitleMaxLines: Int = 2) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             title,
@@ -289,7 +289,7 @@ private fun RowTexts(title: String, subtitle: String?, modifier: Modifier = Modi
                 subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = subtitleMaxLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -309,6 +309,8 @@ fun SettingsRow(
     onClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
+    /** 2 everywhere but where a longer line must stay whole on a phone. */
+    subtitleMaxLines: Int = 2,
 ) {
     Row(
         modifier = Modifier
@@ -333,6 +335,7 @@ fun SettingsRow(
             Modifier
                 .weight(1f)
                 .alpha(if (enabled) 1f else SettingsKitDefaults.DisabledAlpha),
+            subtitleMaxLines,
         )
         when {
             trailing != null -> {
@@ -368,6 +371,8 @@ fun SettingsSwitchRow(
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     expanded: @Composable (ColumnScope.() -> Unit)? = null,
+    /** 2 everywhere but where a longer line must stay whole on a phone. */
+    subtitleMaxLines: Int = 2,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -392,6 +397,7 @@ fun SettingsSwitchRow(
                 Modifier
                     .weight(1f)
                     .alpha(if (enabled) 1f else SettingsKitDefaults.DisabledAlpha),
+                subtitleMaxLines,
             )
             Spacer(Modifier.width(16.dp))
             Switch(checked = checked, onCheckedChange = null, enabled = enabled)

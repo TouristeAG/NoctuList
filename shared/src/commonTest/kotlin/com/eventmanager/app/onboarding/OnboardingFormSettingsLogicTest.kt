@@ -640,19 +640,49 @@ class OnboardingFormSettingsLogicTest {
     fun theServerReadingHasOneStatePerCase() {
         val source = OnboardingFormSource(OnboardingSourceKind.GOOGLE_SHEETS, "$sheetId:0", "Inscriptions", emptyList())
         val key = onboardingSourceKey(source)
-        assertEquals(ServerRead.NotYet, serverRead(serverNote(), source))
-        assertEquals(ServerRead.NotYet, serverRead(serverNote(checkKey = "GOOGLE_FORMS|x", checkAt = now), source))
-        assertEquals(ServerRead.Reads, serverRead(serverNote(checkKey = key, checkAt = now), source))
-        assertEquals(ServerRead.Problem(ServerProblem.NO_ACCESS, "NO_ACCESS"), serverRead(serverNote(checkCode = "NO_ACCESS", checkKey = key), source))
-        assertEquals(ServerRead.Problem(ServerProblem.NO_ACCESS, "NOT_FOUND"), serverRead(serverNote(checkCode = "NOT_FOUND", checkKey = key), source))
-        assertEquals(ServerRead.Problem(ServerProblem.API_DISABLED, "API_DISABLED"), serverRead(serverNote(checkCode = "API_DISABLED", checkKey = key), source))
-        assertEquals(ServerRead.Problem(ServerProblem.NO_TOKEN, "NO_CONSENT"), serverRead(serverNote(checkCode = "NO_CONSENT", checkKey = key), source))
-        assertEquals(ServerRead.Problem(ServerProblem.NO_TOKEN, "TOKEN_SIGN_403"), serverRead(serverNote(checkCode = "TOKEN_SIGN_403", checkKey = key), source))
-        assertEquals(ServerRead.Problem(ServerProblem.OTHER, "WEIRD"), serverRead(serverNote(checkCode = "WEIRD", checkKey = key), source))
+        assertEquals(ServerRead.NotYet, serverRead(serverNote(), source, alive = true))
+        assertEquals(ServerRead.NotYet, serverRead(serverNote(checkKey = "GOOGLE_FORMS|x", checkAt = now), source, alive = true))
+        assertEquals(ServerRead.Reads, serverRead(serverNote(checkKey = key, checkAt = now), source, alive = true))
+        assertEquals(ServerRead.Problem(ServerProblem.NO_ACCESS, "NO_ACCESS"), serverRead(serverNote(checkCode = "NO_ACCESS", checkKey = key), source, alive = true))
+        assertEquals(ServerRead.Problem(ServerProblem.NO_ACCESS, "NOT_FOUND"), serverRead(serverNote(checkCode = "NOT_FOUND", checkKey = key), source, alive = true))
+        assertEquals(ServerRead.Problem(ServerProblem.API_DISABLED, "API_DISABLED"), serverRead(serverNote(checkCode = "API_DISABLED", checkKey = key), source, alive = true))
+        assertEquals(ServerRead.Problem(ServerProblem.NO_TOKEN, "NO_CONSENT"), serverRead(serverNote(checkCode = "NO_CONSENT", checkKey = key), source, alive = true))
+        assertEquals(ServerRead.Problem(ServerProblem.NO_TOKEN, "TOKEN_SIGN_403"), serverRead(serverNote(checkCode = "TOKEN_SIGN_403", checkKey = key), source, alive = true))
+        assertEquals(ServerRead.Problem(ServerProblem.OTHER, "WEIRD"), serverRead(serverNote(checkCode = "WEIRD", checkKey = key), source, alive = true))
         // A code that is not a plain code is shown cleaned, never as written.
-        assertEquals(ServerRead.Problem(ServerProblem.OTHER, "X"), serverRead(serverNote(checkCode = "X: léa@x", checkKey = key), source))
-        assertEquals(ServerRead.NotYet, serverRead(null, source))
+        assertEquals(ServerRead.Problem(ServerProblem.OTHER, "X"), serverRead(serverNote(checkCode = "X: léa@x", checkKey = key), source, alive = true))
+        assertEquals(ServerRead.NotYet, serverRead(null, source, alive = true))
+        // A silent server promises nothing, whatever its last note said.
+        assertEquals(ServerRead.Silent, serverRead(serverNote(checkKey = key, checkAt = now), source, alive = false))
+        assertEquals(ServerRead.Silent, serverRead(serverNote(checkCode = "NO_ACCESS", checkKey = key), source, alive = false))
     }
+
+    @Test
+    fun theLinkedFormIsConnectedOnlyWhenNothingSaysOtherwise() {
+        val form = OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "f", "T", emptyList())
+        val hook = OnboardingFormSource(OnboardingSourceKind.WEBHOOK, "hook", "", emptyList())
+        assertEquals(LinkedPill.CONNECTED, linkedPill(form, CheckStatus.Done(1L, 0)))
+        assertEquals(LinkedPill.CONNECTED, linkedPill(form, CheckStatus.Never))
+        assertEquals(LinkedPill.FAILED, linkedPill(form, CheckStatus.Failed("NO_TAB")))
+        assertEquals(LinkedPill.WAITING, linkedPill(hook, CheckStatus.WaitingForFirstAnswer))
+        assertEquals(LinkedPill.WAITING, linkedPill(hook, CheckStatus.Never))
+        assertEquals(LinkedPill.CONNECTED, linkedPill(hook, CheckStatus.Done(1L, 1)))
+        assertEquals(LinkedPill.FAILED, linkedPill(hook, CheckStatus.Failed("BAD_BODY")))
+    }
+
+    @Test
+    fun theSwitchLineSaysWhatTheServerCanDo() {
+        val alive = serverNote(runAt = now - 60_000L)
+        val silent = serverNote(runAt = now - 46 * 60_000L)
+        assertEquals(ServerSwitchLine.HINT, serverSwitchLine(alive, now, checked = false))
+        assertEquals(ServerSwitchLine.HINT, serverSwitchLine(alive, now, checked = true))
+        assertEquals(ServerSwitchLine.NEEDS_SERVER, serverSwitchLine(null, now, checked = false))
+        assertEquals(ServerSwitchLine.NEEDS_SERVER, serverSwitchLine(serverNote(runAt = 0L), now, checked = true))
+        assertEquals(ServerSwitchLine.SILENT, serverSwitchLine(silent, now, checked = false))
+        // Checked: the line under the switch says it, in the error colour; the subtitle does not repeat it.
+        assertEquals(ServerSwitchLine.HINT, serverSwitchLine(silent, now, checked = true))
+    }
+
 
     @Test
     fun onlyReceivedFieldsWithoutAnyAnswerAreOffered() {

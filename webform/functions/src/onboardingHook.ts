@@ -16,6 +16,13 @@ import {
 import { kotlinTrim } from "./validate";
 
 export const HOOK_MAX_BYTES = 65536;
+
+/**
+ * The path the scheduled check probes through the site (onboardingCheck's hookProbeUrl). Not a valid hook path (its
+ * token is too short), and a GET is answered 405 before anything is read, so a probe costs no read and its log line
+ * says PROBE rather than a refused method.
+ */
+export const HOOK_PROBE_PATH = "/h/probe/x";
 export const HOOK_PER_HOUR = 60;
 const HOUR_MS = 3_600_000;
 const HOOK_KEY = onboardingSourceKey("WEBHOOK", "hook");
@@ -468,7 +475,7 @@ export async function handleHook(db: Firestore, req: HookRequest, now: number): 
     logger.info("onboarding hook", { orgId, status: answer.status, format, code, newQuestions, cappedQuestions });
     return { status: answer.status, body: answer.body };
   };
-  if (req.method !== "POST") return done(ANSWER.method, "METHOD");
+  if (req.method !== "POST") return done(ANSWER.method, req.path === HOOK_PROBE_PATH ? "PROBE" : "METHOD");
   const target = parseHookPath(req.path);
   if (target === null) return done(ANSWER.notFound, "NOT_FOUND");
   orgId = target.orgId;

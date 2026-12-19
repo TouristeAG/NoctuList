@@ -11,9 +11,10 @@ import * as logger from "firebase-functions/logger";
 import { boolOf, institutionSetting, millisOf } from "./common";
 import {
   appendSourceQuestions, cursorAfter, formSourceFromMap, importResponses, intakeAfterFailure, intakeAfterImport,
-  intakeFromMap, onboardingSourceKey, recordIntake, responsesAfterCursor, sourceKeyOf, syncFields, usableCursor,
-  visibleText, type ImportOutcome,
+  intakeFromMap, onboardingSourceKey, questionsWithNew, recordIntake, responsesAfterCursor, sourceKeyOf, syncFields,
+  usableCursor, visibleText, type ImportOutcome,
 } from "./onboarding";
+import { HOOK_PROBE_PATH } from "./onboardingHook";
 import { STATUS_DEADLINE, STATUS_TOO_BIG, googleErrorCode, readForm, readSheet, type ReadOutcome, type TextReply } from "./onboardingReaders";
 import { kotlinTrim } from "./validate";
 
@@ -25,7 +26,7 @@ export interface GoogleDeps {
   timeoutMs?: number;
   /** No Google call is started at or after this time (the run's hard stop); such a call is status -3, `DEADLINE`. */
   stopAt?: number;
-  /** The reception link function's own address (hookProbeUrl), probed once per run; absent or null: not probed. */
+  /** The site's probe address for the reception link (hookProbeUrl), probed once per run; absent or null: not probed. */
   hookUrl?: string | null;
 }
 
@@ -235,11 +236,12 @@ export { googleErrorCode };
 export const HOOK_PROBE_TIMEOUT_MS = 5_000;
 
 /**
- * The reception link function's own address, `https://{region}-{project}.cloudfunctions.net/onboardingHook`, from the
- * region the functions are deployed to and the runtime's project (`GCLOUD_PROJECT`, else `FIREBASE_CONFIG.projectId`,
- * both set by the Firebase deploy). Null when either is unknown or not of the expected shape.
+ * The address the probe asks: the site's own `/h/probe/x` (`https://{project}.web.app`, the site every Firebase project
+ * has), so a 405 proves both that the hook answers the public and that the site routes `/h/**` to it. The project comes
+ * from `GCLOUD_PROJECT`, else `FIREBASE_CONFIG.projectId`, both set by the Firebase deploy. Null when it is unknown or
+ * not of the expected shape.
  */
-export function hookProbeUrl(region: string, env: Readonly<Record<string, string | undefined>>): string | null {
+export function hookProbeUrl(env: Readonly<Record<string, string | undefined>>): string | null {
   let project = env.GCLOUD_PROJECT ?? "";
   if (project === "" && env.FIREBASE_CONFIG !== undefined) {
     try {
@@ -250,15 +252,16 @@ export function hookProbeUrl(region: string, env: Readonly<Record<string, string
       // Not JSON: no project.
     }
   }
-  if (!/^[a-z]+-[a-z]+[0-9]+$/.test(region) || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) return null;
-  return `https://${region}-${project}.cloudfunctions.net/onboardingHook`;
+  if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) return null;
+  return `https://${project}.web.app${HOOK_PROBE_PATH}`;
 }
 
 /**
- * Whether the reception link answers from the internet: one GET without credentials to [url], the function's own
- * address. The function answers 405 to anything but POST, so 405 means it is public (true); 401 or 403 mean the
- * organisation refuses public functions (false); anything else (404 before the function exists, 5xx, a redirect, a
- * timeout, no network) tells nothing (null: the notes keep what they held). [status]: for the log only.
+ * Whether the reception link answers from the internet through the site: one GET without credentials to [url]
+ * ([hookProbeUrl]). The hook answers 405 to anything but POST before any read, so 405 means it is public and routed
+ * (true); 401 or 403 mean the function is not public (false: a policy of the Google organisation, or a role missing
+ * for whoever deployed it); anything else (404 or the site's page without the rewrite, 5xx, a redirect, a timeout, no
+ * network) tells nothing (null: the notes keep what they held). [status]: for the log only.
  */
 export async function probeHook(url: string, deps: Pick<GoogleDeps, "fetch">): Promise<{ hook: boolean | null; status: number }> {
   try {
@@ -420,9 +423,12 @@ async function importLinkedSource(db: Firestore, orgId: string, now: number, dep
   // cards are written. Never by adoption: answers to it may already be stored under its question id (the app's
   // syncFieldsWithSource does the same). Without a fields document only the app can add it (it knows the defaults).
   try {
-    const key = sourceKeyOf(source);
-    await appendSourceQuestions(db, orgId, key, batch.questions, now);
-    await syncFields(db, orgId, batch.questions.map((q) => ({ key: q.key, label: visibleText(q.label) })), false, now, false, key);
+    // Nothing new (the usual run): no transaction at all.
+    if (questionsWithNew(source.questions, batch.questions) !== null) {
+      const key = sourceKeyOf(source);
+      await appendSourceQuestions(db, orgId, key, batch.questions, now);
+      await syncFields(db, orgId, batch.questions.map((q) => ({ key: q.key, label: visibleText(q.label) })), false, now, false, key);
+    }
   } catch (e) {
     logger.warn("onboarding questions not added", { orgId, code: errorCode(e) });
   }

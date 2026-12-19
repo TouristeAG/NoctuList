@@ -547,6 +547,24 @@ test("handleHook: method, size and body errors", async () => {
   assert.equal(cardsOf(db).length, 0);
 });
 
+test("handleHook: the server's probe through the site costs no read and is logged as a probe", async () => {
+  const db = fakeDb(orgDocs());
+  const lines = [];
+  const out = process.stdout.write.bind(process.stdout);
+  process.stdout.write = (chunk) => (lines.push(String(chunk)), true);
+  try {
+    assert.equal((await lib.handleHook(db, { method: "GET", path: lib.HOOK_PROBE_PATH, contentType: "", rawBody: undefined }, NOW)).status, 405);
+    assert.equal((await lib.handleHook(db, post(tallyBody, { method: "GET" }), NOW)).status, 405);
+  } finally {
+    process.stdout.write = out;
+  }
+  assert.deepEqual(db.reads, []);
+  assert.deepEqual(db.writes, []);
+  const text = lines.join("");
+  assert.equal((text.match(/"code":"PROBE"/g) ?? []).length, 1, text);
+  assert.equal((text.match(/"code":"METHOD"/g) ?? []).length, 1, text);
+});
+
 test("handleHook: the sixty first call of the hour answers 429 and the next hour starts again", async () => {
   const db = fakeDb(orgDocs());
   for (let i = 0; i < lib.HOOK_PER_HOUR; i++) {

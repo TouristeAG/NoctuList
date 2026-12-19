@@ -331,7 +331,7 @@ enum class HookState {
     /** The server ran once but not in the last 45 minutes. */
     SERVER_SILENT,
 
-    /** The association's Google organisation does not allow public functions. */
+    /** The server's link did not answer publicly: a policy of the Google organisation, or a missing role. */
     REFUSED,
 
     /** The server could not tell yet whether its link answers from the internet. */
@@ -373,11 +373,16 @@ sealed interface ServerRead {
 
     /** [code]: cleaned with [cleanErrorCode], shown for whoever installed the server. */
     data class Problem(val problem: ServerProblem, val code: String) : ServerRead
+
+    /** The server has not run lately: its last note promises nothing. */
+    data object Silent : ServerRead
 }
 
-fun serverRead(server: OnboardingServerInfo?, source: OnboardingFormSource): ServerRead {
+/** [alive]: [serverAlive] now. A silent server's note is not shown as if it still held. */
+fun serverRead(server: OnboardingServerInfo?, source: OnboardingFormSource, alive: Boolean): ServerRead {
     val key = onboardingSourceKey(source)
     if (server == null) return ServerRead.NotYet
+    if (!alive) return ServerRead.Silent
     if (serverCheckCodeApplies(server, key)) {
         val code = server.checkCode
         val problem = when {
@@ -408,4 +413,44 @@ fun unusedReceivedFields(fields: List<OnboardingField>, people: List<OnboardingP
  * has no field yet.
  */
 fun fieldsNeedSync(fields: List<OnboardingField>, source: OnboardingFormSource?): Boolean =
-    source != null && fieldsForSource(fields, source.questions.map { it.copy(label = visibleText(it.label)) }, detachMissing = false, adopt = false) != fields
+    // The reception link's fields are written by the server, with each answer.
+    source != null && source.kind != OnboardingSourceKind.WEBHOOK && fieldsForSource(fields, source.questions.map { it.copy(label = visibleText(it.label)) }, detachMissing = false, adopt = false) != fields
+
+/** The subtitle of « Vérifier aussi depuis le serveur ». */
+enum class ServerSwitchLine {
+    /** Every 15 minutes, even with no device open. */
+    HINT,
+
+    /** The server never ran: the site is not published with its server. */
+    NEEDS_SERVER,
+
+    /** The server has not run lately. */
+    SILENT,
+}
+
+/**
+ * A server that never ran says so; a silent one says so while the switch is off. With the switch on, the line under it
+ * says the server is silent ([ServerRead.Silent]), so the subtitle keeps the hint rather than repeating it.
+ */
+fun serverSwitchLine(server: OnboardingServerInfo?, now: Long, checked: Boolean): ServerSwitchLine = when {
+    server == null || server.runAt <= 0L -> ServerSwitchLine.NEEDS_SERVER
+    serverAlive(server, now) || checked -> ServerSwitchLine.HINT
+    else -> ServerSwitchLine.SILENT
+}
+
+/** The state shown next to the linked form. */
+enum class LinkedPill {
+    CONNECTED,
+
+    /** The reception link has received nothing yet. */
+    WAITING,
+
+    /** The last check of the form failed: its line says why. */
+    FAILED,
+}
+
+fun linkedPill(source: OnboardingFormSource, status: CheckStatus): LinkedPill = when {
+    status is CheckStatus.Failed -> LinkedPill.FAILED
+    source.kind == OnboardingSourceKind.WEBHOOK && status !is CheckStatus.Done -> LinkedPill.WAITING
+    else -> LinkedPill.CONNECTED
+}

@@ -25,7 +25,9 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -67,7 +69,11 @@ import com.eventmanager.app.onboarding.CheckStatus
 import com.eventmanager.app.onboarding.ChoiceBlock
 import com.eventmanager.app.onboarding.FormChoice
 import com.eventmanager.app.onboarding.FormChoiceState
+import com.eventmanager.app.onboarding.HookAddressRead
+import com.eventmanager.app.onboarding.HookRotation
 import com.eventmanager.app.onboarding.HookState
+import com.eventmanager.app.onboarding.LinkedPill
+import com.eventmanager.app.onboarding.ServerSwitchLine
 import com.eventmanager.app.onboarding.ImportResult
 import com.eventmanager.app.onboarding.LinkOutcome
 import com.eventmanager.app.onboarding.OnboardingFormSource
@@ -80,6 +86,8 @@ import com.eventmanager.app.onboarding.checkLine
 import com.eventmanager.app.onboarding.checkStatus
 import com.eventmanager.app.onboarding.formChoices
 import com.eventmanager.app.onboarding.hookState
+import com.eventmanager.app.onboarding.linkedPill
+import com.eventmanager.app.onboarding.serverSwitchLine
 import com.eventmanager.app.onboarding.localCheckLine
 import com.eventmanager.app.onboarding.onboardingSourceKey
 import com.eventmanager.app.onboarding.serverAlive
@@ -113,11 +121,10 @@ private sealed interface FormDialog {
     data object NewHookLink : FormDialog
 }
 
-/** The reception link's address for the organisation admin: read from the server, shown, or not readable. */
+/** The reception link's address for the organisation admin: being read, then as read ([HookAddressRead]). */
 private sealed interface HookAddress {
     data object Loading : HookAddress
-    data class Shown(val address: String) : HookAddress
-    data object Failed : HookAddress
+    data class Read(val read: HookAddressRead) : HookAddress
 }
 
 private fun isGoogle(kind: OnboardingSourceKind) =
@@ -172,18 +179,20 @@ fun OnboardingFormBlock(
     val showHookAddress = linked?.kind == OnboardingSourceKind.WEBHOOK && canEdit
     LaunchedEffect(service, onboardingSourceKey(linked), showHookAddress, hookReload) {
         if (!showHookAddress) return@LaunchedEffect
-        if (hookAddress is HookAddress.Shown && hookReload == 0) return@LaunchedEffect
+        if ((hookAddress as? HookAddress.Read)?.read is HookAddressRead.Shown && hookReload == 0) return@LaunchedEffect
         hookAddress = HookAddress.Loading
-        hookAddress = viewModel.onboardingHookAddress()?.let { HookAddress.Shown(it) } ?: HookAddress.Failed
+        hookAddress = HookAddress.Read(viewModel.onboardingHookAddress())
     }
     val hookFailed = stringResource(Res.string.onboarding_form_hook_failed)
     val hookNewFailed = stringResource(Res.string.onboarding_form_hook_new_failed)
+    val hookNewUnknown = stringResource(Res.string.onboarding_form_hook_new_unknown)
+    val hookForgetFailed = stringResource(Res.string.onboarding_form_hook_forget_failed)
     val createHook: () -> Unit = {
         hookBusy = true
         scope.launch {
             try {
                 val address = viewModel.createOnboardingHook()
-                if (address == null) dialog = FormDialog.Message(hookFailed) else hookAddress = HookAddress.Shown(address)
+                if (address == null) dialog = FormDialog.Message(hookFailed) else hookAddress = HookAddress.Read(HookAddressRead.Shown(address))
             } finally {
                 hookBusy = false
             }
@@ -213,9 +222,8 @@ fun OnboardingFormBlock(
                 dialog = if (linked != null) FormDialog.ConfirmChange(kind) else FormDialog.Link(kind)
             }
             FormChoice.WEBHOOK -> when {
-                !canAct || hookBusy -> Unit
-                // Already the reception link: choosing it again is « Nouveau lien ».
-                linked?.kind == OnboardingSourceKind.WEBHOOK -> dialog = FormDialog.NewHookLink
+                // Already the reception link: « Nouveau lien » is its own button, under the address.
+                !canAct || hookBusy || linked?.kind == OnboardingSourceKind.WEBHOOK -> Unit
                 hook != HookState.AVAILABLE -> Unit
                 linked != null -> dialog = FormDialog.ConfirmHookChange
                 else -> createHook()
@@ -230,6 +238,8 @@ fun OnboardingFormBlock(
     val hookReason = hookReasonText(hook)
 
     SettingsBlock(title = stringResource(Res.string.onboarding_settings_form)) {
+        // Why every action of the block is off: the fields were written by a newer app.
+        if (fieldsLocked && canEdit) FieldsLockedLine()
         if (linked == null) {
             val arrival = board?.let { b -> b.columns.firstOrNull { it.id == b.arrivalColumnId }?.name }.orEmpty()
             if (arrival.isNotBlank()) {
@@ -260,19 +270,23 @@ fun OnboardingFormBlock(
         } else {
             LinkedSourceRow(
                 source = linked,
+                pill = linkedPill(linked, checkStatus(linked, intake, ability, checking)),
                 canChange = canEdit,
                 changeEnabled = canAct,
+                changing = changing,
                 onChange = { changing = !changing },
             )
             if (changing && canEdit) {
                 choices.filter { it.choice != FormChoice.CSV }.forEach { state ->
                     key(state.choice) {
                         SettingsDivider()
+                        val selected = choiceKind(state.choice) == linked.kind
                         ChoiceRow(
                             state,
-                            enabled = canAct,
+                            // The linked reception link is not chosen again: its row only shows it is the one.
+                            enabled = canAct && !(selected && state.choice == FormChoice.WEBHOOK),
                             busy = state.choice == FormChoice.WEBHOOK && hookBusy,
-                            selected = choiceKind(state.choice) == linked.kind,
+                            selected = selected,
                             reason = if (state.choice == FormChoice.WEBHOOK && linked.kind != OnboardingSourceKind.WEBHOOK) hookReason else null,
                             onClick = { choose(state.choice) },
                         )
@@ -306,19 +320,22 @@ fun OnboardingFormBlock(
                 SettingsSwitchRow(
                     title = stringResource(Res.string.onboarding_form_server_check),
                     // Without a live server the line says why it cannot be turned on; it can always be turned off.
-                    subtitle = if (alive) {
-                        stringResource(Res.string.onboarding_form_server_check_hint)
-                    } else {
-                        stringResource(if (server == null || server?.runAt == 0L) Res.string.onboarding_form_needs_server else Res.string.onboarding_form_server_silent)
-                    },
+                    subtitle = stringResource(
+                        when (serverSwitchLine(server, now, serverCheck)) {
+                            ServerSwitchLine.HINT -> Res.string.onboarding_form_server_check_hint
+                            ServerSwitchLine.NEEDS_SERVER -> Res.string.onboarding_form_needs_server
+                            ServerSwitchLine.SILENT -> Res.string.onboarding_form_server_silent
+                        },
+                    ),
                     checked = serverCheck,
                     enabled = canAct && (serverCheck || alive),
                     onCheckedChange = { viewModel.setOnboardingServerCheck(it) },
+                    subtitleMaxLines = 3,
                 )
                 val note = server
                 if (serverCheck && note != null && note.runAt > 0L) {
                     SettingsDivider()
-                    ServerAccountSection(note, linked)
+                    ServerAccountSection(note, linked, alive)
                 }
             }
 
@@ -371,8 +388,14 @@ fun OnboardingFormBlock(
             if (consentHere) {
                 SettingsDivider()
                 InfoRow(
-                    title = stringResource(Res.string.onboarding_form_consent),
-                    lines = if (consentRefused) listOf(stringResource(Res.string.onboarding_form_consent_refused) to true) else emptyList(),
+                    title = stringResource(Res.string.onboarding_form_consent_title),
+                    lines = listOf(
+                        if (consentRefused) {
+                            stringResource(Res.string.onboarding_form_consent_refused) to true
+                        } else {
+                            stringResource(Res.string.onboarding_form_consent) to false
+                        },
+                    ),
                     trailing = {
                         FilledTonalButton(
                             onClick = {
@@ -411,8 +434,14 @@ fun OnboardingFormBlock(
                     title = stringResource(Res.string.onboarding_form_reimport),
                     // Where this device cannot read Google, the hint still says that hand-corrected values never change.
                     subtitle = stringResource(
-                        if (googleSupported) Res.string.onboarding_form_reimport_hint else Res.string.onboarding_form_reimport_hint_computer,
+                        when {
+                            !googleSupported -> Res.string.onboarding_form_reimport_hint_computer
+                            // Dimmed for a reason the row says.
+                            ability == CheckAbility.CONSENT_NEEDED -> Res.string.onboarding_form_reimport_needs_consent
+                            else -> Res.string.onboarding_form_reimport_hint
+                        },
                     ),
+                    subtitleMaxLines = 3,
                     onClick = { if (canReimport) dialog = FormDialog.ConfirmReimport },
                     enabled = canReimport,
                     trailing = if (reimportBusy) {
@@ -508,8 +537,22 @@ fun OnboardingFormBlock(
                 hookBusy = true
                 scope.launch {
                     try {
-                        val address = viewModel.rotateOnboardingHook(forget)
-                        if (address == null) dialog = FormDialog.Message(hookNewFailed) else hookAddress = HookAddress.Shown(address)
+                        // Worded from the secret the server holds after the attempt, never from a later step's result.
+                        when (val outcome = viewModel.rotateOnboardingHook(forget)) {
+                            is HookRotation.Done -> {
+                                hookAddress = HookAddress.Read(HookAddressRead.Shown(outcome.address))
+                                if (outcome.forgetFailed) dialog = FormDialog.Message(hookForgetFailed)
+                            }
+                            is HookRotation.Unchanged -> {
+                                hookAddress = HookAddress.Read(HookAddressRead.Shown(outcome.address))
+                                dialog = FormDialog.Message(hookNewFailed)
+                            }
+                            HookRotation.Unknown -> {
+                                hookAddress = HookAddress.Read(HookAddressRead.Unreadable)
+                                dialog = FormDialog.Message(hookNewUnknown)
+                            }
+                            HookRotation.Refused -> dialog = FormDialog.Message(hookNewFailed)
+                        }
                     } finally {
                         hookBusy = false
                     }
@@ -557,9 +600,9 @@ private fun HookSection(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            when (address) {
-                HookAddress.Loading -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                HookAddress.Failed -> Row(verticalAlignment = Alignment.CenterVertically) {
+            when (val read = (address as? HookAddress.Read)?.read) {
+                null -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                HookAddressRead.Unreadable -> Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(Res.string.onboarding_form_hook_unreadable),
                         style = MaterialTheme.typography.bodyMedium,
@@ -568,7 +611,13 @@ private fun HookSection(
                     )
                     TextButton(onClick = onRetry) { Text(stringResource(Res.string.onboarding_retry)) }
                 }
-                is HookAddress.Shown -> CopyField(address.address, monospace = true)
+                // No secret on the server: reading again cannot help, « Nouveau lien » below makes one.
+                HookAddressRead.Absent -> Text(
+                    stringResource(Res.string.onboarding_form_hook_absent),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                is HookAddressRead.Shown -> CopyField(read.address, monospace = true)
             }
         }
         // The address keeps working while the server is silent: the line only says what is wrong.
@@ -621,20 +670,20 @@ private fun HookSection(
  * the server's own last reading of this form and whether some of its answers could not be saved.
  */
 @Composable
-private fun ServerAccountSection(server: OnboardingServerInfo, source: OnboardingFormSource) {
+private fun ServerAccountSection(server: OnboardingServerInfo, source: OnboardingFormSource, alive: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = SettingsKitDefaults.RowHorizontalPadding, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            stringResource(Res.string.onboarding_form_server_account),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
         if (server.account.isNotBlank()) {
+            Text(
+                stringResource(Res.string.onboarding_form_server_account),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             CopyField(server.account, monospace = false)
             Text(
                 stringResource(
@@ -644,7 +693,8 @@ private fun ServerAccountSection(server: OnboardingServerInfo, source: Onboardin
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val (line, error) = when (val read = serverRead(server, source)) {
+        val (line, error) = when (val read = serverRead(server, source, alive)) {
+            ServerRead.Silent -> stringResource(Res.string.onboarding_form_server_silent) to true
             ServerRead.NotYet -> stringResource(Res.string.onboarding_form_server_waiting) to false
             ServerRead.Reads -> stringResource(Res.string.onboarding_form_server_reads) to false
             is ServerRead.Problem -> when (read.problem) {
@@ -687,13 +737,17 @@ private fun CopyField(text: String, monospace: Boolean) {
             .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SelectionContainer(Modifier.weight(1f)) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = if (monospace) FontFamily.Monospace else null,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+        // The weight sits on a plain Box (SelectionContainer does not pass it on): the text wraps there, and the
+        // button keeps its size at every width.
+        Box(Modifier.weight(1f)) {
+            SelectionContainer {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = if (monospace) FontFamily.Monospace else null,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
         Spacer(Modifier.width(8.dp))
         FilledTonalButton(
@@ -831,11 +885,10 @@ private fun ChoiceRow(
             .padding(horizontal = SettingsKitDefaults.RowHorizontalPadding, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.weight(1f).alpha(if (active || busy || selected) 1f else SettingsKitDefaults.DisabledAlpha),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SourceTile(kindIcon(choiceKind(state.choice)), strong = selected)
+        // Dimmed: the tile and the name. The line under them stays readable: for a blocked choice it says why.
+        val dim = Modifier.alpha(if (active || busy || selected) 1f else SettingsKitDefaults.DisabledAlpha)
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Box(dim) { SourceTile(kindIcon(choiceKind(state.choice)), strong = selected) }
             Spacer(Modifier.width(14.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -843,11 +896,13 @@ private fun ChoiceRow(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
+                    modifier = dim,
                 )
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = if (state.blocked != null) Modifier else dim,
                 )
             }
         }
@@ -862,7 +917,8 @@ private fun ChoiceRow(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),
             )
-        } else {
+        } else if (state.blocked == null) {
+            // A blocked choice has no chevron: nothing happens on a tap.
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
@@ -875,14 +931,30 @@ private fun ChoiceRow(
 
 /** The linked form: tile, title (the kind's name when it has none), « Google Forms, 9 questions », « Connecté », « Changer ». */
 @Composable
-private fun LinkedSourceRow(source: OnboardingFormSource, canChange: Boolean, changeEnabled: Boolean, onChange: () -> Unit) {
+private fun LinkedSourceRow(
+    source: OnboardingFormSource,
+    pill: LinkedPill,
+    canChange: Boolean,
+    changeEnabled: Boolean,
+    changing: Boolean,
+    onChange: () -> Unit,
+) {
     val name = kindName(source.kind)
     val title = source.title.ifBlank { name }
-    val summary = formSummaryText(name, source.questions.size)
-    val pill: @Composable () -> Unit = { ConnectedPill() }
+    // Without a title the kind is the title: the line under it gives only the count, and nothing before a question.
+    val count = source.questions.size
+    val summary = when {
+        source.title.isNotBlank() -> formSummaryText(name, count)
+        count == 0 -> null
+        count == 1 -> stringResource(Res.string.onboarding_form_questions_one)
+        else -> stringResource(Res.string.onboarding_form_questions_many, count)
+    }
+    val pillView: @Composable () -> Unit = { LinkedStatePill(pill) }
     val change: @Composable () -> Unit = {
         if (canChange) {
-            TextButton(onClick = onChange, enabled = changeEnabled) { Text(stringResource(Res.string.onboarding_form_change)) }
+            TextButton(onClick = onChange, enabled = changeEnabled) {
+                Text(stringResource(if (changing) Res.string.close else Res.string.onboarding_form_change))
+            }
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -904,18 +976,24 @@ private fun LinkedSourceRow(source: OnboardingFormSource, canChange: Boolean, ch
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (summary != null) {
+                    Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (compact) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                        pill()
-                        Spacer(Modifier.weight(1f))
+                    // The pill takes the width it needs (all of it if it must), « Changer » stays at the end.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    ) {
+                        Box(Modifier.weight(1f, fill = false)) { pillView() }
                         change()
                     }
                 }
             }
             if (!compact) {
                 Spacer(Modifier.width(12.dp))
-                pill()
+                pillView()
                 Spacer(Modifier.width(4.dp))
                 change()
             }
@@ -923,24 +1001,45 @@ private fun LinkedSourceRow(source: OnboardingFormSource, canChange: Boolean, ch
     }
 }
 
-/** « Connecté », green, with a check as in the mockup. */
+/**
+ * « Connecté », green with a check as in the mockup, only when nothing says otherwise: « Erreur » in the error colours
+ * after a failed check (its line says why), « En attente » on a reception link that has received
+ * nothing yet.
+ */
 @Composable
-private fun ConnectedPill() {
-    val colors = pillColors(PillTone.OK)
+private fun LinkedStatePill(pill: LinkedPill) {
+    val scheme = MaterialTheme.colorScheme
+    val (container, content) = when (pill) {
+        LinkedPill.CONNECTED -> pillColors(PillTone.OK).let { it.container to it.content }
+        LinkedPill.WAITING -> pillColors(PillTone.NEUTRAL).let { it.container to it.content }
+        LinkedPill.FAILED -> scheme.errorContainer to scheme.onErrorContainer
+    }
+    val icon = when (pill) {
+        LinkedPill.CONNECTED -> Icons.Filled.Check
+        LinkedPill.WAITING -> Icons.Outlined.Schedule
+        LinkedPill.FAILED -> Icons.Outlined.ErrorOutline
+    }
     Row(
         modifier = Modifier
-            .background(colors.container, RoundedCornerShape(8.dp))
+            .background(container, RoundedCornerShape(8.dp))
             .padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Check, contentDescription = null, tint = colors.content, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
         Text(
-            stringResource(Res.string.onboarding_form_connected),
+            stringResource(
+                when (pill) {
+                    LinkedPill.CONNECTED -> Res.string.onboarding_form_connected
+                    LinkedPill.WAITING -> Res.string.onboarding_form_pill_waiting
+                    LinkedPill.FAILED -> Res.string.onboarding_form_pill_failed
+                },
+            ),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
-            color = colors.content,
-            maxLines = 1,
+            color = content,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1011,4 +1110,28 @@ private fun AdminOnlyLine() {
             bottom = 14.dp,
         ),
     )
+}
+
+/** Why the block's actions are off while the fields were written by a newer app (as the « Champs » block says). */
+@Composable
+internal fun FieldsLockedLine() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = SettingsKitDefaults.RowHorizontalPadding, end = SettingsKitDefaults.RowHorizontalPadding, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            Icons.Outlined.WarningAmber,
+            contentDescription = null,
+            tint = pillColors(PillTone.ATTENTION).content,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            stringResource(Res.string.onboarding_fields_locked),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

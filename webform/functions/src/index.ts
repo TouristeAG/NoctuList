@@ -57,7 +57,7 @@ export {
 } from "./onboardingReaders";
 export type { TextReply, TextGet, ReadOutcome, SheetMeta, FormsForm, FormsPage } from "./onboardingReaders";
 export { sheetZone, zoneOf, localToEpoch } from "./zones";
-export { HOOK_MAX_BYTES, HOOK_PER_HOUR, HOOK_NEW_QUESTIONS_PER_HOUR, parseHookPath, tokenMatches, parseMultipart, parseHookBody, takeHookSlot, handleHook } from "./onboardingHook";
+export { HOOK_MAX_BYTES, HOOK_PROBE_PATH, HOOK_PER_HOUR, HOOK_NEW_QUESTIONS_PER_HOUR, parseHookPath, tokenMatches, parseMultipart, parseHookBody, takeHookSlot, handleHook } from "./onboardingHook";
 export type { HookSubmission, HookRequest } from "./onboardingHook";
 export type {
   OnboardingKind, OnboardingSourceKind, OnboardingTarget, OnboardingQuestion, RawResponse, ImportBatch, FieldDoc,
@@ -217,7 +217,7 @@ export const onboardingCheck = onSchedule(
   async () => {
     const { db } = admin();
     // The reception link's own address, probed once per run so the app knows whether it answers publicly.
-    const hookUrl = hookProbeUrl(REGION.value(), process.env);
+    const hookUrl = hookProbeUrl(process.env);
     const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now, hookUrl });
     logger.info("onboarding check done", result);
   },

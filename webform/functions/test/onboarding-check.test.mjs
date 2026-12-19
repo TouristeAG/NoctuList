@@ -387,6 +387,8 @@ function fakeDb(initial = {}) {
     docs, refused, writes, broken, updated,
     /** What a transaction reads at a path instead of the stored document (the query still sees the stored one). */
     txView: new Map(),
+    /** Every path a transaction read, in order. */
+    txReads: [],
     doc: ref,
     collection: (path) => ({
       ...query(path),
@@ -397,6 +399,7 @@ function fakeDb(initial = {}) {
       const result = await fn({
         get: async (r) => {
           check(r.path);
+          db.txReads.push(r.path);
           if (!db.txView.has(r.path)) return snap(r.path);
           const data = db.txView.get(r.path);
           return { exists: true, id: r.path.split("/").pop(), updateTime: { toMillis: () => 0 }, data: () => structuredClone(data), get: (f) => data[f] };
@@ -839,10 +842,13 @@ test("a question added to the sheet since the link reaches the stored form and g
   const card = db.docs.get(`orgs/${ORG}/onboardingPeople/${lib.responseDocId("GOOGLE_SHEETS", `${SID}:123`, "t4006786503")}`);
   assert.equal(card.fields[emailId], "lea@example.org");
   assert.equal(card.fields.f_email, undefined);
-  // A second run adds nothing.
+  // A second run adds nothing, and does not read the stored form and fields again to add questions
   const writes = db.writes.length;
+  db.txReads.length = 0;
   await lib.checkOrganisation(db, ORG, NOW + 1, depsOf(fakeGoogle({ api: sheetApi() })));
   assert.equal(db.writes.filter((p) => p.endsWith("/source") || p.endsWith("/fields")).length, db.writes.slice(0, writes).filter((p) => p.endsWith("/source") || p.endsWith("/fields")).length);
+  // (the intake's own transaction still reads the source once, to check the form is the linked one).
+  assert.deepEqual(db.txReads.filter((p) => p.endsWith("/source") || p.endsWith("/fields")), [`${C()}/source`]);
 });
 
 test("without a fields document the server lists the new question but leaves the fields to the app", async () => {
@@ -866,21 +872,20 @@ test("new questions are added to the linked form only, after the others, never r
   assert.equal(await lib.appendSourceQuestions(db, ORG, key, incoming, NOW), 0);
 });
 
-test("the probe's address comes from the region and the project", () => {
-  assert.equal(lib.hookProbeUrl("europe-west6", { GCLOUD_PROJECT: "noctulist-asso" }), "https://europe-west6-noctulist-asso.cloudfunctions.net/onboardingHook");
-  assert.equal(lib.hookProbeUrl("europe-west1", { FIREBASE_CONFIG: JSON.stringify({ projectId: "asso-123" }) }), "https://europe-west1-asso-123.cloudfunctions.net/onboardingHook");
-  for (const [region, env] of [
-    ["europe-west1", {}],
-    ["europe-west1", { FIREBASE_CONFIG: "not json" }],
-    ["europe-west1", { GCLOUD_PROJECT: "Bad_Project" }],
-    ["europe-west1", { GCLOUD_PROJECT: "evil.com/x" }],
-    ["../x", { GCLOUD_PROJECT: "noctulist-asso" }],
-    ["", { GCLOUD_PROJECT: "noctulist-asso" }],
-  ]) assert.equal(lib.hookProbeUrl(region, env), null, `${region} ${JSON.stringify(env)}`);
+test("the probe goes through the site, so it also proves the /h/** rewrite", () => {
+  assert.equal(lib.hookProbeUrl({ GCLOUD_PROJECT: "noctulist-asso" }), "https://noctulist-asso.web.app/h/probe/x");
+  assert.equal(lib.hookProbeUrl({ FIREBASE_CONFIG: JSON.stringify({ projectId: "asso-123" }) }), "https://asso-123.web.app/h/probe/x");
+  assert.equal(lib.HOOK_PROBE_PATH, "/h/probe/x");
+  for (const env of [
+    {},
+    { FIREBASE_CONFIG: "not json" },
+    { GCLOUD_PROJECT: "Bad_Project" },
+    { GCLOUD_PROJECT: "evil.com/x" },
+  ]) assert.equal(lib.hookProbeUrl(env), null, JSON.stringify(env));
 });
 
 test("the reception link is probed once per run and the note says what it answered", async () => {
-  const HOOK = "https://europe-west6-noctulist-asso.cloudfunctions.net/onboardingHook";
+  const HOOK = "https://noctulist-asso.web.app/h/probe/x";
   const run = async (db, reply) => {
     const g = fakeGoogle({ api: sheetApi() });
     const probes = [];
@@ -928,15 +933,15 @@ test("the probe logs its status only", async () => {
   const out = process.stdout.write.bind(process.stdout);
   process.stdout.write = (chunk) => (lines.push(String(chunk)), true);
   try {
-    const r = await lib.probeHook("https://europe-west1-p-12345.cloudfunctions.net/onboardingHook", { fetch: async () => new Response("secret body", { status: 403 }) });
+    const r = await lib.probeHook("https://p-12345.web.app/h/probe/x", { fetch: async () => new Response("secret body", { status: 403 }) });
     assert.deepEqual(r, { hook: false, status: 403 });
     assert.deepEqual(await lib.probeHook("https://x", { fetch: async () => { throw new Error("secret"); } }), { hook: null, status: 0 });
-    await lib.runOnboardingCheck(fakeDb({}), NOW, { fetch: async () => new Response("secret body", { status: 405 }), now: () => NOW, hookUrl: "https://europe-west1-p-12345.cloudfunctions.net/onboardingHook" });
+    await lib.runOnboardingCheck(fakeDb({}), NOW, { fetch: async () => new Response("secret body", { status: 405 }), now: () => NOW, hookUrl: "https://p-12345.web.app/h/probe/x" });
   } finally {
     process.stdout.write = out;
   }
   const text = lines.join("");
   assert.equal(text.includes("secret"), false);
-  assert.equal(text.includes("cloudfunctions.net"), false);
+  assert.equal(text.includes("web.app"), false);
   assert.ok(text.includes("405"));
 });

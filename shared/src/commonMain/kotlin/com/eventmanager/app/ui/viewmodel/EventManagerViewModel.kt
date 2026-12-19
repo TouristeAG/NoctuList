@@ -4077,7 +4077,9 @@ class EventManagerViewModel(
                 while (!isOnboardingServerReachable()) delay(ONBOARDING_PURGE_RETRY_MS)
                 startOnboardingCheck(service)
             },
-            viewModelScope.launch { syncOnboardingFields(service) },
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) { onboardingAdminActions(service).syncFieldsWhenNeeded(ONBOARDING_PURGE_RETRY_MS) }
+            },
             viewModelScope.launch {
                 service.loaded.first { it }
                 // Once per start, on server-confirmed state: wait until the server answers.
@@ -4093,26 +4095,14 @@ class EventManagerViewModel(
 
     private fun isOnboardingServerReachable(): Boolean = syncCoordinator?.isFirebaseServerReachable() == true
 
-    /**
-     * Whenever the linked form lists a question that has no field (a question added after the link: a device check or
-     * the server's check stored its answers under its question id, the server's check lists it in the form), the
-     * organisation admin's device adds the field ([com.eventmanager.app.onboarding.OnboardingService.syncFieldsWithSource]).
-     * Other admins cannot write the fields: the answers wait for the organisation admin, nothing is lost. Asked once per
-     * board session; retried every 30 s while the server is out of reach or the update lock is engaged.
-     */
-    private suspend fun syncOnboardingFields(service: com.eventmanager.app.onboarding.OnboardingService) {
-        var orgAdmin: Boolean? = null
-        combine(service.loaded, service.source, service.fields, service.fieldsLocked) { loaded, source, fields, locked ->
-            loaded && !locked && com.eventmanager.app.onboarding.fieldsNeedSync(fields, source)
-        }.distinctUntilChanged().collectLatest { needed ->
-            if (!needed) return@collectLatest
-            while (RequiredUpdateLock.isEngaged || !isOnboardingServerReachable()) delay(ONBOARDING_PURGE_RETRY_MS)
-            val admin = orgAdmin ?: isOnboardingOrgAdmin(service).also { orgAdmin = it }
-            if (!admin) return@collectLatest
-            runCatching { withContext(Dispatchers.IO) { service.syncFieldsWithSource() } }
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-        }
-    }
+    /** The reception link's actions and the field sync for [service], with this view model's guards. */
+    private fun onboardingAdminActions(service: com.eventmanager.app.onboarding.OnboardingService) =
+        com.eventmanager.app.onboarding.OnboardingAdminActions(
+            service = service,
+            canWrite = { !RequiredUpdateLock.isEngaged && isOnboardingServerReachable() && _onboardingService.value === service },
+            isOrgAdmin = { isOnboardingOrgAdmin(service) },
+            siteOrigin = { guestFormSiteOrigin() },
+        )
 
     /**
      * Asks once whether rules 26 are published for [org]. Ready: the service starts. Outdated: the
@@ -4357,60 +4347,28 @@ class EventManagerViewModel(
 
     // The reception link (organisation admin only: the rules keep its secret to them; the view model checks first).
 
-    /** The service when a change by the organisation admin may be written now; null otherwise. */
-    private suspend fun onboardingAdminService(): com.eventmanager.app.onboarding.OnboardingService? {
-        val service = _onboardingService.value ?: return null
-        if (RequiredUpdateLock.isEngaged || !isOnboardingServerReachable()) return null
-        if (service.fieldsLocked.value) return null
-        return service.takeIf { isOnboardingOrgAdmin(it) }
-    }
-
-    /**
-     * Creates the reception link: a new secret, the link as the linked source, and the fields document. Only when the
-     * server's link answers publicly ([com.eventmanager.app.onboarding.hookAvailable]). The address, null when it
-     * could not be created.
-     */
+    /** Creates the reception link; its address, null when it could not be created ([OnboardingAdminActions.create]). */
     suspend fun createOnboardingHook(): String? {
-        val service = onboardingAdminService() ?: return null
-        val origin = guestFormSiteOrigin()
-        if (!com.eventmanager.app.onboarding.hookAvailable(service.server.value, origin, System.currentTimeMillis())) return null
-        val token = com.eventmanager.app.onboarding.newHookToken()
-        val created = withContext(Dispatchers.IO) { service.createWebhook(token) }
-        return if (created) com.eventmanager.app.onboarding.hookAddress(origin, service.orgId, token) else null
-    }
-
-    /**
-     * « Nouveau lien »: a new secret for the linked reception link, so the old address stops at once. With
-     * [forgetQuestions], the questions received so far are forgotten and the received fields without any answer go
-     * (after a leaked link). Works while the server is silent too: closing a leaked address must not wait for it.
-     * The new address, null when the secret could not be changed. A refused clean-up still returns the address.
-     */
-    suspend fun rotateOnboardingHook(forgetQuestions: Boolean): String? {
-        val service = onboardingAdminService() ?: return null
-        if (service.source.value?.kind != com.eventmanager.app.onboarding.OnboardingSourceKind.WEBHOOK) return null
-        val origin = guestFormSiteOrigin()
-        if (origin.isBlank()) return null
-        val token = com.eventmanager.app.onboarding.newHookToken()
-        return withContext(Dispatchers.IO) {
-            if (!service.createWebhook(token)) return@withContext null
-            if (forgetQuestions) service.forgetWebhookQuestions()
-            com.eventmanager.app.onboarding.hookAddress(origin, service.orgId, token)
-        }
-    }
-
-    /** The reception link's address, read from the server; null when there is none or it cannot be read here. */
-    suspend fun onboardingHookAddress(): String? {
         val service = _onboardingService.value ?: return null
-        val origin = guestFormSiteOrigin()
-        if (origin.isBlank() || !isOnboardingOrgAdmin(service)) return null
-        val token = withContext(Dispatchers.IO) { service.webhookToken() } ?: return null
-        return com.eventmanager.app.onboarding.hookAddress(origin, service.orgId, token)
+        return withContext(Dispatchers.IO) { onboardingAdminActions(service).create() }
+    }
+
+    /** « Nouveau lien », worded from the secret the server holds afterwards ([OnboardingAdminActions.rotate]). */
+    suspend fun rotateOnboardingHook(forgetQuestions: Boolean): com.eventmanager.app.onboarding.HookRotation {
+        val service = _onboardingService.value ?: return com.eventmanager.app.onboarding.HookRotation.Refused
+        return withContext(Dispatchers.IO) { onboardingAdminActions(service).rotate(forgetQuestions) }
+    }
+
+    /** The reception link's address, read from the server ([OnboardingAdminActions.address]). */
+    suspend fun onboardingHookAddress(): com.eventmanager.app.onboarding.HookAddressRead {
+        val service = _onboardingService.value ?: return com.eventmanager.app.onboarding.HookAddressRead.Unreadable
+        return withContext(Dispatchers.IO) { onboardingAdminActions(service).address() }
     }
 
     /** Removes the reception link's received fields that hold no answer. How many went; null when refused. */
     suspend fun removeOnboardingUnusedFields(): Int? {
-        val service = onboardingAdminService() ?: return null
-        return withContext(Dispatchers.IO) { service.removeUnusedReceivedFields() }
+        val service = _onboardingService.value ?: return null
+        return withContext(Dispatchers.IO) { onboardingAdminActions(service).removeUnusedFields() }
     }
 
     /** Null while no board runs here, the update lock is engaged or the server does not answer. */
