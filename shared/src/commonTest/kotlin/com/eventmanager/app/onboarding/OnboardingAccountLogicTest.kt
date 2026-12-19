@@ -82,6 +82,18 @@ class OnboardingAccountLogicTest {
     }
 
     @Test
+    fun aFormOfAnotherCardIsIgnored() {
+        // A form whose id is not the card's (a stale or misrouted document) says nothing about this card.
+        for (status in listOf("OPEN", "REVIEW", "SUBMITTED", "PROCESSING", "REFUSED", "CANCELLED")) {
+            val other = form(status, formId = "form-2")
+            assertEquals(accountState(sent, null, true, sentAt + 1), accountState(sent, other, true, sentAt + 1), status)
+            assertEquals(accountState(sent, null, true, expires), accountState(sent, other, true, expires), status)
+            assertEquals(accountState(sent, null, false, sentAt + 1), accountState(sent, other, false, sentAt + 1), status)
+        }
+        assertEquals(AccountDisplay.FORM_SENT, accountState(sent, form("REVIEW", formId = "form-2"), true, sentAt + 1))
+    }
+
+    @Test
     fun aCancelledFormIsExpired() {
         assertEquals(AccountDisplay.LINK_EXPIRED, accountState(sent, form("CANCELLED"), true, sentAt + 1))
     }

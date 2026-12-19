@@ -11,9 +11,11 @@ enum class AccountDisplay { NONE, FORM_SENT, LINK_EXPIRED, TO_REVIEW, CREATING, 
 /**
  * The card's account as shown, from the stored [account] and its form document ([form], null when
  * absent). Pure: two devices with the same documents show the same state. Before the forms are
- * loaded ([formsLoaded] false) nothing is guessed from an absent form.
+ * loaded ([formsLoaded] false) nothing is guessed from an absent form. A [form] whose id is not the card's
+ * `formId` counts as absent.
  */
 fun accountState(account: OnboardingAccount, form: SignupFormView?, formsLoaded: Boolean, now: Long): AccountDisplay {
+    val own = form?.takeIf { it.formId == account.formId }
     val waiting = when (account.state) {
         OnboardingAccountState.NONE -> return AccountDisplay.NONE
         OnboardingAccountState.ACTIVE -> return AccountDisplay.ACTIVE
@@ -21,10 +23,10 @@ fun accountState(account: OnboardingAccount, form: SignupFormView?, formsLoaded:
         OnboardingAccountState.FORM_SENT -> AccountDisplay.FORM_SENT
         OnboardingAccountState.TO_REVIEW -> AccountDisplay.TO_REVIEW
     }
-    if (form != null) {
-        return when (form.status) {
+    if (own != null) {
+        return when (own.status) {
             VolunteerSignupForm.STATUS_OPEN ->
-                if (now < form.expiresAtMillis) AccountDisplay.FORM_SENT else AccountDisplay.LINK_EXPIRED
+                if (now < own.expiresAtMillis) AccountDisplay.FORM_SENT else AccountDisplay.LINK_EXPIRED
             VolunteerSignupForm.STATUS_REVIEW -> AccountDisplay.TO_REVIEW
             VolunteerSignupForm.STATUS_SUBMITTED, VolunteerSignupForm.STATUS_PROCESSING -> AccountDisplay.CREATING
             VolunteerSignupForm.STATUS_REFUSED -> AccountDisplay.REFUSED

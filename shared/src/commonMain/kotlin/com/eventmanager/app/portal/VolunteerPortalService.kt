@@ -206,7 +206,7 @@ class VolunteerPortalService(
     private val clock: () -> Long = System::currentTimeMillis,
     private val publishDebounceMs: Long = PUBLISH_DEBOUNCE_MS,
     private val retryIntervalMs: Long = RETRY_INTERVAL_MS,
-) {
+) : com.eventmanager.app.onboarding.SignupFormsPort {
     private val mutex = Mutex()
     private val guestPublisher = GuestPortalPublisher(orgId, gateway, host)
     /** Local day of the last publish: a new day republishes, so ended temporary groups go away. */
@@ -229,10 +229,10 @@ class VolunteerPortalService(
     private val _signupFormsLoaded = MutableStateFlow(false)
 
     /** Every registration link of the organisation as the admin screens read it, the readiness probe left out. */
-    val signupForms: StateFlow<List<SignupFormView>> = _signupForms.asStateFlow()
+    override val signupForms: StateFlow<List<SignupFormView>> = _signupForms.asStateFlow()
 
     /** True once the first snapshot of the links arrived. */
-    val signupFormsLoaded: StateFlow<Boolean> = _signupFormsLoaded.asStateFlow()
+    override val signupFormsLoaded: StateFlow<Boolean> = _signupFormsLoaded.asStateFlow()
 
     fun start(
         volunteers: Flow<List<Volunteer>>,
@@ -330,10 +330,10 @@ class VolunteerPortalService(
      * A single-use registration link; [venueName] is the venue of the guest a GUEST link creates. [options] apply
      * to VOLUNTEER links only: a GUEST link never asks for validation, is never prefilled and names no card.
      */
-    suspend fun createSignupForm(
-        holderType: PortalHolderKind = PortalHolderKind.VOLUNTEER,
-        venueName: String = "",
-        options: SignupFormOptions = SignupFormOptions(),
+    override suspend fun createSignupForm(
+        holderType: PortalHolderKind,
+        venueName: String,
+        options: SignupFormOptions,
     ): VolunteerSignupForm? {
         val now = clock()
         val guest = holderType == PortalHolderKind.GUEST
@@ -367,7 +367,7 @@ class VolunteerPortalService(
     }
 
     /** OPEN to CANCELLED in one transaction, prefill emptied, then the document is deleted. False when the form is no longer OPEN. */
-    suspend fun cancelSignupForm(formId: String): Boolean {
+    override suspend fun cancelSignupForm(formId: String): Boolean {
         val id = formId.trim()
         if (id.isBlank()) return false
         val claimed = try {

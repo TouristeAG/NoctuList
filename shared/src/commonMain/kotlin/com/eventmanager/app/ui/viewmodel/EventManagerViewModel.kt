@@ -172,6 +172,9 @@ class EventManagerViewModel(
         const val PHOTO_REQUEST_BACKGROUND_POLL_MS = 20_000L
         const val VOLUNTEER_PORTAL_CHECK_MS = 30_000L
         private const val ONBOARDING_PURGE_RETRY_MS = 30_000L
+
+        /** Quiet time after a change of the cards, the links or the volunteers before the cards are repaired. */
+        private const val ONBOARDING_RECONCILE_DEBOUNCE_MS = 2_000L
         const val UPDATE_RECHECK_MS = 30 * 60_000L
         const val SHIFT_CREDIT_EVALUATION_MS = 15L * 60L * 1000L
         /** Reuse an open link only if it stays valid for at least this long. */
@@ -509,6 +512,32 @@ class EventManagerViewModel(
     /** The live Intégration board while the admin area is open and the space is on, else null. */
     val onboardingService: StateFlow<com.eventmanager.app.onboarding.OnboardingService?> = _onboardingService.asStateFlow()
 
+    // Declared before every init block too: the portal service may start during construction.
+    private val _signupForms = MutableStateFlow<List<com.eventmanager.app.portal.SignupFormView>>(emptyList())
+
+    /** Every registration link of the organisation, as the portal service reads them; empty while it is off. */
+    val signupForms: StateFlow<List<com.eventmanager.app.portal.SignupFormView>> = _signupForms.asStateFlow()
+
+    private val _signupFormsLoaded = MutableStateFlow(false)
+
+    /** True once the portal service of the organisation shown read the links. */
+    val signupFormsLoaded: StateFlow<Boolean> = _signupFormsLoaded.asStateFlow()
+
+    private var signupFormsJob: kotlinx.coroutines.Job? = null
+
+    private val _signupReviewReadiness = MutableStateFlow<com.eventmanager.app.portal.ReviewReadiness?>(null)
+
+    /**
+     * Whether a link made here may ask for validation, for the organisation of the portal service. Null until checked;
+     * checked when the admin area opens, when a link window opens, and on demand. Back to null on an organisation
+     * switch and when the admin area is left.
+     */
+    val signupReviewReadiness: StateFlow<com.eventmanager.app.portal.ReviewReadiness?> = _signupReviewReadiness.asStateFlow()
+
+    /** Bumped whenever [signupReviewReadiness] is reset: a check that started before is not published. */
+    private val signupReviewGeneration = java.util.concurrent.atomic.AtomicInteger(0)
+    private var signupReviewJob: kotlinx.coroutines.Job? = null
+
     private val _onboardingUnseenCount = MutableStateFlow(0)
 
     /** People nobody opened yet, shown as the tab badge. 0 while the service is off. */
@@ -587,6 +616,7 @@ class EventManagerViewModel(
             clearAdminAuthSession()
         }
         ensureOnboardingService()
+        if (active) refreshSignupReviewReadiness()
     }
 
     /**
@@ -604,6 +634,7 @@ class EventManagerViewModel(
         // A switch still waiting for its admin is abandoned: the next admin login starts from a clean state.
         adminOrgSwitch = adminOrgSwitch.cleared()
         stopOnboardingService()
+        resetSignupReviewReadiness()
     }
 
     private val _adminAuthenticatedOrgId = MutableStateFlow<String?>(null)
@@ -633,6 +664,7 @@ class EventManagerViewModel(
         adminSessionName = adminName
         adminAreaOnScreen = true
         ensureOnboardingService()
+        refreshSignupReviewReadiness()
     }
 
     fun clearAdminAuthSession() {
@@ -1556,13 +1588,20 @@ class EventManagerViewModel(
 
     fun setOnboardingDuplicatesEnabled(enabled: Boolean) = setOnboardingOrgSetting { it.setOnboardingDuplicatesEnabled(enabled) }
 
-    /** Guarded as the other switches of the page « Fonctions en ligne » ([setVolunteerPortalAutoAccess]). */
+    /**
+     * Same guard as the `onboarding_*` switches (organisation admin, no update lock, server reachable), without
+     * needing the Intégration board: the switch lives in « Fonctions en ligne » and works with the space turned off.
+     */
     fun setVolunteerSignupReviewEnabled(enabled: Boolean) {
         val settings = settingsManagerCached ?: return
         if (getActiveBackendType() != BackendType.FIREBASE) return
-        settings.setVolunteerSignupReviewEnabled(enabled)
-        publishOnboardingSettings()
-        backupInstitutionSettingsToSheets()
+        if (RequiredUpdateLock.isEngaged || !isOnboardingServerReachable()) return
+        viewModelScope.launch {
+            if (!isWriteOrgAdmin()) return@launch
+            settings.setVolunteerSignupReviewEnabled(enabled)
+            publishOnboardingSettings()
+            backupInstitutionSettingsToSheets()
+        }
     }
 
     private fun publishOnboardingSettings() {
@@ -2735,6 +2774,7 @@ class EventManagerViewModel(
         volunteerPortalService?.stop()
         volunteerPortalService = null
         volunteerPortalServiceOrg = ""
+        bindSignupForms(null)
         // The Intégration board keeps listening so it stays readable; the gateway refuses its writes.
     }
     
@@ -4023,6 +4063,7 @@ class EventManagerViewModel(
 
     private fun ensureVolunteerPortalService() {
         if (RequiredUpdateLock.isEngaged) {
+            if (volunteerPortalService != null) bindSignupForms(null)
             volunteerPortalService?.stop()
             volunteerPortalService = null
             volunteerPortalServiceOrg = ""
@@ -4031,6 +4072,7 @@ class EventManagerViewModel(
         publishVolunteerPortalSettings()
         val org = resolveActiveFirebaseOrgIdForWrites().trim()
         if (!isVolunteerPortalFeatureEnabled() || org.isBlank()) {
+            if (volunteerPortalService != null) bindSignupForms(null)
             volunteerPortalService?.stop()
             volunteerPortalService = null
             volunteerPortalServiceOrg = ""
@@ -4041,6 +4083,8 @@ class EventManagerViewModel(
         }
         if (volunteerPortalService != null && volunteerPortalServiceOrg == org) return
         volunteerPortalService?.stop()
+        // Another organisation, or none yet: its links and its readiness do not apply here.
+        bindSignupForms(null)
         // The previous organization's server status does not apply here, even if no service starts.
         portalServerStatusJob?.cancel()
         _portalServerStatus.value = null
@@ -4056,6 +4100,7 @@ class EventManagerViewModel(
         volunteerPortalService = service
         volunteerPortalServiceOrg = org
         service.start(volunteers, guests, jobs, accountTransfers, jobTypeConfigs, guestForms)
+        bindSignupForms(service)
         portalServerStatusJob?.cancel()
         portalServerStatusJob = viewModelScope.launch { service.serverStatus.collect { _portalServerStatus.value = it } }
         portalAddressConflictsJob?.cancel()
@@ -4149,6 +4194,15 @@ class EventManagerViewModel(
                 val months = settingsManagerCached?.getOnboardingArchiveMonths() ?: return@launch
                 runCatching { withContext(Dispatchers.IO) { service.purgeArchives(months) } }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            },
+            viewModelScope.launch {
+                // Cards whose form is gone while their volunteer exists (created by an old device or server).
+                combine(service.people, _signupForms, _signupFormsLoaded, volunteers) { people, forms, loaded, list ->
+                    listOf(people, forms, loaded, list)
+                }.collectLatest {
+                    delay(ONBOARDING_RECONCILE_DEBOUNCE_MS)
+                    reconcileOnboardingAccounts(service)
+                }
             },
         )
         _onboardingService.value = service
@@ -4472,6 +4526,27 @@ class EventManagerViewModel(
         }
     }
 
+    /**
+     * Asks the server whether the signed-in account is the admin of the organisation this device writes to, and that
+     * the organisation did not change during the question. False when it cannot tell. Needs no board service.
+     */
+    private suspend fun isWriteOrgAdmin(): Boolean {
+        val settings = settingsManagerCached ?: return false
+        return withContext(Dispatchers.IO) {
+            val before = settings.resolveWritableFirebaseOrgId().trim()
+            val admin = runCatching {
+                com.eventmanager.app.data.remote.FirebaseOrgAdminAccess.currentUserIsOrgAdmin(platformContext, settings)
+            }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else false }
+            com.eventmanager.app.onboarding.adminCheckHolds(
+                isAdmin = admin,
+                checkedOrgBefore = before,
+                checkedOrgAfter = settings.resolveWritableFirebaseOrgId().trim(),
+                serviceOrg = before,
+                serviceCurrent = true,
+            )
+        }
+    }
+
     private fun stopOnboardingService() {
         // The job is kept: the next session's opening check waits for it to end before it starts.
         onboardingCheckJob?.cancel()
@@ -4568,9 +4643,243 @@ class EventManagerViewModel(
             _syncError.value = "Registration links need the volunteer portal on and the public form site."
             return null
         }
-        return requirePortalService()?.createSignupForm()
+        val service = requirePortalService() ?: return null
+        val settingOn = settingsManagerCached?.isVolunteerSignupReviewEnabled() != false
+        val review = settingOn &&
+            com.eventmanager.app.portal.reviewRequiredFor(settingOn, checkSignupReviewReadiness(service))
+        // The check may take seconds: a link of the organisation switched to meanwhile is not made by the old service.
+        if (volunteerPortalService !== service) return null
+        return service.createSignupForm(options = com.eventmanager.app.portal.SignupFormOptions(reviewRequired = review))
             ?: null.also { _syncError.value = "Registration link could not be created. Check the connection and Firestore rules." }
     }
+
+    // region Intégration: the card's NoctuList account
+
+    /** Called whenever the portal service changes: mirrors its links, and forgets the readiness of the previous one. */
+    private fun bindSignupForms(service: VolunteerPortalService?) {
+        signupFormsJob?.cancel()
+        signupFormsJob = null
+        _signupForms.value = emptyList()
+        _signupFormsLoaded.value = false
+        resetSignupReviewReadiness()
+        if (service == null) return
+        signupFormsJob = viewModelScope.launch {
+            combine(service.signupForms, service.signupFormsLoaded) { forms, loaded -> forms to loaded }.collect { (forms, loaded) ->
+                _signupForms.value = forms
+                _signupFormsLoaded.value = loaded
+            }
+        }
+    }
+
+    private fun resetSignupReviewReadiness() {
+        signupReviewGeneration.incrementAndGet()
+        signupReviewJob?.cancel()
+        signupReviewJob = null
+        _signupReviewReadiness.value = null
+    }
+
+    /**
+     * Whether a link [service] creates may ask for validation, checked for [service]'s organisation. The answer is
+     * published in [signupReviewReadiness] only when that organisation is still the one shown and nothing reset it
+     * meanwhile; otherwise UNKNOWN (the link is then made without validation, or not at all).
+     */
+    private suspend fun checkSignupReviewReadiness(service: VolunteerPortalService): com.eventmanager.app.portal.ReviewReadiness {
+        val unknown = com.eventmanager.app.portal.ReviewReadiness.UNKNOWN
+        val org = volunteerPortalServiceOrg
+        if (volunteerPortalService !== service || org.isBlank()) return unknown
+        val settings = settingsManagerCached ?: return unknown
+        val gateway = photoRequestGateway() ?: return unknown
+        val generation = signupReviewGeneration.get()
+        val checker = com.eventmanager.app.portal.SignupReviewReadiness(
+            gateway = gateway,
+            siteBase = ::guestFormSiteOrigin,
+            readyVersion = settings::getSignupReviewReadyVersion,
+            saveReadyVersion = settings::setSignupReviewReadyVersion,
+        )
+        val result = withContext(Dispatchers.IO) { checker.check(org) }
+        val current = volunteerPortalService === service && volunteerPortalServiceOrg == org &&
+            resolveActiveFirebaseOrgIdForWrites().trim() == org && signupReviewGeneration.get() == generation
+        if (!current) return unknown
+        _signupReviewReadiness.value = result
+        return result
+    }
+
+    /** Checks again whether links may ask for validation (a link window opened, « Vérifier à nouveau »). */
+    fun refreshSignupReviewReadiness() {
+        ensureVolunteerPortalService()
+        val service = volunteerPortalService ?: return
+        signupReviewJob?.cancel()
+        signupReviewJob = viewModelScope.launch { checkSignupReviewReadiness(service) }
+    }
+
+    /** The admin area is open and on screen, no organisation switch waits for its admin, no update lock, server reachable. */
+    private fun signupAdminActionsAllowed(): Boolean =
+        _adminPanelActive.value && adminAreaOnScreen && !isAdminOrgReauthPending() &&
+            !RequiredUpdateLock.isEngaged && isOnboardingServerReachable()
+
+    /** [signupAdminActionsAllowed], and [service] and [portal] are still the services of the organisation shown. */
+    private fun onboardingAccountWritable(
+        service: com.eventmanager.app.onboarding.OnboardingService,
+        portal: VolunteerPortalService,
+    ): Boolean = signupAdminActionsAllowed() &&
+        _onboardingService.value === service && volunteerPortalService === portal &&
+        volunteerPortalServiceOrg == service.orgId && resolveActiveFirebaseOrgIdForWrites().trim() == service.orgId
+
+    private fun onboardingAccountActions(
+        service: com.eventmanager.app.onboarding.OnboardingService,
+        portal: VolunteerPortalService,
+    ) = com.eventmanager.app.onboarding.OnboardingAccountActions(
+        service = service,
+        forms = portal,
+        canWrite = { onboardingAccountWritable(service, portal) },
+        readiness = { checkSignupReviewReadiness(portal) },
+        reviewSetting = { settingsManagerCached?.isVolunteerSignupReviewEnabled() != false },
+    )
+
+    /** The account actions for the board shown, built with the current services; null when the guards refuse. */
+    private fun onboardingAccountActions(): com.eventmanager.app.onboarding.OnboardingAccountActions? {
+        val service = _onboardingService.value ?: return null
+        ensureVolunteerPortalService()
+        val portal = volunteerPortalService ?: return null
+        if (!onboardingAccountWritable(service, portal)) return null
+        return onboardingAccountActions(service, portal)
+    }
+
+    /** Repairs the cards of [service] whose volunteer exists ([com.eventmanager.app.onboarding.OnboardingAccountActions.reconcile]). */
+    private suspend fun reconcileOnboardingAccounts(service: com.eventmanager.app.onboarding.OnboardingService) {
+        val portal = volunteerPortalService ?: return
+        if (!service.loaded.value || !onboardingAccountWritable(service, portal)) return
+        try {
+            val repaired = onboardingAccountActions(service, portal).reconcile(volunteers.value)
+            if (repaired > 0) println("Onboarding: $repaired card(s) set active from their volunteer")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Onboarding: card repair failed: ${e::class.simpleName}")
+        }
+    }
+
+    /** « Créer le lien »: [prefill] is empty when the site is outdated or the prefill switch is off. */
+    suspend fun sendOnboardingForm(personId: String, prefill: Map<String, String>): com.eventmanager.app.onboarding.SendFormResult =
+        onboardingAccountActions()?.sendForm(personId, prefill)
+            ?: com.eventmanager.app.onboarding.SendFormResult.Failed(com.eventmanager.app.onboarding.SendFormResult.UNAVAILABLE)
+
+    suspend fun cancelOnboardingForm(personId: String): Boolean = onboardingAccountActions()?.cancelForm(personId) ?: false
+
+    /**
+     * « Créer à la main »: saves the volunteer (with its portal access when [createPortalAccess]), then marks the card.
+     * First: the card was updated. Second: the portal access opened, null when none was asked and the volunteer was
+     * saved; `Failed("LOCKED")` or `Failed("SAVE_FAILED")` when the volunteer was not saved. Nothing is saved while the
+     * card's request waits for validation.
+     */
+    suspend fun createVolunteerFromCard(
+        personId: String,
+        volunteer: Volunteer,
+        photo: ByteArray?,
+        createPortalAccess: Boolean,
+    ): Pair<Boolean, PortalGrantResult?> {
+        val actions = onboardingAccountActions() ?: return false to null
+        if (!actions.mayMarkActive(personId)) return false to null
+        if (createPortalAccess) {
+            var marked = false
+            val grant = saveVolunteerWithPortalAccess(volunteer, photo) { saved ->
+                marked = actions.markCreatedByHand(personId, saved.id)
+            }
+            return marked to grant
+        }
+        if (rejectIfCrudSoftLocked("adding volunteers")) return false to PortalGrantResult.Failed("LOCKED")
+        val saved = volunteerPortalHost.createVolunteer(volunteer, photo)
+            ?: return false to PortalGrantResult.Failed("SAVE_FAILED")
+        return actions.markCreatedByHand(personId, saved.id) to null
+    }
+
+    /** « Lier à ce profil ». */
+    suspend fun linkOnboardingPerson(personId: String, volunteerId: String): Boolean =
+        onboardingAccountActions()?.linkToVolunteer(personId, volunteerId) ?: false
+
+    /** Validates or refuses a request; needs the portal service only (it also serves the Volunteers screen). */
+    suspend fun reviewSignupForm(formId: String, accept: Boolean): com.eventmanager.app.portal.ReviewOutcome {
+        if (!signupAdminActionsAllowed()) return com.eventmanager.app.portal.ReviewOutcome.FAILED
+        ensureVolunteerPortalService()
+        val portal = volunteerPortalService ?: return com.eventmanager.app.portal.ReviewOutcome.FAILED
+        return portal.reviewSignupForm(formId, accept)
+    }
+
+    /** The photo sent with a request, for the review window; null outside the admin area or when there is none. */
+    suspend fun signupPhoto(form: com.eventmanager.app.portal.SignupFormView): ByteArray? {
+        if (!_adminPanelActive.value || !adminAreaOnScreen) return null
+        ensureVolunteerPortalService()
+        return volunteerPortalService?.signupPhoto(form)
+    }
+
+    private val signupMailGmail by lazy { platformContext?.let { com.eventmanager.app.platform.createGmailAuth(it) } }
+
+    private fun signupMailGmailSignedIn(): Boolean =
+        runCatching { signupMailGmail?.isSignedIn == true }.getOrDefault(false)
+
+    /** True when this device can send the link's mail: its own Gmail, or the site's relay. */
+    fun canSendFormMail(): Boolean = signupMailGmailSignedIn() || com.eventmanager.app.email.SiteMailRelay.isAvailable()
+
+    /**
+     * Sends the link of [form] to [to] as a plain-text mail in the app's language, by this device's Gmail when it is
+     * signed in, otherwise by the site's relay. Nothing of it is logged.
+     */
+    suspend fun sendSignupFormMail(
+        to: String,
+        firstName: String,
+        form: VolunteerSignupForm,
+        texts: com.eventmanager.app.email.SignupMailTexts,
+    ): com.eventmanager.app.email.FormMailResult {
+        if (!signupAdminActionsAllowed()) return com.eventmanager.app.email.FormMailResult.UNAVAILABLE
+        val recipient = com.eventmanager.app.portal.PortalInputValidator.cleanEmail(to) ?: return com.eventmanager.app.email.FormMailResult.FAILED
+        val link = volunteerSignupUrl(form).trim()
+        if (link.isEmpty()) return com.eventmanager.app.email.FormMailResult.UNAVAILABLE
+        val association = settingsManagerCached?.getEmailAssociationName().orEmpty().trim()
+        val text = com.eventmanager.app.email.SignupFormMail.plainText(
+            texts,
+            firstName,
+            association,
+            link,
+            signupMailDate(form.expiresAtMillis),
+        )
+        val subject = com.eventmanager.app.email.SignupFormMail.subject(texts, association)
+        val html = com.eventmanager.app.email.SignupFormMail.html(text)
+        val gmail = signupMailGmail
+        if (gmail != null && signupMailGmailSignedIn()) {
+            val sent = try {
+                gmail.sendEmail(recipient, subject, html)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            return if (sent) com.eventmanager.app.email.FormMailResult.SENT else com.eventmanager.app.email.FormMailResult.FAILED
+        }
+        if (!com.eventmanager.app.email.SiteMailRelay.isAvailable()) return com.eventmanager.app.email.FormMailResult.UNAVAILABLE
+        val outcome = com.eventmanager.app.email.SiteMailRelay.sendWithFailure(recipient) {
+            com.eventmanager.app.email.MimeEmailBuilder.buildMultipartRelatedEmail(
+                to = recipient,
+                subject = subject,
+                plainText = text,
+                htmlContent = html,
+                attachments = emptyList(),
+            )
+        }
+        return when (outcome.result) {
+            com.eventmanager.app.email.SiteMailResult.Sent -> com.eventmanager.app.email.FormMailResult.SENT
+            com.eventmanager.app.email.SiteMailResult.Unavailable -> com.eventmanager.app.email.FormMailResult.UNAVAILABLE
+            else -> com.eventmanager.app.email.FormMailResult.FAILED
+        }
+    }
+
+    /** The link's last day, written out in the app's language (« 27 décembre 2026 »). */
+    private fun signupMailDate(millis: Long): String {
+        val locale = java.util.Locale.forLanguageTag(currentLanguageCode().replace('_', '-'))
+        val date = java.time.Instant.ofEpochMilli(millis).atZone(com.eventmanager.app.data.utils.AppTimeZone.zoneId).toLocalDate()
+        return date.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).withLocale(locale))
+    }
+
+    // endregion
 
     suspend fun checkVolunteerSignupForm(form: VolunteerSignupForm): SignupFormState =
         volunteerPortalService?.signupFormState(form) ?: SignupFormState.Waiting
@@ -4591,10 +4900,18 @@ class EventManagerViewModel(
     suspend fun addVolunteerWithPortalAccess(
         volunteer: Volunteer,
         profilePhotoJpeg: ByteArray?,
+    ): PortalGrantResult = saveVolunteerWithPortalAccess(volunteer, profilePhotoJpeg)
+
+    /** [addVolunteerWithPortalAccess]; [onSaved] runs once the profile is saved, before the access is opened. */
+    private suspend fun saveVolunteerWithPortalAccess(
+        volunteer: Volunteer,
+        profilePhotoJpeg: ByteArray?,
+        onSaved: suspend (Volunteer) -> Unit = {},
     ): PortalGrantResult {
         if (rejectIfCrudSoftLocked("adding volunteers")) return PortalGrantResult.Failed("LOCKED")
         val created = volunteerPortalHost.createVolunteer(volunteer, profilePhotoJpeg)
             ?: return PortalGrantResult.Failed("SAVE_FAILED")
+        onSaved(created)
         return grantVolunteerPortalAccess(created)
     }
 
