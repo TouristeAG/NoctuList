@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components.settings
 
+import com.eventmanager.app.ui.components.settings.nav.SettingsChildId
+import com.eventmanager.app.ui.components.settings.nav.settingsAnchor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,8 +49,10 @@ fun SyncOnlinePage(b: SyncSettingsBindings, showTitle: Boolean = true) {
         subtitle = stringResource(Res.string.sync_online_page_subtitle),
         readOnlyNotice = syncPageNoticeText(b),
     ) {
-        PublicSiteBlock(b)
-        FeaturesBlock(b, canEdit = b.isOrgAdmin)
+        Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.OnlineSite)) { PublicSiteBlock(b) }
+        Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.OnlineFeatures)) {
+            FeaturesBlock(b, canEdit = b.isOrgAdmin)
+        }
     }
 }
 

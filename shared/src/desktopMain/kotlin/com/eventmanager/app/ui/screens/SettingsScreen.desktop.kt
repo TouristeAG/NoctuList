@@ -9,6 +9,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalDensity
+import com.eventmanager.app.ui.components.settings.nav.LocalSettingsAnchors
+import com.eventmanager.app.ui.components.settings.nav.SettingsAnchorHeader
+import com.eventmanager.app.ui.components.settings.nav.SettingsAnchorRegistry
+import com.eventmanager.app.ui.components.settings.nav.SettingsChildId
+import com.eventmanager.app.ui.components.settings.nav.SettingsChildKind
+import com.eventmanager.app.ui.components.settings.nav.SettingsNavInput
+import com.eventmanager.app.ui.components.settings.nav.SettingsNavTarget
+import com.eventmanager.app.ui.components.settings.nav.SettingsNavTargetSaver
+import com.eventmanager.app.ui.components.settings.nav.SettingsPageId
+import com.eventmanager.app.ui.components.settings.nav.buildSettingsNav
+import com.eventmanager.app.ui.components.settings.nav.defaultTarget
+import com.eventmanager.app.ui.components.settings.nav.expandedAfterSelect
+import com.eventmanager.app.ui.components.settings.nav.settingsAnchor
+import com.eventmanager.app.ui.components.settings.nav.settingsAnchorContent
+import com.eventmanager.app.ui.components.settings.nav.settingsChildTitle
+import com.eventmanager.app.ui.components.settings.nav.settingsPageIcon
+import com.eventmanager.app.ui.components.settings.nav.settingsPageTitle
+import com.eventmanager.app.ui.components.settings.nav.toggleExpanded
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -85,10 +104,8 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class DesktopSettingsNav {
-    // Sync & data, one entry per page. Firebase: Connexion, Équipe, Fonctions en ligne, Sauvegarde.
-    // Google Sheets: Connexion, Synchronisation. The selection is not persisted, so no old value
-    // ("Sync") needs migrating.
+/** The pages this screen can show. The menu itself is described by the shared settings nav model. */
+private enum class DesktopSettingsNav {
     SyncConnection,
     SyncTeam,
     SyncOnline,
@@ -111,11 +128,31 @@ internal enum class DesktopSettingsNav {
     PhotoBooth,
 }
 
-internal data class DesktopSettingsNavItem(
-    val id: DesktopSettingsNav,
-    val title: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-)
+/** The page of this screen that shows a menu target. */
+private fun SettingsNavTarget.toDesktopSection(): DesktopSettingsNav = when (page) {
+    SettingsPageId.Sync -> when (child) {
+        SettingsChildId.SyncTeam -> DesktopSettingsNav.SyncTeam
+        SettingsChildId.SyncBackup -> DesktopSettingsNav.SyncBackup
+        SettingsChildId.SyncSheets -> DesktopSettingsNav.SyncSheets
+        else -> DesktopSettingsNav.SyncConnection
+    }
+    SettingsPageId.Online -> DesktopSettingsNav.SyncOnline
+    SettingsPageId.Association -> DesktopSettingsNav.Association
+    SettingsPageId.Spaces -> DesktopSettingsNav.Spaces
+    SettingsPageId.Catalog -> DesktopSettingsNav.Catalog
+    SettingsPageId.Email -> DesktopSettingsNav.Email
+    SettingsPageId.PhotoBoothAdmin -> DesktopSettingsNav.PhotoBoothAdmin
+    SettingsPageId.Onboarding -> DesktopSettingsNav.Onboarding
+    SettingsPageId.Maintenance -> DesktopSettingsNav.Maintenance
+    SettingsPageId.Appearance -> DesktopSettingsNav.Appearance
+    SettingsPageId.Localization -> DesktopSettingsNav.Localization
+    SettingsPageId.ExternalReader -> DesktopSettingsNav.ExternalReader
+    SettingsPageId.Announcements -> DesktopSettingsNav.Announcements
+    SettingsPageId.About -> DesktopSettingsNav.About
+    SettingsPageId.Developer -> DesktopSettingsNav.Developer
+    SettingsPageId.Cloakroom -> DesktopSettingsNav.Cloakroom
+    SettingsPageId.PhotoBooth -> DesktopSettingsNav.PhotoBooth
+}
 
 @Composable
 actual fun SettingsScreen(
@@ -218,72 +255,59 @@ actual fun SettingsScreen(
     )
 
     val enabledSpaces by viewModel.enabledSpaces.collectAsState()
-    val navItems = buildList {
-        if (variant == SettingsScreenVariant.Full) {
-            add(DesktopSettingsNavItem(DesktopSettingsNav.SyncConnection, stringResource(Res.string.sync_connection_page_title), Icons.Default.CloudSync))
-            if (isFirebaseBackend) {
-                add(DesktopSettingsNavItem(DesktopSettingsNav.SyncTeam, stringResource(Res.string.sync_team_page_title), Icons.Default.Group))
-                add(DesktopSettingsNavItem(DesktopSettingsNav.SyncOnline, stringResource(Res.string.sync_online_page_title), Icons.Default.Public))
-                add(DesktopSettingsNavItem(DesktopSettingsNav.SyncBackup, stringResource(Res.string.sync_backup_page_title), Icons.Default.Backup))
-            } else {
-                add(DesktopSettingsNavItem(DesktopSettingsNav.SyncSheets, stringResource(Res.string.sync_sheets_page_title), Icons.Default.Sync))
-            }
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Association, stringResource(Res.string.settings_category_association), Icons.Default.Business))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Spaces, stringResource(Res.string.settings_category_spaces), Icons.Default.Apps))
-            if (enabledSpaces.photobooth) {
-                add(DesktopSettingsNavItem(DesktopSettingsNav.PhotoBoothAdmin, stringResource(Res.string.photobooth_mode), Icons.Default.PhotoCamera))
-            }
-            if (enabledSpaces.onboarding) {
-                add(DesktopSettingsNavItem(DesktopSettingsNav.Onboarding, stringResource(Res.string.onboarding_title), Icons.Default.HowToReg))
-            }
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Email, stringResource(Res.string.settings_category_email), Icons.Default.Email))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Maintenance, stringResource(Res.string.settings_category_maintenance), Icons.Default.Build))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Catalog, stringResource(Res.string.settings_category_catalog), Icons.Default.Category))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.ExternalReader, stringResource(Res.string.settings_category_external_reader), Icons.Default.Nfc))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Appearance, stringResource(Res.string.settings_category_appearance), Icons.Default.Palette))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Announcements, stringResource(Res.string.settings_category_announcements), Icons.Default.Campaign))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Localization, stringResource(Res.string.settings_category_localization), Icons.Default.Language))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Developer, stringResource(Res.string.settings_category_developer), Icons.Default.BugReport))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.About, stringResource(Res.string.app_info_title), Icons.Default.Info))
-        } else if (variant == SettingsScreenVariant.CloakroomBasic) {
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Cloakroom, stringResource(Res.string.cloakroom_mode), Icons.Default.Checkroom))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.ExternalReader, stringResource(Res.string.settings_category_external_reader), Icons.Default.Nfc))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Announcements, stringResource(Res.string.settings_category_announcements), Icons.Default.Campaign))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Localization, stringResource(Res.string.settings_category_localization), Icons.Default.Language))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.About, stringResource(Res.string.app_info_title), Icons.Default.Info))
-        } else if (variant == SettingsScreenVariant.PhotoBoothBasic) {
-            add(DesktopSettingsNavItem(DesktopSettingsNav.PhotoBooth, stringResource(Res.string.photobooth_mode), Icons.Default.PhotoCamera))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Localization, stringResource(Res.string.settings_category_localization), Icons.Default.Language))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.About, stringResource(Res.string.app_info_title), Icons.Default.Info))
-        } else {
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Appearance, stringResource(Res.string.settings_category_appearance), Icons.Default.Palette))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Email, stringResource(Res.string.settings_category_email), Icons.Default.Email))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.ExternalReader, stringResource(Res.string.settings_category_external_reader), Icons.Default.Nfc))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Announcements, stringResource(Res.string.settings_category_announcements), Icons.Default.Campaign))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.Localization, stringResource(Res.string.settings_category_localization), Icons.Default.Language))
-            add(DesktopSettingsNavItem(DesktopSettingsNav.About, stringResource(Res.string.app_info_title), Icons.Default.Info))
-        }
-    }
-    var selectedSection by rememberSaveable(variant) {
-        mutableStateOf(
-            when (variant) {
-                SettingsScreenVariant.BilleterieBasic, SettingsScreenVariant.PosBasic -> DesktopSettingsNav.Appearance
-                SettingsScreenVariant.CloakroomBasic -> DesktopSettingsNav.Cloakroom
-                SettingsScreenVariant.PhotoBoothBasic -> DesktopSettingsNav.PhotoBooth
-                else -> DesktopSettingsNav.SyncConnection
-            }
+    val guestFormsEnabledForNav by viewModel.guestFormsEnabled.collectAsState()
+    val navGroups = remember(variant, isFirebaseBackend, enabledSpaces, guestFormsEnabledForNav) {
+        buildSettingsNav(
+            SettingsNavInput(
+                variant = variant,
+                isFirebase = isFirebaseBackend,
+                isDesktop = true,
+                photoBoothEnabled = enabledSpaces.photobooth,
+                onboardingEnabled = enabledSpaces.onboarding,
+                posEnabled = enabledSpaces.pos,
+                cloakroomEnabled = enabledSpaces.cloakroom,
+                guestFormsEnabled = guestFormsEnabledForNav,
+            )
         )
     }
-    val selectedNav = navItems.firstOrNull { it.id == selectedSection } ?: navItems.first()
+    val navPages = navGroups.flatMap { it.pages }
+    var selectedTarget by rememberSaveable(variant, stateSaver = SettingsNavTargetSaver) {
+        mutableStateOf(navPages.first().defaultTarget())
+    }
+    var expandedPages by remember(variant) { mutableStateOf(expandedAfterSelect(navGroups, selectedTarget)) }
+    // Counts the clicks on a sub-category, so a second click on the same one scrolls back to it.
+    var anchorRequest by remember { mutableStateOf(0) }
+    val selectedSection = selectedTarget.toDesktopSection()
+    val navAnimated = settingsManager.isPageAnimationsEnabled()
+    val detailScroll = remember(selectedSection) { ScrollState(0) }
+    val anchorRegistry = remember(selectedSection) { SettingsAnchorRegistry() }
+    val anchorTopMarginPx = with(LocalDensity.current) { 12.dp.roundToPx() }
+
+    fun openTarget(target: SettingsNavTarget) {
+        selectedTarget = target
+        expandedPages = expandedAfterSelect(navGroups, target)
+        anchorRequest++
+    }
     LaunchedEffect(openAssociationRequested) {
         if (!openAssociationRequested) return@LaunchedEffect
         openAssociationRequested = false
-        if (navItems.any { it.id == DesktopSettingsNav.Association }) selectedSection = DesktopSettingsNav.Association
-    }
-    LaunchedEffect(navItems.map { it.id }) {
-        if (navItems.none { it.id == selectedSection }) {
-            selectedSection = navItems.first().id
+        if (navPages.any { it.id == SettingsPageId.Association }) {
+            openTarget(SettingsNavTarget(SettingsPageId.Association, SettingsChildId.AssociationLogo))
         }
+    }
+    LaunchedEffect(navGroups) {
+        // A page can disappear while it is open (a space switched off, a backend change).
+        val page = navPages.firstOrNull { it.id == selectedTarget.page }
+        if (page == null) {
+            openTarget(navPages.first().defaultTarget())
+        } else if (selectedTarget.child != null && selectedTarget.child !in page.children) {
+            openTarget(page.defaultTarget())
+        }
+    }
+    LaunchedEffect(selectedTarget, anchorRequest) {
+        val child = selectedTarget.child
+        if (child == null || child.kind != SettingsChildKind.Anchor) return@LaunchedEffect
+        anchorRegistry.scrollTo(child, detailScroll, animated = navAnimated, topMarginPx = anchorTopMarginPx)
     }
 
     val serviceAccountKeyInfo = remember(uploadStatus, selectedSection) {
@@ -332,12 +356,28 @@ actual fun SettingsScreen(
             .background(MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
         DesktopSettingsSidebar(
-            items = navItems,
-            selected = selectedSection,
-            onSelect = { selectedSection = it },
-            subtitle = if (variant == SettingsScreenVariant.Full) {
-                stringResource(Res.string.settings_subtitle)
-            } else null,
+            groups = navGroups,
+            selected = selectedTarget,
+            expanded = expandedPages,
+            onToggleExpanded = { expandedPages = toggleExpanded(expandedPages, it) },
+            onSelect = { target ->
+                when (target.child) {
+                    SettingsChildId.CatalogShiftTypes -> onNavigateToJobTypeManagement()
+                    SettingsChildId.CatalogSalesItems -> onNavigateToSalesSheetItemManagement()
+                    SettingsChildId.CatalogVenues -> onNavigateToVenueManagement()
+                    SettingsChildId.CatalogCloakroom -> onNavigateToCloakroomManagement()
+                    SettingsChildId.CatalogGuestForms -> onNavigateToGuestFormManagement()
+                    else -> {
+                        if (target.child == SettingsChildId.NfcSetup) nfcSetupHelpExpanded = true
+                        if (target.child == SettingsChildId.NfcAdvanced) nfcAdvancedExpanded = true
+                        if (target.child == null && target.page == selectedTarget.page) {
+                            scope.launch { detailScroll.scrollTo(0) }
+                        }
+                        openTarget(target)
+                    }
+                }
+            },
+            animated = navAnimated,
         )
 
         HorizontalDivider(
@@ -354,14 +394,19 @@ actual fun SettingsScreen(
                 .background(MaterialTheme.colorScheme.background),
         ) {
             DesktopSettingsDetailHeader(
-                title = selectedNav.title,
-                icon = selectedNav.icon,
+                title = selectedTarget.child
+                    ?.takeIf { it.kind == SettingsChildKind.SubPage }
+                    ?.let { settingsChildTitle(it) }
+                    ?: settingsPageTitle(selectedTarget.page),
+                icon = settingsPageIcon(selectedTarget.page),
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            CompositionLocalProvider(LocalSettingsAnchors provides anchorRegistry) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(detailScroll)
+                    .settingsAnchorContent(anchorRegistry)
                     .padding(horizontal = 36.dp, vertical = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
@@ -497,17 +542,52 @@ actual fun SettingsScreen(
                 title = stringResource(Res.string.settings_category_association),
                 icon = Icons.Default.Business,
             ) {
-                DesktopAssociationLogoSettings(
-                    settingsManager = settingsManager,
-                    editable = canEditInstitutionSettings,
-                    onInstitutionLogoBytes = { viewModel.setInstitutionLogo(it) },
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.AssociationLogo),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    DesktopAssociationLogoSettings(
+                        settingsManager = settingsManager,
+                        editable = canEditInstitutionSettings,
+                        onInstitutionLogoBytes = { viewModel.setInstitutionLogo(it) },
+                    )
+                }
                 Spacer(Modifier.height(24.dp))
-                com.eventmanager.app.ui.components.settings.RankNamesSettingsSection(
-                    initial = remember { settingsManager.getCustomRankNames() },
+                Column(modifier = Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.AssociationRanks)) {
+                    com.eventmanager.app.ui.components.settings.RankNamesSettingsSection(
+                        initial = remember { settingsManager.getCustomRankNames() },
+                        editable = canEditInstitutionSettings,
+                        onChange = { viewModel.saveCustomRankNames(it) },
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+                // Currency and credit margin belong to the association, not to this device.
+                SettingsAnchorHeader(SettingsChildId.AssociationCurrency)
+                if (!canEditInstitutionSettings) {
+                    Text(
+                        stringResource(Res.string.institution_settings_firebase_admin_only),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                DesktopCurrencyPicker(
+                    selectedCurrency = settingsManager.getCurrencyCode(),
+                    onCurrencySelected = {
+                        settingsManager.saveCurrencyCode(it)
+                        viewModel.backupInstitutionSettingsToSheets()
+                    },
                     editable = canEditInstitutionSettings,
-                    onChange = { viewModel.saveCustomRankNames(it) },
                 )
+                if (enabledSpaces.pos) {
+                    Spacer(Modifier.height(12.dp))
+                    DesktopPurchaseCreditBufferSetting(
+                        settingsManager = settingsManager,
+                        onSyncedSettingChanged = {
+                            viewModel.backupInstitutionSettingsToSheets()
+                        },
+                        editable = canEditInstitutionSettings,
+                    )
+                }
             }
             DesktopSettingsCategory(
                 section = DesktopSettingsNav.Spaces,
@@ -577,6 +657,7 @@ actual fun SettingsScreen(
             title = stringResource(Res.string.settings_category_maintenance),
             icon = Icons.Default.Build,
         ) {
+                SettingsAnchorHeader(SettingsChildId.MaintenanceVolunteers)
                 Button(
                     onClick = { showActiveVolunteersDialog = true },
                     modifier = Modifier.fillMaxWidth(),
@@ -593,6 +674,8 @@ actual fun SettingsScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.cleanup_inactive_volunteers))
                 }
+                Spacer(Modifier.height(10.dp))
+                SettingsAnchorHeader(SettingsChildId.MaintenanceUpdates)
                 Button(
                     onClick = {
                         viewModel.checkForAppUpdates()
@@ -616,6 +699,8 @@ actual fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                Spacer(Modifier.height(10.dp))
+                SettingsAnchorHeader(SettingsChildId.MaintenanceReset)
                 OutlinedButton(
                     onClick = {
                         viewModel.clearAppData()
@@ -898,6 +983,7 @@ actual fun SettingsScreen(
             }
 
             DesktopNfcExpandSection(
+                modifier = Modifier.settingsAnchor(SettingsChildId.NfcSetup),
                 title = stringResource(Res.string.desktop_nfc_setup_title),
                 expanded = nfcSetupHelpExpanded,
                 onToggle = { nfcSetupHelpExpanded = !nfcSetupHelpExpanded }
@@ -942,6 +1028,7 @@ actual fun SettingsScreen(
             }
 
             DesktopNfcExpandSection(
+                modifier = Modifier.settingsAnchor(SettingsChildId.NfcAdvanced),
                 title = stringResource(Res.string.desktop_nfc_advanced_title),
                 expanded = nfcAdvancedExpanded,
                 onToggle = { nfcAdvancedExpanded = !nfcAdvancedExpanded }
@@ -1103,16 +1190,25 @@ actual fun SettingsScreen(
             var pageAnimationsEnabled by remember {
                 mutableStateOf(settingsManager.isPageAnimationsEnabled())
             }
-            DesktopSettingsToggleRow(
-                title = stringResource(Res.string.page_animations_title),
-                description = stringResource(Res.string.page_animations_description),
-                checked = pageAnimationsEnabled,
-                onCheckedChange = {
-                    pageAnimationsEnabled = it
-                    settingsManager.setPageAnimationsEnabled(it)
-                },
-            )
-            Spacer(Modifier.height(16.dp))
+            val pageAnimationsToggle: @Composable () -> Unit = {
+                DesktopSettingsToggleRow(
+                    title = stringResource(Res.string.page_animations_title),
+                    description = stringResource(Res.string.page_animations_description),
+                    checked = pageAnimationsEnabled,
+                    onCheckedChange = {
+                        pageAnimationsEnabled = it
+                        settingsManager.setPageAnimationsEnabled(it)
+                    },
+                )
+            }
+            // The full settings group the page under Theme, Animations and Display.
+            val isFullAppearance = variant == SettingsScreenVariant.Full
+            if (isFullAppearance) {
+                SettingsAnchorHeader(SettingsChildId.AppearanceTheme)
+            } else {
+                pageAnimationsToggle()
+                Spacer(Modifier.height(16.dp))
+            }
 
             var selectedThemeMode by remember { mutableStateOf(ThemeMode.fromString(settingsManager.getThemeMode())) }
 
@@ -1164,6 +1260,9 @@ actual fun SettingsScreen(
                 },
             )
 
+            Spacer(Modifier.height(18.dp))
+            SettingsAnchorHeader(SettingsChildId.AppearanceAnimations)
+            pageAnimationsToggle()
             Spacer(Modifier.height(8.dp))
 
             BackgroundAnimationSettingsSection(
@@ -1171,6 +1270,8 @@ actual fun SettingsScreen(
                 isDesktop = true,
                 target = BackgroundAnimationSettingsTarget.Admin,
             )
+            Spacer(Modifier.height(18.dp))
+            SettingsAnchorHeader(SettingsChildId.AppearanceDisplay)
             }
 
             var peopleCounterVisible by remember { mutableStateOf(settingsManager.isPeopleCounterVisible()) }
@@ -1271,20 +1372,13 @@ actual fun SettingsScreen(
                 },
                 editable = canEditInstitutionSettings,
             )
-            Spacer(modifier.height(12.dp))
-            DesktopCurrencyPicker(
-                selectedCurrency = settingsManager.getCurrencyCode(),
-                onCurrencySelected = {
-                    settingsManager.saveCurrencyCode(it)
-                    viewModel.backupInstitutionSettingsToSheets()
-                },
-                editable = canEditInstitutionSettings,
-            )
-            if (variant == SettingsScreenVariant.Full && enabledSpaces.pos) {
-                Spacer(modifier.height(12.dp))
-                DesktopPurchaseCreditBufferSetting(
-                    settingsManager = settingsManager,
-                    onSyncedSettingChanged = {
+            // In the full settings the currency and the credit margin are on the Association page.
+            if (variant != SettingsScreenVariant.Full) {
+                Spacer(Modifier.height(12.dp))
+                DesktopCurrencyPicker(
+                    selectedCurrency = settingsManager.getCurrencyCode(),
+                    onCurrencySelected = {
+                        settingsManager.saveCurrencyCode(it)
                         viewModel.backupInstitutionSettingsToSheets()
                     },
                     editable = canEditInstitutionSettings,
@@ -1330,6 +1424,7 @@ actual fun SettingsScreen(
                 )
             }
         }
+            }
             }
         }
     }
@@ -2742,87 +2837,6 @@ private fun DesktopLogViewerDialog(content: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun DesktopSettingsSidebar(
-    items: List<DesktopSettingsNavItem>,
-    selected: DesktopSettingsNav,
-    onSelect: (DesktopSettingsNav) -> Unit,
-    subtitle: String?,
-    scrollState: ScrollState = rememberScrollState(),
-) {
-    Column(
-        modifier = Modifier
-            .width(252.dp)
-            .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(top = 20.dp, start = 12.dp, end = 12.dp),
-    ) {
-        Text(
-            text = stringResource(Res.string.settings_title),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
-        if (subtitle != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
-        }
-        Spacer(Modifier.height(18.dp))
-        // The categories no longer fit a short window: they scroll under the fixed title.
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(scrollState)
-                .padding(bottom = 20.dp),
-        ) {
-            items.forEach { item ->
-                val isSelected = item.id == selected
-                val container = if (isSelected) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    Color.Transparent
-                }
-                val content = if (isSelected) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(container)
-                        .clickable { onSelect(item.id) }
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = null,
-                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = content,
-                        maxLines = 2,
-                    )
-                }
-                Spacer(Modifier.height(2.dp))
-            }
-        }
-    }
-}
-
-@Composable
 private fun DesktopSettingsDetailHeader(
     title: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -2964,9 +2978,10 @@ private fun DesktopNfcExpandSection(
     title: String,
     expanded: Boolean,
     onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

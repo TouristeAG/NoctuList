@@ -6,6 +6,30 @@ import android.net.Uri
 import android.content.Intent
 import androidx.core.content.FileProvider
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalDensity
+import com.eventmanager.app.ui.components.settings.nav.LocalSettingsAnchors
+import com.eventmanager.app.ui.components.settings.nav.LocalSettingsNavAnimated
+import com.eventmanager.app.ui.components.settings.nav.SettingsAnchorHeader
+import com.eventmanager.app.ui.components.settings.nav.SettingsAnchorRegistry
+import com.eventmanager.app.ui.components.settings.nav.SettingsChildId
+import com.eventmanager.app.ui.components.settings.nav.SettingsChildKind
+import com.eventmanager.app.ui.components.settings.nav.SettingsExpand
+import com.eventmanager.app.ui.components.settings.nav.SettingsHome
+import com.eventmanager.app.ui.components.settings.nav.SettingsNavInput
+import com.eventmanager.app.ui.components.settings.nav.SettingsNavTarget
+import com.eventmanager.app.ui.components.settings.nav.SettingsOpenPageSaver
+import com.eventmanager.app.ui.components.settings.nav.SettingsPageBar
+import com.eventmanager.app.ui.components.settings.nav.SettingsPageId
+import com.eventmanager.app.ui.components.settings.nav.buildSettingsNav
+import com.eventmanager.app.ui.components.settings.nav.defaultTarget
+import com.eventmanager.app.ui.components.settings.nav.settingsAnchor
+import com.eventmanager.app.ui.components.settings.nav.settingsAnchorContent
+import com.eventmanager.app.ui.components.settings.nav.settingsChevronRotation
+import com.eventmanager.app.ui.components.settings.nav.settingsPageEnter
 import androidx.activity.result.contract.ActivityResultContracts
 import java.io.File
 import androidx.compose.foundation.layout.*
@@ -542,19 +566,65 @@ private fun ExpandableSettingsCategory(
                     modifier = Modifier.weight(1f)
                 )
                 Icon(
-                    if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    Icons.Default.ExpandMore,
                     contentDescription = null,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier
+                        .size(24.dp)
+                        .rotate(2f * settingsChevronRotation(isExpanded, LocalSettingsNavAnimated.current)),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             
-            if (isExpanded) {
+            SettingsExpand(visible = isExpanded, animated = LocalSettingsNavAnimated.current) {
                 Spacer(modifier = Modifier.height(16.dp))
                 content()
             }
         }
     }
+}
+
+/** True in the full settings, where each category is a page opened from the settings home. */
+private val LocalSettingsPaged = compositionLocalOf { false }
+
+/** The page open in the full settings. */
+private val LocalSettingsOpenTarget = compositionLocalOf<SettingsNavTarget?> { null }
+
+/**
+ * One category. In the full settings it is the content of its page and shows only while that page
+ * is open; in the reduced settings (billeterie, POS, cloakroom) it stays a card that opens in place.
+ */
+@Composable
+private fun SettingsPageSlot(
+    target: SettingsNavTarget,
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    isExpanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    if (!LocalSettingsPaged.current) {
+        ExpandableSettingsCategory(title, icon, isExpanded, onToggleExpanded, content)
+        return
+    }
+    val open = LocalSettingsOpenTarget.current ?: return
+    if (open.page != target.page) return
+    if (target.child != null && open.child != target.child) return
+    Column(modifier = Modifier.fillMaxWidth()) { content() }
+}
+
+/** Space between two category cards. Pages have no cards to separate. */
+@Composable
+private fun SettingsCategoryGap(height: androidx.compose.ui.unit.Dp) {
+    if (!LocalSettingsPaged.current) Spacer(modifier = Modifier.height(height))
+}
+
+/** The title of a block of a page. The reduced settings keep their cards without these titles. */
+@Composable
+private fun PagedAnchorHeader(id: SettingsChildId) {
+    if (!LocalSettingsPaged.current) return
+    Spacer(modifier = Modifier.height(12.dp))
+    SettingsAnchorHeader(id)
+    Spacer(modifier = Modifier.height(8.dp))
 }
 
 /**
@@ -1896,10 +1966,19 @@ actual fun SettingsScreen(
     var showSyncSheetsSettings by remember { mutableStateOf(settingsManager.isCategorySyncSheetsExpanded()) }
     var showEmailSettings by remember { mutableStateOf(settingsManager.isCategoryEmailExpanded()) }
     var showAssociationSettings by remember { mutableStateOf(settingsManager.isCategoryAssociationExpanded()) }
+    // The full settings open on a home that lists the categories; each category is a page.
+    val settingsPaged = variant == SettingsScreenVariant.Full
+    var openTarget by rememberSaveable(stateSaver = SettingsOpenPageSaver) { mutableStateOf<SettingsNavTarget?>(null) }
+    // Counts the taps on a sub-category, so a second tap on the same one scrolls back to it.
+    var anchorRequest by remember { mutableStateOf(0) }
     LaunchedEffect(openAssociationRequested) {
         if (!openAssociationRequested) return@LaunchedEffect
         openAssociationRequested = false
         showAssociationSettings = true
+        if (variant == SettingsScreenVariant.Full) {
+            openTarget = SettingsNavTarget(SettingsPageId.Association, SettingsChildId.AssociationLogo)
+            anchorRequest++
+        }
         settingsManager.setCategoryAssociationExpanded(true)
     }
     var showAppearanceSettings by remember { mutableStateOf(settingsManager.isCategoryAppearanceExpanded()) }
@@ -1942,6 +2021,159 @@ actual fun SettingsScreen(
     var showSpacesSettings by remember { mutableStateOf(false) }
     var showPhotoBoothAdmin by remember { mutableStateOf(false) }
     var showOnboardingSettings by remember { mutableStateOf(false) }
+    val navIsFirebase =
+        settingsManager.getBackendType() == com.eventmanager.app.data.remote.BackendType.FIREBASE
+    val navGroups = remember(variant, enabledSpaces, guestFormsEnabled, navIsFirebase) {
+        buildSettingsNav(
+            SettingsNavInput(
+                variant = variant,
+                isFirebase = navIsFirebase,
+                isDesktop = false,
+                photoBoothEnabled = enabledSpaces.photobooth,
+                onboardingEnabled = enabledSpaces.onboarding,
+                posEnabled = enabledSpaces.pos,
+                cloakroomEnabled = enabledSpaces.cloakroom,
+                guestFormsEnabled = guestFormsEnabled,
+            )
+        )
+    }
+    val navPages = navGroups.flatMap { it.pages }
+    val navAnimated = settingsManager.isPageAnimationsEnabled()
+    // A sub-page (a Sync tab) is a page of its own; an anchor is a place in its page.
+    val openSubPage = openTarget?.child?.takeIf { it.kind == SettingsChildKind.SubPage }
+    // Saved: picking a theme or a language recreates the activity, and the page must stay where it was.
+    val pageScroll = rememberSaveable(openTarget?.page, openSubPage, saver = ScrollState.Saver) { ScrollState(0) }
+    var settingsSearch by rememberSaveable { mutableStateOf("") }
+    val homeScroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
+    val anchorRegistry = remember(openTarget?.page, openSubPage) { SettingsAnchorRegistry() }
+    val anchorTopMarginPx = with(LocalDensity.current) { 12.dp.roundToPx() }
+    val openSettingsTarget: (SettingsNavTarget) -> Unit = { target ->
+        when (target.child) {
+            SettingsChildId.CatalogShiftTypes -> onNavigateToJobTypeManagement()
+            SettingsChildId.CatalogSalesItems -> onNavigateToSalesSheetItemManagement()
+            SettingsChildId.CatalogVenues -> onNavigateToVenueManagement()
+            SettingsChildId.CatalogCloakroom -> onNavigateToCloakroomManagement()
+            SettingsChildId.CatalogGuestForms -> onNavigateToGuestFormManagement()
+            else -> {
+                openTarget = target
+                anchorRequest++
+            }
+        }
+    }
+    androidx.activity.compose.BackHandler(enabled = settingsPaged && openTarget != null) { openTarget = null }
+    LaunchedEffect(navGroups) {
+        // A page can disappear while it is open (a space switched off, a backend change).
+        val shown = openTarget ?: return@LaunchedEffect
+        val page = navPages.firstOrNull { it.id == shown.page }
+        if (page == null) {
+            openTarget = null
+        } else if (shown.child != null && shown.child !in page.children) {
+            openTarget = page.defaultTarget()
+        }
+    }
+    LaunchedEffect(openTarget, anchorRequest) {
+        val child = openTarget?.child
+        if (child == null || child.kind != SettingsChildKind.Anchor) return@LaunchedEffect
+        // No tap yet: the page was restored, and it keeps the place it was left at.
+        if (anchorRequest == 0) return@LaunchedEffect
+        anchorRegistry.scrollTo(child, pageScroll, animated = navAnimated, topMarginPx = anchorTopMarginPx)
+    }
+    val currencyAndCreditBlock: @Composable () -> Unit = {
+            var selectedCurrency by remember { mutableStateOf(settingsManager.getCurrencyCode()) }
+            var showCurrencyMenu by remember { mutableStateOf(false) }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = context.getString(R.string.currency_setting_label),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = context.getString(R.string.currency_setting_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { if (canEditInstitutionSettings) showCurrencyMenu = true },
+                        enabled = canEditInstitutionSettings,
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = selectedCurrency,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Start
+                        )
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
+                    }
+                    DropdownMenu(
+                        expanded = showCurrencyMenu,
+                        onDismissRequest = { showCurrencyMenu = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        listOf("CHF", "EUR", "USD", "GBP").forEach { code ->
+                            DropdownMenuItem(
+                                text = { Text(code) },
+                                onClick = {
+                                    selectedCurrency = code
+                                    settingsManager.saveCurrencyCode(code)
+                                    viewModel.backupInstitutionSettingsToSheets()
+                                    showCurrencyMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (variant == SettingsScreenVariant.Full && enabledSpaces.pos) {
+                var purchaseBufferText by remember {
+                    mutableStateOf(settingsManager.getPurchaseCreditBuffer().toString())
+                }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = context.getString(R.string.purchase_credit_buffer_label),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = context.getString(R.string.purchase_credit_buffer_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = purchaseBufferText,
+                        onValueChange = { newValue ->
+                            if (!canEditInstitutionSettings) return@OutlinedTextField
+                            if (newValue.isEmpty() || newValue.matches(Regex("^\\d*\\.?\\d*$"))) {
+                                purchaseBufferText = newValue
+                                val amount = newValue.toDoubleOrNull() ?: 0.0
+                                settingsManager.savePurchaseCreditBuffer(amount)
+                                viewModel.backupInstitutionSettingsToSheets()
+                            }
+                        },
+                        label = { Text(context.getString(R.string.amount_label)) },
+                        suffix = { Text(selectedCurrency) },
+                        singleLine = true,
+                        enabled = canEditInstitutionSettings,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+    }
+    val localizationSummary = remember(openTarget) {
+        settingsManager.getLanguage()
+            .takeIf { it.isNotBlank() && !it.equals("system", ignoreCase = true) }
+            ?.let { code ->
+                val locale = java.util.Locale.forLanguageTag(code.replace('_', '-'))
+                locale.getDisplayName(locale).replaceFirstChar { it.titlecase(locale) }
+            }
+            ?.takeIf { it.isNotBlank() }
+    }
 
     // Check if JSON key file exists on first load
     LaunchedEffect(Unit) {
@@ -1982,11 +2214,48 @@ actual fun SettingsScreen(
         }
     }
 
+    CompositionLocalProvider(LocalSettingsNavAnimated provides navAnimated) {
+    if (settingsPaged && openTarget == null) {
+        SettingsHome(
+            groups = navGroups,
+            localizationSummary = localizationSummary,
+            onOpen = openSettingsTarget,
+            query = settingsSearch,
+            onQueryChange = { settingsSearch = it },
+            scrollState = homeScroll,
+            modifier = modifier.settingsPageEnter(key = "home", animated = navAnimated, fromEnd = false),
+        )
+    } else {
+    Column(modifier = modifier.fillMaxSize()) {
+    val shownTarget = openTarget
+    val shownPage = navPages.firstOrNull { it.id == shownTarget?.page }
+    if (settingsPaged && shownPage != null) {
+        SettingsPageBar(
+            page = shownPage,
+            selectedChild = shownTarget?.child,
+            onBack = { openTarget = null },
+            onChild = { openSettingsTarget(SettingsNavTarget(shownPage.id, it)) },
+        )
+    }
+    CompositionLocalProvider(
+        LocalSettingsAnchors provides anchorRegistry,
+        LocalSettingsPaged provides settingsPaged,
+        LocalSettingsOpenTarget provides shownTarget,
+    ) {
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .verticalScroll(if (settingsPaged) pageScroll else rememberScrollState())
+            .settingsAnchorContent(anchorRegistry)
             .padding(16.dp)
+            .then(
+                if (settingsPaged) {
+                    Modifier.settingsPageEnter(key = shownTarget?.page, animated = navAnimated)
+                } else {
+                    Modifier
+                }
+            )
     ) {
         if (variant == SettingsScreenVariant.CloakroomBasic) {
             KeepScreenAwakeSettingRow(
@@ -2113,28 +2382,12 @@ actual fun SettingsScreen(
         }
 
         if (variant == SettingsScreenVariant.Full) {
-        // Header
-        Text(
-            text = context.getString(R.string.settings_title),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        Text(
-            text = context.getString(R.string.settings_subtitle),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        
-        Spacer(modifier = Modifier.height(24.dp))
-        
         // Sync & data: Connexion, Équipe, Fonctions en ligne, Sauvegarde (Firebase) or
         // Connexion, Synchronisation (Google Sheets).
         val isFirebaseBackend =
             settingsManager.getBackendType() == com.eventmanager.app.data.remote.BackendType.FIREBASE
-        ExpandableSettingsCategory(
+        SettingsPageSlot(
+            target = SettingsNavTarget(SettingsPageId.Sync, SettingsChildId.SyncConnection),
             title = stringResource(Res.string.sync_connection_page_title),
             icon = Icons.Default.CloudSync,
             isExpanded = showSyncSettings,
@@ -2216,8 +2469,9 @@ actual fun SettingsScreen(
         }
 
         if (isFirebaseBackend) {
-            Spacer(modifier = Modifier.height(16.dp))
-            ExpandableSettingsCategory(
+            SettingsCategoryGap(16.dp)
+            SettingsPageSlot(
+                target = SettingsNavTarget(SettingsPageId.Sync, SettingsChildId.SyncTeam),
                 title = stringResource(Res.string.sync_team_page_title),
                 icon = Icons.Default.Group,
                 isExpanded = showSyncTeamSettings,
@@ -2228,8 +2482,9 @@ actual fun SettingsScreen(
             ) {
                 com.eventmanager.app.ui.components.settings.SyncTeamPage(syncBindings, showTitle = false)
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            ExpandableSettingsCategory(
+            SettingsCategoryGap(16.dp)
+            SettingsPageSlot(
+                target = SettingsNavTarget(SettingsPageId.Online, null),
                 title = stringResource(Res.string.sync_online_page_title),
                 icon = Icons.Default.Public,
                 isExpanded = showSyncOnlineSettings,
@@ -2240,8 +2495,9 @@ actual fun SettingsScreen(
             ) {
                 com.eventmanager.app.ui.components.settings.SyncOnlinePage(syncBindings, showTitle = false)
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            ExpandableSettingsCategory(
+            SettingsCategoryGap(16.dp)
+            SettingsPageSlot(
+                target = SettingsNavTarget(SettingsPageId.Sync, SettingsChildId.SyncBackup),
                 title = stringResource(Res.string.sync_backup_page_title),
                 icon = Icons.Default.Backup,
                 isExpanded = showSyncBackupSettings,
@@ -2253,8 +2509,9 @@ actual fun SettingsScreen(
                 com.eventmanager.app.ui.components.settings.SyncBackupPage(syncBindings, showTitle = false)
             }
         } else {
-            Spacer(modifier = Modifier.height(16.dp))
-            ExpandableSettingsCategory(
+            SettingsCategoryGap(16.dp)
+            SettingsPageSlot(
+                target = SettingsNavTarget(SettingsPageId.Sync, SettingsChildId.SyncSheets),
                 title = stringResource(Res.string.sync_sheets_page_title),
                 icon = Icons.Default.Sync,
                 isExpanded = showSyncSheetsSettings,
@@ -2310,10 +2567,11 @@ actual fun SettingsScreen(
             },
         )
         
-        Spacer(modifier = Modifier.height(24.dp))
+        SettingsCategoryGap(24.dp)
         
         if (variant == SettingsScreenVariant.Full) {
-            ExpandableSettingsCategory(
+            SettingsPageSlot(
+                target = SettingsNavTarget(SettingsPageId.Association, null),
                 title = context.getString(R.string.settings_category_association),
                 icon = Icons.Default.Business,
                 isExpanded = showAssociationSettings,
@@ -2322,6 +2580,7 @@ actual fun SettingsScreen(
                     settingsManager.setCategoryAssociationExpanded(showAssociationSettings)
                 }
             ) {
+                Spacer(Modifier.settingsAnchor(SettingsChildId.AssociationLogo))
                 AssociationLogoContent(
                     settingsManager = settingsManager,
                     context = context,
@@ -2329,16 +2588,32 @@ actual fun SettingsScreen(
                     onInstitutionLogoBytes = { viewModel.setInstitutionLogo(it) },
                 )
                 Spacer(modifier = Modifier.height(24.dp))
+                Spacer(Modifier.settingsAnchor(SettingsChildId.AssociationRanks))
                 com.eventmanager.app.ui.components.settings.RankNamesSettingsSection(
                     initial = remember { settingsManager.getCustomRankNames() },
                     editable = canEditInstitutionSettings,
                     onChange = { viewModel.saveCustomRankNames(it) },
                 )
+                if (settingsPaged) {
+                    // Currency and credit margin belong to the association, not to this device.
+                    Spacer(modifier = Modifier.height(24.dp))
+                    SettingsAnchorHeader(SettingsChildId.AssociationCurrency)
+                    if (!canEditInstitutionSettings) {
+                        Text(
+                            text = context.getString(R.string.institution_settings_firebase_admin_only),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    currencyAndCreditBlock()
+                }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            SettingsCategoryGap(24.dp)
 
-            ExpandableSettingsCategory(
+            SettingsPageSlot(
+                target = SettingsNavTarget(SettingsPageId.Spaces, null),
                 title = stringResource(Res.string.settings_category_spaces),
                 icon = Icons.Default.Apps,
                 isExpanded = showSpacesSettings,
@@ -2353,10 +2628,11 @@ actual fun SettingsScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            SettingsCategoryGap(24.dp)
 
             if (enabledSpaces.photobooth) {
-                ExpandableSettingsCategory(
+                SettingsPageSlot(
+                    target = SettingsNavTarget(SettingsPageId.PhotoBoothAdmin, null),
                     title = stringResource(Res.string.photobooth_mode),
                     icon = Icons.Default.PhotoCamera,
                     isExpanded = showPhotoBoothAdmin,
@@ -2374,11 +2650,12 @@ actual fun SettingsScreen(
                     com.eventmanager.app.ui.screens.photobooth.admin.PhotoBoothAdminDialogHost(photoBoothDialog, viewModel, canEditInstitutionSettings) { photoBoothDialog = null }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                SettingsCategoryGap(24.dp)
             }
 
             if (enabledSpaces.onboarding) {
-                ExpandableSettingsCategory(
+                SettingsPageSlot(
+                    target = SettingsNavTarget(SettingsPageId.Onboarding, null),
                     title = stringResource(Res.string.onboarding_title),
                     icon = Icons.Default.HowToReg,
                     isExpanded = showOnboardingSettings,
@@ -2387,14 +2664,15 @@ actual fun SettingsScreen(
                     com.eventmanager.app.ui.components.settings.OnboardingSettingsContent(viewModel, canEditInstitutionSettings)
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                SettingsCategoryGap(24.dp)
             }
         }
 
         // The cloakroom keeps to its own rows, the reader, announcements, localization and app info.
         if (!variant.keepsToOwnRows) {
         // Email Settings Category (admin + Billeterie — Gmail API & templates for volunteer QR emails)
-        ExpandableSettingsCategory(
+        SettingsPageSlot(
+            target = SettingsNavTarget(SettingsPageId.Email, null),
             title = context.getString(R.string.settings_category_email),
             icon = Icons.Default.Email,
             isExpanded = showEmailSettings,
@@ -2412,7 +2690,7 @@ actual fun SettingsScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        SettingsCategoryGap(24.dp)
         }
 
         // The PhotoBooth has no reader and no announcements page.
@@ -2420,7 +2698,8 @@ actual fun SettingsScreen(
         // External NFC reader (ACR1255U-J1 BLE) — visible in both admin and Billeterie settings.
         // The reader is a BLE GATT accessory that does NOT show up reliably in the system
         // Bluetooth pairing list, so we provide an in-app scan + pick + remember flow.
-        ExpandableSettingsCategory(
+        SettingsPageSlot(
+            target = SettingsNavTarget(SettingsPageId.ExternalReader, null),
             title = context.getString(R.string.settings_category_external_reader),
             icon = Icons.Default.Nfc,
             isExpanded = showExternalReaderSettings,
@@ -2611,12 +2890,13 @@ actual fun SettingsScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        SettingsCategoryGap(24.dp)
         }
         
         if (!variant.keepsToOwnRows) {
         // Appearance & Display Settings
-        ExpandableSettingsCategory(
+        SettingsPageSlot(
+            target = SettingsNavTarget(SettingsPageId.Appearance, null),
             title = context.getString(R.string.settings_category_appearance),
             icon = Icons.Default.Palette,
             isExpanded = showAppearanceSettings,
@@ -2625,6 +2905,7 @@ actual fun SettingsScreen(
                 settingsManager.setCategoryAppearanceExpanded(showAppearanceSettings)
             }
         ) {
+            PagedAnchorHeader(SettingsChildId.AppearanceTheme)
             // Theme Selection
             var selectedTheme by remember { mutableStateOf(ThemeMode.fromString(settingsManager.getThemeMode())) }
             val applyVisualThemeRefresh = {
@@ -2854,6 +3135,7 @@ actual fun SettingsScreen(
                     
                     Spacer(modifier = Modifier.height(16.dp))
                     
+                    PagedAnchorHeader(SettingsChildId.AppearanceDisplay)
                     // People Counter Visibility Toggle
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2975,12 +3257,13 @@ actual fun SettingsScreen(
                 }
             }
         
-        Spacer(modifier = Modifier.height(24.dp))
+        SettingsCategoryGap(24.dp)
         }
 
         if (variant != SettingsScreenVariant.PhotoBoothBasic) {
         // Announcements Settings
-        ExpandableSettingsCategory(
+        SettingsPageSlot(
+            target = SettingsNavTarget(SettingsPageId.Announcements, null),
             title = context.getString(R.string.settings_category_announcements),
             icon = Icons.Default.Campaign,
             isExpanded = showAnnouncementsSettings,
@@ -3010,11 +3293,12 @@ actual fun SettingsScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        SettingsCategoryGap(24.dp)
         }
         
         // Localization Settings
-        ExpandableSettingsCategory(
+        SettingsPageSlot(
+            target = SettingsNavTarget(SettingsPageId.Localization, null),
             title = context.getString(R.string.settings_category_localization),
             icon = Icons.Default.Language,
             isExpanded = showLocalizationSettings,
@@ -3124,90 +3408,9 @@ actual fun SettingsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            var selectedCurrency by remember { mutableStateOf(settingsManager.getCurrencyCode()) }
-            var showCurrencyMenu by remember { mutableStateOf(false) }
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = context.getString(R.string.currency_setting_label),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = context.getString(R.string.currency_setting_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = { if (canEditInstitutionSettings) showCurrencyMenu = true },
-                        enabled = canEditInstitutionSettings,
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-                    ) {
-                        Text(
-                            text = selectedCurrency,
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Start
-                        )
-                        Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
-                    }
-                    DropdownMenu(
-                        expanded = showCurrencyMenu,
-                        onDismissRequest = { showCurrencyMenu = false },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        listOf("CHF", "EUR", "USD", "GBP").forEach { code ->
-                            DropdownMenuItem(
-                                text = { Text(code) },
-                                onClick = {
-                                    selectedCurrency = code
-                                    settingsManager.saveCurrencyCode(code)
-                                    viewModel.backupInstitutionSettingsToSheets()
-                                    showCurrencyMenu = false
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (variant == SettingsScreenVariant.Full && enabledSpaces.pos) {
-                var purchaseBufferText by remember {
-                    mutableStateOf(settingsManager.getPurchaseCreditBuffer().toString())
-                }
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = context.getString(R.string.purchase_credit_buffer_label),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = context.getString(R.string.purchase_credit_buffer_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = purchaseBufferText,
-                        onValueChange = { newValue ->
-                            if (!canEditInstitutionSettings) return@OutlinedTextField
-                            if (newValue.isEmpty() || newValue.matches(Regex("^\\d*\\.?\\d*$"))) {
-                                purchaseBufferText = newValue
-                                val amount = newValue.toDoubleOrNull() ?: 0.0
-                                settingsManager.savePurchaseCreditBuffer(amount)
-                                viewModel.backupInstitutionSettingsToSheets()
-                            }
-                        },
-                        label = { Text(context.getString(R.string.amount_label)) },
-                        suffix = { Text(selectedCurrency) },
-                        singleLine = true,
-                        enabled = canEditInstitutionSettings,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
+            // In the full settings the currency and the credit margin are on the Association page.
+            if (!settingsPaged) {
+                currencyAndCreditBlock()
             }
 
             
@@ -3424,11 +3627,12 @@ actual fun SettingsScreen(
             }
         }
         
-        Spacer(modifier = Modifier.height(24.dp))
+        SettingsCategoryGap(24.dp)
         
         if (!variant.keepsToOwnRows) {
         // Animations & Effects Settings
-        ExpandableSettingsCategory(
+        SettingsPageSlot(
+            target = SettingsNavTarget(SettingsPageId.Appearance, null),
             title = context.getString(R.string.settings_category_animations),
             icon = Icons.Default.PlayArrow,
             isExpanded = showAnimationSettings,
@@ -3437,6 +3641,7 @@ actual fun SettingsScreen(
                 settingsManager.setCategoryAnimationExpanded(showAnimationSettings)
             }
         ) {
+            PagedAnchorHeader(SettingsChildId.AppearanceAnimations)
             if (variant == SettingsScreenVariant.Full) {
             // Background animation style (admin only — billeterie has its own section)
             BackgroundAnimationSettingsSection(
@@ -3510,12 +3715,13 @@ actual fun SettingsScreen(
             
         }
         
-        Spacer(modifier = Modifier.height(24.dp))
+        SettingsCategoryGap(24.dp)
         }
         
         if (variant == SettingsScreenVariant.Full) {
         // Developer & Debug Settings
-        ExpandableSettingsCategory(
+        SettingsPageSlot(
+            target = SettingsNavTarget(SettingsPageId.Developer, null),
             title = context.getString(R.string.settings_category_developer),
             icon = Icons.Default.BugReport,
             isExpanded = showDeveloperSettings,
@@ -3981,10 +4187,11 @@ actual fun SettingsScreen(
             }
         }
         
-        Spacer(modifier = Modifier.height(24.dp))
+        SettingsCategoryGap(24.dp)
         
         // Maintenance Settings
-        ExpandableSettingsCategory(
+        SettingsPageSlot(
+            target = SettingsNavTarget(SettingsPageId.Maintenance, null),
             title = context.getString(R.string.settings_category_maintenance),
             icon = Icons.Default.Build,
             isExpanded = showMaintenanceSettings,
@@ -3993,6 +4200,7 @@ actual fun SettingsScreen(
                 settingsManager.setCategoryMaintenanceExpanded(showMaintenanceSettings)
             }
         ) {
+            PagedAnchorHeader(SettingsChildId.MaintenanceVolunteers)
             // View Active Volunteers Button
             Button(
                 onClick = { showActiveVolunteersDialog = true },
@@ -4017,6 +4225,7 @@ actual fun SettingsScreen(
             
             Spacer(modifier = Modifier.height(8.dp))
             
+            PagedAnchorHeader(SettingsChildId.MaintenanceUpdates)
             // Check for updates
             Button(
                 onClick = {
@@ -4053,6 +4262,7 @@ actual fun SettingsScreen(
             
             Spacer(modifier = Modifier.height(8.dp))
 
+            PagedAnchorHeader(SettingsChildId.MaintenanceReset)
             // Clear Cache Button
             OutlinedButton(
                 onClick = { 
@@ -4085,8 +4295,9 @@ actual fun SettingsScreen(
             )
         }
         
-        Spacer(modifier = Modifier.height(24.dp))
+        SettingsCategoryGap(24.dp)
         
+        if (!settingsPaged || openTarget?.page == SettingsPageId.Catalog) {
         // Job Type Management Section
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -4334,9 +4545,11 @@ actual fun SettingsScreen(
             }
         }
         }
+        }
         
-        Spacer(modifier = Modifier.height(24.dp))
+        SettingsCategoryGap(24.dp)
         
+        if (!settingsPaged || openTarget?.page == SettingsPageId.About) {
         // App Information Section with Easter Egg
         Card(
             modifier = Modifier
@@ -4426,6 +4639,7 @@ actual fun SettingsScreen(
                 }
             }
         }
+        }
 
         if (variant == SettingsScreenVariant.BilleterieBasic || variant == SettingsScreenVariant.PosBasic) {
             Spacer(modifier = Modifier.height(24.dp))
@@ -4433,6 +4647,10 @@ actual fun SettingsScreen(
                 onResetClick = { showFactoryResetDialog = true },
             )
         }
+    }
+    }
+    }
+    }
     }
 
     // Update result dialog
