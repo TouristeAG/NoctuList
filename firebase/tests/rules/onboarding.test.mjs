@@ -174,6 +174,14 @@ describe("onboarding rules", () => {
     await assertSucceeds(setDoc(doc(adm, path("onboardingConfig/fields")), { schema: 1, lastModified: 3 }));
     await assertSucceeds(setDoc(doc(adm, path("onboardingConfig/source")), { schema: 1, lastModified: 3 }));
   });
+  test("aMemberReadsTheServerNoteButCannotWriteIt", async () => {
+    const SERVER = path("onboardingConfig/server");
+    await seed(async (db) => setDoc(doc(db, SERVER), { schema: 1, lastModified: 1, runAt: 1, account: "sa@p.iam.gserviceaccount.com", hook: true }));
+    const mem = staff("mem").firestore();
+    await assertSucceeds(getDoc(doc(mem, SERVER)));
+    await assertFails(setDoc(doc(mem, SERVER), { schema: 1, lastModified: 2, runAt: 2 }));
+    await assertFails(getDoc(doc(staff("door1").firestore(), SERVER)));
+  });
   test("onlyAnOrgAdminTouchesThePrivateCollection", async () => {
     const WH = path("onboardingPrivate/webhook");
     for (const uid of ["door1", "pos1"]) {

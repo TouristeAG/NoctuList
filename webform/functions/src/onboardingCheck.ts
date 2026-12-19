@@ -1,0 +1,450 @@
+// The scheduled check of the Intégration space (onboardingCheck in index.ts): for every organisation with the space
+// on, it says the server is there (`onboardingConfig/server`), removes the archives older than the organisation's
+// retention and, when `onboarding_server_check` is on, reads the linked Google Form or Google Sheet with the
+// functions' own Google identity and imports the new responses through the import core (onboarding.ts).
+//
+// Google tokens come from the metadata server with `?scopes=`; when Google answers that the scope is insufficient,
+// from a JWT the runtime account signs for itself through IAM Credentials (plan decision 8). The mode that worked is
+// kept for the life of the instance. Logs carry ids, counts and codes only.
+import type { Firestore } from "firebase-admin/firestore";
+import * as logger from "firebase-functions/logger";
+import { boolOf, institutionSetting, millisOf } from "./common";
+import {
+  cursorAfter, formSourceFromMap, importResponses, intakeAfterFailure, intakeAfterImport, intakeFromMap,
+  onboardingSourceKey, recordIntake, responsesAfterCursor, sourceKeyOf, usableCursor,
+  type ImportOutcome,
+} from "./onboarding";
+import { STATUS_DEADLINE, STATUS_TOO_BIG, googleErrorCode, readForm, readSheet, type ReadOutcome, type TextReply } from "./onboardingReaders";
+import { kotlinTrim } from "./validate";
+
+export interface GoogleDeps {
+  fetch: typeof fetch;
+  /** Milliseconds since the epoch. */
+  now: () => number;
+  /** Per Google call, GOOGLE_TIMEOUT_MS when absent. */
+  timeoutMs?: number;
+  /** No Google call is started at or after this time (the run's hard stop); such a call is status -3, `DEADLINE`. */
+  stopAt?: number;
+}
+
+export const ONBOARDING_SCOPES: { sheets: string[]; forms: string[] } = {
+  sheets: ["https://www.googleapis.com/auth/spreadsheets.readonly"],
+  forms: ["https://www.googleapis.com/auth/forms.body.readonly", "https://www.googleapis.com/auth/forms.responses.readonly"],
+};
+
+const METADATA = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default";
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const LIFETIME_SECONDS = 3600;
+const REFRESH_MARGIN_MS = 60_000;
+/** Each Google call fails within this (the app's reader uses the same). */
+export const GOOGLE_TIMEOUT_MS = 15_000;
+/** ONBOARDING_HTTP_MAX_BYTES: a larger reply is dropped, `TOO_BIG`. */
+export const GOOGLE_MAX_BYTES = 20 * 1024 * 1024;
+const GOOGLE_HOSTS = ["https://sheets.googleapis.com/", "https://forms.googleapis.com/"];
+
+/** A token failure. [code] (`TOKEN_METADATA_{status}`, `TOKEN_SIGN_{status}`, `TOKEN_EXCHANGE_{status}`) is also the message. */
+export class OnboardingTokenError extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(code);
+    this.name = "OnboardingTokenError";
+    this.code = code;
+  }
+}
+
+type Mode = "metadata" | "signed";
+const tokens = new Map<string, { token: string; expiresAt: number }>();
+let account: string | null = null;
+let tokenMode: Mode = "metadata";
+
+/** Forgets the cached tokens, account and mode (tests; a new instance starts so). */
+export function resetOnboardingGoogle(): void {
+  tokens.clear();
+  account = null;
+  tokenMode = "metadata";
+}
+
+const timeout = (deps: GoogleDeps): AbortSignal => AbortSignal.timeout(deps.timeoutMs ?? GOOGLE_TIMEOUT_MS);
+
+/** fetch that never throws: a call that got no answer is status 0. */
+async function call(deps: GoogleDeps, url: string, init: RequestInit): Promise<{ status: number; body: Record<string, unknown>; text: string }> {
+  try {
+    const r = await deps.fetch(url, { ...init, signal: timeout(deps) });
+    const text = await r.text();
+    let body: Record<string, unknown> = {};
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (parsed !== null && typeof parsed === "object") body = parsed as Record<string, unknown>;
+    } catch {
+      // Not JSON: only the status is used.
+    }
+    return { status: r.status, body, text };
+  } catch {
+    return { status: 0, body: {}, text: "" };
+  }
+}
+
+/** The account the functions run as, from the metadata server; cached. */
+export async function runtimeAccount(deps: GoogleDeps): Promise<string> {
+  if (account !== null) return account;
+  const r = await call(deps, `${METADATA}/email`, { headers: { "Metadata-Flavor": "Google" } });
+  const email = kotlinTrim(r.text);
+  if (r.status !== 200 || !/^[^@\s]+@[^@\s]+$/.test(email)) throw new OnboardingTokenError(`TOKEN_METADATA_${r.status}`);
+  account = email;
+  return email;
+}
+
+async function metadataToken(scopes: readonly string[], deps: GoogleDeps): Promise<{ token: string; lifetime: number }> {
+  const url = scopes.length === 0 ? `${METADATA}/token` : `${METADATA}/token?scopes=${scopes.join(",")}`;
+  const r = await call(deps, url, { headers: { "Metadata-Flavor": "Google" } });
+  if (r.status !== 200 || typeof r.body.access_token !== "string") throw new OnboardingTokenError(`TOKEN_METADATA_${r.status}`);
+  return { token: r.body.access_token, lifetime: typeof r.body.expires_in === "number" && r.body.expires_in > 0 ? r.body.expires_in : LIFETIME_SECONDS };
+}
+
+async function signedToken(scopes: readonly string[], deps: GoogleDeps): Promise<{ token: string; lifetime: number }> {
+  const base = await scopedToken([], "metadata", deps);
+  const sa = await runtimeAccount(deps);
+  const iat = Math.floor(deps.now() / 1000);
+  // No `sub`: the account asks for a token of its own, not of a user.
+  const claims = { iss: sa, scope: scopes.join(" "), aud: TOKEN_URL, iat, exp: iat + LIFETIME_SECONDS };
+  const signed = await call(deps, `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(sa).replace(/%40/g, "@")}:signJwt`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${base}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ payload: JSON.stringify(claims) }),
+  });
+  if (signed.status !== 200 || typeof signed.body.signedJwt !== "string") throw new OnboardingTokenError(`TOKEN_SIGN_${signed.status}`);
+  const exchanged = await call(deps, TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `grant_type=${encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer")}&assertion=${encodeURIComponent(signed.body.signedJwt)}`,
+  });
+  if (exchanged.status !== 200 || typeof exchanged.body.access_token !== "string") throw new OnboardingTokenError(`TOKEN_EXCHANGE_${exchanged.status}`);
+  const lifetime = typeof exchanged.body.expires_in === "number" && exchanged.body.expires_in > 0 ? exchanged.body.expires_in : LIFETIME_SECONDS;
+  return { token: exchanged.body.access_token, lifetime };
+}
+
+/** An access token for [scopes] in [mode], cached per mode and scope list until 60 s before it expires. */
+export async function scopedToken(scopes: readonly string[], mode: Mode, deps: GoogleDeps): Promise<string> {
+  const key = `${mode}|${scopes.join(" ")}`;
+  const hit = tokens.get(key);
+  if (hit !== undefined && deps.now() < hit.expiresAt - REFRESH_MARGIN_MS) return hit.token;
+  const fresh = mode === "metadata" ? await metadataToken(scopes, deps) : await signedToken(scopes, deps);
+  tokens.set(key, { token: fresh.token, expiresAt: deps.now() + fresh.lifetime * 1000 });
+  return fresh.token;
+}
+
+/** The body as text, null once it is over [limit] bytes. */
+async function readLimited(r: Response, limit: number): Promise<string | null> {
+  const length = Number(r.headers.get("content-length") ?? "NaN");
+  if (Number.isFinite(length) && length > limit) return null;
+  if (r.body === null) return "";
+  const reader = r.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+async function apiGet(url: string, token: string, deps: GoogleDeps): Promise<{ status: number; body: unknown; text: string }> {
+  try {
+    const r = await deps.fetch(url, { headers: { Authorization: `Bearer ${token}` }, redirect: "manual", signal: timeout(deps) });
+    const text = await readLimited(r, GOOGLE_MAX_BYTES);
+    if (text === null) return { status: STATUS_TOO_BIG, body: null, text: "" };
+    let body: unknown = null;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = text;
+    }
+    return { status: r.status, body, text };
+  } catch {
+    return { status: 0, body: null, text: "" };
+  }
+}
+
+/** A refusal that a token with the right scopes could change: 401, or 403 saying the scope is insufficient. */
+function scopeRefused(status: number, text: string): boolean {
+  if (status === 401) return true;
+  return status === 403 && (text.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT") || text.includes("insufficient authentication scopes"));
+}
+
+/**
+ * GET of a Sheets or Forms API address with a token for [scopes]; any other address gets status 0 and no token.
+ * Starts in `metadata` mode; a refusal of the scope makes it retry once in `signed` mode, which is kept for the life
+ * of the instance when Google accepts it. Redirects are not followed. `body` is the parsed JSON (the text when it is
+ * not JSON, null without a body), `text` the raw body. Status 0: no answer; -1: over 20 MB; -3: past [GoogleDeps.stopAt].
+ * A token failure throws an [OnboardingTokenError].
+ */
+export async function googleGet(url: string, scopes: readonly string[], deps: GoogleDeps): Promise<{ status: number; body: unknown; text: string }> {
+  if (!GOOGLE_HOSTS.some((h) => url.startsWith(h))) return { status: 0, body: null, text: "" };
+  if (deps.stopAt !== undefined && deps.now() >= deps.stopAt) return { status: STATUS_DEADLINE, body: null, text: "" };
+  const mode = tokenMode;
+  const reply = await apiGet(url, await scopedToken(scopes, mode, deps), deps);
+  if (mode !== "metadata" || !scopeRefused(reply.status, reply.text)) return reply;
+  const retry = await apiGet(url, await scopedToken(scopes, "signed", deps), deps);
+  if (!scopeRefused(retry.status, retry.text)) tokenMode = "signed";
+  return retry;
+}
+
+export { googleErrorCode };
+
+/** Months of 30 days before [now]; null for 0 or less (never). */
+export function archiveCutoff(now: number, months: number): number | null {
+  return months <= 0 ? null : now - months * 30 * 86_400_000;
+}
+
+export interface CheckOutcome { orgId: string; checked: boolean; created: number; purged: number; code: string }
+
+type Data = Record<string, unknown>;
+const SCHEMA = 1;
+const DEFAULT_ARCHIVE_MONTHS = 12;
+const PURGE_MAX = 200;
+/** Responses imported in one run; the cursor names the last one, the next run goes on from there. */
+const IMPORT_MAX = 300;
+const INT_MAX = 2147483647;
+
+const configPath = (orgId: string, doc: string): string => `orgs/${orgId}/onboardingConfig/${doc}`;
+
+function errorCode(e: unknown): string {
+  if (e instanceof OnboardingTokenError) return e.code;
+  const code = (e as { code?: unknown } | null)?.code;
+  const text = typeof code === "number" || typeof code === "string" ? String(code) : "";
+  return text === "" ? "ERROR" : `ERROR_${text.replace(/[^A-Za-z0-9]/g, "_").toUpperCase().slice(0, 30)}`;
+}
+
+/**
+ * The retention of `onboarding_archive_months` as the app reads it (OnboardingService.purgeArchives): unset is 12,
+ * a value that is not a whole number is never (null).
+ */
+async function archiveMonths(db: Firestore, orgId: string): Promise<number | null> {
+  const snap = await db.doc(`orgs/${orgId}/institutionSettings/onboarding_archive_months`).get();
+  if (!snap.exists) return DEFAULT_ARCHIVE_MONTHS;
+  const value = snap.get("value");
+  if (typeof value === "number") return Number.isInteger(value) && Math.abs(value) <= INT_MAX ? value : null;
+  if (typeof value !== "string") return null;
+  const text = kotlinTrim(value);
+  if (!/^[+-]?\d+$/.test(text)) return null;
+  const n = Number(text);
+  return Math.abs(n) <= INT_MAX ? n : null;
+}
+
+const KINDS = new Set(["GOOGLE_FORMS", "GOOGLE_SHEETS", "WEBHOOK", "CSV", "MANUAL"]);
+
+/**
+ * At most 200 people archived before the cutoff, oldest first: a manual one is deleted, any other is replaced by its
+ * tombstone (the import never brings it back). Each one is read again in its own transaction and left alone unless it
+ * is still an archive before the cutoff of this schema (a restore on a device wins). The query is a range on
+ * `archivedAt` alone (a single-field index), so only candidates are read.
+ */
+async function purgeArchives(db: Firestore, orgId: string, now: number): Promise<number> {
+  const months = await archiveMonths(db, orgId);
+  const cutoff = months === null ? null : archiveCutoff(now, months);
+  if (cutoff === null) return 0;
+  const found = await db
+    .collection(`orgs/${orgId}/onboardingPeople`)
+    .where("archivedAt", ">=", 1)
+    .where("archivedAt", "<", cutoff)
+    .orderBy("archivedAt")
+    .limit(PURGE_MAX)
+    .get();
+  let purged = 0;
+  for (const candidate of found.docs) {
+    const done = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(candidate.ref);
+      if (!snap.exists) return false;
+      const d = snap.data() as Data;
+      const archivedAt = millisOf(d.archivedAt) ?? 0;
+      if (millisOf(d.schema) !== SCHEMA || d.status !== "ARCHIVED" || archivedAt < 1 || archivedAt >= cutoff) return false;
+      const source = d.source !== null && typeof d.source === "object" && !Array.isArray(d.source) ? (d.source as Data) : {};
+      const kind = typeof source.kind === "string" && KINDS.has(source.kind) ? source.kind : "MANUAL";
+      if (kind === "MANUAL") {
+        tx.delete(candidate.ref);
+      } else {
+        tx.set(candidate.ref, {
+          schema: SCHEMA,
+          status: "DELETED",
+          source: { kind, responseId: typeof source.responseId === "string" ? source.responseId : "", receivedAt: millisOf(source.receivedAt) ?? 0 },
+          lastModified: now,
+        });
+      }
+      return true;
+    });
+    if (done) purged++;
+  }
+  return purged;
+}
+
+/** The reading of the linked source: its code, and the import's outcome when it was read. */
+interface Imported { code: string; created: number; failedWrites: boolean }
+
+async function importLinkedSource(db: Firestore, orgId: string, now: number, deps: GoogleDeps): Promise<Imported | null> {
+  if (!boolOf(await institutionSetting(db, orgId, "onboarding_server_check"))) return null;
+  const sourceSnap = await db.doc(configPath(orgId, "source")).get();
+  const source = sourceSnap.exists ? formSourceFromMap(sourceSnap.data()) : null;
+  if (source === null || (source.kind !== "GOOGLE_SHEETS" && source.kind !== "GOOGLE_FORMS")) return null;
+  const intakeSnap = await db.doc(configPath(orgId, "intake")).get();
+  const cursor = usableCursor(intakeSnap.exists ? intakeFromMap(intakeSnap.data()) : null, source);
+
+  const scopes = source.kind === "GOOGLE_SHEETS" ? ONBOARDING_SCOPES.sheets : ONBOARDING_SCOPES.forms;
+  const getText = async (url: string): Promise<TextReply> => {
+    const r = await googleGet(url, scopes, deps);
+    return { status: r.status, text: r.text };
+  };
+  let read: ReadOutcome;
+  try {
+    read = source.kind === "GOOGLE_SHEETS" ? await readSheet(source.sourceId, getText) : await readForm(source.sourceId, cursor, getText, now);
+  } catch (e) {
+    if (!(e instanceof OnboardingTokenError)) throw e;
+    read = { code: e.code };
+  }
+  if ("code" in read) {
+    // Shared failures only (every reader would get them); a transient one (network, 429, 5xx, a token) is only
+    // logged, and the next run tries again.
+    const data = intakeAfterFailure(read.code, now);
+    if (data !== null) await recordIntake(db, orgId, sourceKeyOf(source), data);
+    return { code: read.code, created: 0, failedWrites: false };
+  }
+  const batch = read.batch;
+  // A prefix of the sorted batch, so cursorAfter can name the last one.
+  const todo = responsesAfterCursor(batch, cursor).slice(0, IMPORT_MAX);
+  const outcome: ImportOutcome = await importResponses(db, orgId, batch, todo, now);
+  const data = intakeAfterImport(batch, outcome, cursorAfter(batch, todo, cursor), now);
+  let failedWrites = outcome.failed > 0;
+  if (data !== null) {
+    try {
+      await recordIntake(db, orgId, onboardingSourceKey(batch.kind, batch.sourceId), data);
+    } catch (e) {
+      failedWrites = true;
+      logger.warn("onboarding intake not written", { orgId, code: errorCode(e) });
+    }
+  }
+  const code = outcome.code !== "" ? outcome.code : outcome.failed > 0 ? "WRITE_FAILED" : "";
+  return { code, created: outcome.created, failedWrites };
+}
+
+/**
+ * One organisation, each step on its own so a failing one never stops the next: nothing without the space; the
+ * server note (`onboardingConfig/server`, merged: `runAt`, `account`, `hook`, plus `failedWriteRuns`, runs in a row
+ * whose cards or intake could not all be written, which the app's decoder ignores); the archives; then, with
+ * `onboarding_server_check` on and a Google source linked, the import. [code]: the first problem met, "" for none.
+ */
+export async function checkOrganisation(db: Firestore, orgId: string, now: number, deps: GoogleDeps): Promise<CheckOutcome> {
+  const outcome: CheckOutcome = { orgId, checked: false, created: 0, purged: 0, code: "" };
+  const problem = (code: string): void => {
+    if (outcome.code === "") outcome.code = code;
+  };
+  try {
+    if (!boolOf(await institutionSetting(db, orgId, "space_onboarding_enabled"))) return outcome;
+  } catch (e) {
+    problem(errorCode(e));
+    return outcome;
+  }
+
+  const serverRef = db.doc(configPath(orgId, "server"));
+  let failedRuns = 0;
+  try {
+    const previous = await serverRef.get();
+    const runs = previous.exists ? previous.get("failedWriteRuns") : 0;
+    failedRuns = typeof runs === "number" && Number.isFinite(runs) && runs > 0 ? Math.floor(runs) : 0;
+    const note: Data = { schema: SCHEMA, lastModified: now, runAt: now, hook: true };
+    try {
+      note.account = await runtimeAccount(deps);
+    } catch (e) {
+      problem(errorCode(e));
+    }
+    await serverRef.set(note, { merge: true });
+  } catch (e) {
+    problem(errorCode(e));
+  }
+
+  try {
+    outcome.purged = await purgeArchives(db, orgId, now);
+  } catch (e) {
+    problem(errorCode(e));
+  }
+
+  try {
+    const imported = await importLinkedSource(db, orgId, now, deps);
+    if (imported !== null) {
+      outcome.checked = true;
+      outcome.created = imported.created;
+      if (imported.code !== "") {
+        // A read or token problem is the reason of the run, before a note that could not hold the account.
+        outcome.code = "";
+        problem(imported.code);
+      }
+      const next = imported.failedWrites ? failedRuns + 1 : 0;
+      if (next !== failedRuns) await serverRef.set({ failedWriteRuns: next }, { merge: true });
+    }
+  } catch (e) {
+    outcome.checked = true;
+    problem(errorCode(e));
+  }
+  return outcome;
+}
+
+/** Organisations checked at once. */
+export const CHECK_CONCURRENCY = 4;
+/** No organisation is started after this much of the run. */
+export const CHECK_BUDGET_MS = 240_000;
+/** No Google call is started after this much of the run (the function's timeout is 300 s). */
+export const CHECK_HARD_STOP_MS = 270_000;
+
+/**
+ * Every organisation, at most [CHECK_CONCURRENCY] at a time, the least recently checked first (by the `runAt` of its
+ * note, then id), so those a run could not reach before its deadline are the first of the next one. No organisation
+ * starts after [CHECK_BUDGET_MS]; an error in one never stops the others. Logs one line per organisation that was
+ * read, purged or met a problem: `{ orgId, checked, created, purged, code }`. [orgs]: organisations started;
+ * [errors]: those with a code.
+ */
+export async function runOnboardingCheck(
+  db: Firestore,
+  now: number,
+  deps: GoogleDeps,
+): Promise<{ orgs: number; created: number; purged: number; errors: number }> {
+  const started = deps.now();
+  const runDeps: GoogleDeps = { ...deps, stopAt: deps.stopAt ?? started + CHECK_HARD_STOP_MS };
+  const refs = await db.collection("orgs").listDocuments();
+  const order = await Promise.all(
+    refs.map(async (ref) => {
+      try {
+        const snap = await db.doc(configPath(ref.id, "server")).get();
+        return { id: ref.id, runAt: (snap.exists ? millisOf(snap.get("runAt")) : null) ?? 0 };
+      } catch {
+        return { id: ref.id, runAt: 0 };
+      }
+    }),
+  );
+  order.sort((a, b) => a.runAt - b.runAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+  const total = { orgs: 0, created: 0, purged: 0, errors: 0 };
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < order.length && deps.now() - started < CHECK_BUDGET_MS) {
+      const { id } = order[next++];
+      total.orgs++;
+      let outcome: CheckOutcome;
+      try {
+        outcome = await checkOrganisation(db, id, now, runDeps);
+      } catch (e) {
+        outcome = { orgId: id, checked: false, created: 0, purged: 0, code: errorCode(e) };
+      }
+      total.created += outcome.created;
+      total.purged += outcome.purged;
+      if (outcome.code !== "") total.errors++;
+      if (outcome.checked || outcome.purged > 0 || outcome.code !== "") logger.info("onboarding check", { ...outcome });
+    }
+  };
+  await Promise.all(Array.from({ length: CHECK_CONCURRENCY }, worker));
+  if (next < order.length) logger.warn("onboarding check stopped at its deadline", { started: total.orgs, left: order.length - next });
+  return total;
+}

@@ -3,6 +3,7 @@ package com.eventmanager.app.onboarding
 import com.eventmanager.app.onboarding.google.formsBatch
 import com.eventmanager.app.onboarding.google.parseFormsForm
 import com.eventmanager.app.onboarding.google.parseFormsResponses
+import com.eventmanager.app.onboarding.google.sheetZone
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -221,6 +222,16 @@ class SharedOnboardingCasesTest {
         cases("parsedTimestamps").forEach {
             val ms = it.jsonObject.getValue("ms").let { v -> if (v is JsonNull) null else v.jsonPrimitive.long }
             assertEquals(ms, parseTimestamp(it.str("text"), java.time.ZoneId.of(it.str("zone"))), it.str("text"))
+        }
+    }
+
+    @Test
+    fun sheetTimesAreReadInTheSheetZoneLikeTheSharedCases() {
+        cases("sheetZones").forEach {
+            val o = it.jsonObject
+            val timeZone = o.getValue("timeZone").let { v -> if (v is JsonNull) null else v.jsonPrimitive.content }
+            val zone = sheetZone(timeZone, java.time.ZoneOffset.UTC)
+            assertEquals(o.getValue("ms").jsonPrimitive.long, parseTimestamp(it.str("text"), zone), it.str("note"))
         }
     }
 

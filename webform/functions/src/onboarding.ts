@@ -9,6 +9,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import { millisOf, sha256 } from "./common";
 import { kotlinTrim } from "./validate";
+import { localToEpoch } from "./zones";
 
 export const ONBOARDING_LIMITS = { FIELDS: 60, TEXT: 2000, QUESTION_LABEL: 200 } as const;
 /** ONBOARDING_NAME_MAX: longest field label. */
@@ -229,7 +230,7 @@ export const tableIsTimestamped = (rows: ReadonlyArray<readonly string[]>): bool
 const ISO_TIME = /^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?[ \t\n\x0B\f\r]*(Z|[+-]\d{2}(?::?\d{2})?)?$/;
 const LOCAL_TIME = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
 
-/** LocalDateTime.of in UTC, null where it throws. Date.UTC is not used: it moves years 0 to 99 to the 1900s. */
+/** LocalDateTime.of read as UTC, null where it throws. Date.UTC is not used: it moves years 0 to 99 to the 1900s. */
 function utcMillis(y: number, mo: number, d: number, h: number, mi: number, s: number): number | null {
   if (mo < 1 || mo > 12 || h > 23 || mi > 59 || s > 59) return null;
   const leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
@@ -242,17 +243,19 @@ function utcMillis(y: number, mo: number, d: number, h: number, mi: number, s: n
 }
 
 /**
- * parseTimestamp (Kotlin) with the zone fixed to UTC: ISO forms and `d/M/yyyy H:mm[:ss]` with `/`, `.` or `-`, day
- * first, month first only when the second number is above 12. Null for anything else.
+ * parseTimestamp (Kotlin): ISO forms and `d/M/yyyy H:mm[:ss]` with `/`, `.` or `-`, day first, month first only when
+ * the second number is above 12. A time written without an offset is read in [zone] (a zone id, see zones.ts; an
+ * unknown one is UTC). Null for anything else.
  */
-export function parseTimestamp(text: string): number | null {
+export function parseTimestamp(text: string, zone = "UTC"): number | null {
   const t = idTrim(text);
   const iso = ISO_TIME.exec(t);
   if (iso !== null) {
     const local = utcMillis(+iso[1], +iso[2], +iso[3], +iso[4], +iso[5], +(iso[6] ?? "0"));
     if (local === null) return null;
     const offset = iso[7] ?? "";
-    if (offset === "" || offset === "Z") return local;
+    if (offset === "") return localToEpoch(local, zone);
+    if (offset === "Z") return local;
     const digits = offset.slice(1).replace(":", "");
     const hours = +digits.slice(0, 2);
     const minutes = digits.length > 2 ? +digits.slice(2) : 0;
@@ -266,7 +269,8 @@ export function parseTimestamp(text: string): number | null {
     const first = +loc[1];
     const second = +loc[2];
     const [day, month] = second > 12 ? [second, first] : [first, second];
-    return utcMillis(+loc[3], month, day, +loc[4], +loc[5], +(loc[6] ?? "0"));
+    const local = utcMillis(+loc[3], month, day, +loc[4], +loc[5], +(loc[6] ?? "0"));
+    return local === null ? null : localToEpoch(local, zone);
   }
   return null;
 }
@@ -285,9 +289,10 @@ const trimmedRow = (row: readonly string[]): string[] => {
 const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
 
 /**
- * tableBatch (Kotlin), times without a zone read as UTC. First row = questions, null without any row. [serials]
- * (Google Sheets only): see sheetResponseIds; null keeps the text rule. The batch also carries `rows`, the id of
- * every data row, for responsesAfterCursor and cursorAfter.
+ * tableBatch (Kotlin). First row = questions, null without any row. [serials] (Google Sheets only): see
+ * sheetResponseIds; null keeps the text rule. [zone]: where times written without a zone are read (Google Sheets:
+ * the spreadsheet's, sheetZone). Every cell must be a string. The batch also carries `rows`, the id of every data
+ * row, for responsesAfterCursor and cursorAfter.
  */
 export function tableBatch(
   kind: OnboardingSourceKind,
@@ -295,6 +300,7 @@ export function tableBatch(
   title: string,
   rows: ReadonlyArray<readonly string[]>,
   serials: ReadonlyArray<string | null | undefined> | null = null,
+  zone = "UTC",
 ): ImportBatch | null {
   if (rows.length === 0) return null;
   const header = rows[0];
@@ -330,7 +336,7 @@ export function tableBatch(
       const cell = row[index];
       if (cell !== undefined && !idBlank(cell)) answers.push([key, cell]);
     }
-    responses.push({ responseId: id, receivedAt: (row.length > 0 ? parseTimestamp(row[0]) : null) ?? 0, answers });
+    responses.push({ responseId: id, receivedAt: (row.length > 0 ? parseTimestamp(row[0], zone) : null) ?? 0, answers });
   });
   return {
     kind,
@@ -408,8 +414,9 @@ export function cursorAfter(batch: ImportBatch, processed: readonly RawResponse[
   }
   if (batch.kind === "GOOGLE_FORMS") {
     if (batch.responses.every((r) => done.has(r))) return batch.cursor;
-    const from = /^\d+$/.test(previous) ? Number(previous) : 0;
-    const latest = Math.max(from, ...processed.map((r) => r.receivedAt));
+    let latest = /^\d+$/.test(previous) ? Number(previous) : 0;
+    // A loop, not Math.max(...list): a spread of a long list can overflow the stack.
+    for (const r of processed) if (r.receivedAt > latest) latest = r.receivedAt;
     return latest > 0 ? String(latest) : previous;
   }
   return previous;
@@ -816,8 +823,9 @@ export function intakeAfterFailure(code: string, now: number): Data | null {
 
 /**
  * What a run stores in `onboardingConfig/intake` (merge) after importResponses, as importBatch: null when a card
- * could not be written or nothing was imported (the next run reads the same responses again). [cursor] null (the
- * reception link): neither the cursor nor its source key is written.
+ * could not be written or the batch was dropped (NO_BOARD, NOT_LINKED): the next run reads the same responses again.
+ * A run that found nothing new is written, with `lastCheckCount = 0`, so the board shows when the form was last
+ * checked. [cursor] null (the reception link): neither the cursor nor its source key is written.
  */
 export function intakeAfterImport(batch: ImportBatch, outcome: ImportOutcome, cursor: string | null, now: number): Data | null {
   if (outcome.failed > 0 || outcome.code !== "") return null;
@@ -877,7 +885,10 @@ export async function syncFields(
 /** [code]: "", NO_BOARD (no readable board) or NOT_LINKED (the batch is not the linked form): nothing written then. */
 export interface ImportOutcome { created: number; existing: number; failed: number; code: string }
 
-/** The source is read again every this many responses, so a form replaced during a long run stops it. */
+/**
+ * The source is read again every this many responses, so a form replaced during a long run stops it. Between two
+ * reads up to 19 cards of a form unlinked mid-run can still land; they carry that form's ids and stay apart.
+ */
 const SOURCE_RECHECK = 20;
 
 function errorCode(e: unknown): string {

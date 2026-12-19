@@ -3,7 +3,7 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import * as logger9 from "firebase-functions/logger";
+import * as logger10 from "firebase-functions/logger";
 import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { defineSecret, defineString } from "firebase-functions/params";
 
@@ -375,8 +375,8 @@ var sameHolder = (a, b) => a.kind === b.kind && a.id === b.id;
 function accountOf(uid, holders) {
   return isBlank(uid) ? [] : holders.filter((h) => h.portalEnabled && h.portalUid === uid);
 }
-function primary(account) {
-  return account.find((h) => h.kind === "VOLUNTEER") ?? account[0];
+function primary(account2) {
+  return account2.find((h) => h.kind === "VOLUNTEER") ?? account2[0];
 }
 function adminMatch(c, holders, domains, aliasTarget, anyAccount = false) {
   if (!accountAllowed(c.email, domains, anyAccount)) return { kind: "REJECT", reason: "DOMAIN" };
@@ -404,24 +404,24 @@ async function adminMatchUnopened(c, holders, findAccount) {
   if (volunteers2.some((v) => v.id !== match.id && v.portalEnabled && sameAddress(v.email, email))) {
     return { kind: "REJECT", reason: "NO_MATCH" };
   }
-  const account = await findAccount(email);
-  if (account === null || !account.password || isBlank(account.uid)) return { kind: "REJECT", reason: "NO_MATCH" };
-  if (holders.some((h) => h.portalUid === account.uid)) return { kind: "REJECT", reason: "NO_MATCH" };
+  const account2 = await findAccount(email);
+  if (account2 === null || !account2.password || isBlank(account2.uid)) return { kind: "REJECT", reason: "NO_MATCH" };
+  if (holders.some((h) => h.portalUid === account2.uid)) return { kind: "REJECT", reason: "NO_MATCH" };
   const linkedBy = match.portalGoogleLinkedBy === LINKED_BY_VOLUNTEER ? LINKED_BY_VOLUNTEER : LINKED_BY_ADMIN;
-  return { kind: "LINK", holder: match, linkedBy, openedUid: account.uid };
+  return { kind: "LINK", holder: match, linkedBy, openedUid: account2.uid };
 }
 function linkCode(c, request, requestedAtMillis, now, holders, domains, aliasTarget, anyAccount = false) {
   const codeOk = request !== null && request.type === "GOOGLE_LINK" && request.status === STATUS_PENDING && c.code !== "" && request.codeHash === sha256(c.code) && requestedAtMillis !== null && now - requestedAtMillis < LINK_CODE_VALIDITY_MS;
   if (!codeOk) return { kind: "REJECT", reason: "CODE" };
-  const account = accountOf(request.uid, holders);
-  if (account.length === 0) return { kind: "REJECT", reason: "NO_MATCH" };
-  const owner = primary(account);
-  if (aliasTarget === owner.portalUid && account.some((h) => h.portalGoogleUid === c.googleUid)) {
+  const account2 = accountOf(request.uid, holders);
+  if (account2.length === 0) return { kind: "REJECT", reason: "NO_MATCH" };
+  const owner = primary(account2);
+  if (aliasTarget === owner.portalUid && account2.some((h) => h.portalGoogleUid === c.googleUid)) {
     return { kind: "ALREADY_LINKED" };
   }
-  if (account.some((h) => !isBlank(h.portalGoogleEmail))) return { kind: "REJECT", reason: "ALREADY_LINKED" };
+  if (account2.some((h) => !isBlank(h.portalGoogleEmail))) return { kind: "REJECT", reason: "ALREADY_LINKED" };
   if (!accountAllowed(c.email, domains, anyAccount)) return { kind: "REJECT", reason: "DOMAIN" };
-  const others = holders.filter((h) => !account.some((a) => sameHolder(a, h)));
+  const others = holders.filter((h) => !account2.some((a) => sameHolder(a, h)));
   if (others.some((v) => v.portalGoogleUid === c.googleUid)) return { kind: "REJECT", reason: "TAKEN" };
   if (others.some((v) => sameAddress(v.portalGoogleEmail, c.email))) return { kind: "REJECT", reason: "TAKEN" };
   return { kind: "LINK", holder: owner, linkedBy: LINKED_BY_VOLUNTEER };
@@ -554,23 +554,23 @@ async function processClaim(db, orgId, googleUid, claimed, findAccount) {
 }
 var sameGoogleFields = (a, b) => a.portalEnabled === b.portalEnabled && a.portalUid === b.portalUid && a.portalGoogleEmail === b.portalGoogleEmail && a.portalGoogleUid === b.portalGoogleUid && a.portalGoogleLinkedBy === b.portalGoogleLinkedBy;
 var linkedAddress = (h, email) => isBlank(h.portalGoogleEmail) ? email : kotlinTrim(h.portalGoogleEmail);
-async function writeLink(db, orgId, c, account, linkedBy, aliasTarget, openedUid) {
+async function writeLink(db, orgId, c, account2, linkedBy, aliasTarget, openedUid) {
   try {
     const allowed = await googleLinkAllowed(db, orgId);
-    const portalUid = openedUid ?? account[0].portalUid;
-    const previousUids = [...new Set(account.map((h) => h.portalGoogleUid))].filter(
+    const portalUid = openedUid ?? account2[0].portalUid;
+    const previousUids = [...new Set(account2.map((h) => h.portalGoogleUid))].filter(
       (u) => !isBlank(u) && u !== c.googleUid
     );
     return await db.runTransaction(async (tx) => {
       const alias = aliasRef(db, orgId, c.googleUid);
-      const kinds = [...new Set(account.map((h) => h.kind))];
+      const kinds = [...new Set(account2.map((h) => h.kind))];
       const [aliasSnap, snaps, pages, previous] = await Promise.all([
         tx.get(alias),
-        Promise.all(account.map((h) => tx.get(holderRef(db, orgId, h)))),
+        Promise.all(account2.map((h) => tx.get(holderRef(db, orgId, h)))),
         Promise.all(kinds.map((k) => tx.get(pageRef(db, orgId, k, portalUid)))),
         Promise.all(previousUids.map((u) => tx.get(aliasRef(db, orgId, u))))
       ]);
-      const changed = snaps.some((snap, i) => !snap.exists || !sameGoogleFields(holderOf(account[i].kind, snap.id, snap), account[i]));
+      const changed = snaps.some((snap, i) => !snap.exists || !sameGoogleFields(holderOf(account2[i].kind, snap.id, snap), account2[i]));
       if (changed) return rejected("SAVE_FAILED");
       if (openedUid !== void 0) {
         const [v, g] = await Promise.all([
@@ -586,7 +586,7 @@ async function writeLink(db, orgId, c, account, linkedBy, aliasTarget, openedUid
       tx.set(alias, { volunteerUid: portalUid, email: c.email, linkedBy, linkedAt: now });
       snaps.forEach((snap, i) => {
         tx.update(snap.ref, {
-          portalGoogleEmail: linkedAddress(account[i], c.email),
+          portalGoogleEmail: linkedAddress(account2[i], c.email),
           portalGoogleUid: c.googleUid,
           portalGoogleLinkedBy: linkedBy,
           ...openedUid !== void 0 ? { portalUid: openedUid } : {},
@@ -595,7 +595,7 @@ async function writeLink(db, orgId, c, account, linkedBy, aliasTarget, openedUid
         });
       });
       kinds.forEach((kind, i) => {
-        const shown = account.find((h) => h.kind === kind);
+        const shown = account2.find((h) => h.kind === kind);
         const patch = patchedProjection(pages[i].data(), googleProjectionFields(linkedAddress(shown, c.email), linkedBy, allowed), now);
         if (patch !== null) tx.update(pages[i].ref, patch);
       });
@@ -619,17 +619,17 @@ async function unlinkGoogle(db, orgId, requestId, uid) {
         ...linkedVolunteers.docs.map((d) => holderOf("VOLUNTEER", d.id, d)),
         ...guestSpace ? permanentGuests.map((d) => holderOf("GUEST", d.id, d)) : []
       ];
-      const account = accountOf(uid, holders);
-      const accountGuests = account.length === 0 ? [] : permanentGuests;
+      const account2 = accountOf(uid, holders);
+      const accountGuests = account2.length === 0 ? [] : permanentGuests;
       const everyone = [
-        ...account,
-        ...accountGuests.map((d) => holderOf("GUEST", d.id, d)).filter((g) => !account.some((a) => sameHolder(a, g)))
+        ...account2,
+        ...accountGuests.map((d) => holderOf("GUEST", d.id, d)).filter((g) => !account2.some((a) => sameHolder(a, g)))
       ];
-      const decider = everyone.find((h) => h.portalGoogleLinkedBy === LINKED_BY_ADMIN) ?? (account.length > 0 ? primary(account) : null);
+      const decider = everyone.find((h) => h.portalGoogleLinkedBy === LINKED_BY_ADMIN) ?? (account2.length > 0 ? primary(account2) : null);
       const reason = canUnlink(decider);
       if (reason !== null) return reason;
       const docs = [
-        ...linkedVolunteers.docs.filter((d) => account.some((a) => a.kind === "VOLUNTEER" && a.id === d.id)),
+        ...linkedVolunteers.docs.filter((d) => account2.some((a) => a.kind === "VOLUNTEER" && a.id === d.id)),
         ...accountGuests
       ];
       const pageKinds = [...new Set(everyone.map((h) => h.kind))];
@@ -665,10 +665,10 @@ var SIZES = ["SMALL", "NORMAL", "LARGE", "TITLE"];
 var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var Unreadable = class extends Error {
 };
-function field(o, key, fallback, ok) {
+function field(o, key, fallback, ok2) {
   const v = o[key];
   if (v === void 0) return fallback;
-  if (!ok(v)) throw new Unreadable(key);
+  if (!ok2(v)) throw new Unreadable(key);
   return v;
 }
 var isStr = (v) => typeof v === "string";
@@ -1748,8 +1748,8 @@ async function sendGuestQr(db, mail, orgId, request) {
 var zurich = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" });
 function dayOf(millis) {
   const parts = zurich.formatToParts(new Date(millis));
-  const get = (type) => Number(parts.find((p) => p.type === type)?.value);
-  return get("year") * 1e4 + get("month") * 100 + get("day");
+  const get2 = (type) => Number(parts.find((p) => p.type === type)?.value);
+  return get2("year") * 1e4 + get2("month") * 100 + get2("day");
 }
 function hasJobToCertify(docs, request) {
   const fromDay = Number(request.from?.replace(/-/g, ""));
@@ -2649,11 +2649,92 @@ async function runPhotoBoothMaintenance(db, bucket, nowMillis, mailReady, hooks 
   return total;
 }
 
-// src/index.ts
-import { onSchedule } from "firebase-functions/v2/scheduler";
+// src/onboardingCheck.ts
+import * as logger9 from "firebase-functions/logger";
 
 // src/onboarding.ts
 import * as logger8 from "firebase-functions/logger";
+
+// src/zones.ts
+var UTC = { offset: 0 };
+var MAX_OFFSET_S = 18 * 3600;
+var OFFSET = /^([+-])(?:(\d)|(\d{2})(?:(:?)(\d{2})(?:\4(\d{2}))?)?)$/;
+var REGION = /^[A-Za-z][A-Za-z0-9~/._+-]+$/;
+function fixedOffset(text) {
+  const m = OFFSET.exec(text);
+  if (m === null) return null;
+  const hours = Number(m[2] ?? m[3]);
+  const minutes = Number(m[5] ?? "0");
+  const seconds = Number(m[6] ?? "0");
+  if (hours > 18 || minutes > 59 || seconds > 59) return null;
+  const total = hours * 3600 + minutes * 60 + seconds;
+  if (total > MAX_OFFSET_S) return null;
+  return { offset: (m[1] === "-" ? -total : total) * 1e3 };
+}
+var formatters = /* @__PURE__ */ new Map();
+function formatter(region) {
+  const hit = formatters.get(region);
+  if (hit !== void 0) return hit;
+  let f;
+  try {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone: region,
+      hourCycle: "h23",
+      era: "short",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric"
+    });
+  } catch {
+    return null;
+  }
+  const resolved = f.resolvedOptions().timeZone;
+  if (resolved !== region && resolved.toLowerCase() === region.toLowerCase()) return null;
+  formatters.set(region, f);
+  return f;
+}
+function zoneOf(id) {
+  if (id === "Z") return UTC;
+  if (id.startsWith("+") || id.startsWith("-")) return fixedOffset(id);
+  for (const prefix of ["UTC", "GMT", "UT"]) {
+    if (id === prefix) return UTC;
+    if (id.startsWith(prefix) && (id[prefix.length] === "+" || id[prefix.length] === "-")) return fixedOffset(id.slice(prefix.length));
+  }
+  if (!REGION.test(id)) return null;
+  return formatter(id) === null ? null : { region: id };
+}
+function sheetZone(timeZone) {
+  if (typeof timeZone !== "string" || timeZone === "") return "UTC";
+  return zoneOf(timeZone) === null ? "UTC" : timeZone;
+}
+function offsetAt(f, ms) {
+  const second = Math.floor(ms / 1e3) * 1e3;
+  const parts = {};
+  for (const p of f.formatToParts(new Date(second))) parts[p.type] = p.value;
+  let year = Number(parts.year);
+  if (parts.era === "BC" || parts.era === "B") year = 1 - year;
+  const local = /* @__PURE__ */ new Date(0);
+  local.setUTCFullYear(year, Number(parts.month) - 1, Number(parts.day));
+  local.setUTCHours(Number(parts.hour) % 24, Number(parts.minute), Number(parts.second), 0);
+  return local.getTime() - second;
+}
+var DAY2 = 864e5;
+function localToEpoch(local, zone) {
+  const z = zoneOf(zone) ?? UTC;
+  if ("offset" in z) return local - z.offset;
+  const f = formatter(z.region);
+  const before = offsetAt(f, local - DAY2);
+  const after = offsetAt(f, local + DAY2);
+  const candidates = /* @__PURE__ */ new Set([before, after, offsetAt(f, local - before), offsetAt(f, local - after)]);
+  const valid = [...candidates].filter((o) => offsetAt(f, local - o) === o);
+  if (valid.length > 0) return local - Math.max(...valid);
+  return local - before;
+}
+
+// src/onboarding.ts
 var ONBOARDING_LIMITS = { FIELDS: 60, TEXT: 2e3, QUESTION_LABEL: 200 };
 var ONBOARDING_NAME_MAX = 40;
 var COLUMNS_MAX = 12;
@@ -2778,14 +2859,15 @@ function utcMillis(y, mo, d, h, mi, s) {
   date.setUTCHours(h, mi, s, 0);
   return date.getTime();
 }
-function parseTimestamp(text) {
+function parseTimestamp(text, zone = "UTC") {
   const t = idTrim(text);
   const iso = ISO_TIME.exec(t);
   if (iso !== null) {
     const local = utcMillis(+iso[1], +iso[2], +iso[3], +iso[4], +iso[5], +(iso[6] ?? "0"));
     if (local === null) return null;
     const offset = iso[7] ?? "";
-    if (offset === "" || offset === "Z") return local;
+    if (offset === "") return localToEpoch(local, zone);
+    if (offset === "Z") return local;
     const digits = offset.slice(1).replace(":", "");
     const hours = +digits.slice(0, 2);
     const minutes = digits.length > 2 ? +digits.slice(2) : 0;
@@ -2798,7 +2880,8 @@ function parseTimestamp(text) {
     const first = +loc[1];
     const second = +loc[2];
     const [day, month] = second > 12 ? [second, first] : [first, second];
-    return utcMillis(+loc[3], month, day, +loc[4], +loc[5], +(loc[6] ?? "0"));
+    const local = utcMillis(+loc[3], month, day, +loc[4], +loc[5], +(loc[6] ?? "0"));
+    return local === null ? null : localToEpoch(local, zone);
   }
   return null;
 }
@@ -2818,7 +2901,7 @@ var trimmedRow = (row) => {
   return out;
 };
 var sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
-function tableBatch(kind, sourceId, title, rows, serials = null) {
+function tableBatch(kind, sourceId, title, rows, serials = null, zone = "UTC") {
   if (rows.length === 0) return null;
   const header = rows[0];
   const data = rows.slice(1);
@@ -2850,7 +2933,7 @@ function tableBatch(kind, sourceId, title, rows, serials = null) {
       const cell = row[index];
       if (cell !== void 0 && !idBlank(cell)) answers.push([key, cell]);
     }
-    responses.push({ responseId: id, receivedAt: (row.length > 0 ? parseTimestamp(row[0]) : null) ?? 0, answers });
+    responses.push({ responseId: id, receivedAt: (row.length > 0 ? parseTimestamp(row[0], zone) : null) ?? 0, answers });
   });
   return {
     kind,
@@ -2909,8 +2992,8 @@ function cursorAfter(batch, processed, previous) {
   }
   if (batch.kind === "GOOGLE_FORMS") {
     if (batch.responses.every((r) => done.has(r))) return batch.cursor;
-    const from = /^\d+$/.test(previous) ? Number(previous) : 0;
-    const latest = Math.max(from, ...processed.map((r) => r.receivedAt));
+    let latest = /^\d+$/.test(previous) ? Number(previous) : 0;
+    for (const r of processed) if (r.receivedAt > latest) latest = r.receivedAt;
     return latest > 0 ? String(latest) : previous;
   }
   return previous;
@@ -3389,8 +3472,762 @@ async function importResponses(db, orgId, batch, responses, now) {
   return outcome;
 }
 
+// src/onboardingReaders.ts
+var STATUS_TOO_BIG = -1;
+var STATUS_DEADLINE = -3;
+function googleErrorCode(status, body) {
+  const text = typeof body === "string" ? body : body === null || body === void 0 ? "" : JSON.stringify(body) ?? "";
+  if (status === 0) return "NETWORK";
+  if (status === STATUS_TOO_BIG) return "TOO_BIG";
+  if (status === STATUS_DEADLINE) return "DEADLINE";
+  if (status < 0) return "NETWORK";
+  if (status === 401) return "NO_CONSENT";
+  if (status === 403 && (text.includes("SERVICE_DISABLED") || text.includes("accessNotConfigured"))) return "API_DISABLED";
+  if (status === 403 && (text.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT") || text.includes("insufficientPermissions"))) return "NO_CONSENT";
+  if (status === 403) return "NO_ACCESS";
+  if (status === 404) return "NOT_FOUND";
+  return `HTTP_${status}`;
+}
+var ok = (status) => status >= 200 && status <= 299;
+var JsonNumber = class {
+  constructor(text) {
+    this.text = text;
+  }
+};
+var NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+function parseJsonKeepingNumbers(text) {
+  let i = 0;
+  const space = () => {
+    while (i < text.length) {
+      const c = text.charCodeAt(i);
+      if (c === 32 || c === 9 || c === 10 || c === 13) i++;
+      else break;
+    }
+  };
+  const fail = () => {
+    throw new SyntaxError("json");
+  };
+  const str3 = () => {
+    let j = i + 1;
+    let escaped = false;
+    for (; ; ) {
+      if (j >= text.length) fail();
+      const c = text.charCodeAt(j);
+      if (escaped) {
+        escaped = false;
+      } else if (c === 92) {
+        escaped = true;
+      } else if (c === 34) {
+        break;
+      }
+      j++;
+    }
+    const value2 = JSON.parse(text.slice(i, j + 1));
+    i = j + 1;
+    return value2;
+  };
+  const value = (depth) => {
+    if (depth > 512) fail();
+    space();
+    const c = text[i];
+    if (c === "{") {
+      i++;
+      const out = {};
+      space();
+      if (text[i] === "}") {
+        i++;
+        return out;
+      }
+      for (; ; ) {
+        space();
+        if (text[i] !== '"') fail();
+        const key = str3();
+        space();
+        if (text[i] !== ":") fail();
+        i++;
+        Object.defineProperty(out, key, { value: value(depth + 1), enumerable: true, writable: true, configurable: true });
+        space();
+        if (text[i] === ",") {
+          i++;
+          continue;
+        }
+        if (text[i] === "}") {
+          i++;
+          return out;
+        }
+        fail();
+      }
+    }
+    if (c === "[") {
+      i++;
+      const out = [];
+      space();
+      if (text[i] === "]") {
+        i++;
+        return out;
+      }
+      for (; ; ) {
+        out.push(value(depth + 1));
+        space();
+        if (text[i] === ",") {
+          i++;
+          continue;
+        }
+        if (text[i] === "]") {
+          i++;
+          return out;
+        }
+        fail();
+      }
+    }
+    if (c === '"') return str3();
+    for (const [word, v] of [["true", true], ["false", false], ["null", null]]) {
+      if (text.startsWith(word, i)) {
+        i += word.length;
+        return v;
+      }
+    }
+    NUMBER.lastIndex = i;
+    const m = NUMBER.exec(text);
+    if (m === null || m[0] === "") fail();
+    i += m[0].length;
+    return new JsonNumber(m[0]);
+  };
+  try {
+    const out = value(0);
+    space();
+    return i === text.length ? out : void 0;
+  } catch (e) {
+    if (e instanceof SyntaxError || e instanceof RangeError) return void 0;
+    throw e;
+  }
+}
+var isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v) && !(v instanceof JsonNumber);
+var get = (o, key) => Object.prototype.hasOwnProperty.call(o, key) ? o[key] : void 0;
+var content = (v) => typeof v === "string" ? v : v instanceof JsonNumber ? v.text : v === true ? "true" : v === false ? "false" : v === null ? "null" : null;
+var SHEET_ID = /^[A-Za-z0-9_-]{20,}$/;
+var SOURCE_ID = /^([A-Za-z0-9_-]{20,}):(\d+)$/;
+var LONG_MAX = 9223372036854775807n;
+var LONG_MIN = -9223372036854775808n;
+function longText(text) {
+  if (!/^[+-]?\d+$/.test(text)) return null;
+  const n = BigInt(text);
+  return n > LONG_MAX || n < LONG_MIN ? null : n.toString();
+}
+function parseSheetMeta(text) {
+  const meta = parseJsonKeepingNumbers(text);
+  if (!isObject(meta)) return null;
+  const properties = get(meta, "properties");
+  const props = isObject(properties) ? properties : null;
+  const title = props !== null && typeof get(props, "title") === "string" ? get(props, "title") : "";
+  const zone = props !== null && typeof get(props, "timeZone") === "string" ? get(props, "timeZone") : null;
+  const sheets = get(meta, "sheets");
+  if (!Array.isArray(sheets)) return null;
+  const tabs = [];
+  for (const sheet of sheets) {
+    const p = isObject(sheet) ? get(sheet, "properties") : void 0;
+    if (!isObject(p)) return null;
+    const raw = get(p, "sheetId");
+    let sheetId;
+    if (raw === void 0) sheetId = "0";
+    else if (raw instanceof JsonNumber || raw === null || typeof raw === "boolean") sheetId = longText(content(raw));
+    else sheetId = null;
+    const tabTitle = get(p, "title");
+    if (sheetId === null || typeof tabTitle !== "string") return null;
+    tabs.push({ sheetId, title: tabTitle });
+  }
+  return { title, timeZone: zone, tabs };
+}
+function rowsOf(text, cell) {
+  const body = parseJsonKeepingNumbers(text);
+  if (!isObject(body)) return null;
+  const values = get(body, "values");
+  if (values === void 0 || values === null) return [];
+  if (!Array.isArray(values)) return null;
+  const out = [];
+  for (const row of values) {
+    if (!Array.isArray(row)) return null;
+    const cells = [];
+    for (const v of row) {
+      const c = cell(v);
+      if (c === void 0) return null;
+      cells.push(c);
+    }
+    out.push(cells);
+  }
+  return out;
+}
+function parseSheetValues(text) {
+  return rowsOf(text, (v) => v === null ? "" : Array.isArray(v) || isObject(v) ? void 0 : content(v));
+}
+function parseSheetSerials(text) {
+  return rowsOf(text, (v) => typeof v === "string" ? null : content(v));
+}
+function javaUrlEncode(text) {
+  const safe = text.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "?");
+  return encodeURIComponent(safe).replace(/[!'()~]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+}
+var sheetsBase = (spreadsheetId) => `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}`;
+var quotedTab = (title) => "'" + title.replace(/'/g, "''") + "'";
+async function readSheet(sourceId, getText) {
+  const m = SOURCE_ID.exec(sourceId);
+  const gid = m === null ? null : longText(m[2]);
+  if (m === null || gid === null || !SHEET_ID.test(m[1])) return { code: "BAD_ADDRESS" };
+  const spreadsheetId = m[1];
+  const base = sheetsBase(spreadsheetId);
+  const metaReply = await getText(`${base}?fields=properties(title,timeZone),sheets.properties(sheetId,title)`);
+  if (!ok(metaReply.status)) return { code: googleErrorCode(metaReply.status, metaReply.text) };
+  const meta = parseSheetMeta(metaReply.text);
+  if (meta === null) return { code: "BAD_SHAPE" };
+  const tab = meta.tabs.find((t) => t.sheetId === gid);
+  if (tab === void 0) return { code: "NO_TAB" };
+  const valuesReply = await getText(`${base}/values/${javaUrlEncode(quotedTab(tab.title))}?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`);
+  if (!ok(valuesReply.status)) return { code: googleErrorCode(valuesReply.status, valuesReply.text) };
+  const rows = parseSheetValues(valuesReply.text);
+  if (rows === null || rows.length === 0 || rows[0].every((c) => kotlinTrim(c) === "")) return { code: "BAD_SHAPE" };
+  const serialReply = await getText(
+    `${base}/values/${javaUrlEncode(quotedTab(tab.title) + "!A:A")}?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`
+  );
+  if (!ok(serialReply.status)) return { code: googleErrorCode(serialReply.status, serialReply.text) };
+  const columnA = parseSheetSerials(serialReply.text);
+  if (columnA === null) return { code: "BAD_SHAPE" };
+  const serials = rows.slice(1).map((_, r) => columnA[r + 1]?.[0] ?? null);
+  const batch = tableBatch("GOOGLE_SHEETS", `${spreadsheetId}:${gid}`, meta.title, rows, serials, sheetZone(meta.timeZone));
+  return batch === null ? { code: "BAD_SHAPE" } : { batch };
+}
+var FORMS_CURSOR_MARGIN_MS = 6e5;
+var FORMS_READ_MAX_PAGES = 40;
+var FORMS_READ_MAX_CHARS = 80 * 1024 * 1024;
+var PAGE_SIZE = 1e3;
+var FUTURE_CURSOR_MS = 864e5;
+var FORM_FIELDS = "formId,info(title,documentTitle),items(itemId,title,questionItem,questionGroupItem)";
+var RESPONSE_FIELDS = "responses(responseId,createTime,lastSubmittedTime,answers),nextPageToken";
+var FORM_ID = /^[A-Za-z0-9_-]{20,}$/;
+var PUBLISHED_ID = /^1FAIpQL[A-Za-z0-9_-]{13,}$/;
+var obj = (v) => v !== null && typeof v === "object" && !Array.isArray(v) ? v : null;
+var own2 = (o, key) => o !== null && Object.prototype.hasOwnProperty.call(o, key) ? o[key] : void 0;
+var str2 = (o, key) => {
+  const v = own2(o, key);
+  return typeof v === "string" ? v : null;
+};
+var take2 = (text, n) => text.length <= n ? text : text.slice(0, n);
+function parseFormsForm(body) {
+  const root = obj(body);
+  if (root === null) return null;
+  const info9 = obj(own2(root, "info"));
+  const t = str2(info9, "title");
+  const title = t !== null && !idBlank(t) ? t : str2(info9, "documentTitle") ?? "";
+  const rawItems = own2(root, "items");
+  let items;
+  if (rawItems === void 0 || rawItems === null) items = [];
+  else if (Array.isArray(rawItems)) {
+    items = [];
+    for (const it of rawItems) {
+      const o = obj(it);
+      if (o === null) return null;
+      items.push(o);
+    }
+  } else return null;
+  const questions = [];
+  const seen = /* @__PURE__ */ new Set();
+  const add = (key, label) => {
+    if (key === null || idBlank(key) || questions.length >= ONBOARDING_LIMITS.FIELDS) return;
+    if (seen.has(key)) return;
+    seen.add(key);
+    questions.push({ key, label: take2(label(`Question ${questions.length + 1}`), ONBOARDING_LIMITS.QUESTION_LABEL) });
+  };
+  for (const item of items) {
+    const itemTitle = idTrim(str2(item, "title") ?? "");
+    const single = obj(own2(obj(own2(item, "questionItem")), "question"));
+    if (single !== null) {
+      add(str2(single, "questionId"), (fallback) => itemTitle === "" ? fallback : itemTitle);
+      continue;
+    }
+    const group = own2(obj(own2(item, "questionGroupItem")), "questions");
+    if (!Array.isArray(group)) continue;
+    for (const row of group) {
+      const question = obj(row);
+      if (question === null) continue;
+      const rowTitle = idTrim(str2(obj(own2(question, "rowQuestion")), "title") ?? "");
+      add(str2(question, "questionId"), (fallback) => {
+        const r = rowTitle === "" ? fallback : rowTitle;
+        return itemTitle === "" ? r : `${itemTitle} / ${r}`;
+      });
+    }
+  }
+  return { title, questions };
+}
+function answerValues(answer) {
+  const list = (o) => {
+    const a = own2(obj(o), "answers");
+    return Array.isArray(a) ? a : [];
+  };
+  const texts = list(own2(answer, "textAnswers")).flatMap((v) => {
+    const s = str2(obj(v), "value");
+    return s === null ? [] : [s];
+  });
+  const files = list(own2(answer, "fileUploadAnswers")).flatMap((v) => {
+    const o = obj(v);
+    if (o === null) return [];
+    const name = str2(o, "fileName");
+    const s = name !== null && !idBlank(name) ? name : str2(o, "fileId");
+    return s === null ? [] : [s];
+  });
+  return [...texts, ...files].filter((v) => !idBlank(v));
+}
+function parseFormsResponses(body) {
+  const root = obj(body);
+  if (root === null) return null;
+  const raw = own2(root, "responses");
+  let list;
+  if (raw === void 0 || raw === null) list = [];
+  else if (Array.isArray(raw)) {
+    list = [];
+    for (const r of raw) {
+      const o = obj(r);
+      if (o === null) return null;
+      list.push(o);
+    }
+  } else return null;
+  const responses = [];
+  for (const response of list) {
+    const rawAnswers = own2(response, "answers");
+    let answersObject;
+    if (rawAnswers === void 0 || rawAnswers === null) answersObject = {};
+    else {
+      const o = obj(rawAnswers);
+      if (o === null) return null;
+      answersObject = o;
+    }
+    const responseId = str2(response, "responseId");
+    if (responseId === null || idBlank(responseId)) continue;
+    const receivedAt = parseFormsTime(str2(response, "lastSubmittedTime")) ?? parseFormsTime(str2(response, "createTime")) ?? 0;
+    const answers = [];
+    for (const key of Object.keys(answersObject)) {
+      const a = obj(answersObject[key]);
+      if (a === null) continue;
+      const values = answerValues(a);
+      if (values.length > 0) answers.push([key, values.join(", ")]);
+    }
+    responses.push({ responseId, receivedAt, answers });
+  }
+  const token = str2(root, "nextPageToken");
+  return { responses, nextPageToken: token !== null && !idBlank(token) ? token : "" };
+}
+var RFC3339 = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(?:([Zz])|([+-])(\d{2})(?::?(\d{2})(?::?(\d{2}))?)?)$/;
+function parseFormsTime(text) {
+  if (text === null || text === void 0 || kotlinTrim(text) === "") return null;
+  const m = RFC3339.exec(kotlinTrim(text));
+  if (m === null) return null;
+  const [y, mo, d, h, mi, s] = [m[1], m[2], m[3], m[4], m[5], m[6] ?? "0"].map(Number);
+  if (mo < 1 || mo > 12 || h > 23 || mi > 59 || s > 59) return null;
+  const leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+  if (d < 1 || d > [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1]) return null;
+  let offset = 0;
+  if (m[8] === void 0) {
+    const oh = Number(m[10]);
+    const om = Number(m[11] ?? "0");
+    const os = Number(m[12] ?? "0");
+    if (om > 59 || os > 59) return null;
+    offset = oh * 3600 + om * 60 + os;
+    if (offset > 18 * 3600) return null;
+    if (m[9] === "-") offset = -offset;
+  }
+  const date = /* @__PURE__ */ new Date(0);
+  date.setUTCFullYear(y, mo - 1, d);
+  date.setUTCHours(h, mi, s, 0);
+  const millis = Number((m[7] ?? "").padEnd(3, "0").slice(0, 3));
+  return date.getTime() - offset * 1e3 + millis;
+}
+function longOf(text) {
+  const t = longText(text);
+  return t === null ? null : Number(t);
+}
+function formsBatch(formId, form, responses, cursor) {
+  const position = /* @__PURE__ */ new Map();
+  form.questions.forEach((q, i) => {
+    if (!position.has(q.key)) position.set(q.key, i);
+  });
+  const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  const pos = (key) => position.get(key) ?? Number.MAX_SAFE_INTEGER;
+  const ordered = [...responses].sort((a, b) => a.receivedAt - b.receivedAt || cmp(a.responseId, b.responseId)).map((r) => ({ ...r, answers: [...r.answers].sort((a, b) => pos(a[0]) - pos(b[0]) || cmp(a[0], b[0])) }));
+  const from = longOf(cursor);
+  let latest = from !== null && from > 0 ? from : 0;
+  for (const r of ordered) if (r.receivedAt > latest) latest = r.receivedAt;
+  return {
+    kind: "GOOGLE_FORMS",
+    sourceId: formId,
+    title: form.title,
+    questions: form.questions,
+    responses: ordered,
+    cursor: latest > 0 ? String(latest) : "",
+    timestamped: true
+  };
+}
+var tryParse = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return void 0;
+  }
+};
+var filterTime = (ms) => new Date(ms).toISOString().slice(0, 19) + "Z";
+async function readForm(formId, cursor, getText, now, maxChars = FORMS_READ_MAX_CHARS) {
+  if (PUBLISHED_ID.test(formId)) return { code: "PUBLISHED_LINK" };
+  if (!FORM_ID.test(formId)) return { code: "BAD_ADDRESS" };
+  const base = `https://forms.googleapis.com/v1/forms/${formId}`;
+  const formReply = await getText(`${base}?prettyPrint=false&fields=${javaUrlEncode(FORM_FIELDS)}`);
+  if (!ok(formReply.status)) return { code: googleErrorCode(formReply.status, formReply.text) };
+  const form = parseFormsForm(tryParse(formReply.text));
+  if (form === null) return { code: "BAD_SHAPE" };
+  const parsed = longOf(cursor);
+  const from = parsed !== null && parsed > 0 && parsed <= now + FUTURE_CURSOR_MS ? parsed : null;
+  let url = `${base}/responses?pageSize=${PAGE_SIZE}&prettyPrint=false&fields=${javaUrlEncode(RESPONSE_FIELDS)}`;
+  if (from !== null) url += "&filter=" + javaUrlEncode("timestamp >= " + filterTime(from - FORMS_CURSOR_MARGIN_MS));
+  const responses = [];
+  let total = 0;
+  let token = "";
+  for (let page = 0; page < FORMS_READ_MAX_PAGES; page++) {
+    const reply = await getText(token === "" ? url : `${url}&pageToken=${javaUrlEncode(token)}`);
+    if (!ok(reply.status)) return { code: googleErrorCode(reply.status, reply.text) };
+    total += reply.text.length;
+    if (total > maxChars) return { code: "TOO_BIG" };
+    const p = parseFormsResponses(tryParse(reply.text));
+    if (p === null) return { code: "BAD_SHAPE" };
+    for (const r of p.responses) responses.push(r);
+    token = p.nextPageToken;
+    if (token === "") return { batch: formsBatch(formId, form, responses, from === null ? "" : String(from)) };
+  }
+  return { code: "TOO_BIG" };
+}
+
+// src/onboardingCheck.ts
+var ONBOARDING_SCOPES = {
+  sheets: ["https://www.googleapis.com/auth/spreadsheets.readonly"],
+  forms: ["https://www.googleapis.com/auth/forms.body.readonly", "https://www.googleapis.com/auth/forms.responses.readonly"]
+};
+var METADATA = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default";
+var TOKEN_URL2 = "https://oauth2.googleapis.com/token";
+var LIFETIME_SECONDS2 = 3600;
+var REFRESH_MARGIN_MS2 = 6e4;
+var GOOGLE_TIMEOUT_MS = 15e3;
+var GOOGLE_MAX_BYTES = 20 * 1024 * 1024;
+var GOOGLE_HOSTS = ["https://sheets.googleapis.com/", "https://forms.googleapis.com/"];
+var OnboardingTokenError = class extends Error {
+  code;
+  constructor(code2) {
+    super(code2);
+    this.name = "OnboardingTokenError";
+    this.code = code2;
+  }
+};
+var tokens = /* @__PURE__ */ new Map();
+var account = null;
+var tokenMode = "metadata";
+function resetOnboardingGoogle() {
+  tokens.clear();
+  account = null;
+  tokenMode = "metadata";
+}
+var timeout = (deps) => AbortSignal.timeout(deps.timeoutMs ?? GOOGLE_TIMEOUT_MS);
+async function call(deps, url, init) {
+  try {
+    const r = await deps.fetch(url, { ...init, signal: timeout(deps) });
+    const text = await r.text();
+    let body = {};
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed !== null && typeof parsed === "object") body = parsed;
+    } catch {
+    }
+    return { status: r.status, body, text };
+  } catch {
+    return { status: 0, body: {}, text: "" };
+  }
+}
+async function runtimeAccount(deps) {
+  if (account !== null) return account;
+  const r = await call(deps, `${METADATA}/email`, { headers: { "Metadata-Flavor": "Google" } });
+  const email = kotlinTrim(r.text);
+  if (r.status !== 200 || !/^[^@\s]+@[^@\s]+$/.test(email)) throw new OnboardingTokenError(`TOKEN_METADATA_${r.status}`);
+  account = email;
+  return email;
+}
+async function metadataToken(scopes, deps) {
+  const url = scopes.length === 0 ? `${METADATA}/token` : `${METADATA}/token?scopes=${scopes.join(",")}`;
+  const r = await call(deps, url, { headers: { "Metadata-Flavor": "Google" } });
+  if (r.status !== 200 || typeof r.body.access_token !== "string") throw new OnboardingTokenError(`TOKEN_METADATA_${r.status}`);
+  return { token: r.body.access_token, lifetime: typeof r.body.expires_in === "number" && r.body.expires_in > 0 ? r.body.expires_in : LIFETIME_SECONDS2 };
+}
+async function signedToken(scopes, deps) {
+  const base = await scopedToken([], "metadata", deps);
+  const sa = await runtimeAccount(deps);
+  const iat = Math.floor(deps.now() / 1e3);
+  const claims = { iss: sa, scope: scopes.join(" "), aud: TOKEN_URL2, iat, exp: iat + LIFETIME_SECONDS2 };
+  const signed = await call(deps, `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(sa).replace(/%40/g, "@")}:signJwt`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${base}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ payload: JSON.stringify(claims) })
+  });
+  if (signed.status !== 200 || typeof signed.body.signedJwt !== "string") throw new OnboardingTokenError(`TOKEN_SIGN_${signed.status}`);
+  const exchanged = await call(deps, TOKEN_URL2, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `grant_type=${encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer")}&assertion=${encodeURIComponent(signed.body.signedJwt)}`
+  });
+  if (exchanged.status !== 200 || typeof exchanged.body.access_token !== "string") throw new OnboardingTokenError(`TOKEN_EXCHANGE_${exchanged.status}`);
+  const lifetime = typeof exchanged.body.expires_in === "number" && exchanged.body.expires_in > 0 ? exchanged.body.expires_in : LIFETIME_SECONDS2;
+  return { token: exchanged.body.access_token, lifetime };
+}
+async function scopedToken(scopes, mode, deps) {
+  const key = `${mode}|${scopes.join(" ")}`;
+  const hit = tokens.get(key);
+  if (hit !== void 0 && deps.now() < hit.expiresAt - REFRESH_MARGIN_MS2) return hit.token;
+  const fresh = mode === "metadata" ? await metadataToken(scopes, deps) : await signedToken(scopes, deps);
+  tokens.set(key, { token: fresh.token, expiresAt: deps.now() + fresh.lifetime * 1e3 });
+  return fresh.token;
+}
+async function readLimited(r, limit) {
+  const length = Number(r.headers.get("content-length") ?? "NaN");
+  if (Number.isFinite(length) && length > limit) return null;
+  if (r.body === null) return "";
+  const reader = r.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (; ; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => void 0);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+async function apiGet(url, token, deps) {
+  try {
+    const r = await deps.fetch(url, { headers: { Authorization: `Bearer ${token}` }, redirect: "manual", signal: timeout(deps) });
+    const text = await readLimited(r, GOOGLE_MAX_BYTES);
+    if (text === null) return { status: STATUS_TOO_BIG, body: null, text: "" };
+    let body = null;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = text;
+    }
+    return { status: r.status, body, text };
+  } catch {
+    return { status: 0, body: null, text: "" };
+  }
+}
+function scopeRefused(status, text) {
+  if (status === 401) return true;
+  return status === 403 && (text.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT") || text.includes("insufficient authentication scopes"));
+}
+async function googleGet(url, scopes, deps) {
+  if (!GOOGLE_HOSTS.some((h) => url.startsWith(h))) return { status: 0, body: null, text: "" };
+  if (deps.stopAt !== void 0 && deps.now() >= deps.stopAt) return { status: STATUS_DEADLINE, body: null, text: "" };
+  const mode = tokenMode;
+  const reply = await apiGet(url, await scopedToken(scopes, mode, deps), deps);
+  if (mode !== "metadata" || !scopeRefused(reply.status, reply.text)) return reply;
+  const retry = await apiGet(url, await scopedToken(scopes, "signed", deps), deps);
+  if (!scopeRefused(retry.status, retry.text)) tokenMode = "signed";
+  return retry;
+}
+function archiveCutoff(now, months) {
+  return months <= 0 ? null : now - months * 30 * 864e5;
+}
+var SCHEMA2 = 1;
+var DEFAULT_ARCHIVE_MONTHS = 12;
+var PURGE_MAX = 200;
+var IMPORT_MAX = 300;
+var INT_MAX2 = 2147483647;
+var configPath2 = (orgId, doc) => `orgs/${orgId}/onboardingConfig/${doc}`;
+function errorCode7(e) {
+  if (e instanceof OnboardingTokenError) return e.code;
+  const code2 = e?.code;
+  const text = typeof code2 === "number" || typeof code2 === "string" ? String(code2) : "";
+  return text === "" ? "ERROR" : `ERROR_${text.replace(/[^A-Za-z0-9]/g, "_").toUpperCase().slice(0, 30)}`;
+}
+async function archiveMonths(db, orgId) {
+  const snap = await db.doc(`orgs/${orgId}/institutionSettings/onboarding_archive_months`).get();
+  if (!snap.exists) return DEFAULT_ARCHIVE_MONTHS;
+  const value = snap.get("value");
+  if (typeof value === "number") return Number.isInteger(value) && Math.abs(value) <= INT_MAX2 ? value : null;
+  if (typeof value !== "string") return null;
+  const text = kotlinTrim(value);
+  if (!/^[+-]?\d+$/.test(text)) return null;
+  const n = Number(text);
+  return Math.abs(n) <= INT_MAX2 ? n : null;
+}
+var KINDS2 = /* @__PURE__ */ new Set(["GOOGLE_FORMS", "GOOGLE_SHEETS", "WEBHOOK", "CSV", "MANUAL"]);
+async function purgeArchives(db, orgId, now) {
+  const months = await archiveMonths(db, orgId);
+  const cutoff = months === null ? null : archiveCutoff(now, months);
+  if (cutoff === null) return 0;
+  const found = await db.collection(`orgs/${orgId}/onboardingPeople`).where("archivedAt", ">=", 1).where("archivedAt", "<", cutoff).orderBy("archivedAt").limit(PURGE_MAX).get();
+  let purged = 0;
+  for (const candidate of found.docs) {
+    const done = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(candidate.ref);
+      if (!snap.exists) return false;
+      const d = snap.data();
+      const archivedAt = millisOf(d.archivedAt) ?? 0;
+      if (millisOf(d.schema) !== SCHEMA2 || d.status !== "ARCHIVED" || archivedAt < 1 || archivedAt >= cutoff) return false;
+      const source = d.source !== null && typeof d.source === "object" && !Array.isArray(d.source) ? d.source : {};
+      const kind = typeof source.kind === "string" && KINDS2.has(source.kind) ? source.kind : "MANUAL";
+      if (kind === "MANUAL") {
+        tx.delete(candidate.ref);
+      } else {
+        tx.set(candidate.ref, {
+          schema: SCHEMA2,
+          status: "DELETED",
+          source: { kind, responseId: typeof source.responseId === "string" ? source.responseId : "", receivedAt: millisOf(source.receivedAt) ?? 0 },
+          lastModified: now
+        });
+      }
+      return true;
+    });
+    if (done) purged++;
+  }
+  return purged;
+}
+async function importLinkedSource(db, orgId, now, deps) {
+  if (!boolOf(await institutionSetting(db, orgId, "onboarding_server_check"))) return null;
+  const sourceSnap = await db.doc(configPath2(orgId, "source")).get();
+  const source = sourceSnap.exists ? formSourceFromMap(sourceSnap.data()) : null;
+  if (source === null || source.kind !== "GOOGLE_SHEETS" && source.kind !== "GOOGLE_FORMS") return null;
+  const intakeSnap = await db.doc(configPath2(orgId, "intake")).get();
+  const cursor = usableCursor(intakeSnap.exists ? intakeFromMap(intakeSnap.data()) : null, source);
+  const scopes = source.kind === "GOOGLE_SHEETS" ? ONBOARDING_SCOPES.sheets : ONBOARDING_SCOPES.forms;
+  const getText = async (url) => {
+    const r = await googleGet(url, scopes, deps);
+    return { status: r.status, text: r.text };
+  };
+  let read;
+  try {
+    read = source.kind === "GOOGLE_SHEETS" ? await readSheet(source.sourceId, getText) : await readForm(source.sourceId, cursor, getText, now);
+  } catch (e) {
+    if (!(e instanceof OnboardingTokenError)) throw e;
+    read = { code: e.code };
+  }
+  if ("code" in read) {
+    const data2 = intakeAfterFailure(read.code, now);
+    if (data2 !== null) await recordIntake(db, orgId, sourceKeyOf(source), data2);
+    return { code: read.code, created: 0, failedWrites: false };
+  }
+  const batch = read.batch;
+  const todo = responsesAfterCursor(batch, cursor).slice(0, IMPORT_MAX);
+  const outcome = await importResponses(db, orgId, batch, todo, now);
+  const data = intakeAfterImport(batch, outcome, cursorAfter(batch, todo, cursor), now);
+  let failedWrites = outcome.failed > 0;
+  if (data !== null) {
+    try {
+      await recordIntake(db, orgId, onboardingSourceKey(batch.kind, batch.sourceId), data);
+    } catch (e) {
+      failedWrites = true;
+      logger9.warn("onboarding intake not written", { orgId, code: errorCode7(e) });
+    }
+  }
+  const code2 = outcome.code !== "" ? outcome.code : outcome.failed > 0 ? "WRITE_FAILED" : "";
+  return { code: code2, created: outcome.created, failedWrites };
+}
+async function checkOrganisation(db, orgId, now, deps) {
+  const outcome = { orgId, checked: false, created: 0, purged: 0, code: "" };
+  const problem = (code2) => {
+    if (outcome.code === "") outcome.code = code2;
+  };
+  try {
+    if (!boolOf(await institutionSetting(db, orgId, "space_onboarding_enabled"))) return outcome;
+  } catch (e) {
+    problem(errorCode7(e));
+    return outcome;
+  }
+  const serverRef = db.doc(configPath2(orgId, "server"));
+  let failedRuns = 0;
+  try {
+    const previous = await serverRef.get();
+    const runs = previous.exists ? previous.get("failedWriteRuns") : 0;
+    failedRuns = typeof runs === "number" && Number.isFinite(runs) && runs > 0 ? Math.floor(runs) : 0;
+    const note = { schema: SCHEMA2, lastModified: now, runAt: now, hook: true };
+    try {
+      note.account = await runtimeAccount(deps);
+    } catch (e) {
+      problem(errorCode7(e));
+    }
+    await serverRef.set(note, { merge: true });
+  } catch (e) {
+    problem(errorCode7(e));
+  }
+  try {
+    outcome.purged = await purgeArchives(db, orgId, now);
+  } catch (e) {
+    problem(errorCode7(e));
+  }
+  try {
+    const imported = await importLinkedSource(db, orgId, now, deps);
+    if (imported !== null) {
+      outcome.checked = true;
+      outcome.created = imported.created;
+      if (imported.code !== "") {
+        outcome.code = "";
+        problem(imported.code);
+      }
+      const next = imported.failedWrites ? failedRuns + 1 : 0;
+      if (next !== failedRuns) await serverRef.set({ failedWriteRuns: next }, { merge: true });
+    }
+  } catch (e) {
+    outcome.checked = true;
+    problem(errorCode7(e));
+  }
+  return outcome;
+}
+var CHECK_CONCURRENCY = 4;
+var CHECK_BUDGET_MS = 24e4;
+var CHECK_HARD_STOP_MS = 27e4;
+async function runOnboardingCheck(db, now, deps) {
+  const started = deps.now();
+  const runDeps = { ...deps, stopAt: deps.stopAt ?? started + CHECK_HARD_STOP_MS };
+  const refs = await db.collection("orgs").listDocuments();
+  const order = await Promise.all(
+    refs.map(async (ref) => {
+      try {
+        const snap = await db.doc(configPath2(ref.id, "server")).get();
+        return { id: ref.id, runAt: (snap.exists ? millisOf(snap.get("runAt")) : null) ?? 0 };
+      } catch {
+        return { id: ref.id, runAt: 0 };
+      }
+    })
+  );
+  order.sort((a, b) => a.runAt - b.runAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const total = { orgs: 0, created: 0, purged: 0, errors: 0 };
+  let next = 0;
+  const worker = async () => {
+    while (next < order.length && deps.now() - started < CHECK_BUDGET_MS) {
+      const { id } = order[next++];
+      total.orgs++;
+      let outcome;
+      try {
+        outcome = await checkOrganisation(db, id, now, runDeps);
+      } catch (e) {
+        outcome = { orgId: id, checked: false, created: 0, purged: 0, code: errorCode7(e) };
+      }
+      total.created += outcome.created;
+      total.purged += outcome.purged;
+      if (outcome.code !== "") total.errors++;
+      if (outcome.checked || outcome.purged > 0 || outcome.code !== "") logger9.info("onboarding check", { ...outcome });
+    }
+  };
+  await Promise.all(Array.from({ length: CHECK_CONCURRENCY }, worker));
+  if (next < order.length) logger9.warn("onboarding check stopped at its deadline", { started: total.orgs, left: order.length - next });
+  return total;
+}
+
 // src/index.ts
-var REGION = defineString("REGION", { default: "europe-west1" });
+import { onSchedule } from "firebase-functions/v2/scheduler";
+var REGION2 = defineString("REGION", { default: "europe-west1" });
 var GMAIL_USER = defineString("GMAIL_USER");
 var MAIL_MODE = defineString("MAIL_MODE", { default: "app_password" });
 var MAIL_FROM = defineString("MAIL_FROM", { default: "" });
@@ -3402,7 +4239,7 @@ function transport(db) {
     mode: () => {
       const mode = MAIL_MODE.value().trim().toLowerCase();
       if (mode === "workspace" || mode === "app_password") return mode;
-      logger9.warn("unknown MAIL_MODE, using app_password", { length: mode.length });
+      logger10.warn("unknown MAIL_MODE, using app_password", { length: mode.length });
       return "app_password";
     },
     user: () => GMAIL_USER.value(),
@@ -3422,12 +4259,12 @@ async function findEmailAccount(email) {
     return { uid: user.uid, password: user.providerData.some((p) => p.providerId === "password") };
   } catch (e) {
     const code2 = String(e?.code ?? "");
-    if (code2 !== "auth/user-not-found") logger9.error("account lookup failed", { code: code2 });
+    if (code2 !== "auth/user-not-found") logger10.error("account lookup failed", { code: code2 });
     return null;
   }
 }
 var onSignupWritten = onDocumentWritten(
-  { document: "orgs/{orgId}/volunteerSignupForms/{formId}", region: REGION, retry: false },
+  { document: "orgs/{orgId}/volunteerSignupForms/{formId}", region: REGION2, retry: false },
   async (event) => {
     const after = event.data?.after;
     if (!after?.exists) return;
@@ -3438,7 +4275,7 @@ var onSignupWritten = onDocumentWritten(
 var onPortalRequestWritten = onDocumentWritten(
   {
     document: "orgs/{orgId}/portalRequests/{requestId}",
-    region: REGION,
+    region: REGION2,
     retry: false,
     // Room for the SMTP timeouts (mail.ts) and the Firestore work around them.
     timeoutSeconds: 120,
@@ -3455,7 +4292,7 @@ var onPortalRequestWritten = onDocumentWritten(
 var onCertificateApprovalCreated = onDocumentCreated(
   {
     document: "orgs/{orgId}/certificateApprovals/{approvalId}",
-    region: REGION,
+    region: REGION2,
     retry: false,
     timeoutSeconds: 120,
     secrets: [GMAIL_APP_PASSWORD]
@@ -3470,7 +4307,7 @@ var onCertificateApprovalCreated = onDocumentCreated(
 var onMailOutboxWritten = onDocumentWritten(
   {
     document: "orgs/{orgId}/mailOutbox/{mailId}",
-    region: REGION,
+    region: REGION2,
     retry: false,
     timeoutSeconds: 120,
     secrets: [GMAIL_APP_PASSWORD]
@@ -3484,7 +4321,7 @@ var onMailOutboxWritten = onDocumentWritten(
   }
 );
 var onPortalGoogleClaimWritten = onDocumentWritten(
-  { document: "orgs/{orgId}/portalGoogleClaims/{googleUid}", region: REGION, retry: false },
+  { document: "orgs/{orgId}/portalGoogleClaims/{googleUid}", region: REGION2, retry: false },
   async (event) => {
     const after = event.data?.after;
     if (!after?.exists) return;
@@ -3495,7 +4332,7 @@ var onPortalGoogleClaimWritten = onDocumentWritten(
 var photoBoothHourly = onSchedule(
   {
     schedule: "every 60 minutes",
-    region: REGION,
+    region: REGION2,
     timeoutSeconds: 300,
     retryCount: 0,
     // Read only to tell the app whether e-mail is set up (mailIsConfigured).
@@ -3504,21 +4341,44 @@ var photoBoothHourly = onSchedule(
   async () => {
     const { db, bucket } = admin();
     const result = await runPhotoBoothMaintenance(db, bucket, Date.now(), mailIsConfigured(transport(db)));
-    logger9.info("photobooth hourly done", result);
+    logger10.info("photobooth hourly done", result);
+  }
+);
+var onboardingCheck = onSchedule(
+  { schedule: "every 15 minutes", region: REGION2, timeoutSeconds: 300, retryCount: 0 },
+  async () => {
+    const { db } = admin();
+    const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now });
+    logger10.info("onboarding check done", result);
   }
 );
 export {
+  CHECK_BUDGET_MS,
+  CHECK_CONCURRENCY,
+  CHECK_HARD_STOP_MS,
+  FORMS_CURSOR_MARGIN_MS,
+  FORMS_READ_MAX_CHARS,
+  FORMS_READ_MAX_PAGES,
+  GOOGLE_MAX_BYTES,
+  GOOGLE_TIMEOUT_MS,
+  JsonNumber,
   MAX_RAW_LENGTH,
   MAX_SIGNER_IMAGE,
   MAX_TEXT_JSON,
   MailSendError,
   ONBOARDING_LIMITS,
   ONBOARDING_NAME_MAX,
+  ONBOARDING_SCOPES,
+  OnboardingTokenError,
+  STATUS_DEADLINE,
+  STATUS_TOO_BIG,
   answersToFields,
+  archiveCutoff,
   autoDeleteCutoff,
   buildCertificateMail,
   buildQrMail,
   certificateFileName,
+  checkOrganisation,
   cleanAnswer,
   cleanEmail,
   cleanErrorCode,
@@ -3533,7 +4393,10 @@ export {
   fieldsToMap,
   fold,
   formSourceFromMap,
+  formsBatch,
   gmailSendRaw,
+  googleErrorCode,
+  googleGet,
   idBlank,
   idTrim,
   importOrder,
@@ -3543,7 +4406,9 @@ export {
   intakeFromMap,
   isSharedFailure,
   isTimestamp,
+  javaUrlEncode,
   layoutParagraphs,
+  localToEpoch,
   mailIsConfigured,
   maintainPhotoBoothOrganisation,
   onApprovalCreated,
@@ -3553,33 +4418,48 @@ export {
   onPortalGoogleClaimWritten,
   onPortalRequestWritten,
   onSignupWritten,
+  onboardingCheck,
   onboardingSourceKey,
   parseApproval,
   parseAutoDelete,
   parseDomains,
+  parseFormsForm,
+  parseFormsResponses,
+  parseFormsTime,
   parseGoogleClaim,
+  parseJsonKeepingNumbers,
   parseMailTemplate,
   parseOutbox,
   parseRequest,
+  parseSheetMeta,
+  parseSheetSerials,
+  parseSheetValues,
   parseSignup,
   parseTemplate,
   parseTimestamp,
   personDoc,
   photoBoothHourly,
   questionFieldId,
+  readForm,
+  readSheet,
   recogniseTarget,
   recordIntake,
   removeDownloadTokens,
   renderCertificatePdf,
+  resetOnboardingGoogle,
   responseDocId,
   responsesAfterCursor,
   rewriteHeaders,
   rowHash,
+  runOnboardingCheck,
   runPhotoBoothMaintenance,
+  runtimeAccount,
   safeRecipient,
+  scopedToken,
   sendMail,
   sendRawMail,
   sheetResponseIds,
+  sheetZone,
   smtpOptions,
   sourceKeyOf,
   syncFields,
@@ -3587,5 +4467,6 @@ export {
   tableIsTimestamped,
   tableResponseIds,
   touchStatus,
-  usableCursor
+  usableCursor,
+  zoneOf
 };

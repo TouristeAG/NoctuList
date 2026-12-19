@@ -54,11 +54,26 @@ fun sheetRefOf(sourceId: String): SheetRef? {
 }
 
 /**
+ * The zone a time written without one is read in: the spreadsheet's own time zone ([timeZone], its
+ * `properties.timeZone`) when Java knows it, else [fallback]. The server reads the same zone, so a card's
+ * reception time does not depend on who imported it.
+ */
+fun sheetZone(timeZone: String?, fallback: ZoneId): ZoneId {
+    if (timeZone.isNullOrBlank()) return fallback
+    return try {
+        ZoneId.of(timeZone)
+    } catch (e: Exception) {
+        fallback
+    }
+}
+
+/**
  * Reads the response sheet of a linked Google Sheet into an import batch. Always the whole tab: the import is
  * idempotent, so no cursor is needed to read. The batch's `sourceId` names the tab actually read
  * (`{spreadsheetId}:{gid}`): when [SheetRef.gid] is null that is the first tab's own id. A gid that no tab has is
  * `NO_TAB`, never another tab. Response ids come from `sheetResponseIds`, with column A read a second time
- * unformatted. Logs carry the code and counts only.
+ * unformatted. Times written without a zone are read in the spreadsheet's time zone ([sheetZone]), [zone] when
+ * Google gives none or an unknown one. Logs carry the code and counts only.
  */
 class GoogleSheetsReader(
     private val http: OnboardingHttp,
@@ -69,10 +84,12 @@ class GoogleSheetsReader(
     suspend fun read(ref: SheetRef): ReadResult {
         if (!BARE_ID.matches(ref.spreadsheetId) || (ref.gid != null && ref.gid < 0)) return failed(BAD_ADDRESS)
         val base = "https://sheets.googleapis.com/v4/spreadsheets/${ref.spreadsheetId}"
-        val metaReply = http.get("$base?fields=properties.title,sheets.properties(sheetId,title)")
+        val metaReply = http.get("$base?fields=properties(title,timeZone),sheets.properties(sheetId,title)")
         if (metaReply.status !in 200..299) return failed(googleErrorCode(metaReply))
         val meta = parse(metaReply.body) as? JsonObject ?: return failed(BAD_SHAPE)
-        val title = (meta["properties"] as? JsonObject)?.string("title").orEmpty()
+        val properties = meta["properties"] as? JsonObject
+        val title = properties?.string("title").orEmpty()
+        val readZone = sheetZone(properties?.string("timeZone"), zone)
         val tabs = (meta["sheets"] as? JsonArray ?: return failed(BAD_SHAPE)).map { sheet ->
             val props = (sheet as? JsonObject)?.get("properties") as? JsonObject ?: return failed(BAD_SHAPE)
             val sheetId = when (val raw = props["sheetId"]) {
@@ -110,7 +127,7 @@ class GoogleSheetsReader(
             ?: return failed(BAD_SHAPE)
         val serials = (1 until rows.size).map { r -> columnA.getOrNull(r)?.firstOrNull() }
 
-        val batch = tableBatch(OnboardingSourceKind.GOOGLE_SHEETS, resolved.sourceId, title, rows, zone, serials)
+        val batch = tableBatch(OnboardingSourceKind.GOOGLE_SHEETS, resolved.sourceId, title, rows, readZone, serials)
             ?: return failed(BAD_SHAPE)
         AppLogger.d(TAG, "Read ${batch.responses.size} responses, ${batch.questions.size} questions")
         return ReadResult.Ok(batch)

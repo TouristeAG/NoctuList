@@ -1,5 +1,5 @@
 // Cloud Functions of the volunteer portal: Firestore triggers only, never retried, no HTTP endpoint,
-// plus the hourly PhotoBooth task (photobooth.ts).
+// plus the hourly PhotoBooth task (photobooth.ts) and the Intégration check every 15 minutes (onboardingCheck.ts).
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
@@ -14,6 +14,7 @@ import { onOutboxDocument } from "./outbox";
 import { onGoogleClaimDocument, type EmailAccount } from "./google";
 import { onApprovalCreated } from "./approvals";
 import { mailIsConfigured, runPhotoBoothMaintenance } from "./photobooth";
+import { runOnboardingCheck } from "./onboardingCheck";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
 export { cleanName, cleanPhone, cleanEmail, parseSignup, parseRequest, parseGoogleClaim } from "./validate";
@@ -39,6 +40,19 @@ export {
   fieldsFromMap, fieldsToMap, isSharedFailure, intakeAfterFailure, intakeAfterImport, recordIntake, syncFields,
   importResponses,
 } from "./onboarding";
+export {
+  ONBOARDING_SCOPES, GOOGLE_TIMEOUT_MS, GOOGLE_MAX_BYTES, CHECK_CONCURRENCY, CHECK_BUDGET_MS, CHECK_HARD_STOP_MS,
+  OnboardingTokenError, resetOnboardingGoogle, runtimeAccount, scopedToken, googleGet, googleErrorCode, archiveCutoff,
+  checkOrganisation, runOnboardingCheck,
+} from "./onboardingCheck";
+export type { GoogleDeps, CheckOutcome } from "./onboardingCheck";
+export {
+  STATUS_TOO_BIG, STATUS_DEADLINE, JsonNumber, parseJsonKeepingNumbers, parseSheetMeta, parseSheetValues, parseSheetSerials,
+  javaUrlEncode, readSheet, FORMS_CURSOR_MARGIN_MS, FORMS_READ_MAX_PAGES, FORMS_READ_MAX_CHARS, parseFormsForm,
+  parseFormsResponses, parseFormsTime, formsBatch, readForm,
+} from "./onboardingReaders";
+export type { TextReply, TextGet, ReadOutcome, SheetMeta, FormsForm, FormsPage } from "./onboardingReaders";
+export { sheetZone, zoneOf, localToEpoch } from "./zones";
 export type {
   OnboardingKind, OnboardingSourceKind, OnboardingTarget, OnboardingQuestion, RawResponse, ImportBatch, FieldDoc,
   FormSource, Intake, ImportOutcome,
@@ -183,5 +197,19 @@ export const photoBoothHourly = onSchedule(
     const { db, bucket } = admin();
     const result = await runPhotoBoothMaintenance(db, bucket, Date.now(), mailIsConfigured(transport(db)));
     logger.info("photobooth hourly done", result);
+  },
+);
+
+/**
+ * The Intégration space's server check (onboardingCheck.ts): the server note, old archives and, where
+ * `onboarding_server_check` is on, new responses of the linked Google Form or Sheet. Not public: only the scheduler
+ * calls it.
+ */
+export const onboardingCheck = onSchedule(
+  { schedule: "every 15 minutes", region: REGION, timeoutSeconds: 300, retryCount: 0 },
+  async () => {
+    const { db } = admin();
+    const result = await runOnboardingCheck(db, Date.now(), { fetch, now: Date.now });
+    logger.info("onboarding check done", result);
   },
 );

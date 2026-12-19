@@ -1,13 +1,17 @@
 // Server import core of the Intégration space (no emulator needed). Run after `npm run build`.
 // The vectors of onboarding-cases.json are the contract with the Kotlin core (SharedOnboardingCasesTest).
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as lib from "../lib/index.js";
 
 const CASES = JSON.parse(readFileSync(new URL("./onboarding-cases.json", import.meta.url), "utf8"));
 
+/** Every group a test asked for: the last test checks that none of the file is left out. */
+const RUN = new Set();
+
 function cases(name) {
+  RUN.add(name);
   const list = CASES[name];
   assert.ok(Array.isArray(list) && list.length > 0, name);
   return list;
@@ -108,8 +112,38 @@ test("tableBatches match the shared cases", () => {
 
 test("parsedTimestamps match the shared cases", () => {
   for (const c of cases("parsedTimestamps")) {
-    assert.equal(c.zone, "UTC", "the server reads times without a zone as UTC");
-    assert.equal(lib.parseTimestamp(c.text), c.ms, c.text);
+    assert.notEqual(lib.zoneOf(c.zone), null, c.zone);
+    assert.equal(lib.parseTimestamp(c.text, c.zone), c.ms, `${c.text} ${c.zone}`);
+  }
+});
+
+test("sheetZones match the shared cases", () => {
+  for (const c of cases("sheetZones")) assert.equal(lib.parseTimestamp(c.text, lib.sheetZone(c.timeZone)), c.ms, c.note);
+});
+
+test("formsBatches match the shared cases", () => {
+  for (const c of cases("formsBatches")) {
+    const form = lib.parseFormsForm(c.form);
+    const pages = c.pages.map((p) => lib.parseFormsResponses(p));
+    if (c.expected === null) {
+      assert.ok(form === null || pages.some((p) => p === null), c.note);
+      continue;
+    }
+    assert.notEqual(form, null, c.note);
+    assert.ok(pages.every((p) => p !== null), c.note);
+    const batch = lib.formsBatch(c.formId, form, pages.flatMap((p) => p.responses), c.cursor);
+    const e = c.expected;
+    assert.equal(batch.kind, "GOOGLE_FORMS", c.note);
+    assert.equal(batch.sourceId, c.formId, c.note);
+    assert.equal(batch.title, e.title, c.note);
+    assert.deepEqual(batch.questions, e.questions.map(([key, label]) => ({ key, label })), c.note);
+    assert.deepEqual(
+      batch.responses,
+      e.responses.map((r) => ({ responseId: r.id, receivedAt: r.receivedAt, answers: pairs(r.answers) })),
+      c.note,
+    );
+    assert.equal(batch.cursor, e.cursor, c.note);
+    assert.equal(batch.timestamped, true, c.note);
   }
 });
 
@@ -403,4 +437,11 @@ test("new questions become fields in the app's shape, within the limit, never ov
   const absent = fakeDb({ [`${CONFIG}/board`]: board });
   assert.equal(await lib.syncFields(absent, ORG, questions, false, 1), "NO_FIELDS");
   assert.deepEqual([...locked.writes, ...absent.writes], []);
+});
+
+// ---- Every group of the shared file runs here ----
+
+after(() => {
+  // A group added to onboarding-cases.json without a test here would be skipped in silence.
+  assert.deepEqual([...RUN].sort(), Object.keys(CASES).sort(), "every group of onboarding-cases.json is run by the Node test");
 });

@@ -342,7 +342,7 @@ class OnboardingFormSettingsLogicTest {
         val tab = "%27Feuille%201%27"
         val http = FakeOnboardingHttp(
             mutableMapOf(
-                "$base?fields=properties.title,sheets.properties(sheetId,title)" to HttpReply(
+                "$base?fields=properties(title,timeZone),sheets.properties(sheetId,title)" to HttpReply(
                     200,
                     """{"properties":{"title":"Inscriptions"},"sheets":[{"properties":{"sheetId":77,"title":"Feuille 1"}}]}""",
                 ),

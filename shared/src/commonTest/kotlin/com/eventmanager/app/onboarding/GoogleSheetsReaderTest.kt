@@ -33,7 +33,7 @@ class GoogleSheetsReaderTest {
     private val zone = ZoneId.of("Europe/Zurich")
 
     private fun metaUrl(spreadsheetId: String = id) =
-        "https://sheets.googleapis.com/v4/spreadsheets/$spreadsheetId?fields=properties.title,sheets.properties(sheetId,title)"
+        "https://sheets.googleapis.com/v4/spreadsheets/$spreadsheetId?fields=properties(title,timeZone),sheets.properties(sheetId,title)"
 
     private fun valuesUrl(encodedRange: String, spreadsheetId: String = id) =
         "https://sheets.googleapis.com/v4/spreadsheets/$spreadsheetId/values/$encodedRange" +
@@ -187,6 +187,30 @@ class GoogleSheetsReaderTest {
         assertEquals(parseTimestamp("18/12/2026 20:15:03", zone), batch.responses[0].receivedAt)
         assertEquals("4:t4006828800", batch.cursor)
         assertTrue(batch.timestamped)
+    }
+
+    @Test
+    fun timesAreReadInTheSpreadsheetsTimeZone() = runBlocking<Unit> {
+        val inNewYork = meta.replace(""""title":"Inscriptions 2027"""", """"title":"Inscriptions 2027","timeZone":"America/New_York"""")
+        val http = responsesHttp().apply { replies[metaUrl()] = HttpReply(200, inNewYork) }
+        val batch = ok(reader(http).read(SheetRef(id, 123)))
+        assertEquals(parseTimestamp("18/12/2026 20:15:03", ZoneId.of("America/New_York")), batch.responses[0].receivedAt)
+        // Ids never depend on the zone.
+        assertEquals(listOf("t4006786503", "t4006786503#2", "t4006828800"), batch.responses.map { it.responseId })
+
+        val unknown = meta.replace(""""title":"Inscriptions 2027"""", """"title":"Inscriptions 2027","timeZone":"Mars/Olympus"""")
+        val fallback = ok(reader(responsesHttp().apply { replies[metaUrl()] = HttpReply(200, unknown) }).read(SheetRef(id, 123)))
+        assertEquals(parseTimestamp("18/12/2026 20:15:03", zone), fallback.responses[0].receivedAt)
+    }
+
+    @Test
+    fun theSheetZoneFallsBackToTheReadersZone() {
+        val utc = java.time.ZoneOffset.UTC
+        assertEquals(ZoneId.of("Europe/Paris"), com.eventmanager.app.onboarding.google.sheetZone("Europe/Paris", utc))
+        assertEquals(ZoneId.of("GMT-07:00"), com.eventmanager.app.onboarding.google.sheetZone("GMT-07:00", utc))
+        for (bad in listOf(null, "", "  ", "Mars/Olympus", "europe/paris?")) {
+            assertEquals(utc, com.eventmanager.app.onboarding.google.sheetZone(bad, utc), bad.toString())
+        }
     }
 
     @Test

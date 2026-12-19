@@ -268,7 +268,7 @@ class OnboardingCheckTest {
         val range = "%27R%C3%A9ponses%27"
         val http = FakeOnboardingHttp(
             mutableMapOf(
-                "$base?fields=properties.title,sheets.properties(sheetId,title)" to HttpReply(
+                "$base?fields=properties(title,timeZone),sheets.properties(sheetId,title)" to HttpReply(
                     200,
                     """{"properties":{"title":"Inscriptions"},"sheets":[{"properties":{"sheetId":0,"title":"Feuille 1"}},{"properties":{"sheetId":123,"title":"Réponses"}}]}""",
                 ),
