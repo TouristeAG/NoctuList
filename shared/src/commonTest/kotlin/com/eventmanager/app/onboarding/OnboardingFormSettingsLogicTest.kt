@@ -566,4 +566,121 @@ class OnboardingFormSettingsLogicTest {
         assertEquals(6, outcome.droppedColumns)
         assertEquals(1, outcome.result.created)
     }
+
+    // The reception link and the server (Task 12)
+
+    private fun serverNote(
+        runAt: Long = now - 60_000L,
+        hook: Boolean? = true,
+        checkCode: String = "",
+        checkKey: String = "",
+        checkAt: Long = 0L,
+    ) = OnboardingServerInfo(runAt, "srv@p.iam.gserviceaccount.com", hook, checkCode, checkKey, checkAt)
+
+    @Test
+    fun aTokenIsThirtyTwoLettersAndDigits() {
+        val one = newHookToken()
+        val two = newHookToken()
+        assertTrue(Regex("^[A-Za-z0-9]{32}$").matches(one), one.length.toString())
+        assertTrue(Regex("^[A-Za-z0-9]{32}$").matches(two))
+        assertTrue(one != two)
+        assertTrue(isHookToken(one))
+        assertFalse(isHookToken(one.dropLast(1)))
+        assertFalse(isHookToken(one.dropLast(1) + "-"))
+        // Every one of the 62 characters can come out, none other.
+        val seen = HashSet<Char>()
+        repeat(400) { seen.addAll(newHookToken().toList()) }
+        assertEquals(62, seen.size)
+    }
+
+    @Test
+    fun theAddressIsSiteOrgToken() {
+        val token = "A".repeat(32)
+        assertEquals("https://x.web.app/h/org1/$token", hookAddress("https://x.web.app/", "org1", token))
+        assertEquals("https://x.web.app/h/org1/$token", hookAddress(" https://x.web.app ", "org1", token))
+    }
+
+    @Test
+    fun theLinkNeedsALiveServerAndASite() {
+        val site = "https://x.web.app"
+        assertTrue(hookAvailable(serverNote(), site, now))
+        assertFalse(hookAvailable(serverNote(runAt = now - 46 * 60_000L), site, now))
+        assertFalse(hookAvailable(serverNote(), " ", now))
+        assertFalse(hookAvailable(serverNote(hook = false), site, now))
+        assertFalse(hookAvailable(serverNote(hook = null), site, now))
+        assertFalse(hookAvailable(null, site, now))
+    }
+
+    @Test
+    fun theHookStateSaysWhyTheLinkIsMissing() {
+        val site = "https://x.web.app"
+        assertEquals(HookState.AVAILABLE, hookState(serverNote(), site, now))
+        assertEquals(HookState.NO_SERVER, hookState(null, site, now))
+        assertEquals(HookState.NO_SERVER, hookState(serverNote(), "", now))
+        assertEquals(HookState.NO_SERVER, hookState(serverNote(runAt = 0L), site, now))
+        assertEquals(HookState.SERVER_SILENT, hookState(serverNote(runAt = now - 46 * 60_000L), site, now))
+        assertEquals(HookState.REFUSED, hookState(serverNote(hook = false), site, now))
+        assertEquals(HookState.UNKNOWN, hookState(serverNote(hook = null), site, now))
+        // The choice in the block follows it.
+        assertEquals(ChoiceBlock.NEEDS_SERVER, formChoices(true, true, hookAvailable(serverNote(hook = false), site, now))[2].blocked)
+    }
+
+    @Test
+    fun theServerCodeIsShownOnlyForTheFormLinkedNow() {
+        val key = "GOOGLE_FORMS|$formId"
+        assertTrue(serverCheckCodeApplies(serverNote(checkCode = "NO_ACCESS", checkKey = key), key))
+        assertFalse(serverCheckCodeApplies(serverNote(checkCode = "NO_ACCESS", checkKey = "GOOGLE_FORMS|other"), key))
+        assertFalse(serverCheckCodeApplies(serverNote(checkCode = "", checkKey = key), key))
+        assertFalse(serverCheckCodeApplies(serverNote(checkCode = "NO_ACCESS", checkKey = ""), key))
+        assertFalse(serverCheckCodeApplies(serverNote(checkCode = "NO_ACCESS", checkKey = ""), ""))
+        assertFalse(serverCheckCodeApplies(null, key))
+    }
+
+    @Test
+    fun theServerReadingHasOneStatePerCase() {
+        val source = OnboardingFormSource(OnboardingSourceKind.GOOGLE_SHEETS, "$sheetId:0", "Inscriptions", emptyList())
+        val key = onboardingSourceKey(source)
+        assertEquals(ServerRead.NotYet, serverRead(serverNote(), source))
+        assertEquals(ServerRead.NotYet, serverRead(serverNote(checkKey = "GOOGLE_FORMS|x", checkAt = now), source))
+        assertEquals(ServerRead.Reads, serverRead(serverNote(checkKey = key, checkAt = now), source))
+        assertEquals(ServerRead.Problem(ServerProblem.NO_ACCESS, "NO_ACCESS"), serverRead(serverNote(checkCode = "NO_ACCESS", checkKey = key), source))
+        assertEquals(ServerRead.Problem(ServerProblem.NO_ACCESS, "NOT_FOUND"), serverRead(serverNote(checkCode = "NOT_FOUND", checkKey = key), source))
+        assertEquals(ServerRead.Problem(ServerProblem.API_DISABLED, "API_DISABLED"), serverRead(serverNote(checkCode = "API_DISABLED", checkKey = key), source))
+        assertEquals(ServerRead.Problem(ServerProblem.NO_TOKEN, "NO_CONSENT"), serverRead(serverNote(checkCode = "NO_CONSENT", checkKey = key), source))
+        assertEquals(ServerRead.Problem(ServerProblem.NO_TOKEN, "TOKEN_SIGN_403"), serverRead(serverNote(checkCode = "TOKEN_SIGN_403", checkKey = key), source))
+        assertEquals(ServerRead.Problem(ServerProblem.OTHER, "WEIRD"), serverRead(serverNote(checkCode = "WEIRD", checkKey = key), source))
+        // A code that is not a plain code is shown cleaned, never as written.
+        assertEquals(ServerRead.Problem(ServerProblem.OTHER, "X"), serverRead(serverNote(checkCode = "X: léa@x", checkKey = key), source))
+        assertEquals(ServerRead.NotYet, serverRead(null, source))
+    }
+
+    @Test
+    fun onlyReceivedFieldsWithoutAnyAnswerAreOffered() {
+        val junk = OnboardingField(questionFieldId("spam"), "spam", OnboardingTarget.CUSTOM, false, true, "spam")
+        val answered = OnboardingField(questionFieldId("ville"), "Ville", OnboardingTarget.CUSTOM, false, true, "ville")
+        val adopted = defaultFields(names).first().copy(sourceKey = "question_a")
+        val manual = OnboardingField("f_abc", "Taille", OnboardingTarget.CUSTOM, false, true, "")
+        // A field that only carries a q_ id of another key is not one of these.
+        val renamed = OnboardingField(questionFieldId("x"), "x", OnboardingTarget.CUSTOM, false, true, "y")
+        val fields = listOf(adopted, junk, answered, manual, renamed)
+        val card = OnboardingPerson(
+            id = "r_1", status = OnboardingStatus.ARCHIVED, columnId = "c_new", order = 0.0, seen = true, createdAt = 1L,
+            archivedAt = 2L, lastModified = 2L, source = OnboardingSource(OnboardingSourceKind.WEBHOOK, "x", 1L),
+            fields = mapOf(answered.id to "Bulle", junk.id to " "), edited = emptySet(), checks = emptyMap(), note = "",
+        )
+        assertEquals(listOf(junk), unusedReceivedFields(fields, listOf(card)))
+        assertEquals(listOf(junk, answered), unusedReceivedFields(fields, emptyList()))
+    }
+
+    @Test
+    fun newQuestionsAreAddedAfterTheOthersAndNeverRelabelled() {
+        val current = listOf(OnboardingQuestion("a", "A"), OnboardingQuestion("b", "B"))
+        assertNull(questionsWithNew(current, listOf(OnboardingQuestion("b", "B renamed"), OnboardingQuestion(" a ", "A"))))
+        assertEquals(
+            current + OnboardingQuestion("c", "C"),
+            questionsWithNew(current, listOf(OnboardingQuestion("c", "C"), OnboardingQuestion("a", "Z"), OnboardingQuestion("c", "C2"))),
+        )
+        val full = (1..60).map { OnboardingQuestion("k$it", "Q$it") }
+        assertNull(questionsWithNew(full, listOf(OnboardingQuestion("k61", "Q61"))))
+    }
 }

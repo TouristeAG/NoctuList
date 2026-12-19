@@ -169,11 +169,18 @@ fun recogniseTarget(label: String): OnboardingTarget {
     return if (l.stands(ends)) target else OnboardingTarget.CUSTOM
 }
 
-/** [current] adapted to [questions]. [detachMissing]: a field whose question is gone becomes a field filled by hand. */
+/**
+ * [current] adapted to [questions]. [detachMissing]: a field whose question is gone becomes a field filled by hand.
+ * [adopt]: a recognised question takes the free field of its target (a default field nobody fills yet). Only when
+ * linking: afterwards, answers to a new question may already be stored under its own question id, so a new question
+ * always gets that field ([questionFieldId]) and its target only when no field has it yet. The server's
+ * `fieldsForSource(…, adopt)` is the same (vectors: "fields").
+ */
 fun fieldsForSource(
     current: List<OnboardingField>,
     questions: List<OnboardingQuestion>,
     detachMissing: Boolean,
+    adopt: Boolean = true,
 ): List<OnboardingField> {
     val keys = LinkedHashSet<String>()
     for (question in questions) {
@@ -201,11 +208,11 @@ fun fieldsForSource(
         }
         val label = question.label.trim()
         val target = recogniseTarget(label)
-        val recognised = target != OnboardingTarget.CUSTOM && fields.none { it.target == target && !idBlank(it.sourceKey) }
-        if (recognised) {
-            val adopt = fields.indexOfFirst { it.target == target && idBlank(it.sourceKey) }
-            if (adopt >= 0) {
-                fields[adopt] = fields[adopt].copy(sourceKey = key)
+        val recognised = target != OnboardingTarget.CUSTOM && fields.none { it.target == target && (!adopt || !idBlank(it.sourceKey)) }
+        if (recognised && adopt) {
+            val free = fields.indexOfFirst { it.target == target && idBlank(it.sourceKey) }
+            if (free >= 0) {
+                fields[free] = fields[free].copy(sourceKey = key)
                 continue
             }
         }
@@ -222,4 +229,30 @@ fun fieldsForSource(
         )
     }
     return fields
+}
+
+private val INVISIBLE = Regex("[\\p{Cc}\\p{Cf}]")
+
+/**
+ * [text] without control or format characters (line breaks, NUL, bidi overrides, zero width), as the reception link
+ * cleans the keys and labels it receives: a label shown in the settings cannot reorder or hide text. Applied to the
+ * labels of fields made from a source's questions. The server's `visibleText` is the same (vectors: "visibleLabels").
+ */
+fun visibleText(text: String): String = text.replace(INVISIBLE, "")
+
+/**
+ * [current] followed by the questions of [incoming] whose key it does not have yet, in their order, up to
+ * [OnboardingLimits.FIELDS] questions; null when there is none to add. A known question keeps its label. The
+ * server's `questionsWithNew` is the same (vectors: "newQuestions").
+ */
+fun questionsWithNew(current: List<OnboardingQuestion>, incoming: List<OnboardingQuestion>): List<OnboardingQuestion>? {
+    val known = current.mapTo(HashSet()) { idTrim(it.key) }
+    val added = ArrayList<OnboardingQuestion>()
+    for (question in incoming) {
+        if (current.size + added.size >= OnboardingLimits.FIELDS) break
+        val key = idTrim(question.key)
+        if (key.isEmpty() || !known.add(key)) continue
+        added += question.copy(key = key)
+    }
+    return if (added.isEmpty()) null else current + added
 }

@@ -547,4 +547,40 @@ class OnboardingCheckTest {
         assertEquals(CheckAgeSentence.DAYS_ONE to 1L, checkAgeSentence(CheckAge.Days(1)))
         assertEquals(CheckAgeSentence.DAYS_MANY to 40L, checkAgeSentence(CheckAge.Days(40)))
     }
+
+    // A question added to the form after it was linked (Task 12)
+
+    private val formWithVille = """
+        {"formId":"$formId","info":{"title":"Bénévoles"},
+         "items":[{"itemId":"a1","title":"Prénom","questionItem":{"question":{"questionId":"1111aaaa","textQuestion":{}}}},
+                  {"itemId":"a2","title":"Ville","questionItem":{"question":{"questionId":"2222bbbb","textQuestion":{}}}}]}
+    """.trimIndent()
+
+    @Test
+    fun aNewQuestionReachesTheSourceOnlyThroughTheOrganisationAdmin() = runBlocking<Unit> {
+        for (admin in listOf(false, true)) {
+            val gateway = FakeGateway().apply { seed(formSource, linkedIntake) }
+            val http = formsHttp().apply { replies[formUrl] = HttpReply(200, formWithVille) }
+            val service = started(gateway)
+            var asked = 0
+            val checker = OnboardingChecker(
+                service,
+                GoogleSheetsReader(http, ZoneId.of("Europe/Zurich")),
+                GoogleFormsReader(http) { now },
+                mayWriteSource = { asked++; admin },
+            )
+
+            assertIs<CheckOutcome.Imported>(checker.check())
+
+            val stored = formSourceFromMap(gateway.docs.getValue(SOURCE_KEY))!!.questions.map { it.key }
+            assertEquals(if (admin) listOf("1111aaaa", "2222bbbb") else listOf("1111aaaa"), stored, "admin $admin")
+            assertEquals(1, asked)
+            // Without a new question the admin is not even asked.
+            gateway.push(CONFIG)
+            if (admin) {
+                checker.check()
+                assertEquals(1, asked)
+            }
+        }
+    }
 }

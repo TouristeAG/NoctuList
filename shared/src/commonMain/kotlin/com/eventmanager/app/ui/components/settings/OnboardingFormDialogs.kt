@@ -2,6 +2,8 @@ package com.eventmanager.app.ui.components.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -10,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +25,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -284,5 +289,42 @@ private fun ResultDialog(title: String, onDismiss: () -> Unit, content: @Composa
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.ok)) } },
+    )
+}
+
+/**
+ * « Nouveau lien »: says that the old address stops and that the form tool must be given the new one, and offers to
+ * forget the questions received so far (after a leaked link). [onConfirm] gets that choice.
+ */
+@Composable
+internal fun NewHookLinkDialog(onConfirm: (forgetQuestions: Boolean) -> Unit, onDismiss: () -> Unit) {
+    var forget by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.onboarding_form_hook_new)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(Res.string.onboarding_form_hook_new_confirm), style = MaterialTheme.typography.bodyMedium)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = forget, role = Role.Checkbox, onValueChange = { forget = it }),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Checkbox(checked = forget, onCheckedChange = null)
+                    Spacer(Modifier.width(12.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(stringResource(Res.string.onboarding_form_hook_forget), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            stringResource(Res.string.onboarding_form_hook_forget_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(forget) }) { Text(stringResource(Res.string.onboarding_form_hook_new)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }

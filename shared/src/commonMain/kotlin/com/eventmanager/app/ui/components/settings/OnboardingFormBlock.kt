@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,11 +16,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.UploadFile
@@ -33,6 +38,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -44,6 +50,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,22 +67,29 @@ import com.eventmanager.app.onboarding.CheckStatus
 import com.eventmanager.app.onboarding.ChoiceBlock
 import com.eventmanager.app.onboarding.FormChoice
 import com.eventmanager.app.onboarding.FormChoiceState
+import com.eventmanager.app.onboarding.HookState
 import com.eventmanager.app.onboarding.ImportResult
 import com.eventmanager.app.onboarding.LinkOutcome
 import com.eventmanager.app.onboarding.OnboardingFormSource
+import com.eventmanager.app.onboarding.OnboardingServerInfo
 import com.eventmanager.app.onboarding.OnboardingService
 import com.eventmanager.app.onboarding.OnboardingSourceKind
+import com.eventmanager.app.onboarding.ServerProblem
+import com.eventmanager.app.onboarding.ServerRead
 import com.eventmanager.app.onboarding.checkLine
 import com.eventmanager.app.onboarding.checkStatus
 import com.eventmanager.app.onboarding.formChoices
+import com.eventmanager.app.onboarding.hookState
 import com.eventmanager.app.onboarding.localCheckLine
 import com.eventmanager.app.onboarding.onboardingSourceKey
 import com.eventmanager.app.onboarding.serverAlive
+import com.eventmanager.app.onboarding.serverRead
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.platform.rememberOnboardingCsvPicker
 import com.eventmanager.app.ui.screens.onboarding.onboardingCheckText
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -91,7 +107,21 @@ private sealed interface FormDialog {
     data class CsvResult(val outcome: LinkOutcome) : FormDialog
     data class ReimportResult(val result: ImportResult?) : FormDialog
     data class Message(val text: String) : FormDialog
+
+    /** Another form is linked: changing to the reception link asks first. */
+    data object ConfirmHookChange : FormDialog
+    data object NewHookLink : FormDialog
 }
+
+/** The reception link's address for the organisation admin: read from the server, shown, or not readable. */
+private sealed interface HookAddress {
+    data object Loading : HookAddress
+    data class Shown(val address: String) : HookAddress
+    data object Failed : HookAddress
+}
+
+private fun isGoogle(kind: OnboardingSourceKind) =
+    kind == OnboardingSourceKind.GOOGLE_FORMS || kind == OnboardingSourceKind.GOOGLE_SHEETS
 
 /**
  * The block « Formulaire », first on the Intégration settings page. Without a linked form: what the block is for and
@@ -114,6 +144,7 @@ fun OnboardingFormBlock(
     val intake by service.intake.collectAsState()
     val server by service.server.collectAsState()
     val board by service.board.collectAsState()
+    val serverCheck by viewModel.onboardingServerCheck.collectAsState()
     val ability by viewModel.onboardingCheckAbility.collectAsState()
     val checking by viewModel.onboardingChecking.collectAsState()
     val localProblem by viewModel.onboardingLocalCheckProblem.collectAsState()
@@ -122,6 +153,9 @@ fun OnboardingFormBlock(
     val scope = rememberCoroutineScope()
     val canAct = enabled && canEdit && !fieldsLocked
     val linked = source
+    val now = rememberMinuteClock()
+    val siteOrigin = remember(service) { viewModel.guestFormSiteOrigin() }
+    val hook = hookState(server, siteOrigin, now)
 
     // Keyed on the service: switching organisation closes any dialog, so it can never act on the new one.
     var dialog by remember(service) { mutableStateOf<FormDialog?>(null) }
@@ -131,6 +165,30 @@ fun OnboardingFormBlock(
     var reimportBusy by remember { mutableStateOf(false) }
     var consentBusy by remember { mutableStateOf(false) }
     var consentRefused by remember(onboardingSourceKey(linked)) { mutableStateOf(false) }
+    var hookBusy by remember { mutableStateOf(false) }
+    // The reception link's address, for the organisation admin only: read again when the linked source changes.
+    var hookAddress by remember(service, onboardingSourceKey(linked)) { mutableStateOf<HookAddress>(HookAddress.Loading) }
+    var hookReload by remember { mutableStateOf(0) }
+    val showHookAddress = linked?.kind == OnboardingSourceKind.WEBHOOK && canEdit
+    LaunchedEffect(service, onboardingSourceKey(linked), showHookAddress, hookReload) {
+        if (!showHookAddress) return@LaunchedEffect
+        if (hookAddress is HookAddress.Shown && hookReload == 0) return@LaunchedEffect
+        hookAddress = HookAddress.Loading
+        hookAddress = viewModel.onboardingHookAddress()?.let { HookAddress.Shown(it) } ?: HookAddress.Failed
+    }
+    val hookFailed = stringResource(Res.string.onboarding_form_hook_failed)
+    val hookNewFailed = stringResource(Res.string.onboarding_form_hook_new_failed)
+    val createHook: () -> Unit = {
+        hookBusy = true
+        scope.launch {
+            try {
+                val address = viewModel.createOnboardingHook()
+                if (address == null) dialog = FormDialog.Message(hookFailed) else hookAddress = HookAddress.Shown(address)
+            } finally {
+                hookBusy = false
+            }
+        }
+    }
 
     val pickCsv = rememberOnboardingCsvPicker(platformContext) { picked ->
         picked.fold(
@@ -154,11 +212,22 @@ fun OnboardingFormBlock(
                 val kind = if (choice == FormChoice.GOOGLE_FORMS) OnboardingSourceKind.GOOGLE_FORMS else OnboardingSourceKind.GOOGLE_SHEETS
                 dialog = if (linked != null) FormDialog.ConfirmChange(kind) else FormDialog.Link(kind)
             }
-            // The reception link arrives with the server (Part 2b).
-            FormChoice.WEBHOOK -> Unit
+            FormChoice.WEBHOOK -> when {
+                !canAct || hookBusy -> Unit
+                // Already the reception link: choosing it again is « Nouveau lien ».
+                linked?.kind == OnboardingSourceKind.WEBHOOK -> dialog = FormDialog.NewHookLink
+                hook != HookState.AVAILABLE -> Unit
+                linked != null -> dialog = FormDialog.ConfirmHookChange
+                else -> createHook()
+            }
         }
     }
-    val choices = formChoices(canEdit = canEdit, googleSupported = googleSupported, hookAvailable = null)
+    val choices = formChoices(
+        canEdit = canEdit,
+        googleSupported = googleSupported,
+        hookAvailable = hook == HookState.AVAILABLE || linked?.kind == OnboardingSourceKind.WEBHOOK,
+    )
+    val hookReason = hookReasonText(hook)
 
     SettingsBlock(title = stringResource(Res.string.onboarding_settings_form)) {
         if (linked == null) {
@@ -179,7 +248,13 @@ fun OnboardingFormBlock(
             choices.forEachIndexed { index, state ->
                 key(state.choice) {
                     if (index > 0) SettingsDivider()
-                    ChoiceRow(state, enabled = canAct, busy = state.choice == FormChoice.CSV && csvBusy, onClick = { choose(state.choice) })
+                    ChoiceRow(
+                        state,
+                        enabled = canAct,
+                        busy = (state.choice == FormChoice.CSV && csvBusy) || (state.choice == FormChoice.WEBHOOK && hookBusy),
+                        reason = if (state.choice == FormChoice.WEBHOOK) hookReason else null,
+                        onClick = { choose(state.choice) },
+                    )
                 }
             }
         } else {
@@ -196,8 +271,9 @@ fun OnboardingFormBlock(
                         ChoiceRow(
                             state,
                             enabled = canAct,
-                            busy = false,
+                            busy = state.choice == FormChoice.WEBHOOK && hookBusy,
                             selected = choiceKind(state.choice) == linked.kind,
+                            reason = if (state.choice == FormChoice.WEBHOOK && linked.kind != OnboardingSourceKind.WEBHOOK) hookReason else null,
                             onClick = { choose(state.choice) },
                         )
                     }
@@ -212,11 +288,44 @@ fun OnboardingFormBlock(
                 }
             }
 
+            if (linked.kind == OnboardingSourceKind.WEBHOOK) {
+                SettingsDivider()
+                HookSection(
+                    address = if (showHookAddress) hookAddress else null,
+                    hook = hook,
+                    waitingForTest = linked.questions.isEmpty(),
+                    canRenew = canAct,
+                    onRetry = { hookReload++ },
+                    onNewLink = { if (canAct) dialog = FormDialog.NewHookLink },
+                )
+            }
+
+            if (isGoogle(linked.kind)) {
+                SettingsDivider()
+                val alive = serverAlive(server, now)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.onboarding_form_server_check),
+                    // Without a live server the line says why it cannot be turned on; it can always be turned off.
+                    subtitle = if (alive) {
+                        stringResource(Res.string.onboarding_form_server_check_hint)
+                    } else {
+                        stringResource(if (server == null || server?.runAt == 0L) Res.string.onboarding_form_needs_server else Res.string.onboarding_form_server_silent)
+                    },
+                    checked = serverCheck,
+                    enabled = canAct && (serverCheck || alive),
+                    onCheckedChange = { viewModel.setOnboardingServerCheck(it) },
+                )
+                val note = server
+                if (serverCheck && note != null && note.runAt > 0L) {
+                    SettingsDivider()
+                    ServerAccountSection(note, linked)
+                }
+            }
+
             // Last check: the shared state of Task 7, then this device's own problem, if any.
             SettingsDivider()
             val consentHere = ability == CheckAbility.CONSENT_NEEDED && googleSupported && canEdit
             val status = checkStatus(linked, intake, ability, checking)
-            val now = rememberMinuteClock()
             val shared = checkLine(status, ability, linked.kind, isOrgAdmin = canEdit, serverKnown = serverAlive(server, now))
                 // The consent row below says what to do: the line only names the state.
                 ?.let { if (it.kind == CheckLineKind.CONSENT) it.copy(actionable = false) else it }
@@ -234,7 +343,9 @@ fun OnboardingFormBlock(
             val localLine: Pair<String, Boolean>? = if (local == null) null else blockCheckText(local) to local.error
             val lines = listOfNotNull(sharedLine, localLine)
             InfoRow(
-                title = stringResource(Res.string.onboarding_form_last_check),
+                title = stringResource(
+                    if (linked.kind == OnboardingSourceKind.WEBHOOK) Res.string.onboarding_form_last_received else Res.string.onboarding_form_last_check,
+                ),
                 lines = lines,
                 trailing = if (ability == CheckAbility.CAN_CHECK) {
                     {
@@ -381,6 +492,221 @@ fun OnboardingFormBlock(
         is FormDialog.CsvResult -> CsvResultDialog(shown.outcome, onDismiss = close)
         is FormDialog.ReimportResult -> ReimportResultDialog(shown.result, onDismiss = close)
         is FormDialog.Message -> FormMessageDialog(shown.text, onDismiss = close)
+        FormDialog.ConfirmHookChange -> FormConfirmDialog(
+            text = stringResource(Res.string.onboarding_form_change_confirm),
+            confirmLabel = stringResource(Res.string.onboarding_form_change),
+            destructive = false,
+            onConfirm = {
+                close()
+                if (canAct && hook == HookState.AVAILABLE && !hookBusy) createHook()
+            },
+            onDismiss = close,
+        )
+        FormDialog.NewHookLink -> NewHookLinkDialog(
+            onConfirm = { forget ->
+                close()
+                hookBusy = true
+                scope.launch {
+                    try {
+                        val address = viewModel.rotateOnboardingHook(forget)
+                        if (address == null) dialog = FormDialog.Message(hookNewFailed) else hookAddress = HookAddress.Shown(address)
+                    } finally {
+                        hookBusy = false
+                    }
+                }
+            },
+            onDismiss = close,
+        )
+    }
+}
+
+/** Why the reception link cannot be chosen now; null when it can. */
+@Composable
+private fun hookReasonText(state: HookState): String? = when (state) {
+    HookState.AVAILABLE -> null
+    HookState.NO_SERVER -> stringResource(Res.string.onboarding_form_needs_server)
+    HookState.SERVER_SILENT -> stringResource(Res.string.onboarding_form_server_silent)
+    HookState.REFUSED -> stringResource(Res.string.onboarding_form_hook_refused)
+    HookState.UNKNOWN -> stringResource(Res.string.onboarding_form_hook_unknown)
+}
+
+/**
+ * The linked reception link: for the organisation admin, the address to paste with a copy button ([address] null for
+ * anyone else), then what is missing (the server's state, a first test answer), « Aide » and « Nouveau lien ».
+ */
+@Composable
+private fun HookSection(
+    address: HookAddress?,
+    hook: HookState,
+    waitingForTest: Boolean,
+    canRenew: Boolean,
+    onRetry: () -> Unit,
+    onNewLink: () -> Unit,
+) {
+    var help by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SettingsKitDefaults.RowHorizontalPadding, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (address != null) {
+            Text(
+                stringResource(Res.string.onboarding_form_hook_address),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            when (address) {
+                HookAddress.Loading -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                HookAddress.Failed -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(Res.string.onboarding_form_hook_unreadable),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onRetry) { Text(stringResource(Res.string.onboarding_retry)) }
+                }
+                is HookAddress.Shown -> CopyField(address.address, monospace = true)
+            }
+        }
+        // The address keeps working while the server is silent: the line only says what is wrong.
+        val stateLine = when (hook) {
+            HookState.REFUSED -> stringResource(Res.string.onboarding_form_hook_refused) to true
+            HookState.SERVER_SILENT -> stringResource(Res.string.onboarding_form_server_silent) to true
+            else -> null
+        }
+        stateLine?.let { (text, error) ->
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (waitingForTest) {
+            Text(
+                stringResource(Res.string.onboarding_form_hook_test),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { help = !help }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(stringResource(Res.string.onboarding_form_hook_help))
+                Spacer(Modifier.width(4.dp))
+                Icon(if (help) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            if (address != null) {
+                OutlinedButton(onClick = onNewLink, enabled = canRenew) { Text(stringResource(Res.string.onboarding_form_hook_new)) }
+            }
+        }
+        AnimatedVisibility(visible = help) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(start = 8.dp)) {
+                listOf(
+                    Res.string.onboarding_form_hook_help_tools,
+                    Res.string.onboarding_form_hook_help_site,
+                    Res.string.onboarding_form_hook_help_limit,
+                ).forEach { line ->
+                    Text(stringResource(line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The server's account to share the form or sheet with, with a copy button and the one sentence that says how, then
+ * the server's own last reading of this form and whether some of its answers could not be saved.
+ */
+@Composable
+private fun ServerAccountSection(server: OnboardingServerInfo, source: OnboardingFormSource) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SettingsKitDefaults.RowHorizontalPadding, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(Res.string.onboarding_form_server_account),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (server.account.isNotBlank()) {
+            CopyField(server.account, monospace = false)
+            Text(
+                stringResource(
+                    if (source.kind == OnboardingSourceKind.GOOGLE_SHEETS) Res.string.onboarding_form_share_sheets else Res.string.onboarding_form_share_forms,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val (line, error) = when (val read = serverRead(server, source)) {
+            ServerRead.NotYet -> stringResource(Res.string.onboarding_form_server_waiting) to false
+            ServerRead.Reads -> stringResource(Res.string.onboarding_form_server_reads) to false
+            is ServerRead.Problem -> when (read.problem) {
+                ServerProblem.NO_ACCESS -> stringResource(Res.string.onboarding_form_server_no_access)
+                ServerProblem.API_DISABLED -> stringResource(Res.string.onboarding_form_server_api, kindName(source.kind))
+                ServerProblem.NO_TOKEN -> stringResource(Res.string.onboarding_form_server_token, read.code)
+                ServerProblem.OTHER -> stringResource(Res.string.onboarding_form_server_other, read.code)
+            } to true
+        }
+        Text(
+            line,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (server.failedWriteRuns > 0) {
+            Text(
+                stringResource(Res.string.onboarding_form_server_write_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/** [text] on a tinted field, selectable, with « Copier » that turns into « Copié » for two seconds. */
+@Composable
+private fun CopyField(text: String, monospace: Boolean) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(text) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(2_000L)
+            copied = false
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(10.dp))
+            .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SelectionContainer(Modifier.weight(1f)) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = if (monospace) FontFamily.Monospace else null,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        FilledTonalButton(
+            onClick = {
+                clipboard.setText(AnnotatedString(text))
+                copied = true
+            },
+            contentPadding = PaddingValues(start = 12.dp, end = 14.dp),
+        ) {
+            Icon(if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(if (copied) Res.string.onboarding_copied else Res.string.onboarding_copy))
+        }
     }
 }
 
@@ -466,7 +792,15 @@ private fun SourceTile(icon: ImageVector, strong: Boolean) {
  * choice, or any choice while [enabled] is false, is dimmed and does nothing.
  */
 @Composable
-private fun ChoiceRow(state: FormChoiceState, enabled: Boolean, busy: Boolean, selected: Boolean = false, onClick: () -> Unit) {
+private fun ChoiceRow(
+    state: FormChoiceState,
+    enabled: Boolean,
+    busy: Boolean,
+    selected: Boolean = false,
+    /** Says why a choice blocked by [ChoiceBlock.NEEDS_SERVER] cannot be taken, instead of the generic line. */
+    reason: String? = null,
+    onClick: () -> Unit,
+) {
     val active = enabled && state.blocked == null && !busy
     val title = stringResource(
         when (state.choice) {
@@ -476,7 +810,7 @@ private fun ChoiceRow(state: FormChoiceState, enabled: Boolean, busy: Boolean, s
             FormChoice.CSV -> Res.string.onboarding_form_csv
         },
     )
-    val subtitle = stringResource(
+    val subtitle = if (state.blocked == ChoiceBlock.NEEDS_SERVER && reason != null) reason else stringResource(
         when (state.blocked) {
             ChoiceBlock.COMPUTER_ONLY -> Res.string.onboarding_form_computer_only
             ChoiceBlock.NEEDS_SERVER -> Res.string.onboarding_form_needs_server

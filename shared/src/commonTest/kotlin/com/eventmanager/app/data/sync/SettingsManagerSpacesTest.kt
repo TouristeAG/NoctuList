@@ -97,6 +97,23 @@ class SettingsManagerSpacesTest {
     }
 
     @Test
+    fun onboardingServerCheckIsOffByDefaultSyncsAndStaysOffSheets() {
+        val s = settings()
+        assertEquals("onboarding_server_check", InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK)
+        assertFalse(s.isOnboardingServerCheckEnabled())
+        assertTrue(InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK in InstitutionSettingsKeys.ALL)
+        assertTrue(InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK in InstitutionSettingsKeys.FIREBASE_ONLY_KEYS)
+        assertFalse(InstitutionSettingsKeys.isSyncedToSheets(InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK))
+        assertFalse(InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK in s.getInstitutionSettingRowsPendingRemotePush().map { it.key })
+        s.setOnboardingServerCheckEnabled(true)
+        assertTrue(s.isOnboardingServerCheckEnabled())
+        assertEquals("true", s.rowValue(InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK))
+        s.applyInstitutionSettingFromRemote(InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK, "false", Long.MAX_VALUE)
+        assertFalse(s.isOnboardingServerCheckEnabled())
+        assertEquals("false", s.rowValue(InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK))
+    }
+
+    @Test
     fun onboardingArchiveMonthsDefaultsClampsAndIgnoresBadValues() {
         val s = settings()
         assertEquals("onboarding_archive_months", InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS)

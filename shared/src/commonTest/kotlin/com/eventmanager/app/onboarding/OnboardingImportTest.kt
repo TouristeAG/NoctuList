@@ -747,4 +747,254 @@ class OnboardingImportTest {
         assertEquals(ImportResult(1, 0, 0, 0), service.importCsv(csvBatch(*other)))
         assertEquals(2, gateway.peopleDocs().size)
     }
+
+    // The reception link (Task 12)
+
+    private val hookPath = "${OnboardingPaths.PRIVATE}/${OnboardingPaths.WEBHOOK}"
+    private val token = "Tok3n".padEnd(32, 'x')
+    private val token2 = "Other".padEnd(32, 'y')
+
+    private fun FakeGateway.seedBoardOnly() {
+        docs["$CONFIG/${OnboardingPaths.BOARD}"] = boardToMap(defaultBoard(names), 1L)
+    }
+
+    private fun FakeGateway.seedHook(questions: List<OnboardingQuestion>, fields: List<OnboardingField>) {
+        seedBoardOnly()
+        docs[FIELDS_KEY] = fieldsToMap(fields, 1L)
+        docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.WEBHOOK, "hook", "", questions), 1L)
+        docs[hookPath] = mapOf("schema" to 1L, "lastModified" to 1L, "token" to token, "createdAt" to 1L)
+    }
+
+    private fun FakeGateway.source(): OnboardingFormSource? = docs[SOURCE_KEY]?.let(::formSourceFromMap)
+
+    private fun FakeGateway.fields(): List<OnboardingField>? = docs[FIELDS_KEY]?.let(::fieldsFromMap)
+
+    @Test
+    fun creatingTheLinkStoresATokenAndLinksIt() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedBoardOnly() }
+        val service = started(gateway)
+        service.ensureDefaults(names)
+
+        assertTrue(service.createWebhook(token))
+
+        val stored = gateway.docs.getValue(hookPath)
+        assertEquals(token, stored["token"])
+        assertEquals(1L, stored["schema"])
+        assertTrue(stored.containsKey("createdAt") && stored.containsKey("lastModified"))
+        assertEquals(OnboardingFormSource(OnboardingSourceKind.WEBHOOK, "hook", "", emptyList()), gateway.source())
+        assertEquals("WEBHOOK|hook", intakeFromMap(gateway.docs.getValue(INTAKE_KEY))!!.sourceKey)
+        // The server answers every delivery with an error while no fields document exists: the link writes the defaults.
+        assertEquals(defaultFields(names), gateway.fields())
+        // The token is written first: a link without a token never exists.
+        assertTrue(gateway.writes.indexOf(hookPath) < gateway.writes.indexOf(SOURCE_KEY))
+        gateway.push(CONFIG)
+        assertEquals(token, service.webhookToken())
+    }
+
+    @Test
+    fun theLinkIsNotCreatedBeforeTheDefaultFieldsAreKnown() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedBoardOnly() }
+        val service = started(gateway)
+
+        assertFalse(service.createWebhook(token))
+        assertTrue(gateway.writes.isEmpty())
+        assertFalse(service.createWebhook("short"))
+    }
+
+    @Test
+    fun aNewLinkKeepsTheQuestions() = runBlocking<Unit> {
+        val received = listOf(OnboardingQuestion("question_a", "Prénom"), OnboardingQuestion("question_b", "Ville"))
+        val fields = fieldsForSource(defaultFields(names), received, detachMissing = true)
+        val gateway = FakeGateway().apply { seedHook(received, fields) }
+        val service = started(gateway)
+        service.ensureDefaults(names)
+        val sourceBefore = gateway.docs.getValue(SOURCE_KEY)
+
+        assertTrue(service.createWebhook(token2))
+
+        assertEquals(token2, gateway.docs.getValue(hookPath)["token"])
+        assertEquals(sourceBefore, gateway.docs.getValue(SOURCE_KEY))
+        assertEquals(fields, gateway.fields())
+        assertEquals(listOf(hookPath), gateway.writes)
+    }
+
+    @Test
+    fun aNewLinkWritesTheFieldsWhenNoneAreStored() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply {
+            seedBoardOnly()
+            docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.WEBHOOK, "hook", "", emptyList()), 1L)
+        }
+        val service = started(gateway)
+        service.ensureDefaults(names)
+
+        assertTrue(service.createWebhook(token2))
+
+        assertEquals(defaultFields(names), gateway.fields())
+    }
+
+    @Test
+    fun aRefusedTokenLinksNothing() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply {
+            seedLinked()
+            deniedPaths += hookPath
+        }
+        val service = started(gateway)
+        service.ensureDefaults(names)
+        val before = gateway.docs.toMap()
+
+        assertFalse(service.createWebhook(token))
+
+        assertEquals(before, gateway.docs.toMap())
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun aTokenThatCannotBeReadIsNull() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedHook(emptyList(), defaultFields(names)) }
+        val service = started(gateway)
+        assertEquals(token, service.webhookToken())
+        gateway.docs[hookPath] = mapOf("schema" to 1L, "token" to "short")
+        assertNull(service.webhookToken())
+        gateway.deniedReads += hookPath
+        assertNull(service.webhookToken())
+        gateway.deniedReads.clear()
+        gateway.docs.remove(hookPath)
+        assertNull(service.webhookToken())
+    }
+
+    @Test
+    fun newQuestionsBecomeFieldsWithoutDetachingTheOthers() = runBlocking<Unit> {
+        // Linked with Prénom adopted; then the form gains "Ville" and a check stored its answer under its question id.
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        service.ensureDefaults(names)
+        val withVille = questions + OnboardingQuestion("ville", "Ville\u202E")
+        gateway.docs[SOURCE_KEY] = formSourceToMap(
+            OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "form-1", "Inscriptions", withVille),
+            2L,
+        )
+        gateway.push(CONFIG)
+
+        assertTrue(service.syncFieldsWithSource())
+
+        val fields = gateway.fields()!!
+        assertEquals(linkedFields, fields.take(linkedFields.size))
+        val ville = fields.last()
+        assertEquals(questionFieldId("ville"), ville.id)
+        assertEquals("Ville", ville.label)
+        assertEquals("ville", ville.sourceKey)
+        // Nothing to do the second time.
+        gateway.push(CONFIG)
+        val writes = gateway.writes.size
+        assertTrue(service.syncFieldsWithSource())
+        assertEquals(writes, gateway.writes.size)
+    }
+
+    @Test
+    fun aSyncNeverAdoptsAFreeDefaultField() = runBlocking<Unit> {
+        // "Nom" was not in the form when it was linked: the default "Nom" field is free. A check then stored the
+        // answers to the new question "Nom" under its own question id: adopting f_last would hide them.
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        service.ensureDefaults(names)
+        val withNom = questions + OnboardingQuestion("nom", "Nom")
+        gateway.docs[SOURCE_KEY] = formSourceToMap(
+            OnboardingFormSource(OnboardingSourceKind.GOOGLE_FORMS, "form-1", "Inscriptions", withNom),
+            2L,
+        )
+        gateway.push(CONFIG)
+        val stored = importedPerson(batch(), response("r9", 1L, "nom" to "Martin"), linkedFields, "c_new", -1.0, 1L)
+        assertEquals("Martin", stored.fields[questionFieldId("nom")])
+
+        assertTrue(service.syncFieldsWithSource())
+
+        val fields = gateway.fields()!!
+        assertEquals("", fields.first { it.id == "f_last" }.sourceKey)
+        val nom = fields.first { it.sourceKey == "nom" }
+        assertEquals(questionFieldId("nom"), nom.id)
+        // f_last keeps LAST_NAME: the new field does not take it.
+        assertEquals(OnboardingTarget.CUSTOM, nom.target)
+    }
+
+    @Test
+    fun aSyncWaitsForTheDefaultFields() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply {
+            seedBoardOnly()
+            docs[SOURCE_KEY] = formSourceToMap(OnboardingFormSource(OnboardingSourceKind.WEBHOOK, "hook", "", questions), 1L)
+        }
+        val service = started(gateway)
+
+        assertFalse(service.syncFieldsWithSource())
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test
+    fun aCheckAddsTheFormsNewQuestionsToTheSource() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        val newer = ImportBatch(
+            OnboardingSourceKind.GOOGLE_FORMS, "form-1", "Inscriptions",
+            listOf(OnboardingQuestion("first", "Ton prénom"), OnboardingQuestion("ville", "Ville")) + questions,
+            emptyList(), "",
+        )
+
+        assertTrue(service.addNewQuestions(newer))
+
+        assertEquals(questions + OnboardingQuestion("ville", "Ville"), gateway.source()!!.questions)
+        // Another form's batch adds nothing.
+        gateway.push(CONFIG)
+        val writes = gateway.writes.size
+        assertFalse(service.addNewQuestions(newer.copy(sourceId = "form-2", questions = listOf(OnboardingQuestion("z", "Z")))))
+        assertEquals(writes, gateway.writes.size)
+        // Nothing new: nothing written.
+        assertTrue(service.addNewQuestions(newer))
+        assertEquals(writes, gateway.writes.size)
+    }
+
+    @Test
+    fun receivedFieldsWithoutAnswersAreRemovedWithTheirQuestions() = runBlocking<Unit> {
+        val received = listOf(
+            OnboardingQuestion("question_a", "Prénom"),
+            OnboardingQuestion("spam1", "Spam 1"),
+            OnboardingQuestion("ville", "Ville"),
+        )
+        val fields = fieldsForSource(defaultFields(names), received, detachMissing = true) +
+            OnboardingField("f_manual", "Taille", OnboardingTarget.CUSTOM, false, true, "")
+        val gateway = FakeGateway().apply { seedHook(received, fields) }
+        val card = importedPerson(
+            ImportBatch(OnboardingSourceKind.WEBHOOK, "hook", "", received, emptyList(), ""),
+            RawResponse("x1", 1L, listOf("question_a" to "Léa", "ville" to "Bulle")),
+            fields, "c_new", -1.0, 1L,
+        )
+        gateway.docs["$PEOPLE/${card.id}"] = personToMap(card)
+        val service = started(gateway)
+
+        assertEquals(1, service.removeUnusedReceivedFields())
+
+        assertEquals(fields.filter { it.sourceKey != "spam1" }, gateway.fields())
+        assertEquals(received.filter { it.key != "spam1" }, gateway.source()!!.questions)
+    }
+
+    @Test
+    fun forgettingTheQuestionsKeepsTheFieldsThatHoldAnswers() = runBlocking<Unit> {
+        val received = listOf(OnboardingQuestion("question_a", "Prénom"), OnboardingQuestion("spam1", "Spam 1"))
+        val fields = fieldsForSource(defaultFields(names), received, detachMissing = true)
+        val gateway = FakeGateway().apply { seedHook(received, fields) }
+        val service = started(gateway)
+
+        assertTrue(service.forgetWebhookQuestions())
+
+        assertEquals(emptyList(), gateway.source()!!.questions)
+        // f_first (adopted, a default field) stays linked; the junk field without an answer is gone.
+        assertEquals(fields.filter { it.sourceKey != "spam1" }, gateway.fields())
+    }
+
+    @Test
+    fun forgettingIsOnlyForTheReceptionLink() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        assertFalse(service.forgetWebhookQuestions())
+        assertNull(service.removeUnusedReceivedFields())
+        assertTrue(gateway.writes.isEmpty())
+    }
 }

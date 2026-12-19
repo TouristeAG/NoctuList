@@ -36,13 +36,17 @@ fun formSourceFromMap(map: Map<String, Any?>): OnboardingFormSource? {
     )
 }
 
+/** The `questions` list of `onboardingConfig/source` as stored. */
+internal fun questionsToList(questions: List<OnboardingQuestion>): List<Map<String, String>> =
+    cleanQuestionList(questions).map { mapOf("key" to it.key, "label" to it.label) }
+
 fun formSourceToMap(source: OnboardingFormSource, now: Long): Map<String, Any?> = mapOf(
     "schema" to SCHEMA,
     "lastModified" to firestoreMillis(now),
     "kind" to source.kind.name,
     "sourceId" to source.sourceId,
     "title" to source.title,
-    "questions" to cleanQuestionList(source.questions).map { mapOf("key" to it.key, "label" to it.label) },
+    "questions" to questionsToList(source.questions),
     "timestamped" to source.timestamped,
 )
 
@@ -92,14 +96,26 @@ fun usableCursor(intake: OnboardingIntake?, source: OnboardingFormSource?): Stri
     return if (intake.sourceKey == onboardingSourceKey(source)) intake.cursor else ""
 }
 
+/** Values of another type read as absent: a note written by a newer or damaged server never crashes the block. */
 fun serverInfoFromMap(map: Map<String, Any?>): OnboardingServerInfo? {
     if (!schemaOk(map)) return null
     return OnboardingServerInfo(
         runAt = map["runAt"].asLong(),
         account = map["account"].asString(),
-        hook = map["hook"] as? Boolean ?: false,
+        hook = map["hook"] as? Boolean,
+        checkCode = map["checkCode"].asString(),
+        checkKey = map["checkKey"].asString(),
+        checkAt = map["checkAt"].asLong(),
+        failedWriteRuns = map["failedWriteRuns"].asLong().coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
     )
 }
+
+/**
+ * Whether the server note's access problem is about the form linked now: `checkCode` and `checkKey` are not empty and
+ * `checkKey` is [sourceKey]. The server's `serverCheckCodeApplies(note, sourceKey)` is the same.
+ */
+fun serverCheckCodeApplies(info: OnboardingServerInfo?, sourceKey: String): Boolean =
+    info != null && info.checkCode.isNotEmpty() && info.checkKey.isNotEmpty() && info.checkKey == sourceKey
 
 fun serverAlive(info: OnboardingServerInfo?, now: Long): Boolean =
     info != null && info.runAt > 0L && now - info.runAt <= SERVER_ALIVE_MS

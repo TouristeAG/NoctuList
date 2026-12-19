@@ -76,6 +76,9 @@ object InstitutionSettingsKeys {
     /** Months after which archived people of the Intégration board are deleted; 0 means never. Default 12. */
     const val ONBOARDING_ARCHIVE_MONTHS = "onboarding_archive_months"
 
+    /** The server also checks the linked Google Form or Sheet, every 15 minutes (Firebase only). Off by default. */
+    const val ONBOARDING_SERVER_CHECK = "onboarding_server_check"
+
     /** The booth's configuration, one JSON object (`PhotoBoothConfig`). Firebase only. */
     const val PHOTOBOOTH_CONFIG = "photobooth_config"
 
@@ -265,6 +268,7 @@ object InstitutionSettingsKeys {
         SPACE_PHOTOBOOTH_ENABLED,
         SPACE_ONBOARDING_ENABLED,
         ONBOARDING_ARCHIVE_MONTHS,
+        ONBOARDING_SERVER_CHECK,
         PHOTOBOOTH_CONFIG,
         PHOTOBOOTH_AUTO_DELETE,
         POS_SUBCATEGORIES,
@@ -297,6 +301,7 @@ object InstitutionSettingsKeys {
         SPACE_PHOTOBOOTH_ENABLED,
         SPACE_ONBOARDING_ENABLED,
         ONBOARDING_ARCHIVE_MONTHS,
+        ONBOARDING_SERVER_CHECK,
         PHOTOBOOTH_CONFIG,
         PHOTOBOOTH_AUTO_DELETE,
         POS_SUBCATEGORIES,

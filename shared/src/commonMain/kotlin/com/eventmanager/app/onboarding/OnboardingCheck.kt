@@ -269,6 +269,11 @@ class OnboardingChecker(
     private val sheets: GoogleSheetsReader,
     private val forms: GoogleFormsReader,
     private val credentialReady: suspend () -> Boolean = { true },
+    /**
+     * Whether this device may write the linked form (the organisation admin). Asked only when the form read has a
+     * question the stored form does not list: it is then added, and the fields follow ([OnboardingService.syncFieldsWithSource]).
+     */
+    private val mayWriteSource: suspend () -> Boolean = { false },
 ) {
     suspend fun check(): CheckOutcome = run(ImportMode.NEW_ONLY)
 
@@ -303,7 +308,18 @@ class OnboardingChecker(
                 onboardingSourceKey(service.source.value) != key -> CheckOutcome.NothingToRead
                 else -> CheckOutcome.Failed(read.code)
             }
-            is ReadResult.Ok -> CheckOutcome.Imported(service.importBatch(read.batch, mode, recordCheck = true))
+            is ReadResult.Ok -> {
+                val result = service.importBatch(read.batch, mode, recordCheck = true)
+                // A question added to the form since the link: its answers are kept under its question id until it
+                // has a field; the organisation admin's device adds it to the stored form.
+                val stored = service.source.value
+                if (stored != null && onboardingSourceKey(stored) == key &&
+                    questionsWithNew(stored.questions, read.batch.questions) != null && mayWriteSource()
+                ) {
+                    service.addNewQuestions(read.batch)
+                }
+                CheckOutcome.Imported(result)
+            }
         }
     }
 

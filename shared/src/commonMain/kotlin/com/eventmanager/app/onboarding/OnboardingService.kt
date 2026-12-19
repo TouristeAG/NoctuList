@@ -368,6 +368,126 @@ class OnboardingService(
         }
     }
 
+    // The reception link and the fields of questions that came after the link (Task 12)
+
+    /**
+     * Stores [token] as the reception link's secret (`onboardingPrivate/webhook`, organisation admin only), then links
+     * the reception link. When it is already the linked source, only the secret changes: the old address stops at
+     * once and the questions and fields stay. Refused for a token of another shape, before the board is loaded, while
+     * the fields are locked, and while neither stored fields nor the default names are known: the link must leave a
+     * fields document behind, because the server answers every delivery with an error without one and never writes
+     * it. When the token cannot be written, nothing else is.
+     */
+    suspend fun createWebhook(token: String): Boolean {
+        if (!isHookToken(token)) return false
+        if (!_loaded.value || _fieldsLocked.value || _board.value == null) return false
+        if (storedFields == null && defaultNames == null) return false
+        val now = clock()
+        val secret = mapOf(
+            "schema" to SCHEMA,
+            "lastModified" to firestoreMillis(now),
+            "token" to token,
+            "createdAt" to firestoreMillis(now),
+        )
+        if (!write(OnboardingPaths.PRIVATE, OnboardingPaths.WEBHOOK, secret, merge = false)) return false
+        val current = _source.value
+        val pending = synchronized(pendingLock) { pendingSourceKey }
+        if (pending == null && current != null && onboardingSourceKey(current) == HOOK_KEY) {
+            return storedFields != null || saveFields(_fields.value)
+        }
+        return linkSource(ImportBatch(OnboardingSourceKind.WEBHOOK, HOOK_SOURCE_ID, "", emptyList(), emptyList(), ""))
+    }
+
+    /** The reception link's secret as the server holds it; null when there is none, it is refused or cannot be read. */
+    suspend fun webhookToken(): String? {
+        if (!gateway.isAvailable()) return null
+        val stored = try {
+            gateway.readDocumentFromServerOrThrow(orgId, OnboardingPaths.PRIVATE, OnboardingPaths.WEBHOOK)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Onboarding read failed: ${OnboardingPaths.PRIVATE}/${OnboardingPaths.WEBHOOK} ${e::class.simpleName}")
+            null
+        } ?: return null
+        return (stored["token"] as? String)?.takeIf(::isHookToken)
+    }
+
+    /**
+     * Adds a field for every question of the linked form that has none, never detaching and never adopting: answers to
+     * a question that came after the link may already be stored under its question id (a check writes cards without
+     * fields), so that is the field it gets. Labels lose control and format characters. Saved only when it changes;
+     * true when the fields show every question. Refused while a link runs, before the board is loaded, while the fields
+     * are locked, and while neither stored fields nor the default names are known.
+     */
+    suspend fun syncFieldsWithSource(): Boolean = switchMutex.withLock {
+        if (!_loaded.value || _fieldsLocked.value) return@withLock false
+        if (storedFields == null && defaultNames == null) return@withLock false
+        if (synchronized(pendingLock) { pendingSourceKey != null }) return@withLock false
+        val source = _source.value ?: return@withLock true
+        val questions = source.questions.map { it.copy(label = visibleText(it.label)) }
+        val next = fieldsForSource(_fields.value, questions, detachMissing = false, adopt = false)
+        next == _fields.value || saveFields(next)
+    }
+
+    /**
+     * Appends to the linked Google form the questions of [batch] it does not list yet (a question added to the form
+     * after the link), so [syncFieldsWithSource] gives them fields. Known questions keep their label. False for a batch
+     * of another form or kind, or while a link runs; true when nothing had to be added.
+     */
+    suspend fun addNewQuestions(batch: ImportBatch): Boolean = switchMutex.withLock {
+        if (!_loaded.value) return@withLock false
+        if (batch.kind != OnboardingSourceKind.GOOGLE_FORMS && batch.kind != OnboardingSourceKind.GOOGLE_SHEETS) return@withLock false
+        val source = _source.value ?: return@withLock false
+        if (synchronized(pendingLock) { pendingSourceKey != null }) return@withLock false
+        if (onboardingSourceKey(source) != onboardingSourceKey(batch.kind, batch.sourceId)) return@withLock false
+        val merged = questionsWithNew(source.questions, batch.questions) ?: return@withLock true
+        writeQuestions(merged)
+    }
+
+    /**
+     * Removes the reception link's received fields that hold no answer on any card ([unusedReceivedFields]) and forgets
+     * their questions, so they do not come back as fields. The number removed; null when it was refused (no reception
+     * link, fields locked or never stored, a write refused).
+     */
+    suspend fun removeUnusedReceivedFields(): Int? = switchMutex.withLock {
+        val source = hookSourceForCleaning() ?: return@withLock null
+        val unused = unusedReceivedFields(_fields.value, _people.value)
+        if (unused.isEmpty()) return@withLock 0
+        val keys = unused.mapTo(HashSet()) { idTrim(it.sourceKey) }
+        val questions = source.questions.filter { idTrim(it.key) !in keys }
+        // The questions first: fields removed while their questions stay would come back at the next sync.
+        if (questions != source.questions && !writeQuestions(questions)) return@withLock null
+        val ids = unused.mapTo(HashSet()) { it.id }
+        if (!saveFields(_fields.value.filter { it.id !in ids })) return@withLock null
+        unused.size
+    }
+
+    /**
+     * After a new reception link: forgets every question received so far (the next answer brings its questions again,
+     * up to 60 at once) and removes the received fields that hold no answer. Fields that hold answers keep their
+     * question, so the next answer fills them again. False when refused.
+     */
+    suspend fun forgetWebhookQuestions(): Boolean = switchMutex.withLock {
+        hookSourceForCleaning() ?: return@withLock false
+        val unused = unusedReceivedFields(_fields.value, _people.value).mapTo(HashSet()) { it.id }
+        if (!writeQuestions(emptyList())) return@withLock false
+        unused.isEmpty() || saveFields(_fields.value.filter { it.id !in unused })
+    }
+
+    /** The linked reception link when its fields may be cleaned now. Only under [switchMutex]. */
+    private fun hookSourceForCleaning(): OnboardingFormSource? {
+        if (!_loaded.value || _fieldsLocked.value || storedFields == null) return null
+        if (synchronized(pendingLock) { pendingSourceKey != null }) return null
+        return _source.value?.takeIf { onboardingSourceKey(it) == HOOK_KEY }
+    }
+
+    private suspend fun writeQuestions(questions: List<OnboardingQuestion>): Boolean = write(
+        OnboardingPaths.CONFIG,
+        OnboardingPaths.SOURCE,
+        mapOf("questions" to questionsToList(questions), "lastModified" to firestoreMillis(clock())),
+        merge = true,
+    )
+
     /** True once the running switch wrote or deleted the source. Only touched under [switchMutex]. */
     @Volatile private var switchChangedSource = false
 
@@ -687,6 +807,8 @@ class OnboardingService(
     private companion object {
         const val INSTITUTION_SETTINGS = "institutionSettings"
         const val DEFAULT_ARCHIVE_MONTHS = 12
+        const val HOOK_SOURCE_ID = "hook"
+        val HOOK_KEY = onboardingSourceKey(OnboardingSourceKind.WEBHOOK, HOOK_SOURCE_ID)
         val LINKABLE = setOf(OnboardingSourceKind.GOOGLE_FORMS, OnboardingSourceKind.GOOGLE_SHEETS, OnboardingSourceKind.WEBHOOK)
     }
 

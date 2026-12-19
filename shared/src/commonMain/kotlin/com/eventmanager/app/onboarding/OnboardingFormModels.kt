@@ -23,4 +23,19 @@ data class OnboardingIntake(
     val sourceKey: String = "",
 )
 
-data class OnboardingServerInfo(val runAt: Long, val account: String, val hook: Boolean)
+/**
+ * `onboardingConfig/server`, written by the scheduled check. [hook]: the reception link answers from the internet
+ * (true), the organisation refuses public functions (false), or the server could not tell yet (null). [checkCode]
+ * and [checkKey]: the server's own access problem on its last read and the form it is about (see
+ * [serverCheckCodeApplies]); [checkAt] the time of that read. [failedWriteRuns]: runs in a row whose cards could not
+ * all be saved.
+ */
+data class OnboardingServerInfo(
+    val runAt: Long,
+    val account: String,
+    val hook: Boolean?,
+    val checkCode: String = "",
+    val checkKey: String = "",
+    val checkAt: Long = 0L,
+    val failedWriteRuns: Int = 0,
+)

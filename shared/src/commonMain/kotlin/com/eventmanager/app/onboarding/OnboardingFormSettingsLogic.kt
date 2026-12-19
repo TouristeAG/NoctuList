@@ -12,6 +12,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.security.SecureRandom
 import java.time.ZoneId
 
 /** The ways a form can be linked, in the order the settings block shows them. */
@@ -25,7 +26,7 @@ data class FormChoiceState(val choice: FormChoice, val blocked: ChoiceBlock?)
 /**
  * The choices of the block. Without [canEdit] every choice is [ChoiceBlock.NOT_ADMIN]; without Google on this device
  * the two Google choices are [ChoiceBlock.COMPUTER_ONLY]. [hookAvailable]: null leaves the reception link out (it
- * arrives in Task 12), false shows it as [ChoiceBlock.NEEDS_SERVER].
+ * is offered only with the server), false shows it as [ChoiceBlock.NEEDS_SERVER].
  */
 fun formChoices(canEdit: Boolean, googleSupported: Boolean, hookAvailable: Boolean?): List<FormChoiceState> {
     fun state(choice: FormChoice, block: ChoiceBlock?) = FormChoiceState(choice, if (canEdit) block else ChoiceBlock.NOT_ADMIN)
@@ -298,3 +299,113 @@ internal fun csvColumnsPastTheLimit(rows: List<List<String>>, batch: ImportBatch
     val timeColumn = 0 in used && batch.questions.none { it.key == firstKey }
     return (used.size - (if (timeColumn) 1 else 0) - batch.questions.size).coerceAtLeast(0)
 }
+
+// The reception link and the server
+
+private const val HOOK_TOKEN_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+
+/** Characters of a reception link's secret; the server refuses any other shape. */
+const val HOOK_TOKEN_LENGTH = 32
+
+/** Answers the reception link takes per hour and organisation (the server's HOOK_PER_HOUR). */
+const val HOOK_PER_HOUR = 60
+
+/** 32 characters of A-Z a-z 0-9, each drawn without bias from [random] (190 bits). Never logged. */
+fun newHookToken(random: SecureRandom = SecureRandom()): String =
+    buildString(HOOK_TOKEN_LENGTH) { repeat(HOOK_TOKEN_LENGTH) { append(HOOK_TOKEN_CHARS[random.nextInt(HOOK_TOKEN_CHARS.length)]) } }
+
+/** The server's shape of a secret: exactly [HOOK_TOKEN_LENGTH] characters of A-Z a-z 0-9. */
+fun isHookToken(token: String): Boolean = token.length == HOOK_TOKEN_LENGTH && token.all { it in HOOK_TOKEN_CHARS }
+
+/** `{origin without trailing slash}/h/{orgId}/{token}`: the address a form tool posts to. */
+fun hookAddress(siteOrigin: String, orgId: String, token: String): String =
+    "${siteOrigin.trim().trimEnd('/')}/h/${orgId.trim()}/$token"
+
+/** Whether the reception link can be offered, and why not. */
+enum class HookState {
+    AVAILABLE,
+
+    /** The server never ran, or the site's address is not known: the site is not published with its server. */
+    NO_SERVER,
+
+    /** The server ran once but not in the last 45 minutes. */
+    SERVER_SILENT,
+
+    /** The association's Google organisation does not allow public functions. */
+    REFUSED,
+
+    /** The server could not tell yet whether its link answers from the internet. */
+    UNKNOWN,
+}
+
+fun hookState(server: OnboardingServerInfo?, siteOrigin: String, now: Long): HookState = when {
+    server == null || server.runAt <= 0L || siteOrigin.isBlank() -> HookState.NO_SERVER
+    !serverAlive(server, now) -> HookState.SERVER_SILENT
+    server.hook == false -> HookState.REFUSED
+    server.hook == null -> HookState.UNKNOWN
+    else -> HookState.AVAILABLE
+}
+
+/** The server ran recently, says its link answers publicly, and the site's address is known. */
+fun hookAvailable(server: OnboardingServerInfo?, siteOrigin: String, now: Long): Boolean =
+    hookState(server, siteOrigin, now) == HookState.AVAILABLE
+
+/** What a server access code means for the admin. */
+enum class ServerProblem {
+    /** NO_ACCESS, NOT_FOUND: the form or sheet is not shared with the server's account. */
+    NO_ACCESS,
+
+    /** The Forms or Sheets API is not enabled in the server's Google Cloud project. */
+    API_DISABLED,
+
+    /** NO_CONSENT, TOKEN_*: the server could not get its own access; the code is for whoever installed it. */
+    NO_TOKEN,
+    OTHER,
+}
+
+/** The server reading the linked Google form or sheet, as the block shows it. */
+sealed interface ServerRead {
+    /** No read of this form by the server yet. */
+    data object NotYet : ServerRead
+
+    /** The server's last read of this form reached it. */
+    data object Reads : ServerRead
+
+    /** [code]: cleaned with [cleanErrorCode], shown for whoever installed the server. */
+    data class Problem(val problem: ServerProblem, val code: String) : ServerRead
+}
+
+fun serverRead(server: OnboardingServerInfo?, source: OnboardingFormSource): ServerRead {
+    val key = onboardingSourceKey(source)
+    if (server == null) return ServerRead.NotYet
+    if (serverCheckCodeApplies(server, key)) {
+        val code = server.checkCode
+        val problem = when {
+            code == "NO_ACCESS" || code == "NOT_FOUND" -> ServerProblem.NO_ACCESS
+            code == "API_DISABLED" -> ServerProblem.API_DISABLED
+            code == "NO_CONSENT" || code.startsWith("TOKEN_") -> ServerProblem.NO_TOKEN
+            else -> ServerProblem.OTHER
+        }
+        return ServerRead.Problem(problem, cleanErrorCode(code))
+    }
+    return if (server.checkKey == key && server.checkAt > 0L) ServerRead.Reads else ServerRead.NotYet
+}
+
+/**
+ * Fields made from a received question (their id is the question's own id) that hold no answer on any card, archived
+ * cards included. A default field, a field filled by hand and a field holding a value are never among them: a leaked
+ * reception link can add junk questions, and these are the fields it leaves behind.
+ */
+fun unusedReceivedFields(fields: List<OnboardingField>, people: List<OnboardingPerson>): List<OnboardingField> =
+    fields.filter { field ->
+        val key = idTrim(field.sourceKey)
+        key.isNotEmpty() && field.id == questionFieldId(key) &&
+            people.none { person -> !idBlank(person.fields[field.id].orEmpty()) }
+    }
+
+/**
+ * Whether [fields] would change to show [source]'s questions ([OnboardingService.syncFieldsWithSource]): some question
+ * has no field yet.
+ */
+fun fieldsNeedSync(fields: List<OnboardingField>, source: OnboardingFormSource?): Boolean =
+    source != null && fieldsForSource(fields, source.questions.map { it.copy(label = visibleText(it.label)) }, detachMissing = false, adopt = false) != fields

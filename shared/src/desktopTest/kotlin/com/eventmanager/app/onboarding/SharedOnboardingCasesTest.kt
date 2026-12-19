@@ -133,8 +133,29 @@ class SharedOnboardingCasesTest {
                 OnboardingQuestion(q.jsonArray[0].jsonPrimitive.content, q.jsonArray[1].jsonPrimitive.content)
             }
             val detach = it.jsonObject.getValue("detach").jsonPrimitive.boolean
+            // Without "adopt" the case is the link's (adoption on).
+            val adopt = it.jsonObject["adopt"]?.jsonPrimitive?.boolean ?: true
             val expected = it.jsonObject.getValue("expected").jsonArray.map(::field)
-            assertEquals(expected, fieldsForSource(current, questions, detach), "fields case $i")
+            assertEquals(expected, fieldsForSource(current, questions, detach, adopt), "fields case $i")
+        }
+    }
+
+    @Test
+    fun visibleLabelsMatchTheSharedCases() {
+        cases("visibleLabels").forEachIndexed { i, it ->
+            assertEquals(it.str("expected"), visibleText(it.str("raw")), "visibleLabels $i")
+        }
+    }
+
+    @Test
+    fun newQuestionsMatchTheSharedCases() {
+        fun questions(e: JsonElement) = e.jsonArray.map { q ->
+            OnboardingQuestion(q.jsonArray[0].jsonPrimitive.content, q.jsonArray[1].jsonPrimitive.content)
+        }
+        cases("newQuestions").forEachIndexed { i, it ->
+            val expected = it.jsonObject.getValue("expected").let { e -> if (e is JsonNull) null else questions(e) }
+            val out = questionsWithNew(questions(it.jsonObject.getValue("current")), questions(it.jsonObject.getValue("incoming")))
+            assertEquals(expected, out, "newQuestions $i")
         }
     }
 

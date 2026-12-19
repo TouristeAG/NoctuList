@@ -77,6 +77,7 @@ import com.eventmanager.app.onboarding.OnboardingFormSource
 import com.eventmanager.app.onboarding.fieldOrigin
 import com.eventmanager.app.onboarding.OnboardingLimits
 import com.eventmanager.app.onboarding.OnboardingService
+import com.eventmanager.app.onboarding.OnboardingSourceKind
 import com.eventmanager.app.onboarding.OnboardingStatus
 import com.eventmanager.app.onboarding.OnboardingTarget
 import com.eventmanager.app.onboarding.addCheck
@@ -88,6 +89,7 @@ import com.eventmanager.app.onboarding.removeCheck
 import com.eventmanager.app.onboarding.renameColumn
 import com.eventmanager.app.onboarding.renameField
 import com.eventmanager.app.onboarding.setTarget
+import com.eventmanager.app.onboarding.unusedReceivedFields
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.screens.onboarding.OnboardingColumnDeleteDialog
 import com.eventmanager.app.ui.screens.onboarding.OnboardingColumnNameDialog
@@ -181,6 +183,10 @@ private sealed interface SettingsDialog {
     data class DeleteColumn(val column: OnboardingColumn) : SettingsDialog
     data object AddCheck : SettingsDialog
     data class RemoveCheck(val check: OnboardingCheck) : SettingsDialog
+
+    /** The received fields of the reception link that hold no answer, to remove after a confirmation. */
+    data class RemoveUnused(val count: Int) : SettingsDialog
+    data class Message(val text: String) : SettingsDialog
 }
 
 @Composable
@@ -217,6 +223,11 @@ private fun ServiceSettings(
     val scope = rememberCoroutineScope()
     val write: (suspend () -> Boolean) -> Unit = { block -> scope.launch { block() } }
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
+    // Only the reception link's own fields: a Google form's questions come back at every check.
+    val unused = remember(fields, people, source) {
+        if (source?.kind == OnboardingSourceKind.WEBHOOK) unusedReceivedFields(fields, people).size else 0
+    }
+    val unusedFailed = stringResource(Res.string.onboarding_settings_fields_unused_failed)
 
     SettingsPage(
         title = stringResource(Res.string.onboarding_title),
@@ -235,6 +246,8 @@ private fun ServiceSettings(
             onRename = { if (fieldsEditable) dialog = SettingsDialog.RenameField(it) },
             onDelete = { if (fieldsEditable && it.sourceKey.isBlank()) dialog = SettingsDialog.DeleteField(it) },
             onAdd = { if (fieldsEditable && fields.size < OnboardingLimits.FIELDS) dialog = SettingsDialog.AddField },
+            unused = if (canEditOrganisation) unused else 0,
+            onRemoveUnused = { if (fieldsEditable && unused > 0) dialog = SettingsDialog.RemoveUnused(unused) },
         )
         ColumnsBlock(
             board = shownBoard,
@@ -277,6 +290,22 @@ private fun ServiceSettings(
     val close = { dialog = null }
     when (val shown = dialog) {
         null -> Unit
+        is SettingsDialog.RemoveUnused -> ConfirmDialog(
+            text = if (shown.count == 1) {
+                stringResource(Res.string.onboarding_settings_fields_unused_confirm_one)
+            } else {
+                stringResource(Res.string.onboarding_settings_fields_unused_confirm_many, shown.count)
+            },
+            confirmLabel = stringResource(Res.string.onboarding_delete),
+            onConfirm = {
+                close()
+                scope.launch {
+                    if (viewModel.removeOnboardingUnusedFields() == null) dialog = SettingsDialog.Message(unusedFailed)
+                }
+            },
+            onDismiss = close,
+        )
+        is SettingsDialog.Message -> FormMessageDialog(shown.text, onDismiss = close)
         SettingsDialog.AddField -> OnboardingColumnNameDialog(
             title = stringResource(Res.string.onboarding_settings_field_add),
             initialName = "",
@@ -374,6 +403,8 @@ private fun FieldsBlock(
     onRename: (OnboardingField) -> Unit,
     onDelete: (OnboardingField) -> Unit,
     onAdd: () -> Unit,
+    unused: Int,
+    onRemoveUnused: () -> Unit,
 ) {
     SettingsBlock(title = stringResource(Res.string.onboarding_settings_fields)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -403,6 +434,10 @@ private fun FieldsBlock(
                     enabled = enabled && fields.size < OnboardingLimits.FIELDS,
                     onClick = onAdd,
                 )
+                if (unused > 0) {
+                    SettingsDivider()
+                    UnusedFieldsRow(unused, enabled, onRemoveUnused)
+                }
                 if (showAdminLine) AdminLine()
             }
         }
@@ -847,6 +882,29 @@ private fun AdminLine() {
 }
 
 /** The add button that closes a block, as in the mockup: a text button with a plus. */
+/** How many received fields hold no answer, and the action that removes them (with their questions). */
+@Composable
+private fun UnusedFieldsRow(count: Int, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = SettingsKitDefaults.RowHorizontalPadding, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (count == 1) {
+                stringResource(Res.string.onboarding_settings_fields_unused_one)
+            } else {
+                stringResource(Res.string.onboarding_settings_fields_unused_many, count)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onClick, enabled = enabled) { Text(stringResource(Res.string.onboarding_settings_fields_unused)) }
+    }
+}
+
 @Composable
 private fun AddRow(label: String, enabled: Boolean, onClick: () -> Unit) {
     Box(

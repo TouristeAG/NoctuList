@@ -91,4 +91,28 @@ class OnboardingFormCodecTest {
         assertFalse(serverAlive(OnboardingServerInfo(now - 46 * min, "a", true), now))
         assertFalse(serverAlive(null, now))
     }
+
+    @Test
+    fun theServerNoteIsReadWithoutTrustingItsTypes() {
+        val full = serverInfoFromMap(
+            mapOf(
+                "schema" to 1L, "lastModified" to 5L, "runAt" to 900L, "account" to "srv@x", "hook" to false,
+                "checkCode" to "NO_ACCESS", "checkKey" to "GOOGLE_FORMS|f", "checkAt" to 800.0, "failedWriteRuns" to 3L,
+            ),
+        )
+        assertEquals(OnboardingServerInfo(900L, "srv@x", false, "NO_ACCESS", "GOOGLE_FORMS|f", 800L, 3), full)
+        // Absent hook: not known (an older server, or a probe that never got an answer).
+        val bare = serverInfoFromMap(mapOf("schema" to 1L, "runAt" to 900L))!!
+        assertNull(bare.hook)
+        assertEquals(OnboardingServerInfo(900L, "", null), bare)
+        val damaged = serverInfoFromMap(
+            mapOf(
+                "schema" to 1L, "runAt" to "soon", "account" to 4L, "hook" to "true", "checkCode" to listOf("NO_ACCESS"),
+                "checkKey" to 7L, "checkAt" to mapOf("x" to 1), "failedWriteRuns" to -2L,
+            ),
+        )!!
+        assertEquals(OnboardingServerInfo(0L, "", null, "", "", 0L, 0), damaged)
+        assertEquals(Int.MAX_VALUE, serverInfoFromMap(mapOf("schema" to 1L, "failedWriteRuns" to 1e12))!!.failedWriteRuns)
+        assertNull(serverInfoFromMap(mapOf("schema" to 2L, "runAt" to 900L)))
+    }
 }
