@@ -109,13 +109,41 @@
     {"label": "Téléphone²", "target": "PHONE"},
     {"label": "Question 2² : e-mail", "target": "EMAIL"},
     {"label": "कृपया अपना सही और चालू ईमेल पता यहां लिखें", "target": "EMAIL"},
-    {"label": "𝟙 Téléphone", "target": "PHONE"}
+    {"label": "𝟙 Téléphone", "target": "PHONE"},
+    {"label": "Quel genre d'événements aimes-tu ?", "target": "CUSTOM"},
+    {"label": "Genre préféré", "target": "CUSTOM"},
+    {"label": "Quel genre de musique écoutes-tu ?", "target": "CUSTOM"},
+    {"label": "Mon genre", "target": "GENDER"},
+    {"label": "Nom de naissance", "target": "CUSTOM"},
+    {"label": "Birth name", "target": "CUSTOM"},
+    {"label": "Commune de naissance", "target": "CUSTOM"},
+    {"label": "Né(e) le", "target": "BIRTH_DATE"},
+    {"label": "Anniversaire", "target": "BIRTH_DATE"},
+    {"label": "Naissance", "target": "BIRTH_DATE"},
+    {"label": "Ta naissance", "target": "BIRTH_DATE"},
+    {"label": "Birth", "target": "BIRTH_DATE"},
+    {"label": "Nom entreprise", "target": "CUSTOM"},
+    {"label": "Nom groupe", "target": "CUSTOM"},
+    {"label": "Nom artiste", "target": "CUSTOM"},
+    {"label": "Mon nom", "target": "LAST_NAME"},
+    {"label": "Prénom du contact d'urgence", "target": "CUSTOM"},
+    {"label": "Téléphone du contact d'urgence", "target": "CUSTOM"},
+    {"label": "Newsletter par e-mail ?", "target": "CUSTOM"},
+    {"label": "Application mobile", "target": "CUSTOM"},
+    {"label": "Do you have a phone?", "target": "CUSTOM"},
+    {"label": "Avez-vous un téléphone ?", "target": "CUSTOM"},
+    {"label": "As-tu un téléphone ?", "target": "CUSTOM"},
+    {"label": "Nom du parent", "target": "CUSTOM"},
+    {"label": "E-mail du tuteur", "target": "CUSTOM"},
+    {"label": "Emergency phone", "target": "CUSTOM"},
+    {"label": "Nom du représentant", "target": "CUSTOM"}
   ],
   "answers": [
     {"answers": [["k1", " Léa "], ["k2", "   "], ["k3", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]], "fields": [{"id": "a", "sourceKey": "k1", "active": true}, {"id": "b", "sourceKey": "k2", "active": true}, {"id": "c", "sourceKey": "k3", "active": true}], "keyToField": {}, "expected": {"a": "Léa", "c": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}},
     {"answers": [["k1", "Bar"], ["k1", "Accueil"], ["k9", "Z"], ["k4", "off"]], "fields": [{"id": "a", "sourceKey": "k1", "active": true}, {"id": "d", "sourceKey": "k4", "active": false}], "keyToField": {}, "expected": {"a": "Bar, Accueil", "q_c3c81c2b9a9a": "Z"}},
     {"answers": [["col", "x"], [" k1 ", "y"]], "fields": [{"id": "a", "sourceKey": "col", "active": true}, {"id": "b", "sourceKey": "", "active": true}, {"id": "c", "sourceKey": "k1", "active": true}], "keyToField": {"col": "b"}, "expected": {"b": "x", "c": "y"}},
-    {"answers": [["k1", "﻿Léa"], ["k2", "  Max "]], "fields": [{"id": "a", "sourceKey": "k1", "active": true}, {"id": "b", "sourceKey": "k2", "active": true}], "keyToField": {}, "expected": {"a": "Léa", "b": "Max"}}
+    {"answers": [["k1", "﻿Léa"], ["k2", "  Max "]], "fields": [{"id": "a", "sourceKey": "k1", "active": true}, {"id": "b", "sourceKey": "k2", "active": true}], "keyToField": {}, "expected": {"a": "Léa", "b": "Max"}},
+    {"answers": [["k1", "　 Léa  "]], "fields": [{"id": "a", "sourceKey": "k1", "active": true}], "keyToField": {}, "expected": {"a": "Léa"}}
   ],
   "fields": [
     {"fields": [{"id": "f_first", "label": "Prénom", "target": "FIRST_NAME", "primary": true, "active": true, "sourceKey": ""}, {"id": "f_last", "label": "Nom", "target": "LAST_NAME", "primary": true, "active": true, "sourceKey": ""}, {"id": "f_email", "label": "E-mail", "target": "EMAIL", "primary": true, "active": true, "sourceKey": ""}, {"id": "f_phone", "label": "Téléphone", "target": "PHONE", "primary": true, "active": true, "sourceKey": ""}], "questions": [["k1", "Prénom"], ["k2", "Nom"], ["k3", "Adresse e-mail"], ["k4", "Téléphone"], ["k5", "Quels postes t'intéressent ?"]], "detach": true, "expected": [{"id": "f_first", "label": "Prénom", "target": "FIRST_NAME", "primary": true, "active": true, "sourceKey": "k1"}, {"id": "f_last", "label": "Nom", "target": "LAST_NAME", "primary": true, "active": true, "sourceKey": "k2"}, {"id": "f_email", "label": "E-mail", "target": "EMAIL", "primary": true, "active": true, "sourceKey": "k3"}, {"id": "f_phone", "label": "Téléphone", "target": "PHONE", "primary": true, "active": true, "sourceKey": "k4"}, {"id": "q_88dbf612972c", "label": "Quels postes t'intéressent ?", "target": "CUSTOM", "primary": false, "active": true, "sourceKey": "k5"}]},

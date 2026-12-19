@@ -17,11 +17,13 @@ data class ImportBatch(
 private const val MAX_VALUES = 60
 
 /**
- * What is trimmed from an imported answer, on both sides of the import: every char up to U+0020, U+00A0,
- * U+FEFF (the id-rule set) plus what Kotlin's trim() removes (Char.isWhitespace). A server port trims
- * exactly this set. [cleanText] is left alone: Part 1 callers keep it.
+ * What is trimmed from an imported answer, on both sides of the import, as an explicit list for a port:
+ * U+0000-U+0020, U+00A0, U+1680, U+2000-U+200A, U+2028, U+2029, U+202F, U+205F, U+3000, U+FEFF.
+ * [cleanText] is left alone: Part 1 callers keep it.
  */
-private fun isAnswerSpace(c: Char): Boolean = c <= ' ' || c == '\u00A0' || c == '\uFEFF' || c.isWhitespace()
+private fun isAnswerSpace(c: Char): Boolean =
+    c <= ' ' || c == '\u00A0' || c == '\u1680' || c in '\u2000'..'\u200A' || c == '\u2028' || c == '\u2029' ||
+        c == '\u202F' || c == '\u205F' || c == '\u3000' || c == '\uFEFF'
 
 internal fun cleanAnswer(value: String): String = value.trim(::isAnswerSpace).take(OnboardingLimits.TEXT).trimEnd(::isAnswerSpace)
 

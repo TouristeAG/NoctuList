@@ -14,6 +14,20 @@ package com.eventmanager.app.onboarding
  *    letters such as the "d" of "d'indiquer" do not).
  *  - Latin keywords match whole words (a run of words for "e mail"), others as substrings; "exact" ones
  *    match the whole folded label.
+ *  - Ambiguous keywords are recognised by what the label may contain, not by an exclusion list:
+ *    - First of all, a label containing any of the words "contact d urgence", "urgence", "emergency",
+ *      "parent(s)", "tuteur(s)", "representant", "newsletter", "application" is CUSTOM.
+ *    - GENDER: sexe, sex, gender, genero, sexo (and CJK/Hindi); "genre" only as the LAST word, all words before
+ *      it among ton, votre, quel, est, mon.
+ *    - BIRTH_DATE: the phrases "date de naissance", "ne e le", "ne le", "nee le", "date of birth", and the words
+ *      birthdate, birthday, dob, anniversaire (and es/CJK/Hindi); a bare "naissance" or "birth" only when every
+ *      word of the label is that word or one of le la l les un une ton ta tes votre vos mon ma mes your my the a.
+ *    - LAST_NAME: "nom" as the LAST word with only ton, votre, mon before it; or the phrases "nom de famille",
+ *      "nom d usage"; plus last name, lastname, surname, family name, apellido(s), CJK.
+ *    - PHONE: nothing at all when the folded label starts with "do you have", "as tu" or "avez vous"; "mobile" or
+ *      "portable" alone only for labels of at most 3 words, without "ordinateur", not starting "es tu"/"etes vous".
+ *    - FIRST_NAME: prenom, first name, firstname, given name, or the whole label "nombre"; FULL_NAME as in the code.
+ *    - The order of the tests is the order of the `when` in recogniseTarget.
  */
 private fun foldLabel(label: String): String {
     val sb = StringBuilder()
@@ -45,42 +59,53 @@ private class Label(raw: String) {
     fun isExactly(vararg keywords: String) = keywords.any { folded == foldLabel(it) }
 }
 
-private fun genreIsAsked(l: Label): Boolean {
-    if (l.isExactly("genre", "ton genre", "votre genre")) return true
-    return l.words.indices.any { i ->
-        l.words[i] == "genre" && (i + 1 >= l.words.size || l.words[i + 1] !in setOf("de", "musical", "musicale", "musicaux"))
-    }
-}
+private val GENRE_PREFIX = setOf("ton", "votre", "quel", "est", "mon")
+private val NAME_PREFIX = setOf("ton", "votre", "mon")
+private val ARTICLES = setOf("le", "la", "l", "les", "un", "une", "ton", "ta", "tes", "votre", "vos", "mon", "ma", "mes", "your", "my", "the", "a")
+
+/** Never a known field, whatever else the label contains. */
+private fun isAboutSomeoneElse(l: Label): Boolean =
+    l.hasAny("contact d urgence", "urgence", "emergency", "parent", "parents", "tuteur", "tuteurs", "representant", "newsletter", "application")
+
+private fun genreIsAsked(l: Label): Boolean =
+    l.words.lastOrNull() == "genre" && l.words.dropLast(1).all { it in GENRE_PREFIX }
+
+/** Only the words allowed around the keyword: [prefix] before it, nothing after it. */
+private fun onlyWithin(l: Label, keyword: String, prefix: Set<String>): Boolean =
+    l.words.lastOrNull() == keyword && l.words.dropLast(1).all { it in prefix }
 
 private fun lastNameIsAsked(l: Label): Boolean =
-    (l.has("nom") && l.words.size <= 2) || l.hasAny("nom de famille", "nom d usage")
+    onlyWithin(l, "nom", NAME_PREFIX) || l.hasAny("nom de famille", "nom d usage")
 
 private fun phoneIsAsked(l: Label): Boolean {
+    if (l.folded.startsWith("do you have") || l.folded.startsWith("as tu") || l.folded.startsWith("avez vous")) return false
     if (l.hasAny(
             "telephone", "tel", "phone", "natel", "numero de portable", "numero de mobile", "telefono", "movil",
             "celular", "电话", "電話", "手机", "手機", "फोन", "फ़ोन",
         )
     ) return true
-    val loose = l.hasAny("mobile", "portable") && l.words.size <= 3 && !l.has("ordinateur") &&
+    return l.hasAny("mobile", "portable") && l.words.size <= 3 && !l.has("ordinateur") &&
         !l.folded.startsWith("es tu") && !l.folded.startsWith("etes vous")
-    return loose
 }
 
 private fun birthIsAsked(l: Label): Boolean =
-    l.hasAny("naissance", "birth", "birthday", "birthdate", "dob", "date of birth", "nacimiento", "生日", "出生", "जन्म") &&
-        !l.hasAny("lieu", "pays", "ville", "place", "country", "city")
+    l.hasAny(
+        "date de naissance", "ne e le", "ne le", "nee le", "birthdate", "birthday", "dob", "date of birth", "anniversaire",
+        "nacimiento", "生日", "出生", "जन्म",
+    ) ||
+        ((l.has("naissance") || l.has("birth")) && l.words.all { it == "naissance" || it == "birth" || it in ARTICLES })
 
 /** The field target a question label stands for, [OnboardingTarget.CUSTOM] when nothing matches. */
 fun recogniseTarget(label: String): OnboardingTarget {
     val l = Label(label)
-    if (l.folded.isEmpty() || l.tooLong) return OnboardingTarget.CUSTOM
+    if (l.folded.isEmpty() || l.tooLong || isAboutSomeoneElse(l)) return OnboardingTarget.CUSTOM
     return when {
         l.hasAny("email", "e mail", "mail", "courriel", "adresse electronique", "correo", "邮箱", "郵箱", "电子邮件", "電子郵件", "ईमेल") ->
             OnboardingTarget.EMAIL
         phoneIsAsked(l) -> OnboardingTarget.PHONE
         birthIsAsked(l) -> OnboardingTarget.BIRTH_DATE
         l.hasAny("age", "edad", "年龄", "年齡", "उम्र", "आयु") -> OnboardingTarget.AGE
-        l.has("sexe") || l.hasAny("sex", "gender", "genero", "sexo", "性别", "性別", "लिंग") || genreIsAsked(l) -> OnboardingTarget.GENDER
+        l.hasAny("sexe", "sex", "gender", "genero", "sexo", "性别", "性別", "लिंग") || genreIsAsked(l) -> OnboardingTarget.GENDER
         (l.has("prenom") && l.has("nom")) || (l.has("nombre") && l.hasAny("apellido", "apellidos")) ||
             l.hasAny("nom complet", "full name", "your name", "nom et prenom", "prenom et nom", "nombre completo", "姓名", "नाम") ||
             l.isExactly("name") -> OnboardingTarget.FULL_NAME
