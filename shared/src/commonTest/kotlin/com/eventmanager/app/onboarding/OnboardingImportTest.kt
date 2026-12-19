@@ -576,7 +576,7 @@ class OnboardingImportTest {
     }
 
     private fun csvBatch(vararg rows: List<String>) =
-        tableBatch(OnboardingSourceKind.CSV, "", "inscrits.csv", rows.toList(), 1000L, java.time.ZoneOffset.UTC)!!
+        tableBatch(OnboardingSourceKind.CSV, "", "inscrits.csv", rows.toList(), java.time.ZoneOffset.UTC)!!
 
     private val csvRows = arrayOf(
         listOf("Prénom", "E-mail", "Allergies"),
@@ -627,5 +627,57 @@ class OnboardingImportTest {
 
         assertNull(service.importCsv(csvBatch(*csvRows)))
         assertEquals(emptyList(), gateway.peopleDocs())
+    }
+
+    @Test
+    fun aCsvBeforeTheBoardHasLoadedDoesNothing() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = service(gateway)
+        val before = gateway.docs[FIELDS_KEY]
+
+        assertEquals(ImportResult(0, 0, 0, 0), service.importCsv(csvBatch(*csvRows)))
+        service.start()
+        assertEquals(ImportResult(0, 0, 0, 0), service.importCsv(csvBatch(*csvRows)))
+        assertEquals(before, gateway.docs[FIELDS_KEY])
+        assertEquals(emptyList(), gateway.peopleDocs())
+    }
+
+    @Test
+    fun correctingOneCellOfARowAddsExactlyOneCard() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        service.importCsv(csvBatch(*csvRows))
+        gateway.pushAll()
+        val corrected = arrayOf(csvRows[0], listOf("Léa", "lea@a.ch", "arachides"), csvRows[2])
+
+        assertEquals(ImportResult(1, 0, 1, 0), service.importCsv(csvBatch(*corrected)))
+        assertEquals(3, gateway.peopleDocs().size)
+    }
+
+    private val minuteRows = arrayOf(
+        listOf("Horodateur", "Prénom"),
+        listOf("12/12/2026 14:02", "Léa"),
+    )
+
+    @Test
+    fun theSameMinuteTimestampedFileTwiceCreatesNothing() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        assertEquals(ImportResult(1, 0, 0, 0), service.importCsv(csvBatch(*minuteRows)))
+        gateway.pushAll()
+        assertEquals(ImportResult(0, 0, 1, 0), service.importCsv(csvBatch(*minuteRows)))
+        assertEquals(1, gateway.peopleDocs().size)
+    }
+
+    @Test
+    fun twoFilesWithTheSameMinuteAndDifferentPeopleMakeTwoCards() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        service.importCsv(csvBatch(*minuteRows))
+        gateway.pushAll()
+        val other = arrayOf(minuteRows[0], listOf("12/12/2026 14:02", "Tom"))
+
+        assertEquals(ImportResult(1, 0, 0, 0), service.importCsv(csvBatch(*other)))
+        assertEquals(2, gateway.peopleDocs().size)
     }
 }

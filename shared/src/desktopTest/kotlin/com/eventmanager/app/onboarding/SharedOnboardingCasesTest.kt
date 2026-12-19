@@ -178,7 +178,7 @@ class SharedOnboardingCasesTest {
             val rows = o.getValue("rows").jsonArray.map { r -> r.jsonArray.map { c -> c.jsonPrimitive.content } }
             val batch = tableBatch(
                 OnboardingSourceKind.valueOf(it.str("kind")), it.str("sourceId"), it.str("title"), rows,
-                o.getValue("now").jsonPrimitive.long, java.time.ZoneOffset.UTC,
+                java.time.ZoneOffset.UTC,
             )
             val expected = o.getValue("expected")
             if (expected is JsonNull) {

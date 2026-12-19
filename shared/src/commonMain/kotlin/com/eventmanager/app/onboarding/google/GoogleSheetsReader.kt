@@ -88,7 +88,7 @@ class GoogleSheetsReader(
         }
         // A response sheet starts with a row of questions.
         if (rows.isEmpty() || rows[0].all { it.isBlank() }) return failed(BAD_SHAPE)
-        val batch = tableBatch(OnboardingSourceKind.GOOGLE_SHEETS, ref.sourceId, title, rows, clock(), zone)
+        val batch = tableBatch(OnboardingSourceKind.GOOGLE_SHEETS, ref.sourceId, title, rows, zone)
             ?: return failed(BAD_SHAPE)
         AppLogger.d(TAG, "Read ${batch.responses.size} responses, ${batch.questions.size} questions")
         return ReadResult.Ok(batch)

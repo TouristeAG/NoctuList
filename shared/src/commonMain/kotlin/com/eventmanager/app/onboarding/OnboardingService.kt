@@ -260,6 +260,8 @@ class OnboardingService(
      * fields had to change and could not be saved (nothing is imported).
      */
     suspend fun importCsv(batch: ImportBatch): ImportResult? {
+        // Before the first snapshot the fields are unknown: mapping now would replace the stored ones.
+        if (!_loaded.value || _board.value == null) return ImportResult(0, 0, 0, 0)
         val mapping = csvMapping(_fields.value, batch.questions)
         if (mapping.fields != _fields.value && !saveFields(mapping.fields)) return null
         return importBatch(batch.copy(keyToField = mapping.keyToField), ImportMode.NEW_ONLY, recordCheck = false)

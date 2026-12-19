@@ -103,13 +103,13 @@ class OnboardingTableTest {
     @Test
     fun aFileWithOnlyAHeaderIsOneRow() {
         assertEquals(listOf(listOf("Prénom", "Nom")), rows("Prénom,Nom\n"))
-        val batch = tableBatch(OnboardingSourceKind.CSV, "", "x.csv", rows("Prénom,Nom\n"), 0L, utc)!!
+        val batch = tableBatch(OnboardingSourceKind.CSV, "", "x.csv", rows("Prénom,Nom\n"), utc)!!
         assertEquals(listOf("Prénom", "Nom"), batch.questions.map { it.key })
         assertEquals(emptyList(), batch.responses)
         assertEquals("0:", batch.cursor)
     }
 
-    private fun batch(vararg r: List<String>) = tableBatch(OnboardingSourceKind.CSV, "", "t", r.toList(), 1000L, utc)!!
+    private fun batch(vararg r: List<String>) = tableBatch(OnboardingSourceKind.CSV, "", "t", r.toList(), utc)!!
 
     @Test
     fun theTimestampColumnIsNotAQuestion() {
@@ -181,7 +181,7 @@ class OnboardingTableTest {
 
     @Test
     fun noRowsMeansNoBatch() {
-        assertNull(tableBatch(OnboardingSourceKind.CSV, "", "t", emptyList(), 0L, utc))
+        assertNull(tableBatch(OnboardingSourceKind.CSV, "", "t", emptyList(), utc))
     }
 
     @Test
@@ -245,6 +245,82 @@ class OnboardingTableTest {
         val m = csvMapping(fields, listOf(q("Nouveau 1"), q("Nouveau 2")))
         assertEquals(60, m.fields.size)
         assertEquals(questionFieldId("Nouveau 1"), m.keyToField["Nouveau 1"])
-        assertNull(m.keyToField["Nouveau 2"])
+        // No room for a field: the answers keep their question id, to appear when a field is created.
+        assertEquals(questionFieldId("Nouveau 2"), m.keyToField["Nouveau 2"])
+    }
+
+    private fun bytes(text: String, cs: java.nio.charset.Charset = Charsets.UTF_8) = text.toByteArray(cs)
+
+    @Test
+    fun aTrailingSeparatorMakesNoColumn() {
+        val b = tableBatch(OnboardingSourceKind.CSV, "", "t", rows("Prénom;Nom;\r\nLéa;Martin;\r\n"), utc)!!
+        assertEquals(listOf("Prénom", "Nom"), b.questions.map { it.key })
+        // A blank header with data keeps its place; the fields of a mapping carry no empty custom field.
+        val c = tableBatch(OnboardingSourceKind.CSV, "", "t", rows("Prénom;;Nom\nLéa;x;Martin\nTom;;Roy"), utc)!!
+        assertEquals(listOf("Prénom", "col_2", "Nom"), c.questions.map { it.key })
+        val d = tableBatch(OnboardingSourceKind.CSV, "", "t", rows("Prénom;;Nom\nLéa;;Martin"), utc)!!
+        assertEquals(listOf("Prénom", "Nom"), d.questions.map { it.key })
+    }
+
+    @Test
+    fun anUnquotedCommaInAFrenchExcelFileIsNotTheSeparator() {
+        val file = "Nom, prénom;Email\r\nLéa, Martin;l@a.ch\r\nTom, Roy;t@a.ch\r\n"
+        assertEquals(listOf(listOf("Nom, prénom", "Email"), listOf("Léa, Martin", "l@a.ch"), listOf("Tom, Roy", "t@a.ch")), rows(file))
+        val headerOnly = rows("Prénom;Allergies, si oui lesquelles;Régime, si besoin\r\n")
+        assertEquals(listOf(listOf("Prénom", "Allergies, si oui lesquelles", "Régime, si besoin")), headerOnly)
+        // Plain comma files and plain tab files are unchanged.
+        assertEquals(listOf(listOf("a", "b"), listOf("1", "2")), rows("a,b\n1,2"))
+        assertEquals(listOf(listOf("a b", "c"), listOf("1", "2")), rows("a b\tc\n1\t2"))
+        // The most frequent consistent separator wins.
+        assertEquals(listOf(listOf("a", "b", "c"), listOf("1", "2,5", "3")), rows("a;b;c\n1;2,5;3"))
+    }
+
+    @Test
+    fun anUnclosedQuoteIsUnreadableButAnInchMarkIsText() {
+        assertEquals(CsvRead.Failed("UNREADABLE"), parseCsv(bytes("a;b\n\"abc;def\nx;y\n")))
+        assertEquals(listOf(listOf("Taille", "5\" ou 6\""), listOf("1", "2")), rows("Taille;5\" ou 6\"\n1;2"))
+        assertEquals(listOf(listOf("a", "5\"x"), listOf("1", "2")), rows("a;5\"x\n1;2"))
+    }
+
+    @Test
+    fun excelUnicodeTextIsReadInBothByteOrders() {
+        val text = "Prénom\tNom\r\nLéa\tMüller\r\n"
+        val expected = listOf(listOf("Prénom", "Nom"), listOf("Léa", "Müller"))
+        val le = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + bytes(text, Charsets.UTF_16LE)
+        val be = byteArrayOf(0xFE.toByte(), 0xFF.toByte()) + bytes(text, Charsets.UTF_16BE)
+        assertEquals(expected, assertIs<CsvRead.Ok>(parseCsv(le)).rows)
+        assertEquals(expected, assertIs<CsvRead.Ok>(parseCsv(be)).rows)
+    }
+
+    @Test
+    fun aRepeatedHeaderRowIsNotAPerson() {
+        val b = tableBatch(OnboardingSourceKind.CSV, "", "t", rows("Prénom;Nom\nLéa;Martin\n Prénom ;Nom\nTom;Roy"), utc)!!
+        assertEquals(listOf("Léa", "Tom"), b.responses.map { it.answers.first().second })
+    }
+
+    @Test
+    fun aLongHeaderKeepsItsKeyButItsLabelIsCut() {
+        val long = "x".repeat(250)
+        val b = tableBatch(OnboardingSourceKind.CSV, "", "t", rows("$long;Nom\nv;w"), utc)!!
+        assertEquals(long, b.questions[0].key)
+        assertEquals(200, b.questions[0].label.length)
+    }
+
+    @Test
+    fun reorderingOrAddingColumnsKeepsTheIdsOfTimestampedRows() {
+        val one = tableBatch(OnboardingSourceKind.GOOGLE_SHEETS, "s:0", "t", rows("Horodateur;Prénom;Nom\n12/12/2026 14:02:11;Léa;Martin\n12/12/2026 14:05:00;Tom;Roy"), utc)!!
+        val two = tableBatch(OnboardingSourceKind.GOOGLE_SHEETS, "s:0", "t", rows("Horodateur;Nom;Ville;Prénom\n12/12/2026 14:02:11;Martin;Sion;Léa\n12/12/2026 14:05:00;Roy;Bex;Tom"), utc)!!
+        assertEquals(one.responses.map { it.responseId }, two.responses.map { it.responseId })
+    }
+
+    @Test
+    fun twoHeadersWhoseFieldIdsCollideDoNotShareAField() {
+        val taken = questionFieldId("Allergies")
+        val fields = listOf(field(taken, "Autre", sourceKey = "Régime"))
+        val m = csvMapping(fields, listOf(q("Régime"), q("Allergies")))
+        assertEquals(taken, m.keyToField["Régime"])
+        val other = m.keyToField.getValue("Allergies")
+        assertTrue(other != taken)
+        assertTrue(m.fields.any { it.id == other })
     }
 }
