@@ -22,6 +22,9 @@ interface GoogleUserApiAuth {
 
     /** Interactive incremental consent, used when the login-time grant was missing scopes. */
     suspend fun requestDriveConsent(): DriveConsentResult
+
+    /** Interactive incremental consent for [scopes], on top of what is already granted. */
+    suspend fun requestScopes(scopes: List<String>): DriveConsentResult
 }
 
 sealed class DriveConsentResult {
@@ -62,6 +65,7 @@ class UnsupportedGoogleUserApiAuth : GoogleUserApiAuth {
     override fun grantedScopes(): Set<String> = emptySet()
     override fun requestInitializer(): HttpRequestInitializer? = null
     override suspend fun requestDriveConsent(): DriveConsentResult = DriveConsentResult.Unsupported
+    override suspend fun requestScopes(scopes: List<String>): DriveConsentResult = DriveConsentResult.Unsupported
 }
 
 expect fun createGoogleUserApiAuth(platformContext: PlatformContext?): GoogleUserApiAuth

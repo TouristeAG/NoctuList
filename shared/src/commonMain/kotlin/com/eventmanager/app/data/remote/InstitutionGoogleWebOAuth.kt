@@ -40,6 +40,10 @@ object InstitutionGoogleWebOAuth {
     const val SCOPE_CONTACTS_READONLY = "https://www.googleapis.com/auth/contacts.readonly"
     const val SCOPE_DRIVE_METADATA_READONLY = "https://www.googleapis.com/auth/drive.metadata.readonly"
 
+    /** Intégration: read a linked Google Form's questions and its responses. Asked only when a form is linked. */
+    const val SCOPE_FORMS_BODY_READONLY = "https://www.googleapis.com/auth/forms.body.readonly"
+    const val SCOPE_FORMS_RESPONSES_READONLY = "https://www.googleapis.com/auth/forms.responses.readonly"
+
     /**
      * Requested on top of [OAUTH_SCOPES] when the institution enabled Drive shift import.
      * Docs/Sheets/Contacts are "sensitive" scopes; [SCOPE_DRIVE_METADATA_READONLY] is "restricted"
