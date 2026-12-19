@@ -382,8 +382,8 @@ class OnboardingImportTest {
         val fields = fieldsFromMap(gateway.docs[FIELDS_KEY]!!)!!
         assertEquals("", fields.single { it.id == "f_first" }.sourceKey)
         assertEquals("", fields.single { it.id == "f_phone" }.sourceKey)
-        assertEquals("", fields.single { it.id == "f_email" }.sourceKey)
-        assertEquals("mail", fields.single { it.id == questionFieldId("mail") }.sourceKey)
+        assertEquals("mail", fields.single { it.id == "f_email" }.sourceKey)
+        assertTrue(fields.none { it.id == questionFieldId("mail") })
         assertEquals("why", fields.single { it.id == questionFieldId("why") }.sourceKey)
         assertEquals(
             OnboardingFormSource(OnboardingSourceKind.GOOGLE_SHEETS, "sheet:0", "Réponses", newQuestions, timestamped = false),

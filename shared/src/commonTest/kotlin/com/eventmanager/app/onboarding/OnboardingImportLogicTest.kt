@@ -78,4 +78,9 @@ class OnboardingImportLogicTest {
         assertEquals(-1000.002, importOrder(1_000_000, 2, null))
         assertEquals(-5001.0, importOrder(1_000_000, 0, -5000.0))
     }
+
+    @Test
+    fun aByteOrderMarkIsTrimmedFromAnswers() {
+        assertEquals(mapOf("a" to "Léa"), answersToFields(listOf("k1" to "\uFEFFLéa"), listOf(f("a", "k1"))))
+    }
 }

@@ -126,4 +126,23 @@ class OnboardingQuestionsTest {
         assertEquals("k1", out[0].sourceKey)
         assertEquals(questionFieldId("k1"), out[0].id)
     }
+
+    @Test
+    fun linkingAnotherFormWithTheSameLabelsReusesTheDefaultFields() {
+        val a = fieldsForSource(defaults, listOf(q("k1", "Prénom"), q("k2", "Nom"), q("k3", "E-mail")), true)
+        val b = fieldsForSource(a, listOf(q("z1", "Prénom"), q("z2", "Nom"), q("z3", "E-mail")), true)
+        assertEquals(a.size, b.size)
+        assertEquals("z1", b.first { it.id == "f_first" }.sourceKey)
+        assertEquals("z2", b.first { it.id == "f_last" }.sourceKey)
+        assertEquals("z3", b.first { it.id == "f_email" }.sourceKey)
+        assertEquals(b, fieldsForSource(b, listOf(q("z1", "Prénom"), q("z2", "Nom"), q("z3", "E-mail")), true))
+    }
+
+    @Test
+    fun wrongRecognitionsAreAvoided() {
+        listOf(
+            "Nom de l'association", "Nom de scène", "Nom du représentant", "Genre musical", "Nombre de places",
+            "Lieu de naissance", "As-tu un ordinateur portable ?", "Es-tu mobile ?",
+        ).forEach { assertEquals(OnboardingTarget.CUSTOM, recogniseTarget(it), it) }
+    }
 }

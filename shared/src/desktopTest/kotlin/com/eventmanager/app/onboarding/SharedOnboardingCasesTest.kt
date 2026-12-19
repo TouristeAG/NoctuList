@@ -105,6 +105,24 @@ class SharedOnboardingCasesTest {
         }
     }
 
+    @Test
+    fun fieldsForSourceMatchesTheSharedCases() {
+        cases("fields").forEachIndexed { i, it ->
+            fun field(e: JsonElement) = OnboardingField(
+                e.str("id"), e.str("label"), OnboardingTarget.valueOf(e.str("target")),
+                e.jsonObject.getValue("primary").jsonPrimitive.boolean,
+                e.jsonObject.getValue("active").jsonPrimitive.boolean, e.str("sourceKey"),
+            )
+            val current = it.jsonObject.getValue("fields").jsonArray.map(::field)
+            val questions = it.jsonObject.getValue("questions").jsonArray.map { q ->
+                OnboardingQuestion(q.jsonArray[0].jsonPrimitive.content, q.jsonArray[1].jsonPrimitive.content)
+            }
+            val detach = it.jsonObject.getValue("detach").jsonPrimitive.boolean
+            val expected = it.jsonObject.getValue("expected").jsonArray.map(::field)
+            assertEquals(expected, fieldsForSource(current, questions, detach), "fields case $i")
+        }
+    }
+
     private fun comparable(value: Any?): Any? = when (value) {
         is Number -> value.toDouble()
         is Map<*, *> -> value.entries.associate { (k, v) -> k to comparable(v) }

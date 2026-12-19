@@ -17,9 +17,18 @@ data class ImportBatch(
 private const val MAX_VALUES = 60
 
 /**
+ * What is trimmed from an imported answer, on both sides of the import: every char up to U+0020, U+00A0,
+ * U+FEFF (the id-rule set) plus what Kotlin's trim() removes (Char.isWhitespace). A server port trims
+ * exactly this set. [cleanText] is left alone: Part 1 callers keep it.
+ */
+private fun isAnswerSpace(c: Char): Boolean = c <= ' ' || c == '\u00A0' || c == '\uFEFF' || c.isWhitespace()
+
+internal fun cleanAnswer(value: String): String = value.trim(::isAnswerSpace).take(OnboardingLimits.TEXT).trimEnd(::isAnswerSpace)
+
+/**
  * Raw answers to card fields. The field of a key is [keyToField], else the field with that source key,
  * else the deterministic question field id (so an answer without a field yet is kept). An inactive field
- * receives nothing. Values are cleaned with [cleanText], blank ones dropped, two answers to one key joined.
+ * receives nothing. Values are cleaned with [cleanAnswer], blank ones dropped, two answers to one key joined.
  */
 fun answersToFields(
     answers: List<Pair<String, String>>,
@@ -31,7 +40,7 @@ fun answersToFields(
     for ((rawKey, rawValue) in answers) {
         val key = idTrim(rawKey)
         if (key.isEmpty()) continue
-        val value = cleanText(rawValue)
+        val value = cleanAnswer(rawValue)
         if (value.isEmpty()) continue
         val fieldId = keyToField[key]
             ?: fields.firstOrNull { idTrim(it.sourceKey) == key }?.id
@@ -39,7 +48,7 @@ fun answersToFields(
         if (fieldId in inactive) continue
         val previous = result[fieldId]
         if (previous != null) {
-            result[fieldId] = cleanText("$previous, $value")
+            result[fieldId] = cleanAnswer("$previous, $value")
         } else if (result.size < MAX_VALUES) {
             result[fieldId] = value
         }
