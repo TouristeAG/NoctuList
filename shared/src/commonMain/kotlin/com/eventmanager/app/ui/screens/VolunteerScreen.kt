@@ -51,6 +51,7 @@ import com.eventmanager.app.ui.components.BirthdayDatePicker
 import com.eventmanager.app.ui.components.DeleteVolunteerDialog
 import com.eventmanager.app.ui.components.fullScreenDialogProperties
 import com.eventmanager.app.data.models.*
+import com.eventmanager.app.onboarding.VolunteerDraft
 import com.eventmanager.app.data.remote.resolvedProfilePhotoPath
 import com.eventmanager.app.data.utils.VolunteerActivityManager
 import com.eventmanager.app.ui.components.SearchBarWithFilter
@@ -541,21 +542,23 @@ fun AddVolunteerDialog(
     portalAccessAvailable: Boolean = false,
     /** Team setting "open access for every new volunteer": no switch, access always opened. */
     portalAccessAlways: Boolean = false,
+    /** Values the window opens with (« Créer à la main » from an Intégration card); a blank one stays empty. */
+    initial: VolunteerDraft? = null,
 ) {
     val platformContext = LocalPlatformContext.current
-    var name by remember { mutableStateOf("") }
-    var abbreviation by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var dateOfBirth by remember { mutableStateOf("") }
-    var selectedGender by remember { mutableStateOf<Gender?>(null) }
+    var name by remember { mutableStateOf(initial?.firstName.orEmpty()) }
+    var abbreviation by remember { mutableStateOf(initial?.lastName.orEmpty().uppercase()) }
+    var email by remember { mutableStateOf(initial?.email.orEmpty()) }
+    var phone by remember { mutableStateOf(initial?.phone.orEmpty()) }
+    var dateOfBirth by remember { mutableStateOf(ValidationUtils.convertDateToDisplayFormat(initial?.dateOfBirthIso.orEmpty())) }
+    var selectedGender by remember { mutableStateOf(initial?.gender) }
     var expandedGender by remember { mutableStateOf(false) }
     var pendingPhotoBytes by remember { mutableStateOf<ByteArray?>(null) }
     var createPortalAccess by remember { mutableStateOf(portalAccessAvailable) }
     
-    // Validation states
-    var emailError by remember { mutableStateOf<String?>(null) }
-    var dateError by remember { mutableStateOf<String?>(null) }
+    // Validation states; prefilled values are checked as if typed.
+    var emailError by remember { mutableStateOf(email.takeIf { it.isNotBlank() }?.let { ValidationUtils.getEmailErrorMessage(it) }) }
+    var dateError by remember { mutableStateOf(dateOfBirth.takeIf { it.isNotBlank() }?.let { ValidationUtils.getDateErrorMessage(it) }) }
 
     val isCompact = isCompactScreen()
     val scrollState = rememberScrollState()

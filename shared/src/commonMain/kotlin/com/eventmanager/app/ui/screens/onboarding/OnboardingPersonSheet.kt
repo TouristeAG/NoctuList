@@ -148,9 +148,11 @@ import com.eventmanager.app.resources.onboarding_received_on
 import com.eventmanager.app.resources.onboarding_restore
 import com.eventmanager.app.resources.portal_password_copy
 import com.eventmanager.app.resources.save
+import com.eventmanager.app.portal.SignupFormView
 import com.eventmanager.app.ui.components.DialogWindowFollowsScreenSize
 import com.eventmanager.app.ui.components.settings.PillTone
 import com.eventmanager.app.ui.components.settings.pillColors
+import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -162,6 +164,9 @@ import org.jetbrains.compose.resources.stringResource
 /** Width from which the sheet is a side panel over the board instead of a full-screen dialog. */
 private val PANEL_MIN_WIDTH = 840.dp
 private val PANEL_WIDTH = 452.dp
+
+/** Below this width the sheet's rows put their buttons under their text. */
+private val COMPACT_WIDTH = 600.dp
 private const val NOTE_SAVE_DELAY_MS = 800L
 private val BlockShape = RoundedCornerShape(16.dp)
 private val PanelEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
@@ -210,6 +215,7 @@ internal fun OnboardingAvatar(name: String, unseen: Boolean, size: Dp) {
  */
 @Composable
 internal fun OnboardingPersonSheetHost(
+    viewModel: EventManagerViewModel,
     openId: String?,
     people: List<OnboardingPerson>,
     board: OnboardingBoard,
@@ -218,6 +224,9 @@ internal fun OnboardingPersonSheetHost(
     editable: Boolean,
     service: OnboardingService,
     onClose: () -> Unit,
+    onSendForm: (OnboardingPerson) -> Unit,
+    onShowLink: (OnboardingPerson) -> Unit,
+    onReview: (SignupFormView) -> Unit,
 ) {
     val person = openId?.let { id -> people.firstOrNull { it.id == id } }
     LaunchedEffect(openId, person == null) {
@@ -235,6 +244,7 @@ internal fun OnboardingPersonSheetHost(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= PANEL_MIN_WIDTH
+        val compact = maxWidth < COMPACT_WIDTH
         // The id stays shown while the panel slides out; the person is still read live.
         val last = remember { arrayOfNulls<String>(1) }
         if (openId != null) last[0] = openId
@@ -244,6 +254,7 @@ internal fun OnboardingPersonSheetHost(
             if (shown != null) {
                 key(shown.id) {
                     PersonSheet(
+                        viewModel = viewModel,
                         person = shown,
                         board = board,
                         columns = columns,
@@ -251,8 +262,12 @@ internal fun OnboardingPersonSheetHost(
                         editable = editable,
                         service = service,
                         wide = isWide,
+                        compact = compact,
                         onClose = onClose,
                         refocus = refocus,
+                        onSendForm = { onSendForm(shown) },
+                        onShowLink = { onShowLink(shown) },
+                        onReview = onReview,
                     )
                 }
             }
@@ -347,6 +362,7 @@ private class SheetDraft(note: String) {
 
 @Composable
 private fun PersonSheet(
+    viewModel: EventManagerViewModel,
     person: OnboardingPerson,
     board: OnboardingBoard,
     columns: List<BoardColumn>,
@@ -354,8 +370,12 @@ private fun PersonSheet(
     editable: Boolean,
     service: OnboardingService,
     wide: Boolean,
+    compact: Boolean,
     onClose: () -> Unit,
     refocus: () -> Unit,
+    onSendForm: () -> Unit,
+    onShowLink: () -> Unit,
+    onReview: (SignupFormView) -> Unit,
 ) {
     val id = person.id
     val draft = remember(id) { SheetDraft(person.note) }
@@ -519,6 +539,17 @@ private fun PersonSheet(
                     }
                 }
             }
+            OnboardingAccountBlock(
+                viewModel = viewModel,
+                service = service,
+                person = person,
+                fields = fields,
+                compact = compact,
+                enabled = editable,
+                onSendForm = onSendForm,
+                onShowLink = onShowLink,
+                onReview = onReview,
+            )
             if (showOtherAnswers(content, editable)) {
                 Section(stringResource(Res.string.onboarding_other_answers), soft = true) {
                     Block {
@@ -732,7 +763,7 @@ private fun ColumnSelector(board: OnboardingBoard, currentId: String, enabled: B
 }
 
 @Composable
-private fun Section(title: String, soft: Boolean, content: @Composable () -> Unit) {
+internal fun Section(title: String, soft: Boolean, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
         Text(
             title,
@@ -746,7 +777,7 @@ private fun Section(title: String, soft: Boolean, content: @Composable () -> Uni
 }
 
 @Composable
-private fun Block(content: @Composable ColumnScope.() -> Unit) {
+internal fun Block(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().clip(BlockShape).background(MaterialTheme.colorScheme.surfaceContainerLow),
         content = content,
@@ -754,7 +785,7 @@ private fun Block(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun RowDivider() {
+internal fun RowDivider() {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 }
 

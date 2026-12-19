@@ -65,7 +65,9 @@ import com.eventmanager.app.data.remote.FirebaseSyncTransport
 import com.eventmanager.app.data.remote.NOCTULIST_FIRESTORE_RULES_VERSION
 import com.eventmanager.app.data.update.RequiredUpdateLock
 import com.eventmanager.app.data.utils.NanoIdGenerator
+import com.eventmanager.app.onboarding.AccountDisplay
 import com.eventmanager.app.onboarding.CheckAbility
+import com.eventmanager.app.onboarding.accountState
 import com.eventmanager.app.onboarding.OnboardingBoard
 import com.eventmanager.app.onboarding.checkLine
 import com.eventmanager.app.onboarding.checkStatus
@@ -99,6 +101,7 @@ import com.eventmanager.app.resources.onboarding_unavailable
 import com.eventmanager.app.resources.save
 import com.eventmanager.app.resources.update_required_message
 import com.eventmanager.app.ui.components.settings.SettingsNotice
+import com.eventmanager.app.ui.components.settings.rememberMinuteClock
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -356,6 +359,13 @@ private fun BoardContent(
         if (query.isBlank()) all else boardColumns(board, people, fields, query)
     }
     val names = remember(people, fields) { people.associate { it.id to displayName(it, fields) } }
+    val forms by viewModel.signupForms.collectAsState()
+    val formsLoaded by viewModel.signupFormsLoaded.collectAsState()
+    val now = rememberMinuteClock()
+    val accounts = remember(people, forms, formsLoaded, now) {
+        val byId = forms.associateBy { it.formId }
+        people.associate { it.id to accountState(it.account, byId[it.account.formId], formsLoaded, now) }
+    }
     val activeCount = all.sumOf { it.cards.size }
     val shownCount = shown.sumOf { it.cards.size }
     val archiveCount = people.count { it.status == OnboardingStatus.ARCHIVED }
@@ -407,6 +417,7 @@ private fun BoardContent(
         arrivalColumnId = board.arrivalColumnId,
         checks = board.checks,
         nameOf = { names[it.id].orEmpty() },
+        accountOf = { accounts[it.id] ?: AccountDisplay.NONE },
     )
 
     val drag = remember(service) { OnboardingDragState() }
@@ -482,6 +493,7 @@ private fun BoardContent(
             )
         }
         OnboardingPersonSheetHost(
+            viewModel = viewModel,
             openId = openId,
             people = people,
             board = board,
@@ -490,6 +502,9 @@ private fun BoardContent(
             editable = editable,
             service = service,
             onClose = { openId = null },
+            onSendForm = {}, // Task 8
+            onShowLink = {}, // Task 8
+            onReview = {}, // Task 9
         )
     }
 

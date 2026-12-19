@@ -375,6 +375,7 @@ internal fun BoxScope.OnboardingDragOverlay(state: OnboardingDragState, content:
         OnboardingCard(
             person = card.person,
             name = content.nameOf(card.person),
+            account = content.accountOf(card.person),
             checks = content.checks,
             enabled = false,
             onOpen = {},

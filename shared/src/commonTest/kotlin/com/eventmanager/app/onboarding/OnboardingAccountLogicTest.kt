@@ -203,4 +203,37 @@ class OnboardingAccountLogicTest {
         assertEquals(listOf("mail1", "both", "mail2"), matches.map { it.volunteer.id })
         assertEquals(DuplicateReason.BOTH, matches[1].reason)
     }
+
+    // ---- Actions of the block « Comptes » ----
+
+    @Test
+    fun aCardWithoutAccountOffersTheFormAndTheHand() {
+        assertEquals(listOf(AccountAction.SEND_FORM, AccountAction.CREATE_BY_HAND), accountActions(AccountDisplay.NONE))
+    }
+
+    @Test
+    fun aSentFormOffersItsLinkAndItsCancellation() {
+        assertEquals(
+            listOf(AccountAction.SHOW_LINK, AccountAction.CANCEL_FORM, AccountAction.CREATE_BY_HAND),
+            accountActions(AccountDisplay.FORM_SENT),
+        )
+    }
+
+    @Test
+    fun anExpiredOrRefusedCardOffersToSendAgain() {
+        val again = listOf(AccountAction.SEND_FORM, AccountAction.CREATE_BY_HAND)
+        assertEquals(again, accountActions(AccountDisplay.LINK_EXPIRED))
+        assertEquals(again, accountActions(AccountDisplay.REFUSED))
+    }
+
+    @Test
+    fun aPendingRequestOnlyOffersToReview() {
+        assertEquals(listOf(AccountAction.REVIEW), accountActions(AccountDisplay.TO_REVIEW))
+        assertEquals(emptyList(), accountActions(AccountDisplay.CREATING))
+    }
+
+    @Test
+    fun anActiveCardOffersNothing() {
+        assertEquals(emptyList(), accountActions(AccountDisplay.ACTIVE))
+    }
 }

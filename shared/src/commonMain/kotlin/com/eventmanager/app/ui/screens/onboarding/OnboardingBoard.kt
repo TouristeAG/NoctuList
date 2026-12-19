@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.eventmanager.app.onboarding.AccountDisplay
 import com.eventmanager.app.onboarding.BoardColumn
 import com.eventmanager.app.onboarding.OnboardingCheck
 import com.eventmanager.app.onboarding.OnboardingColumn
@@ -99,6 +100,8 @@ internal class OnboardingBoardContent(
     val arrivalColumnId: String,
     val checks: List<OnboardingCheck>,
     val nameOf: (OnboardingPerson) -> String,
+    /** Where each person's NoctuList account stands, for the card's label. */
+    val accountOf: (OnboardingPerson) -> AccountDisplay = { AccountDisplay.NONE },
 )
 
 /** Everything a click on the board can do. Each one is ignored by the board while it is read-only. */
@@ -370,6 +373,7 @@ internal fun OnboardingBoardColumn(
                 OnboardingCard(
                     person = person,
                     name = content.nameOf(person),
+                    account = content.accountOf(person),
                     checks = content.checks,
                     enabled = enabled,
                     onOpen = { actions.onOpen(person) },

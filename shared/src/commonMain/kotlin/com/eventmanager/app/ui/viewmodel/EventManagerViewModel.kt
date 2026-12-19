@@ -4776,8 +4776,8 @@ class EventManagerViewModel(
     /**
      * « Créer à la main »: saves the volunteer (with its portal access when [createPortalAccess]), then marks the card.
      * First: the card was updated. Second: the portal access opened, null when none was asked and the volunteer was
-     * saved; `Failed("LOCKED")` or `Failed("SAVE_FAILED")` when the volunteer was not saved. Nothing is saved while the
-     * card's request waits for validation.
+     * saved; `Failed("LOCKED")`, `Failed("SAVE_FAILED")` or `Failed("UNAVAILABLE")` (refused by the guards) when the
+     * volunteer was not saved. Nothing is saved while the card's request waits for validation.
      */
     suspend fun createVolunteerFromCard(
         personId: String,
@@ -4785,8 +4785,9 @@ class EventManagerViewModel(
         photo: ByteArray?,
         createPortalAccess: Boolean,
     ): Pair<Boolean, PortalGrantResult?> {
-        val actions = onboardingAccountActions() ?: return false to null
-        if (!actions.mayMarkActive(personId)) return false to null
+        // Refused before anything is saved: reported as not saved, so the window never says the volunteer exists.
+        val actions = onboardingAccountActions() ?: return false to PortalGrantResult.Failed("UNAVAILABLE")
+        if (!actions.mayMarkActive(personId)) return false to PortalGrantResult.Failed("UNAVAILABLE")
         if (createPortalAccess) {
             var marked = false
             val grant = saveVolunteerWithPortalAccess(volunteer, photo) { saved ->

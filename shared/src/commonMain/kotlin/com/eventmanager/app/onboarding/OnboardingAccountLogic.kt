@@ -38,6 +38,21 @@ fun accountState(account: OnboardingAccount, form: SignupFormView?, formsLoaded:
     return if (now >= account.at + VolunteerSignupForm.VALIDITY_MILLIS) AccountDisplay.LINK_EXPIRED else AccountDisplay.FORM_SENT
 }
 
+/** What the block « Comptes » offers for the NoctuList account. */
+enum class AccountAction { SEND_FORM, CREATE_BY_HAND, SHOW_LINK, CANCEL_FORM, REVIEW }
+
+/**
+ * The actions of the NoctuList row, the first one being the main one. A request in review or being created offers
+ * neither « Créer à la main » nor a new form: the view model refuses both while the form is answered.
+ */
+fun accountActions(display: AccountDisplay): List<AccountAction> = when (display) {
+    AccountDisplay.NONE, AccountDisplay.LINK_EXPIRED, AccountDisplay.REFUSED ->
+        listOf(AccountAction.SEND_FORM, AccountAction.CREATE_BY_HAND)
+    AccountDisplay.FORM_SENT -> listOf(AccountAction.SHOW_LINK, AccountAction.CANCEL_FORM, AccountAction.CREATE_BY_HAND)
+    AccountDisplay.TO_REVIEW -> listOf(AccountAction.REVIEW)
+    AccountDisplay.CREATING, AccountDisplay.ACTIVE -> emptyList()
+}
+
 /** Merge patch of the card: all five keys of `noctulist`, so no stale value survives, and `lastModified`. */
 fun accountPatch(account: OnboardingAccount, now: Long): Map<String, Any?> = mapOf(
     "noctulist" to accountToMap(account),

@@ -23,6 +23,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.automirrored.outlined.Rule
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.HourglassTop
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -42,17 +47,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.eventmanager.app.onboarding.AccountDisplay
 import com.eventmanager.app.onboarding.OnboardingCheck
 import com.eventmanager.app.onboarding.OnboardingColumn
 import com.eventmanager.app.onboarding.OnboardingPerson
 import com.eventmanager.app.onboarding.initials
 import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.onboarding_badge_active
+import com.eventmanager.app.resources.onboarding_badge_creating
+import com.eventmanager.app.resources.onboarding_badge_expired
+import com.eventmanager.app.resources.onboarding_badge_form_sent
+import com.eventmanager.app.resources.onboarding_badge_refused
+import com.eventmanager.app.resources.onboarding_badge_to_review
 import com.eventmanager.app.resources.onboarding_move_to
 import com.eventmanager.app.resources.onboarding_no_name
 import com.eventmanager.app.ui.components.settings.PillTone
@@ -85,6 +98,7 @@ fun OnboardingCard(
     onMoveTo: (columnId: String) -> Unit,
     modifier: Modifier = Modifier,
     dragModifier: Modifier = Modifier,
+    account: AccountDisplay = AccountDisplay.NONE,
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < 0.5f
@@ -158,6 +172,51 @@ fun OnboardingCard(
                 }
             }
         }
+        if (account != AccountDisplay.NONE) {
+            AccountLabel(account, Modifier.padding(top = if (checks.isEmpty()) 0.dp else 4.dp, bottom = 8.dp))
+        }
+    }
+}
+
+/**
+ * Where the person's NoctuList account stands, under the name and the checks: neutral while a form
+ * runs, amber when the link expired or a request waits, green once active, red when refused. One
+ * line, never cut: every locale's label is short.
+ */
+@Composable
+private fun AccountLabel(account: AccountDisplay, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val (container, content) = when (account) {
+        AccountDisplay.FORM_SENT, AccountDisplay.CREATING, AccountDisplay.NONE -> pillColors(PillTone.NEUTRAL).let { it.container to it.content }
+        AccountDisplay.LINK_EXPIRED, AccountDisplay.TO_REVIEW -> pillColors(PillTone.ATTENTION).let { it.container to it.content }
+        AccountDisplay.ACTIVE -> pillColors(PillTone.OK).let { it.container to it.content }
+        // The dark error container is a loud red: a muted one, as the other pills of the dark theme.
+        AccountDisplay.REFUSED -> if (scheme.surface.luminance() < 0.5f) Color(0xFF4A2222) to scheme.error else scheme.errorContainer to scheme.onErrorContainer
+    }
+    val (icon, label) = when (account) {
+        AccountDisplay.FORM_SENT, AccountDisplay.NONE -> Icons.AutoMirrored.Outlined.Send to Res.string.onboarding_badge_form_sent
+        AccountDisplay.LINK_EXPIRED -> Icons.Outlined.LinkOff to Res.string.onboarding_badge_expired
+        AccountDisplay.TO_REVIEW -> Icons.AutoMirrored.Outlined.Rule to Res.string.onboarding_badge_to_review
+        AccountDisplay.CREATING -> Icons.Outlined.HourglassTop to Res.string.onboarding_badge_creating
+        AccountDisplay.ACTIVE -> Icons.Filled.Check to Res.string.onboarding_badge_active
+        AccountDisplay.REFUSED -> Icons.Outlined.Block to Res.string.onboarding_badge_refused
+    }
+    Row(
+        modifier = modifier
+            .background(container, ChipShape)
+            .padding(start = 6.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(14.dp))
+        Text(
+            stringResource(label),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = content,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

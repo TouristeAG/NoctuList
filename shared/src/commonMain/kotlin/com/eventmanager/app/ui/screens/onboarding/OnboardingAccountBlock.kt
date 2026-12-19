@@ -1,0 +1,623 @@
+package com.eventmanager.app.ui.screens.onboarding
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.HowToReg
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.eventmanager.app.data.models.Volunteer
+import com.eventmanager.app.onboarding.AccountAction
+import com.eventmanager.app.onboarding.AccountDisplay
+import com.eventmanager.app.onboarding.DuplicateReason
+import com.eventmanager.app.onboarding.OnboardingAccount
+import com.eventmanager.app.onboarding.OnboardingField
+import com.eventmanager.app.onboarding.OnboardingPerson
+import com.eventmanager.app.onboarding.OnboardingService
+import com.eventmanager.app.onboarding.VolunteerMatch
+import com.eventmanager.app.onboarding.accountActions
+import com.eventmanager.app.onboarding.accountState
+import com.eventmanager.app.onboarding.volunteerDraft
+import com.eventmanager.app.onboarding.volunteerMatches
+import com.eventmanager.app.portal.PortalGrantResult
+import com.eventmanager.app.portal.SignupFormView
+import com.eventmanager.app.portal.VolunteerSignupForm
+import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.back
+import com.eventmanager.app.resources.cancel
+import com.eventmanager.app.resources.onboarding_account_action_failed
+import com.eventmanager.app.resources.onboarding_account_active
+import com.eventmanager.app.resources.onboarding_account_by_hand
+import com.eventmanager.app.resources.onboarding_account_cancel_confirm
+import com.eventmanager.app.resources.onboarding_account_cancel_form
+import com.eventmanager.app.resources.onboarding_account_card_not_saved
+import com.eventmanager.app.resources.onboarding_account_creating
+import com.eventmanager.app.resources.onboarding_account_expired
+import com.eventmanager.app.resources.onboarding_account_form_unavailable
+import com.eventmanager.app.resources.onboarding_account_noctulist
+import com.eventmanager.app.resources.onboarding_account_none
+import com.eventmanager.app.resources.onboarding_account_profile
+import com.eventmanager.app.resources.onboarding_account_refused
+import com.eventmanager.app.resources.onboarding_account_review
+import com.eventmanager.app.resources.onboarding_account_send_form
+import com.eventmanager.app.resources.onboarding_account_sent
+import com.eventmanager.app.resources.onboarding_account_show_link
+import com.eventmanager.app.resources.onboarding_account_to_review
+import com.eventmanager.app.resources.onboarding_accounts
+import com.eventmanager.app.resources.onboarding_duplicate_both
+import com.eventmanager.app.resources.onboarding_duplicate_confirm
+import com.eventmanager.app.resources.onboarding_duplicate_confirm_button
+import com.eventmanager.app.resources.onboarding_duplicate_email
+import com.eventmanager.app.resources.onboarding_duplicate_link
+import com.eventmanager.app.resources.onboarding_duplicate_phone
+import com.eventmanager.app.resources.onboarding_duplicate_title
+import com.eventmanager.app.ui.components.PortalGrantResultDialog
+import com.eventmanager.app.ui.components.rememberProfilePhotosUploadEnabled
+import com.eventmanager.app.ui.components.rememberVolunteerPortalEnabled
+import com.eventmanager.app.ui.components.settings.PillTone
+import com.eventmanager.app.ui.components.settings.pillColors
+import com.eventmanager.app.ui.components.settings.rememberMinuteClock
+import com.eventmanager.app.ui.screens.AddVolunteerDialog
+import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+/** From this width of the block, the buttons sit at the end of the text instead of under it. */
+private val ACCOUNT_WIDE_MIN = 420.dp
+
+/** Start of the texts in a row: the 20 dp icon and its 14 dp gap. Buttons and lines under the text start there too. */
+private val TEXT_INSET = 34.dp
+
+/**
+ * Narrower than this, the buttons under the text start under the icon instead: on a phone the indent
+ * would push « Annuler le formulaire » to a line of its own.
+ */
+private val BUTTONS_INDENT_MIN = 380.dp
+
+private val BannerShape = RoundedCornerShape(16.dp)
+
+/** The code of `createVolunteerFromCard` when its guards refused before saving anything. */
+private const val UNAVAILABLE = "UNAVAILABLE"
+
+/**
+ * The account actions outlive the sheet: a volunteer being saved when the sheet closes still gets
+ * its card marked.
+ */
+private val accountWrites = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+/** A line the block shows after an action of its own. */
+internal enum class AccountNotice { CARD_NOT_SAVED, FAILED }
+
+/** The dates the NoctuList row can show, from the form when it is there, otherwise from the card. */
+internal data class AccountDates(val sent: Long, val until: Long, val filled: Long, val since: Long, val refused: Long)
+
+internal fun accountDates(account: OnboardingAccount, form: SignupFormView?): AccountDates {
+    val own = form?.takeIf { it.formId == account.formId && account.formId.isNotBlank() }
+    val sent = own?.createdAt?.takeIf { it > 0L } ?: account.at
+    return AccountDates(
+        sent = sent,
+        until = own?.expiresAtMillis?.takeIf { it > 0L } ?: (sent + VolunteerSignupForm.VALIDITY_MILLIS),
+        filled = own?.submittedAt?.takeIf { it > 0L } ?: account.at,
+        since = account.at,
+        refused = own?.refusedAt?.takeIf { it > 0L } ?: account.at,
+    )
+}
+
+/** The name a volunteer is shown with in the block: first name and last-name letters. */
+internal fun volunteerLabel(volunteer: Volunteer): String = "${volunteer.name} ${volunteer.lastNameAbbreviation}".trim()
+
+/**
+ * The section « Comptes » of the fiche: the banner « Déjà bénévole » when the card's e-mail or phone
+ * belongs to a volunteer, then the NoctuList row with the account's state and its actions. [enabled]
+ * false (update lock, offline) disables every button; the sheet's read-only line says why.
+ * [onSendForm], [onShowLink] and [onReview] open the windows of the form and of the review.
+ */
+@Composable
+internal fun OnboardingAccountBlock(
+    viewModel: EventManagerViewModel,
+    service: OnboardingService,
+    person: OnboardingPerson,
+    fields: List<OnboardingField>,
+    compact: Boolean,
+    enabled: Boolean,
+    onSendForm: () -> Unit,
+    onShowLink: () -> Unit,
+    onReview: (SignupFormView) -> Unit,
+) {
+    val forms by viewModel.signupForms.collectAsState()
+    val formsLoaded by viewModel.signupFormsLoaded.collectAsState()
+    val duplicatesOn by viewModel.onboardingDuplicatesEnabled.collectAsState()
+    val volunteers by viewModel.volunteers.collectAsState()
+    val autoAccess by viewModel.volunteerPortalAutoAccess.collectAsState()
+    val portalEnabled = rememberVolunteerPortalEnabled(viewModel)
+    val photosEnabled = rememberProfilePhotosUploadEnabled(viewModel)
+    val now = rememberMinuteClock()
+    val readOnly = rememberOnboardingReadOnlyReason(viewModel)
+
+    val account = person.account
+    val form = forms.firstOrNull { account.formId.isNotBlank() && it.formId == account.formId }
+    val display = accountState(account, form, formsLoaded, now)
+    val matches = remember(person, fields, volunteers, service.orgId) {
+        volunteerMatches(person, fields, volunteers, service.orgId)
+    }
+    val profile = account.volunteerId.takeIf { it.isNotBlank() }?.let { id -> volunteers.firstOrNull { it.id == id } }
+    val id = person.id
+
+    var busy by remember(id) { mutableStateOf(false) }
+    var notice by remember(id) { mutableStateOf<AccountNotice?>(null) }
+    var confirmCancel by remember(id) { mutableStateOf(false) }
+    var confirmLink by remember(id) { mutableStateOf<Volunteer?>(null) }
+    var adding by remember(id) { mutableStateOf(false) }
+    var grant by remember(id) { mutableStateOf<Pair<Volunteer, PortalGrantResult>?>(null) }
+
+    fun act(block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        notice = null
+        accountWrites.launch {
+            try {
+                block()
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    OnboardingAccountSection(
+        display = display,
+        dates = accountDates(account, form),
+        profileName = profile?.let(::volunteerLabel),
+        matches = if (duplicatesOn) matches else emptyList(),
+        linkAvailable = viewModel.isVolunteerSignupLinkAvailable(),
+        enabled = enabled && !busy,
+        notice = notice,
+        readOnlyReason = readOnly?.takeIf { !enabled }?.let { stringResource(onboardingReadOnlyMessage(it)) },
+        compact = compact,
+        onAction = { action ->
+            when (action) {
+                AccountAction.SEND_FORM -> onSendForm()
+                AccountAction.SHOW_LINK -> onShowLink()
+                AccountAction.REVIEW -> form?.let(onReview)
+                AccountAction.CANCEL_FORM -> confirmCancel = true
+                AccountAction.CREATE_BY_HAND -> adding = true
+            }
+        },
+        onLink = { confirmLink = it },
+    )
+
+    if (confirmCancel) {
+        AlertDialog(
+            onDismissRequest = { confirmCancel = false },
+            text = { Text(stringResource(Res.string.onboarding_account_cancel_confirm), style = MaterialTheme.typography.bodyLarge) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmCancel = false
+                    val formId = account.formId
+                    act {
+                        if (!viewModel.cancelOnboardingForm(id)) {
+                            // Refused because the form was answered meanwhile: the row already says so.
+                            val answered = viewModel.signupForms.value
+                                .firstOrNull { it.formId == formId }
+                                ?.let { it.status != VolunteerSignupForm.STATUS_OPEN } == true
+                            if (!answered) notice = AccountNotice.FAILED
+                        }
+                    }
+                }) {
+                    Text(stringResource(Res.string.onboarding_account_cancel_form), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(stringResource(Res.string.back)) } },
+        )
+    }
+
+    confirmLink?.let { volunteer ->
+        AlertDialog(
+            onDismissRequest = { confirmLink = null },
+            text = {
+                Text(
+                    stringResource(Res.string.onboarding_duplicate_confirm, volunteerLabel(volunteer)),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmLink = null
+                    act { if (!viewModel.linkOnboardingPerson(id, volunteer.id)) notice = AccountNotice.FAILED }
+                }) { Text(stringResource(Res.string.onboarding_duplicate_confirm_button)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmLink = null }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+
+    if (adding) {
+        AddVolunteerDialog(
+            onDismiss = { adding = false },
+            profilePhotosEnabled = photosEnabled,
+            portalAccessAvailable = portalEnabled,
+            portalAccessAlways = autoAccess,
+            initial = remember(person, fields) { volunteerDraft(person, fields) },
+            onConfirm = { name, abbreviation, email, phone, dateOfBirth, gender, photo, createPortalAccess ->
+                adding = false
+                val volunteer = Volunteer(
+                    name = name,
+                    lastNameAbbreviation = abbreviation,
+                    email = email,
+                    phoneNumber = phone,
+                    dateOfBirth = dateOfBirth,
+                    gender = gender,
+                )
+                act {
+                    val (marked, result) = viewModel.createVolunteerFromCard(id, volunteer, photo, createPortalAccess)
+                    when {
+                        // Not saved: the window of the Volunteers screen says so when an access was asked.
+                        result is PortalGrantResult.Failed && createPortalAccess && result.code != UNAVAILABLE ->
+                            grant = volunteer to result
+                        result is PortalGrantResult.Failed -> notice = AccountNotice.FAILED
+                        else -> {
+                            if (result != null) grant = volunteer to result
+                            if (!marked) notice = AccountNotice.CARD_NOT_SAVED
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    grant?.let { (volunteer, result) ->
+        PortalGrantResultDialog(viewModel, volunteer, result, onDismiss = { grant = null })
+    }
+}
+
+/**
+ * What the section shows, apart from the view model: the banner (only for the states where a card
+ * can still be linked), the NoctuList row, the line saying why the form cannot be sent, and the
+ * [notice] of the last action.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun OnboardingAccountSection(
+    display: AccountDisplay,
+    dates: AccountDates,
+    profileName: String?,
+    matches: List<VolunteerMatch>,
+    linkAvailable: Boolean,
+    enabled: Boolean,
+    notice: AccountNotice?,
+    compact: Boolean,
+    onAction: (AccountAction) -> Unit,
+    onLink: (Volunteer) -> Unit,
+    /** Why every button is off (update lock, offline): the full-screen sheet of a phone hides the board's line. */
+    readOnlyReason: String? = null,
+) {
+    val formatDate = rememberOnboardingDateFormatter()
+    val showBanner = matches.isNotEmpty() &&
+        display != AccountDisplay.ACTIVE && display != AccountDisplay.TO_REVIEW && display != AccountDisplay.CREATING
+    Section(stringResource(Res.string.onboarding_accounts), soft = false) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wide = !compact && maxWidth >= ACCOUNT_WIDE_MIN
+            val buttonsMax = maxWidth * 0.55f
+            val buttonsIndent = if (maxWidth >= BUTTONS_INDENT_MIN) TEXT_INSET - 4.dp else 0.dp
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (showBanner) {
+                    DuplicateBanner(matches = matches, wide = wide, buttonsMax = buttonsMax, enabled = enabled, onLink = onLink)
+                }
+                Block {
+                    NoctuListRow(
+                        display = display,
+                        line = statusLine(display, dates, formatDate),
+                        profileName = profileName?.takeIf { display == AccountDisplay.ACTIVE },
+                        actions = accountActions(display),
+                        linkAvailable = linkAvailable,
+                        enabled = enabled,
+                        notice = notice,
+                        readOnlyReason = readOnlyReason?.takeIf { showBanner || accountActions(display).isNotEmpty() },
+                        wide = wide,
+                        buttonsMax = buttonsMax,
+                        buttonsIndent = buttonsIndent,
+                        onAction = onAction,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun statusLine(display: AccountDisplay, dates: AccountDates, formatDate: (Long) -> String): String = when (display) {
+    AccountDisplay.NONE -> stringResource(Res.string.onboarding_account_none)
+    AccountDisplay.FORM_SENT -> stringResource(Res.string.onboarding_account_sent, formatDate(dates.sent), formatDate(dates.until))
+    AccountDisplay.LINK_EXPIRED -> stringResource(Res.string.onboarding_account_expired)
+    AccountDisplay.TO_REVIEW -> stringResource(Res.string.onboarding_account_to_review, formatDate(dates.filled))
+    AccountDisplay.CREATING -> stringResource(Res.string.onboarding_account_creating)
+    AccountDisplay.ACTIVE -> stringResource(Res.string.onboarding_account_active, formatDate(dates.since))
+    AccountDisplay.REFUSED -> stringResource(Res.string.onboarding_account_refused, formatDate(dates.refused))
+}
+
+/** The colour of the state line: green once active, amber while the request waits for the admin. */
+@Composable
+private fun statusColor(display: AccountDisplay): Color = when (display) {
+    AccountDisplay.ACTIVE -> pillColors(PillTone.OK).content
+    AccountDisplay.TO_REVIEW -> pillColors(PillTone.ATTENTION).content
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NoctuListRow(
+    display: AccountDisplay,
+    line: String,
+    profileName: String?,
+    actions: List<AccountAction>,
+    linkAvailable: Boolean,
+    enabled: Boolean,
+    notice: AccountNotice?,
+    readOnlyReason: String?,
+    wide: Boolean,
+    buttonsMax: Dp,
+    buttonsIndent: Dp,
+    onAction: (AccountAction) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val texts: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier) {
+            Text(
+                stringResource(Res.string.onboarding_account_noctulist),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = scheme.onSurface,
+            )
+            Text(
+                line,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (display == AccountDisplay.TO_REVIEW) FontWeight.Medium else null,
+                color = statusColor(display),
+                modifier = Modifier.padding(top = 1.dp),
+            )
+            if (profileName != null) {
+                Text(
+                    stringResource(Res.string.onboarding_account_profile, profileName),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    val buttons: @Composable (Modifier, Arrangement.Horizontal) -> Unit = { modifier, arrangement ->
+        FlowRow(
+            modifier = modifier,
+            horizontalArrangement = arrangement,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            actions.forEachIndexed { index, action ->
+                AccountButton(
+                    action = action,
+                    primary = index == 0,
+                    enabled = enabled && (action != AccountAction.SEND_FORM || linkAvailable),
+                    onClick = { onAction(action) },
+                )
+            }
+        }
+    }
+    val unavailable = AccountAction.SEND_FORM in actions && !linkAvailable
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = if (wide) 10.dp else 16.dp, top = 12.dp, bottom = 12.dp)) {
+        Row(verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top) {
+            Icon(
+                Icons.Outlined.Badge,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = if (wide) 0.dp else 1.dp).size(20.dp),
+            )
+            Spacer(Modifier.width(14.dp))
+            texts(Modifier.weight(1f))
+            if (wide && actions.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                buttons(Modifier.widthIn(max = buttonsMax), Arrangement.spacedBy(4.dp, Alignment.End))
+            }
+        }
+        if (!wide && actions.isNotEmpty()) {
+            buttons(
+                Modifier.fillMaxWidth().padding(start = buttonsIndent, top = 8.dp),
+                Arrangement.spacedBy(4.dp),
+            )
+        }
+        if (unavailable) {
+            InfoLine(
+                text = stringResource(Res.string.onboarding_account_form_unavailable),
+                icon = Icons.Outlined.Info,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        if (readOnlyReason != null) {
+            InfoLine(text = readOnlyReason, icon = Icons.Outlined.Info, color = scheme.onSurfaceVariant)
+        }
+        if (notice != null) {
+            InfoLine(
+                text = stringResource(
+                    when (notice) {
+                        AccountNotice.CARD_NOT_SAVED -> Res.string.onboarding_account_card_not_saved
+                        AccountNotice.FAILED -> Res.string.onboarding_account_action_failed
+                    },
+                ),
+                icon = Icons.Outlined.ErrorOutline,
+                color = scheme.error,
+            )
+        }
+    }
+}
+
+/** A line under the row's text, at the text's start: why an action is unavailable, or what failed. */
+@Composable
+private fun InfoLine(text: String, icon: ImageVector, color: Color) {
+    Row(Modifier.padding(start = TEXT_INSET, top = 8.dp), verticalAlignment = Alignment.Top) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.padding(top = 1.dp).size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color)
+    }
+}
+
+private fun iconFor(action: AccountAction): ImageVector? = when (action) {
+    AccountAction.SEND_FORM -> Icons.AutoMirrored.Outlined.Send
+    AccountAction.SHOW_LINK -> Icons.Outlined.Link
+    AccountAction.REVIEW -> Icons.AutoMirrored.Outlined.FactCheck
+    AccountAction.CANCEL_FORM, AccountAction.CREATE_BY_HAND -> null
+}
+
+@Composable
+private fun labelFor(action: AccountAction): String = stringResource(
+    when (action) {
+        AccountAction.SEND_FORM -> Res.string.onboarding_account_send_form
+        AccountAction.CREATE_BY_HAND -> Res.string.onboarding_account_by_hand
+        AccountAction.SHOW_LINK -> Res.string.onboarding_account_show_link
+        AccountAction.CANCEL_FORM -> Res.string.onboarding_account_cancel_form
+        AccountAction.REVIEW -> Res.string.onboarding_account_review
+    },
+)
+
+/** The first action is tonal with its icon, the others are text buttons; « Annuler le formulaire » is neutral. */
+@Composable
+private fun AccountButton(action: AccountAction, primary: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val label = labelFor(action)
+    val icon = iconFor(action)
+    if (primary) {
+        FilledTonalButton(
+            onClick = onClick,
+            enabled = enabled,
+            contentPadding = PaddingValues(start = if (icon != null) 12.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.heightIn(min = 40.dp),
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }
+    } else {
+        TextButton(
+            onClick = onClick,
+            enabled = enabled,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            colors = if (action == AccountAction.CANCEL_FORM) {
+                ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                ButtonDefaults.textButtonColors()
+            },
+            modifier = Modifier.heightIn(min = 40.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** « Déjà bénévole »: one row per volunteer with the card's e-mail or phone, on the tertiary container. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DuplicateBanner(
+    matches: List<VolunteerMatch>,
+    wide: Boolean,
+    buttonsMax: Dp,
+    enabled: Boolean,
+    onLink: (Volunteer) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val content = scheme.onTertiaryContainer
+    Column(Modifier.fillMaxWidth().clip(BannerShape).background(scheme.tertiaryContainer)) {
+        matches.forEachIndexed { index, match ->
+            if (index > 0) HorizontalDivider(color = content.copy(alpha = 0.14f))
+            val reason = stringResource(
+                when (match.reason) {
+                    DuplicateReason.EMAIL -> Res.string.onboarding_duplicate_email
+                    DuplicateReason.PHONE -> Res.string.onboarding_duplicate_phone
+                    DuplicateReason.BOTH -> Res.string.onboarding_duplicate_both
+                },
+            )
+            val texts: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier) {
+                    Text(
+                        stringResource(Res.string.onboarding_duplicate_title, volunteerLabel(match.volunteer)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = content,
+                    )
+                    Text(reason, style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.8f))
+                }
+            }
+            val button: @Composable (Modifier) -> Unit = { modifier ->
+                TextButton(
+                    onClick = { onLink(match.volunteer) },
+                    enabled = enabled,
+                    contentPadding = PaddingValues(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = content),
+                    modifier = modifier.heightIn(min = 40.dp),
+                ) {
+                    Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(Res.string.onboarding_duplicate_link),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = if (wide) 8.dp else 16.dp, top = 12.dp, bottom = if (wide) 12.dp else 6.dp)) {
+                Row(verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top) {
+                    Icon(
+                        Icons.Outlined.HowToReg,
+                        contentDescription = null,
+                        tint = content,
+                        modifier = Modifier.padding(top = if (wide) 0.dp else 1.dp).size(20.dp),
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    texts(Modifier.weight(1f))
+                    if (wide) {
+                        Spacer(Modifier.width(8.dp))
+                        button(Modifier.widthIn(max = buttonsMax))
+                    }
+                }
+                if (!wide) button(Modifier.padding(start = TEXT_INSET - 10.dp, top = 4.dp))
+            }
+        }
+    }
+}
