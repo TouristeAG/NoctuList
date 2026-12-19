@@ -1,5 +1,8 @@
 package com.eventmanager.app.onboarding
 
+import com.eventmanager.app.onboarding.google.formsBatch
+import com.eventmanager.app.onboarding.google.parseFormsForm
+import com.eventmanager.app.onboarding.google.parseFormsResponses
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -218,6 +221,38 @@ class SharedOnboardingCasesTest {
         cases("parsedTimestamps").forEach {
             val ms = it.jsonObject.getValue("ms").let { v -> if (v is JsonNull) null else v.jsonPrimitive.long }
             assertEquals(ms, parseTimestamp(it.str("text"), java.time.ZoneId.of(it.str("zone"))), it.str("text"))
+        }
+    }
+
+    @Test
+    fun formsBodiesBecomeBatchesLikeTheSharedCases() {
+        cases("formsBatches").forEach {
+            val o = it.jsonObject
+            val note = it.str("note")
+            val form = parseFormsForm(o.getValue("form"))
+            val pages = o.getValue("pages").jsonArray.map { p -> parseFormsResponses(p) }
+            val expected = o.getValue("expected")
+            if (expected is JsonNull) {
+                assertTrue(form == null || pages.any { p -> p == null }, note)
+                return@forEach
+            }
+            val batch = formsBatch(it.str("formId"), form!!, pages.flatMap { p -> p!!.responses }, it.str("cursor"))
+            val e = expected.jsonObject
+            assertEquals(OnboardingSourceKind.GOOGLE_FORMS, batch.kind, note)
+            assertEquals(it.str("formId"), batch.sourceId, note)
+            assertEquals(e.str("title"), batch.title, note)
+            assertEquals(
+                e.getValue("questions").jsonArray.map { q -> OnboardingQuestion(q.jsonArray[0].jsonPrimitive.content, q.jsonArray[1].jsonPrimitive.content) },
+                batch.questions, note,
+            )
+            assertEquals(
+                e.getValue("responses").jsonArray.map { r ->
+                    RawResponse(r.str("id"), r.jsonObject.getValue("receivedAt").jsonPrimitive.long, answersOf(r))
+                },
+                batch.responses, note,
+            )
+            assertEquals(e.str("cursor"), batch.cursor, note)
+            assertTrue(batch.timestamped, note)
         }
     }
 }
