@@ -3,27 +3,27 @@ package com.eventmanager.app.onboarding
 import com.eventmanager.app.data.remote.firestoreMillis
 import com.eventmanager.app.portal.firestoreMillisOf
 
-private const val SCHEMA = 1L
+internal const val SCHEMA = 1L
 
 fun cleanText(value: String): String = value.trim().take(OnboardingLimits.TEXT)
 
-private fun Any?.asString(): String = this as? String ?: ""
+internal fun Any?.asString(): String = this as? String ?: ""
 
 /** A time or a count, as a number or as the digit string GitLive sometimes stores on desktop. */
-private fun Any?.asLong(): Long = firestoreMillisOf(this) ?: 0L
+internal fun Any?.asLong(): Long = firestoreMillisOf(this) ?: 0L
 
 private fun Any?.asDouble(): Double = (this as? Number)?.toDouble() ?: (this as? String)?.toDoubleOrNull() ?: 0.0
 
-private fun Any?.asMap(): Map<String, Any?>? {
+internal fun Any?.asMap(): Map<String, Any?>? {
     val raw = this as? Map<*, *> ?: return null
     return raw.entries.mapNotNull { (k, v) -> (k as? String)?.let { it to v } }.toMap()
 }
 
-private fun Any?.asList(): List<Any?> = (this as? List<*>) ?: emptyList()
+internal fun Any?.asList(): List<Any?> = (this as? List<*>) ?: emptyList()
 
-private fun schemaOk(map: Map<String, Any?>): Boolean = map["schema"].let { it != null && it.asLong() == SCHEMA }
+internal fun schemaOk(map: Map<String, Any?>): Boolean = map["schema"].let { it != null && it.asLong() == SCHEMA }
 
-private inline fun <reified E : Enum<E>> enumOrNull(name: Any?): E? =
+internal inline fun <reified E : Enum<E>> enumOrNull(name: Any?): E? =
     (name as? String)?.let { n -> enumValues<E>().firstOrNull { it.name == n } }
 
 private fun sourceToMap(source: OnboardingSource): Map<String, Any?> = mapOf(

@@ -1,0 +1,20 @@
+{
+  "docIds": [
+    { "kind": "GOOGLE_FORMS", "sourceId": "form-1", "responseId": "resp-1", "id": "r_2ffdc90e8fef9d8f426855da" },
+    { "kind": "GOOGLE_SHEETS", "sourceId": "sheet-1:0", "responseId": "12/12/2026 14:02:11", "id": "r_c57e4d242d2eb53a1b035679" },
+    { "kind": "CSV", "sourceId": "", "responseId": "12/12/2026 14:02:11#2", "id": "r_0759303150a579facd775e6b" },
+    { "kind": "WEBHOOK", "sourceId": "hook", "responseId": "abc", "id": "r_407ab353583c7152bcfca5e0" }
+  ],
+  "rowHashes": [
+    { "cells": [" Léa ", "Martin", "lea@example.org", "", ""], "hash": "a57d0d13b3fe0f757a7737ad33921c321df9b0d04ab159a77838222f1138ad61" }
+  ],
+  "fieldIds": [
+    { "key": "Prénom", "id": "q_e325bf8f903f" },
+    { "key": "7f3a2b1c", "id": "q_2ae6c08181c2" }
+  ],
+  "timestamps": [
+    { "text": "12/12/2026 14:02:11", "is": true }, { "text": " 2026-12-12T14:02:11Z", "is": true },
+    { "text": "12.12.2026, 14:02", "is": true }, { "text": "12/12/2026", "is": false },
+    { "text": "Léa", "is": false }, { "text": "2026", "is": false }, { "text": "", "is": false }
+  ]
+}

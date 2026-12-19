@@ -5,6 +5,11 @@ object OnboardingPaths {
     const val CONFIG = "onboardingConfig"
     const val BOARD = "board"
     const val FIELDS = "fields"
+    const val SOURCE = "source"
+    const val INTAKE = "intake"
+    const val SERVER = "server"
+    const val PRIVATE = "onboardingPrivate"
+    const val WEBHOOK = "webhook"
 
     /** Refused by the current rules for every read and write; see [OnboardingRulesProbe]. */
     const val RULES_PROBE = "rulesProbe"
@@ -15,6 +20,7 @@ object OnboardingLimits {
     const val CHECKS = 8
     const val FIELDS = 60
     const val TEXT = 2000
+    const val QUESTION_LABEL = 200
 }
 
 enum class OnboardingStatus { ACTIVE, ARCHIVED, DELETED }
