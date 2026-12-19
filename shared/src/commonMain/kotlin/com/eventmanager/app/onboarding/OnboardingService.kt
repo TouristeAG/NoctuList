@@ -254,6 +254,17 @@ class OnboardingService(
         return result
     }
 
+    /**
+     * Imports a CSV table: its columns are matched to the fields ([csvMapping]), the fields are saved when that
+     * changed them, then the rows become cards. The linked form and its cursor are not touched. Null when the
+     * fields had to change and could not be saved (nothing is imported).
+     */
+    suspend fun importCsv(batch: ImportBatch): ImportResult? {
+        val mapping = csvMapping(_fields.value, batch.questions)
+        if (mapping.fields != _fields.value && !saveFields(mapping.fields)) return null
+        return importBatch(batch.copy(keyToField = mapping.keyToField), ImportMode.NEW_ONLY, recordCheck = false)
+    }
+
     /** Stores a check that could not read the form. The cursor is not touched. */
     suspend fun recordCheckFailure(code: String): Boolean {
         if (!_loaded.value) return false

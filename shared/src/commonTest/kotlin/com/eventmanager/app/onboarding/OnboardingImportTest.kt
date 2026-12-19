@@ -574,4 +574,58 @@ class OnboardingImportTest {
         val fields = fieldsFromMap(gateway.docs[FIELDS_KEY]!!)!!
         assertEquals(setOf("why"), fields.map { it.sourceKey }.filter { it.isNotEmpty() }.toSet())
     }
+
+    private fun csvBatch(vararg rows: List<String>) =
+        tableBatch(OnboardingSourceKind.CSV, "", "inscrits.csv", rows.toList(), 1000L, java.time.ZoneOffset.UTC)!!
+
+    private val csvRows = arrayOf(
+        listOf("Prénom", "E-mail", "Allergies"),
+        listOf("Léa", "lea@a.ch", "noix"),
+        listOf("Tom", "tom@a.ch", ""),
+    )
+
+    @Test
+    fun aCsvImportedTwiceAddsNobody() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+
+        val first = service.importCsv(csvBatch(*csvRows))
+        assertEquals(ImportResult(2, 0, 0, 0), first)
+        gateway.pushAll()
+        val second = service.importCsv(csvBatch(*csvRows))
+        assertEquals(ImportResult(0, 0, 2, 0), second)
+        assertEquals(2, gateway.peopleDocs().size)
+
+        val lea = gateway.stored(responseDocId(OnboardingSourceKind.CSV, "", rowHash(csvRows[1])))!!
+        assertEquals("Léa", lea.fields["f_first"])
+        assertEquals("lea@a.ch", lea.fields["f_email"])
+        assertEquals("noix", lea.fields[questionFieldId("Allergies")])
+        assertEquals(OnboardingSourceKind.CSV, lea.source.kind)
+        val stored = fieldsFromMap(gateway.docs[FIELDS_KEY]!!)!!
+        assertTrue(stored.any { it.id == questionFieldId("Allergies") })
+    }
+
+    @Test
+    fun aCsvDoesNotTouchTheLinkedFormNorItsCursor() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        val source = gateway.docs[SOURCE_KEY]
+        val intake = gateway.docs[INTAKE_KEY]
+
+        assertEquals(ImportResult(2, 0, 0, 0), service.importCsv(csvBatch(*csvRows)))
+
+        assertEquals(source, gateway.docs[SOURCE_KEY])
+        assertEquals(intake, gateway.docs[INTAKE_KEY])
+    }
+
+    @Test
+    fun aCsvWhoseFieldsCannotBeSavedImportsNothing() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        gateway.docs[FIELDS_KEY] = mapOf("schema" to 99L)
+        gateway.push(CONFIG)
+
+        assertNull(service.importCsv(csvBatch(*csvRows)))
+        assertEquals(emptyList(), gateway.peopleDocs())
+    }
 }

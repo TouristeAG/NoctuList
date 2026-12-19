@@ -170,4 +170,43 @@ class SharedOnboardingCasesTest {
             assertEquals(o.getValue("cursor").jsonPrimitive.content, usableCursor(intake, source), "intake $i")
         }
     }
+
+    @Test
+    fun tablesBecomeBatchesLikeTheSharedCases() {
+        cases("tableBatches").forEachIndexed { i, it ->
+            val o = it.jsonObject
+            val rows = o.getValue("rows").jsonArray.map { r -> r.jsonArray.map { c -> c.jsonPrimitive.content } }
+            val batch = tableBatch(
+                OnboardingSourceKind.valueOf(it.str("kind")), it.str("sourceId"), it.str("title"), rows,
+                o.getValue("now").jsonPrimitive.long, java.time.ZoneOffset.UTC,
+            )
+            val expected = o.getValue("expected")
+            if (expected is JsonNull) {
+                assertEquals(null, batch, "table batch $i")
+                return@forEachIndexed
+            }
+            val e = expected.jsonObject
+            batch!!
+            assertEquals(
+                e.getValue("questions").jsonArray.map { q -> OnboardingQuestion(q.jsonArray[0].jsonPrimitive.content, q.jsonArray[1].jsonPrimitive.content) },
+                batch.questions, "table batch $i",
+            )
+            assertEquals(
+                e.getValue("responses").jsonArray.map { r ->
+                    RawResponse(r.str("id"), r.jsonObject.getValue("receivedAt").jsonPrimitive.long, answersOf(r))
+                },
+                batch.responses, "table batch $i",
+            )
+            assertEquals(e.str("cursor"), batch.cursor, "table batch $i")
+            assertEquals(e.getValue("timestamped").jsonPrimitive.boolean, batch.timestamped, "table batch $i")
+        }
+    }
+
+    @Test
+    fun timestampsAreParsedLikeTheSharedCases() {
+        cases("parsedTimestamps").forEach {
+            val ms = it.jsonObject.getValue("ms").let { v -> if (v is JsonNull) null else v.jsonPrimitive.long }
+            assertEquals(ms, parseTimestamp(it.str("text"), java.time.ZoneId.of(it.str("zone"))), it.str("text"))
+        }
+    }
 }
