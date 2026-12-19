@@ -7,6 +7,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicInteger
 
 /** What [OnboardingService.ensureDefaults] found or did. */
@@ -93,6 +95,9 @@ class OnboardingService(
     private val sourceEpoch = AtomicInteger(0)
 
     private val pendingLock = Any()
+
+    /** Serialises [linkSource] and [unlinkSource] for the whole switch. Never held by [importBatch]. */
+    private val switchMutex = Mutex()
 
     /**
      * The source this device is linking ("" when unlinking), from before the first write until the
@@ -269,34 +274,60 @@ class OnboardingService(
     }
 
     /** Adapts the fields to the form, stores it as the linked form and forgets the cursor. Imports nothing. */
-    suspend fun linkSource(batch: ImportBatch): Boolean {
-        if (!_loaded.value || _fieldsLocked.value) return false
-        if (batch.kind !in LINKABLE || idBlank(batch.sourceId)) return false
+    suspend fun linkSource(batch: ImportBatch): Boolean = switchMutex.withLock {
+        if (!_loaded.value || _fieldsLocked.value) return@withLock false
+        if (batch.kind !in LINKABLE || idBlank(batch.sourceId)) return@withLock false
         val source = OnboardingFormSource(batch.kind, batch.sourceId, batch.title, batch.questions, batch.timestamped)
         val key = onboardingSourceKey(source)
-        beginSwitch(key)
-        if (!saveFields(fieldsForSource(_fields.value, batch.questions, detachMissing = true))) return abandonSwitch(key)
-        val now = clock()
-        if (!write(OnboardingPaths.CONFIG, OnboardingPaths.SOURCE, formSourceToMap(source, now), merge = false)) return abandonSwitch(key)
-        settleSwitch()
-        return write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intakeToMap(OnboardingIntake(sourceKey = onboardingSourceKey(source)), now), merge = false)
+        switching(key) {
+            if (!saveFields(fieldsForSource(_fields.value, batch.questions, detachMissing = true))) return@switching false
+            val now = clock()
+            if (!write(OnboardingPaths.CONFIG, OnboardingPaths.SOURCE, formSourceToMap(source, now), merge = false)) return@switching false
+            sourceChanged()
+            write(OnboardingPaths.CONFIG, OnboardingPaths.INTAKE, intakeToMap(OnboardingIntake(sourceKey = key), now), merge = false)
+        }
     }
 
     /** Every field becomes a field filled by hand, then the linked form and its reception link are removed. */
-    suspend fun unlinkSource(): Boolean {
-        if (!_loaded.value || _fieldsLocked.value) return false
-        beginSwitch("")
-        if (!saveFields(fieldsForSource(_fields.value, emptyList(), detachMissing = true))) return abandonSwitch("")
-        val sourcePath = "${OnboardingPaths.CONFIG}/${OnboardingPaths.SOURCE}"
-        if (!guarded(sourcePath) { gateway.deleteDocument(orgId, OnboardingPaths.CONFIG, OnboardingPaths.SOURCE) }) {
-            return abandonSwitch("")
+    suspend fun unlinkSource(): Boolean = switchMutex.withLock {
+        if (!_loaded.value || _fieldsLocked.value) return@withLock false
+        switching("") {
+            if (!saveFields(fieldsForSource(_fields.value, emptyList(), detachMissing = true))) return@switching false
+            val sourcePath = "${OnboardingPaths.CONFIG}/${OnboardingPaths.SOURCE}"
+            if (!guarded(sourcePath) { gateway.deleteDocument(orgId, OnboardingPaths.CONFIG, OnboardingPaths.SOURCE) }) {
+                return@switching false
+            }
+            sourceChanged()
+            // Reserved to the organisation admin; a refusal leaves a key that no source uses any more.
+            guarded("${OnboardingPaths.PRIVATE}/${OnboardingPaths.WEBHOOK}") {
+                gateway.deleteDocument(orgId, OnboardingPaths.PRIVATE, OnboardingPaths.WEBHOOK)
+            }
+            true
         }
+    }
+
+    /** True once the running switch wrote or deleted the source. Only touched under [switchMutex]. */
+    @Volatile private var switchChangedSource = false
+
+    /** Called by a switch once its source write or delete succeeded: the pending key is then the listener's to settle. */
+    private fun sourceChanged() {
+        switchChangedSource = true
         settleSwitch()
-        // Reserved to the organisation admin; a refusal leaves a key that no source uses any more.
-        guarded("${OnboardingPaths.PRIVATE}/${OnboardingPaths.WEBHOOK}") {
-            gateway.deleteDocument(orgId, OnboardingPaths.PRIVATE, OnboardingPaths.WEBHOOK)
+    }
+
+    /**
+     * Runs one link or unlink with [key] pending. Until the source itself is changed, any way out (false,
+     * an error, a cancellation) gives the listener's view back, so the old form keeps importing.
+     * Only called under [switchMutex].
+     */
+    private suspend fun switching(key: String, body: suspend () -> Boolean): Boolean {
+        switchChangedSource = false
+        beginSwitch(key)
+        try {
+            return body()
+        } finally {
+            if (!switchChangedSource) abandonSwitch(key)
         }
-        return true
     }
 
     /** Before any write of a link or unlink: imports in flight stop, batches of the old form are refused. */

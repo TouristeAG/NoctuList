@@ -1,9 +1,14 @@
 package com.eventmanager.app.onboarding
 
 import com.eventmanager.app.portal.FakeGateway
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -522,5 +527,51 @@ class OnboardingImportTest {
         assertTrue(service.recordCheckFailure("HTTP_500"))
         gateway.push(CONFIG)
         assertEquals(FORM_1, service.intake.value?.sourceKey)
+    }
+
+    @Test
+    fun aCancelledLinkLeavesTheOldFormImporting() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        // The settings dialog is dismissed while the link waits on its fields write.
+        gateway.afterWrite = { key -> if (key == FIELDS_KEY) throw CancellationException("dismissed") }
+        assertFailsWith<CancellationException> { service.linkSource(batch(sourceId = "form-2")) }
+        assertFailsWith<CancellationException> { service.unlinkSource() }
+        gateway.afterWrite = null
+        gateway.push(CONFIG)
+
+        assertEquals("form-1", service.source.value?.sourceId)
+        assertEquals(1, service.importBatch(batch(lea), ImportMode.NEW_ONLY, recordCheck = false).created)
+    }
+
+    @Test
+    fun twoLinksBackToBackEndWithTheSecondForm() = runBlocking<Unit> {
+        val gateway = FakeGateway().apply { seedLinked() }
+        val service = started(gateway)
+        val gate = CompletableDeferred<Unit>()
+        var firstFieldsWrite = true
+        gateway.afterWrite = { key ->
+            if (key == FIELDS_KEY && firstFieldsWrite) {
+                firstFieldsWrite = false
+                gate.await()
+            }
+        }
+        val third = ImportBatch(
+            OnboardingSourceKind.GOOGLE_FORMS, "form-3", "Bénévoles",
+            listOf(OnboardingQuestion("why", "Pourquoi nous ?")), emptyList(), "",
+        )
+
+        val first = async { service.linkSource(batch(sourceId = "form-2")) }
+        yield()
+        val second = async { service.linkSource(third) }
+        yield()
+        gate.complete(Unit)
+
+        assertTrue(first.await())
+        assertTrue(second.await())
+        assertEquals("form-3", formSourceFromMap(gateway.docs[SOURCE_KEY]!!)!!.sourceId)
+        assertEquals("GOOGLE_FORMS|form-3", intakeFromMap(gateway.docs[INTAKE_KEY]!!)!!.sourceKey)
+        val fields = fieldsFromMap(gateway.docs[FIELDS_KEY]!!)!!
+        assertEquals(setOf("why"), fields.map { it.sourceKey }.filter { it.isNotEmpty() }.toSet())
     }
 }
