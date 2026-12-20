@@ -3884,6 +3884,10 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_workspace_see_help">Auxilium videre</string>
     <string name="onboarding_workspace_err_network">Nullus nexus. Iterum conare.</string>
     <string name="onboarding_workspace_err_not_found">Hoc rationarium apud Google iam non exstat.</string>
+    <string name="onboarding_workspace_reset_signed_in">Haec persona iam intravit. Tesseram suam apud Google mutare potest.</string>
+    <string name="onboarding_workspace_reset_admin">Hoc rationarium administrator Workspace est. Eius tessera hinc non mutatur.</string>
+    <string name="onboarding_workspace_reset_domain">Haec inscriptio in nullo dominio Workspace tui est.</string>
+    <string name="onboarding_workspace_reset_no_domains">Primum dominium Workspace tui in optionibus Noctuspace indica.</string>
     <string name="onboarding_workspace_err_failed">Google creationem recusavit (codex %1$d).</string>
     <string name="onboarding_workspace_not_allowed">Nunc fieri non potest. Nexum inspice et iterum conare.</string>
     <string name="onboarding_workspace_mail_subject">Rationarium tuum Google apud %1$s</string>

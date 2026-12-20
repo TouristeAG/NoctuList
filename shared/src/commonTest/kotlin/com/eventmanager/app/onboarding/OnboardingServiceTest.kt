@@ -139,6 +139,46 @@ class OnboardingServiceTest {
         assertEquals(setOf("checks", "lastModified"), check.keys)
     }
 
+    /**
+     * The rules let only an organisation admin change `workspace`. Every write a member makes from the board must
+     * therefore leave the key out: a merge of the changed keys, or a tombstone that drops the whole card.
+     */
+    @Test
+    fun aMembersCardWritesNeverCarryTheWorkspaceBlock() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        val ws = WorkspaceAccount(WorkspaceState.MAIL_SENT, "lea.martin@x.org", 5L, 6L)
+        val other = person("p2", column = "c_contacted", order = 1.0)
+        gateway.seed(
+            person("p1", fields = mapOf("f_first" to "Léa")).copy(workspace = ws),
+            other,
+            person("p3", kind = OnboardingSourceKind.GOOGLE_FORMS).copy(workspace = ws),
+        )
+        gateway.seedBoard()
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+        val before = gateway.payloads.size
+
+        assertTrue(service.movePerson("p1", "c_contacted", other, null))
+        assertTrue(service.setCheck("p1", "k_visit", true))
+        assertTrue(service.setField("p1", "f_first", "Lea"))
+        assertTrue(service.setNote("p1", "x"))
+        assertTrue(service.markSeen("p1"))
+        assertTrue(service.archive("p1"))
+        assertTrue(service.restore("p1"))
+        assertTrue(service.addPerson(mapOf("f_first" to "Ana")))
+        assertTrue(service.delete("p3"))
+
+        val written = gateway.payloads.drop(before)
+        assertEquals(9, written.size)
+        assertTrue(written.none { (_, data) -> "workspace" in data.keys }, written.map { it.second.keys }.toString())
+        assertEquals(ws, gateway.stored("p1")!!.workspace)
+        // The tombstone has no block left, and is a DELETED card: the one case the rules let a member drop it.
+        val tombstone = gateway.docs["$PEOPLE/p3"]!!
+        assertEquals(OnboardingStatus.DELETED.name, tombstone["status"])
+        assertFalse("workspace" in tombstone.keys)
+    }
+
     @Test
     fun movingACardSetsColumnOrderAndSeen() = runBlocking<Unit> {
         val gateway = FakeGateway()

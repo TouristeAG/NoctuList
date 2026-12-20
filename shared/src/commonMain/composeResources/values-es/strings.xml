@@ -3879,6 +3879,10 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="onboarding_workspace_see_help">Ver la ayuda</string>
     <string name="onboarding_workspace_err_network">Sin conexión. Inténtalo de nuevo.</string>
     <string name="onboarding_workspace_err_not_found">Esta cuenta ya no existe en Google.</string>
+    <string name="onboarding_workspace_reset_signed_in">Esta persona ya inició sesión. Puede cambiar su contraseña desde Google.</string>
+    <string name="onboarding_workspace_reset_admin">Esta cuenta es administradora del Workspace. Su contraseña no se cambia desde aquí.</string>
+    <string name="onboarding_workspace_reset_domain">Esta dirección no está en un dominio de tu Workspace.</string>
+    <string name="onboarding_workspace_reset_no_domains">Indica primero el dominio de tu Workspace en los ajustes de Noctuspace.</string>
     <string name="onboarding_workspace_err_failed">Google rechazó la creación (código %1$d).</string>
     <string name="onboarding_workspace_not_allowed">No es posible por ahora. Comprueba la conexión e inténtalo de nuevo.</string>
     <string name="onboarding_workspace_mail_subject">Tu cuenta de Google de %1$s</string>

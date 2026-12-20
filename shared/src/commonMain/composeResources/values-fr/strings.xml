@@ -3871,6 +3871,10 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_workspace_see_help">Voir l'aide</string>
     <string name="onboarding_workspace_err_network">Pas de connexion. Réessaie.</string>
     <string name="onboarding_workspace_err_not_found">Ce compte n'existe plus chez Google.</string>
+    <string name="onboarding_workspace_reset_signed_in">Cette personne s'est déjà connectée. Elle peut changer son mot de passe depuis Google.</string>
+    <string name="onboarding_workspace_reset_admin">Ce compte est administrateur du Workspace. Son mot de passe ne se change pas d'ici.</string>
+    <string name="onboarding_workspace_reset_domain">Cette adresse n'est pas sur un domaine de ton Workspace.</string>
+    <string name="onboarding_workspace_reset_no_domains">Indique d'abord le domaine de ton Workspace dans les réglages Noctuspace.</string>
     <string name="onboarding_workspace_err_failed">Google a refusé la création (code %1$d).</string>
     <string name="onboarding_workspace_not_allowed">Impossible pour le moment. Vérifie la connexion et réessaie.</string>
     <string name="onboarding_workspace_mail_subject">Ton compte Google de %1$s</string>

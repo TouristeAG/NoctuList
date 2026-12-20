@@ -1005,10 +1005,21 @@ service cloud.firestore {
     // three collections, because overlapping matches are OR-ed.
     // A person is created whole (the keys every card has); a later merge patch must find the
     // document, so a patch that arrives after a delete never leaves a bare stub behind.
+    // `workspace` (the card's Google Workspace account) is written by organisation admins only: an
+    // admin resets that account's password from the card. A member may only drop it with the rest
+    // of the card when the card becomes a tombstone.
+    function onboardingWorkspaceKept(orgId) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['workspace'])
+        || (request.resource.data.get('status', '') == 'DELETED' && !('workspace' in request.resource.data))
+        || isOrgAdmin(orgId);
+    }
+
     match /orgs/{orgId}/onboardingPeople/{personId} {
-      allow read, update, delete: if isAdminOrMember(orgId);
+      allow read, delete: if isAdminOrMember(orgId);
+      allow update: if isAdminOrMember(orgId) && onboardingWorkspaceKept(orgId);
       allow create: if isAdminOrMember(orgId)
-        && request.resource.data.keys().hasAll(['schema', 'status', 'columnId', 'createdAt']);
+        && request.resource.data.keys().hasAll(['schema', 'status', 'columnId', 'createdAt'])
+        && (!('workspace' in request.resource.data) || isOrgAdmin(orgId));
     }
 
     // board and intake are edited from the board by admins and members; fields and source

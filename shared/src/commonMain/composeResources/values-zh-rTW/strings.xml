@@ -3879,6 +3879,10 @@
     <string name="onboarding_workspace_see_help">查看說明</string>
     <string name="onboarding_workspace_err_network">沒有連線。請再試一次。</string>
     <string name="onboarding_workspace_err_not_found">此帳號已不存在於 Google。</string>
+    <string name="onboarding_workspace_reset_signed_in">此人已經登入過。可以在 Google 上自行變更密碼。</string>
+    <string name="onboarding_workspace_reset_admin">此帳號是 Workspace 管理員，無法在這裡變更密碼。</string>
+    <string name="onboarding_workspace_reset_domain">此地址不在你的 Workspace 網域中。</string>
+    <string name="onboarding_workspace_reset_no_domains">請先在 Noctuspace 設定中填寫你的 Workspace 網域。</string>
     <string name="onboarding_workspace_err_failed">Google 拒絕建立（代碼 %1$d）。</string>
     <string name="onboarding_workspace_not_allowed">目前無法進行。請檢查連線後再試一次。</string>
     <string name="onboarding_workspace_mail_subject">你在 %1$s 的 Google 帳號</string>

@@ -5003,10 +5003,9 @@ class EventManagerViewModel(
         com.eventmanager.app.data.remote.InstitutionGoogleWebOAuth.SCOPE_ADMIN_DIRECTORY_USER in onboardingGoogleAuth.grantedScopes()
     }.getOrDefault(false)
 
-    /** Asks Google for the Directory access, from the organisation admin's tap only. */
+    /** Asks Google for the Directory access, from the organisation admin's tap only, under the guards of a write. */
     suspend fun requestWorkspaceConsent(): Boolean {
-        val service = _onboardingService.value ?: return false
-        if (!workspaceCreationSupported() || !isOnboardingOrgAdmin(service)) return false
+        workspaceWritableService() ?: return false
         return onboardingGoogleAuth.requestScopes(
             listOf(com.eventmanager.app.data.remote.InstitutionGoogleWebOAuth.SCOPE_ADMIN_DIRECTORY_USER),
         ) is com.eventmanager.app.data.drive.DriveConsentResult.Granted
@@ -5052,6 +5051,7 @@ class EventManagerViewModel(
                     },
                     newPassword = { com.eventmanager.app.portal.PortalPasswordGenerator.generate() },
                     now = { System.currentTimeMillis() },
+                    verifiedDomains = { settingsManagerCached?.volunteerPortalGoogleDomains().orEmpty() },
                 ).also { workspaceActionsFor = service to it }
         }
 
@@ -5111,7 +5111,10 @@ class EventManagerViewModel(
         }
     }
 
-    /** A new temporary password for the card's account, mailed to [personalEmail]; offered in CREATED and MAIL_SENT. */
+    /**
+     * A new temporary password for the card's account, mailed to [personalEmail]; offered in CREATED and MAIL_SENT on
+     * an active card, and only for an account that may be reset (never used, no administrator, a verified domain).
+     */
     suspend fun resendWorkspaceMail(
         personId: String,
         personalEmail: String,
@@ -5121,6 +5124,7 @@ class EventManagerViewModel(
         val refused = com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed
         val service = workspaceWritableService() ?: return refused
         val person = service.people.value.firstOrNull { it.id == personId } ?: return refused
+        if (person.status != com.eventmanager.app.onboarding.OnboardingStatus.ACTIVE) return refused
         val draft = com.eventmanager.app.onboarding.volunteerDraft(person, service.fields.value)
         workspaceMailSubject = mailSubject
         return withContext(Dispatchers.IO) {
@@ -5138,6 +5142,7 @@ class EventManagerViewModel(
         if (!workspaceConsentGranted()) return
         val service = _onboardingService.value ?: return
         val person = service.people.value.firstOrNull { it.id == personId } ?: return
+        if (person.status != com.eventmanager.app.onboarding.OnboardingStatus.ACTIVE) return
         val state = person.workspace.state
         if (state != com.eventmanager.app.onboarding.WorkspaceState.CREATED && state != com.eventmanager.app.onboarding.WorkspaceState.MAIL_SENT) return
         val now = System.currentTimeMillis()

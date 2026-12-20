@@ -1,6 +1,7 @@
 package com.eventmanager.app.onboarding.workspace
 
 import com.eventmanager.app.onboarding.OnboardingPerson
+import com.eventmanager.app.onboarding.OnboardingStatus
 import com.eventmanager.app.onboarding.WorkspaceAccount
 import com.eventmanager.app.onboarding.WorkspaceState
 import com.eventmanager.app.portal.PortalInputValidator
@@ -24,7 +25,31 @@ sealed interface WorkspaceCreateOutcome {
         override fun toString(): String = "CreatedNotSaved(password=***)"
     }
 
+    /** The account behind the card may not get a new password from here; nothing was sent to Google. */
+    data class NotResettable(val reason: NotResettableReason) : WorkspaceCreateOutcome
+
     data object NotAllowed : WorkspaceCreateOutcome
+}
+
+/**
+ * Why a new temporary password is refused. A card's address is not proof that the account belongs to the card, so a
+ * password is only reset on an account that was never used, is no administrator, and sits on a verified domain.
+ */
+enum class NotResettableReason {
+    /** The person already signed in; they change their password with Google. */
+    SIGNED_IN,
+
+    /** An administrator or delegated administrator of the Workspace. */
+    ADMIN,
+
+    /** The address is on none of the verified Workspace domains. */
+    DOMAIN,
+
+    /** Google does not know the address any more, or it is now another account's alias (a rename, a group). */
+    GONE,
+
+    /** No verified Workspace domain is set in the Noctuspace settings, so no address can be trusted. */
+    NO_DOMAINS,
 }
 
 /**
@@ -37,6 +62,8 @@ class WorkspaceAccountActions(
     private val sendMail: suspend (to: String, text: String) -> Boolean,
     private val newPassword: () -> String,
     private val now: () -> Long,
+    /** The verified Workspace domains (Noctuspace settings); a password is never reset while this is empty. */
+    private val verifiedDomains: () -> List<String>,
 ) {
     private val locks = mutableMapOf<String, Mutex>()
 
@@ -68,7 +95,7 @@ class WorkspaceAccountActions(
         personalEmail: String,
         mailText: (password: String) -> String,
     ): WorkspaceCreateOutcome = once(person.id, WorkspaceCreateOutcome.NotAllowed) {
-        if (stateOf(person) != WorkspaceState.NONE) return@once WorkspaceCreateOutcome.NotAllowed
+        if (person.status != OnboardingStatus.ACTIVE || stateOf(person) != WorkspaceState.NONE) return@once WorkspaceCreateOutcome.NotAllowed
         val email = PortalInputValidator.cleanEmail(address) ?: return@once WorkspaceCreateOutcome.NotAllowed
         val recovery = PortalInputValidator.cleanEmail(personalEmail).orEmpty()
         val password = newPassword()
@@ -93,14 +120,19 @@ class WorkspaceAccountActions(
         WorkspaceCreateOutcome.Done(mailSent = true, password = null)
     }
 
-    /** A new temporary password, mailed again; only in `CREATED` and `MAIL_SENT`, and only with a valid e-mail. */
+    /**
+     * A new temporary password, mailed again; only in `CREATED` and `MAIL_SENT`, on an active card, with a valid
+     * e-mail, and only when [resetRefusal] finds nothing against the account. No reset is sent otherwise.
+     */
     suspend fun resend(person: OnboardingPerson, personalEmail: String, mailText: (String) -> String): WorkspaceCreateOutcome =
         once(person.id, WorkspaceCreateOutcome.NotAllowed) {
+            if (person.status != OnboardingStatus.ACTIVE) return@once WorkspaceCreateOutcome.NotAllowed
             val state = stateOf(person)
             if (state != WorkspaceState.CREATED && state != WorkspaceState.MAIL_SENT) return@once WorkspaceCreateOutcome.NotAllowed
             val email = person.workspace.email.trim()
             if (email.isEmpty()) return@once WorkspaceCreateOutcome.NotAllowed
             val recovery = PortalInputValidator.cleanEmail(personalEmail) ?: return@once WorkspaceCreateOutcome.NotAllowed
+            resetRefusal(email)?.let { return@once it }
             val password = newPassword()
             when (val reset = directory.resetPassword(email, password)) {
                 is DirectoryResult.Failed -> return@once WorkspaceCreateOutcome.Refused(reset.error, reset.status, null)
@@ -112,8 +144,37 @@ class WorkspaceAccountActions(
             WorkspaceCreateOutcome.Done(mailSent = true, password = null)
         }
 
+    /**
+     * Null when [email] may get a new password: on a verified domain (the list not empty), known to Google under
+     * that very address, never signed in, and neither administrator nor delegated administrator. Otherwise the
+     * outcome to return; a failed read is returned as Google's error. Only a GET is sent.
+     */
+    private suspend fun resetRefusal(email: String): WorkspaceCreateOutcome? {
+        val domains = verifiedDomains()
+        if (domains.isEmpty()) return WorkspaceCreateOutcome.NotResettable(NotResettableReason.NO_DOMAINS)
+        if (checkWorkspaceAddress(email, domains) != AddressCheck.OK) {
+            return WorkspaceCreateOutcome.NotResettable(NotResettableReason.DOMAIN)
+        }
+        val info = when (val got = directory.get(email)) {
+            is DirectoryResult.Failed -> return if (got.error == DirectoryError.NOT_FOUND) {
+                WorkspaceCreateOutcome.NotResettable(NotResettableReason.GONE)
+            } else {
+                WorkspaceCreateOutcome.Refused(got.error, got.status, null)
+            }
+            is DirectoryResult.Ok -> got.value
+        }
+        val reason = when {
+            info.isAdmin || info.isDelegatedAdmin -> NotResettableReason.ADMIN
+            !info.primaryEmail.equals(email, ignoreCase = true) -> NotResettableReason.GONE
+            info.lastLoginMillis != 0L -> NotResettableReason.SIGNED_IN
+            else -> return null
+        }
+        return WorkspaceCreateOutcome.NotResettable(reason)
+    }
+
     /** Reads the account and marks the card `DONE` once the person signed in and chose a password. */
     suspend fun refresh(person: OnboardingPerson): Boolean = once(person.id, false) {
+        if (person.status != OnboardingStatus.ACTIVE) return@once false
         val state = stateOf(person)
         if (state != WorkspaceState.CREATED && state != WorkspaceState.MAIL_SENT) return@once false
         val email = person.workspace.email.trim()

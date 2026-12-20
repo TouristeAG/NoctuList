@@ -62,6 +62,7 @@ import com.eventmanager.app.onboarding.valueOf
 import com.eventmanager.app.onboarding.volunteerDraft
 import com.eventmanager.app.onboarding.workspace.AddressCheck
 import com.eventmanager.app.onboarding.workspace.DirectoryError
+import com.eventmanager.app.onboarding.workspace.NotResettableReason
 import com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome
 import com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress
 import com.eventmanager.app.resources.Res
@@ -93,6 +94,10 @@ import com.eventmanager.app.resources.onboarding_workspace_password_mail_failed
 import com.eventmanager.app.resources.onboarding_workspace_password_no_mail
 import com.eventmanager.app.resources.onboarding_workspace_password_not_saved
 import com.eventmanager.app.resources.onboarding_workspace_resend
+import com.eventmanager.app.resources.onboarding_workspace_reset_admin
+import com.eventmanager.app.resources.onboarding_workspace_reset_domain
+import com.eventmanager.app.resources.onboarding_workspace_reset_no_domains
+import com.eventmanager.app.resources.onboarding_workspace_reset_signed_in
 import com.eventmanager.app.resources.onboarding_workspace_resent
 import com.eventmanager.app.resources.onboarding_workspace_see_help
 import com.eventmanager.app.resources.onboarding_workspace_sent
@@ -137,6 +142,9 @@ internal sealed interface WorkspaceWindowResult {
 
     /** [error] null: the app refused before asking Google (offline, update lock, not admin of the organisation). */
     data class Error(val error: DirectoryError?, val status: Int, val suggestion: String?) : WorkspaceWindowResult
+
+    /** The account may not get a new password from here; nothing was changed at Google. */
+    data class NotResettable(val reason: NotResettableReason) : WorkspaceWindowResult
 }
 
 /** Everything the window shows, apart from the view model. */
@@ -151,8 +159,10 @@ internal data class WorkspaceWindowState(
     val running: Boolean,
     val result: WorkspaceWindowResult?,
 ) {
-    /** A password or a sent mail: only « Fermer » is left. */
-    val finished: Boolean get() = result is WorkspaceWindowResult.Sent || result is WorkspaceWindowResult.Password
+    /** A password, a sent mail, or an account that may not be reset from here: only « Fermer » is left. */
+    val finished: Boolean
+        get() = result is WorkspaceWindowResult.Sent || result is WorkspaceWindowResult.Password ||
+            result is WorkspaceWindowResult.NotResettable
 }
 
 internal class WorkspaceWindowActions(
@@ -279,6 +289,7 @@ private fun windowResult(outcome: WorkspaceCreateOutcome, personalEmail: String)
     }
     is WorkspaceCreateOutcome.CreatedNotSaved -> WorkspaceWindowResult.Password(outcome.password, WorkspacePasswordReason.NOT_SAVED)
     is WorkspaceCreateOutcome.Refused -> WorkspaceWindowResult.Error(outcome.error, outcome.status, outcome.suggestion)
+    is WorkspaceCreateOutcome.NotResettable -> WorkspaceWindowResult.NotResettable(outcome.reason)
     WorkspaceCreateOutcome.NotAllowed -> WorkspaceWindowResult.Error(null, 0, null)
 }
 
@@ -519,6 +530,19 @@ private fun ResultView(state: WorkspaceWindowState, compact: Boolean, actions: W
             NoticeBox(text = text, icon = Icons.Outlined.Key, warn = result.reason != WorkspacePasswordReason.NO_MAIL)
             OneTimePasswordBox(result.password)
         }
+        is WorkspaceWindowResult.NotResettable -> NoticeBox(
+            text = stringResource(
+                when (result.reason) {
+                    NotResettableReason.SIGNED_IN -> Res.string.onboarding_workspace_reset_signed_in
+                    NotResettableReason.ADMIN -> Res.string.onboarding_workspace_reset_admin
+                    NotResettableReason.DOMAIN -> Res.string.onboarding_workspace_reset_domain
+                    NotResettableReason.GONE -> Res.string.onboarding_workspace_err_not_found
+                    NotResettableReason.NO_DOMAINS -> Res.string.onboarding_workspace_reset_no_domains
+                },
+            ),
+            icon = if (result.reason == NotResettableReason.SIGNED_IN) Icons.Outlined.Info else Icons.Outlined.WarningAmber,
+            warn = result.reason != NotResettableReason.SIGNED_IN,
+        )
         is WorkspaceWindowResult.Error -> {
             val text = when (result.error) {
                 null -> stringResource(Res.string.onboarding_workspace_not_allowed)

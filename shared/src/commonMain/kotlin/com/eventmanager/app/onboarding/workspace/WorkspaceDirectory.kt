@@ -35,10 +35,24 @@ data class NewWorkspaceUser(
     override fun toString(): String = "NewWorkspaceUser(password=***)"
 }
 
-/** [lastLoginMillis] 0 when the person never signed in. */
-data class WorkspaceUserInfo(val lastLoginMillis: Long, val mustChangePassword: Boolean)
+/**
+ * What [WorkspaceDirectory.get] reads of an account. [lastLoginMillis] is 0 when the person never signed in and -1
+ * when Google gave no readable time. [creationMillis] is 0 when unknown. A missing admin flag is read as an admin,
+ * so an answer without it never lets a password be reset.
+ */
+data class WorkspaceUserInfo(
+    val lastLoginMillis: Long,
+    val mustChangePassword: Boolean,
+    val isAdmin: Boolean = false,
+    val isDelegatedAdmin: Boolean = false,
+    val creationMillis: Long = 0L,
+    val primaryEmail: String = "",
+)
 
 const val DIRECTORY_USERS_URL = "https://admin.googleapis.com/admin/directory/v1/users"
+
+/** The fields [WorkspaceDirectory.get] asks for, and nothing else. */
+internal const val USER_FIELDS = "primaryEmail,lastLoginTime,changePasswordAtNextLogin,isAdmin,isDelegatedAdmin,creationTime"
 
 /** The Admin SDK Directory calls this part needs, as the signed-in admin. Logs nothing. */
 class WorkspaceDirectory(private val http: WorkspaceHttp) {
@@ -58,7 +72,7 @@ class WorkspaceDirectory(private val http: WorkspaceHttp) {
     }
 
     suspend fun get(email: String): DirectoryResult<WorkspaceUserInfo> {
-        val reply = http.send("GET", "${userUrl(email)}?fields=lastLoginTime,changePasswordAtNextLogin", null)
+        val reply = http.send("GET", "${userUrl(email)}?fields=$USER_FIELDS", null)
         if (reply.status !in 200..299) return DirectoryResult.Failed(directoryError(reply), reply.status)
         val info = parseUserInfo(reply.body) ?: return DirectoryResult.Failed(DirectoryError.FAILED, reply.status)
         return DirectoryResult.Ok(info)
@@ -96,17 +110,28 @@ class WorkspaceDirectory(private val http: WorkspaceHttp) {
         "$DIRECTORY_USERS_URL/" + URLEncoder.encode(email.trim(), Charsets.UTF_8).replace("+", "%20")
 }
 
-/** "1970-01-01T00:00:00.000Z" (never signed in), a missing or an unreadable time all give 0. */
+/**
+ * "1970-01-01T00:00:00.000Z" is a person who never signed in (0); a missing or unreadable login time is -1, so it
+ * is never taken for "never signed in". A missing `isAdmin` or `isDelegatedAdmin` reads as true.
+ */
 internal fun parseUserInfo(body: String): WorkspaceUserInfo? {
     val json = try {
         Json.parseToJsonElement(body) as? JsonObject
     } catch (e: Exception) {
         null
     } ?: return null
-    val login = (json["lastLoginTime"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-    val millis = login?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0L
-    val mustChange = (json["changePasswordAtNextLogin"] as? JsonPrimitive)?.booleanOrNull ?: false
-    return WorkspaceUserInfo(lastLoginMillis = millis.coerceAtLeast(0L), mustChangePassword = mustChange)
+    fun time(key: String): Long? = (json[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+    fun flag(key: String): Boolean? = (json[key] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+    val login = time("lastLoginTime")?.takeIf { it >= 0L } ?: -1L
+    return WorkspaceUserInfo(
+        lastLoginMillis = login,
+        mustChangePassword = flag("changePasswordAtNextLogin") ?: false,
+        isAdmin = flag("isAdmin") ?: true,
+        isDelegatedAdmin = flag("isDelegatedAdmin") ?: true,
+        creationMillis = time("creationTime")?.coerceAtLeast(0L) ?: 0L,
+        primaryEmail = (json["primaryEmail"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty(),
+    )
 }
 
 private val LICENSE_MARKERS = listOf("licen", "user limit")

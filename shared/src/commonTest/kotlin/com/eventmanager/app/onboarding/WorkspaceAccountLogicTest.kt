@@ -50,5 +50,6 @@ class WorkspaceAccountLogicTest {
         assertTrue(workspaceDone(WorkspaceUserInfo(5L, false)))
         assertFalse(workspaceDone(WorkspaceUserInfo(5L, true)))
         assertFalse(workspaceDone(WorkspaceUserInfo(0L, false)))
+        assertFalse(workspaceDone(WorkspaceUserInfo(-1L, false)))
     }
 }

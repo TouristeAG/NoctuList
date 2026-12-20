@@ -108,6 +108,38 @@ describe("onboarding rules", () => {
       await assertSucceeds(setDoc(doc(db, path(`onboardingPeople/new-${uid}`)), fullPerson()));
     }
   });
+  test("onlyAnOrgAdminWritesTheWorkspaceAccount", async () => {
+    const WS = { state: "CREATED", email: "lea.martin@team.example", at: 1700000000000, mailAt: 0 };
+    const CARD = path("onboardingPeople/ws");
+    await seed(async (db) => setDoc(doc(db, CARD), fullPerson({ workspace: WS })));
+    const mem = staff("mem").firestore();
+    // A member never points a card at another account, adds one, or rewrites its state.
+    await assertFails(setDoc(doc(mem, CARD), { workspace: { ...WS, email: "president@team.example" }, lastModified: 2 }, { merge: true }));
+    await assertFails(updateDoc(doc(mem, CARD), { "workspace.email": "president@team.example" }));
+    await assertFails(updateDoc(doc(mem, CARD), { workspace: { ...WS, state: "MAIL_SENT" } }));
+    await assertFails(updateDoc(doc(mem, PERSON), { workspace: WS }));
+    await assertFails(setDoc(doc(mem, path("onboardingPeople/p3")), fullPerson({ workspace: WS })));
+    // Nor drops it from a live card, even by rewriting the whole card.
+    await assertFails(setDoc(doc(mem, CARD), fullPerson({ note: "x" })));
+    // The member's own writes, as the app sends them, still pass on a card that has an account.
+    await assertSucceeds(setDoc(doc(mem, CARD), { columnId: "talk", order: 2, seen: true, lastModified: 3 }, { merge: true }));
+    await assertSucceeds(setDoc(doc(mem, CARD), { checks: { k_a: { on: true, at: 4, by: "Ana" } }, lastModified: 4 }, { merge: true }));
+    await assertSucceeds(setDoc(doc(mem, CARD), { fields: { f_first: "Léa" }, edited: { f_first: true }, lastModified: 5 }, { merge: true }));
+    await assertSucceeds(setDoc(doc(mem, CARD), { workspace: WS, lastModified: 6 }, { merge: true }));
+    await assertSucceeds(setDoc(doc(mem, path("onboardingPeople/p4")), fullPerson()));
+    // Deleting the card (a tombstone, or the document itself) takes the block with it.
+    await assertSucceeds(
+      setDoc(doc(mem, CARD), { schema: 1, status: "DELETED", source: { kind: "GOOGLE_FORMS", responseId: "r", receivedAt: 1 }, lastModified: 7 }),
+    );
+    await seed(async (db) => setDoc(doc(db, CARD), fullPerson({ workspace: WS })));
+    await assertSucceeds(deleteDoc(doc(mem, CARD)));
+    // An organisation admin writes it.
+    await seed(async (db) => setDoc(doc(db, CARD), fullPerson({ workspace: WS })));
+    const adm = staff("adm").firestore();
+    await assertSucceeds(setDoc(doc(adm, CARD), { workspace: { ...WS, state: "MAIL_SENT", mailAt: 8 }, lastModified: 8 }, { merge: true }));
+    await assertSucceeds(updateDoc(doc(adm, PERSON), { workspace: WS }));
+    await assertSucceeds(setDoc(doc(adm, path("onboardingPeople/p5")), fullPerson({ workspace: WS })));
+  });
   test("theBoardCanBeCreatedFromScratch", async () => {
     await seed(async (db) => deleteDoc(doc(db, path("onboardingConfig/board"))));
     const mem = staff("mem").firestore();
