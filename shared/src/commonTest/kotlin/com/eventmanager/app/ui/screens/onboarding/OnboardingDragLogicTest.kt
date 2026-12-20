@@ -140,6 +140,44 @@ class OnboardingDragLogicTest {
     }
 
     @Test
+    fun severalDraggedCardsAreAllLeftOutOfTheSlot() {
+        // Dragging a1 and a3 over a: only a2 counts. Its middle is at 170.
+        assertEquals(DropTarget("a", 0), dropTarget(100f, 160f, listOf(a), setOf("a1", "a3")))
+        assertEquals(DropTarget("a", 1), dropTarget(100f, 500f, listOf(a), setOf("a1", "a3")))
+        // The single-card form gives the same answer as a set of one.
+        for (y in listOf(50f, 125f, 195f, 500f)) {
+            assertEquals(dropTarget(100f, y, listOf(a), "a2"), dropTarget(100f, y, listOf(a), setOf("a2")))
+        }
+    }
+
+    @Test
+    fun neighboursSkipEveryDraggedCard() {
+        val full = listOf("p1", "d1", "p2", "d2", "p3").map { person(it) }
+        val dragged = setOf("d1", "d2")
+        assertEquals(full[0] to full[2], dropNeighbours(DropTarget("a", 1), full, dragged))
+        assertEquals(full[4] to null, dropNeighbours(DropTarget("a", 3), full, dragged))
+        // Only p1 and p3 on screen: below p1 is right after p1 in the list without the dragged ones.
+        val t = fullListTarget(DropTarget("a", 1), listOf("p1", "p3"), full, dragged)
+        assertEquals(full[0] to full[2], dropNeighbours(t, full, dragged))
+    }
+
+    @Test
+    fun aGroupDroppedWhereItAlreadyIsChangesNothing() {
+        val full = listOf("p1", "d1", "d2", "p2").map { person(it) }
+        assertTrue(dropKeepsPlace(DropTarget("a", 1), full, listOf("d1", "d2")))
+        assertFalse(dropKeepsPlace(DropTarget("a", 0), full, listOf("d1", "d2")))
+        // Gathering two cards that were apart is a change.
+        val apart = listOf("d1", "p1", "d2").map { person(it) }
+        assertFalse(dropKeepsPlace(DropTarget("a", 0), apart, listOf("d1", "d2")))
+        // A card of the group coming from another column is a change.
+        assertFalse(dropKeepsPlace(DropTarget("a", 1), full, listOf("d1", "d2", "x")))
+        // One card: the same rule as before.
+        val one = listOf("p1", "d", "p2").map { person(it) }
+        assertTrue(dropKeepsPlace(DropTarget("a", 1), one, listOf("d")))
+        assertFalse(dropKeepsPlace(DropTarget("a", 2), one, listOf("d")))
+    }
+
+    @Test
     fun aConsumedLiftIsACancelNotADrop() {
         assertEquals(DragStep.DROP, dragStep(previousPressed = true, pressed = false, consumed = false))
         // Compose's synthetic cancel: every pointer lifted, already consumed.

@@ -90,6 +90,22 @@ fun orderBetween(before: Double?, after: Double?): Double = when {
 fun gapTooTight(before: Double?, after: Double?): Boolean =
     before != null && after != null && (after - before) < GAP_MIN
 
+/**
+ * [count] orders, strictly increasing, between [before] and [after] (either may be absent): one apart
+ * after [before] or before [after], evenly spread between both. One card gets [orderBetween].
+ */
+fun spreadOrders(before: Double?, after: Double?, count: Int): List<Double> = when {
+    count <= 0 -> emptyList()
+    before == null && after == null -> List(count) { it.toDouble() }
+    before == null -> List(count) { after!! - count + it }
+    after == null -> List(count) { before + 1.0 + it }
+    else -> List(count) { before + (after - before) * (it + 1) / (count + 1) }
+}
+
+/** True when [count] cards would sit too close between [before] and [after]; for one card, [gapTooTight]. */
+fun spreadTooTight(before: Double?, after: Double?, count: Int): Boolean =
+    before != null && after != null && (after - before) / (count + 1) < GAP_MIN / 2
+
 /** Whitespace, line breaks and the no-break spaces (U+00A0, U+2007, U+202F) a pasted name can hold. */
 private val ACTOR_SPACES = Regex("[\\s\u00A0\u2007\u202F]+")
 

@@ -225,6 +225,93 @@ class OnboardingServiceTest {
     }
 
     @Test
+    fun severalCardsLandBetweenTheNeighboursInTheirOrder() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        val a = person("a", column = "c_contacted", order = 1.0)
+        val b = person("b", column = "c_contacted", order = 2.0)
+        gateway.seed(a, b, person("p1", column = "c_new", order = 5.0), person("p2", column = "c_new", order = 1.0))
+        gateway.seedBoard()
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+
+        val result = service.movePeople(listOf("p1", "p2"), "c_contacted", a, b)
+
+        assertEquals(OnboardingBulkResult(done = 2, failedIds = emptyList()), result)
+        val column = listOf("a", "b", "p1", "p2").map { gateway.stored(it)!! }.sortedBy { it.order }
+        assertEquals(listOf("a", "p1", "p2", "b"), column.map { it.id })
+        assertTrue(column.all { it.columnId == "c_contacted" })
+        assertTrue(gateway.stored("p1")!!.seen && gateway.stored("p2")!!.seen)
+        assertEquals(setOf("columnId", "order", "seen", "lastModified"), gateway.payloads.last().second.keys)
+    }
+
+    @Test
+    fun severalCardsInATightGapRenumberTheColumnFirst() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        val a = person("a", column = "c_contacted", order = 1.0)
+        val b = person("b", column = "c_contacted", order = 1.000001)
+        val c = person("c", column = "c_contacted", order = 5.0)
+        gateway.seed(a, b, c, person("p1"), person("p2"), person("p3"))
+        gateway.seedBoard()
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+
+        assertEquals(3, service.movePeople(listOf("p1", "p2", "p3"), "c_contacted", a, b).done)
+
+        val column = listOf("a", "b", "c", "p1", "p2", "p3").map { gateway.stored(it)!! }.sortedBy { it.order }
+        assertEquals(listOf("a", "p1", "p2", "p3", "b", "c"), column.map { it.id })
+        column.map { it.order }.zipWithNext().forEach { (x, y) -> assertTrue(x < y) }
+    }
+
+    @Test
+    fun severalCardsAtTheEndOrIntoAnEmptyColumn() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        val a = person("a", column = "c_contacted", order = 3.0)
+        gateway.seed(a, person("p1"), person("p2"))
+        gateway.seedBoard()
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+
+        service.movePeople(listOf("p1", "p2"), "c_contacted", a, null)
+        assertEquals(listOf(4.0, 5.0), listOf("p1", "p2").map { gateway.stored(it)!!.order })
+        service.movePeople(listOf("p2", "p1"), "c_progress", null, null)
+        assertEquals(listOf(1.0, 0.0), listOf("p1", "p2").map { gateway.stored(it)!!.order })
+    }
+
+    @Test
+    fun aBulkActionSkipsGoneCardsAndCountsFailures() = runBlocking<Unit> {
+        val gateway = FakeGateway()
+        gateway.seed(
+            person("p1"),
+            person("p2", kind = OnboardingSourceKind.GOOGLE_FORMS),
+            person("p3", kind = OnboardingSourceKind.GOOGLE_FORMS),
+            person("old", status = OnboardingStatus.ARCHIVED, archivedAt = 900L),
+        )
+        gateway.seedBoard()
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+        gateway.deniedPaths += "$PEOPLE/p2"
+
+        val moved = service.movePeople(listOf("p1", "p2", "gone", "old"), "c_contacted", null, null)
+        assertEquals(OnboardingBulkResult(done = 1, failedIds = listOf("p2")), moved)
+        assertEquals("c_contacted", gateway.stored("p1")!!.columnId)
+        assertEquals("c_new", gateway.stored("old")!!.columnId)
+
+        val archived = service.archivePeople(listOf("p1", "p2", "gone", "old"))
+        assertEquals(OnboardingBulkResult(done = 1, failedIds = listOf("p2")), archived)
+        assertEquals(OnboardingStatus.ARCHIVED, gateway.stored("p1")!!.status)
+
+        // The same rules as one delete: the imported card leaves a tombstone.
+        val deleted = service.deletePeople(listOf("p2", "p3", "old"))
+        assertEquals(OnboardingBulkResult(done = 1, failedIds = listOf("p2")), deleted)
+        assertEquals(OnboardingStatus.DELETED.name, gateway.docs["$PEOPLE/p3"]!!["status"])
+        assertEquals(OnboardingStatus.ARCHIVED, gateway.stored("old")!!.status)
+    }
+
+    @Test
     fun aManualPersonIsRemovedAnImportedOneLeavesATombstone() = runBlocking<Unit> {
         val gateway = FakeGateway()
         gateway.seed(person("m1"), person("g1", kind = OnboardingSourceKind.GOOGLE_FORMS, fields = mapOf("f_first" to "Léa")))

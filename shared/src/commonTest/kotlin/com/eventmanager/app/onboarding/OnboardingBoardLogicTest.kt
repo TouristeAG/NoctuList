@@ -131,4 +131,19 @@ class OnboardingBoardLogicTest {
         assertNull(archiveCutoff(now, 0))
         assertNull(archiveCutoff(now, -3))
     }
+
+    @Test
+    fun spreadOrdersAreStrictlyIncreasingBetweenTheNeighbours() {
+        assertEquals(listOf(0.0, 1.0, 2.0), spreadOrders(null, null, 3))
+        assertEquals(listOf(3.0, 4.0), spreadOrders(null, 5.0, 2))
+        assertEquals(listOf(6.0, 7.0), spreadOrders(5.0, null, 2))
+        assertEquals(listOf(1.25, 1.5, 1.75), spreadOrders(1.0, 2.0, 3))
+        assertEquals(listOf(orderBetween(1.0, 2.0)), spreadOrders(1.0, 2.0, 1))
+        assertEquals(emptyList(), spreadOrders(1.0, 2.0, 0))
+        assertTrue(spreadTooTight(1.0, 1.000001, 3))
+        assertFalse(spreadTooTight(1.0, 2.0, 3))
+        assertFalse(spreadTooTight(null, 2.0, 1000))
+        // One card: the same rule as a single move.
+        assertEquals(gapTooTight(1.0, 1.0000005), spreadTooTight(1.0, 1.0000005, 1))
+    }
 }

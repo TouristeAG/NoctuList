@@ -36,6 +36,9 @@ data class ImportResult(val created: Int, val updated: Int, val skipped: Int, va
 /** Outcome of one archive purge: people deleted, and deletes that failed. */
 data class OnboardingPurgeResult(val deleted: Int, val failed: Int)
 
+/** Outcome of one action on several cards: how many were written, and the cards whose write failed. */
+data class OnboardingBulkResult(val done: Int, val failedIds: List<String>)
+
 /**
  * Live board of the "Intégration" space: listens to `onboardingPeople` and `onboardingConfig`
  * and owns every write to them. Card changes are merge writes of only the keys they change, so
@@ -751,6 +754,51 @@ class OnboardingService(
                 "seen" to true,
             ),
         )
+    }
+
+    /**
+     * Moves the cards [ids], in this order, into [toColumnId] between [before] and [after], with strictly
+     * increasing orders; the column is renumbered first when they would sit too close, as in [movePerson].
+     * Cards no longer active on the board are skipped. A failed renumbering fails every card.
+     */
+    suspend fun movePeople(ids: List<String>, toColumnId: String, before: OnboardingPerson?, after: OnboardingPerson?): OnboardingBulkResult {
+        val moving = activeIds(ids)
+        if (moving.isEmpty()) return OnboardingBulkResult(0, emptyList())
+        var beforeOrder = before?.order
+        var afterOrder = after?.order
+        if (spreadTooTight(beforeOrder, afterOrder, moving.size)) {
+            val column = _people.value
+                .filter { it.status == OnboardingStatus.ACTIVE && it.columnId == toColumnId && it.id !in moving }
+                .sortedWith(compareBy<OnboardingPerson> { it.order }.thenByDescending { it.createdAt })
+            val renumbered = column.mapIndexed { i, p -> p.id to i.toDouble() }.toMap()
+            for (p in column) {
+                val order = renumbered.getValue(p.id)
+                if (p.order == order) continue
+                if (!patch(p.id, mapOf("order" to order))) return OnboardingBulkResult(0, moving)
+            }
+            beforeOrder = before?.let { renumbered[it.id] } ?: beforeOrder
+            afterOrder = after?.let { renumbered[it.id] } ?: afterOrder
+        }
+        val orders = spreadOrders(beforeOrder, afterOrder, moving.size)
+        return eachOf(moving) { id, i -> patch(id, mapOf("columnId" to toColumnId, "order" to orders[i], "seen" to true)) }
+    }
+
+    /** [archive] on each card still active on the board. */
+    suspend fun archivePeople(ids: List<String>): OnboardingBulkResult = eachOf(activeIds(ids)) { id, _ -> archive(id) }
+
+    /** [delete] on each card still active on the board: the same rules as one delete. */
+    suspend fun deletePeople(ids: List<String>): OnboardingBulkResult = eachOf(activeIds(ids)) { id, _ -> delete(id) }
+
+    private fun activeIds(ids: List<String>): List<String> {
+        val active = _people.value.filter { it.status == OnboardingStatus.ACTIVE }.map { it.id }.toSet()
+        return ids.distinct().filter { it in active }
+    }
+
+    private suspend fun eachOf(ids: List<String>, write: suspend (id: String, index: Int) -> Boolean): OnboardingBulkResult {
+        val failed = ArrayList<String>()
+        ids.forEachIndexed { i, id -> if (!write(id, i)) failed += id }
+        if (failed.isNotEmpty()) println("Onboarding bulk write: ${ids.size - failed.size} done, ${failed.size} failed")
+        return OnboardingBulkResult(ids.size - failed.size, failed)
     }
 
     suspend fun setCheck(id: String, checkId: String, on: Boolean): Boolean =
