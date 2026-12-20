@@ -3987,6 +3987,14 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_workspace_ignore_title">Ignorer le reste&#160;?</string>
     <string name="onboarding_workspace_ignore_body">Ces étapes ne seront plus proposées sur la fiche. Tu pourras toujours les faire dans la console Google Admin.</string>
     <string name="onboarding_workspace_ignore_confirm">Ignorer</string>
+    <string name="onboarding_workspace_refused_real_account">Cette fiche a un vrai compte Google. Le Workspace fictif n'y touche pas.</string>
+    <string name="onboarding_workspace_refused_sim_domains">Le Workspace fictif a un domaine qui n'est pas un domaine de test.</string>
+    <string name="onboarding_workspace_sim_bad_domains">%1$s n'est pas un domaine de test. Le Workspace fictif n'accepte que .example, .test ou .invalid&#160;: corrige fake-workspace.json. Rien ne peut être créé d'ici là.</string>
+    <string name="onboarding_workspace_sim_clear">Effacer le compte fictif</string>
+    <string name="onboarding_workspace_sim_clear_title">Effacer le compte fictif&#160;?</string>
+    <string name="onboarding_workspace_sim_clear_body">La fiche n'aura plus de compte Google Workspace. Le compte reste dans l'annuaire de test.</string>
+    <string name="onboarding_workspace_sim_clear_confirm">Effacer</string>
+    <string name="onboarding_workspace_sim_clear_failed">Le compte fictif n'a pas pu être effacé.</string>
     <string name="onboarding_workspace_err_taken_unread">Cette adresse est déjà prise, mais Google ne montre pas encore le compte. Réessaie dans une minute.</string>
     <string name="onboarding_workspace_ignored">Le reste est ignoré.</string>
     <string name="onboarding_workspace_card_gone">Cette fiche n'est plus sur le tableau.</string>

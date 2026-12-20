@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.onboarding_workspace_sim_bad_domains
 import com.eventmanager.app.resources.onboarding_workspace_sim_banner
 import com.eventmanager.app.resources.onboarding_workspace_sim_domains
 import com.eventmanager.app.resources.onboarding_workspace_sim_label
@@ -52,9 +53,16 @@ internal fun WorkspaceSimulationTag(modifier: Modifier = Modifier) {
 /**
  * The band that says the simulated Workspace acts here: what it means, and its domain (taken from the scenario,
  * never from the organisation's settings). [domains] empty: the scenario file cannot be read. [note]: one more line.
+ * [unsafe]: the scenario names a domain that is not a test one, so nothing is created; said instead of the rest.
  */
 @Composable
-internal fun WorkspaceSimulationBanner(domains: List<String>, modifier: Modifier = Modifier, note: String? = null) {
+internal fun WorkspaceSimulationBanner(
+    domains: List<String>,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+    /** Domains of the scenario that are not test ones: the banner says it, in the error colour. */
+    unsafe: List<String> = com.eventmanager.app.onboarding.workspace.unsafeSimulationDomains(domains),
+) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier.fillMaxWidth().clip(SimulationShape).background(scheme.tertiaryContainer.copy(alpha = 0.55f))
@@ -72,16 +80,17 @@ internal fun WorkspaceSimulationBanner(domains: List<String>, modifier: Modifier
                 color = scheme.onTertiaryContainer,
             )
             Text(
-                if (domains.isEmpty()) {
-                    stringResource(Res.string.onboarding_workspace_sim_unreadable)
-                } else {
-                    stringResource(Res.string.onboarding_workspace_sim_banner)
+                when {
+                    unsafe.isNotEmpty() -> stringResource(Res.string.onboarding_workspace_sim_bad_domains, unsafe.joinToString(", "))
+                    domains.isEmpty() -> stringResource(Res.string.onboarding_workspace_sim_unreadable)
+                    else -> stringResource(Res.string.onboarding_workspace_sim_banner)
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurface,
+                fontWeight = if (unsafe.isNotEmpty()) FontWeight.Medium else null,
+                color = if (unsafe.isNotEmpty()) scheme.error else scheme.onSurface,
                 modifier = Modifier.padding(top = 2.dp),
             )
-            if (domains.isNotEmpty()) {
+            if (domains.isNotEmpty() && unsafe.isEmpty()) {
                 Text(
                     stringResource(Res.string.onboarding_workspace_sim_domains, domains.joinToString(", ")),
                     style = MaterialTheme.typography.bodySmall,

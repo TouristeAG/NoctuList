@@ -4266,6 +4266,8 @@ class EventManagerViewModel(
             // Read at each write: the session name may be set or cleared after the service starts.
             actor = { com.eventmanager.app.onboarding.actorName(adminSessionName) },
             serverReachable = ::isOnboardingServerReachable,
+            // Decided once at start, like the simulation itself.
+            workspaceSimulated = workspaceSimulation != null,
         )
         onboardingServiceOrg = org
         val previousCheck = onboardingCheckJob
@@ -5081,7 +5083,8 @@ class EventManagerViewModel(
      */
     fun workspaceVerifiedDomains(): List<String> {
         val simulation = workspaceSimulation
-        if (simulation != null) return workspaceSimulationDomains()
+        // A scenario with a domain that is not a test one: no domain at all, so nothing is created or reset.
+        if (simulation != null) return workspaceSimulationDomains().takeIf { workspaceSimulationUnsafeDomains().isEmpty() }.orEmpty()
         return settingsManagerCached?.volunteerPortalGoogleDomains().orEmpty()
     }
 
@@ -5128,6 +5131,8 @@ class EventManagerViewModel(
         val simulation = workspaceSimulation ?: return false
         val service = workspaceWritableService() ?: return false
         val person = workspaceActiveCard(service, personId) ?: return false
+        // A real account on the card is only shown in the simulation.
+        if (!person.workspace.sim) return false
         val address = person.workspace.email.trim().takeIf { it.isNotEmpty() } ?: return false
         if (!withContext(Dispatchers.IO) { simulation.markSignedIn(address) }) return false
         synchronized(workspaceRefreshedAt) { workspaceRefreshedAt.remove(personId) }
@@ -5135,6 +5140,28 @@ class EventManagerViewModel(
         withContext(Dispatchers.IO) { workspaceActions(service).refresh(person) }
         return true
     }
+
+    /**
+     * Simulation only: « Effacer le compte fictif » removes the card's simulated account (never a real one, checked
+     * in the transaction), so the card can get a real account later. Same guards as any Workspace write. The
+     * account stays in the simulated Workspace's own file.
+     */
+    suspend fun clearSimulatedWorkspaceAccount(personId: String): Boolean {
+        workspaceSimulation ?: return false
+        val service = workspaceWritableService() ?: return false
+        val person = service.people.value.firstOrNull { it.id == personId } ?: return false
+        if (!person.workspace.sim) return false
+        val cleared = withContext(Dispatchers.IO) { service.clearSimulatedWorkspace(personId) }
+        if (cleared) workspaceActions(service).forget(personId)
+        return cleared
+    }
+
+    /**
+     * The simulated Workspace's domains that are not test ones (".example", ".test", ".invalid"): while there is one,
+     * the simulation refuses every creation and its banner says why. Empty outside the simulation.
+     */
+    fun workspaceSimulationUnsafeDomains(): List<String> =
+        workspaceSimulation?.scenario()?.let { com.eventmanager.app.onboarding.workspace.unsafeSimulationDomains(it.domains) }.orEmpty()
 
     /** What the signed-in admin's Google consent on this device allows (accounts, groups and units). */
     fun workspaceConsentLevel(): com.eventmanager.app.onboarding.workspace.WorkspaceConsent {
@@ -5255,7 +5282,10 @@ class EventManagerViewModel(
                 ?: com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions(
                     directory = workspaceDirectory(),
                     saveCard = { personId, workspace ->
-                        if (_onboardingService.value === service && signupAdminActionsAllowed()) {
+                        // Once Google holds the account, the card must learn of it: only another organisation or
+                        // the update lock stop the write here (not the admin area left, not a reachability flicker);
+                        // the bounded transaction decides the rest.
+                        if (resolveActiveFirebaseOrgIdForWrites().trim() == service.orgId && !RequiredUpdateLock.isEngaged) {
                             service.setWorkspace(personId, workspace)
                         } else {
                             com.eventmanager.app.onboarding.WorkspaceWrite.Failed
@@ -5281,6 +5311,7 @@ class EventManagerViewModel(
                         }
                     },
                     photoOf = { personId -> workspacePhotoOf(service, personId) },
+                    simulated = workspaceSimulation != null,
                 ).also { workspaceActionsFor = service to it }
         }
 
@@ -5413,6 +5444,7 @@ class EventManagerViewModel(
         address: String,
     ): Pair<Triple<com.eventmanager.app.onboarding.OnboardingService, com.eventmanager.app.onboarding.OnboardingPerson, String>?, com.eventmanager.app.onboarding.workspace.NotAllowedReason?> {
         settingsManagerCached ?: return null to null
+        if (workspaceSimulationUnsafeDomains().isNotEmpty()) return null to com.eventmanager.app.onboarding.workspace.NotAllowedReason.SIM_DOMAINS
         val domains = workspaceVerifiedDomains()
         if (domains.isEmpty()) return null to com.eventmanager.app.onboarding.workspace.NotAllowedReason.NO_DOMAINS
         val check = com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress(address, domains)

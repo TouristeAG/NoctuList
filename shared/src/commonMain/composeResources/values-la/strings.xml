@@ -4000,6 +4000,14 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_workspace_ignore_title">Reliqua omittere?</string>
     <string name="onboarding_workspace_ignore_body">Hi gradus in scheda non iam proponentur. Eos semper in consolatorio Google Admin facere poteris.</string>
     <string name="onboarding_workspace_ignore_confirm">Omittere</string>
+    <string name="onboarding_workspace_refused_real_account">Haec scheda veram rationem Google habet. Workspace probationis eam non tangit.</string>
+    <string name="onboarding_workspace_refused_sim_domains">Workspace probationis dominium habet quod non est probationis.</string>
+    <string name="onboarding_workspace_sim_bad_domains">%1$s dominium probationis non est. Workspace probationis tantum .example, .test aut .invalid accipit: fake-workspace.json corrige. Nihil interim fieri potest.</string>
+    <string name="onboarding_workspace_sim_clear">Rationem probationis dele</string>
+    <string name="onboarding_workspace_sim_clear_title">Rationemne probationis delere?</string>
+    <string name="onboarding_workspace_sim_clear_body">Scheda rationem Google Workspace non iam habebit. Ratio in indice probationis manet.</string>
+    <string name="onboarding_workspace_sim_clear_confirm">Dele</string>
+    <string name="onboarding_workspace_sim_clear_failed">Ratio probationis deleri non potuit.</string>
     <string name="onboarding_workspace_err_taken_unread">Haec inscriptio iam capta est, sed Google rationem nondum ostendit. Post minutum iterum tempta.</string>
     <string name="onboarding_workspace_ignored">Reliqua omissa sunt.</string>
     <string name="onboarding_workspace_card_gone">Haec scheda non iam in tabula est.</string>

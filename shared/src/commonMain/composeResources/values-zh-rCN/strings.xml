@@ -3995,6 +3995,14 @@
     <string name="onboarding_workspace_ignore_title">忽略其余步骤？</string>
     <string name="onboarding_workspace_ignore_body">这些步骤将不再在卡片上提示。你仍可以在 Google 管理控制台中完成。</string>
     <string name="onboarding_workspace_ignore_confirm">忽略</string>
+    <string name="onboarding_workspace_refused_real_account">此卡片已有真实的 Google 账号。测试 Workspace 不会改动它。</string>
+    <string name="onboarding_workspace_refused_sim_domains">测试 Workspace 中有一个不是测试用的域名。</string>
+    <string name="onboarding_workspace_sim_bad_domains">%1$s 不是测试域名。测试 Workspace 只接受 .example、.test 或 .invalid：请修改 fake-workspace.json。在此之前无法创建任何账号。</string>
+    <string name="onboarding_workspace_sim_clear">清除测试账号</string>
+    <string name="onboarding_workspace_sim_clear_title">清除测试账号？</string>
+    <string name="onboarding_workspace_sim_clear_body">卡片将不再有 Google Workspace 账号。该账号仍保留在测试目录中。</string>
+    <string name="onboarding_workspace_sim_clear_confirm">清除</string>
+    <string name="onboarding_workspace_sim_clear_failed">无法清除测试账号。</string>
     <string name="onboarding_workspace_err_taken_unread">此地址已被占用，但 Google 还没有显示该账号。请一分钟后再试。</string>
     <string name="onboarding_workspace_ignored">其余步骤已忽略。</string>
     <string name="onboarding_workspace_card_gone">此卡片已不在看板上。</string>

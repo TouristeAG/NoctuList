@@ -226,7 +226,7 @@ class OnboardingCodecTest {
         assertEquals(
             mapOf(
                 "state" to "MAIL_SENT", "email" to "lea.martin@x.org", "at" to 12.0, "mailAt" to 34.0,
-                "pendingGroups" to emptyList<String>(), "pendingPhoto" to false,
+                "pendingGroups" to emptyList<String>(), "pendingPhoto" to false, "sim" to false,
             ),
             map["workspace"],
         )
@@ -239,7 +239,11 @@ class OnboardingCodecTest {
     @Test
     fun aDamagedWorkspaceBlockIsNone() {
         assertEquals(WorkspaceAccount(), personFromMap("a", base(mapOf("workspace" to "DONE")))!!.workspace)
-        assertEquals(WorkspaceAccount(), personFromMap("a", base(mapOf("workspace" to mapOf("state" to "LOST", "email" to "e"))))!!.workspace)
+        // A state this version does not know (a newer version wrote it) is taken, never no account.
+        assertEquals(
+            WorkspaceAccount(WorkspaceState.UNKNOWN, "e"),
+            personFromMap("a", base(mapOf("workspace" to mapOf("state" to "LOST", "email" to "e"))))!!.workspace,
+        )
         assertEquals(WorkspaceAccount(), personFromMap("a", base())!!.workspace)
         val lenient = personFromMap("a", base(mapOf("workspace" to mapOf("state" to "CREATED", "email" to 5L, "at" to "77"))))!!.workspace
         assertEquals(WorkspaceAccount(WorkspaceState.CREATED, "", 77L, 0L), lenient)

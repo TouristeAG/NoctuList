@@ -24,9 +24,9 @@ class OnboardingServiceTest {
         phone = "Téléphone",
     )
 
-    private fun service(gateway: FakeGateway, now: Long = 1000L): OnboardingService {
+    private fun service(gateway: FakeGateway, now: Long = 1000L, simulated: Boolean = false): OnboardingService {
         var counter = 0
-        return OnboardingService(ORG, gateway, clock = { now }, newId = { "n${++counter}" }, actor = { "Leo" })
+        return OnboardingService(ORG, gateway, clock = { now }, newId = { "n${++counter}" }, actor = { "Leo" }, workspaceSimulated = simulated)
     }
 
     private fun person(
@@ -569,11 +569,11 @@ class OnboardingServiceTest {
 
     // region The card's Workspace block: compare-and-set
 
-    private suspend fun workspaceBoard(vararg people: OnboardingPerson): Pair<FakeGateway, OnboardingService> {
+    private suspend fun workspaceBoard(vararg people: OnboardingPerson, simulated: Boolean = false): Pair<FakeGateway, OnboardingService> {
         val gateway = FakeGateway()
         gateway.seed(*people)
         gateway.seedBoard()
-        val service = service(gateway)
+        val service = service(gateway, simulated = simulated)
         service.start()
         gateway.pushAll()
         return gateway to service
@@ -634,6 +634,83 @@ class OnboardingServiceTest {
         assertEquals(ServerCard.Gone, service.workspaceOnServer("ghost"))
         gateway.failServerReads = true
         assertEquals(ServerCard.Unreadable, service.workspaceOnServer("p1"))
+    }
+
+    private fun FakeGateway.setWorkspaceMap(id: String, map: Map<String, Any?>) {
+        docs["$PEOPLE/$id"] = docs["$PEOPLE/$id"]!! + ("workspace" to map)
+    }
+
+    @Test
+    fun aWorkspaceWriteStillLandsAfterTheBoardStopped() = runBlocking<Unit> {
+        val (gateway, service) = workspaceBoard(person("p1"))
+        // The admin area was left while Google was creating the account: the card still learns of it.
+        service.stop()
+        assertEquals(WorkspaceWrite.Saved(lea), service.setWorkspace("p1", lea))
+        assertEquals(lea, gateway.storedWorkspace("p1"))
+    }
+
+    @Test
+    fun theMailDateNeverMovesBack() = runBlocking<Unit> {
+        val (gateway, service) = workspaceBoard(person("p1"))
+        service.setWorkspace("p1", lea)
+        val mailed = lea.copy(state = WorkspaceState.MAIL_SENT, mailAt = 6_000L)
+        service.setWorkspace("p1", mailed)
+        // A late write of the same state with an older mail date (another device's slower run): the date stays.
+        val older = mailed.copy(mailAt = 5_000L, pendingGroups = emptyList())
+        assertEquals(WorkspaceWrite.Saved(older.copy(mailAt = 6_000L)), service.setWorkspace("p1", older))
+        assertEquals(older.copy(mailAt = 6_000L), gateway.storedWorkspace("p1"))
+    }
+
+    @Test
+    fun aBlockFromANewerVersionCountsAsTakenAndIsNeverWritten() = runBlocking<Unit> {
+        val (gateway, service) = workspaceBoard(person("p1"))
+        val newer = mapOf("state" to "LINKED", "email" to "lea.martin@x.org", "at" to 5_000L)
+        gateway.setWorkspaceMap("p1", newer)
+        gateway.pushAll()
+        assertEquals(WorkspaceState.UNKNOWN, service.people.value.single { it.id == "p1" }.workspace.state)
+        assertEquals(WorkspaceState.UNKNOWN, (service.workspaceOnServer("p1") as ServerCard.Found).workspace.state)
+        assertTrue(service.setWorkspace("p1", lea) is WorkspaceWrite.Conflict)
+        assertTrue(service.setWorkspace("p1", lea.copy(state = WorkspaceState.DONE)) is WorkspaceWrite.Conflict)
+        assertEquals(newer, (gateway.docs["$PEOPLE/p1"]!!)["workspace"])
+    }
+
+    @Test
+    fun outsideTheSimulationASimulatedRecordIsNoAccountAndARealOneReplacesIt() = runBlocking<Unit> {
+        val (gateway, service) = workspaceBoard(person("p1"))
+        val fake = WorkspaceAccount(WorkspaceState.MAIL_SENT, "lea.martin@asso-test.example", 4_000L, 4_500L, sim = true)
+        gateway.setWorkspaceMap("p1", workspaceToMap(fake))
+        gateway.pushAll()
+        assertEquals(WorkspaceAccount(), service.people.value.single { it.id == "p1" }.workspace)
+        assertEquals(ServerCard.Found(active = true, workspace = WorkspaceAccount()), service.workspaceOnServer("p1"))
+        // The real account takes the card's place, written as a real one.
+        assertEquals(WorkspaceWrite.Saved(lea), service.setWorkspace("p1", lea))
+        assertEquals(lea, gateway.storedWorkspace("p1"))
+        assertEquals(false, (gateway.docs["$PEOPLE/p1"]!!["workspace"] as Map<*, *>)["sim"])
+        // Nothing to clear outside the simulation.
+        assertFalse(service.clearSimulatedWorkspace("p1"))
+    }
+
+    @Test
+    fun theSimulationMarksItsWritesAndNeverTouchesARealRecord() = runBlocking<Unit> {
+        val (gateway, service) = workspaceBoard(person("p1"), person("p2"), simulated = true)
+        // A simulated creation on an empty card is marked as such.
+        val fake = lea.copy(email = "lea.martin@asso-test.example")
+        assertEquals(WorkspaceWrite.Saved(fake.copy(sim = true)), service.setWorkspace("p1", fake))
+        assertEquals(true, (gateway.docs["$PEOPLE/p1"]!!["workspace"] as Map<*, *>)["sim"])
+        // A real account on p2: shown as it is, but no simulated write lands on it.
+        gateway.setWorkspaceMap("p2", workspaceToMap(lea))
+        gateway.pushAll()
+        assertEquals(lea, service.people.value.single { it.id == "p2" }.workspace)
+        assertEquals(WorkspaceWrite.Conflict(lea), service.setWorkspace("p2", lea.copy(state = WorkspaceState.MAIL_SENT, mailAt = 6_000L)))
+        assertEquals(WorkspaceWrite.Conflict(lea), service.setWorkspace("p2", lea.copy(state = WorkspaceState.DONE)))
+        assertEquals(lea, gateway.storedWorkspace("p2"))
+        // « Effacer le compte fictif »: only a simulated record goes.
+        assertFalse(service.clearSimulatedWorkspace("p2"))
+        assertEquals(lea, gateway.storedWorkspace("p2"))
+        assertTrue(service.clearSimulatedWorkspace("p1"))
+        assertEquals(WorkspaceAccount(), gateway.storedWorkspace("p1"))
+        // The card is free again for a new simulated creation.
+        assertEquals(WorkspaceWrite.Saved(fake.copy(at = 9_000L, sim = true)), service.setWorkspace("p1", fake.copy(at = 9_000L)))
     }
 
     // endregion

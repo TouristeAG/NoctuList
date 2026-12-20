@@ -48,6 +48,13 @@ import com.eventmanager.app.resources.onboarding_workspace_step_mail
 import com.eventmanager.app.resources.onboarding_workspace_title
 import com.eventmanager.app.resources.onboarding_workspace_sim_sign_in
 import com.eventmanager.app.resources.onboarding_workspace_sim_sign_in_failed
+import com.eventmanager.app.resources.onboarding_workspace_sim_clear
+import com.eventmanager.app.resources.onboarding_workspace_sim_clear_body
+import com.eventmanager.app.resources.onboarding_workspace_sim_clear_confirm
+import com.eventmanager.app.resources.onboarding_workspace_sim_clear_failed
+import com.eventmanager.app.resources.onboarding_workspace_sim_clear_title
+import com.eventmanager.app.resources.onboarding_workspace_refused_real_account
+import com.eventmanager.app.resources.onboarding_workspace_refused_locked
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HowToReg
@@ -234,6 +241,8 @@ internal fun OnboardingAccountBlock(
     var confirmLink by remember(id) { mutableStateOf<Volunteer?>(null) }
     var adding by remember(id) { mutableStateOf(false) }
     var simulationFailed by remember(id) { mutableStateOf(false) }
+    var clearFailed by remember(id) { mutableStateOf(false) }
+    var confirmClear by remember(id) { mutableStateOf(false) }
 
     fun act(block: suspend () -> Unit) {
         if (busy) return
@@ -287,15 +296,31 @@ internal fun OnboardingAccountBlock(
                 pendingPhoto = it.pendingPhoto,
                 simulated = viewModel.workspaceSimulated,
                 simulationFailed = simulationFailed,
+                sim = it.sim,
+                clearFailed = clearFailed,
             )
         },
         onWorkspace = onWorkspace,
         onWorkspaceFinish = onWorkspaceFinish,
         onSimulateSignIn = {
             simulationFailed = false
+            clearFailed = false
             act { if (!viewModel.simulateWorkspaceFirstSignIn(id)) simulationFailed = true }
         },
+        onClearSimulated = { confirmClear = true },
     )
+
+    if (confirmClear) {
+        ClearSimulatedDialog(
+            onConfirm = {
+                confirmClear = false
+                simulationFailed = false
+                clearFailed = false
+                act { if (!viewModel.clearSimulatedWorkspaceAccount(id)) clearFailed = true }
+            },
+            onDismiss = { confirmClear = false },
+        )
+    }
 
     if (confirmCancel) {
         AlertDialog(
@@ -419,6 +444,8 @@ internal fun OnboardingAccountSection(
     onWorkspaceFinish: () -> Unit = {},
     /** Simulated Workspace only: the person signs in for the first time. */
     onSimulateSignIn: () -> Unit = {},
+    /** Simulated Workspace only: « Effacer le compte fictif », already confirmed by the caller's dialog. */
+    onClearSimulated: () -> Unit = {},
 ) {
     val formatDate = rememberOnboardingDateFormatter()
     val showBanner = matches.isNotEmpty() &&
@@ -464,6 +491,7 @@ internal fun OnboardingAccountSection(
                             onAction = onWorkspace,
                             onFinish = onWorkspaceFinish,
                             onSimulateSignIn = onSimulateSignIn,
+                            onClearSimulated = onClearSimulated,
                         )
                     }
                 }
@@ -828,12 +856,27 @@ internal data class WorkspaceRowModel(
     val simulated: Boolean = false,
     /** The last simulated sign-in did not go through. */
     val simulationFailed: Boolean = false,
+    /** The card's account was made by the simulated Workspace (`sim` on the card). */
+    val sim: Boolean = false,
+    /** The last « Effacer le compte fictif » did not go through. */
+    val clearFailed: Boolean = false,
 ) {
-    val hasPending: Boolean get() = state != WorkspaceState.NONE && (pendingGroups > 0 || pendingPhoto)
+    /**
+     * In the simulation, a real account on the card: shown, never acted on. A block of a newer version
+     * ([WorkspaceState.UNKNOWN]) is shown the same way.
+     */
+    val readOnly: Boolean
+        get() = state == WorkspaceState.UNKNOWN || (simulated && state != WorkspaceState.NONE && !sim)
+
+    val hasPending: Boolean get() = state != WorkspaceState.NONE && !readOnly && (pendingGroups > 0 || pendingPhoto)
 
     /** The account waits for its first sign-in, which the simulation can play. */
     val canSimulateSignIn: Boolean
-        get() = simulated && canCreate && switchOn && (state == WorkspaceState.CREATED || state == WorkspaceState.MAIL_SENT)
+        get() = simulated && sim && canCreate && switchOn && (state == WorkspaceState.CREATED || state == WorkspaceState.MAIL_SENT)
+
+    /** A simulated account the simulation can take off the card again. */
+    val canClearSimulated: Boolean
+        get() = simulated && sim && canCreate && switchOn && state != WorkspaceState.NONE && state != WorkspaceState.UNKNOWN
 }
 
 /**
@@ -852,6 +895,7 @@ private fun WorkspaceRow(
     onAction: () -> Unit,
     onFinish: () -> Unit = {},
     onSimulateSignIn: () -> Unit = {},
+    onClearSimulated: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val state = model.state
@@ -860,6 +904,8 @@ private fun WorkspaceRow(
         WorkspaceState.CREATED -> stringResource(Res.string.onboarding_workspace_created)
         WorkspaceState.MAIL_SENT -> stringResource(Res.string.onboarding_workspace_mail_sent, mailDate)
         WorkspaceState.DONE -> stringResource(Res.string.onboarding_workspace_done)
+        // Written by a newer version of the app: this one only says to update.
+        WorkspaceState.UNKNOWN -> stringResource(Res.string.onboarding_workspace_refused_locked)
     }
     val lineColor = when (state) {
         WorkspaceState.DONE -> pillColors(PillTone.OK).content
@@ -869,8 +915,8 @@ private fun WorkspaceRow(
     val action = when (state) {
         WorkspaceState.NONE -> stringResource(Res.string.onboarding_workspace_create)
         WorkspaceState.CREATED, WorkspaceState.MAIL_SENT -> stringResource(Res.string.onboarding_workspace_resend)
-        WorkspaceState.DONE -> null
-    }?.takeIf { model.canCreate && model.switchOn }
+        WorkspaceState.DONE, WorkspaceState.UNKNOWN -> null
+    }?.takeIf { model.canCreate && model.switchOn && !model.readOnly }
     // The mail never went out: sending it is the next thing to do.
     val primary = state != WorkspaceState.MAIL_SENT
     val icon = if (state == WorkspaceState.NONE) Icons.Outlined.PersonAdd else Icons.AutoMirrored.Outlined.Send
@@ -912,7 +958,7 @@ private fun WorkspaceRow(
                 button(Modifier.widthIn(max = buttonsMax))
             }
         }
-        if (state != WorkspaceState.NONE) WorkspaceSteps(state, Modifier.padding(start = TEXT_INSET, top = 8.dp))
+        if (state != WorkspaceState.NONE && state != WorkspaceState.UNKNOWN) WorkspaceSteps(state, Modifier.padding(start = TEXT_INSET, top = 8.dp))
         // What a creation left comes before « Renvoyer le mail »: it is the next thing to do.
         if (model.hasPending) PendingLine(model, wide, enabled && model.canCreate && model.switchOn, onFinish)
         if (!wide && action != null) {
@@ -922,8 +968,17 @@ private fun WorkspaceRow(
                 else Modifier.padding(start = buttonsIndent, top = 2.dp).offset(x = (-12).dp),
             )
         }
-        if (model.canSimulateSignIn) SimulatedSignIn(model.simulationFailed, enabled, buttonsIndent, onSimulateSignIn)
-        if (model.switchOn && !model.canCreate && state != WorkspaceState.DONE) {
+        if (model.canSimulateSignIn || model.canClearSimulated) {
+            SimulatedActions(model, enabled, buttonsIndent, onSimulateSignIn, onClearSimulated)
+        }
+        if (model.simulated && model.readOnly && state != WorkspaceState.UNKNOWN) {
+            InfoLine(
+                text = stringResource(Res.string.onboarding_workspace_refused_real_account),
+                icon = Icons.Outlined.Info,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        if (model.switchOn && !model.canCreate && state != WorkspaceState.DONE && !model.readOnly) {
             InfoLine(
                 text = stringResource(Res.string.onboarding_workspace_from_computer),
                 icon = Icons.Outlined.Computer,
@@ -933,29 +988,71 @@ private fun WorkspaceRow(
     }
 }
 
-/** Simulated Workspace: « Simuler la première connexion », discreet, under the row; why it failed when it did. */
+/**
+ * Simulated Workspace: « Simuler la première connexion » and « Effacer le compte fictif », discreet, under the row;
+ * why one failed when it did.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SimulatedSignIn(failed: Boolean, enabled: Boolean, indent: Dp, onClick: () -> Unit) {
+private fun SimulatedActions(
+    model: WorkspaceRowModel,
+    enabled: Boolean,
+    indent: Dp,
+    onSignIn: () -> Unit,
+    onClear: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.padding(start = indent, top = 2.dp).offset(x = (-12).dp)) {
-        TextButton(onClick = onClick, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-            Icon(Icons.Outlined.Science, contentDescription = null, tint = scheme.tertiary, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                stringResource(Res.string.onboarding_workspace_sim_sign_in),
-                style = MaterialTheme.typography.labelLarge,
-                color = scheme.tertiary,
-            )
+        FlowRow {
+            if (model.canSimulateSignIn) {
+                TextButton(onClick = onSignIn, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                    Icon(Icons.Outlined.Science, contentDescription = null, tint = scheme.tertiary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(Res.string.onboarding_workspace_sim_sign_in),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.tertiary,
+                    )
+                }
+            }
+            if (model.canClearSimulated) {
+                TextButton(onClick = onClear, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                    Text(
+                        stringResource(Res.string.onboarding_workspace_sim_clear),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.tertiary,
+                    )
+                }
+            }
         }
-        if (failed) {
+        val failed = when {
+            model.simulationFailed -> Res.string.onboarding_workspace_sim_sign_in_failed
+            model.clearFailed -> Res.string.onboarding_workspace_sim_clear_failed
+            else -> null
+        }
+        if (failed != null) {
             Text(
-                stringResource(Res.string.onboarding_workspace_sim_sign_in_failed),
+                stringResource(failed),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.error,
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
     }
+}
+
+/** « Effacer le compte fictif ? »: the card loses its simulated account; the test directory keeps it. */
+@Composable
+internal fun ClearSimulatedDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.onboarding_workspace_sim_clear_title)) },
+        text = { Text(stringResource(Res.string.onboarding_workspace_sim_clear_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(Res.string.onboarding_workspace_sim_clear_confirm), fontWeight = FontWeight.SemiBold) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+    )
 }
 
 /**
@@ -1018,6 +1115,7 @@ internal fun WorkspaceSteps(state: WorkspaceState, modifier: Modifier = Modifier
         WorkspaceState.CREATED -> 1
         WorkspaceState.MAIL_SENT -> 2
         WorkspaceState.DONE -> 3
+        WorkspaceState.UNKNOWN -> 0
     }
     val steps = listOf(
         Res.string.onboarding_workspace_step_created,

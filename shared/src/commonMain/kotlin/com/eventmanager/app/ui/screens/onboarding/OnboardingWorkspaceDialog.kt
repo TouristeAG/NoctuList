@@ -207,6 +207,8 @@ internal data class WorkspaceWindowState(
     val groupNames: Map<String, String> = emptyMap(),
     /** The simulated Workspace acts here: its domains (empty when its file cannot be read); null for the real one. */
     val simulation: List<String>? = null,
+    /** The simulated Workspace's domains that are not test ones: its banner says so and nothing is created. */
+    val simulationUnsafe: List<String> = emptyList(),
     /** The list of groups could not be read: these default groups are sent anyway, and the window says so. */
     val blindDefaults: List<WorkspaceGroup> = emptyList(),
     /** No Workspace domain is set: nothing can be created; [settingsPath] says where to set one. */
@@ -242,6 +244,20 @@ internal data class WorkspaceWindowState(
     /** The groups and the unit can still be chosen. */
     val choosing: Boolean
         get() = mode == WorkspaceWindowMode.CREATE && !running && !finished && !cardGone
+
+    /** Both lists have an answer (read, refused, or not allowed): neither is still waiting or loading. */
+    val listsRead: Boolean
+        get() = groups != DirectoryLoad.Loading && groups != DirectoryLoad.Waiting &&
+            unitsLoad != DirectoryLoad.Loading && unitsLoad != DirectoryLoad.Waiting
+
+    /** The main button may be pressed: « Autoriser Google », or « Créer » once everything it needs is there. */
+    val primaryReady: Boolean
+        get() = when {
+            consentNeeded -> true
+            mode == WorkspaceWindowMode.CREATE ->
+                check == AddressCheck.OK && listsRead && !unitGone && !noDomains && !badNames && simulationUnsafe.isEmpty()
+            else -> true
+        }
 
     fun nameOf(address: String): String = groupNames[address.lowercase()] ?: address
 }
@@ -370,6 +386,7 @@ internal fun OnboardingWorkspaceDialog(
     val mailText = stringResource(Res.string.onboarding_workspace_mail_default)
     val uriHandler = LocalUriHandler.current
     val simulation = remember(id) { if (viewModel.workspaceSimulated) viewModel.workspaceSimulationDomains() else null }
+    val simulationUnsafe = remember(id) { viewModel.workspaceSimulationUnsafeDomains() }
     val settingsPath = domainsSettingsPath()
 
     val needsGroups = mode == WorkspaceWindowMode.CREATE || (mode == WorkspaceWindowMode.FINISH && person.workspace.pendingGroups.isNotEmpty())
@@ -451,6 +468,7 @@ internal fun OnboardingWorkspaceDialog(
         pendingPhoto = person.workspace.pendingPhoto,
         groupNames = groupNames,
         simulation = simulation,
+        simulationUnsafe = simulationUnsafe,
         blindDefaults = if (mode == WorkspaceWindowMode.CREATE) blindDefaults else emptyList(),
         noDomains = mode == WorkspaceWindowMode.CREATE && domains.isEmpty(),
         settingsPath = settingsPath,
@@ -960,7 +978,8 @@ private fun WorkspaceBody(state: WorkspaceWindowState, compact: Boolean, actions
                 iconSize = 18.dp,
             )
         }
-        if (state.noDomains && state.choosing) {
+        // The simulation's own banner says why when its domains are refused: not the settings.
+        if (state.noDomains && state.choosing && state.simulationUnsafe.isEmpty()) {
             val open: @Composable (Modifier) -> Unit = { modifier ->
                 NoticeButton(stringResource(Res.string.onboarding_workspace_open_settings), modifier, actions.onOpenSettings)
             }
@@ -1561,6 +1580,8 @@ private fun notAllowedText(reason: NotAllowedReason?): String {
         NotAllowedReason.BUSY -> Res.string.onboarding_workspace_refused_busy
         NotAllowedReason.NO_DOMAINS -> Res.string.onboarding_workspace_refused_no_domains
         NotAllowedReason.NAMES -> Res.string.onboarding_workspace_refused_names
+        NotAllowedReason.REAL_ACCOUNT -> Res.string.onboarding_workspace_refused_real_account
+        NotAllowedReason.SIM_DOMAINS -> Res.string.onboarding_workspace_refused_sim_domains
     }
     return stringResource(Res.string.onboarding_workspace_not_allowed_because, stringResource(why))
 }
@@ -1613,16 +1634,9 @@ private fun WorkspaceFooter(state: WorkspaceWindowState, actions: WorkspaceWindo
             else -> stringResource(Res.string.onboarding_workspace_resend)
         }
         // A creation waits for the lists being read, and for a unit when the saved one is gone.
-        val listsRead = state.groups != DirectoryLoad.Loading && state.unitsLoad != DirectoryLoad.Loading
-        val ready = when {
-            state.consentNeeded -> true
-            state.mode == WorkspaceWindowMode.CREATE ->
-                state.check == AddressCheck.OK && listsRead && !state.unitGone && !state.noDomains && !state.badNames
-            else -> true
-        }
         Button(
             onClick = actions.onPrimary,
-            enabled = !state.running && ready,
+            enabled = !state.running && state.primaryReady,
             contentPadding = PaddingValues(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
         ) {
             Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {

@@ -75,10 +75,15 @@ internal fun cleanGroupAddresses(raw: List<Any?>): List<String> =
         .take(WORKSPACE_PENDING_GROUPS)
         .toList()
 
-/** Lenient: a missing map, a non-map or an unknown state give the default block; an older card has nothing left. */
+/**
+ * Lenient: a missing, empty or non-map block gives no account; an older card has nothing left, and no `sim` is a real
+ * account. A block with something in it but a state this version does not know (a newer version) is
+ * [WorkspaceState.UNKNOWN]: taken, never written over.
+ */
 internal fun workspaceFromMap(raw: Any?): WorkspaceAccount {
-    val m = raw.asMap() ?: return WorkspaceAccount()
-    val state = enumOrNull<WorkspaceState>(m["state"]) ?: return WorkspaceAccount()
+    val m = raw.asMap()?.takeIf { it.isNotEmpty() } ?: return WorkspaceAccount()
+    val state = enumOrNull<WorkspaceState>(m["state"])?.takeIf { it != WorkspaceState.UNKNOWN }
+        ?: return WorkspaceAccount(state = WorkspaceState.UNKNOWN, email = m["email"].asString().trim().take(WORKSPACE_EMAIL), sim = m["sim"] == true)
     return WorkspaceAccount(
         state = state,
         email = m["email"].asString().trim().take(WORKSPACE_EMAIL),
@@ -86,10 +91,11 @@ internal fun workspaceFromMap(raw: Any?): WorkspaceAccount {
         mailAt = m["mailAt"].asLong(),
         pendingGroups = cleanGroupAddresses(m["pendingGroups"].asList()),
         pendingPhoto = m["pendingPhoto"] == true,
+        sim = m["sim"] == true,
     )
 }
 
-/** All six keys, so a merge write never leaves a stale value (a list is replaced whole by a merge). */
+/** All seven keys, so a merge write never leaves a stale value (a list is replaced whole by a merge). */
 internal fun workspaceToMap(workspace: WorkspaceAccount): Map<String, Any?> = mapOf(
     "state" to workspace.state.name,
     "email" to workspace.email.trim().take(WORKSPACE_EMAIL),
@@ -97,6 +103,7 @@ internal fun workspaceToMap(workspace: WorkspaceAccount): Map<String, Any?> = ma
     "mailAt" to firestoreMillis(workspace.mailAt),
     "pendingGroups" to cleanGroupAddresses(workspace.pendingGroups),
     "pendingPhoto" to workspace.pendingPhoto,
+    "sim" to workspace.sim,
 )
 
 fun personFromMap(id: String, map: Map<String, Any?>): OnboardingPerson? {

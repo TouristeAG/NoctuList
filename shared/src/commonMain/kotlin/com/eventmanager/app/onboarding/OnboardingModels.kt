@@ -49,8 +49,11 @@ data class OnboardingAccount(
     val uid: String = "",
 )
 
-/** Stored state of the card's Google Workspace account. */
-enum class WorkspaceState { NONE, CREATED, MAIL_SENT, DONE }
+/**
+ * Stored state of the card's Google Workspace account. [UNKNOWN]: a block this version cannot read (a state from a
+ * newer version): the card counts as taken, nothing is created, tied or written there. Never stored.
+ */
+enum class WorkspaceState { NONE, CREATED, MAIL_SENT, DONE, UNKNOWN }
 
 /**
  * `workspace` on the card: never the password, only the address, when it was created and mailed, and what is left
@@ -64,10 +67,18 @@ data class WorkspaceAccount(
     val mailAt: Long = 0L,
     val pendingGroups: List<String> = emptyList(),
     val pendingPhoto: Boolean = false,
+    /** Written while the simulated Workspace was on: not a real account. Absent on a card: false. */
+    val sim: Boolean = false,
 ) {
     /** Something is left to do after the creation. */
     val hasPending: Boolean get() = pendingGroups.isNotEmpty() || pendingPhoto
 }
+
+/**
+ * The block as this device sees and checks it: outside the simulation ([simulated] false) a block the simulated
+ * Workspace wrote is no account at all, so a real account can take its place.
+ */
+fun WorkspaceAccount.seenIn(simulated: Boolean): WorkspaceAccount = if (sim && !simulated) WorkspaceAccount() else this
 
 /** What a write of the card's `workspace` did ([OnboardingService.setWorkspace]). */
 sealed interface WorkspaceWrite {
@@ -95,10 +106,24 @@ sealed interface ServerCard {
 /**
  * Whether [next] may replace [stored] on a card: a first account only on a card without one, and afterwards only
  * the same account (same address, same creation time), never at a lower state. The address never changes once set.
+ * [stored] is seen as on this device ([seenIn]): outside the simulation a simulated record counts as no account;
+ * in the simulation a real record is never written over. A block of a newer version ([WorkspaceState.UNKNOWN]) is
+ * never written over, and that state is never written.
  */
-internal fun workspaceWriteAllowed(stored: WorkspaceAccount, next: WorkspaceAccount): Boolean {
-    if (stored.state == WorkspaceState.NONE) return next.state == WorkspaceState.CREATED
-    return sameWorkspaceRecord(stored, next) && next.state >= stored.state
+internal fun workspaceWriteAllowed(stored: WorkspaceAccount, next: WorkspaceAccount, simulated: Boolean = false): Boolean {
+    if (next.state == WorkspaceState.NONE || next.state == WorkspaceState.UNKNOWN) return false
+    val shown = stored.seenIn(simulated)
+    if (shown.state == WorkspaceState.UNKNOWN) return false
+    if (shown.state == WorkspaceState.NONE) return next.state == WorkspaceState.CREATED
+    if (shown.sim != next.sim) return false
+    return sameWorkspaceRecord(shown, next) && next.state >= shown.state
+}
+
+/** [workspaceWriteAllowed], and the mail date the card holds is not newer: the date never moves back. */
+internal fun workspaceWriteAsIs(stored: WorkspaceAccount, next: WorkspaceAccount, simulated: Boolean = false): Boolean {
+    if (!workspaceWriteAllowed(stored, next, simulated)) return false
+    val shown = stored.seenIn(simulated)
+    return shown.state == WorkspaceState.NONE || next.mailAt >= shown.mailAt
 }
 
 /** The same creation: the same address (case ignored) written at the same time. */

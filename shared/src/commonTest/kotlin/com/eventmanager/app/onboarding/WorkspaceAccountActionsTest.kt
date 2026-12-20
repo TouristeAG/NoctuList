@@ -41,7 +41,9 @@ class WorkspaceAccountActionsTest {
     /** Addresses another card of the organisation already shows. */
     private val otherCards = mutableSetOf<String>()
 
-    private val actions = WorkspaceAccountActions(
+    /** The simulated Workspace acts here ([simActions]). */
+    private fun actionsFor(simulated: Boolean) = WorkspaceAccountActions(
+        simulated = simulated,
         directory = WorkspaceDirectory { method, url, body ->
             log += "http $method"
             gate?.await()
@@ -70,6 +72,9 @@ class WorkspaceAccountActionsTest {
         otherCardHas = { personId, address -> personId != "p1" || address.lowercase() in otherCards },
         mailTimeoutMs = 200L,
     )
+
+    private val actions = actionsFor(simulated = false)
+    private val simActions = actionsFor(simulated = true)
 
     private fun person(ws: WorkspaceAccount = WorkspaceAccount(), status: OnboardingStatus = OnboardingStatus.ACTIVE) = OnboardingPerson(
         id = "p1", status = status, columnId = "c", order = 1.0, seen = true, createdAt = 1L,
@@ -742,6 +747,42 @@ class WorkspaceAccountActionsTest {
         assertFalse(actions.refresh(person(done)))
         assertTrue(http.calls.isEmpty())
         assertEquals(WorkspaceCreateOutcome.NotAllowed(), resend(done))
+    }
+
+    // endregion
+
+    // region The simulation never acts on a real account; a block of a newer version is taken (C3, D3)
+
+    @Test
+    fun inTheSimulationARealAccountIsOnlyShown() = runBlocking {
+        val realCard = created.copy(pendingGroups = listOf("bar@x.org"))
+        http.replies[leaUrl] = account(recovery = "lea@gmail.com")
+        val refused = WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.REAL_ACCOUNT)
+        assertEquals(refused, simActions.resend(person(realCard), "lea@gmail.com") { it })
+        assertEquals(refused, simActions.finish(person(realCard)))
+        assertFalse(simActions.dismissPending(person(realCard)))
+        assertFalse(simActions.refresh(person(realCard)))
+        assertEquals(refused, simActions.attach(person(realCard), "lea.martin@x.org", "lea@gmail.com") { it })
+        assertEquals(refused, simActions.create(person(realCard), "Léa", "Martin", "lea.martin@x.org", "lea@gmail.com") { it })
+        assertTrue(http.calls.isEmpty())
+        assertTrue(saved.isEmpty())
+        // Its own simulated account: acted on as usual.
+        assertEquals(WorkspaceCreateOutcome.Done(true, null), simActions.resend(person(created.copy(sim = true)), "lea@gmail.com") { it })
+    }
+
+    @Test
+    fun aBlockFromANewerVersionIsNeverActedOn() = runBlocking {
+        val newer = WorkspaceAccount(WorkspaceState.UNKNOWN, "lea.martin@x.org")
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), create(person(newer)))
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), actions.attach(person(newer), "lea.martin@x.org", "lea@gmail.com") { it })
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), resend(newer))
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), actions.finish(person(newer)))
+        assertFalse(actions.refresh(person(newer)))
+        // The snapshot is behind, the server already holds the newer block: nothing is created.
+        serverCard = ServerCard.Found(active = true, workspace = newer)
+        assertEquals(WorkspaceCreateOutcome.CardTaken("lea.martin@x.org"), create())
+        assertTrue(http.calls.isEmpty())
+        assertTrue(saved.isEmpty())
     }
 
     // endregion

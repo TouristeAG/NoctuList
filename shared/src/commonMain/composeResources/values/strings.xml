@@ -3990,6 +3990,14 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="onboarding_workspace_ignore_title">Skip the rest?</string>
     <string name="onboarding_workspace_ignore_body">These steps will no longer be offered on the card. You can still do them in the Google Admin console.</string>
     <string name="onboarding_workspace_ignore_confirm">Skip</string>
+    <string name="onboarding_workspace_refused_real_account">This card has a real Google account. The test Workspace does not touch it.</string>
+    <string name="onboarding_workspace_refused_sim_domains">The test Workspace has a domain that is not a test domain.</string>
+    <string name="onboarding_workspace_sim_bad_domains">%1$s is not a test domain. The test Workspace only accepts .example, .test or .invalid: fix fake-workspace.json. Nothing can be created until then.</string>
+    <string name="onboarding_workspace_sim_clear">Remove the test account</string>
+    <string name="onboarding_workspace_sim_clear_title">Remove the test account?</string>
+    <string name="onboarding_workspace_sim_clear_body">The card will no longer have a Google Workspace account. The account stays in the test directory.</string>
+    <string name="onboarding_workspace_sim_clear_confirm">Remove</string>
+    <string name="onboarding_workspace_sim_clear_failed">The test account could not be removed.</string>
     <string name="onboarding_workspace_err_taken_unread">This address is already taken, but Google does not show the account yet. Try again in a minute.</string>
     <string name="onboarding_workspace_ignored">The rest is skipped.</string>
     <string name="onboarding_workspace_card_gone">This card is no longer on the board.</string>

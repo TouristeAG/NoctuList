@@ -52,6 +52,11 @@ class OnboardingService(
     private val actor: () -> String,
     /** Whether the server confirmed the app's last read; the board's own listener does not tell. */
     private val serverReachable: () -> Boolean = gateway::isServerReachable,
+    /**
+     * The simulated Workspace acts on this device: every `workspace` write carries `sim`, and a real account is never
+     * written over. Off, a block the simulation wrote is no account ([seenIn]).
+     */
+    private val workspaceSimulated: Boolean = false,
 ) {
     private val _people = MutableStateFlow<List<OnboardingPerson>>(emptyList())
     private val _board = MutableStateFlow<OnboardingBoard?>(null)
@@ -131,7 +136,7 @@ class OnboardingService(
             gateway.listenCollection(orgId, OnboardingPaths.PEOPLE) { docs ->
                 if (gen != generation) return@listenCollection
                 allIds = docs.mapTo(HashSet()) { it.first }
-                _people.value = docs.mapNotNull { (id, map) -> personFromMap(id, map) }
+                _people.value = docs.mapNotNull { (id, map) -> personFromMap(id, map)?.let(::seen) }
                     .filter { it.status != OnboardingStatus.DELETED }
                 peopleLoaded = true
                 refreshLoaded()
@@ -793,15 +798,24 @@ class OnboardingService(
         }
     }
 
+    /** The card as this device shows it: its `workspace` seen through the simulation switch ([seenIn]). */
+    private fun seen(person: OnboardingPerson): OnboardingPerson {
+        val shown = person.workspace.seenIn(workspaceSimulated)
+        return if (shown == person.workspace) person else person.copy(workspace = shown)
+    }
+
     /**
      * Writes the card's `workspace` in one transaction, as a compare-and-set ([workspaceWriteAllowed]): a first
      * account only on a card that has none, then only the same account, never at a lower state, never another
-     * address. A write that would only lower the state is written with the card's higher state kept (what is left
-     * to do still goes in). Nothing is written on an unknown card or a tombstone.
+     * address. A write that would only lower the state or the mail date is written with the card's higher ones kept
+     * (what is left to do still goes in). Nothing is written on an unknown card or a tombstone. While the simulation
+     * is on, the write carries `sim` and never lands on a real account; off, it takes the place of a simulated one.
      */
     suspend fun setWorkspace(id: String, workspace: WorkspaceAccount): WorkspaceWrite {
-        if (find(id) == null || !gateway.isAvailable()) return WorkspaceWrite.Failed
-        var next = workspace
+        // Not the snapshot: after an account was created the card must learn of it even if the board stopped
+        // meanwhile (the admin area left). The transaction checks that the card is there and no tombstone.
+        if (!gateway.isAvailable()) return WorkspaceWrite.Failed
+        var next = workspace.copy(sim = workspaceSimulated)
         repeat(2) {
             var seen: WorkspaceAccount? = null
             val claimed = try {
@@ -812,7 +826,7 @@ class OnboardingService(
                     claimable = { stored ->
                         val person = personFromMap(id, stored)?.takeIf { it.status != OnboardingStatus.DELETED }
                         seen = person?.workspace
-                        person != null && workspaceWriteAllowed(person.workspace, next)
+                        person != null && workspaceWriteAsIs(person.workspace, next, workspaceSimulated)
                     },
                     claimFields = mapOf("workspace" to workspaceToMap(next), "lastModified" to firestoreMillis(clock())),
                 )
@@ -823,14 +837,45 @@ class OnboardingService(
                 null
             }
             if (claimed != null) return WorkspaceWrite.Saved(next)
-            val stored = seen ?: return WorkspaceWrite.Failed
+            val raw = seen ?: return WorkspaceWrite.Failed
             // Allowed at the last look: the transaction itself failed.
-            if (workspaceWriteAllowed(stored, next)) return WorkspaceWrite.Failed
-            if (!sameWorkspaceRecord(stored, next) || stored.state == WorkspaceState.NONE) return WorkspaceWrite.Conflict(stored)
-            // Only a later state is in the way (another device marked it): keep it.
+            if (workspaceWriteAsIs(raw, next, workspaceSimulated)) return WorkspaceWrite.Failed
+            val stored = raw.seenIn(workspaceSimulated)
+            if (stored.state == WorkspaceState.NONE || stored.state == WorkspaceState.UNKNOWN || stored.sim != next.sim ||
+                !sameWorkspaceRecord(stored, next)
+            ) {
+                return WorkspaceWrite.Conflict(stored)
+            }
+            // Only a later state or mail date is in the way (another device's write): keep them.
             next = next.copy(state = maxOf(stored.state, next.state), mailAt = maxOf(stored.mailAt, next.mailAt))
         }
         return WorkspaceWrite.Failed
+    }
+
+    /**
+     * « Effacer le compte fictif »: while the simulation is on, removes the card's `workspace` when it is still a
+     * simulated one (checked in the transaction); a real account is never touched. True when it was removed.
+     */
+    suspend fun clearSimulatedWorkspace(id: String): Boolean {
+        if (!workspaceSimulated || find(id) == null || !gateway.isAvailable()) return false
+        return try {
+            gateway.claimDocument(
+                orgId,
+                OnboardingPaths.PEOPLE,
+                id,
+                claimable = { stored ->
+                    val person = personFromMap(id, stored)?.takeIf { it.status != OnboardingStatus.DELETED }
+                    person != null && person.workspace.sim
+                },
+                // The merge of every key back to an empty block: read as no account by every version.
+                claimFields = mapOf("workspace" to workspaceToMap(WorkspaceAccount()), "lastModified" to firestoreMillis(clock())),
+            ) != null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Onboarding write failed: ${OnboardingPaths.PEOPLE}/$id ${e::class.simpleName}")
+            false
+        }
     }
 
     /** The card's `workspace` as the server holds it now, for a check right before a step that must not run twice. */
@@ -845,7 +890,7 @@ class OnboardingService(
         } ?: return ServerCard.Gone
         val person = personFromMap(id, stored) ?: return ServerCard.Unreadable
         if (person.status == OnboardingStatus.DELETED) return ServerCard.Gone
-        return ServerCard.Found(active = person.status == OnboardingStatus.ACTIVE, workspace = person.workspace)
+        return ServerCard.Found(active = person.status == OnboardingStatus.ACTIVE, workspace = person.workspace.seenIn(workspaceSimulated))
     }
 
     /** The card's account as the server holds it; null when unreadable, absent or a tombstone. */

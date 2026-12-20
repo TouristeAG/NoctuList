@@ -116,6 +116,12 @@ enum class NotAllowedReason {
 
     /** The card's first or last name is empty, or longer than Google takes. */
     NAMES,
+
+    /** The simulated Workspace acts here and the card shows a real account: it is only shown, never acted on. */
+    REAL_ACCOUNT,
+
+    /** The simulated Workspace's scenario names a domain that is not a test one: nothing is created. */
+    SIM_DOMAINS,
 }
 
 /**
@@ -248,6 +254,8 @@ class WorkspaceAccountActions(
     private val cardTimeoutMs: Long = CARD_TIMEOUT_MS,
     /** How long a new password may take at Google; past it the password may or may not have changed. */
     private val resetTimeoutMs: Long = RESET_TIMEOUT_MS,
+    /** The simulated Workspace acts here: a real account on a card is only shown, nothing acts on it. */
+    private val simulated: Boolean = false,
 ) {
     private val locks = mutableMapOf<String, Mutex>()
 
@@ -285,6 +293,22 @@ class WorkspaceAccountActions(
     }
 
     private fun stateOf(person: OnboardingPerson): WorkspaceState = latest(person).state
+
+    /** In the simulation, a real account (no `sim`) on the card: shown read-only, never acted on. */
+    private fun realInSimulation(account: WorkspaceAccount): Boolean =
+        simulated && account.state != WorkspaceState.NONE && !account.sim
+
+    /** Why nothing may be created or tied on a card that already shows a block. */
+    private fun taken(person: OnboardingPerson): WorkspaceCreateOutcome.NotAllowed =
+        WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.REAL_ACCOUNT.takeIf { realInSimulation(latest(person)) })
+
+    /**
+     * Forgets what this instance wrote for [personId]: the card's block was removed (« Effacer le compte fictif »),
+     * so the card is shown as it is again.
+     */
+    fun forget(personId: String) {
+        synchronized(written) { written.remove(personId) }
+    }
 
     private fun remember(personId: String, account: WorkspaceAccount) = synchronized(written) { written[personId] = account }
 
@@ -363,7 +387,7 @@ class WorkspaceAccountActions(
         mailText: (password: String) -> String,
     ): WorkspaceCreateOutcome = once(person.id, WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.BUSY)) {
         if (person.status != OnboardingStatus.ACTIVE) return@once WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.CARD)
-        if (stateOf(person) != WorkspaceState.NONE) return@once WorkspaceCreateOutcome.NotAllowed()
+        if (stateOf(person) != WorkspaceState.NONE) return@once taken(person)
         val email = PortalInputValidator.cleanEmail(address) ?: return@once WorkspaceCreateOutcome.NotAllowed()
         val domains = verifiedDomains()
         if (domains.isEmpty()) return@once WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.NO_DOMAINS)
@@ -540,7 +564,7 @@ class WorkspaceAccountActions(
         mailText: (password: String) -> String,
     ): WorkspaceCreateOutcome = once(person.id, WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.BUSY)) {
         if (person.status != OnboardingStatus.ACTIVE) return@once WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.CARD)
-        if (stateOf(person) != WorkspaceState.NONE) return@once WorkspaceCreateOutcome.NotAllowed()
+        if (stateOf(person) != WorkspaceState.NONE) return@once taken(person)
         val email = PortalInputValidator.cleanEmail(address) ?: return@once WorkspaceCreateOutcome.NotAllowed()
         val recovery = PortalInputValidator.cleanEmail(personalEmail).orEmpty()
         val info = when (val check = resetCheck(email, cardAt = 0L)) {
@@ -580,6 +604,7 @@ class WorkspaceAccountActions(
         once(person.id, WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.BUSY)) {
             if (person.status != OnboardingStatus.ACTIVE) return@once WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.CARD)
             val account = latest(person)
+            if (realInSimulation(account)) return@once WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.REAL_ACCOUNT)
             if (account.state != WorkspaceState.CREATED && account.state != WorkspaceState.MAIL_SENT) return@once WorkspaceCreateOutcome.NotAllowed()
             val email = account.email.trim()
             if (email.isEmpty()) return@once WorkspaceCreateOutcome.NotAllowed()
@@ -606,9 +631,12 @@ class WorkspaceAccountActions(
     suspend fun finish(person: OnboardingPerson, onStep: (WorkspaceStep) -> Unit = {}): WorkspaceCreateOutcome =
         once(person.id, WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.BUSY)) {
             if (person.status != OnboardingStatus.ACTIVE) return@once WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.CARD)
+            if (realInSimulation(person.workspace) || realInSimulation(latest(person))) {
+                return@once WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.REAL_ACCOUNT)
+            }
             // The further of the two: another device may have marked the card « Compte actif » since this one wrote.
             val state = maxOf(stateOf(person), person.workspace.state)
-            if (state == WorkspaceState.NONE) return@once WorkspaceCreateOutcome.NotAllowed()
+            if (state == WorkspaceState.NONE || state == WorkspaceState.UNKNOWN) return@once WorkspaceCreateOutcome.NotAllowed()
             // Right after a creation the card on screen may not show the account yet: what this instance wrote does.
             val shown = person.workspace.takeIf { it.email.isNotBlank() } ?: latest(person)
             val email = shown.email.trim()
@@ -640,7 +668,8 @@ class WorkspaceAccountActions(
     suspend fun dismissPending(person: OnboardingPerson): Boolean = once(person.id, false) {
         if (person.status != OnboardingStatus.ACTIVE) return@once false
         val shown = person.workspace.takeIf { it.email.isNotBlank() } ?: latest(person)
-        if (shown.state == WorkspaceState.NONE) return@once false
+        if (realInSimulation(shown) || realInSimulation(latest(person))) return@once false
+        if (shown.state == WorkspaceState.NONE || shown.state == WorkspaceState.UNKNOWN) return@once false
         if (!shown.hasPending) return@once true
         val mine = latest(person).takeIf { it.email.trim().equals(shown.email.trim(), ignoreCase = true) } ?: shown
         val cleared = mine.copy(state = maxOf(mine.state, shown.state), pendingGroups = emptyList(), pendingPhoto = false)
@@ -931,6 +960,7 @@ class WorkspaceAccountActions(
     suspend fun refresh(person: OnboardingPerson): Boolean = once(person.id, false) {
         if (person.status != OnboardingStatus.ACTIVE) return@once false
         val account = latest(person)
+        if (realInSimulation(account)) return@once false
         if (account.state != WorkspaceState.CREATED && account.state != WorkspaceState.MAIL_SENT) return@once false
         val email = account.email.trim()
         if (email.isEmpty()) return@once false
