@@ -85,6 +85,7 @@ import com.eventmanager.app.resources.onboarding_archives
 import com.eventmanager.app.resources.onboarding_archives_empty
 import com.eventmanager.app.resources.onboarding_delete
 import com.eventmanager.app.resources.onboarding_delete_confirm
+import com.eventmanager.app.resources.onboarding_delete_many_confirm
 import com.eventmanager.app.resources.onboarding_no_name
 import com.eventmanager.app.resources.onboarding_restore
 import com.eventmanager.app.resources.onboarding_search_empty
@@ -260,12 +261,21 @@ private fun MoreFieldsRow(open: Boolean, onClick: () -> Unit) {
 
 /** Asks before deleting [name] for good. */
 @Composable
-fun OnboardingDeleteDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun OnboardingDeleteDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) =
+    DeleteConfirm(stringResource(Res.string.onboarding_delete_confirm, name), onConfirm, onDismiss)
+
+/** The same question for several people at once, from the board's selection. */
+@Composable
+fun OnboardingDeleteManyDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) =
+    DeleteConfirm(stringResource(Res.string.onboarding_delete_many_confirm, count), onConfirm, onDismiss)
+
+@Composable
+private fun DeleteConfirm(question: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         text = {
             Text(
-                stringResource(Res.string.onboarding_delete_confirm, name),
+                question,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )

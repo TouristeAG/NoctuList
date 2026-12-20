@@ -1,5 +1,10 @@
 package com.eventmanager.app.ui.screens.onboarding
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +55,11 @@ import com.eventmanager.app.data.remote.BackendType
 import com.eventmanager.app.data.remote.FirebaseOrgAdminAccess
 import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.platform.LocalPlatformContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import com.eventmanager.app.platform.PlatformBackHandler
+import com.eventmanager.app.onboarding.OnboardingBulkResult
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,6 +102,7 @@ import com.eventmanager.app.resources.onboarding_archives
 import com.eventmanager.app.resources.onboarding_column_add
 import com.eventmanager.app.resources.onboarding_column_rename
 import com.eventmanager.app.resources.onboarding_empty
+import com.eventmanager.app.resources.onboarding_no_name
 import com.eventmanager.app.resources.onboarding_in_progress
 import com.eventmanager.app.resources.onboarding_readonly_offline
 import com.eventmanager.app.resources.onboarding_rules_outdated
@@ -327,7 +337,16 @@ private sealed interface ColumnDialog {
     data object Add : ColumnDialog
     data class Rename(val column: OnboardingColumn) : ColumnDialog
     data class Delete(val column: OnboardingColumn) : ColumnDialog
+
+    /** Asks before deleting [people]: one by name, several by their count. */
+    data class DeletePeople(val people: List<OnboardingPerson>) : ColumnDialog
 }
+
+/**
+ * Bulk actions of the selection run here, not in the screen's scope: leaving the screen halfway does
+ * not stop them with only some cards written.
+ */
+private val boardWrites = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 @Composable
 private fun BoardContent(
@@ -386,6 +405,38 @@ private fun BoardContent(
     var workspaceFinish by rememberSaveable { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var archivesOpen by remember { mutableStateOf(false) }
+    // The selection mode: kept by organisation, ended when the screen leaves or the board turns read-only.
+    var selection by remember(service) { mutableStateOf(BoardSelection.NONE) }
+    // How many cards the last bulk action could not change; shown in the selection bar.
+    var bulkFailed by remember(service) { mutableStateOf(0) }
+    val activeIds = remember(all) { all.flatMapTo(HashSet()) { column -> column.cards.map { it.id } } }
+    LaunchedEffect(activeIds) { selection = selection.pruned(activeIds) }
+    LaunchedEffect(editable) {
+        if (!editable) {
+            selection = BoardSelection.NONE
+            bulkFailed = 0
+        }
+    }
+    val leaveSelection: () -> Unit = {
+        selection = BoardSelection.NONE
+        bulkFailed = 0
+    }
+    PlatformBackHandler(enabled = selection.active, onBack = leaveSelection)
+    // The mode ends at once; the cards that could not be changed come back selected, with the count.
+    val runBulk: (suspend () -> OnboardingBulkResult) -> Unit = { block ->
+        leaveSelection()
+        boardWrites.launch {
+            val result = block()
+            if (result.failedIds.isNotEmpty()) {
+                selection = selection.withFailed(result.failedIds)
+                bulkFailed = result.failedIds.size
+            }
+        }
+    }
+    val chosen = selectedInBoardOrder(selection.ids, all)
+    // The count the bar keeps while it folds away, instead of « Aucune sélectionnée ».
+    val barCount = remember { IntArray(1) }
+    if (selection.active) barCount[0] = chosen.size
     val openAdd: () -> Unit = { if (editable) adding = true }
     val openArchives: () -> Unit = { archivesOpen = true }
     val openPerson: (OnboardingPerson) -> Unit = { openId = it.id }
@@ -425,6 +476,16 @@ private fun BoardContent(
         },
         onAddColumn = { if (editable && board.columns.size < OnboardingLimits.COLUMNS) dialog = ColumnDialog.Add },
         onReviewAccount = { person -> person.account.formId.takeIf { it.isNotBlank() }?.let { reviewingId = it } },
+        onSelect = { person ->
+            if (editable) {
+                bulkFailed = 0
+                selection = selection.start(person.id)
+            }
+        },
+        onToggleSelected = { person -> selection = selection.toggle(person.id) },
+        onSelectColumn = { column -> if (editable) selection = selection.addAll(column.cards.map { it.id }) },
+        onArchivePerson = { person -> if (editable) write { service.archive(person.id) } },
+        onDeletePerson = { person -> if (editable) dialog = ColumnDialog.DeletePeople(listOf(person)) },
     )
     val content = OnboardingBoardContent(
         columns = shown,
@@ -432,6 +493,7 @@ private fun BoardContent(
         checks = board.checks,
         nameOf = { names[it.id].orEmpty() },
         accountOf = { accounts[it.id] ?: AccountDisplay.NONE },
+        selection = selection,
     )
 
     val drag = remember(service) { OnboardingDragState() }
@@ -440,8 +502,18 @@ private fun BoardContent(
         drag.singleColumn = compact
         drag.fullColumns = all
         drag.shownColumns = shown
-        drag.onDrop = { person, columnId, before, after ->
-            if (editable) write { service.movePerson(person.id, columnId, before, after) }
+        drag.groupOf = { person -> dragGroup(person, selection, all) }
+        drag.onDrop = { group, columnId, before, after ->
+            when {
+                !editable || group.isEmpty() -> Unit
+                group.size == 1 -> write { service.movePerson(group[0].id, columnId, before, after) }
+                // Several cards: the selection stays, so the same cards can be dragged on.
+                else -> boardWrites.launch {
+                    val result = service.movePeople(group.map { it.id }, columnId, before, after)
+                    bulkFailed = result.failedIds.size
+                    if (result.failedIds.isNotEmpty()) selection = selection.withFailed(result.failedIds)
+                }
+            }
         }
         // A card deleted or moved on another device during its drag ends the drag, unwritten.
         drag.onData()
@@ -472,6 +544,33 @@ private fun BoardContent(
                 },
             )
             if (readOnlyReason != null) ReadOnlyLine(readOnlyReason, compact)
+            AnimatedVisibility(
+                visible = selection.active && editable,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                OnboardingSelectionBar(
+                    compact = compact,
+                    count = barCount[0],
+                    columns = board.columns,
+                    arrivalColumnId = board.arrivalColumnId,
+                    failed = bulkFailed,
+                    onClose = leaveSelection,
+                    onMove = { columnId ->
+                        val movers = bulkMovers(chosen, columnId, all)
+                        if (movers.isEmpty()) {
+                            leaveSelection()
+                        } else {
+                            val moving = movers.map { it.id }.toSet()
+                            val last = all.firstOrNull { it.column.id == columnId }?.cards?.lastOrNull { it.id !in moving }
+                            runBulk { service.movePeople(movers.map { it.id }, columnId, before = last, after = null) }
+                        }
+                    },
+                    onArchive = { runBulk { service.archivePeople(chosen.map { it.id }) } },
+                    onDelete = { if (chosen.isNotEmpty()) dialog = ColumnDialog.DeletePeople(chosen) },
+                    modifier = Modifier.padding(horizontal = if (compact) 16.dp else 24.dp).padding(bottom = 12.dp),
+                )
+            }
             when {
                 activeCount == 0 && source == null && onOpenFormSettings != null && isOrgAdmin ->
                     EmptyLinkLine(compact, onLink = onOpenFormSettings)
@@ -665,6 +764,26 @@ private fun BoardContent(
             },
             onDismiss = { dialog = null },
         )
+        is ColumnDialog.DeletePeople -> {
+            val people = shownDialog.people
+            val ids = people.map { it.id }
+            val confirm: () -> Unit = {
+                dialog = null
+                if (editable) {
+                    // From the selection: the mode ends, the cards not deleted come back selected.
+                    if (selection.active) runBulk { service.deletePeople(ids) } else write { service.delete(ids.single()) }
+                }
+            }
+            if (people.size == 1) {
+                OnboardingDeleteDialog(
+                    name = names[people[0].id].orEmpty().ifBlank { stringResource(Res.string.onboarding_no_name) },
+                    onConfirm = confirm,
+                    onDismiss = { dialog = null },
+                )
+            } else {
+                OnboardingDeleteManyDialog(count = people.size, onConfirm = confirm, onDismiss = { dialog = null })
+            }
+        }
         is ColumnDialog.Delete -> OnboardingColumnDeleteDialog(
             arrivalName = board.columns.firstOrNull { it.id == board.arrivalColumnId }?.name.orEmpty(),
             onConfirm = {
