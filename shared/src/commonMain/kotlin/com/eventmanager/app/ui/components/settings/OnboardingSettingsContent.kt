@@ -854,7 +854,7 @@ private fun AddChip(onClick: () -> Unit) {
 }
 
 @Composable
-private fun DataBlock(duplicatesOn: Boolean, onDuplicates: (Boolean) -> Unit, months: Int, enabled: Boolean, showAdminLine: Boolean, onPick: (Int) -> Unit) {
+internal fun DataBlock(duplicatesOn: Boolean, onDuplicates: (Boolean) -> Unit, months: Int, enabled: Boolean, showAdminLine: Boolean, onPick: (Int) -> Unit) {
     SettingsBlock(title = stringResource(Res.string.onboarding_settings_data)) {
         SettingsSwitchRow(
             title = stringResource(Res.string.onboarding_duplicates_setting),

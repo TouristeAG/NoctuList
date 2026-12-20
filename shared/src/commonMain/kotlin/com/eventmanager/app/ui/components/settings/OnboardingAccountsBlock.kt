@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
@@ -25,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.onboarding.PrefillField
@@ -32,6 +34,7 @@ import com.eventmanager.app.onboarding.ReviewNotice
 import com.eventmanager.app.onboarding.prefillSummary
 import com.eventmanager.app.onboarding.reviewNotice
 import com.eventmanager.app.portal.PortalGoogleAddressTemplate
+import com.eventmanager.app.portal.ReviewReadiness
 import com.eventmanager.app.portal.TemplateCheck
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.settings.nav.SettingsPageId
@@ -60,7 +63,6 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
     val reviewOn by viewModel.volunteerSignupReviewEnabled.collectAsState()
     val readiness by viewModel.signupReviewReadiness.collectAsState()
     LaunchedEffect(Unit) { viewModel.refreshSignupReviewReadiness() }
-    val active = canEdit && enabled
     var choosing by remember { mutableStateOf(false) }
     val workspaceOn by viewModel.onboardingWorkspaceEnabled.collectAsState()
     val workspaceTemplate by viewModel.onboardingWorkspaceTemplate.collectAsState()
@@ -69,85 +71,24 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
     var editingAddress by remember { mutableStateOf(false) }
     var editingMail by remember { mutableStateOf(false) }
 
-    val names = PrefillField.entries.associateWith { stringResource(prefillNameRes(it)) }
-    val summary = prefillSummary(prefillFields, { names.getValue(it) }, stringResource(Res.string.onboarding_accounts_prefill_none))
-    val title = stringResource(Res.string.onboarding_accounts)
-    val reviewValue = when {
-        !reviewOn -> stringResource(Res.string.onboarding_accounts_review_off)
-        reviewNotice(true, readiness) == ReviewNotice.WILL_WAIT -> stringResource(Res.string.onboarding_accounts_review_on)
-        else -> stringResource(Res.string.onboarding_accounts_review_waiting)
-    }
-
-    SettingsBlock(
-        title = title,
-        help = HelpContent(
-            title = title,
-            body = stringResource(Res.string.onboarding_accounts_help) + "\n\n" + stringResource(Res.string.onboarding_workspace_help),
-        ),
-    ) {
-        val choose: @Composable () -> Unit = {
-            TextButton(onClick = { choosing = true }, enabled = active) {
-                Text(stringResource(Res.string.onboarding_accounts_choose))
-            }
-        }
-        SettingsRow(
-            title = stringResource(Res.string.onboarding_accounts_prefill),
-            subtitle = summary,
-            enabled = active,
-            trailing = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!compact) {
-                        choose()
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Switch(
-                        checked = prefillOn,
-                        onCheckedChange = { viewModel.setOnboardingPrefillEnabled(it) },
-                        enabled = active,
-                    )
-                }
-            },
-        )
-        if (compact) {
-            Row(Modifier.padding(horizontal = SettingsKitDefaults.RowHorizontalPadding - 12.dp)) { choose() }
-        }
-        SettingsDivider()
-        val open: @Composable () -> Unit = {
-            TextButton(onClick = { viewModel.requestSettingsPage(SettingsPageId.Online) }) {
-                Text(stringResource(Res.string.onboarding_accounts_open_online))
-            }
-        }
-        SettingsRow(
-            title = stringResource(Res.string.signup_review_setting),
-            subtitle = reviewValue,
-            trailing = if (compact) null else open,
-        )
-        if (compact) {
-            Row(Modifier.padding(horizontal = SettingsKitDefaults.RowHorizontalPadding - 12.dp)) { open() }
-        }
-        WorkspaceSettingsRows(
-            on = workspaceOn,
-            template = workspaceTemplate,
-            mailCustom = workspaceMail.isNotBlank(),
-            active = active,
-            compact = compact,
-            onToggle = { viewModel.setOnboardingWorkspaceEnabled(it) },
-            onEditAddress = { editingAddress = true },
-            onEditMail = { editingMail = true },
-        )
-        if (!canEdit) {
-            Text(
-                stringResource(Res.string.onboarding_settings_admin_only),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    start = SettingsKitDefaults.RowHorizontalPadding,
-                    end = SettingsKitDefaults.RowHorizontalPadding,
-                    bottom = 14.dp,
-                ),
-            )
-        }
-    }
+    OnboardingAccountsBlockContent(
+        prefillOn = prefillOn,
+        prefillFields = prefillFields,
+        reviewOn = reviewOn,
+        readiness = readiness,
+        workspaceOn = workspaceOn,
+        workspaceTemplate = workspaceTemplate,
+        workspaceMailCustom = workspaceMail.isNotBlank(),
+        canEdit = canEdit,
+        enabled = enabled,
+        compact = compact,
+        onPrefillChange = { viewModel.setOnboardingPrefillEnabled(it) },
+        onChoose = { choosing = true },
+        onOpenOnline = { viewModel.requestSettingsPage(SettingsPageId.Online) },
+        onWorkspaceChange = { viewModel.setOnboardingWorkspaceEnabled(it) },
+        onEditAddress = { editingAddress = true },
+        onEditMail = { editingMail = true },
+    )
 
     if (editingAddress) {
         WorkspaceAddressDialog(
@@ -165,57 +106,190 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
             onDismiss = { editingMail = false },
         )
     }
-
     if (choosing) {
-        var draft by remember { mutableStateOf(prefillFields) }
-        AlertDialog(
-            onDismissRequest = { choosing = false },
-            title = { Text(stringResource(Res.string.onboarding_accounts_prefill)) },
-            text = {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    PrefillField.entries.forEach { field ->
-                        val checked = field in draft
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .toggleable(
-                                    value = checked,
-                                    role = Role.Checkbox,
-                                    onValueChange = { on -> draft = if (on) draft + field else draft - field },
-                                )
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = checked, onCheckedChange = null)
-                            Spacer(Modifier.width(12.dp))
-                            Text(names.getValue(field), style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
-                }
+        PrefillChoiceDialog(
+            initial = prefillFields,
+            onSave = {
+                viewModel.setOnboardingPrefillFields(it)
+                choosing = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.setOnboardingPrefillFields(draft)
-                    choosing = false
-                }) { Text(stringResource(Res.string.save)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { choosing = false }) { Text(stringResource(Res.string.cancel)) }
-            },
+            onDismiss = { choosing = false },
         )
     }
+}
+
+/** The block « Comptes » as plain state, apart from the view model. */
+@Composable
+internal fun OnboardingAccountsBlockContent(
+    prefillOn: Boolean,
+    prefillFields: Set<PrefillField>,
+    reviewOn: Boolean,
+    readiness: ReviewReadiness?,
+    workspaceOn: Boolean,
+    workspaceTemplate: String,
+    workspaceMailCustom: Boolean,
+    canEdit: Boolean,
+    enabled: Boolean,
+    compact: Boolean,
+    onPrefillChange: (Boolean) -> Unit,
+    onChoose: () -> Unit,
+    onOpenOnline: () -> Unit,
+    onWorkspaceChange: (Boolean) -> Unit,
+    onEditAddress: () -> Unit,
+    onEditMail: () -> Unit,
+) {
+    val active = canEdit && enabled
+    val names = PrefillField.entries.associateWith { stringResource(prefillNameRes(it)) }
+    val summary = prefillSummary(prefillFields, { names.getValue(it) }, stringResource(Res.string.onboarding_accounts_prefill_none))
+    val title = stringResource(Res.string.onboarding_accounts)
+    val reviewValue = when {
+        !reviewOn -> stringResource(Res.string.onboarding_accounts_review_off)
+        reviewNotice(true, readiness) == ReviewNotice.WILL_WAIT -> stringResource(Res.string.onboarding_accounts_review_on)
+        else -> stringResource(Res.string.onboarding_accounts_review_waiting)
+    }
+
+    SettingsBlock(
+        title = title,
+        help = HelpContent(
+            title = title,
+            body = stringResource(Res.string.onboarding_accounts_help) + "\n\n" + stringResource(Res.string.onboarding_workspace_help),
+        ),
+    ) {
+        val choose: @Composable () -> Unit = {
+            TextButton(onClick = onChoose, enabled = active) {
+                Text(stringResource(Res.string.onboarding_accounts_choose))
+            }
+        }
+        SettingsRow(
+            title = stringResource(Res.string.onboarding_accounts_prefill),
+            subtitle = summary,
+            enabled = active,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!compact) {
+                        choose()
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Switch(
+                        checked = prefillOn,
+                        onCheckedChange = onPrefillChange,
+                        enabled = active,
+                    )
+                }
+            },
+        )
+        if (compact) {
+            UnderRowButton { choose() }
+        }
+        SettingsDivider()
+        val open: @Composable () -> Unit = {
+            TextButton(onClick = onOpenOnline, modifier = if (compact) Modifier else EndAligned) {
+                Text(stringResource(Res.string.onboarding_accounts_open_online))
+            }
+        }
+        SettingsRow(
+            title = stringResource(Res.string.signup_review_setting),
+            subtitle = reviewValue,
+            trailing = if (compact) null else open,
+        )
+        if (compact) {
+            UnderRowButton { open() }
+        }
+        WorkspaceSettingsRows(
+            on = workspaceOn,
+            template = workspaceTemplate,
+            mailCustom = workspaceMailCustom,
+            active = active,
+            compact = compact,
+            onToggle = onWorkspaceChange,
+            onEditAddress = onEditAddress,
+            onEditMail = onEditMail,
+        )
+        if (!canEdit) {
+            Text(
+                stringResource(Res.string.onboarding_settings_admin_only),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    start = SettingsKitDefaults.RowHorizontalPadding,
+                    end = SettingsKitDefaults.RowHorizontalPadding,
+                    bottom = 14.dp,
+                ),
+            )
+        }
+    }
+}
+
+/** « Choisir »: which answers of the card prefill the form by default. */
+@Composable
+internal fun PrefillChoiceDialog(initial: Set<PrefillField>, onSave: (Set<PrefillField>) -> Unit, onDismiss: () -> Unit) {
+    var draft by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.onboarding_accounts_prefill)) },
+        text = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                PrefillField.entries.forEach { field ->
+                    val checked = field in draft
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = checked,
+                                role = Role.Checkbox,
+                                onValueChange = { on -> draft = if (on) draft + field else draft - field },
+                            )
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = checked, onCheckedChange = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(prefillNameRes(field)), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(draft) }) { Text(stringResource(Res.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+        },
+    )
+}
+
+/** A text button at a row's end: its text ends on the switches' edge, past its own 12 dp padding. */
+private val EndAligned = Modifier.offset(x = 12.dp)
+
+/**
+ * A text button under its row on a phone: its text starts on the rows' text edge and sits 12 dp up, in the row's
+ * bottom padding, so it reads with its row rather than with the next one.
+ */
+@Composable
+private fun UnderRowButton(content: @Composable () -> Unit) {
+    Row(
+        Modifier
+            .padding(horizontal = SettingsKitDefaults.RowHorizontalPadding - 12.dp)
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val up = 12.dp.roundToPx()
+                layout(placeable.width, (placeable.height - up).coerceAtLeast(0)) { placeable.place(0, -up) }
+            },
+    ) { content() }
 }
 
 /** A row of the Workspace settings: the value under the title, « Modifier » at the end, or under it on a phone. */
 @Composable
 private fun EditRow(title: String, value: String, enabled: Boolean, compact: Boolean, onEdit: () -> Unit) {
     val edit: @Composable () -> Unit = {
-        TextButton(onClick = onEdit, enabled = enabled) { Text(stringResource(Res.string.edit)) }
+        TextButton(onClick = onEdit, enabled = enabled, modifier = if (compact) Modifier else EndAligned) {
+            Text(stringResource(Res.string.edit))
+        }
     }
     SettingsDivider()
     SettingsRow(title = title, subtitle = value, enabled = enabled, trailing = if (compact) null else edit)
     if (compact) {
-        Row(Modifier.padding(horizontal = SettingsKitDefaults.RowHorizontalPadding - 12.dp)) { edit() }
+        UnderRowButton { edit() }
     }
 }
 
@@ -224,7 +298,7 @@ private fun EditRow(title: String, value: String, enabled: Boolean, compact: Boo
  * saved only when it gives a valid address on a verified domain.
  */
 @Composable
-private fun WorkspaceAddressDialog(initial: String, domains: List<String>, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun WorkspaceAddressDialog(initial: String, domains: List<String>, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var input by remember { mutableStateOf(initial) }
     val check = PortalGoogleAddressTemplate.check(input, domains)
     val scheme = MaterialTheme.colorScheme
@@ -291,7 +365,7 @@ private fun WorkspaceAddressDialog(initial: String, domains: List<String>, onSav
 
 /** The welcome mail: the text, the four placeholders, and « Rétablir le texte d'origine ». */
 @Composable
-private fun WorkspaceMailDialog(initial: String, original: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun WorkspaceMailDialog(initial: String, original: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var input by remember { mutableStateOf(initial.ifBlank { original }) }
     AlertDialog(
         onDismissRequest = onDismiss,

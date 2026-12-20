@@ -389,7 +389,7 @@ private fun AnswerLine(label: String, value: String, mark: String?, compact: Boo
         }
         if (mark != null && !compact) {
             Spacer(Modifier.width(12.dp))
-            markText(Modifier.widthIn(max = 160.dp))
+            markText(Modifier.widthIn(max = 200.dp))
         }
     }
 }

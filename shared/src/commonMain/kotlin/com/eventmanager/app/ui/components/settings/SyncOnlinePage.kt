@@ -507,14 +507,25 @@ private fun PortalGoogleAutoOptions(b: SyncSettingsBindings, canEdit: Boolean) {
 @Composable
 private fun SignupReviewOption(b: SyncSettingsBindings, canEdit: Boolean) {
     androidx.compose.runtime.LaunchedEffect(Unit) { b.onSignupReviewShown() }
+    SignupReviewRows(b.signupReviewEnabled, b.signupReviewNotice, canEdit, b.onSignupReviewEnabledChange)
+}
+
+/** The validation switch and its notice line, as plain state. */
+@Composable
+internal fun SignupReviewRows(
+    on: Boolean,
+    reviewNotice: com.eventmanager.app.onboarding.ReviewNotice,
+    canEdit: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
     SettingsSwitchRow(
         title = stringResource(Res.string.signup_review_setting),
         subtitle = stringResource(Res.string.signup_review_setting_hint),
-        checked = b.signupReviewEnabled,
+        checked = on,
         enabled = canEdit,
-        onCheckedChange = b.onSignupReviewEnabledChange,
+        onCheckedChange = onChange,
     )
-    val notice = if (b.signupReviewEnabled) b.signupReviewNotice else com.eventmanager.app.onboarding.ReviewNotice.OFF
+    val notice = if (on) reviewNotice else com.eventmanager.app.onboarding.ReviewNotice.OFF
     val line = when (notice) {
         com.eventmanager.app.onboarding.ReviewNotice.SITE_OUTDATED -> stringResource(Res.string.signup_review_setting_old_site)
         com.eventmanager.app.onboarding.ReviewNotice.RULES_OUTDATED ->
