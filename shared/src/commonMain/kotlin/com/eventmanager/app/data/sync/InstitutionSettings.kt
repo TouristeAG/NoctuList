@@ -82,6 +82,15 @@ object InstitutionSettingsKeys {
     /** The account-creation form sent from a card is prefilled (Firebase only). On by default. */
     const val ONBOARDING_PREFILL_ENABLED = "onboarding_prefill_enabled"
 
+    /** An admin on a computer can create a card's Google Workspace account. Off by default. */
+    const val ONBOARDING_WORKSPACE_ENABLED = "onboarding_workspace_enabled"
+
+    /** Address rule of the Workspace accounts; "" means the NoctuSpace rule [VOLUNTEER_PORTAL_GOOGLE_TEMPLATE]. */
+    const val ONBOARDING_WORKSPACE_TEMPLATE = "onboarding_workspace_template"
+
+    /** Welcome mail of a new Workspace account; "" means the built-in text. */
+    const val ONBOARDING_WORKSPACE_MAIL = "onboarding_workspace_mail"
+
     /** Fields ticked by default in the send window, comma separated `PrefillField` names, `NONE` for none (Firebase only). */
     const val ONBOARDING_PREFILL_FIELDS = "onboarding_prefill_fields"
 
@@ -282,6 +291,9 @@ object InstitutionSettingsKeys {
         ONBOARDING_ARCHIVE_MONTHS,
         ONBOARDING_SERVER_CHECK,
         ONBOARDING_PREFILL_ENABLED,
+        ONBOARDING_WORKSPACE_ENABLED,
+        ONBOARDING_WORKSPACE_TEMPLATE,
+        ONBOARDING_WORKSPACE_MAIL,
         ONBOARDING_PREFILL_FIELDS,
         ONBOARDING_DUPLICATES_ENABLED,
         VOLUNTEER_SIGNUP_REVIEW_ENABLED,
@@ -319,6 +331,9 @@ object InstitutionSettingsKeys {
         ONBOARDING_ARCHIVE_MONTHS,
         ONBOARDING_SERVER_CHECK,
         ONBOARDING_PREFILL_ENABLED,
+        ONBOARDING_WORKSPACE_ENABLED,
+        ONBOARDING_WORKSPACE_TEMPLATE,
+        ONBOARDING_WORKSPACE_MAIL,
         ONBOARDING_PREFILL_FIELDS,
         ONBOARDING_DUPLICATES_ENABLED,
         VOLUNTEER_SIGNUP_REVIEW_ENABLED,

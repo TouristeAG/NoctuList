@@ -151,6 +151,7 @@ import kotlinx.coroutines.yield
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.eventmanager.app.platform.PlatformContext
+import com.eventmanager.app.platform.isDesktop
 
 fun getRankDisplayName(rank: VolunteerRank?): String {
     return when (rank) {
@@ -1583,6 +1584,21 @@ class EventManagerViewModel(
     /** Whether an account created by a volunteer form waits for an admin's validation (`volunteer_signup_review_enabled`). */
     val volunteerSignupReviewEnabled: StateFlow<Boolean> = _volunteerSignupReviewEnabled.asStateFlow()
 
+    private val _onboardingWorkspaceEnabled = MutableStateFlow(settingsManagerCached?.isOnboardingWorkspaceEnabled() ?: false)
+
+    /** Whether an admin on a computer can create a card's Google Workspace account (`onboarding_workspace_enabled`). */
+    val onboardingWorkspaceEnabled: StateFlow<Boolean> = _onboardingWorkspaceEnabled.asStateFlow()
+
+    private val _onboardingWorkspaceTemplate = MutableStateFlow(settingsManagerCached?.onboardingWorkspaceTemplate().orEmpty())
+
+    /** Address rule of the Workspace accounts; "" means the NoctuSpace rule (`onboarding_workspace_template`). */
+    val onboardingWorkspaceTemplate: StateFlow<String> = _onboardingWorkspaceTemplate.asStateFlow()
+
+    private val _onboardingWorkspaceMail = MutableStateFlow(settingsManagerCached?.onboardingWorkspaceMail().orEmpty())
+
+    /** Welcome mail of a new Workspace account; "" means the built-in text (`onboarding_workspace_mail`). */
+    val onboardingWorkspaceMail: StateFlow<String> = _onboardingWorkspaceMail.asStateFlow()
+
     /** Same guard as [setOnboardingServerCheck]: organisation admin, no update lock, server reachable. */
     private fun setOnboardingOrgSetting(write: (SettingsManager) -> Unit) {
         val settings = settingsManagerCached ?: return
@@ -1603,6 +1619,12 @@ class EventManagerViewModel(
         setOnboardingOrgSetting { it.setOnboardingPrefillFields(prefillFieldsToSetting(fields)) }
 
     fun setOnboardingDuplicatesEnabled(enabled: Boolean) = setOnboardingOrgSetting { it.setOnboardingDuplicatesEnabled(enabled) }
+
+    fun setOnboardingWorkspaceEnabled(enabled: Boolean) = setOnboardingOrgSetting { it.setOnboardingWorkspaceEnabled(enabled) }
+
+    fun setOnboardingWorkspaceTemplate(template: String) = setOnboardingOrgSetting { it.setOnboardingWorkspaceTemplate(template) }
+
+    fun setOnboardingWorkspaceMail(text: String) = setOnboardingOrgSetting { it.setOnboardingWorkspaceMail(text) }
 
     /**
      * Same guard as the `onboarding_*` switches (organisation admin, no update lock, server reachable), without
@@ -1627,6 +1649,9 @@ class EventManagerViewModel(
         _onboardingPrefillEnabled.value = settings.isOnboardingPrefillEnabled()
         _onboardingPrefillFields.value = prefillFieldsFromSetting(settings.getOnboardingPrefillFields())
         _onboardingDuplicatesEnabled.value = settings.isOnboardingDuplicatesEnabled()
+        _onboardingWorkspaceEnabled.value = settings.isOnboardingWorkspaceEnabled()
+        _onboardingWorkspaceTemplate.value = settings.onboardingWorkspaceTemplate()
+        _onboardingWorkspaceMail.value = settings.onboardingWorkspaceMail()
         _volunteerSignupReviewEnabled.value = settings.isVolunteerSignupReviewEnabled()
     }
 
@@ -4930,6 +4955,15 @@ class EventManagerViewModel(
             signupMailDate(form.expiresAtMillis),
         )
         val subject = com.eventmanager.app.email.SignupFormMail.subject(texts, association)
+        return sendPlainMail(recipient, subject, text)
+    }
+
+    /**
+     * Sends [text] to [to] as a plain-text mail, by this device's Gmail when it is signed in, otherwise by the site's
+     * relay. The callers check their own guards first. Nothing of it is logged.
+     */
+    private suspend fun sendPlainMail(to: String, subject: String, text: String): com.eventmanager.app.email.FormMailResult {
+        val recipient = com.eventmanager.app.portal.PortalInputValidator.cleanEmail(to) ?: return com.eventmanager.app.email.FormMailResult.FAILED
         val html = com.eventmanager.app.email.SignupFormMail.html(text)
         val gmail = signupMailGmail
         if (gmail != null && signupMailGmailSignedIn()) {
@@ -4956,6 +4990,166 @@ class EventManagerViewModel(
             com.eventmanager.app.email.SiteMailResult.Sent -> com.eventmanager.app.email.FormMailResult.SENT
             com.eventmanager.app.email.SiteMailResult.Unavailable -> com.eventmanager.app.email.FormMailResult.UNAVAILABLE
             else -> com.eventmanager.app.email.FormMailResult.FAILED
+        }
+    }
+
+    // Intégration, Part 4: the card's Google Workspace account (desktop, organisation admin, the switch on).
+
+    /** This device can create a Workspace account: a computer with the Google sign-in that hands out a token. */
+    fun workspaceCreationSupported(): Boolean = platformContext?.isDesktop == true && onboardingGoogleAuth.isSupported
+
+    /** The signed-in admin already gave the Directory access on this device. */
+    fun workspaceConsentGranted(): Boolean = workspaceCreationSupported() && runCatching {
+        com.eventmanager.app.data.remote.InstitutionGoogleWebOAuth.SCOPE_ADMIN_DIRECTORY_USER in onboardingGoogleAuth.grantedScopes()
+    }.getOrDefault(false)
+
+    /** Asks Google for the Directory access, from the organisation admin's tap only. */
+    suspend fun requestWorkspaceConsent(): Boolean {
+        val service = _onboardingService.value ?: return false
+        if (!workspaceCreationSupported() || !isOnboardingOrgAdmin(service)) return false
+        return onboardingGoogleAuth.requestScopes(
+            listOf(com.eventmanager.app.data.remote.InstitutionGoogleWebOAuth.SCOPE_ADMIN_DIRECTORY_USER),
+        ) is com.eventmanager.app.data.drive.DriveConsentResult.Granted
+    }
+
+    /** The address the window proposes: the Workspace rule, else the NoctuSpace one; "" when there is none. */
+    fun proposedWorkspaceAddressFor(
+        person: com.eventmanager.app.onboarding.OnboardingPerson,
+        fields: List<com.eventmanager.app.onboarding.OnboardingField>,
+    ): String {
+        val settings = settingsManagerCached ?: return ""
+        val draft = com.eventmanager.app.onboarding.volunteerDraft(person, fields)
+        return com.eventmanager.app.onboarding.workspace.proposedWorkspaceAddress(
+            settings.onboardingWorkspaceTemplate(),
+            settings.volunteerPortalGoogleTemplate(),
+            draft.firstName,
+            draft.lastName,
+        )
+    }
+
+    private var workspaceActionsFor: Pair<com.eventmanager.app.onboarding.OnboardingService, com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions>? = null
+
+    /**
+     * Subject of the welcome mail of the call running, given by the UI in the app's language. Only read by the
+     * actions' mail sender, which has no subject parameter; every caller passes the same string resource.
+     */
+    @Volatile
+    private var workspaceMailSubject: String = ""
+
+    /** One actions object per board, so a card's run lock outlives a call; its writes check the board is still shown. */
+    private fun workspaceActions(service: com.eventmanager.app.onboarding.OnboardingService): com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions =
+        synchronized(this) {
+            workspaceActionsFor?.takeIf { it.first === service }?.second
+                ?: com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions(
+                    directory = com.eventmanager.app.onboarding.workspace.WorkspaceDirectory(
+                        com.eventmanager.app.onboarding.workspace.GoogleDirectoryHttp(onboardingGoogleAuth),
+                    ),
+                    saveCard = { personId, workspace ->
+                        _onboardingService.value === service && signupAdminActionsAllowed() && service.setWorkspace(personId, workspace)
+                    },
+                    sendMail = { to, text ->
+                        sendPlainMail(to, workspaceMailSubject, text) == com.eventmanager.app.email.FormMailResult.SENT
+                    },
+                    newPassword = { com.eventmanager.app.portal.PortalPasswordGenerator.generate() },
+                    now = { System.currentTimeMillis() },
+                ).also { workspaceActionsFor = service to it }
+        }
+
+    /**
+     * The board's service when a Workspace write may start: the switch on, a computer that can create, Firebase, the
+     * admin area shown, no update lock, the server reachable, and the caller organisation admin. Null otherwise.
+     */
+    private suspend fun workspaceWritableService(): com.eventmanager.app.onboarding.OnboardingService? {
+        val settings = settingsManagerCached ?: return null
+        val service = _onboardingService.value ?: return null
+        if (!settings.isOnboardingWorkspaceEnabled() || !workspaceCreationSupported()) return null
+        if (getActiveBackendType() != BackendType.FIREBASE || !signupAdminActionsAllowed()) return null
+        if (!isOnboardingOrgAdmin(service)) return null
+        return service.takeIf { _onboardingService.value === it }
+    }
+
+    private fun workspaceMailText(
+        defaultMailText: String,
+        firstName: String,
+        address: String,
+    ): (String) -> String {
+        val settings = settingsManagerCached
+        val template = settings?.onboardingWorkspaceMail().orEmpty()
+        val association = settings?.getEmailAssociationName().orEmpty().trim()
+        return { password ->
+            com.eventmanager.app.onboarding.workspace.welcomeMailText(template, defaultMailText, firstName, address, password, association)
+        }
+    }
+
+    /**
+     * Creates the card's Workspace account at [address] and mails the temporary password to [personalEmail]
+     * ([com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions.create]). The password leaves only in the
+     * outcome. [mailSubject] and [defaultMailText] are the UI's string resources.
+     */
+    suspend fun createWorkspaceAccount(
+        personId: String,
+        address: String,
+        personalEmail: String,
+        mailSubject: String,
+        defaultMailText: String,
+    ): com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome {
+        val refused = com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed
+        val settings = settingsManagerCached ?: return refused
+        val check = com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress(address, settings.volunteerPortalGoogleDomains())
+        if (check != com.eventmanager.app.onboarding.workspace.AddressCheck.OK) return refused
+        val service = workspaceWritableService() ?: return refused
+        val person = service.people.value.firstOrNull { it.id == personId } ?: return refused
+        if (person.status != com.eventmanager.app.onboarding.OnboardingStatus.ACTIVE) return refused
+        val draft = com.eventmanager.app.onboarding.volunteerDraft(person, service.fields.value)
+        val clean = com.eventmanager.app.portal.PortalInputValidator.cleanEmail(address) ?: return refused
+        workspaceMailSubject = mailSubject
+        return withContext(Dispatchers.IO) {
+            workspaceActions(service).create(
+                person, draft.firstName, draft.lastName, clean, personalEmail,
+                workspaceMailText(defaultMailText, draft.firstName, clean),
+            )
+        }
+    }
+
+    /** A new temporary password for the card's account, mailed to [personalEmail]; offered in CREATED and MAIL_SENT. */
+    suspend fun resendWorkspaceMail(
+        personId: String,
+        personalEmail: String,
+        mailSubject: String,
+        defaultMailText: String,
+    ): com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome {
+        val refused = com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed
+        val service = workspaceWritableService() ?: return refused
+        val person = service.people.value.firstOrNull { it.id == personId } ?: return refused
+        val draft = com.eventmanager.app.onboarding.volunteerDraft(person, service.fields.value)
+        workspaceMailSubject = mailSubject
+        return withContext(Dispatchers.IO) {
+            workspaceActions(service).resend(
+                person, personalEmail,
+                workspaceMailText(defaultMailText, draft.firstName, person.workspace.email.trim()),
+            )
+        }
+    }
+
+    private val workspaceRefreshedAt = mutableMapOf<String, Long>()
+
+    /** Reads the card's account and marks it DONE after the first sign-in; nothing without the consent, once a minute per card. */
+    fun refreshWorkspaceAccount(personId: String) {
+        if (!workspaceConsentGranted()) return
+        val service = _onboardingService.value ?: return
+        val person = service.people.value.firstOrNull { it.id == personId } ?: return
+        val state = person.workspace.state
+        if (state != com.eventmanager.app.onboarding.WorkspaceState.CREATED && state != com.eventmanager.app.onboarding.WorkspaceState.MAIL_SENT) return
+        val now = System.currentTimeMillis()
+        synchronized(workspaceRefreshedAt) {
+            val last = workspaceRefreshedAt[personId]
+            if (last != null && now - last < 60_000L) return
+            workspaceRefreshedAt[personId] = now
+        }
+        viewModelScope.launch {
+            val writable = workspaceWritableService() ?: return@launch
+            if (writable !== service) return@launch
+            withContext(Dispatchers.IO) { workspaceActions(service).refresh(person) }
         }
     }
 

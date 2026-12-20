@@ -793,6 +793,31 @@ class OnboardingService(
         }
     }
 
+    /**
+     * Writes the card's `workspace` with its four keys, in one transaction, only while the card exists and is not a
+     * tombstone. False when the card is unknown or gone, and when the write itself failed.
+     */
+    suspend fun setWorkspace(id: String, workspace: WorkspaceAccount): Boolean {
+        if (find(id) == null || !gateway.isAvailable()) return false
+        return try {
+            gateway.claimDocument(
+                orgId,
+                OnboardingPaths.PEOPLE,
+                id,
+                claimable = { stored ->
+                    val person = personFromMap(id, stored)
+                    person != null && person.status != OnboardingStatus.DELETED
+                },
+                claimFields = mapOf("workspace" to workspaceToMap(workspace), "lastModified" to firestoreMillis(clock())),
+            ) != null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Onboarding write failed: ${OnboardingPaths.PEOPLE}/$id ${e::class.simpleName}")
+            false
+        }
+    }
+
     /** The card's account as the server holds it; null when unreadable, absent or a tombstone. */
     suspend fun accountOnServer(id: String): OnboardingAccount? {
         if (!gateway.isAvailable()) return null

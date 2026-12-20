@@ -272,6 +272,11 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_ONBOARDING_ARCHIVE_MONTHS = "onboarding_archive_months"
         private const val KEY_ONBOARDING_SERVER_CHECK = "onboarding_server_check"
         private const val KEY_ONBOARDING_PREFILL_ENABLED = "onboarding_prefill_enabled"
+        private const val KEY_ONBOARDING_WORKSPACE_ENABLED = "onboarding_workspace_enabled"
+        private const val KEY_ONBOARDING_WORKSPACE_TEMPLATE = "onboarding_workspace_template"
+        private const val KEY_ONBOARDING_WORKSPACE_MAIL = "onboarding_workspace_mail"
+        private const val MAX_ONBOARDING_WORKSPACE_TEMPLATE = 254
+        private const val MAX_ONBOARDING_WORKSPACE_MAIL = 4000
         private const val KEY_ONBOARDING_PREFILL_FIELDS = "onboarding_prefill_fields"
         private const val KEY_ONBOARDING_DUPLICATES_ENABLED = "onboarding_duplicates_enabled"
         private const val KEY_VOLUNTEER_SIGNUP_REVIEW_ENABLED = "volunteer_signup_review_enabled"
@@ -614,6 +619,31 @@ class SettingsManager(private val storage: AppStorage) {
     fun setOnboardingPrefillEnabled(enabled: Boolean) {
         storage.putBoolean(KEY_ONBOARDING_PREFILL_ENABLED, enabled)
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_PREFILL_ENABLED)
+    }
+
+    /** Whether an admin on a computer can create a card's Google Workspace account. Off by default. */
+    fun isOnboardingWorkspaceEnabled(): Boolean = storage.getBoolean(KEY_ONBOARDING_WORKSPACE_ENABLED, false)
+
+    fun setOnboardingWorkspaceEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_ONBOARDING_WORKSPACE_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_WORKSPACE_ENABLED)
+    }
+
+    /** Address rule of the Workspace accounts; "" means the NoctuSpace rule. */
+    fun onboardingWorkspaceTemplate(): String =
+        storage.getString(KEY_ONBOARDING_WORKSPACE_TEMPLATE, "")?.trim().orEmpty()
+
+    fun setOnboardingWorkspaceTemplate(template: String) {
+        storage.putString(KEY_ONBOARDING_WORKSPACE_TEMPLATE, template.trim().take(MAX_ONBOARDING_WORKSPACE_TEMPLATE))
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_WORKSPACE_TEMPLATE)
+    }
+
+    /** Welcome mail of a new Workspace account; "" means the built-in text. */
+    fun onboardingWorkspaceMail(): String = storage.getString(KEY_ONBOARDING_WORKSPACE_MAIL, "").orEmpty()
+
+    fun setOnboardingWorkspaceMail(text: String) {
+        storage.putString(KEY_ONBOARDING_WORKSPACE_MAIL, text.take(MAX_ONBOARDING_WORKSPACE_MAIL))
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_WORKSPACE_MAIL)
     }
 
     /** Fields ticked by default in the send window, as stored (read with `prefillFieldsFromSetting`). */
@@ -1661,6 +1691,9 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.ONBOARDING_ARCHIVE_MONTHS -> getOnboardingArchiveMonths().toString()
             InstitutionSettingsKeys.ONBOARDING_SERVER_CHECK -> isOnboardingServerCheckEnabled().toString()
             InstitutionSettingsKeys.ONBOARDING_PREFILL_ENABLED -> isOnboardingPrefillEnabled().toString()
+            InstitutionSettingsKeys.ONBOARDING_WORKSPACE_ENABLED -> isOnboardingWorkspaceEnabled().toString()
+            InstitutionSettingsKeys.ONBOARDING_WORKSPACE_TEMPLATE -> onboardingWorkspaceTemplate()
+            InstitutionSettingsKeys.ONBOARDING_WORKSPACE_MAIL -> onboardingWorkspaceMail()
             InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS -> getOnboardingPrefillFields()
             InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED -> isOnboardingDuplicatesEnabled().toString()
             InstitutionSettingsKeys.VOLUNTEER_SIGNUP_REVIEW_ENABLED -> isVolunteerSignupReviewEnabled().toString()
@@ -1898,6 +1931,15 @@ class SettingsManager(private val storage: AppStorage) {
                     KEY_ONBOARDING_PREFILL_ENABLED,
                     value.trim().equals("true", ignoreCase = true),
                 )
+            InstitutionSettingsKeys.ONBOARDING_WORKSPACE_ENABLED ->
+                storage.putBoolean(
+                    KEY_ONBOARDING_WORKSPACE_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.ONBOARDING_WORKSPACE_TEMPLATE ->
+                storage.putString(KEY_ONBOARDING_WORKSPACE_TEMPLATE, value.trim().take(MAX_ONBOARDING_WORKSPACE_TEMPLATE))
+            InstitutionSettingsKeys.ONBOARDING_WORKSPACE_MAIL ->
+                storage.putString(KEY_ONBOARDING_WORKSPACE_MAIL, value.take(MAX_ONBOARDING_WORKSPACE_MAIL))
             InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS ->
                 storage.putString(KEY_ONBOARDING_PREFILL_FIELDS, value.take(MAX_ONBOARDING_PREFILL_FIELDS))
             InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED ->
