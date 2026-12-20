@@ -44,6 +44,9 @@ object InstitutionGoogleWebOAuth {
     const val SCOPE_FORMS_BODY_READONLY = "https://www.googleapis.com/auth/forms.body.readonly"
     const val SCOPE_FORMS_RESPONSES_READONLY = "https://www.googleapis.com/auth/forms.responses.readonly"
 
+    /** Intégration: create a person's Google Workspace account. Asked only when an admin creates one. */
+    const val SCOPE_ADMIN_DIRECTORY_USER = "https://www.googleapis.com/auth/admin.directory.user"
+
     /**
      * Requested on top of [OAUTH_SCOPES] when the institution enabled Drive shift import.
      * Docs/Sheets/Contacts are "sensitive" scopes; [SCOPE_DRIVE_METADATA_READONLY] is "restricted"

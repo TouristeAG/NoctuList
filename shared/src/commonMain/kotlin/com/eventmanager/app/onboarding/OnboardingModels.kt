@@ -49,6 +49,17 @@ data class OnboardingAccount(
     val uid: String = "",
 )
 
+/** Stored state of the card's Google Workspace account. */
+enum class WorkspaceState { NONE, CREATED, MAIL_SENT, DONE }
+
+/** `workspace` on the card: never the password, only the address and when it was created and mailed. */
+data class WorkspaceAccount(
+    val state: WorkspaceState = WorkspaceState.NONE,
+    val email: String = "",
+    val at: Long = 0L,
+    val mailAt: Long = 0L,
+)
+
 data class OnboardingPerson(
     val id: String,
     val status: OnboardingStatus,
@@ -64,6 +75,7 @@ data class OnboardingPerson(
     val checks: Map<String, OnboardingMark>,
     val note: String,
     val account: OnboardingAccount = OnboardingAccount(),
+    val workspace: WorkspaceAccount = WorkspaceAccount(),
 )
 
 data class OnboardingColumn(val id: String, val name: String)

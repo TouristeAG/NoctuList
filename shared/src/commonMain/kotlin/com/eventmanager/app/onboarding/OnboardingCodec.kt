@@ -57,6 +57,29 @@ internal fun accountToMap(account: OnboardingAccount): Map<String, Any?> = mapOf
     "uid" to account.uid.trim().take(ACCOUNT_TEXT),
 )
 
+/** Longest address kept in `workspace`, as an e-mail address can be. */
+internal const val WORKSPACE_EMAIL = 254
+
+/** Lenient: a missing map, a non-map or an unknown state give the default block. */
+internal fun workspaceFromMap(raw: Any?): WorkspaceAccount {
+    val m = raw.asMap() ?: return WorkspaceAccount()
+    val state = enumOrNull<WorkspaceState>(m["state"]) ?: return WorkspaceAccount()
+    return WorkspaceAccount(
+        state = state,
+        email = m["email"].asString().trim().take(WORKSPACE_EMAIL),
+        at = m["at"].asLong(),
+        mailAt = m["mailAt"].asLong(),
+    )
+}
+
+/** All four keys, so a merge write never leaves a stale value. */
+internal fun workspaceToMap(workspace: WorkspaceAccount): Map<String, Any?> = mapOf(
+    "state" to workspace.state.name,
+    "email" to workspace.email.trim().take(WORKSPACE_EMAIL),
+    "at" to firestoreMillis(workspace.at),
+    "mailAt" to firestoreMillis(workspace.mailAt),
+)
+
 fun personFromMap(id: String, map: Map<String, Any?>): OnboardingPerson? {
     if (!schemaOk(map)) return null
     val status = enumOrNull<OnboardingStatus>(map["status"]) ?: return null
@@ -102,10 +125,11 @@ fun personFromMap(id: String, map: Map<String, Any?>): OnboardingPerson? {
         checks = checks,
         note = map["note"].asString(),
         account = accountFromMap(map["noctulist"]),
+        workspace = workspaceFromMap(map["workspace"]),
     )
 }
 
-/** `noctulist` is written only when the account differs from the default, so older cards keep their shape. */
+/** `noctulist` and `workspace` are written only when they differ from the default, so older cards keep their shape. */
 fun personToMap(person: OnboardingPerson): Map<String, Any?> = mapOf(
     "schema" to SCHEMA,
     "lastModified" to firestoreMillis(person.lastModified),
@@ -122,7 +146,8 @@ fun personToMap(person: OnboardingPerson): Map<String, Any?> = mapOf(
         mapOf("on" to m.on, "at" to firestoreMillis(m.at), "by" to m.by)
     },
     "note" to cleanText(person.note),
-) + (if (person.account == OnboardingAccount()) emptyMap() else mapOf("noctulist" to accountToMap(person.account)))
+) + (if (person.account == OnboardingAccount()) emptyMap() else mapOf("noctulist" to accountToMap(person.account))) +
+    (if (person.workspace == WorkspaceAccount()) emptyMap() else mapOf("workspace" to workspaceToMap(person.workspace)))
 
 fun tombstoneMap(person: OnboardingPerson, now: Long): Map<String, Any?> = mapOf(
     "schema" to SCHEMA,

@@ -216,4 +216,26 @@ class OnboardingCodecTest {
         val p = person().copy(account = OnboardingAccount(OnboardingAccountState.ACTIVE, "form-1", "vol-1", 9L, "uid-1"))
         assertFalse("noctulist" in tombstoneMap(p, 77L))
     }
+
+    @Test
+    fun aWorkspaceBlockRoundTripsAndIsOmittedWhenDefault() {
+        assertFalse("workspace" in personToMap(person()))
+        val ws = WorkspaceAccount(WorkspaceState.MAIL_SENT, "lea.martin@x.org", 12L, 34L)
+        val p = person().copy(workspace = ws)
+        val map = personToMap(p)
+        assertEquals(mapOf("state" to "MAIL_SENT", "email" to "lea.martin@x.org", "at" to 12.0, "mailAt" to 34.0), map["workspace"])
+        assertEquals(p, personFromMap(p.id, map))
+        @Suppress("UNCHECKED_CAST")
+        val long = personToMap(person().copy(workspace = ws.copy(email = "a".repeat(300))))["workspace"] as Map<String, Any?>
+        assertEquals(254, (long["email"] as String).length)
+    }
+
+    @Test
+    fun aDamagedWorkspaceBlockIsNone() {
+        assertEquals(WorkspaceAccount(), personFromMap("a", base(mapOf("workspace" to "DONE")))!!.workspace)
+        assertEquals(WorkspaceAccount(), personFromMap("a", base(mapOf("workspace" to mapOf("state" to "LOST", "email" to "e"))))!!.workspace)
+        assertEquals(WorkspaceAccount(), personFromMap("a", base())!!.workspace)
+        val lenient = personFromMap("a", base(mapOf("workspace" to mapOf("state" to "CREATED", "email" to 5L, "at" to "77"))))!!.workspace
+        assertEquals(WorkspaceAccount(WorkspaceState.CREATED, "", 77L, 0L), lenient)
+    }
 }
