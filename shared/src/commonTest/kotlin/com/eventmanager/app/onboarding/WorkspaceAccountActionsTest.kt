@@ -32,6 +32,12 @@ class WorkspaceAccountActionsTest {
     private var onSend: (suspend (method: String) -> Unit)? = null
     private var mailHangs = false
 
+    /** The card as the server holds it, read before a creation. */
+    private var serverCard: ServerCard = ServerCard.Found(active = true, workspace = WorkspaceAccount())
+
+    /** What the server holds when a card write must be refused (another device came first). */
+    private var storedElsewhere: WorkspaceAccount? = null
+
     /** Addresses another card of the organisation already shows. */
     private val otherCards = mutableSetOf<String>()
 
@@ -42,7 +48,17 @@ class WorkspaceAccountActionsTest {
             onSend?.invoke(method)
             http.send(method, url, body)
         },
-        saveCard = { _, ws -> log += "card ${ws.state}"; saved += ws; saveOk },
+        saveCard = { _, ws ->
+            log += "card ${ws.state}"
+            saved += ws
+            val other = storedElsewhere
+            when {
+                other != null -> WorkspaceWrite.Conflict(other)
+                saveOk -> WorkspaceWrite.Saved(ws)
+                else -> WorkspaceWrite.Failed
+            }
+        },
+        readCard = { serverCard },
         sendMail = { to, text ->
             if (mailHangs) awaitCancellation()
             log += "mail $to $text"
@@ -123,8 +139,7 @@ class WorkspaceAccountActionsTest {
             account(creation = "2026-12-20T09:00:00.000Z", admin = true, recovery = "lea@gmail.com"),
             account(creation = "2026-12-20T09:00:00.000Z", delegated = null, recovery = "lea@gmail.com"),
             account(creation = "2026-12-20T09:00:00.000Z", primary = "lea@x.org", recovery = "lea@gmail.com"),
-            // Fresh and unused, but not made for this card: no personal address at Google, or another one.
-            account(creation = "2026-12-20T09:00:00.000Z"),
+            // Fresh and unused, but made for someone else: Google holds another personal address.
             account(creation = "2026-12-20T09:00:00.000Z", recovery = "boss@gmail.com"),
             NOT_FOUND_REPLY,
         )) {
@@ -289,13 +304,17 @@ class WorkspaceAccountActionsTest {
         delegated: Boolean? = false,
         creation: String = "2026-12-20T09:00:00.000Z",
         recovery: String? = null,
+        mustChange: Boolean = true,
+        given: String = "Léa",
+        family: String = "Martin",
     ): HttpReply {
         val parts = mutableListOf("\"kind\":\"admin#directory#user\"", "\"primaryEmail\":\"$primary\"", "\"creationTime\":\"$creation\"")
         if (login != null) parts += "\"lastLoginTime\":\"$login\""
         if (admin != null) parts += "\"isAdmin\":$admin"
         if (delegated != null) parts += "\"isDelegatedAdmin\":$delegated"
         if (recovery != null) parts += "\"recoveryEmail\":\"$recovery\""
-        parts += "\"changePasswordAtNextLogin\":true"
+        parts += "\"changePasswordAtNextLogin\":$mustChange"
+        parts += "\"name\":{\"givenName\":\"$given\",\"familyName\":\"$family\"}"
         return HttpReply(200, parts.joinToString(",", "{", "}"))
     }
 
@@ -313,7 +332,7 @@ class WorkspaceAccountActionsTest {
 
     @Test
     fun resendOnlyInCreatedOrMailSent() = runBlocking {
-        http.replies[leaUrl] = account()
+        http.replies[leaUrl] = account(recovery = "lea@gmail.com")
         assertEquals(WorkspaceCreateOutcome.NotAllowed(), resend(created.copy(state = WorkspaceState.DONE)))
         assertEquals(WorkspaceCreateOutcome.NotAllowed(), resend(WorkspaceAccount()))
         assertTrue(http.calls.isEmpty())
@@ -342,7 +361,7 @@ class WorkspaceAccountActionsTest {
     fun resendWithoutAPersonalAddressShowsTheNewPassword() = runBlocking {
         // Created without a personal address: Google holds none either.
         http.replies[leaUrl] = account()
-        assertEquals(WorkspaceCreateOutcome.Done(false, "Pw-1"), resend(personal = ""))
+        assertEquals(WorkspaceCreateOutcome.Done(false, "Pw-1", withheld = true), resend(personal = ""))
         assertEquals(listOf("GET", "PUT"), http.calls.map { it.method })
         assertTrue(log.none { it.startsWith("mail") })
         assertTrue(saved.isEmpty())
@@ -370,7 +389,7 @@ class WorkspaceAccountActionsTest {
 
     @Test
     fun resendRefusesAnAdministrator() = runBlocking {
-        for (reply in listOf(account(admin = true), account(delegated = true), account(admin = null), account(delegated = null))) {
+        for (reply in listOf(account(admin = true), account(delegated = true), account(admin = true, delegated = null))) {
             http.replies[leaUrl] = reply
             assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.ADMIN), resend())
         }
@@ -405,6 +424,8 @@ class WorkspaceAccountActionsTest {
 
     @Test
     fun resendRefusesAGoneAccountOrAnAlias() = runBlocking {
+        // Long after the creation: Google is not just late.
+        clock = nowMillis
         http.replies[leaUrl] = NOT_FOUND_REPLY
         assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.GONE), resend())
         // The card's address now leads to another account (an alias after a rename, a group's member...).
@@ -448,4 +469,220 @@ class WorkspaceAccountActionsTest {
         assertFalse(actions.refresh(person(ws.copy(state = WorkspaceState.DONE))))
         assertEquals(1, saved.size)
     }
+
+    // region Two devices, the server's card (I1)
+
+    @Test
+    fun aCardTheServerShowsWithAnAccountCreatesNothing() = runBlocking {
+        // Another device created l.martin@ a moment ago; this device's snapshot does not show it yet.
+        serverCard = ServerCard.Found(active = true, workspace = WorkspaceAccount(WorkspaceState.CREATED, "l.martin@x.org", 50L, 0L))
+        assertEquals(WorkspaceCreateOutcome.CardTaken("l.martin@x.org"), create())
+        // The same stale card later: this device now knows, still nothing goes to Google.
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), create())
+        assertTrue(http.calls.isEmpty())
+        assertTrue(saved.isEmpty())
+    }
+
+    @Test
+    fun aCardTheServerCannotGiveCreatesNothing() = runBlocking {
+        serverCard = ServerCard.Unreadable
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.OFFLINE), create())
+        serverCard = ServerCard.Gone
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.CARD), create())
+        serverCard = ServerCard.Found(active = false, workspace = WorkspaceAccount())
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.CARD), create())
+        assertTrue(http.calls.isEmpty())
+    }
+
+    @Test
+    fun anotherDeviceFirstAfterTheInsertStillGivesThePasswordAndBothAddresses() = runBlocking {
+        // Between this device's read and its write, another one gave the card l.martin@.
+        storedElsewhere = WorkspaceAccount(WorkspaceState.CREATED, "l.martin@x.org", 50L, 0L)
+        val outcome = create()
+        assertEquals(WorkspaceCreateOutcome.CreatedConflict("Pw-1", "lea.martin@x.org", "l.martin@x.org"), outcome)
+        assertFalse("Pw-1" in outcome.toString())
+        // No mail for an account no card shows, and nothing more done for it.
+        assertTrue(log.none { it.startsWith("mail") })
+        assertEquals(1, saved.size)
+        assertEquals(listOf("POST"), http.calls.map { it.method })
+    }
+
+    @Test
+    fun anotherDeviceThatTiedThisVeryAccountKeepsIt() = runBlocking {
+        storedElsewhere = WorkspaceAccount(WorkspaceState.CREATED, "lea.martin@x.org", 50L, 0L)
+        assertEquals(WorkspaceCreateOutcome.CardTaken("lea.martin@x.org"), create())
+        assertTrue(log.none { it.startsWith("mail") })
+    }
+
+    @Test
+    fun attachingChecksTheServerCardAndNeverResetsWhenAnotherDeviceCameFirst() = runBlocking {
+        clock = nowMillis
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:00:00.000Z", recovery = "lea@gmail.com")
+        serverCard = ServerCard.Found(active = true, workspace = WorkspaceAccount(WorkspaceState.CREATED, "lea.martin@x.org", 50L, 0L))
+        assertEquals(WorkspaceCreateOutcome.CardTaken("lea.martin@x.org"), actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it })
+        noReset()
+        // The read said free, the write found another device's account: still no reset.
+        serverCard = ServerCard.Found(active = true, workspace = WorkspaceAccount())
+        storedElsewhere = WorkspaceAccount(WorkspaceState.CREATED, "lea.martin@x.org", 50L, 0L)
+        val fresh = WorkspaceAccountActionsTest()
+        fresh.serverCard = serverCard
+        fresh.storedElsewhere = storedElsewhere
+        fresh.clock = nowMillis
+        fresh.http.replies[fresh.leaUrl] = http.replies[leaUrl]!!
+        assertEquals(WorkspaceCreateOutcome.CardTaken("lea.martin@x.org"), fresh.actions.attach(fresh.person(), "lea.martin@x.org", "lea@gmail.com") { it })
+        assertTrue(fresh.http.calls.none { it.method == "PUT" })
+    }
+
+    // endregion
+
+    // region Before Google (I10, M1)
+
+    @Test
+    fun noVerifiedDomainOrAnAddressOffThemCreatesNothing() = runBlocking {
+        domains = emptyList()
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.NO_DOMAINS), create())
+        domains = listOf("x.org")
+        val off = actions.create(person(), "Léa", "Martin", "lea.martin@other.org", "lea@gmail.com") { it }
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.DOMAIN, 0, null), off)
+        assertTrue(http.calls.isEmpty())
+        assertTrue(saved.isEmpty())
+    }
+
+    @Test
+    fun aNameGoogleCannotTakeCreatesNothing() = runBlocking {
+        for ((first, last) in listOf("" to "Martin", "Léa" to " ", "L".repeat(61) to "Martin", "Léa" to "M".repeat(61))) {
+            assertEquals(
+                WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.NAMES),
+                actions.create(person(), first, last, "lea.martin@x.org", "lea@gmail.com") { it },
+            )
+        }
+        assertTrue(http.calls.isEmpty())
+        assertEquals(
+            WorkspaceCreateOutcome.Done(true, null),
+            actions.create(person(), "L".repeat(60), "Martin", "lea.martin@x.org", "lea@gmail.com") { it },
+        )
+    }
+
+    // endregion
+
+    // region A lost answer without a personal address (I2)
+
+    @Test
+    fun aLostAnswerOnACardWithoutAPersonalAddressIsFoundByTheName() = runBlocking {
+        clock = nowMillis
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z", given = "léa", family = "MARTIN")
+        assertEquals(WorkspaceCreateOutcome.AlreadyThere("lea.martin@x.org"), create(personal = ""))
+        // Tied by the name too, and its new password is shown, never mailed.
+        val attached = actions.attach(person(), "lea.martin@x.org", "", firstName = "Léa", lastName = "Martin") { it }
+        assertEquals(WorkspaceCreateOutcome.Done(false, "Pw-1"), attached)
+        assertTrue(log.none { it.startsWith("mail") })
+    }
+
+    @Test
+    fun aFreshUnusedAccountThatCannotBeTiedGetsNoSuggestion() = runBlocking {
+        clock = nowMillis
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.default = NOT_FOUND_REPLY
+        val unclear = WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, null, recentUnused = true)
+        // Another name: perhaps someone else's, perhaps this card's earlier try under its old name. No lea.martin2@.
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z", given = "Lea", family = "Martini")
+        assertEquals(unclear, create(personal = ""))
+        // The card has a personal address but Google shows none: Google may hide it, so the same.
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z")
+        assertEquals(unclear, create())
+        assertTrue(http.calls.none { it.url.startsWith("$DIRECTORY_USERS_URL/lea.martin2") })
+        assertTrue(saved.isEmpty())
+    }
+
+    // endregion
+
+    // region What Google must say before a password changes (I5, assumption 2)
+
+    @Test
+    fun aPasswordAlreadyChangedIsNeverResetNorTakenForALostAnswer() = runBlocking {
+        http.replies[leaUrl] = account(mustChange = false, recovery = "lea@gmail.com")
+        assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.PASSWORD_CHANGED), resend())
+        clock = nowMillis
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.replies["$DIRECTORY_USERS_URL/lea.martin2%40x.org"] = NOT_FOUND_REPLY
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z", mustChange = false, recovery = "lea@gmail.com")
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, "lea.martin2@x.org"), create())
+        assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.PASSWORD_CHANGED), actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it })
+        noReset()
+    }
+
+    @Test
+    fun adminFlagsGoogleLeftOutAreNeitherAdminNorSafe() = runBlocking {
+        for (reply in listOf(account(admin = null), account(delegated = null), account(admin = null, delegated = null))) {
+            http.replies[leaUrl] = reply
+            assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.ROLE_UNKNOWN), resend())
+        }
+        clock = nowMillis
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.replies["$DIRECTORY_USERS_URL/lea.martin2%40x.org"] = NOT_FOUND_REPLY
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z", delegated = null, recovery = "lea@gmail.com")
+        // Never taken for this app's own lost answer.
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, "lea.martin2@x.org"), create())
+        noReset()
+    }
+
+    // endregion
+
+    // region Resend (M4, M13, eventual consistency)
+
+    @Test
+    fun aResendForAnAddressAnotherCardShowsIsRefused() = runBlocking {
+        otherCards += "lea.martin@x.org"
+        http.replies[leaUrl] = account(recovery = "lea@gmail.com")
+        assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.OTHER_OWNER), resend())
+        noReset()
+    }
+
+    @Test
+    fun withoutAPersonalAddressAtGoogleTheNewPasswordIsShownNeverMailed() = runBlocking {
+        // Created without one; a member has since typed an address on the card.
+        http.replies[leaUrl] = account()
+        assertEquals(WorkspaceCreateOutcome.Done(false, "Pw-1", withheld = true), resend(personal = "someone@gmail.com"))
+        assertEquals(listOf("GET", "PUT"), http.calls.map { it.method })
+        assertTrue(log.none { it.startsWith("mail") })
+    }
+
+    @Test
+    fun aNewPasswordWithoutAnAnswerMayHaveChanged() = runBlocking {
+        http.replies[leaUrl] = account(recovery = "lea@gmail.com")
+        onSend = { method -> if (method == "PUT") http.replies[leaUrl] = HttpReply(0, "") }
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.NETWORK, 0, null, mayHaveApplied = true), resend())
+        assertTrue(log.none { it.startsWith("mail") })
+    }
+
+    @Test
+    fun anAccountGoogleDoesNotKnowYetIsNotGone() = runBlocking {
+        clock = nowMillis
+        http.replies[leaUrl] = NOT_FOUND_REPLY
+        // Created a minute ago: Google is late, not the account gone.
+        val aMinuteAgo = created.copy(at = nowMillis - 60_000L)
+        assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.NOT_YET), resend(aMinuteAgo))
+        clock += 60L * 60 * 1000
+        assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.GONE), resend(aMinuteAgo))
+        noReset()
+    }
+
+    // endregion
+
+    // region The card the snapshot shows wins once it caught up (M2)
+
+    @Test
+    fun aCardMarkedActiveElsewhereIsNotReadAgain() = runBlocking {
+        mailOk = false
+        create()
+        // This device wrote CREATED; another one saw the sign-in and wrote DONE, and the snapshot shows it now.
+        val done = saved.last().copy(state = WorkspaceState.DONE)
+        http.calls.clear()
+        assertFalse(actions.refresh(person(done)))
+        assertTrue(http.calls.isEmpty())
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), resend(done))
+    }
+
+    // endregion
 }

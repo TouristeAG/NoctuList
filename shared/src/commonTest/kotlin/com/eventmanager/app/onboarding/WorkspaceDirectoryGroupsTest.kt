@@ -12,6 +12,7 @@ import com.eventmanager.app.onboarding.workspace.MemberResult
 import com.eventmanager.app.onboarding.workspace.NewWorkspaceUser
 import com.eventmanager.app.onboarding.workspace.WorkspaceDirectory
 import com.eventmanager.app.onboarding.workspace.WorkspaceGroup
+import com.eventmanager.app.onboarding.workspace.WorkspaceGroups
 import com.eventmanager.app.onboarding.workspace.WorkspaceOrgUnit
 import com.eventmanager.app.onboarding.workspace.directoryError
 import com.eventmanager.app.onboarding.workspace.isAllowedDirectoryCall
@@ -90,6 +91,8 @@ class WorkspaceDirectoryGroupsTest {
         val result = dir.listGroups() as DirectoryResult.Ok
         assertEquals(calls, result.value.size)
         assertTrue(calls in 2..50, "$calls")
+        // The list says it stopped before Google's end, so the window can say so.
+        assertTrue((result.value as WorkspaceGroups).truncated)
     }
 
     @Test
@@ -193,11 +196,11 @@ class WorkspaceDirectoryGroupsTest {
     }
 
     @Test
-    fun theInsertCarriesTheUnitThePhoneAndTheFunction() = runBlocking {
+    fun theInsertCarriesTheUnitAndThePhone() = runBlocking {
         val http = FakeWorkspaceHttp()
         val user = NewWorkspaceUser(
             "lea@x.org", "Léa", "Martin", "Pw-123456789", "lea@gmail.com",
-            orgUnitPath = "/Bénévoles", phone = "079 123 45 67", recoveryPhone = "+41791234567", title = "Responsable bar",
+            orgUnitPath = "/Bénévoles", phone = "079 123 45 67", recoveryPhone = "+41791234567",
         )
         WorkspaceDirectory(http).insert(user)
         val json = Json.parseToJsonElement(http.calls.single().body!!).jsonObject
@@ -206,9 +209,8 @@ class WorkspaceDirectoryGroupsTest {
         val phone = (json["phones"] as JsonArray).single() as JsonObject
         assertEquals("079 123 45 67", (phone["value"] as JsonPrimitive).content)
         assertEquals("mobile", (phone["type"] as JsonPrimitive).content)
-        val org = (json["organizations"] as JsonArray).single() as JsonObject
-        assertEquals("Responsable bar", (org["title"] as JsonPrimitive).content)
-        assertEquals("true", (org["primary"] as JsonPrimitive).content)
+        // A card has no function: nothing is ever sent as one.
+        assertFalse("organizations" in json)
         assertFalse("Pw-123456789" in user.toString())
         // Nothing to add: none of the keys.
         WorkspaceDirectory(http).insert(NewWorkspaceUser("lea@x.org", "Léa", "Martin", "Pw", ""))
@@ -237,6 +239,14 @@ class WorkspaceDirectoryGroupsTest {
         assertNull(recoveryPhoneOf("0612345678"))
         // The trunk 0 kept after the country code: the number is not certain.
         assertNull(recoveryPhoneOf("+41 079 123 45 67"))
+        // The trunk 0 written without a space after the country code, for 1, 2 and 3 digit codes.
+        assertNull(recoveryPhoneOf("+410791234567"))
+        assertNull(recoveryPhoneOf("00410791234567"))
+        assertNull(recoveryPhoneOf("+330612345678"))
+        assertNull(recoveryPhoneOf("+10415555267"))
+        assertNull(recoveryPhoneOf("+3520621123456"))
+        assertEquals("+352621123456", recoveryPhoneOf("+352 621 123 456"))
+        assertEquals("+4915112345678", recoveryPhoneOf("+49 151 12345678"))
         assertNull(recoveryPhoneOf("+41 79 123 45 67 ext 2"))
         assertNull(recoveryPhoneOf("+4179"))
         assertNull(recoveryPhoneOf("+0 79 123 45 67"))

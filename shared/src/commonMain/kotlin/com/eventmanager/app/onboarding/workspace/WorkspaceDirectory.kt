@@ -36,7 +36,7 @@ sealed interface DirectoryResult<out T> {
 /**
  * A user to create. [toString] leaves the password out, so it can never be printed. The others are sent only when
  * not blank: [orgUnitPath] the unit ("/" the root), [phone] a line of `phones[]`, [recoveryPhone] in E.164
- * ([recoveryPhoneOf]), [title] the function in `organizations[]`.
+ * ([recoveryPhoneOf]). A card has no function field, so no `organizations[]` is ever sent.
  */
 data class NewWorkspaceUser(
     val email: String,
@@ -47,18 +47,37 @@ data class NewWorkspaceUser(
     val orgUnitPath: String = "",
     val phone: String = "",
     val recoveryPhone: String = "",
-    val title: String = "",
 ) {
     override fun toString(): String = "NewWorkspaceUser(password=***)"
 
     /** The details taken from the card, which Google may refuse without the account being at fault. */
-    val hasCardDetails: Boolean get() = phone.isNotBlank() || recoveryPhone.isNotBlank() || title.isNotBlank()
+    val hasCardDetails: Boolean get() = phone.isNotBlank() || recoveryPhone.isNotBlank()
 
-    fun withoutCardDetails(): NewWorkspaceUser = copy(phone = "", recoveryPhone = "", title = "")
+    fun withoutCardDetails(): NewWorkspaceUser = copy(phone = "", recoveryPhone = "")
+}
+
+/** The longest first or last name Google takes (`name.givenName`, `name.familyName`). */
+const val WORKSPACE_NAME_MAX = 60
+
+/** True when Google can take [firstName] and [lastName] as they are: both filled, neither longer than it allows. */
+fun workspaceNamesUsable(firstName: String, lastName: String): Boolean {
+    val first = firstName.trim()
+    val last = lastName.trim()
+    return first.isNotEmpty() && last.isNotEmpty() && first.length <= WORKSPACE_NAME_MAX && last.length <= WORKSPACE_NAME_MAX
 }
 
 /** A Google group: its address and its name (the address when Google gives no name). */
 data class WorkspaceGroup(val email: String, val name: String)
+
+/**
+ * The groups [WorkspaceDirectory.listGroups] read, as a plain list; [truncated] when the reading stopped at its page
+ * limit before Google's last page, so the screens can say the list is not whole. Equal to any list with the same groups.
+ */
+class WorkspaceGroups(private val items: List<WorkspaceGroup>, val truncated: Boolean = false) : List<WorkspaceGroup> by items {
+    override fun equals(other: Any?): Boolean = items == other
+    override fun hashCode(): Int = items.hashCode()
+    override fun toString(): String = "WorkspaceGroups(size=${items.size}, truncated=$truncated)"
+}
 
 /** An organisational unit: its path ("/" the root) and its name ("" for the root). */
 data class WorkspaceOrgUnit(val path: String, val name: String)
@@ -72,9 +91,10 @@ sealed interface MemberResult {
 
 /**
  * What [WorkspaceDirectory.get] reads of an account. [lastLoginMillis] is 0 when the person never signed in and -1
- * when Google gave no readable time. [creationMillis] is 0 when unknown. A missing admin flag is read as an admin,
- * so an answer without it never lets a password be reset. [recoveryEmail] is the personal address given at the
- * creation, "" when there is none.
+ * when Google gave no readable time. [creationMillis] is 0 when unknown. [adminKnown] is false when Google left out
+ * `isAdmin` or `isDelegatedAdmin`: then [isAdmin] and [isDelegatedAdmin] say nothing and the account is acted on by
+ * no one ([NotResettableReason.ROLE_UNKNOWN]). [recoveryEmail] is the personal address given at the creation, ""
+ * when there is none. [givenName] and [familyName] as Google holds them.
  */
 data class WorkspaceUserInfo(
     val lastLoginMillis: Long,
@@ -84,6 +104,9 @@ data class WorkspaceUserInfo(
     val creationMillis: Long = 0L,
     val primaryEmail: String = "",
     val recoveryEmail: String = "",
+    val adminKnown: Boolean = true,
+    val givenName: String = "",
+    val familyName: String = "",
 )
 
 const val DIRECTORY_URL = "https://admin.googleapis.com/admin/directory/v1"
@@ -99,7 +122,7 @@ private const val GROUPS_PAGES = 50
 internal const val MAX_PHOTO_BYTES = 2_000_000
 
 /** The fields [WorkspaceDirectory.get] asks for, and nothing else. */
-internal const val USER_FIELDS = "primaryEmail,lastLoginTime,changePasswordAtNextLogin,isAdmin,isDelegatedAdmin,creationTime,recoveryEmail"
+internal const val USER_FIELDS = "primaryEmail,lastLoginTime,changePasswordAtNextLogin,isAdmin,isDelegatedAdmin,creationTime,recoveryEmail,name"
 
 /** The Admin SDK Directory calls this part needs, as the signed-in admin. Logs nothing. */
 class WorkspaceDirectory(private val http: WorkspaceHttp) {
@@ -121,14 +144,6 @@ class WorkspaceDirectory(private val http: WorkspaceHttp) {
                     addJsonObject {
                         put("value", user.phone.trim())
                         put("type", "mobile")
-                    }
-                }
-            }
-            if (user.title.isNotBlank()) {
-                putJsonArray("organizations") {
-                    addJsonObject {
-                        put("title", user.title.trim())
-                        put("primary", true)
                     }
                 }
             }
@@ -179,7 +194,10 @@ class WorkspaceDirectory(private val http: WorkspaceHttp) {
         return null
     }
 
-    /** Every group of the Workspace, page by page (at most [GROUPS_PAGES] pages), in Google's order. */
+    /**
+     * Every group of the Workspace, page by page, in Google's order; at most [GROUPS_PAGES] pages, and then the
+     * list says it is [WorkspaceGroups.truncated].
+     */
     suspend fun listGroups(): DirectoryResult<List<WorkspaceGroup>> {
         val groups = mutableListOf<WorkspaceGroup>()
         var token: String? = null
@@ -194,9 +212,9 @@ class WorkspaceDirectory(private val http: WorkspaceHttp) {
                 if (email.isNotEmpty()) groups += WorkspaceGroup(email, group.text("name").ifEmpty { email })
             }
             token = json.text("nextPageToken").ifEmpty { null }
-            if (token == null) return DirectoryResult.Ok(groups)
+            if (token == null) return DirectoryResult.Ok(WorkspaceGroups(groups))
         }
-        return DirectoryResult.Ok(groups)
+        return DirectoryResult.Ok(WorkspaceGroups(groups, truncated = true))
     }
 
     /** Every organisational unit, the root "/" first, then by path. */
@@ -279,10 +297,11 @@ fun phoneForDirectory(raw: String): String? {
 }
 
 /**
- * [raw] in E.164 (`+41791234567`), only when the country is certain: the number starts with `+` or `00`. A national
- * number (`079 123 45 67` could be Swiss or French), a trunk 0 kept after the country code (`+41 079…`), letters,
- * or a length E.164 does not allow give null. `(0)` after the country code is the usual way to write the trunk 0
- * and is dropped.
+ * [raw] in E.164 (`+41791234567`), only when it is clearly one: the number starts with `+` or `00`, and right after
+ * its country code (read with the ITU plan, [countryCodeLength]) comes no 0. A national number (`079 123 45 67`
+ * could be Swiss or French), a trunk 0 kept after the country code (`+41 079…`, `+410791234567`), letters, or a
+ * length E.164 does not allow give null; the number then only goes in `phones[]`. `(0)` after the country code is
+ * the usual way to write the trunk 0 and is dropped.
  */
 fun recoveryPhoneOf(raw: String): String? {
     val value = phoneForDirectory(raw)?.replace("(0)", " ") ?: return null
@@ -297,12 +316,29 @@ fun recoveryPhoneOf(raw: String): String? {
     if (tokens.size > 1 && tokens[0].length <= 3 && tokens[1].startsWith("0")) return null
     val digits = rest.filter { it.isDigit() }
     if (digits.length !in 8..15 || digits.startsWith("0")) return null
+    val code = countryCodeLength(digits)
+    // The national number never starts with 0 in E.164: "+410791234567" is "+41" and a trunk 0.
+    if (digits.length - code < 4 || digits[code] == '0') return null
     return "+$digits"
+}
+
+/** The two-digit country codes of the ITU plan; 1 and 7 have one digit, every other code three. */
+private val TWO_DIGIT_CODES = setOf(
+    "20", "27", "30", "31", "32", "33", "34", "36", "39", "40", "41", "43", "44", "45", "46", "47", "48", "49",
+    "51", "52", "53", "54", "55", "56", "57", "58", "60", "61", "62", "63", "64", "65", "66", "81", "82", "84",
+    "86", "90", "91", "92", "93", "94", "95", "98",
+)
+
+/** How many of [digits]' first digits are the country code. */
+private fun countryCodeLength(digits: String): Int = when {
+    digits.startsWith("1") || digits.startsWith("7") -> 1
+    digits.take(2) in TWO_DIGIT_CODES -> 2
+    else -> 3
 }
 
 /**
  * "1970-01-01T00:00:00.000Z" is a person who never signed in (0); a missing or unreadable login time is -1, so it
- * is never taken for "never signed in". A missing `isAdmin` or `isDelegatedAdmin` reads as true.
+ * is never taken for "never signed in". A missing `isAdmin` or `isDelegatedAdmin` is "unknown" ([WorkspaceUserInfo.adminKnown]).
  */
 internal fun parseUserInfo(body: String): WorkspaceUserInfo? {
     val json = try {
@@ -314,14 +350,21 @@ internal fun parseUserInfo(body: String): WorkspaceUserInfo? {
         ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
     fun flag(key: String): Boolean? = (json[key] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
     val login = time("lastLoginTime")?.takeIf { it >= 0L } ?: -1L
+    val admin = flag("isAdmin")
+    val delegated = flag("isDelegatedAdmin")
+    val name = json["name"] as? JsonObject
     return WorkspaceUserInfo(
         lastLoginMillis = login,
         mustChangePassword = flag("changePasswordAtNextLogin") ?: false,
-        isAdmin = flag("isAdmin") ?: true,
-        isDelegatedAdmin = flag("isDelegatedAdmin") ?: true,
+        // Decided: a flag Google left out is unknown, read neither as "administrator" nor as "not one".
+        isAdmin = admin ?: false,
+        isDelegatedAdmin = delegated ?: false,
         creationMillis = time("creationTime")?.coerceAtLeast(0L) ?: 0L,
         primaryEmail = (json["primaryEmail"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty(),
         recoveryEmail = (json["recoveryEmail"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty(),
+        adminKnown = admin != null && delegated != null,
+        givenName = name?.text("givenName").orEmpty(),
+        familyName = name?.text("familyName").orEmpty(),
     )
 }
 

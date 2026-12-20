@@ -69,6 +69,42 @@ data class WorkspaceAccount(
     val hasPending: Boolean get() = pendingGroups.isNotEmpty() || pendingPhoto
 }
 
+/** What a write of the card's `workspace` did ([OnboardingService.setWorkspace]). */
+sealed interface WorkspaceWrite {
+    /** Written; [workspace] is what the card now holds (the state may have been kept higher than asked). */
+    data class Saved(val workspace: WorkspaceAccount) : WorkspaceWrite
+
+    /** Refused: the card already holds another account, or another creation of it; [stored] is what it holds. */
+    data class Conflict(val stored: WorkspaceAccount) : WorkspaceWrite
+
+    /** Not written: the card is unknown or gone, or the write itself failed. */
+    data object Failed : WorkspaceWrite
+}
+
+/** The card as the server holds it at the moment of asking ([OnboardingService.workspaceOnServer]). */
+sealed interface ServerCard {
+    data class Found(val active: Boolean, val workspace: WorkspaceAccount) : ServerCard
+
+    /** No such card, or a tombstone. */
+    data object Gone : ServerCard
+
+    /** The server could not be asked. */
+    data object Unreadable : ServerCard
+}
+
+/**
+ * Whether [next] may replace [stored] on a card: a first account only on a card without one, and afterwards only
+ * the same account (same address, same creation time), never at a lower state. The address never changes once set.
+ */
+internal fun workspaceWriteAllowed(stored: WorkspaceAccount, next: WorkspaceAccount): Boolean {
+    if (stored.state == WorkspaceState.NONE) return next.state == WorkspaceState.CREATED
+    return sameWorkspaceRecord(stored, next) && next.state >= stored.state
+}
+
+/** The same creation: the same address (case ignored) written at the same time. */
+internal fun sameWorkspaceRecord(a: WorkspaceAccount, b: WorkspaceAccount): Boolean =
+    a.email.trim().equals(b.email.trim(), ignoreCase = true) && a.at == b.at
+
 data class OnboardingPerson(
     val id: String,
     val status: OnboardingStatus,

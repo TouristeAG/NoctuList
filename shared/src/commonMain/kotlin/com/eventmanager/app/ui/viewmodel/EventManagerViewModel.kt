@@ -5179,8 +5179,13 @@ class EventManagerViewModel(
                 ?: com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions(
                     directory = workspaceDirectory(),
                     saveCard = { personId, workspace ->
-                        _onboardingService.value === service && signupAdminActionsAllowed() && service.setWorkspace(personId, workspace)
+                        if (_onboardingService.value === service && signupAdminActionsAllowed()) {
+                            service.setWorkspace(personId, workspace)
+                        } else {
+                            com.eventmanager.app.onboarding.WorkspaceWrite.Failed
+                        }
                     },
+                    readCard = { personId -> service.workspaceOnServer(personId) },
                     sendMail = { to, text ->
                         when (workspaceSimulation?.mail()) {
                             // Simulated Workspace: the mail is kept back and reported sent, or fails on purpose.
@@ -5301,7 +5306,9 @@ class EventManagerViewModel(
         return withContext(Dispatchers.IO) {
             workspaceActions(service).attach(
                 person, clean, personalEmail, groups, photo, onStep,
-                workspaceMailText(defaultMailText, draft.firstName, clean),
+                firstName = draft.firstName,
+                lastName = draft.lastName,
+                mailText = workspaceMailText(defaultMailText, draft.firstName, clean),
             )
         }
     }

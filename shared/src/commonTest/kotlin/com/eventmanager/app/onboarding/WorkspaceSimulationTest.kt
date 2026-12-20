@@ -62,7 +62,16 @@ class WorkspaceSimulationTest {
     private val directory = WorkspaceDirectory { method, url, body -> http.send(method, url, body) }
     private val actions = WorkspaceAccountActions(
         directory = directory,
-        saveCard = { id, ws -> cards[id] = ws; true },
+        // The card store as the server's compare-and-set keeps it.
+        saveCard = { id, ws ->
+            val stored = cards[id] ?: WorkspaceAccount()
+            when {
+                workspaceWriteAllowed(stored, ws) -> WorkspaceWrite.Saved(ws).also { cards[id] = ws }
+                sameWorkspaceRecord(stored, ws) -> ws.copy(state = stored.state).let { WorkspaceWrite.Saved(it).also { _ -> cards[id] = it } }
+                else -> WorkspaceWrite.Conflict(stored)
+            }
+        },
+        readCard = { id -> ServerCard.Found(active = true, workspace = cards[id] ?: WorkspaceAccount()) },
         sendMail = { to, _ -> mails += to; true },
         newPassword = { passwords.next() },
         now = { clock },
@@ -129,7 +138,6 @@ class WorkspaceSimulationTest {
             orgUnitPath = "/Bénévoles",
             phone = "+41 79 123 45 67",
             recoveryPhone = "+41791234567",
-            title = "Barman",
             photo = true,
         )
         val outcome = create(extras = extras)
@@ -149,7 +157,6 @@ class WorkspaceSimulationTest {
         val state = store.state!!
         assertTrue("\"orgUnitPath\": \"/Bénévoles\"" in state, state)
         assertTrue("\"photo\": true" in state)
-        assertTrue("\"title\": \"Barman\"" in state)
         assertTrue("\"recoveryPhone\": \"+41791234567\"" in state)
         // Never a password in the state, only that one was set.
         assertFalse("Temp-Pass" in state)
@@ -319,7 +326,12 @@ class WorkspaceSimulationTest {
     fun aRefusedPhotoIsDroppedAndAPhotoAfterASignInIsNotPut() = runBlocking {
         photo = WorkspacePhoto.Image(jpeg)
         switch(""""photo": "refused"""")
-        assertEquals(PhotoOutcome.DROPPED, (create(extras = WorkspaceExtras(photo = true)) as WorkspaceCreateOutcome.Done).followUp.photo)
+        // Right after the creation a refusal may only be Google being late: left, tried again by « Terminer ».
+        assertEquals(PhotoOutcome.LEFT, (create(extras = WorkspaceExtras(photo = true)) as WorkspaceCreateOutcome.Done).followUp.photo)
+        assertTrue(cards["p1"]!!.pendingPhoto)
+        clock += 60L * 60 * 1000
+        assertEquals(PhotoOutcome.DROPPED, (actions.finish(person()) as WorkspaceCreateOutcome.Finished).followUp.photo)
+        assertFalse(cards["p1"]!!.pendingPhoto)
         switch(""""photo": "fail"""")
         assertEquals(PhotoOutcome.LEFT, (create("eva.noir@asso-test.ch", WorkspaceExtras(photo = true), id = "p2") as WorkspaceCreateOutcome.Done).followUp.photo)
         switch("")
@@ -343,9 +355,9 @@ class WorkspaceSimulationTest {
     @Test
     fun cardDetailsGoogleRefusesAreDroppedNotTheAccount() = runBlocking {
         switch(""""refuseCardDetails": true""")
-        val outcome = create(extras = WorkspaceExtras(phone = "079 123 45 67", title = "Barman")) as WorkspaceCreateOutcome.Done
+        val outcome = create(extras = WorkspaceExtras(phone = "079 123 45 67", recoveryPhone = "+41791234567")) as WorkspaceCreateOutcome.Done
         assertTrue(outcome.followUp.detailsDropped)
-        assertFalse("Barman" in store.state!!)
+        assertFalse("+41791234567" in store.state!!)
     }
 
     // endregion
@@ -388,7 +400,8 @@ class WorkspaceSimulationTest {
     @Test
     fun theUnitAndTheDomainAreCheckedLikeGoogle() = runBlocking {
         assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.ORG_UNIT, 400, null), create(extras = WorkspaceExtras(orgUnitPath = "/Inconnue")))
-        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.DOMAIN, 400, null), create("zoe@autre-asso.ch"))
+        // A domain the app does not hold as verified is refused before Google is asked.
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.DOMAIN, 0, null), create("zoe@autre-asso.ch"))
         // The unit is matched as Google does, whatever its case.
         assertTrue(create(extras = WorkspaceExtras(orgUnitPath = "/staff")) is WorkspaceCreateOutcome.Done)
         assertTrue("\"orgUnitPath\": \"/Staff\"" in store.state!!)

@@ -34,6 +34,14 @@ class WorkspaceFollowUpTest {
     private val http = FakeWorkspaceHttp()
     private var saveOk = true
     private var mailOk = true
+    private var clock = 100L
+
+    /** Runs before a card write answers: may hang or throw, as a write that never comes back. */
+    private var onSave: (suspend (WorkspaceAccount) -> Unit)? = null
+
+    /** Which card writes fail, by state, while the others work. */
+    private val failingStates = mutableSetOf<WorkspaceState>()
+    private var mailThrows = false
     private var domains = listOf("x.org")
     private var photo: WorkspacePhoto = WorkspacePhoto.None
     private val otherCards = mutableSetOf<String>()
@@ -52,10 +60,20 @@ class WorkspaceFollowUpTest {
             log += "http $method ${url.removePrefix(DIRECTORY_URL)}"
             http.send(method, url, body)
         },
-        saveCard = { _, ws -> log += "card ${ws.state} ${ws.pendingGroups} ${ws.pendingPhoto}"; saved += ws; saveOk },
-        sendMail = { to, _ -> log += "mail $to"; mailOk },
+        saveCard = { _, ws ->
+            onSave?.invoke(ws)
+            log += "card ${ws.state} ${ws.pendingGroups} ${ws.pendingPhoto}"
+            saved += ws
+            if (saveOk && ws.state !in failingStates) WorkspaceWrite.Saved(ws) else WorkspaceWrite.Failed
+        },
+        readCard = { ServerCard.Found(active = true, workspace = WorkspaceAccount()) },
+        sendMail = { to, _ ->
+            if (mailThrows) throw IllegalStateException("relay down")
+            log += "mail $to"
+            mailOk
+        },
         newPassword = { "Pw-1" },
-        now = { 100L },
+        now = { clock },
         verifiedDomains = { domains },
         otherCardHas = { _, address -> address.lowercase() in otherCards },
         mailTimeoutMs = 200L,
@@ -63,6 +81,7 @@ class WorkspaceFollowUpTest {
         followUpTimeoutMs = 200L,
         followUpBudgetMs = 2_000L,
         retryDelayMs = 0L,
+        cardTimeoutMs = 300L,
     )
 
     private fun person(ws: WorkspaceAccount = WorkspaceAccount(), status: OnboardingStatus = OnboardingStatus.ACTIVE) = OnboardingPerson(
@@ -292,7 +311,7 @@ class WorkspaceFollowUpTest {
         assertEquals(WorkspaceCreateOutcome.Finished(WorkspaceFollowUp(groupsAdded = listOf("g2@x.org", "g3@x.org"), photo = PhotoOutcome.ADDED)), outcome)
         assertEquals(
             listOf(
-                "http GET /users/lea.martin%40x.org?fields=primaryEmail,lastLoginTime,changePasswordAtNextLogin,isAdmin,isDelegatedAdmin,creationTime,recoveryEmail",
+                "http GET /users/lea.martin%40x.org?fields=primaryEmail,lastLoginTime,changePasswordAtNextLogin,isAdmin,isDelegatedAdmin,creationTime,recoveryEmail,name",
                 "http POST /groups/g2%40x.org/members",
                 "http POST /groups/g3%40x.org/members",
                 "http PUT /users/lea.martin%40x.org/photos/thumbnail",
@@ -356,6 +375,8 @@ class WorkspaceFollowUpTest {
 
     @Test
     fun finishingIsRefusedForAnAccountThisCardDoesNotOwn() = runBlocking {
+        // Long after the creation: a 404 means the account is gone, not that Google is late.
+        clock = 5L + 60 * 60 * 1000
         val cases = listOf(
             account(admin = true) to WorkspaceCreateOutcome.NotResettable(NotResettableReason.ADMIN),
             account(primary = "boss@x.org") to WorkspaceCreateOutcome.NotResettable(NotResettableReason.GONE),
@@ -396,4 +417,153 @@ class WorkspaceFollowUpTest {
         assertTrue(actions.refresh(person(pending.copy(pendingPhoto = false))))
         assertEquals(WorkspaceAccount(WorkspaceState.DONE, "lea.martin@x.org", 5L, 6L), saved.last())
     }
+
+    // region A card write or a step after the insert that hangs or throws (I3, I4, M3)
+
+    @Test
+    fun aCardWriteThatNeverAnswersStillGivesThePassword() = runBlocking {
+        onSave = { awaitCancellation() }
+        val started = System.currentTimeMillis()
+        val outcome = create(WorkspaceExtras())
+        assertEquals(WorkspaceCreateOutcome.CreatedNotSaved("Pw-1"), outcome)
+        assertTrue(System.currentTimeMillis() - started < 5_000L)
+        assertTrue(log.none { it.startsWith("mail") })
+    }
+
+    @Test
+    fun aCardWriteThatThrowsStillGivesThePassword() = runBlocking {
+        onSave = { throw IllegalStateException("PERMISSION_DENIED") }
+        assertEquals(WorkspaceCreateOutcome.CreatedNotSaved("Pw-1"), create(WorkspaceExtras()))
+    }
+
+    @Test
+    fun aCardWriteCancelledFromInsideStillGivesThePassword() = runBlocking {
+        onSave = { throw kotlinx.coroutines.CancellationException("the store was closed") }
+        assertEquals(WorkspaceCreateOutcome.CreatedNotSaved("Pw-1"), create(WorkspaceExtras()))
+    }
+
+    @Test
+    fun aMailThatThrowsShowsThePassword() = runBlocking {
+        mailThrows = true
+        assertEquals(WorkspaceCreateOutcome.Done(false, "Pw-1"), create(WorkspaceExtras()))
+    }
+
+    @Test
+    fun aPhotoReadThatThrowsLeavesThePhotoAndTheRunEnds() = runBlocking {
+        val throwing = WorkspaceAccountActions(
+            directory = WorkspaceDirectory(http),
+            saveCard = { _, ws -> saved += ws; WorkspaceWrite.Saved(ws) },
+            readCard = { ServerCard.Found(active = true, workspace = WorkspaceAccount()) },
+            sendMail = { _, _ -> true },
+            newPassword = { "Pw-1" },
+            now = { clock },
+            verifiedDomains = { domains },
+            otherCardHas = { _, _ -> false },
+            photoOf = { throw IllegalStateException("storage down") },
+            followUpTimeoutMs = 200L,
+            retryDelayMs = 0L,
+        )
+        val outcome = throwing.create(person(), "Léa", "Martin", "lea.martin@x.org", "lea@gmail.com", extras = WorkspaceExtras(photo = true)) { it }
+        assertEquals(WorkspaceCreateOutcome.Done(true, null, WorkspaceFollowUp(photo = PhotoOutcome.LEFT)), outcome)
+        assertTrue(saved.last().pendingPhoto)
+    }
+
+    @Test
+    fun aMarkThatFailedIsWrittenByTheNextWriteEvenWithNothingLeft() = runBlocking {
+        failingStates += WorkspaceState.MAIL_SENT
+        create(WorkspaceExtras())
+        assertEquals(listOf(WorkspaceState.CREATED, WorkspaceState.MAIL_SENT, WorkspaceState.MAIL_SENT), saved.map { it.state })
+        failingStates.clear()
+        // The card did not say MAIL_SENT after the first try: a second write carries it.
+        assertEquals(WorkspaceState.MAIL_SENT, saved.last().state)
+    }
+
+    @Test
+    fun aBlockingCallCannotHoldTheRunPastItsTime() = runBlocking {
+        // A call stuck in blocking I/O that ignores cancellation, as the Google transport does.
+        val blocking = WorkspaceAccountActions(
+            directory = WorkspaceDirectory { method, url, body ->
+                if ("/groups/" in url) Thread.sleep(3_000L)
+                http.send(method, url, body)
+            },
+            saveCard = { _, ws -> saved += ws; WorkspaceWrite.Saved(ws) },
+            readCard = { ServerCard.Found(active = true, workspace = WorkspaceAccount()) },
+            sendMail = { _, _ -> true },
+            newPassword = { "Pw-1" },
+            now = { clock },
+            verifiedDomains = { domains },
+            otherCardHas = { _, _ -> false },
+            followUpTimeoutMs = 200L,
+            followUpBudgetMs = 600L,
+            retryDelayMs = 0L,
+        )
+        val started = System.currentTimeMillis()
+        val outcome = blocking.create(person(), "Léa", "Martin", "lea.martin@x.org", "lea@gmail.com", extras = WorkspaceExtras(groups = groups)) { it }
+        val took = System.currentTimeMillis() - started
+        assertTrue(took < 2_000L, "took $took ms")
+        assertEquals(groups, (outcome as WorkspaceCreateOutcome.Done).followUp.groupsLeft)
+        assertEquals(groups, saved.last().pendingGroups)
+    }
+
+    // endregion
+
+    // region One group that always fails (I8)
+
+    @Test
+    fun aGroupThatAlwaysRefusesDoesNotBlockTheOthers() = runBlocking {
+        http.replies[members("g1@x.org")] = googleError(403, "Not Authorized to access this resource/api", "forbidden")
+        val outcome = create(WorkspaceExtras(groups = groups)) as WorkspaceCreateOutcome.Done
+        assertEquals(WorkspaceFollowUp(groupsAdded = listOf("g2@x.org", "g3@x.org"), groupsLeft = listOf("g1@x.org")), outcome.followUp)
+        // A 403 is not tried a second time.
+        assertEquals(1, http.calls.count { it.url == members("g1@x.org") })
+        assertEquals(listOf("g1@x.org"), saved.last().pendingGroups)
+        // « Terminer » meets it again and still adds nothing else wrongly; « Ignorer le reste » clears it for good.
+        http.replies[leaUrl] = account()
+        val again = actions.finish(person(saved.last()), onStep = {}) as WorkspaceCreateOutcome.Finished
+        assertEquals(listOf("g1@x.org"), again.followUp.groupsLeft)
+        assertTrue(actions.dismissPending(person(saved.last())))
+        assertEquals(WorkspaceAccount(WorkspaceState.MAIL_SENT, "lea.martin@x.org", 100L, 100L), saved.last())
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), actions.finish(person(saved.last()), onStep = {}))
+    }
+
+    @Test
+    fun ignoringTheRestNeedsAnAccountAndKeepsIt() = runBlocking {
+        assertFalse(actions.dismissPending(person(WorkspaceAccount())))
+        assertFalse(actions.dismissPending(person(pending, OnboardingStatus.ARCHIVED)))
+        assertTrue(saved.isEmpty())
+        assertTrue(actions.dismissPending(person(pending)))
+        assertEquals(pending.copy(pendingGroups = emptyList(), pendingPhoto = false), saved.single())
+        assertTrue(http.calls.isEmpty())
+    }
+
+    // endregion
+
+    // region A new account Google does not know everywhere yet (M6, assumption 5)
+
+    @Test
+    fun aPhotoRefusedRightAfterTheCreationIsLeftNotDropped() = runBlocking {
+        photo = WorkspacePhoto.Image(jpeg)
+        http.replies[photoUrl] = googleError(400, "Invalid Input: photoData", "invalid")
+        val outcome = create(WorkspaceExtras(photo = true)) as WorkspaceCreateOutcome.Done
+        assertEquals(PhotoOutcome.LEFT, outcome.followUp.photo)
+        assertEquals(2, http.calls.count { it.url == photoUrl })
+        assertTrue(saved.last().pendingPhoto)
+        // Long after, the same refusal means Google cannot take it.
+        clock += 60L * 60 * 1000
+        http.replies[leaUrl] = account()
+        val later = actions.finish(person(saved.last()), onStep = {}) as WorkspaceCreateOutcome.Finished
+        assertEquals(PhotoOutcome.DROPPED, later.followUp.photo)
+        assertFalse(saved.last().pendingPhoto)
+    }
+
+    @Test
+    fun aFinishRightAfterTheCreationIsNotToldTheAccountIsGone() = runBlocking {
+        http.replies[members("g2@x.org")] = googleError(503, "Backend Error", "backendError")
+        create(WorkspaceExtras(groups = groups))
+        http.replies[leaUrl] = NOT_FOUND_REPLY
+        assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.NOT_YET), actions.finish(person(saved.last()), onStep = {}))
+        assertEquals(listOf("g2@x.org"), saved.last().pendingGroups)
+    }
+
+    // endregion
 }

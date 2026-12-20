@@ -70,7 +70,6 @@ internal data class SimulatedUser(
     val photo: Boolean = false,
     val phone: String = "",
     val recoveryPhone: String = "",
-    val title: String = "",
     val aliases: List<String> = emptyList(),
 )
 
@@ -204,7 +203,7 @@ class WorkspaceSimulation(
         val password = json.text("password")
         if (password.length < 8) return invalid("Invalid Password")
         if (scenario.switches.refuseCardDetails) {
-            val detail = listOf("recoveryPhone", "phones", "organizations").firstOrNull { it in json }
+            val detail = listOf("recoveryPhone", "phones").firstOrNull { it in json }
             if (detail != null) return invalid("Invalid Input: $detail")
         }
         val domain = email.substringAfter('@')
@@ -230,7 +229,6 @@ class WorkspaceSimulation(
                 mustChangePassword = json.flag("changePasswordAtNextLogin") ?: false,
                 phone = (json["phones"] as? JsonArray)?.firstOrNull()?.let { it as? JsonObject }?.text("value").orEmpty(),
                 recoveryPhone = json.text("recoveryPhone"),
-                title = (json["organizations"] as? JsonArray)?.firstOrNull()?.let { it as? JsonObject }?.text("title").orEmpty(),
             )
             saveState(state.withUser(user))
             user
@@ -624,7 +622,6 @@ internal fun stateTo(state: SimulationState): String {
                     put("photo", user.photo)
                     put("phone", user.phone)
                     put("recoveryPhone", user.recoveryPhone)
-                    put("title", user.title)
                     putJsonArray("aliases") { user.aliases.forEach { add(JsonPrimitive(it)) } }
                 }
             }
@@ -660,7 +657,6 @@ internal fun stateFrom(text: String): SimulationState? {
                 photo = user.flag("photo") ?: false,
                 phone = user.text("phone"),
                 recoveryPhone = user.text("recoveryPhone"),
-                title = user.text("title"),
                 aliases = strings(user["aliases"]),
             )
         }.distinctBy { it.email },

@@ -566,4 +566,75 @@ class OnboardingServiceTest {
         assertTrue(service.people.value.isEmpty())
         assertNull(service.board.value)
     }
+
+    // region The card's Workspace block: compare-and-set
+
+    private suspend fun workspaceBoard(vararg people: OnboardingPerson): Pair<FakeGateway, OnboardingService> {
+        val gateway = FakeGateway()
+        gateway.seed(*people)
+        gateway.seedBoard()
+        val service = service(gateway)
+        service.start()
+        gateway.pushAll()
+        return gateway to service
+    }
+
+    private fun FakeGateway.storedWorkspace(id: String) = workspaceFromMap((docs["$PEOPLE/$id"]!!)["workspace"])
+
+    private val lea = WorkspaceAccount(WorkspaceState.CREATED, "lea.martin@x.org", 5_000L, 0L, listOf("bar@x.org"), true)
+
+    @Test
+    fun aFirstWorkspaceWriteNeedsAnEmptyCard() = runBlocking<Unit> {
+        val (gateway, service) = workspaceBoard(person("p1"))
+        assertEquals(WorkspaceWrite.Saved(lea), service.setWorkspace("p1", lea))
+        assertEquals(lea, gateway.storedWorkspace("p1"))
+        // Another device creates another address for the same card: refused, the card keeps the first.
+        val other = WorkspaceAccount(WorkspaceState.CREATED, "l.martin@x.org", 6_000L, 0L)
+        assertEquals(WorkspaceWrite.Conflict(lea), service.setWorkspace("p1", other))
+        // The same address written by another creation (another time) is another record: refused too.
+        assertEquals(WorkspaceWrite.Conflict(lea), service.setWorkspace("p1", lea.copy(at = 7_000L)))
+        assertEquals(lea, gateway.storedWorkspace("p1"))
+    }
+
+    @Test
+    fun aWorkspaceStateNeverGoesBackAndTheAddressNeverSwitches() = runBlocking<Unit> {
+        val (gateway, service) = workspaceBoard(person("p1"))
+        service.setWorkspace("p1", lea)
+        val done = lea.copy(state = WorkspaceState.DONE, mailAt = 6_000L)
+        assertEquals(WorkspaceWrite.Saved(done), service.setWorkspace("p1", done))
+        // A late MAIL_SENT with what is left: what is left is written, the state stays DONE.
+        val late = lea.copy(state = WorkspaceState.MAIL_SENT, mailAt = 5_500L, pendingGroups = emptyList(), pendingPhoto = false)
+        val kept = late.copy(state = WorkspaceState.DONE, mailAt = 6_000L)
+        assertEquals(WorkspaceWrite.Saved(kept), service.setWorkspace("p1", late))
+        assertEquals(kept, gateway.storedWorkspace("p1"))
+        // Another address on a card that has one: refused whatever the state.
+        assertEquals(WorkspaceWrite.Conflict(kept), service.setWorkspace("p1", kept.copy(email = "boss@x.org")))
+        assertEquals(kept, gateway.storedWorkspace("p1"))
+    }
+
+    @Test
+    fun aWorkspaceWriteOnAGoneCardOrAFailedTransactionFails() = runBlocking<Unit> {
+        val (gateway, service) = workspaceBoard(person("p1"), person("p2", status = OnboardingStatus.DELETED))
+        assertEquals(WorkspaceWrite.Failed, service.setWorkspace("p2", lea))
+        assertEquals(WorkspaceWrite.Failed, service.setWorkspace("ghost", lea))
+        gateway.claimsRefused = true
+        assertEquals(WorkspaceWrite.Failed, service.setWorkspace("p1", lea))
+        assertEquals(WorkspaceState.NONE, gateway.storedWorkspace("p1").state)
+    }
+
+    @Test
+    fun theServerSaysWhatTheCardHoldsNow() = runBlocking<Unit> {
+        val (gateway, service) = workspaceBoard(person("p1"), person("p2", status = OnboardingStatus.ARCHIVED), person("p3", status = OnboardingStatus.DELETED))
+        assertEquals(ServerCard.Found(active = true, workspace = WorkspaceAccount()), service.workspaceOnServer("p1"))
+        // Written by another device, not yet in this device's snapshot.
+        gateway.docs["$PEOPLE/p1"] = gateway.docs["$PEOPLE/p1"]!! + ("workspace" to workspaceToMap(lea))
+        assertEquals(ServerCard.Found(active = true, workspace = lea), service.workspaceOnServer("p1"))
+        assertEquals(ServerCard.Found(active = false, workspace = WorkspaceAccount()), service.workspaceOnServer("p2"))
+        assertEquals(ServerCard.Gone, service.workspaceOnServer("p3"))
+        assertEquals(ServerCard.Gone, service.workspaceOnServer("ghost"))
+        gateway.failServerReads = true
+        assertEquals(ServerCard.Unreadable, service.workspaceOnServer("p1"))
+    }
+
+    // endregion
 }

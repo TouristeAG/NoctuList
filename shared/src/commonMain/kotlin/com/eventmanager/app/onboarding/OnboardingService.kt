@@ -794,28 +794,58 @@ class OnboardingService(
     }
 
     /**
-     * Writes the card's `workspace` with its four keys, in one transaction, only while the card exists and is not a
-     * tombstone. False when the card is unknown or gone, and when the write itself failed.
+     * Writes the card's `workspace` in one transaction, as a compare-and-set ([workspaceWriteAllowed]): a first
+     * account only on a card that has none, then only the same account, never at a lower state, never another
+     * address. A write that would only lower the state is written with the card's higher state kept (what is left
+     * to do still goes in). Nothing is written on an unknown card or a tombstone.
      */
-    suspend fun setWorkspace(id: String, workspace: WorkspaceAccount): Boolean {
-        if (find(id) == null || !gateway.isAvailable()) return false
-        return try {
-            gateway.claimDocument(
-                orgId,
-                OnboardingPaths.PEOPLE,
-                id,
-                claimable = { stored ->
-                    val person = personFromMap(id, stored)
-                    person != null && person.status != OnboardingStatus.DELETED
-                },
-                claimFields = mapOf("workspace" to workspaceToMap(workspace), "lastModified" to firestoreMillis(clock())),
-            ) != null
+    suspend fun setWorkspace(id: String, workspace: WorkspaceAccount): WorkspaceWrite {
+        if (find(id) == null || !gateway.isAvailable()) return WorkspaceWrite.Failed
+        var next = workspace
+        repeat(2) {
+            var seen: WorkspaceAccount? = null
+            val claimed = try {
+                gateway.claimDocument(
+                    orgId,
+                    OnboardingPaths.PEOPLE,
+                    id,
+                    claimable = { stored ->
+                        val person = personFromMap(id, stored)?.takeIf { it.status != OnboardingStatus.DELETED }
+                        seen = person?.workspace
+                        person != null && workspaceWriteAllowed(person.workspace, next)
+                    },
+                    claimFields = mapOf("workspace" to workspaceToMap(next), "lastModified" to firestoreMillis(clock())),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                println("Onboarding write failed: ${OnboardingPaths.PEOPLE}/$id ${e::class.simpleName}")
+                null
+            }
+            if (claimed != null) return WorkspaceWrite.Saved(next)
+            val stored = seen ?: return WorkspaceWrite.Failed
+            // Allowed at the last look: the transaction itself failed.
+            if (workspaceWriteAllowed(stored, next)) return WorkspaceWrite.Failed
+            if (!sameWorkspaceRecord(stored, next) || stored.state == WorkspaceState.NONE) return WorkspaceWrite.Conflict(stored)
+            // Only a later state is in the way (another device marked it): keep it.
+            next = next.copy(state = maxOf(stored.state, next.state), mailAt = maxOf(stored.mailAt, next.mailAt))
+        }
+        return WorkspaceWrite.Failed
+    }
+
+    /** The card's `workspace` as the server holds it now, for a check right before a step that must not run twice. */
+    suspend fun workspaceOnServer(id: String): ServerCard {
+        if (!gateway.isAvailable()) return ServerCard.Unreadable
+        val stored = try {
+            gateway.readDocumentFromServerOrThrow(orgId, OnboardingPaths.PEOPLE, id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            println("Onboarding write failed: ${OnboardingPaths.PEOPLE}/$id ${e::class.simpleName}")
-            false
-        }
+            return ServerCard.Unreadable
+        } ?: return ServerCard.Gone
+        val person = personFromMap(id, stored) ?: return ServerCard.Unreadable
+        if (person.status == OnboardingStatus.DELETED) return ServerCard.Gone
+        return ServerCard.Found(active = person.status == OnboardingStatus.ACTIVE, workspace = person.workspace)
     }
 
     /** The card's account as the server holds it; null when unreadable, absent or a tombstone. */

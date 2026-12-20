@@ -544,6 +544,7 @@ private fun windowResult(outcome: WorkspaceCreateOutcome, personalEmail: String,
     is WorkspaceCreateOutcome.AlreadyThere -> WorkspaceWindowResult.AlreadyThere(outcome.address)
     is WorkspaceCreateOutcome.NotAllowed -> WorkspaceWindowResult.Error(null, 0, null, outcome.reason)
     is WorkspaceCreateOutcome.Finished -> WorkspaceWindowResult.Finished
+    else -> WorkspaceWindowResult.Error(null, 0, null)
 }
 
 /** The window itself: 520 dp on a wide screen, the whole screen with a top bar under the compact width. */
@@ -1112,6 +1113,7 @@ private fun ProblemView(result: WorkspaceWindowResult, state: WorkspaceWindowSta
                     NotResettableReason.NO_DOMAINS -> Res.string.onboarding_workspace_reset_no_domains
                     NotResettableReason.OTHER_OWNER -> Res.string.onboarding_workspace_reset_other_owner
                     NotResettableReason.OTHER_ADDRESS -> Res.string.onboarding_workspace_reset_other_address
+                    else -> Res.string.onboarding_workspace_reset_other_address
                 },
             ),
             icon = if (result.reason == NotResettableReason.SIGNED_IN) Icons.Outlined.Info else Icons.Outlined.WarningAmber,
@@ -1166,6 +1168,7 @@ private fun notAllowedText(reason: NotAllowedReason?): String {
         NotAllowedReason.OFFLINE -> Res.string.onboarding_workspace_refused_offline
         NotAllowedReason.CARD -> Res.string.onboarding_workspace_refused_card
         NotAllowedReason.BUSY -> Res.string.onboarding_workspace_refused_busy
+        else -> Res.string.onboarding_workspace_refused_busy
     }
     return stringResource(Res.string.onboarding_workspace_not_allowed_because, stringResource(why))
 }

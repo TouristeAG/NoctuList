@@ -149,17 +149,20 @@ class WorkspaceDirectoryTest {
             HttpReply(
                 200,
                 """{"primaryEmail":"Lea.Martin@x.org","lastLoginTime":"2026-12-01T10:00:00.000Z","changePasswordAtNextLogin":false,""" +
-                    """"isAdmin":false,"isDelegatedAdmin":false,"creationTime":"2026-11-30T10:00:00.000Z","recoveryEmail":" Lea@Gmail.com "}""",
+                    """"isAdmin":false,"isDelegatedAdmin":false,"creationTime":"2026-11-30T10:00:00.000Z","recoveryEmail":" Lea@Gmail.com ",""" +
+                    """"name":{"givenName":" Léa ","familyName":"Martin","fullName":"Léa Martin"}}""",
             ),
         )
         val dir = WorkspaceDirectory(http)
         assertEquals(
-            DirectoryResult.Ok(WorkspaceUserInfo(1796119200000L, false, false, false, 1796032800000L, "Lea.Martin@x.org", "Lea@Gmail.com")),
+            DirectoryResult.Ok(
+                WorkspaceUserInfo(1796119200000L, false, false, false, 1796032800000L, "Lea.Martin@x.org", "Lea@Gmail.com", givenName = "Léa", familyName = "Martin"),
+            ),
             dir.get("léa martin@x.org"),
         )
         assertEquals("GET", http.calls.single().method)
         assertEquals(
-            "$DIRECTORY_USERS_URL/l%C3%A9a%20martin%40x.org?fields=primaryEmail,lastLoginTime,changePasswordAtNextLogin,isAdmin,isDelegatedAdmin,creationTime,recoveryEmail",
+            "$DIRECTORY_USERS_URL/l%C3%A9a%20martin%40x.org?fields=primaryEmail,lastLoginTime,changePasswordAtNextLogin,isAdmin,isDelegatedAdmin,creationTime,recoveryEmail,name",
             http.calls.single().url,
         )
         http.default = HttpReply(
@@ -167,9 +170,13 @@ class WorkspaceDirectoryTest {
             """{"lastLoginTime":"1970-01-01T00:00:00.000Z","changePasswordAtNextLogin":true,"isAdmin":true,"isDelegatedAdmin":false}""",
         )
         assertEquals(DirectoryResult.Ok(WorkspaceUserInfo(0L, true, true, false, 0L, "")), dir.get("a@x.org"))
-        // Nothing readable: the login is unknown (-1, not "never") and the account counts as an administrator.
+        // Nothing readable: the login is unknown (-1, not "never") and whether it is an administrator is unknown,
+        // which is neither "administrator" nor "not one".
         http.default = HttpReply(200, """{"lastLoginTime":"soon","isAdmin":"false","isDelegatedAdmin":null}""")
-        assertEquals(DirectoryResult.Ok(WorkspaceUserInfo(-1L, false, true, true, 0L, "")), dir.get("a@x.org"))
+        assertEquals(DirectoryResult.Ok(WorkspaceUserInfo(-1L, false, false, false, 0L, "", adminKnown = false)), dir.get("a@x.org"))
+        // One flag missing is enough to not know.
+        http.default = HttpReply(200, """{"lastLoginTime":"1970-01-01T00:00:00.000Z","isAdmin":false}""")
+        assertEquals(false, (dir.get("a@x.org") as DirectoryResult.Ok).value.adminKnown)
         http.default = HttpReply(200, "not json")
         assertEquals(DirectoryResult.Failed(DirectoryError.FAILED, 200), dir.get("a@x.org"))
     }
