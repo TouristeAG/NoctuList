@@ -58,3 +58,15 @@ internal actual fun Modifier.wheelScrollsSideways(scroll: ScrollState): Modifier
         }
     }
 }
+
+internal actual fun Modifier.keepsWheel(canScroll: () -> Boolean): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            // Main pass, after the list itself: what it did not use at its end is dropped here.
+            val event = awaitPointerEvent(PointerEventPass.Main)
+            if (event.type != PointerEventType.Scroll || !canScroll()) continue
+            val change = event.changes.firstOrNull() ?: continue
+            if (change.scrollDelta.y != 0f && change.scrollDelta.x == 0f) change.consume()
+        }
+    }
+}

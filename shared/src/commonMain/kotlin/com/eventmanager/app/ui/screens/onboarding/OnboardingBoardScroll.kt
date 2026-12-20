@@ -29,3 +29,9 @@ internal expect val FooterStartClearance: Dp
  * bottom corners (up to 56 dp from the bottom), so the footer rests above them; none on desktop.
  */
 internal expect val FooterBottomClearance: Dp
+
+/**
+ * A list of cards keeps the wheel while it can scroll: at its top or bottom the wheel stops there,
+ * instead of sliding the whole board sideways and losing the column. Desktop only.
+ */
+internal expect fun Modifier.keepsWheel(canScroll: () -> Boolean): Modifier

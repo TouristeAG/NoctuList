@@ -367,6 +367,7 @@ internal fun OnboardingBoardColumn(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .heightIn(min = 56.dp)
+                .keepsWheel { listState.canScrollForward || listState.canScrollBackward }
                 .onGloballyPositioned { dragSlot.list = it },
             contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = if (showHeader) 2.dp else 6.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
