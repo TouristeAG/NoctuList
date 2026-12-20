@@ -6,7 +6,8 @@
 // Le fichier est relu à chaque appel : un interrupteur changé ici agit tout de suite, sans relancer l'app.
 {
   // Le domaine du test. En simulation, l'app prend les domaines d'ici et ne lit ni ne change ceux des réglages
-  // de l'organisation. Un domaine fictif suffit (".example" n'existe pas sur Internet).
+  // de l'organisation. Seuls les domaines en ".example", ".test" ou ".invalid" sont acceptés (ils n'existent pas
+  // sur Internet) : avec un autre domaine, le bandeau « Workspace fictif » affiche une erreur et rien n'est créé.
   "domains": ["asso-test.example"],
 
   // Unités d'organisation (la racine « / » existe toujours).

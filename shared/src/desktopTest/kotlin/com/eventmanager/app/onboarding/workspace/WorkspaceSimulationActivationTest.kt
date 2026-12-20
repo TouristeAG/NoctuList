@@ -19,7 +19,7 @@ class WorkspaceSimulationActivationTest {
 
     private fun withScenario() {
         scenario.parentFile.mkdirs()
-        scenario.writeText("""{"domains": ["asso-test.ch"]}""")
+        scenario.writeText("""{"domains": ["asso-test.example"]}""")
     }
 
     @Test

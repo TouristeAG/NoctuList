@@ -75,7 +75,7 @@ class WorkspaceSimulationTest {
         sendMail = { to, _ -> mails += to; true },
         newPassword = { passwords.next() },
         now = { clock },
-        verifiedDomains = { listOf("asso-test.ch") },
+        verifiedDomains = { listOf("asso-test.example") },
         otherCardHas = { _, address -> address.lowercase() in otherCards },
         mailTimeoutMs = 1_000L,
         photoOf = { photo },
@@ -89,18 +89,18 @@ class WorkspaceSimulationTest {
     private fun scenario(switches: String = "", extra: String = ""): String = """
         // Commentaire : ignoré.
         {
-          "domains": ["asso-test.ch"],
+          "domains": ["asso-test.example"],
           "orgUnits": [{"path": "/Bénévoles", "name": "Bénévoles"}, {"path": "/Staff", "name": "Staff"}, {"path": "/Bénévoles/Bar"}],
           "groups": [
-            {"email": "benevoles@asso-test.ch", "name": "Bénévoles"},
-            {"email": "accueil@asso-test.ch", "name": "Accueil", "members": ["marc.dupont@asso-test.ch"]},
-            {"email": "lea.martin2@asso-test.ch", "name": "Un groupe au nom piège"}
+            {"email": "benevoles@asso-test.example", "name": "Bénévoles"},
+            {"email": "accueil@asso-test.example", "name": "Accueil", "members": ["marc.dupont@asso-test.example"]},
+            {"email": "lea.martin2@asso-test.example", "name": "Un groupe au nom piège"}
           ],
           "users": [
-            {"email": "marc.dupont@asso-test.ch", "firstName": "Marc", "lastName": "Dupont", "signedIn": true, "createdHoursAgo": 5000},
-            {"email": "admin@asso-test.ch", "firstName": "Ada", "lastName": "Admin", "admin": true, "signedIn": true},
-            {"email": "nina.roux@asso-test.ch", "firstName": "Nina", "lastName": "Roux", "recoveryEmail": "nina@gmail.com", "createdHoursAgo": 2},
-            {"email": "lea.martin@asso-test.ch", "firstName": "Léa", "lastName": "Martin", "signedIn": true, "aliases": ["lea@asso-test.ch"]}
+            {"email": "marc.dupont@asso-test.example", "firstName": "Marc", "lastName": "Dupont", "signedIn": true, "createdHoursAgo": 5000},
+            {"email": "admin@asso-test.example", "firstName": "Ada", "lastName": "Admin", "admin": true, "signedIn": true},
+            {"email": "nina.roux@asso-test.example", "firstName": "Nina", "lastName": "Roux", "recoveryEmail": "nina@gmail.com", "createdHoursAgo": 2},
+            {"email": "lea.martin@asso-test.example", "firstName": "Léa", "lastName": "Martin", "signedIn": true, "aliases": ["lea@asso-test.example"]}
           ]
           $extra,
           "switches": { $switches }
@@ -118,7 +118,7 @@ class WorkspaceSimulationTest {
     )
 
     private suspend fun create(
-        address: String = "zoe.blanc@asso-test.ch",
+        address: String = "zoe.blanc@asso-test.example",
         extras: WorkspaceExtras = WorkspaceExtras(),
         id: String = "p1",
         personal: String = "zoe@gmail.com",
@@ -134,7 +134,7 @@ class WorkspaceSimulationTest {
     fun aCreationWithGroupsUnitPhotoAndCardDetails() = runBlocking {
         photo = WorkspacePhoto.Image(jpeg)
         val extras = WorkspaceExtras(
-            groups = listOf("benevoles@asso-test.ch", "accueil@asso-test.ch"),
+            groups = listOf("benevoles@asso-test.example", "accueil@asso-test.example"),
             orgUnitPath = "/Bénévoles",
             phone = "+41 79 123 45 67",
             recoveryPhone = "+41791234567",
@@ -148,7 +148,7 @@ class WorkspaceSimulationTest {
         assertEquals(listOf("zoe@gmail.com"), mails)
         assertEquals(WorkspaceState.MAIL_SENT, cards["p1"]?.state)
         assertEquals(emptyList(), cards["p1"]?.pendingGroups)
-        val zoe = info("zoe.blanc@asso-test.ch")
+        val zoe = info("zoe.blanc@asso-test.example")
         assertEquals(0L, zoe.lastLoginMillis)
         assertTrue(zoe.mustChangePassword)
         assertEquals("zoe@gmail.com", zoe.recoveryEmail)
@@ -162,7 +162,7 @@ class WorkspaceSimulationTest {
         assertFalse("Temp-Pass" in state)
         assertTrue("\"passwordSet\": true" in state)
         // Both groups hold the new account.
-        assertEquals(MemberResult.Added, directory.addMember("benevoles@asso-test.ch", "zoe.blanc@asso-test.ch"))
+        assertEquals(MemberResult.Added, directory.addMember("benevoles@asso-test.example", "zoe.blanc@asso-test.example"))
         assertTrue(logLines.contains("members.insert 409"))
         // The log has the call and the status, never an address.
         assertTrue(logLines.none { '@' in it }, logLines.toString())
@@ -174,18 +174,18 @@ class WorkspaceSimulationTest {
         try {
             val file = File(dir, "fake-workspace.json").apply { writeText(scenario()) }
             val first = WorkspaceSimulation(FileSimulationStore(file))
-            val user = """{"primaryEmail":"zoe.blanc@asso-test.ch","name":{"givenName":"Zoé","familyName":"Blanc"},"password":"Secret-123-abc","changePasswordAtNextLogin":true,"recoveryEmail":"zoe@gmail.com"}"""
+            val user = """{"primaryEmail":"zoe.blanc@asso-test.example","name":{"givenName":"Zoé","familyName":"Blanc"},"password":"Secret-123-abc","changePasswordAtNextLogin":true,"recoveryEmail":"zoe@gmail.com"}"""
             assertEquals(200, first.http.send("POST", DIRECTORY_USERS_URL, user).status)
             val stateFile = File(dir, "fake-workspace-state.json")
             assertTrue(stateFile.isFile)
             assertFalse("Secret-123-abc" in stateFile.readText())
             val second = WorkspaceDirectory(WorkspaceSimulation(FileSimulationStore(file)).http)
-            val got = (second.get("zoe.blanc@asso-test.ch") as DirectoryResult.Ok).value
+            val got = (second.get("zoe.blanc@asso-test.example") as DirectoryResult.Ok).value
             assertEquals("zoe@gmail.com", got.recoveryEmail)
             assertEquals(0L, got.lastLoginMillis)
             // Deleting the state starts over.
             stateFile.delete()
-            assertEquals(DirectoryResult.Failed(DirectoryError.NOT_FOUND, 404), second.get("zoe.blanc@asso-test.ch"))
+            assertEquals(DirectoryResult.Failed(DirectoryError.NOT_FOUND, 404), second.get("zoe.blanc@asso-test.example"))
         } finally {
             dir.deleteRecursively()
         }
@@ -195,13 +195,13 @@ class WorkspaceSimulationTest {
     fun theFirstSignInFinishesTheCard() = runBlocking {
         create()
         assertFalse(actions.refresh(person()))
-        assertTrue(simulation.neverSignedIn("zoe.blanc@asso-test.ch"))
+        assertTrue(simulation.neverSignedIn("zoe.blanc@asso-test.example"))
         clock += 60_000L
-        assertTrue(simulation.markSignedIn("zoe.blanc@asso-test.ch"))
-        assertFalse(simulation.neverSignedIn("zoe.blanc@asso-test.ch"))
+        assertTrue(simulation.markSignedIn("zoe.blanc@asso-test.example"))
+        assertFalse(simulation.neverSignedIn("zoe.blanc@asso-test.example"))
         assertTrue(actions.refresh(person()))
         assertEquals(WorkspaceState.DONE, cards["p1"]?.state)
-        assertFalse(simulation.markSignedIn("personne@asso-test.ch"))
+        assertFalse(simulation.markSignedIn("personne@asso-test.example"))
     }
 
     // endregion
@@ -211,15 +211,15 @@ class WorkspaceSimulationTest {
     @Test
     fun aTakenAddressGetsASuggestionThatSkipsAGroup() = runBlocking {
         // lea.martin is a signed-in account, lea.martin2 a group: users.get does not know a group, users.insert does.
-        val first = create("lea.martin@asso-test.ch") as WorkspaceCreateOutcome.Refused
+        val first = create("lea.martin@asso-test.example") as WorkspaceCreateOutcome.Refused
         assertEquals(DirectoryError.TAKEN, first.error)
-        assertEquals("lea.martin2@asso-test.ch", first.suggestion)
-        val second = create("lea.martin2@asso-test.ch", suggestFrom = "lea.martin@asso-test.ch", suggestAfter = 2) as WorkspaceCreateOutcome.Refused
+        assertEquals("lea.martin2@asso-test.example", first.suggestion)
+        val second = create("lea.martin2@asso-test.example", suggestFrom = "lea.martin@asso-test.example", suggestAfter = 2) as WorkspaceCreateOutcome.Refused
         assertEquals(DirectoryError.TAKEN, second.error)
-        assertEquals("lea.martin3@asso-test.ch", second.suggestion)
-        assertTrue(create("lea.martin3@asso-test.ch") is WorkspaceCreateOutcome.Done)
+        assertEquals("lea.martin3@asso-test.example", second.suggestion)
+        assertTrue(create("lea.martin3@asso-test.example") is WorkspaceCreateOutcome.Done)
         // An alias is taken too.
-        assertEquals(DirectoryError.TAKEN, (create("lea@asso-test.ch", id = "p2") as WorkspaceCreateOutcome.Refused).error)
+        assertEquals(DirectoryError.TAKEN, (create("lea@asso-test.example", id = "p2") as WorkspaceCreateOutcome.Refused).error)
     }
 
     @Test
@@ -232,9 +232,9 @@ class WorkspaceSimulationTest {
         assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.NETWORK, 0, null), create())
         assertNull(cards["p1"])
         http = simulation.http
-        assertEquals(WorkspaceCreateOutcome.AlreadyThere("zoe.blanc@asso-test.ch"), create())
-        val attached = actions.attach(person(), "zoe.blanc@asso-test.ch", "zoe@gmail.com", listOf("benevoles@asso-test.ch")) { "Bienvenue $it" }
-        assertEquals(WorkspaceCreateOutcome.Done(true, null, WorkspaceFollowUp(groupsAdded = listOf("benevoles@asso-test.ch"))), attached)
+        assertEquals(WorkspaceCreateOutcome.AlreadyThere("zoe.blanc@asso-test.example"), create())
+        val attached = actions.attach(person(), "zoe.blanc@asso-test.example", "zoe@gmail.com", listOf("benevoles@asso-test.example")) { "Bienvenue $it" }
+        assertEquals(WorkspaceCreateOutcome.Done(true, null, WorkspaceFollowUp(groupsAdded = listOf("benevoles@asso-test.example"))), attached)
         assertEquals(WorkspaceState.MAIL_SENT, cards["p1"]?.state)
         // Another card with the same address is not offered the account.
         cards.remove("p2")
@@ -248,13 +248,13 @@ class WorkspaceSimulationTest {
         // The same person on a new card, a day later: the account is no lost answer any more.
         val outcome = create(id = "p2") as WorkspaceCreateOutcome.Refused
         assertEquals(DirectoryError.TAKEN, outcome.error)
-        assertEquals("zoe.blanc2@asso-test.ch", outcome.suggestion)
+        assertEquals("zoe.blanc2@asso-test.example", outcome.suggestion)
     }
 
     @Test
     fun anUnusedRecentSeedAccountWithThisCardsAddressCanBeAttached() = runBlocking {
-        val outcome = actions.create(person(), "Nina", "Roux", "nina.roux@asso-test.ch", "nina@gmail.com") { "Bienvenue $it" }
-        assertEquals(WorkspaceCreateOutcome.AlreadyThere("nina.roux@asso-test.ch"), outcome)
+        val outcome = actions.create(person(), "Nina", "Roux", "nina.roux@asso-test.example", "nina@gmail.com") { "Bienvenue $it" }
+        assertEquals(WorkspaceCreateOutcome.AlreadyThere("nina.roux@asso-test.example"), outcome)
     }
 
     @Test
@@ -269,13 +269,13 @@ class WorkspaceSimulationTest {
             WorkspaceCreateOutcome.NotResettable(NotResettableReason.OTHER_ADDRESS),
             actions.resend(person(), "pirate@gmail.com") { "x" },
         )
-        simulation.markSignedIn("zoe.blanc@asso-test.ch")
+        simulation.markSignedIn("zoe.blanc@asso-test.example")
         assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.SIGNED_IN), actions.resend(person(), "zoe@gmail.com") { "x" })
     }
 
     @Test
     fun anAdminAccountIsNeverReset() = runBlocking {
-        val card = WorkspaceAccount(WorkspaceState.MAIL_SENT, "admin@asso-test.ch", clock, clock)
+        val card = WorkspaceAccount(WorkspaceState.MAIL_SENT, "admin@asso-test.example", clock, clock)
         assertEquals(
             WorkspaceCreateOutcome.NotResettable(NotResettableReason.ADMIN),
             actions.resend(person("p9", card), "ada@gmail.com") { "x" },
@@ -289,22 +289,22 @@ class WorkspaceSimulationTest {
 
     @Test
     fun aGroupThatFailsThenWorksIsFinishedLater() = runBlocking {
-        switch(""""flakyGroups": {"benevoles@asso-test.ch": 3}""")
-        val outcome = create(extras = WorkspaceExtras(groups = listOf("benevoles@asso-test.ch", "accueil@asso-test.ch"))) as WorkspaceCreateOutcome.Done
-        assertEquals(WorkspaceFollowUp(groupsAdded = listOf("accueil@asso-test.ch"), groupsLeft = listOf("benevoles@asso-test.ch")), outcome.followUp)
-        assertEquals(listOf("benevoles@asso-test.ch"), cards["p1"]?.pendingGroups)
+        switch(""""flakyGroups": {"benevoles@asso-test.example": 3}""")
+        val outcome = create(extras = WorkspaceExtras(groups = listOf("benevoles@asso-test.example", "accueil@asso-test.example"))) as WorkspaceCreateOutcome.Done
+        assertEquals(WorkspaceFollowUp(groupsAdded = listOf("accueil@asso-test.example"), groupsLeft = listOf("benevoles@asso-test.example")), outcome.followUp)
+        assertEquals(listOf("benevoles@asso-test.example"), cards["p1"]?.pendingGroups)
         // « Terminer »: the third failure, then it works.
         val finished = actions.finish(person()) as WorkspaceCreateOutcome.Finished
-        assertEquals(WorkspaceFollowUp(groupsAdded = listOf("benevoles@asso-test.ch")), finished.followUp)
+        assertEquals(WorkspaceFollowUp(groupsAdded = listOf("benevoles@asso-test.example")), finished.followUp)
         assertEquals(emptyList(), cards["p1"]?.pendingGroups)
         assertEquals(WorkspaceState.MAIL_SENT, cards["p1"]?.state)
     }
 
     @Test
     fun aGroupGoogleNoLongerHasIsDropped() = runBlocking {
-        val outcome = create(extras = WorkspaceExtras(groups = listOf("disparu@asso-test.ch", "benevoles@asso-test.ch"))) as WorkspaceCreateOutcome.Done
+        val outcome = create(extras = WorkspaceExtras(groups = listOf("disparu@asso-test.example", "benevoles@asso-test.example"))) as WorkspaceCreateOutcome.Done
         assertEquals(
-            WorkspaceFollowUp(groupsAdded = listOf("benevoles@asso-test.ch"), groupsGone = listOf("disparu@asso-test.ch")),
+            WorkspaceFollowUp(groupsAdded = listOf("benevoles@asso-test.example"), groupsGone = listOf("disparu@asso-test.example")),
             outcome.followUp,
         )
     }
@@ -333,9 +333,9 @@ class WorkspaceSimulationTest {
         assertEquals(PhotoOutcome.DROPPED, (actions.finish(person()) as WorkspaceCreateOutcome.Finished).followUp.photo)
         assertFalse(cards["p1"]!!.pendingPhoto)
         switch(""""photo": "fail"""")
-        assertEquals(PhotoOutcome.LEFT, (create("eva.noir@asso-test.ch", WorkspaceExtras(photo = true), id = "p2") as WorkspaceCreateOutcome.Done).followUp.photo)
+        assertEquals(PhotoOutcome.LEFT, (create("eva.noir@asso-test.example", WorkspaceExtras(photo = true), id = "p2") as WorkspaceCreateOutcome.Done).followUp.photo)
         switch("")
-        simulation.markSignedIn("eva.noir@asso-test.ch")
+        simulation.markSignedIn("eva.noir@asso-test.example")
         assertEquals(PhotoOutcome.SIGNED_IN, (actions.finish(person("p2")) as WorkspaceCreateOutcome.Finished).followUp.photo)
     }
 
@@ -343,7 +343,7 @@ class WorkspaceSimulationTest {
     fun aMissingGroupsConsentKeepsTheGroupsToDo() = runBlocking {
         photo = WorkspacePhoto.Image(jpeg)
         switch(""""groupsConsentMissing": true""")
-        val groups = listOf("benevoles@asso-test.ch", "accueil@asso-test.ch")
+        val groups = listOf("benevoles@asso-test.example", "accueil@asso-test.example")
         val outcome = create(extras = WorkspaceExtras(groups = groups, photo = true)) as WorkspaceCreateOutcome.Done
         assertEquals(WorkspaceFollowUp(groupsLeft = groups, photo = PhotoOutcome.ADDED, needsConsent = true), outcome.followUp)
         assertEquals(DirectoryResult.Failed(DirectoryError.NO_CONSENT, 403), directory.listGroups())
@@ -386,8 +386,8 @@ class WorkspaceSimulationTest {
     fun aRateLimitOnlyHitsWrites() = runBlocking {
         create()
         switch("\"rateLimit\": true")
-        assertTrue(directory.get("zoe.blanc@asso-test.ch") is DirectoryResult.Ok)
-        assertEquals(MemberResult.Failed(DirectoryError.BUSY, 429), directory.addMember("benevoles@asso-test.ch", "zoe.blanc@asso-test.ch"))
+        assertTrue(directory.get("zoe.blanc@asso-test.example") is DirectoryResult.Ok)
+        assertEquals(MemberResult.Failed(DirectoryError.BUSY, 429), directory.addMember("benevoles@asso-test.example", "zoe.blanc@asso-test.example"))
     }
 
     @Test
@@ -409,10 +409,10 @@ class WorkspaceSimulationTest {
 
     @Test
     fun theListsComeLikeGooglesPages() = runBlocking {
-        val many = (1..13).joinToString(",") { """{"email": "g$it@asso-test.ch", "name": "Groupe $it"}""" }
-        store.scenario = """{"domains": ["asso-test.ch"], "groupsPageSize": 5, "groups": [$many], "orgUnits": [{"path": "/Staff"}, {"path": "/Bénévoles", "name": "Bénévoles"}]}"""
+        val many = (1..13).joinToString(",") { """{"email": "g$it@asso-test.example", "name": "Groupe $it"}""" }
+        store.scenario = """{"domains": ["asso-test.example"], "groupsPageSize": 5, "groups": [$many], "orgUnits": [{"path": "/Staff"}, {"path": "/Bénévoles", "name": "Bénévoles"}]}"""
         val groups = (directory.listGroups() as DirectoryResult.Ok).value
-        assertEquals((1..13).map { WorkspaceGroup("g$it@asso-test.ch", "Groupe $it") }, groups)
+        assertEquals((1..13).map { WorkspaceGroup("g$it@asso-test.example", "Groupe $it") }, groups)
         assertEquals(3, logLines.count { it == "groups.list 200" })
         assertEquals(
             listOf(WorkspaceOrgUnit("/", ""), WorkspaceOrgUnit("/Bénévoles", "Bénévoles"), WorkspaceOrgUnit("/Staff", "Staff")),
@@ -456,7 +456,7 @@ class WorkspaceSimulationTest {
 
     @Test
     fun onlyTheAppsOwnCallsAreAnswered() = runBlocking {
-        assertEquals(0, simulation.http.send("DELETE", "$DIRECTORY_USERS_URL/marc.dupont%40asso-test.ch", null).status)
+        assertEquals(0, simulation.http.send("DELETE", "$DIRECTORY_USERS_URL/marc.dupont%40asso-test.example", null).status)
         assertEquals(0, simulation.http.send("GET", "https://example.com/users", null).status)
     }
 
@@ -465,12 +465,12 @@ class WorkspaceSimulationTest {
         val scenario = parseSimulationScenario(
             """
             // En tête
-            {"domains": ["asso-test.ch"], // après une valeur
-             "groups": [{"email": "web@asso-test.ch", "name": "Site https://asso-test.ch \"//\" fin"}]}
+            {"domains": ["asso-test.example"], // après une valeur
+             "groups": [{"email": "web@asso-test.example", "name": "Site https://asso-test.example \"//\" fin"}]}
             """.trimIndent(),
         )
-        assertEquals(listOf("asso-test.ch"), scenario?.domains)
-        assertEquals("Site https://asso-test.ch \"//\" fin", scenario?.groups?.single()?.name)
+        assertEquals(listOf("asso-test.example"), scenario?.domains)
+        assertEquals("Site https://asso-test.example \"//\" fin", scenario?.groups?.single()?.name)
     }
 
     @Test
@@ -493,20 +493,20 @@ class WorkspaceSimulationTest {
         switch(""""loseInsertAnswer": true""")
         assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.NETWORK, 0, null), create(personal = ""))
         assertNull(cards["p1"])
-        assertTrue(simulation.neverSignedIn("zoe.blanc@asso-test.ch"))
+        assertTrue(simulation.neverSignedIn("zoe.blanc@asso-test.example"))
         switch("")
         // A card without a personal address: found again by the name.
-        assertEquals(WorkspaceCreateOutcome.AlreadyThere("zoe.blanc@asso-test.ch"), create(personal = ""))
+        assertEquals(WorkspaceCreateOutcome.AlreadyThere("zoe.blanc@asso-test.example"), create(personal = ""))
     }
 
     @Test
     fun aGroupAlwaysRefusedLeavesOnlyItselfAndCanBeIgnored() = runBlocking {
-        switch(""""refusedGroups": ["benevoles@asso-test.ch"]""")
-        val groups = listOf("benevoles@asso-test.ch", "accueil@asso-test.ch")
+        switch(""""refusedGroups": ["benevoles@asso-test.example"]""")
+        val groups = listOf("benevoles@asso-test.example", "accueil@asso-test.example")
         val outcome = create(extras = WorkspaceExtras(groups = groups)) as WorkspaceCreateOutcome.Done
-        assertEquals(WorkspaceFollowUp(groupsAdded = listOf("accueil@asso-test.ch"), groupsLeft = listOf("benevoles@asso-test.ch")), outcome.followUp)
+        assertEquals(WorkspaceFollowUp(groupsAdded = listOf("accueil@asso-test.example"), groupsLeft = listOf("benevoles@asso-test.example")), outcome.followUp)
         assertEquals(1, logLines.count { it == "members.insert 403" })
-        assertEquals(listOf("benevoles@asso-test.ch"), cards["p1"]!!.pendingGroups)
+        assertEquals(listOf("benevoles@asso-test.example"), cards["p1"]!!.pendingGroups)
         assertTrue(actions.dismissPending(person()))
         assertTrue(cards["p1"]!!.pendingGroups.isEmpty())
     }
@@ -522,7 +522,7 @@ class WorkspaceSimulationTest {
     @Test
     fun aNewAccountGoogleDoesNotShowYetKeepsItsGroupsForLater() = runBlocking {
         switch(""""lateAccountSeconds": 30""")
-        val groups = listOf("benevoles@asso-test.ch")
+        val groups = listOf("benevoles@asso-test.example")
         val outcome = create(extras = WorkspaceExtras(groups = groups)) as WorkspaceCreateOutcome.Done
         assertEquals(groups, outcome.followUp.groupsLeft)
         assertEquals(groups, cards["p1"]!!.pendingGroups)
@@ -535,7 +535,7 @@ class WorkspaceSimulationTest {
     @Test
     fun aConsentTakenBackMidWayKeepsTheRestAndAsksAgain() = runBlocking {
         switch(""""revokeConsentAfterInsert": true""")
-        val groups = listOf("benevoles@asso-test.ch")
+        val groups = listOf("benevoles@asso-test.example")
         val outcome = create(extras = WorkspaceExtras(groups = groups)) as WorkspaceCreateOutcome.Done
         assertTrue(outcome.mailSent)
         assertEquals(WorkspaceFollowUp(groupsLeft = groups, needsConsent = true), outcome.followUp)
@@ -548,12 +548,35 @@ class WorkspaceSimulationTest {
     fun theDefaultsOfASimulationStayInItsOwnFile() {
         assertNull(simulation.defaultGroups())
         assertNull(simulation.defaultOrgUnit())
-        simulation.setDefaultGroups(listOf(WorkspaceGroup("benevoles@asso-test.ch", "Bénévoles")))
+        simulation.setDefaultGroups(listOf(WorkspaceGroup("benevoles@asso-test.example", "Bénévoles")))
         simulation.setDefaultOrgUnit("/Staff")
         val again = WorkspaceSimulation(store, now = { clock })
-        assertEquals(listOf(WorkspaceGroup("benevoles@asso-test.ch", "Bénévoles")), again.defaultGroups())
+        assertEquals(listOf(WorkspaceGroup("benevoles@asso-test.example", "Bénévoles")), again.defaultGroups())
         assertEquals("/Staff", again.defaultOrgUnit())
-        assertEquals("admin@asso-test.ch", again.adminAccount())
+        assertEquals("admin@asso-test.example", again.adminAccount())
+    }
+
+    // endregion
+
+    // region Only test domains (C5)
+
+    @Test
+    fun onlyReservedTestDomainsAreAccepted() {
+        assertEquals(emptyList(), com.eventmanager.app.onboarding.workspace.unsafeSimulationDomains(listOf("asso-test.example", "a.test", "b.invalid", "C.EXAMPLE")))
+        assertEquals(
+            listOf("asso.ch", "example.com", "exampletest"),
+            com.eventmanager.app.onboarding.workspace.unsafeSimulationDomains(listOf("asso.ch", "asso.example", "example.com", "exampletest")),
+        )
+    }
+
+    @Test
+    fun aScenarioWithARealLookingDomainCreatesNothing() = runBlocking {
+        store.scenario = """{"domains": ["asso-test.example", "asso.ch"]}"""
+        val user = com.eventmanager.app.onboarding.workspace.NewWorkspaceUser("zoe.blanc@asso-test.example", "Zoé", "Blanc", "Temp-Pass-1-xyz", "")
+        assertEquals(DirectoryResult.Failed(DirectoryError.DOMAIN, 400), directory.insert(user))
+        assertEquals(DirectoryResult.Failed(DirectoryError.DOMAIN, 400), directory.insert(user.copy(email = "zoe.blanc@asso.ch")))
+        store.scenario = """{"domains": ["asso-test.example"]}"""
+        assertEquals(DirectoryResult.Ok(Unit), directory.insert(user))
     }
 
     // endregion

@@ -236,6 +236,8 @@ class WorkspaceSimulation(
             if (detail != null) return invalid("Invalid Input: $detail")
         }
         val domain = email.substringAfter('@')
+        // A scenario with a real-looking domain creates nothing at all.
+        if (unsafeSimulationDomains(scenario.domains).isNotEmpty()) return googleError(400, "Domain not found.", "invalid", "INVALID_ARGUMENT")
         if (domain !in scenario.domains) return googleError(400, "Domain not found.", "invalid", "INVALID_ARGUMENT")
         val unit = json.text("orgUnitPath").ifEmpty { "/" }
         val unitPath = if (unit == "/") "/" else scenario.orgUnits.firstOrNull { it.path.equals(unit.trimEnd('/'), ignoreCase = true) }?.path

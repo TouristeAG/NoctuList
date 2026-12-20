@@ -84,6 +84,16 @@ data class SimulationScenario(
 
 private const val MAX_SLOW_MS = 60_000L
 
+/** The only endings a simulated domain may have: names reserved for tests, which no real Workspace can hold. */
+val SIMULATION_DOMAIN_ENDINGS = listOf(".example", ".test", ".invalid")
+
+/**
+ * The scenario's [domains] that are not reserved test names ([SIMULATION_DOMAIN_ENDINGS]). While there is one, the
+ * simulation creates nothing: a simulated account on a real domain could pass for a real one on a card.
+ */
+fun unsafeSimulationDomains(domains: List<String>): List<String> =
+    domains.filter { domain -> SIMULATION_DOMAIN_ENDINGS.none { domain.trim().lowercase().endsWith(it) } }
+
 /**
  * `//` outside a string starts a comment that runs to the end of its line, so the commented example in `docs/` can
  * be copied as it is. A `//` inside a string ("https://...") is kept.
