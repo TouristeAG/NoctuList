@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -116,7 +117,8 @@ internal enum class WorkspacePasswordReason { NO_MAIL, MAIL_FAILED, NOT_SAVED }
 
 /** What the last press gave. The password lives only here, in the window's memory. */
 internal sealed interface WorkspaceWindowResult {
-    data class Sent(val to: String) : WorkspaceWindowResult
+    /** [simulated]: the simulated Workspace kept the mail back; [to] is where it would have gone. */
+    data class Sent(val to: String, val simulated: Boolean = false) : WorkspaceWindowResult
 
     data class Password(val password: String, val reason: WorkspacePasswordReason) : WorkspaceWindowResult {
         override fun toString(): String = "Password(reason=$reason)"
@@ -183,6 +185,8 @@ internal data class WorkspaceWindowState(
     val pendingPhoto: Boolean = false,
     /** Group names by address in lower case, for the lines that list groups. */
     val groupNames: Map<String, String> = emptyMap(),
+    /** The simulated Workspace acts here: its domains (empty when its file cannot be read); null for the real one. */
+    val simulation: List<String>? = null,
 ) {
     /** A password, a sent mail, a finished « Terminer », or an account that may not be reset: only « Fermer » is left. */
     val finished: Boolean
@@ -281,6 +285,9 @@ internal fun OnboardingWorkspaceDialog(
     }
     val mailText = stringResource(Res.string.onboarding_workspace_mail_default)
     val uriHandler = LocalUriHandler.current
+    val simulation = remember(id) { if (viewModel.workspaceSimulated) viewModel.workspaceSimulationDomains() else null }
+    fun windowResult(outcome: WorkspaceCreateOutcome, personalEmail: String) =
+        windowResult(outcome, personalEmail, mailSimulated = viewModel.workspaceMailSimulated())
 
     val needsGroups = mode == WorkspaceWindowMode.CREATE || (mode == WorkspaceWindowMode.FINISH && person.workspace.pendingGroups.isNotEmpty())
     val consentNeeded = consentLevel == WorkspaceConsent.NONE ||
@@ -346,6 +353,7 @@ internal fun OnboardingWorkspaceDialog(
         pendingGroups = person.workspace.pendingGroups,
         pendingPhoto = person.workspace.pendingPhoto,
         groupNames = groupNames,
+        simulation = simulation,
     )
 
     fun run(block: suspend () -> Unit) {
@@ -521,9 +529,9 @@ private fun followUpOf(outcome: WorkspaceCreateOutcome): WorkspaceFollowUp? = wh
     else -> null
 }
 
-private fun windowResult(outcome: WorkspaceCreateOutcome, personalEmail: String): WorkspaceWindowResult = when (outcome) {
+private fun windowResult(outcome: WorkspaceCreateOutcome, personalEmail: String, mailSimulated: Boolean): WorkspaceWindowResult = when (outcome) {
     is WorkspaceCreateOutcome.Done -> when {
-        outcome.mailSent -> WorkspaceWindowResult.Sent(personalEmail)
+        outcome.mailSent -> WorkspaceWindowResult.Sent(personalEmail, simulated = mailSimulated)
         outcome.password != null -> WorkspaceWindowResult.Password(
             outcome.password,
             if (personalEmail.isBlank()) WorkspacePasswordReason.NO_MAIL else WorkspacePasswordReason.MAIL_FAILED,
@@ -669,6 +677,7 @@ private fun WorkspaceBody(state: WorkspaceWindowState, compact: Boolean, actions
     // Once the window is finished (a password, a sent mail, a refusal to reset) the address is only read.
     val editable = state.choosing
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        state.simulation?.let { WorkspaceSimulationBanner(it) }
         Block {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
                 if (editable) {
@@ -1039,7 +1048,15 @@ private fun ResultView(state: WorkspaceWindowState, compact: Boolean, actions: W
 private fun ProblemView(result: WorkspaceWindowResult, state: WorkspaceWindowState, compact: Boolean, actions: WorkspaceWindowActions) {
     when (result) {
         WorkspaceWindowResult.Finished -> Unit
-        is WorkspaceWindowResult.Sent -> IconLine(
+        is WorkspaceWindowResult.Sent -> if (result.simulated) {
+            IconLine(
+                text = stringResource(Res.string.onboarding_workspace_sim_mail, result.to),
+                icon = Icons.Outlined.Science,
+                color = MaterialTheme.colorScheme.tertiary,
+                style = MaterialTheme.typography.bodyMedium,
+                iconSize = 18.dp,
+            )
+        } else IconLine(
             text = stringResource(
                 if (state.mode == WorkspaceWindowMode.CREATE) Res.string.onboarding_workspace_sent else Res.string.onboarding_workspace_resent,
                 result.to,

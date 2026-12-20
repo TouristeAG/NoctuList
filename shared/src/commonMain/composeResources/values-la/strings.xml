@@ -3871,6 +3871,13 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_workspace_consent_refused">Google aditum non dedit. Iterum conare.</string>
     <string name="onboarding_workspace_address_invalid">Haec inscriptio non valet.</string>
     <string name="onboarding_workspace_sent">Rationarium paratum. Epistula salutationis ad %1$s missa est.</string>
+    <string name="onboarding_workspace_sim_label">Workspace fictum</string>
+    <string name="onboarding_workspace_sim_banner">Nihil ad Google mittitur: rationaria in indice probationis huius computatri creantur.</string>
+    <string name="onboarding_workspace_sim_domains">Dominium probationis: %1$s</string>
+    <string name="onboarding_workspace_sim_unreadable">Plica Workspace ficti legi non potest. Corrige fake-workspace.json et iterum conare.</string>
+    <string name="onboarding_workspace_sim_mail">Workspace fictum: nulla epistula missa est. Ad %1$s isset.</string>
+    <string name="onboarding_workspace_sim_sign_in">Primum introitum simulare</string>
+    <string name="onboarding_workspace_sim_sign_in_failed">Introitus simulari non potuit.</string>
     <string name="onboarding_workspace_resent">Nova tessera ad %1$s missa.</string>
     <string name="onboarding_workspace_password_no_mail">Hanc tesseram temporariam personae da. Semel tantum apparebit.</string>
     <string name="onboarding_workspace_password_mail_failed">Epistula non profecta est. Hanc tesseram temporariam personae da, semel tantum apparebit.</string>

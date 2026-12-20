@@ -46,6 +46,9 @@ import com.eventmanager.app.resources.onboarding_workspace_step_created
 import com.eventmanager.app.resources.onboarding_workspace_step_login
 import com.eventmanager.app.resources.onboarding_workspace_step_mail
 import com.eventmanager.app.resources.onboarding_workspace_title
+import com.eventmanager.app.resources.onboarding_workspace_sim_sign_in
+import com.eventmanager.app.resources.onboarding_workspace_sim_sign_in_failed
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HowToReg
 import androidx.compose.material.icons.outlined.Info
@@ -230,6 +233,7 @@ internal fun OnboardingAccountBlock(
     var confirmCancel by remember(id) { mutableStateOf(false) }
     var confirmLink by remember(id) { mutableStateOf<Volunteer?>(null) }
     var adding by remember(id) { mutableStateOf(false) }
+    var simulationFailed by remember(id) { mutableStateOf(false) }
 
     fun act(block: suspend () -> Unit) {
         if (busy) return
@@ -281,10 +285,16 @@ internal fun OnboardingAccountBlock(
                 switchOn = workspaceOn,
                 pendingGroups = it.pendingGroups.size,
                 pendingPhoto = it.pendingPhoto,
+                simulated = viewModel.workspaceSimulated,
+                simulationFailed = simulationFailed,
             )
         },
         onWorkspace = onWorkspace,
         onWorkspaceFinish = onWorkspaceFinish,
+        onSimulateSignIn = {
+            simulationFailed = false
+            act { if (!viewModel.simulateWorkspaceFirstSignIn(id)) simulationFailed = true }
+        },
     )
 
     if (confirmCancel) {
@@ -407,6 +417,8 @@ internal fun OnboardingAccountSection(
     workspace: WorkspaceRowModel? = null,
     onWorkspace: () -> Unit = {},
     onWorkspaceFinish: () -> Unit = {},
+    /** Simulated Workspace only: the person signs in for the first time. */
+    onSimulateSignIn: () -> Unit = {},
 ) {
     val formatDate = rememberOnboardingDateFormatter()
     val showBanner = matches.isNotEmpty() &&
@@ -451,6 +463,7 @@ internal fun OnboardingAccountSection(
                             buttonsIndent = buttonsIndent,
                             onAction = onWorkspace,
                             onFinish = onWorkspaceFinish,
+                            onSimulateSignIn = onSimulateSignIn,
                         )
                     }
                 }
@@ -811,8 +824,16 @@ internal data class WorkspaceRowModel(
     /** What a creation left to do: groups not joined yet, the photo not put. */
     val pendingGroups: Int = 0,
     val pendingPhoto: Boolean = false,
+    /** The simulated Workspace acts on this computer: the row is tagged and offers the first sign-in. */
+    val simulated: Boolean = false,
+    /** The last simulated sign-in did not go through. */
+    val simulationFailed: Boolean = false,
 ) {
     val hasPending: Boolean get() = state != WorkspaceState.NONE && (pendingGroups > 0 || pendingPhoto)
+
+    /** The account waits for its first sign-in, which the simulation can play. */
+    val canSimulateSignIn: Boolean
+        get() = simulated && canCreate && switchOn && (state == WorkspaceState.CREATED || state == WorkspaceState.MAIL_SENT)
 }
 
 /**
@@ -830,6 +851,7 @@ private fun WorkspaceRow(
     buttonsIndent: Dp,
     onAction: () -> Unit,
     onFinish: () -> Unit = {},
+    onSimulateSignIn: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val state = model.state
@@ -865,12 +887,15 @@ private fun WorkspaceRow(
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(Res.string.onboarding_workspace_title),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = scheme.onSurface,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(Res.string.onboarding_workspace_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = scheme.onSurface,
+                    )
+                    if (model.simulated) WorkspaceSimulationTag(Modifier.padding(start = 8.dp))
+                }
                 Text(
                     line,
                     style = MaterialTheme.typography.bodySmall,
@@ -897,11 +922,37 @@ private fun WorkspaceRow(
                 else Modifier.padding(start = buttonsIndent, top = 2.dp).offset(x = (-12).dp),
             )
         }
+        if (model.canSimulateSignIn) SimulatedSignIn(model.simulationFailed, enabled, buttonsIndent, onSimulateSignIn)
         if (model.switchOn && !model.canCreate && state != WorkspaceState.DONE) {
             InfoLine(
                 text = stringResource(Res.string.onboarding_workspace_from_computer),
                 icon = Icons.Outlined.Computer,
                 color = scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Simulated Workspace: « Simuler la première connexion », discreet, under the row; why it failed when it did. */
+@Composable
+private fun SimulatedSignIn(failed: Boolean, enabled: Boolean, indent: Dp, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.padding(start = indent, top = 2.dp).offset(x = (-12).dp)) {
+        TextButton(onClick = onClick, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+            Icon(Icons.Outlined.Science, contentDescription = null, tint = scheme.tertiary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                stringResource(Res.string.onboarding_workspace_sim_sign_in),
+                style = MaterialTheme.typography.labelLarge,
+                color = scheme.tertiary,
+            )
+        }
+        if (failed) {
+            Text(
+                stringResource(Res.string.onboarding_workspace_sim_sign_in_failed),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.error,
+                modifier = Modifier.padding(start = 12.dp),
             )
         }
     }

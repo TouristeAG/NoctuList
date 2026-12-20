@@ -3866,6 +3866,13 @@
     <string name="onboarding_workspace_consent_refused">Google 未授予访问权限。请再试一次。</string>
     <string name="onboarding_workspace_address_invalid">此地址无效。</string>
     <string name="onboarding_workspace_sent">账号已就绪。欢迎邮件已发送至 %1$s。</string>
+    <string name="onboarding_workspace_sim_label">模拟 Workspace</string>
+    <string name="onboarding_workspace_sim_banner">不会向 Google 发送任何内容：账号创建在这台电脑上的测试目录中。</string>
+    <string name="onboarding_workspace_sim_domains">测试域名：%1$s</string>
+    <string name="onboarding_workspace_sim_unreadable">无法读取模拟 Workspace 文件。请修正 fake-workspace.json 后再试。</string>
+    <string name="onboarding_workspace_sim_mail">模拟 Workspace：没有发出任何邮件。本应发送至 %1$s。</string>
+    <string name="onboarding_workspace_sim_sign_in">模拟首次登录</string>
+    <string name="onboarding_workspace_sim_sign_in_failed">无法模拟登录。</string>
     <string name="onboarding_workspace_resent">新密码已发送至 %1$s。</string>
     <string name="onboarding_workspace_password_no_mail">请将此临时密码交给对方。它只会显示一次。</string>
     <string name="onboarding_workspace_password_mail_failed">邮件未发出。请将此临时密码交给对方，它只会显示一次。</string>

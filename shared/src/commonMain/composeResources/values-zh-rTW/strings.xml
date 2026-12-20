@@ -3866,6 +3866,13 @@
     <string name="onboarding_workspace_consent_refused">Google 未授予存取權。請再試一次。</string>
     <string name="onboarding_workspace_address_invalid">此地址無效。</string>
     <string name="onboarding_workspace_sent">帳號已就緒。歡迎郵件已寄至 %1$s。</string>
+    <string name="onboarding_workspace_sim_label">模擬 Workspace</string>
+    <string name="onboarding_workspace_sim_banner">不會傳送任何資料給 Google：帳號建立在這台電腦上的測試目錄中。</string>
+    <string name="onboarding_workspace_sim_domains">測試網域：%1$s</string>
+    <string name="onboarding_workspace_sim_unreadable">無法讀取模擬 Workspace 檔案。請修正 fake-workspace.json 後再試一次。</string>
+    <string name="onboarding_workspace_sim_mail">模擬 Workspace：沒有寄出任何郵件。原本會寄到 %1$s。</string>
+    <string name="onboarding_workspace_sim_sign_in">模擬首次登入</string>
+    <string name="onboarding_workspace_sim_sign_in_failed">無法模擬登入。</string>
     <string name="onboarding_workspace_resent">新密碼已寄至 %1$s。</string>
     <string name="onboarding_workspace_password_no_mail">請將此臨時密碼交給對方。它只會顯示一次。</string>
     <string name="onboarding_workspace_password_mail_failed">郵件未寄出。請將此臨時密碼交給對方，它只會顯示一次。</string>

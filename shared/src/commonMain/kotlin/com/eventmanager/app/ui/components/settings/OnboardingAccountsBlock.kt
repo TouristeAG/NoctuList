@@ -100,6 +100,7 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
         workspaceDirectory = viewModel.workspaceCreationSupported(),
         onEditGroups = { editingGroups = true },
         onEditUnit = { editingUnit = true },
+        workspaceSimulation = remember { if (viewModel.workspaceSimulated) viewModel.workspaceSimulationDomains() else null },
     )
 
     if (editingGroups) {
@@ -171,6 +172,8 @@ internal fun OnboardingAccountsBlockContent(
     workspaceDirectory: Boolean = false,
     onEditGroups: () -> Unit = {},
     onEditUnit: () -> Unit = {},
+    /** The simulated Workspace's domains when it acts on this computer, null otherwise. */
+    workspaceSimulation: List<String>? = null,
 ) {
     val active = canEdit && enabled
     val names = PrefillField.entries.associateWith { stringResource(prefillNameRes(it)) }
@@ -243,6 +246,7 @@ internal fun OnboardingAccountsBlockContent(
             directory = workspaceDirectory,
             onEditGroups = onEditGroups,
             onEditUnit = onEditUnit,
+            simulation = workspaceSimulation,
         )
         if (!canEdit) {
             Text(
@@ -460,6 +464,8 @@ internal fun WorkspaceSettingsRows(
     directory: Boolean = false,
     onEditGroups: () -> Unit = {},
     onEditUnit: () -> Unit = {},
+    /** The simulated Workspace's domains when it acts on this computer: a band under the switch says so. */
+    simulation: List<String>? = null,
 ) {
     SettingsDivider()
     SettingsSwitchRow(
@@ -469,6 +475,12 @@ internal fun WorkspaceSettingsRows(
         enabled = active,
         onCheckedChange = onToggle,
     )
+    if (simulation != null) {
+        com.eventmanager.app.ui.screens.onboarding.WorkspaceSimulationBanner(
+            simulation,
+            Modifier.padding(start = SettingsKitDefaults.RowHorizontalPadding, end = SettingsKitDefaults.RowHorizontalPadding, bottom = 12.dp),
+        )
+    }
     if (on) {
         EditRow(
             title = stringResource(Res.string.onboarding_workspace_setting_address),

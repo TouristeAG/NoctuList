@@ -3858,6 +3858,13 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_workspace_consent_refused">Google n'a pas donné l'accès. Réessaie.</string>
     <string name="onboarding_workspace_address_invalid">Cette adresse n'est pas valable.</string>
     <string name="onboarding_workspace_sent">Compte prêt. Le mail d'accueil est parti à %1$s.</string>
+    <string name="onboarding_workspace_sim_label">Workspace fictif</string>
+    <string name="onboarding_workspace_sim_banner">Rien ne part chez Google : les comptes sont créés dans un annuaire de test, sur cet ordinateur.</string>
+    <string name="onboarding_workspace_sim_domains">Domaine du test : %1$s</string>
+    <string name="onboarding_workspace_sim_unreadable">Le fichier du Workspace fictif est illisible. Corrige fake-workspace.json, puis réessaie.</string>
+    <string name="onboarding_workspace_sim_mail">Workspace fictif : aucun mail n'est parti. Il serait allé à %1$s.</string>
+    <string name="onboarding_workspace_sim_sign_in">Simuler la première connexion</string>
+    <string name="onboarding_workspace_sim_sign_in_failed">La connexion n'a pas pu être simulée.</string>
     <string name="onboarding_workspace_resent">Nouveau mot de passe envoyé à %1$s.</string>
     <string name="onboarding_workspace_password_no_mail">Donne ce mot de passe provisoire à la personne. Il ne s'affichera qu'une fois.</string>
     <string name="onboarding_workspace_password_mail_failed">Le mail n'est pas parti. Donne ce mot de passe provisoire à la personne, il ne s'affichera qu'une fois.</string>
