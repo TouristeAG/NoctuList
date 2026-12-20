@@ -4000,6 +4000,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_workspace_ignore_title">Reliqua omittere?</string>
     <string name="onboarding_workspace_ignore_body">Hi gradus in scheda non iam proponentur. Eos semper in consolatorio Google Admin facere poteris.</string>
     <string name="onboarding_workspace_ignore_confirm">Omittere</string>
+    <string name="onboarding_workspace_err_taken_unread">Haec inscriptio iam capta est, sed Google rationem nondum ostendit. Post minutum iterum tempta.</string>
     <string name="onboarding_workspace_ignored">Reliqua omissa sunt.</string>
     <string name="onboarding_workspace_card_gone">Haec scheda non iam in tabula est.</string>
     <string name="onboarding_workspace_setting_google">Ratio Google ad rationes faciendas</string>

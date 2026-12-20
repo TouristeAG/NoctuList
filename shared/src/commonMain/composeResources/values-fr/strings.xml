@@ -3987,6 +3987,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_workspace_ignore_title">Ignorer le reste&#160;?</string>
     <string name="onboarding_workspace_ignore_body">Ces étapes ne seront plus proposées sur la fiche. Tu pourras toujours les faire dans la console Google Admin.</string>
     <string name="onboarding_workspace_ignore_confirm">Ignorer</string>
+    <string name="onboarding_workspace_err_taken_unread">Cette adresse est déjà prise, mais Google ne montre pas encore le compte. Réessaie dans une minute.</string>
     <string name="onboarding_workspace_ignored">Le reste est ignoré.</string>
     <string name="onboarding_workspace_card_gone">Cette fiche n'est plus sur le tableau.</string>
     <string name="onboarding_workspace_setting_google">Compte Google des créations</string>

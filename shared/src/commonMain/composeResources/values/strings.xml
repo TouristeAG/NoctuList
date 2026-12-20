@@ -3990,6 +3990,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="onboarding_workspace_ignore_title">Skip the rest?</string>
     <string name="onboarding_workspace_ignore_body">These steps will no longer be offered on the card. You can still do them in the Google Admin console.</string>
     <string name="onboarding_workspace_ignore_confirm">Skip</string>
+    <string name="onboarding_workspace_err_taken_unread">This address is already taken, but Google does not show the account yet. Try again in a minute.</string>
     <string name="onboarding_workspace_ignored">The rest is skipped.</string>
     <string name="onboarding_workspace_card_gone">This card is no longer on the board.</string>
     <string name="onboarding_workspace_setting_google">Google account for new accounts</string>

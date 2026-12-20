@@ -3995,6 +3995,7 @@
     <string name="onboarding_workspace_ignore_title">忽略其余步骤？</string>
     <string name="onboarding_workspace_ignore_body">这些步骤将不再在卡片上提示。你仍可以在 Google 管理控制台中完成。</string>
     <string name="onboarding_workspace_ignore_confirm">忽略</string>
+    <string name="onboarding_workspace_err_taken_unread">此地址已被占用，但 Google 还没有显示该账号。请一分钟后再试。</string>
     <string name="onboarding_workspace_ignored">其余步骤已忽略。</string>
     <string name="onboarding_workspace_card_gone">此卡片已不在看板上。</string>
     <string name="onboarding_workspace_setting_google">用于创建账号的 Google 账号</string>

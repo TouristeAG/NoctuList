@@ -49,7 +49,8 @@ sealed interface WorkspaceCreateOutcome {
      * Google refused; [suggestion] is the next free address when the address is taken. [recentUnused]: the address
      * is taken by an account made less than a day ago that never served and that the app cannot tie to this card,
      * so no other address is suggested (it may be an earlier try whose answer was lost). [mayHaveApplied]: no answer
-     * came to a new password, which Google may still have set.
+     * came to a new password, which Google may still have set. [retryLater]: the address is taken but Google could
+     * not show the account yet (its read lags, or failed): no other address is suggested, try again in a minute.
      */
     data class Refused(
         val error: DirectoryError,
@@ -57,6 +58,7 @@ sealed interface WorkspaceCreateOutcome {
         val suggestion: String?,
         val recentUnused: Boolean = false,
         val mayHaveApplied: Boolean = false,
+        val retryLater: Boolean = false,
     ) : WorkspaceCreateOutcome
 
     /** Google created the account, the card write failed; what is left could not be kept on the card. */
@@ -252,6 +254,15 @@ class WorkspaceAccountActions(
     /** What this instance last wrote (or found) for a card, until the card's snapshot shows it or goes past it. */
     private val written = mutableMapOf<String, WorkspaceAccount>()
 
+    /**
+     * The addresses (lower case) this instance sent an insert for and got no usable answer (no answer, a throw, a
+     * server error): Google may have created the account. Memory only. Never given a numbered suggestion, and the
+     * only addresses an account may be recognised by its name alone ([madeForThisCard]).
+     */
+    private val lostInserts = mutableSetOf<String>()
+
+    private fun lostInsert(email: String): Boolean = synchronized(lostInserts) { email.lowercase() in lostInserts }
+
     /** The calls run here, apart from their caller: a call stuck in blocking I/O cannot hold a run past its time. */
     private val calls = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -384,6 +395,9 @@ class WorkspaceAccountActions(
             }
             when (inserted) {
                 is DirectoryResult.Failed -> {
+                    if (inserted.error == DirectoryError.NETWORK || inserted.status >= 500) {
+                        synchronized(lostInserts) { lostInserts += email.lowercase() }
+                    }
                     refused = inserted
                     return@withContext null
                 }
@@ -394,16 +408,33 @@ class WorkspaceAccountActions(
         if (done != null) return@once done
         val failed = refused ?: return@once WorkspaceCreateOutcome.NotAllowed()
         if (failed.error != DirectoryError.TAKEN) return@once WorkspaceCreateOutcome.Refused(failed.error, failed.status, null)
-        val existing = (within(followUpTimeoutMs) { directory.get(email) } as? DirectoryResult.Ok)?.value
-        if (existing != null && unusedAndRecent(existing, email)) {
+        val lost = lostInsert(email)
+        val got = within(followUpTimeoutMs) { directory.get(email) } ?: DirectoryResult.Failed(DirectoryError.NETWORK, 0)
+        val existing = when (got) {
+            is DirectoryResult.Ok -> got.value
+            is DirectoryResult.Failed -> {
+                // A numbered suggestion, found free by users.get a moment ago and never sent from here before: no
+                // user is behind it (a group, a group's alias), so the search goes on after it.
+                if (got.error == DirectoryError.NOT_FOUND && suggestFrom != null && !lost) {
+                    val next = within(followUpTimeoutMs) { directory.nextFree(suggestFrom, suggestAfter) }
+                    return@once WorkspaceCreateOutcome.Refused(failed.error, failed.status, next)
+                }
+                // Google says taken but cannot show the account (its read lags, or failed): another address could
+                // give this person a second account. Nothing is suggested; a minute later the account shows.
+                return@once WorkspaceCreateOutcome.Refused(failed.error, failed.status, null, retryLater = true)
+            }
+        }
+        if (unusedAndRecent(existing, email)) {
             if (madeForThisCard(person.id, existing, email, recovery, firstName, lastName)) {
                 return@once WorkspaceCreateOutcome.AlreadyThere(email)
             }
             // Fresh, never used, and nothing says whose it is: perhaps an earlier try of this very card.
-            if (existing.recoveryEmail.isBlank() && !otherCardHas(person.id, email)) {
+            if ((existing.recoveryEmail.isBlank() && !otherCardHas(person.id, email)) || lost) {
                 return@once WorkspaceCreateOutcome.Refused(failed.error, failed.status, null, recentUnused = true)
             }
         }
+        // This device's own insert there got no answer: never a numbered address, the admin chooses.
+        if (lost) return@once WorkspaceCreateOutcome.Refused(failed.error, failed.status, null)
         val next = within(followUpTimeoutMs) { directory.nextFree(suggestFrom ?: email, suggestAfter) }
         WorkspaceCreateOutcome.Refused(failed.error, failed.status, next)
     }
@@ -791,7 +822,8 @@ class WorkspaceAccountActions(
     /**
      * The account was made by this app for this card, and no other card shows the address (a namesake's card,
      * archived included): Google holds the personal address the creation sent (this card's), or, for a card without
-     * one, Google holds none either and the same first and last name.
+     * one, Google holds none either and the same first and last name, and this device sent an insert for that very
+     * address that got no answer ([lostInserts]): a name alone is no proof otherwise.
      */
     private fun madeForThisCard(
         personId: String,
@@ -803,7 +835,7 @@ class WorkspaceAccountActions(
     ): Boolean {
         if (otherCardHas(personId, email)) return false
         if (recovery.isNotEmpty()) return info.recoveryEmail.trim().equals(recovery, ignoreCase = true)
-        return info.recoveryEmail.isBlank() && firstName.isNotBlank() && lastName.isNotBlank() &&
+        return lostInsert(email) && info.recoveryEmail.isBlank() && firstName.isNotBlank() && lastName.isNotBlank() &&
             info.givenName.trim().equals(firstName.trim(), ignoreCase = true) &&
             info.familyName.trim().equals(lastName.trim(), ignoreCase = true)
     }

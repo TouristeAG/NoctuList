@@ -3995,6 +3995,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="onboarding_workspace_ignore_title">¿Omitir el resto?</string>
     <string name="onboarding_workspace_ignore_body">Estos pasos ya no se propondrán en la ficha. Siempre podrás hacerlos en la consola de Google Admin.</string>
     <string name="onboarding_workspace_ignore_confirm">Omitir</string>
+    <string name="onboarding_workspace_err_taken_unread">Esta dirección ya está ocupada, pero Google aún no muestra la cuenta. Vuelve a intentarlo dentro de un minuto.</string>
     <string name="onboarding_workspace_ignored">El resto se ha omitido.</string>
     <string name="onboarding_workspace_card_gone">Esta ficha ya no está en el tablero.</string>
     <string name="onboarding_workspace_setting_google">Cuenta de Google para las creaciones</string>

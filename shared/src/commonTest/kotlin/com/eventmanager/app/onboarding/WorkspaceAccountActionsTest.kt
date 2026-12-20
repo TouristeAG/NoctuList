@@ -141,7 +141,6 @@ class WorkspaceAccountActionsTest {
             account(creation = "2026-12-20T09:00:00.000Z", primary = "lea@x.org", recovery = "lea@gmail.com"),
             // Fresh and unused, but made for someone else: Google holds another personal address.
             account(creation = "2026-12-20T09:00:00.000Z", recovery = "boss@gmail.com"),
-            NOT_FOUND_REPLY,
         )) {
             http.replies[leaUrl] = reply
             assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, "lea.martin2@x.org"), create(), reply.body)
@@ -570,6 +569,9 @@ class WorkspaceAccountActionsTest {
     @Test
     fun aLostAnswerOnACardWithoutAPersonalAddressIsFoundByTheName() = runBlocking {
         clock = nowMillis
+        // This device sent the insert and got no answer: Google may have created the account all the same.
+        http.replies[DIRECTORY_USERS_URL] = HttpReply(0, "")
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.NETWORK, 0, null), create(personal = ""))
         http.replies[DIRECTORY_USERS_URL] = taken
         http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z", given = "léa", family = "MARTIN")
         assertEquals(WorkspaceCreateOutcome.AlreadyThere("lea.martin@x.org"), create(personal = ""))
@@ -593,6 +595,64 @@ class WorkspaceAccountActionsTest {
         assertEquals(unclear, create())
         assertTrue(http.calls.none { it.url.startsWith("$DIRECTORY_USERS_URL/lea.martin2") })
         assertTrue(saved.isEmpty())
+    }
+
+    @Test
+    fun aNameMatchAloneIsNotEnoughForAnAddressThisDeviceNeverLostAnAnswerFor() = runBlocking {
+        clock = nowMillis
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.default = NOT_FOUND_REPLY
+        // Same name, never used, made a minute ago, no personal address: could be anyone's namesake.
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z", given = "Léa", family = "Martin")
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, null, recentUnused = true), create(personal = ""))
+        assertEquals(
+            WorkspaceCreateOutcome.NotResettable(NotResettableReason.OTHER_OWNER),
+            actions.attach(person(), "lea.martin@x.org", "", firstName = "Léa", lastName = "Martin") { it },
+        )
+        noReset()
+    }
+
+    @Test
+    fun aTakenAddressGoogleCannotShowYetGetsNoSuggestion() = runBlocking {
+        clock = nowMillis
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.default = NOT_FOUND_REPLY
+        // 409 then 404: the account is there but Google's read lags. Another address would make a second account.
+        http.replies[leaUrl] = NOT_FOUND_REPLY
+        val wait = WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, null, retryLater = true)
+        assertEquals(wait, create())
+        // 409 then a read that fails: the same.
+        http.replies[leaUrl] = HttpReply(0, "")
+        assertEquals(wait, create())
+        http.replies[leaUrl] = googleError(503, "The service is currently unavailable.", "backendError")
+        assertEquals(wait, create())
+        assertTrue(http.calls.none { it.url.startsWith("$DIRECTORY_USERS_URL/lea.martin2") })
+        assertTrue(saved.isEmpty())
+        // A numbered suggestion Google then refuses with no user behind it (a group): read a moment before, so
+        // the next one is offered. A failed read still says to wait.
+        val fromSuggestion = actions.create(person(), "Léa", "Martin", "lea.martin2@x.org", "lea@gmail.com", suggestFrom = "lea.martin@x.org", suggestAfter = 2) { it }
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, "lea.martin3@x.org"), fromSuggestion)
+        http.replies["$DIRECTORY_USERS_URL/lea.martin2%40x.org"] = HttpReply(0, "")
+        assertEquals(
+            WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, null, retryLater = true),
+            actions.create(person(), "Léa", "Martin", "lea.martin2@x.org", "lea@gmail.com", suggestFrom = "lea.martin@x.org", suggestAfter = 2) { it },
+        )
+    }
+
+    @Test
+    fun anAddressWhoseInsertGotNoAnswerIsNeverGivenANumberedSuggestion() = runBlocking {
+        clock = nowMillis
+        http.replies[DIRECTORY_USERS_URL] = HttpReply(0, "")
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.NETWORK, 0, null), create())
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.default = NOT_FOUND_REPLY
+        // Google now shows an account there that this app cannot tie to the card (another personal address).
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z", recovery = "someone@gmail.com")
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, null, recentUnused = true), create())
+        // Even an old, used account: no lea.martin2@, the admin chooses.
+        http.replies[leaUrl] = account(creation = "2025-02-01T10:00:00.000Z", login = "2025-03-01T10:00:00.000Z")
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, null), create())
+        assertTrue(http.calls.none { it.url.startsWith("$DIRECTORY_USERS_URL/lea.martin2") })
     }
 
     // endregion

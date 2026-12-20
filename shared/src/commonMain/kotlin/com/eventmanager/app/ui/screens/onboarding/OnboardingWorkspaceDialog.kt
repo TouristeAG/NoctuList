@@ -143,6 +143,8 @@ internal sealed interface WorkspaceWindowResult {
         val refused: NotAllowedReason? = null,
         val recentUnused: Boolean = false,
         val mayHaveApplied: Boolean = false,
+        /** The address is taken but Google cannot show the account yet: no suggestion, try again in a minute. */
+        val retryLater: Boolean = false,
     ) : WorkspaceWindowResult
 
     /** The account exists but neither a mail went out nor a password came back: « Renvoyer le mail » gives one. */
@@ -809,6 +811,7 @@ internal fun windowResult(outcome: WorkspaceCreateOutcome, personalEmail: String
         outcome.error, outcome.status, outcome.suggestion,
         recentUnused = outcome.recentUnused,
         mayHaveApplied = outcome.mayHaveApplied,
+        retryLater = outcome.retryLater,
     )
     is WorkspaceCreateOutcome.NotResettable -> WorkspaceWindowResult.NotResettable(outcome.reason)
     is WorkspaceCreateOutcome.AlreadyThere -> WorkspaceWindowResult.AlreadyThere(outcome.address)
@@ -1495,6 +1498,7 @@ private fun ProblemView(result: WorkspaceWindowResult, state: WorkspaceWindowSta
             val text = when {
                 result.mayHaveApplied -> stringResource(Res.string.onboarding_workspace_err_may_have_changed)
                 result.recentUnused -> stringResource(Res.string.onboarding_workspace_err_recent_unused)
+                result.retryLater -> stringResource(Res.string.onboarding_workspace_err_taken_unread)
                 else -> errorText(result, suggestion)
             }
             val button: (@Composable (Modifier) -> Unit)? = when {
