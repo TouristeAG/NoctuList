@@ -382,6 +382,8 @@ private fun BoardContent(
     var reviewingId by rememberSaveable { mutableStateOf<String?>(null) }
     // The Workspace window, by card id. Saved like the form window; the password it may show is not.
     var workspaceId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Opened from « Terminer »: the window finishes what the creation left.
+    var workspaceFinish by rememberSaveable { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var archivesOpen by remember { mutableStateOf(false) }
     val openAdd: () -> Unit = { if (editable) adding = true }
@@ -517,7 +519,14 @@ private fun BoardContent(
             onSendForm = { sendingId = it.id },
             onShowLink = { sendingId = it.id },
             onReview = { form -> reviewingId = form.formId },
-            onWorkspace = { workspaceId = it.id },
+            onWorkspace = {
+                workspaceFinish = false
+                workspaceId = it.id
+            },
+            onWorkspaceFinish = {
+                workspaceFinish = true
+                workspaceId = it.id
+            },
         )
     }
 
@@ -536,6 +545,7 @@ private fun BoardContent(
                 fields = fields,
                 compact = compact,
                 onDismiss = { workspaceId = null },
+                finish = workspaceFinish,
             )
         }
     }

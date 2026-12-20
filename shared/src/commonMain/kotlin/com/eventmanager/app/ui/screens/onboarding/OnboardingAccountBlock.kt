@@ -28,6 +28,13 @@ import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import com.eventmanager.app.onboarding.WorkspaceState
+import com.eventmanager.app.resources.onboarding_workspace_finish
+import com.eventmanager.app.resources.onboarding_workspace_row_left_both_many
+import com.eventmanager.app.resources.onboarding_workspace_row_left_both_one
+import com.eventmanager.app.resources.onboarding_workspace_row_left_groups_many
+import com.eventmanager.app.resources.onboarding_workspace_row_left_groups_one
+import com.eventmanager.app.resources.onboarding_workspace_row_left_photo
+import androidx.compose.material.icons.outlined.WarningAmber
 import com.eventmanager.app.resources.onboarding_workspace_create
 import com.eventmanager.app.resources.onboarding_workspace_created
 import com.eventmanager.app.resources.onboarding_workspace_done
@@ -188,6 +195,8 @@ internal fun OnboardingAccountBlock(
     onReview: (SignupFormView) -> Unit,
     /** Opens the Workspace window of this card (creation, or a new temporary password). */
     onWorkspace: () -> Unit = {},
+    /** Opens the window on « Terminer »: what a creation left on the card (groups, photo). */
+    onWorkspaceFinish: () -> Unit = {},
 ) {
     val forms by viewModel.signupForms.collectAsState()
     val workspaceOn by viewModel.onboardingWorkspaceEnabled.collectAsState()
@@ -264,9 +273,18 @@ internal fun OnboardingAccountBlock(
         },
         onLink = { confirmLink = it },
         workspace = person.workspace.takeIf { workspaceOn || it.state != WorkspaceState.NONE }?.let {
-            WorkspaceRowModel(it.state, it.email.trim(), it.mailAt, canCreate = viewModel.workspaceCreationSupported(), switchOn = workspaceOn)
+            WorkspaceRowModel(
+                it.state,
+                it.email.trim(),
+                it.mailAt,
+                canCreate = viewModel.workspaceCreationSupported(),
+                switchOn = workspaceOn,
+                pendingGroups = it.pendingGroups.size,
+                pendingPhoto = it.pendingPhoto,
+            )
         },
         onWorkspace = onWorkspace,
+        onWorkspaceFinish = onWorkspaceFinish,
     )
 
     if (confirmCancel) {
@@ -388,6 +406,7 @@ internal fun OnboardingAccountSection(
     /** The Workspace row under the NoctuList one; null hides it (the switch off and no account yet). */
     workspace: WorkspaceRowModel? = null,
     onWorkspace: () -> Unit = {},
+    onWorkspaceFinish: () -> Unit = {},
 ) {
     val formatDate = rememberOnboardingDateFormatter()
     val showBanner = matches.isNotEmpty() &&
@@ -431,6 +450,7 @@ internal fun OnboardingAccountSection(
                             buttonsMax = buttonsMax,
                             buttonsIndent = buttonsIndent,
                             onAction = onWorkspace,
+                            onFinish = onWorkspaceFinish,
                         )
                     }
                 }
@@ -788,7 +808,12 @@ internal data class WorkspaceRowModel(
     val mailAt: Long,
     val canCreate: Boolean,
     val switchOn: Boolean = true,
-)
+    /** What a creation left to do: groups not joined yet, the photo not put. */
+    val pendingGroups: Int = 0,
+    val pendingPhoto: Boolean = false,
+) {
+    val hasPending: Boolean get() = state != WorkspaceState.NONE && (pendingGroups > 0 || pendingPhoto)
+}
 
 /**
  * The Google Workspace row, built like the NoctuList one: icon, title, state line, the address once it exists,
@@ -804,6 +829,7 @@ private fun WorkspaceRow(
     buttonsMax: Dp,
     buttonsIndent: Dp,
     onAction: () -> Unit,
+    onFinish: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val state = model.state
@@ -862,6 +888,8 @@ private fun WorkspaceRow(
             }
         }
         if (state != WorkspaceState.NONE) WorkspaceSteps(state, Modifier.padding(start = TEXT_INSET, top = 8.dp))
+        // What a creation left comes before « Renvoyer le mail »: it is the next thing to do.
+        if (model.hasPending) PendingLine(model, wide, enabled && model.canCreate && model.switchOn, onFinish)
         if (!wide && action != null) {
             // A text button under the text: its label, not its padding, lines up with the edge of a tonal one.
             button(
@@ -875,6 +903,57 @@ private fun WorkspaceRow(
                 icon = Icons.Outlined.Computer,
                 color = scheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/**
+ * « Reste à faire : 2 groupes et la photo » with « Terminer »: at the end of the line when [wide], under it
+ * otherwise. Without the action (switch off, a phone) the line still says it.
+ */
+@Composable
+private fun PendingLine(model: WorkspaceRowModel, wide: Boolean, canFinish: Boolean, onFinish: () -> Unit) {
+    val color = pillColors(PillTone.ATTENTION).content
+    val n = model.pendingGroups
+    val text = when {
+        n > 0 && model.pendingPhoto -> if (n == 1) {
+            stringResource(Res.string.onboarding_workspace_row_left_both_one)
+        } else {
+            stringResource(Res.string.onboarding_workspace_row_left_both_many, n)
+        }
+        n > 0 -> if (n == 1) {
+            stringResource(Res.string.onboarding_workspace_row_left_groups_one)
+        } else {
+            stringResource(Res.string.onboarding_workspace_row_left_groups_many, n)
+        }
+        else -> stringResource(Res.string.onboarding_workspace_row_left_photo)
+    }
+    val line: @Composable (Modifier) -> Unit = { modifier ->
+        Row(modifier, verticalAlignment = Alignment.Top) {
+            Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = color, modifier = Modifier.padding(top = 1.dp).size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = color)
+        }
+    }
+    val finish: @Composable (Modifier) -> Unit = { modifier ->
+        TextButton(
+            onClick = onFinish,
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            modifier = modifier.heightIn(min = 40.dp),
+        ) {
+            Text(stringResource(Res.string.onboarding_workspace_finish), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }
+    }
+    when {
+        !canFinish -> line(Modifier.padding(start = TEXT_INSET, top = 8.dp))
+        wide -> Row(Modifier.padding(start = TEXT_INSET, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            line(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            finish(Modifier)
+        }
+        else -> Column(Modifier.padding(start = TEXT_INSET, top = 8.dp)) {
+            line(Modifier)
+            finish(Modifier.offset(x = (-12).dp))
         }
     }
 }

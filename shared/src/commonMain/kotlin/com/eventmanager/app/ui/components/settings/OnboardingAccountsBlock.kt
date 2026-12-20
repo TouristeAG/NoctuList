@@ -38,6 +38,8 @@ import com.eventmanager.app.portal.ReviewReadiness
 import com.eventmanager.app.portal.TemplateCheck
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.settings.nav.SettingsPageId
+import com.eventmanager.app.ui.screens.onboarding.WorkspaceGroupPickerDialog
+import com.eventmanager.app.ui.screens.onboarding.WorkspaceUnitPickerDialog
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -70,6 +72,10 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
     val domains by viewModel.volunteerPortalGoogleDomains.collectAsState()
     var editingAddress by remember { mutableStateOf(false) }
     var editingMail by remember { mutableStateOf(false) }
+    val workspaceGroups by viewModel.onboardingWorkspaceGroups.collectAsState()
+    val workspaceUnit by viewModel.onboardingWorkspaceOrgUnit.collectAsState()
+    var editingGroups by remember { mutableStateOf(false) }
+    var editingUnit by remember { mutableStateOf(false) }
 
     OnboardingAccountsBlockContent(
         prefillOn = prefillOn,
@@ -88,7 +94,30 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
         onWorkspaceChange = { viewModel.setOnboardingWorkspaceEnabled(it) },
         onEditAddress = { editingAddress = true },
         onEditMail = { editingMail = true },
+        workspaceGroups = workspaceGroups.map { it.name },
+        workspaceUnit = workspaceUnit,
+        // The lists come from Google: only a computer signed in with Google can read them.
+        workspaceDirectory = viewModel.workspaceCreationSupported(),
+        onEditGroups = { editingGroups = true },
+        onEditUnit = { editingUnit = true },
     )
+
+    if (editingGroups) {
+        WorkspaceGroupPickerDialog(
+            viewModel = viewModel,
+            initial = workspaceGroups,
+            onSave = { viewModel.setOnboardingWorkspaceGroups(it); editingGroups = false },
+            onDismiss = { editingGroups = false },
+        )
+    }
+    if (editingUnit) {
+        WorkspaceUnitPickerDialog(
+            viewModel = viewModel,
+            initial = workspaceUnit,
+            onChoose = { viewModel.setOnboardingWorkspaceOrgUnit(it); editingUnit = false },
+            onDismiss = { editingUnit = false },
+        )
+    }
 
     if (editingAddress) {
         WorkspaceAddressDialog(
@@ -137,6 +166,11 @@ internal fun OnboardingAccountsBlockContent(
     onWorkspaceChange: (Boolean) -> Unit,
     onEditAddress: () -> Unit,
     onEditMail: () -> Unit,
+    workspaceGroups: List<String> = emptyList(),
+    workspaceUnit: String = "/",
+    workspaceDirectory: Boolean = false,
+    onEditGroups: () -> Unit = {},
+    onEditUnit: () -> Unit = {},
 ) {
     val active = canEdit && enabled
     val names = PrefillField.entries.associateWith { stringResource(prefillNameRes(it)) }
@@ -204,6 +238,11 @@ internal fun OnboardingAccountsBlockContent(
             onToggle = onWorkspaceChange,
             onEditAddress = onEditAddress,
             onEditMail = onEditMail,
+            groups = workspaceGroups,
+            unit = workspaceUnit,
+            directory = workspaceDirectory,
+            onEditGroups = onEditGroups,
+            onEditUnit = onEditUnit,
         )
         if (!canEdit) {
             Text(
@@ -401,7 +440,11 @@ internal fun WorkspaceMailDialog(initial: String, original: String, onSave: (Str
     )
 }
 
-/** The switch « Créer des comptes Google Workspace » and, when on, its address rule and welcome mail. */
+/**
+ * The switch « Créer des comptes Google Workspace » and, when on, its address rule, welcome mail, default groups
+ * and unit. The last two are read from Google, so they change only on a computer signed in with Google
+ * ([directory]).
+ */
 @Composable
 internal fun WorkspaceSettingsRows(
     on: Boolean,
@@ -412,6 +455,11 @@ internal fun WorkspaceSettingsRows(
     onToggle: (Boolean) -> Unit,
     onEditAddress: () -> Unit,
     onEditMail: () -> Unit,
+    groups: List<String> = emptyList(),
+    unit: String = "/",
+    directory: Boolean = false,
+    onEditGroups: () -> Unit = {},
+    onEditUnit: () -> Unit = {},
 ) {
     SettingsDivider()
     SettingsSwitchRow(
@@ -437,6 +485,25 @@ internal fun WorkspaceSettingsRows(
             enabled = active,
             compact = compact,
             onEdit = onEditMail,
+        )
+        EditRow(
+            title = stringResource(Res.string.onboarding_workspace_setting_groups),
+            value = when (groups.size) {
+                0 -> stringResource(Res.string.onboarding_workspace_setting_groups_none)
+                1 -> groups.first()
+                2 -> stringResource(Res.string.onboarding_workspace_setting_groups_more_one, groups.first())
+                else -> stringResource(Res.string.onboarding_workspace_setting_groups_more_many, groups.first(), groups.size - 1)
+            },
+            enabled = active && directory,
+            compact = compact,
+            onEdit = onEditGroups,
+        )
+        EditRow(
+            title = stringResource(Res.string.onboarding_workspace_unit),
+            value = com.eventmanager.app.ui.screens.onboarding.unitLabel(unit),
+            enabled = active && directory,
+            compact = compact,
+            onEdit = onEditUnit,
         )
     }
 }
