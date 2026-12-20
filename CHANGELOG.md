@@ -4,6 +4,32 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 3.6.0 — 2026-12-20
+
+Optional update: devices on 3.5.1 and 3.5.2 keep working and do not see the Intégration space. Firestore rules go to version 27. The site, the rules and the online functions must be published again to use the new features; site and rules go together.
+
+### Changes
+
+- **Intégration space.** A new admin space follows the arrival of new people: a board with columns, one card per person, follow-up boxes that record who ticked them, archives with an adjustable automatic purge. Columns, fields and boxes are set in Settings > Intégration. Off by default, switched on in the Spaces page.
+- **Drag and multi-select.** Cards move by drag and drop. A card's menu offers Select, Move to, Archive and Delete. In selection mode several cards are moved, archived or deleted at once, and dragged together.
+- **Online forms.** Answers of a Google Form, a Google Sheet or a CSV file become cards and each question becomes a field. A reception link also takes Tally, Typeform, Jotform or a website. With the online functions, the server checks the linked form every 15 minutes.
+- **NoctuList accounts from a card.** The account form is sent from the card with chosen fields prefilled. An existing volunteer is flagged. The account can also be created by hand or linked to an existing volunteer.
+- **Account validation.** An account form can ask for an admin's validation. The answer then waits in a "to validate" list. A refusal deletes the request and the NoctuSpace access made for it.
+- **Google Workspace accounts.** On desktop, a Google administrator can create a person's Workspace account from the card, with groups, organisational unit, photo and a welcome mail holding a temporary password. Device-side Admin SDK Directory API with the admin's own Google consent, no server change. Off by default. A simulated Workspace for trials sits behind a switch in Developer & Debug, off by default.
+- **Grouped settings.** Settings are split into three groups. Desktop categories expand in the sidebar. Phones get a home with search and one page per category. Currency and credit margin move from Language to Association.
+- **NoctuSpace.** Cleaner, lighter style for the volunteer space, new logo, reworked sign-in. Nothing removed; some parts open in a window. The profile photo opens large and is changed from there. Drop-downs are drawn by the site.
+- **NoctuSpace-Temps.** Seven optional looks chosen at the bottom of "Mon compte", with self-hosted typefaces.
+- **Site languages.** Portal and sign-up also in Traditional Chinese, Simplified Chinese, Hindi and Latin.
+
+### Fixes
+
+- Intégration board: the wheel stays in a column's list once it reaches its end.
+- A team login is never deleted by the refusal of an account request.
+- The site's animated background is lighter on the graphics chip and stops when the page is hidden.
+- The app's site export now includes the drop-down script, the looks and their typefaces.
+
+---
+
 ## 3.5.2 — 2026-12-11
 
 Optional update: devices on 3.5.1 keep working. No rules change. The portal icons change on the site at its next publication.

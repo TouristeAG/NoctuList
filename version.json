@@ -1,17 +1,48 @@
 {
-  "latestVersionCode": 57,
-  "latestVersionName": "3.5.2",
+  "latestVersionCode": 58,
+  "latestVersionName": "3.6.0",
   "minSupportedVersionCode": "56",
-  "changelogShort": "Nouveau logo et nouvelles icônes. Le thème Sunset Mist devient la couleur par défaut.",
-  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/app-release-3.5.2.apk",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2-arm64.dmg",
-  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2-x86_64.dmg",
-  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2.msi",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2.exe",
-  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2.deb",
-  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.5.2/NoctuList-3.5.2.AppImage",
+  "changelogShort": "Nouvel espace Intégration pour suivre l'arrivée des nouvelles personnes, réglages rangés par groupes, nouveau style pour NoctuSpace.",
+  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/app-release-3.6.0.apk",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0-arm64.dmg",
+  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0-x86_64.dmg",
+  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0.msi",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0.exe",
+  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0.deb",
+  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0.AppImage",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
   "changelogVersions": [
+    {
+      "versionCode": 58,
+      "versionName": "3.6.0",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "Intégration",
+          "text": "Un nouvel espace admin suit l'arrivée des nouvelles personnes : un tableau en colonnes, une fiche par personne, des cases de suivi et des archives. Les fiches se déplacent en les glissant, une par une ou à plusieurs. L'espace est éteint par défaut et s'allume dans Réglages, page Espaces."
+        },
+        {
+          "title": "Formulaires en ligne",
+          "text": "Les réponses d'un Google Forms, d'un Google Sheets, d'un fichier CSV ou d'un outil comme Tally, Typeform ou Jotform deviennent des fiches. Chaque question devient un champ de la fiche."
+        },
+        {
+          "title": "Comptes depuis une fiche",
+          "text": "Le formulaire de compte NoctuList s'envoie depuis la fiche, avec les champs déjà remplis. Une validation par un admin peut être demandée avant que le compte soit actif."
+        },
+        {
+          "title": "Comptes Google Workspace",
+          "text": "Sur ordinateur, un admin Google peut créer le compte Workspace d'une personne depuis sa fiche, avec ses groupes, son unité et un mail d'accueil. L'option est éteinte par défaut."
+        },
+        {
+          "title": "Réglages",
+          "text": "Les réglages sont rangés en trois groupes. Sur ordinateur, les catégories s'ouvrent dans la barre latérale. Sur téléphone, un accueil avec une recherche mène à une page par catégorie."
+        },
+        {
+          "title": "NoctuSpace",
+          "text": "L'espace bénévole a un style plus clair et un nouveau logo. La photo de profil s'ouvre en grand. Le site est aussi disponible en chinois traditionnel, chinois simplifié, hindi et latin."
+        }
+      ]
+    },
     {
       "versionCode": 57,
       "versionName": "3.5.2",
