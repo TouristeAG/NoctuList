@@ -45,6 +45,9 @@ class WorkspaceSimulationTest {
         override fun writeState(text: String) {
             state = text
         }
+        override fun clearState() {
+            state = null
+        }
     }
 
     private var clock = 1_800_000_000_000L

@@ -598,18 +598,73 @@ class EventManagerViewModel(
     private val workspaceGoogleAuth by lazy { com.eventmanager.app.data.drive.createWorkspaceGoogleAuth(platformContext) }
 
     /**
-     * The simulated Workspace of the isolated desktop test session ([com.eventmanager.app.onboarding.workspace.createWorkspaceSimulation]),
-     * null everywhere else. When it is there, every Workspace call, consent and welcome mail of the Intégration goes
-     * to it instead of Google; nothing else of the app changes.
+     * The simulated Workspace of this computer while its « Workspace fictif » switch is on
+     * ([com.eventmanager.app.onboarding.workspace.workspaceSimulationWanted]), null everywhere else. When it is there,
+     * every Workspace call, consent and welcome mail of the Intégration goes to it instead of Google; nothing else of
+     * the app changes. Built at the first use after the switch went on, dropped when it goes off
+     * ([setWorkspaceSimulationEnabled]).
      */
-    private val workspaceSimulation by lazy {
-        if (platformContext?.isDesktop != true) {
-            null
-        } else {
-            com.eventmanager.app.onboarding.workspace.createWorkspaceSimulation { line -> AppLogger.d("WorkspaceSimulation", line) }
-                ?.also { AppLogger.i("WorkspaceSimulation", "simulated Workspace on") }
+    @Volatile
+    private var workspaceSimulationHeld: com.eventmanager.app.onboarding.workspace.WorkspaceSimulation? = null
+
+    private val workspaceSimulation: com.eventmanager.app.onboarding.workspace.WorkspaceSimulation?
+        get() {
+            if (!_workspaceSimulationOn.value) return null
+            workspaceSimulationHeld?.let { return it }
+            return synchronized(this) {
+                workspaceSimulationHeld ?: com.eventmanager.app.onboarding.workspace.createWorkspaceSimulation { line ->
+                    AppLogger.d("WorkspaceSimulation", line)
+                }?.also {
+                    workspaceSimulationHeld = it
+                    AppLogger.i("WorkspaceSimulation", "simulated Workspace on")
+                }
+            }
+        }
+
+    private val _workspaceSimulationOn = MutableStateFlow(
+        com.eventmanager.app.onboarding.workspace.workspaceSimulationWanted(
+            isDesktop = platformContext?.isDesktop == true,
+            switchOn = settingsManagerCached?.isWorkspaceSimulationEnabled() == true,
+        ),
+    )
+
+    /** The « Workspace fictif » switch of this computer (Développeur & Débogage). */
+    val workspaceSimulationOn: StateFlow<Boolean> = _workspaceSimulationOn.asStateFlow()
+
+    /**
+     * Turns « Workspace fictif » on or off on this computer, at once and with nothing half done: the simulation and
+     * every Workspace result held here are dropped, the board service starts again with the new value (as for another
+     * organisation), and the default groups and unit are read again from where they live now (the simulation's own
+     * file, or the organisation's settings, which the simulation never changed). Main thread, from the switch.
+     */
+    fun setWorkspaceSimulationEnabled(enabled: Boolean) {
+        val settings = settingsManagerCached ?: return
+        val wanted = com.eventmanager.app.onboarding.workspace.workspaceSimulationWanted(platformContext?.isDesktop == true, enabled)
+        settings.setWorkspaceSimulationEnabled(wanted)
+        if (_workspaceSimulationOn.value == wanted) return
+        _workspaceSimulationOn.value = wanted
+        synchronized(this) { workspaceSimulationHeld = null }
+        AppLogger.i("WorkspaceSimulation", if (wanted) "switch on" else "switch off")
+        dropWorkspaceResults()
+        stopOnboardingService()
+        ensureOnboardingService()
+        _onboardingWorkspaceGroups.value = workspaceDefaultGroupsNow()
+        _onboardingWorkspaceOrgUnit.value = workspaceDefaultOrgUnitNow()
+    }
+
+    /** « Remettre à zéro »: the simulated Workspace forgets the accounts and choices made here (its state file). */
+    fun resetWorkspaceSimulation() {
+        val simulation = workspaceSimulation ?: return
+        dropWorkspaceResults()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { simulation.reset() } }
+            _onboardingWorkspaceGroups.value = workspaceDefaultGroupsNow()
+            _onboardingWorkspaceOrgUnit.value = workspaceDefaultOrgUnitNow()
         }
     }
+
+    /** Where the simulated Workspace's scenario is read from on this computer (the file may not exist). */
+    fun workspaceSimulationScenarioPath(): String? = com.eventmanager.app.onboarding.workspace.workspaceSimulationScenarioPath()
 
     private val _settingsPageRequest = MutableStateFlow<com.eventmanager.app.ui.components.settings.nav.SettingsPageId?>(null)
 
@@ -4266,7 +4321,7 @@ class EventManagerViewModel(
             // Read at each write: the session name may be set or cleared after the service starts.
             actor = { com.eventmanager.app.onboarding.actorName(adminSessionName) },
             serverReachable = ::isOnboardingServerReachable,
-            // Decided once at start, like the simulation itself.
+            // Fixed for this service: flipping « Workspace fictif » starts a new one.
             workspaceSimulated = workspaceSimulation != null,
         )
         onboardingServiceOrg = org
@@ -5113,7 +5168,17 @@ class EventManagerViewModel(
         viewModelScope.launch(Dispatchers.IO) { runCatching { workspaceGoogleAuth.forget() } }
     }
 
-    /** The simulated Workspace is on (the test session with a scenario file): the screens say so. */
+    /**
+     * Every Workspace result held for the board: the runs, the cached actions (built for one value of the switch) and
+     * the times of the last card reads. The Google credential stays.
+     */
+    private fun dropWorkspaceResults() {
+        workspaceRuns.clear()
+        synchronized(this) { workspaceActionsFor = null }
+        synchronized(workspaceRefreshedAt) { workspaceRefreshedAt.clear() }
+    }
+
+    /** The simulated Workspace is on (« Workspace fictif » on this computer): the screens say so. */
     val workspaceSimulated: Boolean get() = workspaceSimulation != null
 
     /** The simulated Workspace's domains, for its marker; empty when its scenario cannot be read. */
