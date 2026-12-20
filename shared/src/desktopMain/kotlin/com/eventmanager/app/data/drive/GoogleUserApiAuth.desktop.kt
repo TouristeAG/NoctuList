@@ -28,21 +28,34 @@ private const val TAG = "DriveUserApiAuth"
  */
 private val pendingReceiver = AtomicReference<DesktopOAuthLoopbackReceiver?>(null)
 
+/** The key the Workspace account creation's own credential is stored under, apart from the sign-in one. */
+private const val WORKSPACE_USER_ID = "workspace-directory"
+
 /**
  * Reuses the credential the desktop Firebase sign-in already stored in
  * [DesktopGoogleCredentialStore], so an institution that enabled Drive import gets API access
  * from the normal login with no extra step. [requestDriveConsent] is the recovery path when the
  * login-time grant came back without the Drive scopes.
+ *
+ * With [workspace] the credential is the Workspace account creation's own: stored under its own key with its own
+ * granted scopes and Google account, asked with the account chooser and without the scopes of the sign-in
+ * credential, so its consent never replaces the account the Drive import and the Forms and Sheets use.
  */
 class DesktopGoogleUserApiAuth(
     private val platformContext: PlatformContext,
+    private val workspace: Boolean = false,
 ) : GoogleUserApiAuth {
     private val settings by lazy { SettingsManager(platformContext) }
     private val tokenDir = DesktopGoogleCredentialStore.tokenDir(platformContext)
+    private val userId = if (workspace) WORKSPACE_USER_ID else DesktopGoogleCredentialStore.USER_ID
 
     override val isSupported: Boolean = true
 
-    override fun grantedScopes(): Set<String> = settings.getDriveImportGrantedScopes()
+    override fun grantedScopes(): Set<String> =
+        if (workspace) settings.getWorkspaceGoogleScopes() else settings.getDriveImportGrantedScopes()
+
+    override fun accountEmail(): String? =
+        if (workspace) settings.getWorkspaceGoogleAccount().takeIf { it.isNotBlank() } else null
 
     override fun requestInitializer(): HttpRequestInitializer? = loadCredential()
 
@@ -67,7 +80,7 @@ class DesktopGoogleUserApiAuth(
 
     private fun loadCredential(): Credential? = runCatching {
         val flow = buildFlow(InstitutionGoogleWebOAuth.scopesFor(driveImport = true)) ?: return null
-        val credential = flow.loadCredential(DesktopGoogleCredentialStore.USER_ID) ?: return null
+        val credential = flow.loadCredential(userId) ?: return null
         if (credential.refreshToken == null && credential.accessToken == null) return null
         // Refresh eagerly: a stale token would otherwise surface as a confusing 401 mid-import.
         val expiresIn = credential.expiresInSeconds
@@ -120,12 +133,20 @@ class DesktopGoogleUserApiAuth(
             ) to null
         }
         try {
-            val authUrl = flow.newAuthorizationUrl()
-                .setRedirectUri(redirectUri)
-                .set("prompt", "consent")
-                // Keep the identity scopes the Firebase session still depends on, and every scope granted before.
-                .set("include_granted_scopes", "true")
-                .build()
+            val authUrl = if (workspace) {
+                // Its own credential: the admin picks the Google account knowingly, and only these scopes are held.
+                flow.newAuthorizationUrl()
+                    .setRedirectUri(redirectUri)
+                    .set("prompt", "select_account consent")
+                    .build()
+            } else {
+                flow.newAuthorizationUrl()
+                    .setRedirectUri(redirectUri)
+                    .set("prompt", "consent")
+                    // Keep the identity scopes the Firebase session still depends on, and every scope granted before.
+                    .set("include_granted_scopes", "true")
+                    .build()
+            }
             runCatching { openExternalBrowser(authUrl) }.getOrElse {
                 return@withContext DriveConsentResult.Denied(
                     "Could not open the browser. Open this URL manually:\n$authUrl",
@@ -136,7 +157,14 @@ class DesktopGoogleUserApiAuth(
                     val tokenResponse = flow.newTokenRequest(loopback.code)
                         .setRedirectUri(redirectUri)
                         .execute()
-                    flow.createAndStoreCredential(tokenResponse, DesktopGoogleCredentialStore.USER_ID)
+                    flow.createAndStoreCredential(tokenResponse, userId)
+                    if (workspace) {
+                        // Google answers the grant of this credential; without an answer, what was asked.
+                        val granted = InstitutionGoogleWebOAuth.parseGrantedScopes(tokenResponse.scope).ifEmpty { scopes.toSet() }
+                        settings.setWorkspaceGoogleScopes(granted)
+                        settings.setWorkspaceGoogleAccount(accountOf(tokenResponse).orEmpty())
+                        return@withContext DriveConsentResult.Granted(granted) to null
+                    }
                     // With include_granted_scopes Google answers the whole grant; without an answer, assume
                     // what was held before plus what was asked.
                     val granted = InstitutionGoogleWebOAuth.parseGrantedScopes(tokenResponse.scope)
@@ -162,6 +190,11 @@ class DesktopGoogleUserApiAuth(
         }
     }
 
+    /** The account's e-mail from the answer's id token (asked with the "email" scope); null when absent. */
+    private fun accountOf(response: com.google.api.client.auth.oauth2.TokenResponse): String? = runCatching {
+        (response as? com.google.api.client.googleapis.auth.oauth2.GoogleTokenResponse)?.parseIdToken()?.payload?.email
+    }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+
     private fun clientSecretsJson(clientId: String, clientSecret: String): String {
         val uris = InstitutionGoogleWebOAuth.LOOPBACK_REDIRECT_URIS.joinToString(",") { jsonQuote(it) }
         return """{"web":{"client_id":${jsonQuote(clientId)},""" +
@@ -175,4 +208,9 @@ class DesktopGoogleUserApiAuth(
 actual fun createGoogleUserApiAuth(platformContext: PlatformContext?): GoogleUserApiAuth {
     val ctx = platformContext ?: return UnsupportedGoogleUserApiAuth()
     return DesktopGoogleUserApiAuth(ctx)
+}
+
+actual fun createWorkspaceGoogleAuth(platformContext: PlatformContext?): GoogleUserApiAuth {
+    val ctx = platformContext ?: return UnsupportedGoogleUserApiAuth()
+    return DesktopGoogleUserApiAuth(ctx, workspace = true)
 }

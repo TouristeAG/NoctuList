@@ -258,6 +258,8 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_PROFILE_PHOTOS_ENABLED = "profile_photos_enabled"
         private const val KEY_DRIVE_IMPORT_ENABLED = "drive_import_enabled"
         private const val KEY_DRIVE_IMPORT_GRANTED_SCOPES = "drive_import_granted_scopes"
+        private const val KEY_WORKSPACE_GOOGLE_SCOPES = "workspace_google_granted_scopes"
+        private const val KEY_WORKSPACE_GOOGLE_ACCOUNT = "workspace_google_account"
         private const val KEY_DRIVE_IMPORT_SCOPE_ERROR = "drive_import_scope_error"
         private const val KEY_POS_SUBCATEGORIES = "pos_subcategories"
         private const val KEY_RANK_NAMES = "rank_names"
@@ -516,6 +518,21 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun setDriveImportGrantedScopes(scopes: Set<String>) {
         storage.putString(KEY_DRIVE_IMPORT_GRANTED_SCOPES, scopes.joinToString(" "))
+    }
+
+    /** Scopes of the Workspace account creation's own Google credential on this device. Local only, never synced. */
+    fun getWorkspaceGoogleScopes(): Set<String> =
+        storage.getString(KEY_WORKSPACE_GOOGLE_SCOPES, "").orEmpty().split(' ').filter { it.isNotBlank() }.toSet()
+
+    fun setWorkspaceGoogleScopes(scopes: Set<String>) {
+        storage.putString(KEY_WORKSPACE_GOOGLE_SCOPES, scopes.joinToString(" "))
+    }
+
+    /** The Google account of that credential, "" when unknown. Local only, never synced, never logged. */
+    fun getWorkspaceGoogleAccount(): String = storage.getString(KEY_WORKSPACE_GOOGLE_ACCOUNT, "").orEmpty()
+
+    fun setWorkspaceGoogleAccount(email: String) {
+        storage.putString(KEY_WORKSPACE_GOOGLE_ACCOUNT, email)
     }
 
     /**

@@ -9,3 +9,6 @@ import com.eventmanager.app.platform.PlatformContext
  */
 actual fun createGoogleUserApiAuth(platformContext: PlatformContext?): GoogleUserApiAuth =
     UnsupportedGoogleUserApiAuth()
+
+actual fun createWorkspaceGoogleAuth(platformContext: PlatformContext?): GoogleUserApiAuth =
+    UnsupportedGoogleUserApiAuth()

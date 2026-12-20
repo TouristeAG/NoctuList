@@ -25,6 +25,9 @@ interface GoogleUserApiAuth {
 
     /** Interactive incremental consent for [scopes], on top of what is already granted. */
     suspend fun requestScopes(scopes: List<String>): DriveConsentResult
+
+    /** The Google account this credential belongs to, when it is known; null otherwise. */
+    fun accountEmail(): String? = null
 }
 
 sealed class DriveConsentResult {
@@ -69,3 +72,9 @@ class UnsupportedGoogleUserApiAuth : GoogleUserApiAuth {
 }
 
 expect fun createGoogleUserApiAuth(platformContext: PlatformContext?): GoogleUserApiAuth
+
+/**
+ * The Workspace account creation's own Google credential, kept apart from the sign-in one that the Drive import and
+ * the Google Forms and Sheets of the Intégration use: its consent never replaces the account those features use.
+ */
+expect fun createWorkspaceGoogleAuth(platformContext: PlatformContext?): GoogleUserApiAuth
