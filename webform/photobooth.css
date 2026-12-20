@@ -22,7 +22,7 @@ body.pb .page { padding-bottom: 12px; }
 .pb-org {
   margin: 0 0 6px;
   font-size: 0.95rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -99,7 +99,7 @@ body.pb .page { padding-bottom: 12px; }
   padding: 12px;
   color: #4a5561;
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 500;
   text-align: center;
 }
 
@@ -145,7 +145,7 @@ body.pb .page { padding-bottom: 12px; }
   background: var(--card-solid);
   color: var(--on);
   font-size: 0.9rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.4;
   text-align: center;
   box-shadow: var(--shadow);
@@ -223,7 +223,7 @@ html.pb-locked body { overflow: hidden; }
   margin: 0;
   line-height: 48px;
   color: rgba(255, 255, 255, 0.85);
-  font-weight: 800;
+  font-weight: 600;
   font-size: 0.95rem;
   font-variant-numeric: tabular-nums;
 }
@@ -237,7 +237,7 @@ html.pb-locked body { overflow: hidden; }
 .pb-viewer-status {
   margin: 0 16px;
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 500;
   font-size: 0.92rem;
   line-height: 1.4;
   text-align: center;

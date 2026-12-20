@@ -12,9 +12,9 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=ns-4" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=ns-4" />
   <script src="/theme.js?v=portal-1"></script>
-  <link rel="stylesheet" href="/theme.css?v=root-1" />
-  <link rel="stylesheet" href="/styles.css?v=portal-1" />
-  <link rel="stylesheet" href="/portal.css?v=brand-2" />
+  <link rel="stylesheet" href="/theme.css?v=clean-5" />
+  <link rel="stylesheet" href="/styles.css?v=clean-1" />
+  <link rel="stylesheet" href="/portal.css?v=clean-6" />
 </head>
 <body class="signup">
   <canvas id="topo" aria-hidden="true"></canvas>
@@ -24,11 +24,15 @@
       <button type="button" class="icon-btn" data-theme-toggle></button>
       <label class="sr-only" for="lang" data-i18n="lang">Language</label>
       <select id="lang" class="lang-select" aria-label="Language">
-        <option value="fr">FR</option>
-        <option value="en">EN</option>
-        <option value="es">ES</option>
-        <option value="de">DE</option>
-        <option value="it">IT</option>
+        <option value="fr" data-name="Français">FR</option>
+        <option value="en" data-name="English">EN</option>
+        <option value="es" data-name="Español">ES</option>
+        <option value="de" data-name="Deutsch">DE</option>
+        <option value="it" data-name="Italiano">IT</option>
+        <option value="zh-Hant" data-name="繁體中文" lang="zh-Hant">繁體</option>
+        <option value="zh-Hans" data-name="简体中文" lang="zh-Hans">简体</option>
+        <option value="hi" data-name="हिन्दी" lang="hi">हिंदी</option>
+        <option value="la" data-name="Latina">LA</option>
       </select>
     </div>
   </header>
@@ -140,7 +144,8 @@
       <button type="button" class="link-btn hidden" id="skip" data-i18n="skipPhoto">Skip this step</button>
     </form>
   </main>
-  <script type="module" src="/topo.js?v=topo-perf-1"></script>
-  <script type="module" src="/signup.js?v=review-1"></script>
+  <script type="module" src="/topo.js?v=topo-perf-2"></script>
+  <script type="module" src="/ns-select.js?v=1"></script>
+  <script type="module" src="/signup.js?v=nst-4"></script>
 </body>
 </html>

@@ -232,6 +232,22 @@ def web() -> None:
     ico(png(rounded, 256), ROOT / "webform/favicon.ico", [16, 32, 48, 64, 128])
 
 
+def portal_wordmark() -> None:
+    """Inline NoctuSpace wordmark of the portal sign-in card; portal.css colours its two layers."""
+    mark = MARKS["word_ns"]
+    l, t, r, b = bounds(mark)
+    pad = 1.0
+    art = (f'<svg class="ns-mark" viewBox="{l - pad:g} {t - pad:g} {r - l + 2 * pad:g} {b - t + 2 * pad:g}" '
+           f'role="img" aria-label="NoctuSpace">'
+           f'<path class="ns-base" d="{layer(mark, "base")}"/>'
+           f'<path class="ns-accent" d="{layer(mark, "accent")}"/></svg>')
+    page_path = ROOT / "webform/portal.html"
+    page = page_path.read_text()
+    start, stop = "<!-- brand:noctuspace -->", "<!-- /brand:noctuspace -->"
+    i, j = page.index(start) + len(start), page.index(stop)
+    page_path.write_text(page[:i] + art + page[j:])
+
+
 def masters() -> None:
     for key in MARKS:
         write(HERE / f"svg/{key}.svg", svg(key, "1E1D1D", "E8492A", mark_height=0.8))
@@ -242,5 +258,6 @@ if __name__ == "__main__":
     android()
     desktop()
     web()
+    portal_wordmark()
     masters()
     print("brand assets regenerated")
