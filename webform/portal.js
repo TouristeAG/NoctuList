@@ -2782,34 +2782,62 @@ function photosEnabled() {
   return branding?.photosEnabled === true;
 }
 
-/** Current photo with a button to pick a new one; the picked JPEG is kept until the form is sent. */
-function photoPicker(onError) {
+/**
+ * The profile photo in large, opened from the photo of "My account". When photos are on, a new
+ * one can be picked here; `onSave` receives the JPEG and sends it with the profile.
+ */
+function openPhotoViewer(onSave) {
   let blob = null;
   let previewUrl = "";
-  const preview = avatar();
-  preview.classList.add("avatar-edit");
+  const big = avatar();
+  big.classList.add("avatar-big");
+  const msg = el("p", { class: "hidden", role: "status" });
   const file = el("input", { type: "file", accept: "image/*", class: "hidden" });
   const choose = el("button", { type: "button", class: "ghost", text: t(photoUrl ? "changePhoto" : "choosePhoto") });
+  const save = el("button", { type: "button", class: "primary hidden", text: t("save") });
+  const close = el("button", { type: "button", class: "icon-btn", "aria-label": t("close"), text: "✕" });
+  const dialog = el("dialog", { class: "sheet photo-view" },
+    el("div", { class: "sheet-head" }, el("h2", { text: t("stepPhoto") }), close),
+    el("div", { class: "sheet-body" }, big, msg,
+      onSave ? el("div", { class: "photo-actions" }, choose, save, file) : null));
   choose.addEventListener("click", () => file.click());
   file.addEventListener("change", async () => {
-    onError("");
+    msg.className = "hidden";
     const picked = file.files && file.files[0];
     file.value = "";
     if (!picked) return;
-    if (picked.type && !picked.type.startsWith("image/")) return onError("notImage");
+    const fail = (key) => {
+      msg.className = "error";
+      msg.textContent = t(key);
+    };
+    if (picked.type && !picked.type.startsWith("image/")) return fail("notImage");
     try {
       blob = await toJpeg(picked);
     } catch {
-      return onError("unreadable");
+      return fail("unreadable");
     }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = URL.createObjectURL(blob);
-    preview.textContent = "";
-    preview.style.backgroundImage = `url("${previewUrl}")`;
+    big.textContent = "";
+    big.style.backgroundImage = `url("${previewUrl}")`;
     choose.textContent = t("changePhoto");
+    save.classList.remove("hidden");
   });
-  const node = el("div", { class: "photo-edit" }, preview, choose, file);
-  return { node, picked: () => blob };
+  save.addEventListener("click", () => {
+    const picked = blob;
+    closeAnimated(dialog);
+    if (picked) onSave(picked);
+  });
+  close.addEventListener("click", () => closeAnimated(dialog));
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) closeAnimated(dialog); });
+  dialog.addEventListener("close", () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    dialog.remove();
+  });
+  // Inside "My account", so it opens above it.
+  ($("account-dialog").open ? $("account-dialog") : document.body).append(dialog);
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
 }
 
 function profileForm(onDone) {
@@ -2828,11 +2856,9 @@ function profileForm(onDone) {
     msg.className = cls;
     msg.textContent = t(key);
   };
-  const photo = photosEnabled()
-    ? photoPicker((key) => (key ? say("error", key) : (msg.className = "hidden")))
-    : null;
+  // A photo picked in the large view (openPhotoViewer); it leaves with the next successful send.
+  let photoBlob = null;
   const form = el("form", { novalidate: true },
-    photo?.node ?? null,
     el("div", { class: "row-2" },
       el("label", {}, el("span", { text: t("firstName") }), first),
       el("label", {}, el("span", { text: t("lastName") }), last)),
@@ -2862,7 +2888,7 @@ function profileForm(onDone) {
     if (isWaiting(requests[type])) return fail("profilePending", first);
     if (requestCooldownMinutes(type) > 0) return fail("profileWait", first);
     save.disabled = true;
-    const blob = photo?.picked() ?? null;
+    const blob = photosEnabled() ? photoBlob : null;
     if (blob) {
       try {
         const upload = storageRef(storage, `orgs/${path.orgId}/portalPhotoUploads/${portalUid}.jpg`);
@@ -2882,6 +2908,7 @@ function profileForm(onDone) {
         ...(gender ? { gender: gender.value } : {}),
         ...(blob ? { photo: true } : {}),
       });
+      photoBlob = null;
       say("success", "profileSent");
       onDone?.();
     } catch (error) {
@@ -2891,6 +2918,11 @@ function profileForm(onDone) {
       save.disabled = false;
     }
   });
+  /** Sends the profile as filled in, with this new photo. */
+  form.sendPhoto = (blob) => {
+    photoBlob = blob;
+    form.requestSubmit();
+  };
   return form;
 }
 
@@ -3184,6 +3216,7 @@ function openAccountDialog() {
     return;
   }
   googleBox = el("section", { class: "dialog-section hidden" });
+  const form = profileForm();
   const p = projection || {};
   const fullName = `${p.firstName || ""} ${p.lastName || ""}`.trim();
   body.append(...[
@@ -3191,12 +3224,14 @@ function openAccountDialog() {
     // birth, which the form below cannot change.
     el("section", { class: "dialog-section account-summary" },
       el("div", { class: "profile-top" },
-        avatar(),
+        // The photo opens in large; that is also where a new one is chosen.
+        el("button", { type: "button", class: "avatar-open", "aria-label": t("stepPhoto"),
+          onclick: () => openPhotoViewer(photosEnabled() ? (blob) => form.sendPhoto(blob) : null) }, avatar()),
         el("div", {}, el("p", { class: "profile-name", text: fullName }), el("p", { class: "profile-sub", text: p.email || user.email }))),
       activeKind === "guest" ? null : kv([[t("dateOfBirth"), fmtIsoDate(p.dateOfBirth)]])),
     el("section", { class: "dialog-section" },
       el("h3", { text: t("myInfo") }),
-      profileForm()),
+      form),
     // The password belongs to the e-mail sign-in; a Google session cannot change it.
     isGoogleUser(user) ? null : el("details", { class: "dialog-section fold" },
       el("summary", {}, icon("shield", 16), el("span", { text: t("changePassword") })),

@@ -183,7 +183,9 @@ body.portal { --page-max: 1240px; --gap: 20px; --block-radius: 24px; --pad: 24px
 
 /* ----- Top bar of the home: NoctuSpace mark, association, account avatar ----- */
 .brand-wrap { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.brand-mark { width: 92px; line-height: 0; flex: none; }
+/* The NoctuSpace mark and the association's logo stand at the same height in the bar. */
+.brand-mark { width: 66px; line-height: 0; flex: none; }
+body.portal .brand img { width: 34px; height: 34px; border-radius: 9px; }
 body:not(.dash-open) .brand-mark { display: none; }
 body.dash-open .brand-mark + .brand { border-left: 1px solid var(--line-strong); padding-left: 14px; }
 @media (max-width: 520px) { body.dash-open .brand-mark + .brand { display: none; } }
@@ -633,11 +635,24 @@ details.fold[open] summary::after { content: "−"; }
   font-size: 1.15rem;
   font-weight: 600;
 }
-.avatar.avatar-edit { width: 64px; height: 64px; }
 .profile-name { margin: 0; font-size: 1.15rem; font-weight: 600; word-break: break-word; }
 .profile-sub { margin: 2px 0 0; color: var(--subtle); font-size: 0.9rem; word-break: break-all; }
-.photo-edit { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
-.photo-edit .ghost { width: auto; }
+/* The photo of "My account" is a button: it opens the photo in large (openPhotoViewer). */
+.avatar-open { flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: zoom-in; transition: transform 0.35s var(--spring); }
+.avatar-open:hover { transform: scale(1.06); }
+.avatar-open:active { transform: scale(0.94); transition-duration: 0.08s; }
+dialog.photo-view { width: min(420px, calc(100vw - 24px)); }
+.photo-view .sheet-body { display: grid; justify-items: center; gap: 18px; }
+.avatar.avatar-big { width: min(300px, 72vw); height: min(300px, 72vw); font-size: 4rem; animation: nl-photo-in 0.5s var(--spring) both; }
+@keyframes nl-photo-in { from { opacity: 0; transform: scale(0.7); } }
+.photo-actions { display: grid; gap: 10px; width: 100%; }
+@media (max-width: 520px) {
+  dialog.photo-view { width: 100vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar.avatar-big { animation: none; }
+  .avatar-open { transition: none; }
+}
 .kv { display: grid; grid-template-columns: auto 1fr; margin: 0; }
 .kv dt, .kv dd { margin: 0; padding: 12px 0; border-top: 1px solid var(--line); font-size: 0.95rem; }
 .kv dt { padding-right: 16px; color: var(--subtle); }
