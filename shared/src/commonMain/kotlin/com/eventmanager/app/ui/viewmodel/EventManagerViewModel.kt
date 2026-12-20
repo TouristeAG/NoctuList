@@ -5052,6 +5052,12 @@ class EventManagerViewModel(
                     newPassword = { com.eventmanager.app.portal.PortalPasswordGenerator.generate() },
                     now = { System.currentTimeMillis() },
                     verifiedDomains = { settingsManagerCached?.volunteerPortalGoogleDomains().orEmpty() },
+                    otherCardHas = { personId, address ->
+                        service.people.value.any {
+                            it.id != personId && it.status != com.eventmanager.app.onboarding.OnboardingStatus.DELETED &&
+                                it.workspace.email.trim().equals(address.trim(), ignoreCase = true)
+                        }
+                    },
                 ).also { workspaceActionsFor = service to it }
         }
 
@@ -5059,13 +5065,19 @@ class EventManagerViewModel(
      * The board's service when a Workspace write may start: the switch on, a computer that can create, Firebase, the
      * admin area shown, no update lock, the server reachable, and the caller organisation admin. Null otherwise.
      */
-    private suspend fun workspaceWritableService(): com.eventmanager.app.onboarding.OnboardingService? {
-        val settings = settingsManagerCached ?: return null
-        val service = _onboardingService.value ?: return null
-        if (!settings.isOnboardingWorkspaceEnabled() || !workspaceCreationSupported()) return null
-        if (getActiveBackendType() != BackendType.FIREBASE || !signupAdminActionsAllowed()) return null
-        if (!isOnboardingOrgAdmin(service)) return null
-        return service.takeIf { _onboardingService.value === it }
+    private suspend fun workspaceWritableService(): com.eventmanager.app.onboarding.OnboardingService? = workspaceWriteGate().first
+
+    /** [workspaceWritableService], with the reason the window can show when it is null and the app can tell why. */
+    private suspend fun workspaceWriteGate(): Pair<com.eventmanager.app.onboarding.OnboardingService?, com.eventmanager.app.onboarding.workspace.NotAllowedReason?> {
+        val settings = settingsManagerCached ?: return null to null
+        val service = _onboardingService.value ?: return null to null
+        if (!settings.isOnboardingWorkspaceEnabled()) return null to com.eventmanager.app.onboarding.workspace.NotAllowedReason.OFF
+        if (!workspaceCreationSupported() || getActiveBackendType() != BackendType.FIREBASE) return null to null
+        if (RequiredUpdateLock.isEngaged) return null to com.eventmanager.app.onboarding.workspace.NotAllowedReason.LOCKED
+        if (!isOnboardingServerReachable()) return null to com.eventmanager.app.onboarding.workspace.NotAllowedReason.OFFLINE
+        if (!signupAdminActionsAllowed()) return null to null
+        if (!isOnboardingOrgAdmin(service)) return null to com.eventmanager.app.onboarding.workspace.NotAllowedReason.NOT_ADMIN
+        return if (_onboardingService.value === service) service to null else null to null
     }
 
     private fun workspaceMailText(
@@ -5096,7 +5108,8 @@ class EventManagerViewModel(
         suggestFrom: String? = null,
         suggestAfter: Int = 1,
     ): com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome {
-        val (service, person, clean) = workspaceCreationTarget(personId, address) ?: return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed
+        val target = workspaceCreationTarget(personId, address)
+        val (service, person, clean) = target.first ?: return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed(target.second)
         val draft = com.eventmanager.app.onboarding.volunteerDraft(person, service.fields.value)
         workspaceMailSubject = mailSubject
         return withContext(Dispatchers.IO) {
@@ -5119,7 +5132,8 @@ class EventManagerViewModel(
         mailSubject: String,
         defaultMailText: String,
     ): com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome {
-        val (service, person, clean) = workspaceCreationTarget(personId, address) ?: return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed
+        val target = workspaceCreationTarget(personId, address)
+        val (service, person, clean) = target.first ?: return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed(target.second)
         val draft = com.eventmanager.app.onboarding.volunteerDraft(person, service.fields.value)
         workspaceMailSubject = mailSubject
         return withContext(Dispatchers.IO) {
@@ -5134,16 +5148,19 @@ class EventManagerViewModel(
     private suspend fun workspaceCreationTarget(
         personId: String,
         address: String,
-    ): Triple<com.eventmanager.app.onboarding.OnboardingService, com.eventmanager.app.onboarding.OnboardingPerson, String>? {
-        val settings = settingsManagerCached ?: return null
+    ): Pair<Triple<com.eventmanager.app.onboarding.OnboardingService, com.eventmanager.app.onboarding.OnboardingPerson, String>?, com.eventmanager.app.onboarding.workspace.NotAllowedReason?> {
+        val settings = settingsManagerCached ?: return null to null
         val check = com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress(address, settings.volunteerPortalGoogleDomains())
-        if (check != com.eventmanager.app.onboarding.workspace.AddressCheck.OK) return null
-        val service = workspaceWritableService() ?: return null
-        val person = service.people.value.firstOrNull { it.id == personId } ?: return null
-        if (person.status != com.eventmanager.app.onboarding.OnboardingStatus.ACTIVE) return null
-        val clean = com.eventmanager.app.portal.PortalInputValidator.cleanEmail(address) ?: return null
-        return Triple(service, person, clean)
+        if (check != com.eventmanager.app.onboarding.workspace.AddressCheck.OK) return null to null
+        val (service, refused) = workspaceWriteGate()
+        if (service == null) return null to refused
+        val person = workspaceActiveCard(service, personId) ?: return null to com.eventmanager.app.onboarding.workspace.NotAllowedReason.CARD
+        val clean = com.eventmanager.app.portal.PortalInputValidator.cleanEmail(address) ?: return null to null
+        return Triple(service, person, clean) to null
     }
+
+    private fun workspaceActiveCard(service: com.eventmanager.app.onboarding.OnboardingService, personId: String) =
+        service.people.value.firstOrNull { it.id == personId && it.status == com.eventmanager.app.onboarding.OnboardingStatus.ACTIVE }
 
     /**
      * A new temporary password for the card's account, mailed to [personalEmail]; offered in CREATED and MAIL_SENT on
@@ -5155,10 +5172,10 @@ class EventManagerViewModel(
         mailSubject: String,
         defaultMailText: String,
     ): com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome {
-        val refused = com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed
-        val service = workspaceWritableService() ?: return refused
-        val person = service.people.value.firstOrNull { it.id == personId } ?: return refused
-        if (person.status != com.eventmanager.app.onboarding.OnboardingStatus.ACTIVE) return refused
+        val (service, refused) = workspaceWriteGate()
+        if (service == null) return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed(refused)
+        val person = workspaceActiveCard(service, personId)
+            ?: return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed(com.eventmanager.app.onboarding.workspace.NotAllowedReason.CARD)
         val draft = com.eventmanager.app.onboarding.volunteerDraft(person, service.fields.value)
         workspaceMailSubject = mailSubject
         return withContext(Dispatchers.IO) {

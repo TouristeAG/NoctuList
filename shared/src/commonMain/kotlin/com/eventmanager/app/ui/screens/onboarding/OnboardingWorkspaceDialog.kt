@@ -62,6 +62,7 @@ import com.eventmanager.app.onboarding.valueOf
 import com.eventmanager.app.onboarding.volunteerDraft
 import com.eventmanager.app.onboarding.workspace.AddressCheck
 import com.eventmanager.app.onboarding.workspace.DirectoryError
+import com.eventmanager.app.onboarding.workspace.NotAllowedReason
 import com.eventmanager.app.onboarding.workspace.NotResettableReason
 import com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome
 import com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress
@@ -99,7 +100,19 @@ import com.eventmanager.app.resources.onboarding_workspace_password_mail_failed
 import com.eventmanager.app.resources.onboarding_workspace_password_no_mail
 import com.eventmanager.app.resources.onboarding_workspace_password_not_saved
 import com.eventmanager.app.resources.onboarding_workspace_resend
+import com.eventmanager.app.resources.onboarding_workspace_err_busy
+import com.eventmanager.app.resources.onboarding_workspace_err_taken_other
+import com.eventmanager.app.resources.onboarding_workspace_not_allowed_because
+import com.eventmanager.app.resources.onboarding_workspace_not_sent
+import com.eventmanager.app.resources.onboarding_workspace_refused_busy
+import com.eventmanager.app.resources.onboarding_workspace_refused_card
+import com.eventmanager.app.resources.onboarding_workspace_refused_locked
+import com.eventmanager.app.resources.onboarding_workspace_refused_not_admin
+import com.eventmanager.app.resources.onboarding_workspace_refused_off
+import com.eventmanager.app.resources.onboarding_workspace_refused_offline
 import com.eventmanager.app.resources.onboarding_workspace_reset_admin
+import com.eventmanager.app.resources.onboarding_workspace_reset_other_address
+import com.eventmanager.app.resources.onboarding_workspace_reset_other_owner
 import com.eventmanager.app.resources.onboarding_workspace_reset_domain
 import com.eventmanager.app.resources.onboarding_workspace_reset_no_domains
 import com.eventmanager.app.resources.onboarding_workspace_reset_signed_in
@@ -145,8 +158,19 @@ internal sealed interface WorkspaceWindowResult {
         override fun toString(): String = "Password(reason=$reason)"
     }
 
-    /** [error] null: the app refused before asking Google (offline, update lock, not admin of the organisation). */
-    data class Error(val error: DirectoryError?, val status: Int, val suggestion: String?) : WorkspaceWindowResult
+    /**
+     * [error] null: the app refused before asking Google (offline, update lock, not admin of the organisation), for
+     * the reason [refused] when it can tell.
+     */
+    data class Error(
+        val error: DirectoryError?,
+        val status: Int,
+        val suggestion: String?,
+        val refused: NotAllowedReason? = null,
+    ) : WorkspaceWindowResult
+
+    /** The account exists but neither a mail went out nor a password came back: « Renvoyer le mail » gives one. */
+    data object NotSent : WorkspaceWindowResult
 
     /** The address is taken by an unused account, probably an earlier try: it can be tied to this card. */
     data class AlreadyThere(val address: String) : WorkspaceWindowResult
@@ -170,7 +194,7 @@ internal data class WorkspaceWindowState(
     /** A password, a sent mail, or an account that may not be reset from here: only « Fermer » is left. */
     val finished: Boolean
         get() = result is WorkspaceWindowResult.Sent || result is WorkspaceWindowResult.Password ||
-            result is WorkspaceWindowResult.NotResettable
+            result is WorkspaceWindowResult.NotResettable || result is WorkspaceWindowResult.NotSent
 }
 
 internal class WorkspaceWindowActions(
@@ -315,13 +339,13 @@ private fun windowResult(outcome: WorkspaceCreateOutcome, personalEmail: String)
             outcome.password,
             if (personalEmail.isBlank()) WorkspacePasswordReason.NO_MAIL else WorkspacePasswordReason.MAIL_FAILED,
         )
-        else -> WorkspaceWindowResult.Error(DirectoryError.FAILED, 0, null)
+        else -> WorkspaceWindowResult.NotSent
     }
     is WorkspaceCreateOutcome.CreatedNotSaved -> WorkspaceWindowResult.Password(outcome.password, WorkspacePasswordReason.NOT_SAVED)
     is WorkspaceCreateOutcome.Refused -> WorkspaceWindowResult.Error(outcome.error, outcome.status, outcome.suggestion)
     is WorkspaceCreateOutcome.NotResettable -> WorkspaceWindowResult.NotResettable(outcome.reason)
     is WorkspaceCreateOutcome.AlreadyThere -> WorkspaceWindowResult.AlreadyThere(outcome.address)
-    WorkspaceCreateOutcome.NotAllowed -> WorkspaceWindowResult.Error(null, 0, null)
+    is WorkspaceCreateOutcome.NotAllowed -> WorkspaceWindowResult.Error(null, 0, null, outcome.reason)
 }
 
 /** The window itself: 520 dp on a wide screen, the whole screen with a top bar under the compact width. */
@@ -431,8 +455,8 @@ private fun FieldLabel(text: String) {
 @Composable
 private fun WorkspaceBody(state: WorkspaceWindowState, compact: Boolean, actions: WorkspaceWindowActions) {
     val scheme = MaterialTheme.colorScheme
-    val editable = state.mode == WorkspaceWindowMode.CREATE && !state.running && state.result !is WorkspaceWindowResult.Password &&
-        state.result !is WorkspaceWindowResult.Sent
+    // Once the window is finished (a password, a sent mail, a refusal to reset) the address is only read.
+    val editable = state.mode == WorkspaceWindowMode.CREATE && !state.running && !state.finished
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Block {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
@@ -550,6 +574,11 @@ private fun ResultView(state: WorkspaceWindowState, compact: Boolean, actions: W
             style = MaterialTheme.typography.bodyMedium,
             iconSize = 18.dp,
         )
+        WorkspaceWindowResult.NotSent -> NoticeBox(
+            text = stringResource(Res.string.onboarding_workspace_not_sent, stringResource(Res.string.onboarding_workspace_resend)),
+            icon = Icons.Outlined.WarningAmber,
+            warn = true,
+        )
         is WorkspaceWindowResult.Password -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val text = stringResource(
                 when (result.reason) {
@@ -589,16 +618,22 @@ private fun ResultView(state: WorkspaceWindowState, compact: Boolean, actions: W
                     NotResettableReason.DOMAIN -> Res.string.onboarding_workspace_reset_domain
                     NotResettableReason.GONE -> Res.string.onboarding_workspace_err_not_found
                     NotResettableReason.NO_DOMAINS -> Res.string.onboarding_workspace_reset_no_domains
+                    NotResettableReason.OTHER_OWNER -> Res.string.onboarding_workspace_reset_other_owner
+                    NotResettableReason.OTHER_ADDRESS -> Res.string.onboarding_workspace_reset_other_address
                 },
             ),
             icon = if (result.reason == NotResettableReason.SIGNED_IN) Icons.Outlined.Info else Icons.Outlined.WarningAmber,
             warn = result.reason != NotResettableReason.SIGNED_IN,
         )
         is WorkspaceWindowResult.Error -> {
+            val suggestion = result.suggestion?.takeIf { result.error == DirectoryError.TAKEN && state.mode == WorkspaceWindowMode.CREATE }
             val text = when (result.error) {
-                null -> stringResource(Res.string.onboarding_workspace_not_allowed)
+                null -> notAllowedText(result.refused)
                 DirectoryError.NOT_ADMIN -> stringResource(Res.string.onboarding_workspace_err_not_admin)
-                DirectoryError.TAKEN -> stringResource(Res.string.onboarding_workspace_err_taken)
+                DirectoryError.TAKEN -> stringResource(
+                    if (suggestion != null) Res.string.onboarding_workspace_err_taken else Res.string.onboarding_workspace_err_taken_other,
+                )
+                DirectoryError.BUSY -> stringResource(Res.string.onboarding_workspace_err_busy)
                 DirectoryError.DOMAIN -> stringResource(Res.string.onboarding_workspace_err_domain)
                 DirectoryError.INVALID -> stringResource(Res.string.onboarding_workspace_err_invalid)
                 DirectoryError.LICENSES -> stringResource(Res.string.onboarding_workspace_err_licenses)
@@ -607,7 +642,6 @@ private fun ResultView(state: WorkspaceWindowState, compact: Boolean, actions: W
                 DirectoryError.NOT_FOUND -> stringResource(Res.string.onboarding_workspace_err_not_found)
                 DirectoryError.FAILED, DirectoryError.NO_CONSENT -> stringResource(Res.string.onboarding_workspace_err_failed, result.status)
             }
-            val suggestion = result.suggestion?.takeIf { result.error == DirectoryError.TAKEN && state.mode == WorkspaceWindowMode.CREATE }
             val button: (@Composable (Modifier) -> Unit)? = when {
                 suggestion != null -> { modifier ->
                     NoticeButton(stringResource(Res.string.onboarding_workspace_use, suggestion), modifier) { actions.onUseSuggestion(suggestion) }
@@ -626,6 +660,21 @@ private fun ResultView(state: WorkspaceWindowState, compact: Boolean, actions: W
             )
         }
     }
+}
+
+/** « Impossible pour le moment. », then why when the app can tell. */
+@Composable
+private fun notAllowedText(reason: NotAllowedReason?): String {
+    val why = when (reason) {
+        null -> return stringResource(Res.string.onboarding_workspace_not_allowed)
+        NotAllowedReason.OFF -> Res.string.onboarding_workspace_refused_off
+        NotAllowedReason.NOT_ADMIN -> Res.string.onboarding_workspace_refused_not_admin
+        NotAllowedReason.LOCKED -> Res.string.onboarding_workspace_refused_locked
+        NotAllowedReason.OFFLINE -> Res.string.onboarding_workspace_refused_offline
+        NotAllowedReason.CARD -> Res.string.onboarding_workspace_refused_card
+        NotAllowedReason.BUSY -> Res.string.onboarding_workspace_refused_busy
+    }
+    return stringResource(Res.string.onboarding_workspace_not_allowed_because, stringResource(why))
 }
 
 @Composable

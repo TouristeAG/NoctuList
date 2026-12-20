@@ -3,6 +3,7 @@ package com.eventmanager.app.onboarding
 import com.eventmanager.app.onboarding.google.HttpReply
 import com.eventmanager.app.onboarding.workspace.DIRECTORY_USERS_URL
 import com.eventmanager.app.onboarding.workspace.DirectoryError
+import com.eventmanager.app.onboarding.workspace.NotAllowedReason
 import com.eventmanager.app.onboarding.workspace.NotResettableReason
 import com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions
 import com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome
@@ -10,6 +11,7 @@ import com.eventmanager.app.onboarding.workspace.WorkspaceDirectory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -28,6 +30,10 @@ class WorkspaceAccountActionsTest {
     private var gate: CompletableDeferred<Unit>? = null
     private var domains = listOf("x.org")
     private var onSend: (suspend (method: String) -> Unit)? = null
+    private var mailHangs = false
+
+    /** Addresses another card of the organisation already shows. */
+    private val otherCards = mutableSetOf<String>()
 
     private val actions = WorkspaceAccountActions(
         directory = WorkspaceDirectory { method, url, body ->
@@ -37,10 +43,16 @@ class WorkspaceAccountActionsTest {
             http.send(method, url, body)
         },
         saveCard = { _, ws -> log += "card ${ws.state}"; saved += ws; saveOk },
-        sendMail = { to, text -> log += "mail $to $text"; mailOk },
+        sendMail = { to, text ->
+            if (mailHangs) awaitCancellation()
+            log += "mail $to $text"
+            mailOk
+        },
         newPassword = { "Pw-1" },
         now = { clock++ },
         verifiedDomains = { domains },
+        otherCardHas = { personId, address -> personId != "p1" || address.lowercase() in otherCards },
+        mailTimeoutMs = 200L,
     )
 
     private fun person(ws: WorkspaceAccount = WorkspaceAccount(), status: OnboardingStatus = OnboardingStatus.ACTIVE) = OnboardingPerson(
@@ -93,7 +105,7 @@ class WorkspaceAccountActionsTest {
     fun anUnusedAccountFromALostAnswerIsAlreadyThere() = runBlocking {
         clock = nowMillis
         http.replies[DIRECTORY_USERS_URL] = taken
-        http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z")
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z", recovery = " Lea@Gmail.com ")
         assertEquals(WorkspaceCreateOutcome.AlreadyThere("lea.martin@x.org"), create())
         assertEquals(listOf("POST", "GET"), http.calls.map { it.method })
         assertTrue(saved.isEmpty())
@@ -106,16 +118,30 @@ class WorkspaceAccountActionsTest {
         http.replies[DIRECTORY_USERS_URL] = taken
         http.replies["$DIRECTORY_USERS_URL/lea.martin2%40x.org"] = NOT_FOUND_REPLY
         for (reply in listOf(
-            account(creation = "2026-12-19T09:59:00.000Z"),
-            account(creation = "2026-12-20T09:00:00.000Z", login = "2026-12-20T09:30:00.000Z"),
-            account(creation = "2026-12-20T09:00:00.000Z", admin = true),
-            account(creation = "2026-12-20T09:00:00.000Z", delegated = null),
-            account(creation = "2026-12-20T09:00:00.000Z", primary = "lea@x.org"),
+            account(creation = "2026-12-19T09:59:00.000Z", recovery = "lea@gmail.com"),
+            account(creation = "2026-12-20T09:00:00.000Z", login = "2026-12-20T09:30:00.000Z", recovery = "lea@gmail.com"),
+            account(creation = "2026-12-20T09:00:00.000Z", admin = true, recovery = "lea@gmail.com"),
+            account(creation = "2026-12-20T09:00:00.000Z", delegated = null, recovery = "lea@gmail.com"),
+            account(creation = "2026-12-20T09:00:00.000Z", primary = "lea@x.org", recovery = "lea@gmail.com"),
+            // Fresh and unused, but not made for this card: no personal address at Google, or another one.
+            account(creation = "2026-12-20T09:00:00.000Z"),
+            account(creation = "2026-12-20T09:00:00.000Z", recovery = "boss@gmail.com"),
             NOT_FOUND_REPLY,
         )) {
             http.replies[leaUrl] = reply
             assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, "lea.martin2@x.org"), create(), reply.body)
         }
+        assertTrue(saved.isEmpty())
+    }
+
+    @Test
+    fun aFreshAccountAnotherCardShowsIsNeverAlreadyThere() = runBlocking {
+        clock = nowMillis
+        otherCards += "lea.martin@x.org"
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z", recovery = "lea@gmail.com")
+        http.replies["$DIRECTORY_USERS_URL/lea.martin2%40x.org"] = NOT_FOUND_REPLY
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, "lea.martin2@x.org"), create())
         assertTrue(saved.isEmpty())
     }
 
@@ -150,22 +176,32 @@ class WorkspaceAccountActionsTest {
     @Test
     fun attachingAnUnusedAccountWritesTheCardThenMailsANewPassword() = runBlocking {
         clock = nowMillis
-        http.replies[leaUrl] = account(creation = "2026-12-20T09:00:00.000Z")
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:00:00.000Z", recovery = "LEA@gmail.com")
         assertEquals(WorkspaceCreateOutcome.Done(true, null), actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { "again $it" })
         assertEquals(listOf("http GET", "card CREATED", "http PUT", "mail lea@gmail.com again Pw-1", "card MAIL_SENT"), log)
         assertEquals(WorkspaceAccount(WorkspaceState.CREATED, "lea.martin@x.org", nowMillis, 0L), saved[0])
         assertEquals(WorkspaceState.MAIL_SENT, saved[1].state)
         // The card is now taken: no second attach, no create.
-        assertEquals(WorkspaceCreateOutcome.NotAllowed, actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it })
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it })
         assertEquals(1, http.calls.count { it.method == "PUT" })
     }
 
     @Test
-    fun attachingWithoutAPersonalMailShowsThePassword() = runBlocking {
+    fun attachingAnAccountNotMadeForThisCardResetsNothing() = runBlocking {
         clock = nowMillis
-        http.replies[leaUrl] = account(creation = "2026-12-20T09:00:00.000Z")
-        assertEquals(WorkspaceCreateOutcome.Done(false, "Pw-1"), actions.attach(person(), "lea.martin@x.org", "") { it })
-        assertEquals(listOf(WorkspaceState.CREATED), saved.map { it.state })
+        val otherOwner = WorkspaceCreateOutcome.NotResettable(NotResettableReason.OTHER_OWNER)
+        // Google holds no personal address, or another one than the card's: someone else's fresh account.
+        for (recovery in listOf(null, "", "boss@gmail.com")) {
+            http.replies[leaUrl] = account(creation = "2026-12-20T09:00:00.000Z", recovery = recovery)
+            assertEquals(otherOwner, actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it }, recovery)
+        }
+        // A card without a personal address can never prove the account is its own.
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:00:00.000Z", recovery = "lea@gmail.com")
+        assertEquals(otherOwner, actions.attach(person(), "lea.martin@x.org", "") { it })
+        // Another card (a namesake) already shows this address.
+        otherCards += "lea.martin@x.org"
+        assertEquals(otherOwner, actions.attach(person(), "Lea.Martin@x.org", "lea@gmail.com") { it })
+        noReset()
     }
 
     @Test
@@ -181,7 +217,7 @@ class WorkspaceAccountActionsTest {
             account(creation = "2026-12-01T09:00:00.000Z") to WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, null),
         )
         for ((reply, expected) in cases) {
-            http.replies[leaUrl] = reply
+            http.replies[leaUrl] = HttpReply(reply.status, reply.body.replace("}", ",\"recoveryEmail\":\"lea@gmail.com\"}"))
             assertEquals(expected, actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it }, reply.body)
         }
         assertEquals(
@@ -195,7 +231,7 @@ class WorkspaceAccountActionsTest {
         )
         noReset()
         assertEquals(
-            WorkspaceCreateOutcome.NotAllowed,
+            WorkspaceCreateOutcome.NotAllowed(),
             actions.attach(person(created), "lea.martin@x.org", "lea@gmail.com") { it },
         )
     }
@@ -204,8 +240,8 @@ class WorkspaceAccountActionsTest {
     fun aFailedCardWriteOnAttachResetsNothing() = runBlocking {
         clock = nowMillis
         saveOk = false
-        http.replies[leaUrl] = account(creation = "2026-12-20T09:00:00.000Z")
-        assertEquals(WorkspaceCreateOutcome.NotAllowed, actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it })
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:00:00.000Z", recovery = "lea@gmail.com")
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it })
         assertTrue(http.calls.none { it.method == "PUT" })
         assertTrue(log.none { it.startsWith("mail") })
     }
@@ -234,11 +270,11 @@ class WorkspaceAccountActionsTest {
         val first = async { create() }
         yield()
         val second = async { create() }
-        assertEquals(WorkspaceCreateOutcome.NotAllowed, second.await())
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.BUSY), second.await())
         open.complete(Unit)
         assertEquals(WorkspaceCreateOutcome.Done(true, null), first.await())
         // A later press with the same stale card does not create again either.
-        assertEquals(WorkspaceCreateOutcome.NotAllowed, create())
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), create())
         assertEquals(1, http.calls.count { it.method == "POST" })
     }
 
@@ -252,17 +288,22 @@ class WorkspaceAccountActionsTest {
         admin: Boolean? = false,
         delegated: Boolean? = false,
         creation: String = "2026-12-20T09:00:00.000Z",
+        recovery: String? = null,
     ): HttpReply {
         val parts = mutableListOf("\"kind\":\"admin#directory#user\"", "\"primaryEmail\":\"$primary\"", "\"creationTime\":\"$creation\"")
         if (login != null) parts += "\"lastLoginTime\":\"$login\""
         if (admin != null) parts += "\"isAdmin\":$admin"
         if (delegated != null) parts += "\"isDelegatedAdmin\":$delegated"
+        if (recovery != null) parts += "\"recoveryEmail\":\"$recovery\""
         parts += "\"changePasswordAtNextLogin\":true"
         return HttpReply(200, parts.joinToString(",", "{", "}"))
     }
 
-    private suspend fun resend(ws: WorkspaceAccount = created, status: OnboardingStatus = OnboardingStatus.ACTIVE) =
-        actions.resend(person(ws, status), "lea@gmail.com") { "again $it" }
+    private suspend fun resend(
+        ws: WorkspaceAccount = created,
+        status: OnboardingStatus = OnboardingStatus.ACTIVE,
+        personal: String = "lea@gmail.com",
+    ) = actions.resend(person(ws, status), personal) { "again $it" }
 
     private fun noReset() {
         assertTrue(http.calls.none { it.method == "PUT" }, "a password reset was sent")
@@ -273,8 +314,8 @@ class WorkspaceAccountActionsTest {
     @Test
     fun resendOnlyInCreatedOrMailSent() = runBlocking {
         http.replies[leaUrl] = account()
-        assertEquals(WorkspaceCreateOutcome.NotAllowed, resend(created.copy(state = WorkspaceState.DONE)))
-        assertEquals(WorkspaceCreateOutcome.NotAllowed, resend(WorkspaceAccount()))
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), resend(created.copy(state = WorkspaceState.DONE)))
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), resend(WorkspaceAccount()))
         assertTrue(http.calls.isEmpty())
         assertEquals(WorkspaceCreateOutcome.Done(true, null), resend())
         assertEquals(listOf("GET", "PUT"), http.calls.map { it.method })
@@ -282,6 +323,36 @@ class WorkspaceAccountActionsTest {
         assertEquals(leaUrl, http.calls[1].url)
         assertEquals(listOf("http GET", "http PUT", "mail lea@gmail.com again Pw-1", "card MAIL_SENT"), log)
         assertEquals(WorkspaceAccount(WorkspaceState.MAIL_SENT, "lea.martin@x.org", 5L, 100L), saved.single())
+    }
+
+    @Test
+    fun resendRefusesWhenTheCardsPersonalAddressChanged() = runBlocking {
+        http.replies[leaUrl] = account(recovery = "lea@gmail.com")
+        val changed = WorkspaceCreateOutcome.NotResettable(NotResettableReason.OTHER_ADDRESS)
+        assertEquals(changed, resend(personal = "someone@gmail.com"))
+        // The address was removed from the card since the creation.
+        assertEquals(changed, resend(personal = ""))
+        noReset()
+        // The same address, written otherwise, is the same address.
+        assertEquals(WorkspaceCreateOutcome.Done(true, null), resend(personal = " Lea@Gmail.com "))
+        assertEquals(1, http.calls.count { it.method == "PUT" })
+    }
+
+    @Test
+    fun resendWithoutAPersonalAddressShowsTheNewPassword() = runBlocking {
+        // Created without a personal address: Google holds none either.
+        http.replies[leaUrl] = account()
+        assertEquals(WorkspaceCreateOutcome.Done(false, "Pw-1"), resend(personal = ""))
+        assertEquals(listOf("GET", "PUT"), http.calls.map { it.method })
+        assertTrue(log.none { it.startsWith("mail") })
+        assertTrue(saved.isEmpty())
+    }
+
+    @Test
+    fun aMailThatNeverAnswersShowsThePassword() = runBlocking {
+        mailHangs = true
+        assertEquals(WorkspaceCreateOutcome.Done(false, "Pw-1"), create())
+        assertEquals(listOf(WorkspaceState.CREATED), saved.map { it.state })
     }
 
     @Test
@@ -357,9 +428,9 @@ class WorkspaceAccountActionsTest {
         // An account that would otherwise move the card to DONE.
         http.default = HttpReply(200, "{\"lastLoginTime\":\"2026-12-01T10:00:00.000Z\",\"changePasswordAtNextLogin\":false}")
         for (status in listOf(OnboardingStatus.ARCHIVED, OnboardingStatus.DELETED)) {
-            assertEquals(WorkspaceCreateOutcome.NotAllowed, resend(status = status))
+            assertEquals(WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.CARD), resend(status = status))
             assertFalse(actions.refresh(person(created, status)))
-            assertEquals(WorkspaceCreateOutcome.NotAllowed, actions.create(person(status = status), "Léa", "Martin", "lea.martin@x.org", "lea@gmail.com") { it })
+            assertEquals(WorkspaceCreateOutcome.NotAllowed(NotAllowedReason.CARD), actions.create(person(status = status), "Léa", "Martin", "lea.martin@x.org", "lea@gmail.com") { it })
         }
         assertTrue(http.calls.isEmpty())
         assertTrue(saved.isEmpty())

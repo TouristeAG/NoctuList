@@ -19,8 +19,11 @@ fun interface WorkspaceHttp {
     suspend fun send(method: String, url: String, body: String?): HttpReply
 }
 
-/** [INVALID]: Google refuses the address itself ("Invalid Input: primary_user_email"). */
-enum class DirectoryError { NO_CONSENT, NOT_ADMIN, TAKEN, DOMAIN, INVALID, LICENSES, API_DISABLED, NETWORK, NOT_FOUND, FAILED }
+/**
+ * [INVALID]: Google refuses the address itself ("Invalid Input: primary_user_email"). [BUSY]: Google's rate or quota
+ * limit, to try again a moment later.
+ */
+enum class DirectoryError { NO_CONSENT, NOT_ADMIN, TAKEN, DOMAIN, INVALID, LICENSES, API_DISABLED, NETWORK, NOT_FOUND, BUSY, FAILED }
 
 sealed interface DirectoryResult<out T> {
     data class Ok<T>(val value: T) : DirectoryResult<T>
@@ -41,7 +44,8 @@ data class NewWorkspaceUser(
 /**
  * What [WorkspaceDirectory.get] reads of an account. [lastLoginMillis] is 0 when the person never signed in and -1
  * when Google gave no readable time. [creationMillis] is 0 when unknown. A missing admin flag is read as an admin,
- * so an answer without it never lets a password be reset.
+ * so an answer without it never lets a password be reset. [recoveryEmail] is the personal address given at the
+ * creation, "" when there is none.
  */
 data class WorkspaceUserInfo(
     val lastLoginMillis: Long,
@@ -50,12 +54,13 @@ data class WorkspaceUserInfo(
     val isDelegatedAdmin: Boolean = false,
     val creationMillis: Long = 0L,
     val primaryEmail: String = "",
+    val recoveryEmail: String = "",
 )
 
 const val DIRECTORY_USERS_URL = "https://admin.googleapis.com/admin/directory/v1/users"
 
 /** The fields [WorkspaceDirectory.get] asks for, and nothing else. */
-internal const val USER_FIELDS = "primaryEmail,lastLoginTime,changePasswordAtNextLogin,isAdmin,isDelegatedAdmin,creationTime"
+internal const val USER_FIELDS = "primaryEmail,lastLoginTime,changePasswordAtNextLogin,isAdmin,isDelegatedAdmin,creationTime,recoveryEmail"
 
 /** The Admin SDK Directory calls this part needs, as the signed-in admin. Logs nothing. */
 class WorkspaceDirectory(private val http: WorkspaceHttp) {
@@ -145,6 +150,7 @@ internal fun parseUserInfo(body: String): WorkspaceUserInfo? {
         isDelegatedAdmin = flag("isDelegatedAdmin") ?: true,
         creationMillis = time("creationTime")?.coerceAtLeast(0L) ?: 0L,
         primaryEmail = (json["primaryEmail"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty(),
+        recoveryEmail = (json["recoveryEmail"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty(),
     )
 }
 
@@ -171,6 +177,7 @@ private val DOMAIN_MESSAGE = Regex("""domain (name )?(not found|does not exist|i
 private val LICENSE_MESSAGE = Regex("""licen[cs]e|user limit""", RegexOption.IGNORE_CASE)
 private val SCOPE_REASONS = setOf("insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT")
 private val API_REASONS = setOf("accessNotConfigured", "SERVICE_DISABLED")
+private val BUSY_REASONS = setOf("rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded")
 
 /**
  * The error of a refused Directory call, read from Google's JSON error (`error.code`, `error.message`, the
@@ -190,6 +197,7 @@ fun directoryError(reply: HttpReply): DirectoryError {
         status == 404 -> DirectoryError.NOT_FOUND
         status == 409 || "duplicate" in error.reasons -> DirectoryError.TAKEN
         error.reasons.any { it in API_REASONS } -> DirectoryError.API_DISABLED
+        status == 429 || (status == 403 && error.reasons.any { it in BUSY_REASONS }) -> DirectoryError.BUSY
         status == 401 || error.reasons.any { it in SCOPE_REASONS } || "insufficient_scope" in reply.authenticate ->
             DirectoryError.NO_CONSENT
         status == 412 || "limitExceeded" in error.reasons || LICENSE_MESSAGE.containsMatchIn(error.message) -> DirectoryError.LICENSES

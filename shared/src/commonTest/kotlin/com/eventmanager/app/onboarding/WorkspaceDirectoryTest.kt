@@ -118,6 +118,14 @@ class WorkspaceDirectoryTest {
         assertEquals(DirectoryError.API_DISABLED, err(googleError(403, "Access Not Configured.", "SERVICE_DISABLED")))
         assertEquals(DirectoryError.LICENSES, err(googleError(412, "Domain user limit reached.", "conditionNotMet")))
         assertEquals(DirectoryError.LICENSES, err(googleError(403, "Limit exceeded.", "limitExceeded", errorDomain = "usageLimits")))
+        // Google's rate and quota answers are a 403 too: not a question of being administrator.
+        assertEquals(DirectoryError.BUSY, err(googleError(403, "Rate Limit Exceeded", "rateLimitExceeded", errorDomain = "usageLimits")))
+        assertEquals(DirectoryError.BUSY, err(googleError(403, "User Rate Limit Exceeded", "userRateLimitExceeded", errorDomain = "usageLimits")))
+        assertEquals(
+            DirectoryError.BUSY,
+            err(googleError(403, "Quota exceeded for quota metric 'Queries' of service 'admin.googleapis.com'.", "quotaExceeded", errorDomain = "usageLimits")),
+        )
+        assertEquals(DirectoryError.BUSY, err(googleError(429, "Too Many Requests", "rateLimitExceeded", errorDomain = "usageLimits")))
         assertEquals(DirectoryError.LICENSES, err(googleError(400, "No available licenses for this product.", "invalid")))
         assertEquals(DirectoryError.NETWORK, err(HttpReply(0, "")))
         assertEquals(DirectoryError.FAILED, err(googleError(500, "Backend Error", "backendError")))
@@ -141,17 +149,17 @@ class WorkspaceDirectoryTest {
             HttpReply(
                 200,
                 """{"primaryEmail":"Lea.Martin@x.org","lastLoginTime":"2026-12-01T10:00:00.000Z","changePasswordAtNextLogin":false,""" +
-                    """"isAdmin":false,"isDelegatedAdmin":false,"creationTime":"2026-11-30T10:00:00.000Z"}""",
+                    """"isAdmin":false,"isDelegatedAdmin":false,"creationTime":"2026-11-30T10:00:00.000Z","recoveryEmail":" Lea@Gmail.com "}""",
             ),
         )
         val dir = WorkspaceDirectory(http)
         assertEquals(
-            DirectoryResult.Ok(WorkspaceUserInfo(1796119200000L, false, false, false, 1796032800000L, "Lea.Martin@x.org")),
+            DirectoryResult.Ok(WorkspaceUserInfo(1796119200000L, false, false, false, 1796032800000L, "Lea.Martin@x.org", "Lea@Gmail.com")),
             dir.get("léa martin@x.org"),
         )
         assertEquals("GET", http.calls.single().method)
         assertEquals(
-            "$DIRECTORY_USERS_URL/l%C3%A9a%20martin%40x.org?fields=primaryEmail,lastLoginTime,changePasswordAtNextLogin,isAdmin,isDelegatedAdmin,creationTime",
+            "$DIRECTORY_USERS_URL/l%C3%A9a%20martin%40x.org?fields=primaryEmail,lastLoginTime,changePasswordAtNextLogin,isAdmin,isDelegatedAdmin,creationTime,recoveryEmail",
             http.calls.single().url,
         )
         http.default = HttpReply(

@@ -264,7 +264,7 @@ internal fun OnboardingAccountBlock(
         },
         onLink = { confirmLink = it },
         workspace = person.workspace.takeIf { workspaceOn || it.state != WorkspaceState.NONE }?.let {
-            WorkspaceRowModel(it.state, it.email.trim(), it.mailAt, canCreate = viewModel.workspaceCreationSupported())
+            WorkspaceRowModel(it.state, it.email.trim(), it.mailAt, canCreate = viewModel.workspaceCreationSupported(), switchOn = workspaceOn)
         },
         onWorkspace = onWorkspace,
     )
@@ -778,12 +778,16 @@ private fun DuplicateBanner(
     }
 }
 
-/** What the Workspace row shows: the card's state and address, and whether this device can create. */
+/**
+ * What the Workspace row shows: the card's state and address, whether this device can create, and whether the
+ * creation switch is on (off, a card that already has an account keeps its row without the action).
+ */
 internal data class WorkspaceRowModel(
     val state: WorkspaceState,
     val email: String,
     val mailAt: Long,
     val canCreate: Boolean,
+    val switchOn: Boolean = true,
 )
 
 /**
@@ -818,7 +822,7 @@ private fun WorkspaceRow(
         WorkspaceState.NONE -> stringResource(Res.string.onboarding_workspace_create)
         WorkspaceState.CREATED, WorkspaceState.MAIL_SENT -> stringResource(Res.string.onboarding_workspace_resend)
         WorkspaceState.DONE -> null
-    }?.takeIf { model.canCreate }
+    }?.takeIf { model.canCreate && model.switchOn }
     // The mail never went out: sending it is the next thing to do.
     val primary = state != WorkspaceState.MAIL_SENT
     val icon = if (state == WorkspaceState.NONE) Icons.Outlined.PersonAdd else Icons.AutoMirrored.Outlined.Send
@@ -865,7 +869,7 @@ private fun WorkspaceRow(
                 else Modifier.padding(start = buttonsIndent, top = 2.dp).offset(x = (-12).dp),
             )
         }
-        if (!model.canCreate && state != WorkspaceState.DONE) {
+        if (model.switchOn && !model.canCreate && state != WorkspaceState.DONE) {
             InfoLine(
                 text = stringResource(Res.string.onboarding_workspace_from_computer),
                 icon = Icons.Outlined.Computer,
