@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -81,6 +82,7 @@ import com.eventmanager.app.resources.onboarding_column_menu_cd
 import com.eventmanager.app.resources.onboarding_column_move_left
 import com.eventmanager.app.resources.onboarding_column_move_right
 import com.eventmanager.app.resources.onboarding_column_rename
+import com.eventmanager.app.resources.onboarding_select_all
 import com.eventmanager.app.resources.settings_more_options_cd
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -102,6 +104,8 @@ internal class OnboardingBoardContent(
     val nameOf: (OnboardingPerson) -> String,
     /** Where each person's NoctuList account stands, for the card's label. */
     val accountOf: (OnboardingPerson) -> AccountDisplay = { AccountDisplay.NONE },
+    /** The selection mode and the cards picked in it. */
+    val selection: BoardSelection = BoardSelection.NONE,
 )
 
 /** Everything a click on the board can do. Each one is ignored by the board while it is read-only. */
@@ -115,6 +119,14 @@ internal class OnboardingBoardActions(
     val onAddColumn: () -> Unit,
     /** A tap on a card's « À valider » label: opens the review window of its form. */
     val onReviewAccount: (OnboardingPerson) -> Unit = {},
+    /** « Sélectionner » in a card's menu: the selection mode starts with that card. */
+    val onSelect: (OnboardingPerson) -> Unit = {},
+    /** A click on a card while the board selects. */
+    val onToggleSelected: (OnboardingPerson) -> Unit = {},
+    /** « Tout sélectionner » in a column's menu, with the column's cards as shown. */
+    val onSelectColumn: (BoardColumn) -> Unit = {},
+    val onArchivePerson: (OnboardingPerson) -> Unit = {},
+    val onDeletePerson: (OnboardingPerson) -> Unit = {},
 )
 
 /**
@@ -235,6 +247,8 @@ internal fun OnboardingBoardPager(
                                 onRename = { actions.onRenameColumn(boardColumn.column) },
                                 onMove = { by -> actions.onMoveColumn(boardColumn.column, by) },
                                 onDelete = { actions.onDeleteColumn(boardColumn.column) },
+                                canSelectAll = boardColumn.cards.isNotEmpty(),
+                                onSelectAll = { actions.onSelectColumn(boardColumn) },
                                 description = stringResource(Res.string.onboarding_column_menu_cd, boardColumn.column.name),
                                 iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
@@ -360,6 +374,8 @@ internal fun OnboardingBoardColumn(
                 onRename = { actions.onRenameColumn(column.column) },
                 onMove = { by -> actions.onMoveColumn(column.column, by) },
                 onDelete = { actions.onDeleteColumn(column.column) },
+                canSelectAll = column.cards.isNotEmpty(),
+                onSelectAll = { actions.onSelectColumn(column) },
             )
         }
         LazyColumn(
@@ -373,13 +389,19 @@ internal fun OnboardingBoardColumn(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(column.cards, key = { it.id }) { person ->
+                val selecting = content.selection.active
                 OnboardingCard(
                     person = person,
                     name = content.nameOf(person),
                     account = content.accountOf(person),
                     checks = content.checks,
                     enabled = enabled,
-                    onOpen = { actions.onOpen(person) },
+                    onOpen = { if (selecting) actions.onToggleSelected(person) else actions.onOpen(person) },
+                    selecting = selecting,
+                    selected = person.id in content.selection.ids,
+                    onSelect = { actions.onSelect(person) },
+                    onArchive = { actions.onArchivePerson(person) },
+                    onDelete = { actions.onDeletePerson(person) },
                     onReviewAccount = { actions.onReviewAccount(person) },
                     onToggleCheck = { checkId, on -> actions.onToggleCheck(person, checkId, on) },
                     moveTargets = targets,
@@ -428,6 +450,8 @@ private fun ColumnMenu(
     onRename: () -> Unit,
     onMove: (by: Int) -> Unit,
     onDelete: () -> Unit,
+    canSelectAll: Boolean,
+    onSelectAll: () -> Unit,
     description: String = stringResource(Res.string.settings_more_options_cd),
     iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     buttonModifier: Modifier = Modifier.size(40.dp),
@@ -448,6 +472,15 @@ private fun ColumnMenu(
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.onboarding_select_all)) },
+                enabled = canSelectAll,
+                onClick = {
+                    open = false
+                    onSelectAll()
+                },
+            )
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.onboarding_column_rename)) },
                 onClick = {

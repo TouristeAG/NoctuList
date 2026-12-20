@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.onboarding
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,11 +27,15 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,7 +52,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -65,8 +78,12 @@ import com.eventmanager.app.resources.onboarding_badge_expired
 import com.eventmanager.app.resources.onboarding_badge_form_sent
 import com.eventmanager.app.resources.onboarding_badge_refused
 import com.eventmanager.app.resources.onboarding_badge_to_review
+import com.eventmanager.app.resources.onboarding_archive
+import com.eventmanager.app.resources.onboarding_delete
 import com.eventmanager.app.resources.onboarding_move_to
 import com.eventmanager.app.resources.onboarding_no_name
+import com.eventmanager.app.resources.onboarding_select
+import com.eventmanager.app.resources.settings_more_options_cd
 import com.eventmanager.app.ui.components.settings.PillTone
 import com.eventmanager.app.ui.components.settings.pillColors
 import org.jetbrains.compose.resources.stringResource
@@ -79,10 +96,13 @@ private const val DISABLED_CHIP_ALPHA = 0.55f
 
 /**
  * One person on the board: initials, name, a dot while unseen, then one chip per follow-up check.
- * A click on the card calls [onOpen]; a click on a chip toggles that check only. The menu moves the
- * card to one of [moveTargets]. [enabled] false keeps the card readable and opens it, but disables
- * the chips and the menu. [dragModifier] goes between the card's click handler and its content, so a
- * press taken by a chip or the menu never reaches it.
+ * A click on the card calls [onOpen]; a click on a chip toggles that check only. The menu selects the
+ * card, moves it to one of [moveTargets], archives or deletes it. [enabled] false keeps the card
+ * readable and opens it, but disables the chips and the menu. [dragModifier] goes between the card's
+ * click handler and its content, so a press taken by a chip or the menu never reaches it.
+ *
+ * While the board is [selecting], the menu gives way to a round mark, filled when [selected], and the
+ * chips and the account label stop acting: a click anywhere on the card is the board's to take.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -100,11 +120,17 @@ fun OnboardingCard(
     account: AccountDisplay = AccountDisplay.NONE,
     /** A tap on the « À valider » label; the rest of the card still opens the fiche. */
     onReviewAccount: () -> Unit = {},
+    selecting: Boolean = false,
+    selected: Boolean = false,
+    onSelect: () -> Unit = {},
+    onArchive: () -> Unit = {},
+    onDelete: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < 0.5f
     val shown = name.ifBlank { stringResource(Res.string.onboarding_no_name) }
     val unseen = !person.seen
+    val outline by animateColorAsState(if (selecting && selected) scheme.primary else Color.Transparent)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -112,6 +138,20 @@ fun OnboardingCard(
             .clip(CardShape)
             .background(if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest)
             .then(if (dark) Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), CardShape) else Modifier)
+            // The selected outline, drawn over the content so it never moves it.
+            .drawWithContent {
+                drawContent()
+                if (outline.alpha > 0f) {
+                    val width = 2.dp.toPx()
+                    drawRoundRect(
+                        color = outline,
+                        topLeft = Offset(width / 2, width / 2),
+                        size = Size(size.width - width, size.height - width),
+                        cornerRadius = CornerRadius(12.dp.toPx() - width / 2),
+                        style = Stroke(width = width),
+                    )
+                }
+            }
             .clickable(onClick = onOpen)
             // Inside the click handler and around the chips and the menu: the chips and the menu
             // see a press first, then the drag, then the click.
@@ -151,10 +191,17 @@ fun OnboardingCard(
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(8.dp).clip(CircleShape).background(scheme.primary))
             }
-            if (moveTargets.isNotEmpty()) {
-                MoveMenu(enabled = enabled, targets = moveTargets, onMoveTo = onMoveTo)
+            if (selecting) {
+                SelectMark(selected)
             } else {
-                Spacer(Modifier.width(8.dp))
+                CardMenu(
+                    enabled = enabled,
+                    targets = moveTargets,
+                    onSelect = onSelect,
+                    onMoveTo = onMoveTo,
+                    onArchive = onArchive,
+                    onDelete = onDelete,
+                )
             }
         }
         if (checks.isNotEmpty()) {
@@ -167,7 +214,8 @@ fun OnboardingCard(
                     CheckChip(
                         label = check.name,
                         on = on,
-                        enabled = enabled,
+                        enabled = enabled && !selecting,
+                        dimmed = !enabled,
                         onToggle = { onToggleCheck(check.id, !on) },
                     )
                 }
@@ -177,7 +225,7 @@ fun OnboardingCard(
             AccountLabel(
                 account,
                 Modifier.padding(top = if (checks.isEmpty()) 0.dp else 4.dp, bottom = 8.dp),
-                onClick = onReviewAccount.takeIf { account == AccountDisplay.TO_REVIEW },
+                onClick = onReviewAccount.takeIf { account == AccountDisplay.TO_REVIEW && !selecting },
             )
         }
     }
@@ -226,8 +274,47 @@ private fun AccountLabel(account: AccountDisplay, modifier: Modifier = Modifier,
     }
 }
 
+/** The round mark that replaces the menu while the board selects: an empty ring, or filled with a tick. */
 @Composable
-private fun MoveMenu(enabled: Boolean, targets: List<OnboardingColumn>, onMoveTo: (String) -> Unit) {
+private fun SelectMark(selected: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val fill by animateColorAsState(if (selected) scheme.primary else Color.Transparent)
+    val ring by animateColorAsState(if (selected) scheme.primary else scheme.outline)
+    val tick by animateFloatAsState(if (selected) 1f else 0f)
+    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(fill)
+                .border(2.dp, ring, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (tick > 0f) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = scheme.onPrimary,
+                    modifier = Modifier.size(14.dp).scale(tick).alpha(tick),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The card's ⋮: « Sélectionner », the columns it can move to, then « Archiver » and « Supprimer ».
+ * Archive and delete do what the fiche's buttons do; the screen asks before a delete.
+ */
+@Composable
+private fun CardMenu(
+    enabled: Boolean,
+    targets: List<OnboardingColumn>,
+    onSelect: () -> Unit,
+    onMoveTo: (String) -> Unit,
+    onArchive: () -> Unit,
+    onDelete: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         // No tint on the icon: the button's own colours dim it while it is disabled.
@@ -239,36 +326,66 @@ private fun MoveMenu(enabled: Boolean, targets: List<OnboardingColumn>, onMoveTo
         ) {
             Icon(
                 Icons.Filled.MoreVert,
-                contentDescription = stringResource(Res.string.onboarding_move_to),
+                contentDescription = stringResource(Res.string.settings_more_options_cd),
                 modifier = Modifier.size(18.dp),
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Text(
-                stringResource(Res.string.onboarding_move_to),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            val scheme = MaterialTheme.colorScheme
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.onboarding_select)) },
+                leadingIcon = { Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                onClick = {
+                    open = false
+                    onSelect()
+                },
             )
-            targets.forEach { target ->
-                DropdownMenuItem(
-                    text = { Text(target.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    onClick = {
-                        open = false
-                        onMoveTo(target.id)
-                    },
+            if (targets.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = scheme.outlineVariant)
+                Text(
+                    stringResource(Res.string.onboarding_move_to),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 )
+                targets.forEach { target ->
+                    DropdownMenuItem(
+                        text = { Text(target.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        onClick = {
+                            open = false
+                            onMoveTo(target.id)
+                        },
+                    )
+                }
             }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = scheme.outlineVariant)
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.onboarding_archive)) },
+                leadingIcon = { Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                onClick = {
+                    open = false
+                    onArchive()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.onboarding_delete), color = scheme.error) },
+                leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = scheme.error, modifier = Modifier.size(20.dp)) },
+                onClick = {
+                    open = false
+                    onDelete()
+                },
+            )
         }
     }
 }
 
 /**
  * A follow-up chip: outlined when off, filled with the OK pill colours and a tick when on. The
- * visible chip is small; its touch area is 40 dp tall. Dimmed while the board is read-only.
+ * visible chip is small; its touch area is 40 dp tall. [dimmed] while the board is read-only; not
+ * [enabled] without being dimmed while the board selects, where a click goes to the card.
  */
 @Composable
-private fun CheckChip(label: String, on: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+private fun CheckChip(label: String, on: Boolean, enabled: Boolean, dimmed: Boolean, onToggle: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val ok = pillColors(PillTone.OK)
     val interaction = remember { MutableInteractionSource() }
@@ -288,7 +405,7 @@ private fun CheckChip(label: String, on: Boolean, enabled: Boolean, onToggle: ()
     ) {
         Row(
             modifier = Modifier
-                .alpha(if (enabled) 1f else DISABLED_CHIP_ALPHA)
+                .alpha(if (dimmed) DISABLED_CHIP_ALPHA else 1f)
                 .clip(ChipShape)
                 .then(
                     if (on) {

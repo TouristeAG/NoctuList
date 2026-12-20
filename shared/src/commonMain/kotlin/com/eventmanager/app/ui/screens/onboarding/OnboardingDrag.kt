@@ -5,13 +5,21 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -28,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
@@ -36,7 +45,10 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.eventmanager.app.onboarding.BoardColumn
 import com.eventmanager.app.onboarding.OnboardingPerson
 import kotlinx.coroutines.isActive
@@ -56,7 +68,11 @@ internal class DraggedCard(
     val grab: Offset,
     val widthPx: Int,
     val session: Int,
-)
+    /** Every card the drag carries, in board order: the selection when the grabbed card is in it, else the card. */
+    val group: List<OnboardingPerson> = listOf(person),
+) {
+    val groupIds: Set<String> = group.mapTo(LinkedHashSet()) { it.id }
+}
 
 /** The insertion line, in the board container's pixels. [shift] moves it by half a gap: -1 up, +1 down. */
 internal data class DropSlot(val left: Float, val right: Float, val y: Float, val shift: Int, val top: Float, val bottom: Float)
@@ -84,7 +100,10 @@ internal class OnboardingDragState {
     var singleColumn = false
     var fullColumns: List<BoardColumn> = emptyList()
     var shownColumns: List<BoardColumn> = emptyList()
-    var onDrop: (person: OnboardingPerson, columnId: String, before: OnboardingPerson?, after: OnboardingPerson?) -> Unit =
+    /** What a drag starting on a card carries; the card alone by default. */
+    var groupOf: (OnboardingPerson) -> List<OnboardingPerson> = { listOf(it) }
+    /** [people] in board order, to land one after the other between [before] and [after]. */
+    var onDrop: (people: List<OnboardingPerson>, columnId: String, before: OnboardingPerson?, after: OnboardingPerson?) -> Unit =
         { _, _, _, _ -> }
 
     var container: LayoutCoordinates? = null
@@ -111,7 +130,7 @@ internal class OnboardingDragState {
 
     fun isTarget(columnId: String): Boolean = target?.columnId == columnId
 
-    fun isDragging(personId: String): Boolean = dragged?.person?.id == personId
+    fun isDragging(personId: String): Boolean = dragged?.groupIds?.contains(personId) == true
 
     fun isActive(session: Int): Boolean = dragged?.session == session
 
@@ -124,7 +143,8 @@ internal class OnboardingDragState {
         if (!inColumn) return null
         session++
         pointer = box.localPositionOf(card, at)
-        dragged = DraggedCard(person, columnId, grab, card.size.width, session)
+        val group = groupOf(person).takeIf { carried -> carried.any { it.id == person.id } } ?: listOf(person)
+        dragged = DraggedCard(person, columnId, grab, card.size.width, session, group)
         refresh()
         return session
     }
@@ -141,7 +161,10 @@ internal class OnboardingDragState {
         if (isActive(session)) finish()
     }
 
-    /** Ends the drag and moves the card, unless it is outside every column or lands where it was. */
+    /**
+     * Ends the drag and moves the cards, unless it is outside every column or leaves them where they
+     * were. Cards of the group gone from the board meanwhile are left out.
+     */
     fun drop(session: Int) {
         val card = dragged?.takeIf { it.session == session } ?: return
         val hit = hit()
@@ -151,10 +174,13 @@ internal class OnboardingDragState {
         val from = fullColumns.firstOrNull { column -> column.cards.any { it.id == id } } ?: return
         if (from.column.id != card.fromColumnId) return
         val full = fullColumns.firstOrNull { it.column.id == hit.target.columnId }?.cards ?: return
-        val slot = fullListTarget(hit.target, hit.bounds.cardIds, full, id)
-        if (dropKeepsPlace(slot, from.column.id, full, id)) return
-        val (before, after) = dropNeighbours(slot, full, id)
-        onDrop(from.cards.first { it.id == id }, hit.target.columnId, before, after)
+        val current = fullColumns.flatMap { it.cards }.associateBy { it.id }
+        val people = card.group.mapNotNull { current[it.id] }
+        val ids = card.groupIds
+        val slot = fullListTarget(hit.target, hit.bounds.cardIds, full, ids)
+        if (dropKeepsPlace(slot, full, people.map { it.id })) return
+        val (before, after) = dropNeighbours(slot, full, ids)
+        onDrop(people, hit.target.columnId, before, after)
     }
 
     /** Called after each new snapshot: a card deleted or moved elsewhere meanwhile ends the drag. */
@@ -235,15 +261,15 @@ internal class OnboardingDragState {
         }
         val only = candidates.singleOrNull()?.first
         val x = if (singleColumn && only != null) p.x.coerceIn(only.left, only.right) else p.x
-        val target = dropTarget(x, p.y, candidates.map { it.first }, card.person.id) ?: return null
+        val target = dropTarget(x, p.y, candidates.map { it.first }, card.groupIds) ?: return null
         val (bounds, list) = candidates.first { it.first.columnId == target.columnId }
         return Hit(target, bounds, list)
     }
 
     private fun slotOf(hit: Hit): DropSlot {
         val bounds = hit.bounds
-        val draggedId = dragged?.person?.id
-        val shown = bounds.cardIds.indices.filter { bounds.cardIds[it] != draggedId }
+        val draggedIds = dragged?.groupIds.orEmpty()
+        val shown = bounds.cardIds.indices.filter { bounds.cardIds[it] !in draggedIds }
         val index = hit.target.index
         val (y, shift) = when {
             shown.isEmpty() -> hit.list.top to 1
@@ -260,7 +286,7 @@ private class CardCoordinates {
     var value: LayoutCoordinates? = null
 }
 
-/** The card in place while it is dragged: drawn at 35 %. Read in the layer block, so no recomposition. */
+/** A card in place while it is dragged, alone or with the selection: drawn at 35 %. Read in the layer block, so no recomposition. */
 internal fun Modifier.onboardingDragFade(state: OnboardingDragState?, personId: String): Modifier =
     if (state == null) this else graphicsLayer { alpha = if (state.isDragging(personId)) DRAGGED_ALPHA else 1f }
 
@@ -359,6 +385,9 @@ internal fun BoxScope.OnboardingDragOverlay(state: OnboardingDragState, content:
         },
     )
     val targets = content.columns.map { it.column }.filter { it.id != card.fromColumnId }
+    val count = card.group.size
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.surface.luminance() < 0.5f
     Box(
         Modifier
             .align(Alignment.TopStart)
@@ -367,21 +396,64 @@ internal fun BoxScope.OnboardingDragOverlay(state: OnboardingDragState, content:
                 translationX = state.pointer.x - card.grab.x
                 translationY = state.pointer.y - card.grab.y
                 rotationZ = 2f
+                clip = false
+            },
+    ) {
+        // Several cards: two sheets peek out under the grabbed one, then a count in the corner.
+        if (count > 1) {
+            listOf(10.dp, 5.dp).forEach { by ->
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .offset(x = by, y = by)
+                        .graphicsLayer {
+                            shadowElevation = 2.dp.toPx()
+                            shape = GhostShape
+                            clip = true
+                        }
+                        .background(if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest)
+                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), GhostShape),
+                )
+            }
+        }
+        Box(
+            Modifier.graphicsLayer {
                 shadowElevation = 8.dp.toPx()
                 shape = GhostShape
                 clip = false
             },
-    ) {
-        OnboardingCard(
-            person = card.person,
-            name = content.nameOf(card.person),
-            account = content.accountOf(card.person),
-            checks = content.checks,
-            enabled = false,
-            onOpen = {},
-            onToggleCheck = { _, _ -> },
-            moveTargets = targets,
-            onMoveTo = {},
-        )
+        ) {
+            OnboardingCard(
+                person = card.person,
+                name = content.nameOf(card.person),
+                account = content.accountOf(card.person),
+                checks = content.checks,
+                enabled = false,
+                onOpen = {},
+                onToggleCheck = { _, _ -> },
+                moveTargets = targets,
+                onMoveTo = {},
+                selecting = content.selection.active,
+                selected = card.person.id in content.selection.ids,
+            )
+        }
+        if (count > 1) {
+            Text(
+                count.toString(),
+                style = centeredLabelStyle(12.sp, 16.sp),
+                fontWeight = FontWeight.Bold,
+                color = scheme.onPrimary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 8.dp, y = (-8).dp)
+                    .graphicsLayer { shadowElevation = 4.dp.toPx(); shape = CircleShape; clip = true }
+                    .background(scheme.primary)
+                    .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
+                    .wrapContentHeight(Alignment.CenterVertically)
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
+            )
+        }
     }
 }
