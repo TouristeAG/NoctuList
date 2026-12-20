@@ -1,49 +1,45 @@
 /*
- * NoctuList public pages — shared "Sunset Mist" theme (light + dark).
- * Colours mirror ColorThemes.SUNSET_MIST in the app; Nunito is served from this site so no
- * visitor IP ever reaches a third-party font CDN.
+ * NoctuList public pages: shared clean theme (light + dark), spec 2026-12-20.
+ * Text uses each device's own system font, so no visitor IP ever reaches a font CDN.
  */
 
-@font-face { font-family: "Nunito"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/nunito-400.ttf") format("truetype"); }
-@font-face { font-family: "Nunito"; font-weight: 600; font-style: normal; font-display: swap; src: url("/fonts/nunito-600.ttf") format("truetype"); }
-@font-face { font-family: "Nunito"; font-weight: 700; font-style: normal; font-display: swap; src: url("/fonts/nunito-700.ttf") format("truetype"); }
-@font-face { font-family: "Nunito"; font-weight: 800; font-style: normal; font-display: swap; src: url("/fonts/nunito-800.ttf") format("truetype"); }
-
+/* Clean style (spec 2026-12-20): neutral grounds that follow the background, one action colour
+   (the logo orange, darkened so white text passes 4.5:1), translucent blocks with no shadow. */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #f4f7fb;
-  --bg-glow-1: rgba(232, 74, 42, 0.10);
-  --bg-glow-2: rgba(79, 127, 168, 0.16);
-  --surface: #f8fafd;
-  --card: rgba(255, 255, 255, 0.88);
+  --bg-glow-1: rgba(232, 74, 42, 0.06);
+  --bg-glow-2: rgba(79, 127, 168, 0.10);
+  --surface: #f7f9fc;
+  --card: rgba(255, 255, 255, 0.84);
   --card-solid: #ffffff;
-  --container: #ebf0f6;
-  --container-high: #e4eaf1;
-  --field: #ffffff;
-  --on: #151b23;
-  --muted: #3d4a57;
-  --subtle: #667788;
-  --line: rgba(102, 119, 136, 0.24);
-  --line-strong: #becbd8;
-  --primary: #e84a2a;
+  --container: #eef1f5;
+  --container-high: #e5e9ef;
+  --field: rgba(20, 24, 31, 0.05);
+  --on: #14181f;
+  --muted: #3f4955;
+  --subtle: #5e6875;
+  --line: rgba(20, 24, 31, 0.09);
+  --line-strong: rgba(20, 24, 31, 0.18);
+  --primary: #d33d1b;
   --on-primary: #ffffff;
-  --primary-container: #ffdbd2;
-  --on-primary-container: #5c1205;
-  --secondary: #4f7fa8;
+  --primary-container: #eef1f5;
+  --on-primary-container: #14181f;
+  --secondary: #5e6875;
   --on-secondary: #ffffff;
-  --secondary-container: #d6e9fa;
-  --on-secondary-container: #073351;
-  --tertiary-container: #f2ded9;
-  --on-tertiary-container: #4d241a;
-  --error: #ba1a1a;
-  --error-container: #ffdad6;
-  --on-error-container: #410002;
-  --success: #2e7d4f;
-  --success-container: #d4f0de;
-  --on-success-container: #0b3a1f;
-  --focus: rgba(232, 74, 42, 0.35);
-  --shadow: 0 18px 40px rgba(21, 27, 35, 0.08), 0 2px 8px rgba(21, 27, 35, 0.05);
+  --secondary-container: #eef1f5;
+  --on-secondary-container: #14181f;
+  --tertiary-container: #eef1f5;
+  --on-tertiary-container: #14181f;
+  --error: #c4271b;
+  --error-container: rgba(196, 39, 27, 0.09);
+  --on-error-container: #8e1b12;
+  --success: #1a7f45;
+  --success-container: rgba(26, 127, 69, 0.10);
+  --on-success-container: #135c33;
+  --focus: rgba(20, 24, 31, 0.28);
+  --shadow: none;
   --topo-0: rgba(232, 74, 42, 0.30);
   --topo-1: rgba(79, 127, 168, 0.34);
   --topo-2: rgba(179, 93, 74, 0.22);
@@ -54,37 +50,37 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0a1018;
-  --bg-glow-1: rgba(255, 181, 159, 0.10);
-  --bg-glow-2: rgba(168, 210, 243, 0.10);
+  --bg-glow-1: rgba(255, 181, 159, 0.06);
+  --bg-glow-2: rgba(168, 210, 243, 0.06);
   --surface: #0d141d;
-  --card: rgba(22, 33, 45, 0.88);
-  --card-solid: #16212d;
-  --container: #16212d;
-  --container-high: #1f2b38;
-  --field: #101923;
-  --on: #dce7f3;
-  --muted: #b9c9d9;
-  --subtle: #8799ab;
-  --line: rgba(135, 153, 171, 0.22);
-  --line-strong: #334353;
-  --primary: #ffb59f;
-  --on-primary: #5d1508;
-  --primary-container: #9b2f1b;
-  --on-primary-container: #ffdbd2;
-  --secondary: #a8d2f3;
-  --on-secondary: #003352;
-  --secondary-container: #1e658f;
-  --on-secondary-container: #d6e9fa;
-  --tertiary-container: #77524a;
-  --on-tertiary-container: #ffdbd2;
-  --error: #ffb4ab;
-  --error-container: #93000a;
-  --on-error-container: #ffdad6;
-  --success: #7dd3a0;
-  --success-container: #1d4d33;
-  --on-success-container: #d4f0de;
-  --focus: rgba(255, 181, 159, 0.40);
-  --shadow: 0 18px 44px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --card: rgba(17, 24, 34, 0.84);
+  --card-solid: #111822;
+  --container: #19222e;
+  --container-high: #212b38;
+  --field: rgba(238, 242, 247, 0.08);
+  --on: #eef2f7;
+  --muted: #c2ccd7;
+  --subtle: #95a1af;
+  --line: rgba(238, 242, 247, 0.10);
+  --line-strong: rgba(238, 242, 247, 0.20);
+  --primary: #d33d1b;
+  --on-primary: #ffffff;
+  --primary-container: #19222e;
+  --on-primary-container: #eef2f7;
+  --secondary: #95a1af;
+  --on-secondary: #0a1018;
+  --secondary-container: #19222e;
+  --on-secondary-container: #eef2f7;
+  --tertiary-container: #19222e;
+  --on-tertiary-container: #eef2f7;
+  --error: #ff8a80;
+  --error-container: rgba(255, 138, 128, 0.12);
+  --on-error-container: #ffb4ab;
+  --success: #4cd483;
+  --success-container: rgba(76, 212, 131, 0.12);
+  --on-success-container: #9be8b8;
+  --focus: rgba(238, 242, 247, 0.38);
+  --shadow: none;
   --topo-0: rgba(255, 181, 159, 0.55);
   --topo-1: rgba(168, 210, 243, 0.50);
   --topo-2: rgba(225, 177, 167, 0.40);
@@ -93,9 +89,12 @@
 }
 
 :root {
-  --radius: 20px;
+  --radius: 22px;
   --radius-sm: 12px;
   --radius-pill: 999px;
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -105,7 +104,8 @@ html, body { margin: 0; min-height: 100%; }
    the window below the content in the previous theme. */
 html { background: var(--bg); }
 body {
-  font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font);
+  letter-spacing: -0.01em;
   color: var(--on);
   -webkit-font-smoothing: antialiased;
   transition: color 0.25s ease;
@@ -153,65 +153,63 @@ body::before {
   gap: 12px;
   max-width: var(--page-max, 560px);
   margin: 0 auto;
-  padding: 16px 16px 0;
+  padding: 14px 16px 0;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  font-weight: 800;
+  font-weight: 500;
   font-size: 0.95rem;
-  color: var(--on);
+  color: var(--subtle);
 }
 .brand img {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   object-fit: contain;
   flex: 0 0 auto;
 }
 .brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.topbar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.topbar-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 
 .icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--line);
+  border: 0;
   background: var(--card);
   color: var(--on);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
 }
-.icon-btn:hover { border-color: var(--primary); }
-.icon-btn:active { transform: scale(0.96); }
+.icon-btn:hover { background: var(--card-solid); }
 .icon-btn svg { width: 18px; height: 18px; }
 
 .lang-select {
   appearance: none;
   -webkit-appearance: none;
-  height: 38px;
+  height: 40px;
   background-color: var(--card);
   color: var(--on);
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius-pill);
   padding: 0 30px 0 14px;
   font: inherit;
-  font-size: 0.82rem;
-  font-weight: 800;
+  font-size: 0.85rem;
+  font-weight: 600;
   cursor: pointer;
-  background-image: linear-gradient(45deg, transparent 50%, var(--primary) 50%),
-    linear-gradient(135deg, var(--primary) 50%, transparent 50%);
+  background-image: linear-gradient(45deg, transparent 50%, var(--subtle) 50%),
+    linear-gradient(135deg, var(--subtle) 50%, transparent 50%);
   background-position: calc(100% - 15px) calc(50% + 1px), calc(100% - 10px) calc(50% + 1px);
   background-size: 5px 5px, 5px 5px;
   background-repeat: no-repeat;
 }
-.lang-select:hover { border-color: var(--primary); }
+.lang-select:hover { background-color: var(--card-solid); }
 
 /* ---------- Layout ---------- */
 .page {
@@ -224,48 +222,51 @@ body::before {
 
 .card {
   background: var(--card);
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius);
   padding: 28px 24px;
-  box-shadow: var(--shadow);
 }
 @media (max-width: 420px) {
   .card { padding: 22px 18px; }
 }
 
-h1 { margin: 0 0 8px; font-size: 1.7rem; font-weight: 800; text-align: center; letter-spacing: -0.01em; }
-h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
-.meta, .muted { color: var(--muted); text-align: center; line-height: 1.5; }
-.lead { color: var(--muted); text-align: center; line-height: 1.5; margin: 0 0 4px; }
+h1 { margin: 0 0 8px; font-size: 1.9rem; font-weight: 600; text-align: center; letter-spacing: -0.03em; line-height: 1.15; }
+h2 { margin: 0; font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; }
+.meta, .muted { color: var(--subtle); text-align: center; line-height: 1.5; }
+.lead { color: var(--subtle); text-align: center; line-height: 1.5; margin: 0 0 4px; }
 
 /* ---------- Fields ---------- */
 label {
   display: block;
   margin: 16px 0 0;
   font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--muted);
+  font-weight: 500;
+  color: var(--subtle);
 }
-input, textarea, select.field {
+input, textarea, select.field, .ns-select.field {
   width: 100%;
   margin-top: 6px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   background: var(--field);
   color: var(--on);
   font: inherit;
-  font-weight: 600;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  font-size: 1rem;
+  font-weight: 400;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 input::placeholder, textarea::placeholder { color: var(--subtle); font-weight: 400; }
-input:focus, textarea:focus, select.field:focus {
+input:focus, textarea:focus, select.field:focus, .ns-select.field:focus-visible, .ns-select.field[aria-expanded="true"] {
   outline: none;
-  border-color: var(--primary);
+  border-color: var(--line-strong);
   box-shadow: 0 0 0 3px var(--focus);
 }
 input[aria-invalid="true"] { border-color: var(--error); }
-select.field {
+/* The browser's own autofill tint (yellow in Firefox, pale blue in Chrome) hides the field colour. */
+input:autofill { filter: none; }
+input:-webkit-autofill { -webkit-text-fill-color: var(--on); box-shadow: 0 0 0 100px var(--field) inset; caret-color: var(--on); }
+select.field, .ns-select.field {
   appearance: none;
   -webkit-appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--subtle) 50%),
@@ -275,33 +276,71 @@ select.field {
   background-repeat: no-repeat;
   padding-right: 36px;
 }
-.hint { margin: 6px 0 0; font-size: 0.78rem; font-weight: 600; color: var(--subtle); line-height: 1.4; }
+.hint { margin: 6px 0 0; font-size: 0.8rem; font-weight: 400; color: var(--subtle); line-height: 1.4; }
 
 /* ---------- Buttons ---------- */
+/* Orange is for the main action of a screen only; every other button is ink on a quiet fill. */
 .primary, .ghost, .tonal, .danger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   width: 100%;
+  min-height: 50px;
   margin-top: 18px;
-  padding: 13px 16px;
-  border-radius: var(--radius-sm);
+  padding: 13px 18px;
+  border-radius: var(--radius-pill);
   border: 0;
   font: inherit;
-  font-weight: 800;
+  font-size: 1rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: filter 0.15s ease, transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
-.primary { background: var(--primary); color: var(--on-primary); }
-.primary:hover { filter: brightness(1.05); }
-.tonal { background: var(--secondary-container); color: var(--on-secondary-container); }
-.tonal:hover { filter: brightness(1.03); }
-.ghost { background: transparent; color: var(--primary); border: 1px solid var(--line-strong); }
-.ghost:hover { border-color: var(--primary); }
-.danger { background: transparent; color: var(--error); border: 1px solid var(--line-strong); }
-.primary:active, .ghost:active, .tonal:active, .danger:active { transform: scale(0.99); }
+.primary { position: relative; overflow: hidden; isolation: isolate; background: var(--primary); color: var(--on-primary); }
+.primary:hover { filter: brightness(1.06); }
+.tonal { background: var(--field); color: var(--on); }
+.tonal:hover { background: var(--line-strong); }
+.ghost { background: transparent; color: var(--on); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ghost:hover { background: var(--field); }
+.danger { background: transparent; color: var(--error); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.danger:hover { background: var(--error-container); }
 .primary:disabled, .ghost:disabled, .tonal:disabled, .danger:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+
+/* Motion: every button gives a little under the finger and springs back. */
+.primary, .ghost, .tonal, .danger, .icon-btn, .lang-select {
+  transition: transform 0.35s var(--spring), background-color 0.2s ease, color 0.2s ease, filter 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.primary:active:not(:disabled), .ghost:active:not(:disabled), .tonal:active:not(:disabled), .danger:active:not(:disabled) {
+  transform: scale(0.965);
+  transition-duration: 0.08s;
+}
+.icon-btn:active { transform: scale(0.9); transition-duration: 0.08s; }
+.icon-btn svg { transition: transform 0.6s var(--spring); }
+.icon-btn:active svg { transform: rotate(-40deg); }
+/* A soft light passes over the main button when the pointer arrives. */
+.primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.28) 50%, transparent 70%);
+  transform: translateX(-110%);
+}
+@media (hover: hover) {
+  .primary:hover:not(:disabled)::after { transform: translateX(110%); transition: transform 0.75s var(--out); }
+}
+/* While the main button works: a small spinner before its label. */
+.primary.busy { pointer-events: none; }
+.primary.busy::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #fff;
+  animation: nl-spin 0.7s linear infinite;
+}
 button:focus-visible, a:focus-visible, select:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -311,65 +350,109 @@ button:focus-visible, a:focus-visible, select:focus-visible {
   border: 0;
   padding: 0;
   font: inherit;
-  font-weight: 700;
-  color: var(--primary);
+  font-weight: 500;
+  color: var(--on);
   cursor: pointer;
   text-decoration: underline;
+  text-decoration-color: var(--line-strong);
   text-underline-offset: 3px;
 }
+.link-btn:hover { text-decoration-color: currentColor; }
 
 /* ---------- Feedback ---------- */
-.error {
+.error, .notice, .success {
   margin-top: 14px;
-  padding: 10px 14px;
+  padding: 12px 14px;
   border-radius: var(--radius-sm);
-  background: var(--error-container);
-  color: var(--on-error-container);
-  font-weight: 700;
-  font-size: 0.9rem;
+  font-weight: 500;
+  font-size: 0.92rem;
   line-height: 1.4;
 }
-.notice {
-  margin-top: 14px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
-  font-weight: 700;
-  font-size: 0.9rem;
-  line-height: 1.4;
-}
-.success {
-  margin-top: 14px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--success-container);
-  color: var(--on-success-container);
-  font-weight: 700;
-  font-size: 0.9rem;
-  line-height: 1.4;
-}
+.error { background: var(--error-container); color: var(--on-error-container); }
+.notice { background: var(--field); color: var(--on); }
+.success { background: var(--success-container); color: var(--on-success-container); }
 .spinner {
   width: 26px;
   height: 26px;
   margin: 8px auto;
   border-radius: 50%;
-  border: 3px solid var(--line-strong);
-  border-top-color: var(--primary);
+  border: 3px solid var(--line);
+  border-top-color: var(--on);
   animation: nl-spin 0.8s linear infinite;
 }
 @keyframes nl-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .spinner { animation-duration: 2.4s; }
-  * { scroll-behavior: auto !important; }
 }
 
 .site-footer {
   position: relative;
   z-index: 1;
   text-align: center;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.78rem;
+  font-weight: 400;
   color: var(--subtle);
   padding: 0 16px 28px;
+}
+
+/* ---------- Drop-downs drawn by the site (ns-select.js) ----------
+   The real <select> stays in the page for the scripts; people use the button and the list. */
+.ns-native { position: absolute !important; width: 1px !important; height: 1px !important; margin: 0 !important; padding: 0 !important; opacity: 0; pointer-events: none; overflow: hidden; }
+.ns-select { text-align: start; cursor: pointer; }
+.ns-select.field { display: block; }
+.ns-select.field.empty { color: var(--subtle); }
+.ns-select-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-menu {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: max(var(--radius-sm), 0px);
+  background: var(--card-solid);
+  color: var(--on);
+  box-shadow: 0 0 0 1px var(--line), 0 14px 40px -10px rgba(10, 16, 24, 0.3);
+  font-size: 0.95rem;
+  font-weight: 400;
+  outline: none;
+  transform-origin: 50% 0;
+  animation: ns-menu-in 0.26s var(--spring) both;
+}
+.ns-menu.up { transform-origin: 50% 100%; }
+.ns-menu.closing { animation: ns-menu-out 0.14s ease-in forwards; }
+@keyframes ns-menu-in { from { opacity: 0; transform: scale(0.94) translateY(-6px); } }
+@keyframes ns-menu-out { to { opacity: 0; transform: scale(0.97); } }
+.ns-option {
+  position: relative;
+  padding: 10px 38px 10px 12px;
+  border-radius: max(calc(var(--radius-sm) - 6px), 0px);
+  white-space: nowrap;
+  cursor: pointer;
+  animation: ns-option-in 0.3s var(--out) both;
+}
+.ns-option:nth-child(2) { animation-delay: 0.02s; }
+.ns-option:nth-child(3) { animation-delay: 0.04s; }
+.ns-option:nth-child(4) { animation-delay: 0.06s; }
+.ns-option:nth-child(n + 5) { animation-delay: 0.08s; }
+@keyframes ns-option-in { from { opacity: 0; transform: translateY(-4px); } }
+.ns-option.active { background: var(--field); }
+.ns-option.placeholder { color: var(--subtle); }
+.ns-option[aria-selected="true"] { font-weight: 600; }
+.ns-option[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  width: 6px;
+  height: 11px;
+  margin-top: -8px;
+  border: solid var(--primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ns-menu, .ns-menu.closing, .ns-option { animation: none; }
 }

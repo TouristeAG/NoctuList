@@ -27,7 +27,7 @@ import {
   uploadBytes,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 import { EMULATOR_PORTS, isLocalDev, loadConfig, parseOrgPath } from "./firebase-env.js?v=portal-1";
-import { applyStaticI18n, bindLanguageSelect, currentLang, t } from "./portal-i18n.js?v=pwa-1";
+import { applyStaticI18n, authLang, bindLanguageSelect, currentLang, serverLang, t } from "./portal-i18n.js?v=nst-2";
 import {
   DATE_RE,
   EMAIL_RE,
@@ -229,7 +229,7 @@ async function submitAll() {
       ...profile,
       photoPath,
       consent: true,
-      lang: currentLang(),
+      lang: serverLang(),
       submittedAt: serverTimestamp(),
       lastModified: Date.now(),
     });
@@ -338,7 +338,7 @@ async function main() {
     connectFirestoreEmulator(db, location.hostname, EMULATOR_PORTS.firestore);
     connectStorageEmulator(storage, location.hostname, EMULATOR_PORTS.storage);
   }
-  auth.languageCode = currentLang();
+  auth.languageCode = authLang();
 
   try {
     const snap = await getDoc(doc(db, "orgs", path.orgId, "volunteerSignupForms", path.id));

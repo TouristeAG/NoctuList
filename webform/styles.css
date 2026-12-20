@@ -3,12 +3,12 @@
 .people-heading {
   margin: 26px 0 0;
   font-size: 1rem;
-  font-weight: 800;
+  font-weight: 600;
 }
 .quota-legend {
   margin: 8px 0 0;
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--muted);
   letter-spacing: 0.01em;
   line-height: 1.45;
@@ -17,7 +17,7 @@
 .access-label {
   margin: 0;
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--muted);
 }
 textarea {
@@ -51,14 +51,14 @@ label.comments { margin-top: 20px; }
   padding: 6px 12px;
   font: inherit;
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
   user-select: none;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .chip::before {
   content: "+";
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
   opacity: 0.65;
 }
@@ -67,7 +67,7 @@ label.comments { margin-top: 20px; }
   background: var(--primary);
   color: var(--on-primary);
   border-color: transparent;
-  font-weight: 800;
+  font-weight: 600;
 }
 .chip.on::before { content: "✓"; opacity: 1; }
 .chip.full {
