@@ -28,6 +28,12 @@ interface GoogleUserApiAuth {
 
     /** The Google account this credential belongs to, when it is known; null otherwise. */
     fun accountEmail(): String? = null
+
+    /**
+     * Removes this credential from the device, with its granted scopes and account, so the next use asks for a
+     * Google account again. Only the Workspace account creation's own credential does anything here.
+     */
+    fun forget() {}
 }
 
 sealed class DriveConsentResult {

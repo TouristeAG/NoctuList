@@ -59,6 +59,14 @@ class DesktopGoogleUserApiAuth(
 
     override fun requestInitializer(): HttpRequestInitializer? = loadCredential()
 
+    /** Only the Workspace credential: the sign-in one, used by the Drive import and the Forms and Sheets, stays. */
+    override fun forget() {
+        if (!workspace) return
+        forgetStoredCredential(tokenDir, userId)
+        runCatching { settings.setWorkspaceGoogleScopes(emptySet()) }
+        runCatching { settings.setWorkspaceGoogleAccount("") }
+    }
+
     private fun buildFlow(scopes: List<String>): GoogleAuthorizationCodeFlow? {
         val clientId = settings.getFirebaseWebClientId().trim()
         val clientSecret = settings.getFirebaseWebClientSecret().trim()
@@ -203,6 +211,13 @@ class DesktopGoogleUserApiAuth(
 
     private fun jsonQuote(value: String): String =
         "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+}
+
+/** Deletes the credential stored under [userId] in [tokenDir]; any other credential there stays. Never throws. */
+internal fun forgetStoredCredential(tokenDir: java.io.File, userId: String) {
+    runCatching {
+        com.google.api.client.auth.oauth2.StoredCredential.getDefaultDataStore(FileDataStoreFactory(tokenDir)).delete(userId)
+    }.onFailure { AppLogger.w(TAG, "Could not remove a Google credential: ${it::class.simpleName}") }
 }
 
 actual fun createGoogleUserApiAuth(platformContext: PlatformContext?): GoogleUserApiAuth {

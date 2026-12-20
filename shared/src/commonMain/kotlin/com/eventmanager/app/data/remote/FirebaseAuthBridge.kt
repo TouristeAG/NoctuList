@@ -24,9 +24,21 @@ object FirebaseAuthBridge {
         return platformSignInWithGoogleTokens(idToken, accessToken, platformContext)
     }
 
+    /** Told after each [signOut], whatever path signed out; a listener never stops another. */
+    private val signOutListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    fun addSignOutListener(listener: () -> Unit) {
+        signOutListeners += listener
+    }
+
+    fun removeSignOutListener(listener: () -> Unit) {
+        signOutListeners -= listener
+    }
+
     suspend fun signOut() {
         runCatching { platformSignOut() }
         runCatching { Firebase.auth.signOut() }
+        signOutListeners.forEach { runCatching { it() } }
     }
 
     fun currentUserId(): String? =

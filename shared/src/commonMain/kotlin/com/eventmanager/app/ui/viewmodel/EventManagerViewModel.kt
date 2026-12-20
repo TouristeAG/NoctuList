@@ -939,6 +939,8 @@ class EventManagerViewModel(
             settings.setFirebaseOrgViewMode(FirebaseOrgViewMode.SINGLE)
             settings.setFirebaseOrgId(trimmed)
             settings.setFirebaseLastSingleOrgId(trimmed)
+            // Another organisation: nothing of the previous one's Workspace session stays on this device.
+            if (previousOrg != trimmed) forgetWorkspaceSession()
             if (purgeOtherOrgs) {
                 repository.deleteAllDataNotInOrgs(listOf(trimmed))
             }
@@ -2773,7 +2775,11 @@ class EventManagerViewModel(
     
     private val updateDownloader: UpdateDownloader? = platformContext?.let { UpdateDownloader(it) }
 
+    /** Declared before [init], which registers it: Firebase signed out, by whatever path. */
+    private val workspaceSignOutListener: () -> Unit = { forgetWorkspaceSession() }
+
     init {
+        com.eventmanager.app.data.remote.FirebaseAuthBridge.addSignOutListener(workspaceSignOutListener)
         // Before any sync: an outdated version must learn of a mandatory update as early as possible.
         startUpdateChecks()
         loadData()
@@ -2916,6 +2922,7 @@ class EventManagerViewModel(
     
     override fun onCleared() {
         super.onCleared()
+        com.eventmanager.app.data.remote.FirebaseAuthBridge.removeSignOutListener(workspaceSignOutListener)
         // The app is going away: no booth photo outlives it.
         if (photoBoothSessionHolderLazy.isInitialized()) photoBoothSessionHolder.endSessionOnQuit()
         com.eventmanager.app.email.SiteMailRelay.install(null)
@@ -5085,8 +5092,23 @@ class EventManagerViewModel(
         return runCatching { workspaceGoogleAuth.accountEmail() }.getOrNull()
     }
 
-    /** The runs of the Workspace windows, held here so a result outlives its window until the admin has read it. */
+    /**
+     * The runs of the Workspace windows, held here so a result outlives its window until the admin has read it. A
+     * run is only shown on the board of its own organisation, and only inside the admin area.
+     */
     val workspaceRuns = com.eventmanager.app.onboarding.workspace.WorkspaceRuns(viewModelScope)
+
+    /**
+     * The organisation changed or Firebase signed out: the next admin may be someone else. Every Workspace run is
+     * dropped (a password not read yet included: « Renvoyer le mail » gives a new one), and the Workspace's own
+     * Google credential is removed, so the next admin chooses their own Google account. An idle return to the
+     * welcome screen keeps both.
+     */
+    private fun forgetWorkspaceSession() {
+        workspaceRuns.clear()
+        // The token store is a file: off the main thread.
+        viewModelScope.launch(Dispatchers.IO) { runCatching { workspaceGoogleAuth.forget() } }
+    }
 
     /** The simulated Workspace is on (the test session with a scenario file): the screens say so. */
     val workspaceSimulated: Boolean get() = workspaceSimulation != null
