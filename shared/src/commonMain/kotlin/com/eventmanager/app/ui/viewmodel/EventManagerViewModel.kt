@@ -594,6 +594,20 @@ class EventManagerViewModel(
 
     private val onboardingGoogleAuth by lazy { createGoogleUserApiAuth(platformContext) }
 
+    /**
+     * The simulated Workspace of the isolated desktop test session ([com.eventmanager.app.onboarding.workspace.createWorkspaceSimulation]),
+     * null everywhere else. When it is there, every Workspace call, consent and welcome mail of the Intégration goes
+     * to it instead of Google; nothing else of the app changes.
+     */
+    private val workspaceSimulation by lazy {
+        if (platformContext?.isDesktop != true) {
+            null
+        } else {
+            com.eventmanager.app.onboarding.workspace.createWorkspaceSimulation { line -> AppLogger.d("WorkspaceSimulation", line) }
+                ?.also { AppLogger.i("WorkspaceSimulation", "simulated Workspace on") }
+        }
+    }
+
     private val _settingsPageRequest = MutableStateFlow<com.eventmanager.app.ui.components.settings.nav.SettingsPageId?>(null)
 
     /** A settings page another screen asked to open; the settings screen opens it, then consumes it. */
@@ -5021,10 +5035,41 @@ class EventManagerViewModel(
     /** This device can create a Workspace account: a computer with the Google sign-in that hands out a token. */
     fun workspaceCreationSupported(): Boolean = platformContext?.isDesktop == true && onboardingGoogleAuth.isSupported
 
+    /** The simulated Workspace is on (the test session with a scenario file): the screens say so. */
+    val workspaceSimulated: Boolean get() = workspaceSimulation != null
+
+    /** The simulated Workspace's domains, for its marker; empty when its scenario cannot be read. */
+    fun workspaceSimulationDomains(): List<String> = workspaceSimulation?.scenario()?.domains.orEmpty()
+
+    /** The simulated Workspace keeps the welcome mail to itself: nothing really goes out. */
+    fun workspaceMailSimulated(): Boolean =
+        workspaceSimulation?.mail() == com.eventmanager.app.onboarding.workspace.SimulatedMail.SIMULATED
+
+    /**
+     * Simulation only: the person behind the card's account signs in for the first time and chooses a password,
+     * then the card is read again at once (« Compte actif »). Same guards as any Workspace write.
+     */
+    suspend fun simulateWorkspaceFirstSignIn(personId: String): Boolean {
+        val simulation = workspaceSimulation ?: return false
+        val service = workspaceWritableService() ?: return false
+        val person = workspaceActiveCard(service, personId) ?: return false
+        val address = person.workspace.email.trim().takeIf { it.isNotEmpty() } ?: return false
+        if (!withContext(Dispatchers.IO) { simulation.markSignedIn(address) }) return false
+        synchronized(workspaceRefreshedAt) { workspaceRefreshedAt.remove(personId) }
+        // A read already running for this card makes this one give up: the card follows at its next opening.
+        withContext(Dispatchers.IO) { workspaceActions(service).refresh(person) }
+        return true
+    }
+
     /** What the signed-in admin's Google consent on this device allows (accounts, groups and units). */
     fun workspaceConsentLevel(): com.eventmanager.app.onboarding.workspace.WorkspaceConsent {
         if (!workspaceCreationSupported()) return com.eventmanager.app.onboarding.workspace.WorkspaceConsent.NONE
-        val granted = runCatching { onboardingGoogleAuth.grantedScopes() }.getOrDefault(emptySet())
+        val simulation = workspaceSimulation
+        val granted = if (simulation != null) {
+            runCatching { simulation.grantedScopes() }.getOrDefault(emptySet())
+        } else {
+            runCatching { onboardingGoogleAuth.grantedScopes() }.getOrDefault(emptySet())
+        }
         return com.eventmanager.app.onboarding.workspace.workspaceConsent(granted)
     }
 
@@ -5039,7 +5084,13 @@ class EventManagerViewModel(
      */
     suspend fun requestWorkspaceConsent(): Boolean {
         workspaceWritableService() ?: return false
-        onboardingGoogleAuth.requestScopes(com.eventmanager.app.data.remote.InstitutionGoogleWebOAuth.WORKSPACE_SCOPES)
+        val simulation = workspaceSimulation
+        if (simulation != null) {
+            // The simulated consent page: no browser, no Google account.
+            withContext(Dispatchers.IO) { simulation.requestConsent() }
+        } else {
+            onboardingGoogleAuth.requestScopes(com.eventmanager.app.data.remote.InstitutionGoogleWebOAuth.WORKSPACE_SCOPES)
+        }
         return workspaceConsentGranted()
     }
 
@@ -5056,7 +5107,7 @@ class EventManagerViewModel(
     }
 
     private fun workspaceDirectory() = com.eventmanager.app.onboarding.workspace.WorkspaceDirectory(
-        com.eventmanager.app.onboarding.workspace.GoogleDirectoryHttp(onboardingGoogleAuth),
+        workspaceSimulation?.http ?: com.eventmanager.app.onboarding.workspace.GoogleDirectoryHttp(onboardingGoogleAuth),
     )
 
     /** The volunteer profile the card is linked to, when it still exists. */
@@ -5131,7 +5182,13 @@ class EventManagerViewModel(
                         _onboardingService.value === service && signupAdminActionsAllowed() && service.setWorkspace(personId, workspace)
                     },
                     sendMail = { to, text ->
-                        sendPlainMail(to, workspaceMailSubject, text) == com.eventmanager.app.email.FormMailResult.SENT
+                        when (workspaceSimulation?.mail()) {
+                            // Simulated Workspace: the mail is kept back and reported sent, or fails on purpose.
+                            com.eventmanager.app.onboarding.workspace.SimulatedMail.SIMULATED -> true
+                            com.eventmanager.app.onboarding.workspace.SimulatedMail.FAIL -> false
+                            com.eventmanager.app.onboarding.workspace.SimulatedMail.REAL, null ->
+                                sendPlainMail(to, workspaceMailSubject, text) == com.eventmanager.app.email.FormMailResult.SENT
+                        }
                     },
                     newPassword = { com.eventmanager.app.portal.PortalPasswordGenerator.generate() },
                     now = { System.currentTimeMillis() },
