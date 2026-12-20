@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Which press started a run, so a window opened again shows it the same way. */
-enum class WorkspaceRunKind { CREATE, ATTACH, RESEND, FINISH }
+/** Which press started a run, so a window opened again shows it the same way. [RETRY]: « Réessayer » after a run. */
+enum class WorkspaceRunKind { CREATE, ATTACH, RESEND, FINISH, RETRY }
 
 /**
  * One card's Workspace run: what started it, at which [address], whether it is [running] and at which [step], and
@@ -24,8 +24,19 @@ data class WorkspaceRun(
     val kept: WorkspaceCreateOutcome? = null,
     /** A window shows this run now. */
     val shown: Boolean = true,
+    /** Grows with each run of the card, so a window applies each outcome once. */
+    val seq: Long = 0L,
+    /** The press of the first run, for the window's title: a retry keeps it. */
+    val primary: WorkspaceRunKind = kind,
+    /** The card's name and the personal address the mail went to, for a window shown after the card left. */
+    val name: String = "",
+    val mailTo: String = "",
 ) {
-    override fun toString(): String = "WorkspaceRun(kind=$kind, running=$running, outcome=$outcome, kept=${kept != null})"
+    /** Still going on, or a password the admin has not read yet. */
+    val needsReading: Boolean
+        get() = running || outcome?.hasPassword == true || kept != null
+
+    override fun toString(): String = "WorkspaceRun(kind=$kind, running=$running, seq=$seq, outcome=$outcome, kept=${kept != null})"
 }
 
 /** The outcome carries a temporary password the admin must still see. */
@@ -40,6 +51,7 @@ val WorkspaceCreateOutcome.hasPassword: Boolean
  */
 class WorkspaceRuns(private val scope: CoroutineScope) {
     private val _runs = MutableStateFlow<Map<String, WorkspaceRun>>(emptyMap())
+    private var counter = 0L
     val runs: StateFlow<Map<String, WorkspaceRun>> = _runs.asStateFlow()
 
     /**
@@ -50,6 +62,8 @@ class WorkspaceRuns(private val scope: CoroutineScope) {
         personId: String,
         kind: WorkspaceRunKind,
         address: String,
+        name: String = "",
+        mailTo: String = "",
         after: (WorkspaceCreateOutcome) -> Unit = {},
         block: suspend (onStep: (WorkspaceStep) -> Unit) -> WorkspaceCreateOutcome,
     ): Boolean {
@@ -59,7 +73,9 @@ class WorkspaceRuns(private val scope: CoroutineScope) {
             if (before?.running == true) return@update map
             started = true
             val kept = before?.outcome?.takeIf { it.hasPassword } ?: before?.kept
-            map + (personId to WorkspaceRun(kind, address, running = true, kept = kept))
+            val primary = if (kind == WorkspaceRunKind.RETRY) before?.primary ?: WorkspaceRunKind.FINISH else kind
+            counter += 1
+            map + (personId to WorkspaceRun(kind, address, running = true, kept = kept, seq = counter, primary = primary, name = name, mailTo = mailTo))
         }
         if (!started) return false
         scope.launch {
@@ -90,10 +106,7 @@ class WorkspaceRuns(private val scope: CoroutineScope) {
      */
     fun windowGone(personId: String) = _runs.update { map ->
         val run = map[personId] ?: return@update map
-        when {
-            run.running || run.outcome?.hasPassword == true || run.kept != null -> map + (personId to run.copy(shown = false))
-            else -> map - personId
-        }
+        if (run.needsReading) map + (personId to run.copy(shown = false)) else map - personId
     }
 
     /** The admin closed the window: what it showed is read. A run still going on is kept. */
@@ -103,6 +116,5 @@ class WorkspaceRuns(private val scope: CoroutineScope) {
     }
 
     /** The cards whose run is going on or holds a password not read yet, and no window shows. */
-    fun waiting(): Set<String> =
-        _runs.value.filterValues { !it.shown && (it.running || it.outcome?.hasPassword == true || it.kept != null) }.keys
+    fun waiting(): Set<String> = _runs.value.filterValues { !it.shown && it.needsReading }.keys
 }

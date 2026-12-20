@@ -50,11 +50,11 @@ internal fun WorkspaceSimulationTag(modifier: Modifier = Modifier) {
 }
 
 /**
- * The band that says the simulated Workspace acts here: what it means, and its domain (what the NoctuSpace
- * settings must list). [domains] empty: the scenario file cannot be read.
+ * The band that says the simulated Workspace acts here: what it means, and its domain (taken from the scenario,
+ * never from the organisation's settings). [domains] empty: the scenario file cannot be read. [note]: one more line.
  */
 @Composable
-internal fun WorkspaceSimulationBanner(domains: List<String>, modifier: Modifier = Modifier) {
+internal fun WorkspaceSimulationBanner(domains: List<String>, modifier: Modifier = Modifier, note: String? = null) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier.fillMaxWidth().clip(SimulationShape).background(scheme.tertiaryContainer.copy(alpha = 0.55f))
@@ -86,6 +86,14 @@ internal fun WorkspaceSimulationBanner(domains: List<String>, modifier: Modifier
                     stringResource(Res.string.onboarding_workspace_sim_domains, domains.joinToString(", ")),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            if (note != null) {
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )

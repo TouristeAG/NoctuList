@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Info
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -44,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,16 +81,20 @@ import com.eventmanager.app.onboarding.workspace.WorkspaceConsent
 import com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome
 import com.eventmanager.app.onboarding.workspace.WorkspaceFollowUp
 import com.eventmanager.app.onboarding.workspace.WorkspaceGroup
+import com.eventmanager.app.onboarding.workspace.WorkspaceGroups
 import com.eventmanager.app.onboarding.workspace.WorkspaceOrgUnit
+import com.eventmanager.app.onboarding.workspace.WorkspaceRunKind
 import com.eventmanager.app.onboarding.workspace.WorkspaceStep
 import com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress
 import com.eventmanager.app.onboarding.workspace.groupChoice
 import com.eventmanager.app.onboarding.workspace.savedUnitIn
 import com.eventmanager.app.onboarding.workspace.suggestionNumber
+import com.eventmanager.app.onboarding.workspace.workspaceNamesUsable
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.DialogWindowFollowsScreenSize
 import com.eventmanager.app.ui.components.OneTimePasswordBox
 import com.eventmanager.app.ui.components.settings.PillTone
+import com.eventmanager.app.ui.components.settings.nav.SettingsPageId
 import com.eventmanager.app.ui.components.settings.pillColors
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.CancellationException
@@ -106,16 +113,16 @@ private val GROUPS_MAX_HEIGHT = 300.dp
 /** Where Google explains how to turn the Admin SDK API on in a project. */
 private const val ADMIN_SDK_HELP_URL = "https://console.cloud.google.com/apis/library/admin.googleapis.com"
 
-/** A creation runs to its end even when the window is closed meanwhile: Google and the card stay in step. */
+/** Google's consent and « Ignorer le reste » end even when the window is closed meanwhile. */
 private val workspaceWrites = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 /** Creating the account, giving an existing one a new temporary password, or finishing what a creation left. */
 internal enum class WorkspaceWindowMode { CREATE, RESEND, FINISH }
 
 /** Why the temporary password is on screen. */
-internal enum class WorkspacePasswordReason { NO_MAIL, MAIL_FAILED, NOT_SAVED }
+internal enum class WorkspacePasswordReason { NO_MAIL, MAIL_FAILED, NOT_SAVED, WITHHELD }
 
-/** What the last press gave. The password lives only here, in the window's memory. */
+/** What the last press gave. The password lives only in memory: here and in the view model's run until read. */
 internal sealed interface WorkspaceWindowResult {
     /** [simulated]: the simulated Workspace kept the mail back; [to] is where it would have gone. */
     data class Sent(val to: String, val simulated: Boolean = false) : WorkspaceWindowResult
@@ -126,13 +133,16 @@ internal sealed interface WorkspaceWindowResult {
 
     /**
      * [error] null: the app refused before asking Google (offline, update lock, not admin of the organisation), for
-     * the reason [refused] when it can tell.
+     * the reason [refused] when it can tell. [recentUnused]: the address is taken by a fresh account never used that
+     * cannot be tied to this card. [mayHaveApplied]: a new password got no answer and may have been set anyway.
      */
     data class Error(
         val error: DirectoryError?,
         val status: Int,
         val suggestion: String?,
         val refused: NotAllowedReason? = null,
+        val recentUnused: Boolean = false,
+        val mayHaveApplied: Boolean = false,
     ) : WorkspaceWindowResult
 
     /** The account exists but neither a mail went out nor a password came back: « Renvoyer le mail » gives one. */
@@ -146,6 +156,14 @@ internal sealed interface WorkspaceWindowResult {
 
     /** « Terminer » ran: the summary of the steps says what was done. */
     data object Finished : WorkspaceWindowResult
+
+    /** Another device gave the card the account [address] first: nothing was created here. */
+    data class CardTaken(val address: String) : WorkspaceWindowResult
+
+    /** The account [created] exists, but another device gave the card [onCard] meanwhile. */
+    data class Conflict(val password: String, val created: String, val onCard: String) : WorkspaceWindowResult {
+        override fun toString(): String = "Conflict(password=***)"
+    }
 }
 
 /** Everything the window shows, apart from the view model. */
@@ -187,20 +205,41 @@ internal data class WorkspaceWindowState(
     val groupNames: Map<String, String> = emptyMap(),
     /** The simulated Workspace acts here: its domains (empty when its file cannot be read); null for the real one. */
     val simulation: List<String>? = null,
+    /** The list of groups could not be read: these default groups are sent anyway, and the window says so. */
+    val blindDefaults: List<WorkspaceGroup> = emptyList(),
+    /** No Workspace domain is set: nothing can be created; [settingsPath] says where to set one. */
+    val noDomains: Boolean = false,
+    val settingsPath: String = "",
+    /** The card's first or last name is empty or too long for Google. */
+    val badNames: Boolean = false,
+    /** The Google account the accounts are created with, when known. */
+    val googleAccount: String? = null,
+    /** « Ignorer le reste » ran: nothing is left to try. */
+    val ignored: Boolean = false,
+    /** Shown after its card left the board: only the result and « Fermer ». */
+    val cardGone: Boolean = false,
 ) {
     /** A password, a sent mail, a finished « Terminer », or an account that may not be reset: only « Fermer » is left. */
     val finished: Boolean
         get() = result is WorkspaceWindowResult.Sent || result is WorkspaceWindowResult.Password ||
             result is WorkspaceWindowResult.NotResettable || result is WorkspaceWindowResult.NotSent ||
-            result is WorkspaceWindowResult.Finished
+            result is WorkspaceWindowResult.Finished || result is WorkspaceWindowResult.CardTaken ||
+            result is WorkspaceWindowResult.Conflict
 
     /** What is left can be tried again from here: it is kept on the card. */
     val canRetry: Boolean
-        get() = finished && mode != WorkspaceWindowMode.RESEND && followUp?.let { it.hasLeft && it.leftSaved } == true
+        get() = finished && !cardGone && !ignored && mode != WorkspaceWindowMode.RESEND &&
+            followUp?.let { it.hasLeft && it.leftSaved } == true
+
+    /** « Ignorer le reste » is offered: something is left on the card, before « Terminer » or after a run. */
+    val canIgnore: Boolean
+        get() = !cardGone && !ignored && !running && (
+            canRetry || (mode == WorkspaceWindowMode.FINISH && !finished && (pendingGroups.isNotEmpty() || pendingPhoto))
+            )
 
     /** The groups and the unit can still be chosen. */
     val choosing: Boolean
-        get() = mode == WorkspaceWindowMode.CREATE && !running && !finished
+        get() = mode == WorkspaceWindowMode.CREATE && !running && !finished && !cardGone
 
     fun nameOf(address: String): String = groupNames[address.lowercase()] ?: address
 }
@@ -219,13 +258,32 @@ internal class WorkspaceWindowActions(
     val onConsent: () -> Unit = {},
     val onChangeUnit: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onIgnore: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
+    val onChangeAccount: () -> Unit = {},
 )
+
+/** The window mode a run was started from. */
+private fun modeOf(kind: WorkspaceRunKind): WorkspaceWindowMode = when (kind) {
+    WorkspaceRunKind.CREATE, WorkspaceRunKind.ATTACH -> WorkspaceWindowMode.CREATE
+    WorkspaceRunKind.RESEND -> WorkspaceWindowMode.RESEND
+    WorkspaceRunKind.FINISH, WorkspaceRunKind.RETRY -> WorkspaceWindowMode.FINISH
+}
+
+/** « En ligne > Plateforme bénévole > Connexion avec un compte Google »: where the Workspace domains are set. */
+@Composable
+private fun domainsSettingsPath(): String = listOf(
+    stringResource(Res.string.settings_nav_online),
+    stringResource(Res.string.portal_settings_title),
+    stringResource(Res.string.portal_google_title),
+).joinToString(" > ")
 
 /**
  * The window of « Créer le compte », « Renvoyer le mail » and « Terminer ». It asks for Google's Directory access
  * on the first use (again when the consent lacks the groups and units), then creates the account at the address
  * (proposed from the rule, editable) with the ticked groups and the unit, or sets a new temporary password, or
- * finishes what a creation left. The password is held in this window's memory only and is gone when it closes.
+ * finishes what a creation left. A run belongs to the view model ([EventManagerViewModel.workspaceRuns]): it goes on
+ * when the window goes, and a password it gave stays there, in memory only, until the admin closes the window.
  */
 @Composable
 internal fun OnboardingWorkspaceDialog(
@@ -238,32 +296,53 @@ internal fun OnboardingWorkspaceDialog(
     finish: Boolean = false,
 ) {
     val id = person.id
-    val mode = remember(id) {
-        when {
-            finish && person.workspace.state != WorkspaceState.NONE && person.workspace.hasPending -> WorkspaceWindowMode.FINISH
-            person.workspace.state == WorkspaceState.NONE -> WorkspaceWindowMode.CREATE
-            else -> WorkspaceWindowMode.RESEND
-        }
+    val runs = viewModel.workspaceRuns
+    val allRuns by runs.runs.collectAsState()
+    val run = allRuns[id]
+    // A run this card still holds (going on, or a password not read yet): the window opens on it.
+    val held = remember(id) { runs.runs.value[id]?.takeIf { it.needsReading } }
+    var mode by remember(id) {
+        mutableStateOf(
+            held?.let { modeOf(it.primary) } ?: when {
+                finish && person.workspace.state != WorkspaceState.NONE && person.workspace.hasPending -> WorkspaceWindowMode.FINISH
+                person.workspace.state == WorkspaceState.NONE -> WorkspaceWindowMode.CREATE
+                else -> WorkspaceWindowMode.RESEND
+            },
+        )
     }
-    val domains by viewModel.volunteerPortalGoogleDomains.collectAsState()
+    val portalDomains by viewModel.volunteerPortalGoogleDomains.collectAsState()
+    val domains = remember(id, portalDomains) { viewModel.workspaceVerifiedDomains() }
     val defaultGroups by viewModel.onboardingWorkspaceGroups.collectAsState()
     val savedUnit by viewModel.onboardingWorkspaceOrgUnit.collectAsState()
     var address by remember(id) {
-        mutableStateOf(if (mode == WorkspaceWindowMode.CREATE) viewModel.proposedWorkspaceAddressFor(person, fields) else person.workspace.email.trim())
+        mutableStateOf(
+            held?.address ?: if (mode == WorkspaceWindowMode.CREATE) {
+                viewModel.proposedWorkspaceAddressFor(person, fields)
+            } else {
+                person.workspace.email.trim()
+            },
+        )
     }
     var consentLevel by remember(id) { mutableStateOf(viewModel.workspaceConsentLevel()) }
     // Asked once in this window: a consent that still lacks the groups does not block the creation.
     var consentAsked by remember(id) { mutableStateOf(false) }
     var consentRefused by remember(id) { mutableStateOf(false) }
-    var running by remember(id) { mutableStateOf(false) }
+    // Google's consent page or « Ignorer le reste » is open: nothing else starts meanwhile.
+    var asking by remember(id) { mutableStateOf(false) }
+    val running = run?.running == true || asking
+    val step = run?.step?.takeIf { run.running }
     var result by remember(id) { mutableStateOf<WorkspaceWindowResult?>(null) }
-    var step by remember(id) { mutableStateOf<WorkspaceStep?>(null) }
     var followUp by remember(id) { mutableStateOf<WorkspaceFollowUp?>(null) }
     var retryProblem by remember(id) { mutableStateOf<WorkspaceWindowResult?>(null) }
+    var appliedSeq by remember(id) { mutableStateOf(-1L) }
+    var googleAccount by remember(id) { mutableStateOf(viewModel.workspaceGoogleAccount()) }
+    var confirmingIgnore by remember(id) { mutableStateOf(false) }
+    var ignored by remember(id) { mutableStateOf(false) }
     // Where the suggestion on screen came from, and the suggestion in use with its number: a suggestion Google then
     // refuses (a group, an alias) is never offered again.
     var offeredFrom by remember(id) { mutableStateOf<String?>(null) }
     var inUse by remember(id) { mutableStateOf<Pair<String, Int>?>(null) }
+    var lastFrom by remember(id) { mutableStateOf<String?>(null) }
 
     var groupsLoad by remember(id) { mutableStateOf<DirectoryLoad<List<WorkspaceGroup>>>(DirectoryLoad.Waiting) }
     var unitsLoad by remember(id) { mutableStateOf<DirectoryLoad<List<WorkspaceOrgUnit>>>(DirectoryLoad.Waiting) }
@@ -275,7 +354,8 @@ internal fun OnboardingWorkspaceDialog(
     var pickingUnit by remember(id) { mutableStateOf(false) }
 
     val personalEmail = valueOf(person, fields, OnboardingTarget.EMAIL).trim()
-    val name = remember(person, fields) { volunteerDraft(person, fields).let { "${it.firstName} ${it.lastName}".trim() } }
+    val draft = remember(person, fields) { volunteerDraft(person, fields) }
+    val name = "${draft.firstName} ${draft.lastName}".trim()
     val details = remember(person, fields) { viewModel.workspaceCardDetails(person, fields) }
     val association = viewModel.certificateAssociationName()
     val subject = if (association.isNotBlank()) {
@@ -286,12 +366,17 @@ internal fun OnboardingWorkspaceDialog(
     val mailText = stringResource(Res.string.onboarding_workspace_mail_default)
     val uriHandler = LocalUriHandler.current
     val simulation = remember(id) { if (viewModel.workspaceSimulated) viewModel.workspaceSimulationDomains() else null }
-    fun windowResult(outcome: WorkspaceCreateOutcome, personalEmail: String) =
-        windowResult(outcome, personalEmail, mailSimulated = viewModel.workspaceMailSimulated())
+    val settingsPath = domainsSettingsPath()
 
     val needsGroups = mode == WorkspaceWindowMode.CREATE || (mode == WorkspaceWindowMode.FINISH && person.workspace.pendingGroups.isNotEmpty())
     val consentNeeded = consentLevel == WorkspaceConsent.NONE ||
         (needsGroups && consentLevel == WorkspaceConsent.ACCOUNTS_ONLY && !consentAsked)
+
+    // The window is the run's while it is open; when it goes without « Fermer », a password stays to be shown again.
+    DisposableEffect(id) {
+        runs.windowShown(id)
+        onDispose { runs.windowGone(id) }
+    }
 
     // The lists are read once Google's consent allows it, and again on « Réessayer ».
     LaunchedEffect(mode, consentLevel, consentNeeded, groupsAttempt) {
@@ -326,6 +411,14 @@ internal fun OnboardingWorkspaceDialog(
     val groupNames = remember(readyGroups, defaultGroups) {
         (defaultGroups + readyGroups.orEmpty()).associate { it.email.lowercase() to it.name }
     }
+    // The list could not be read (no access to the groups, an error): the default groups go anyway, never silently none.
+    val blindDefaults = if (groupsLoad is DirectoryLoad.NoAccess || groupsLoad is DirectoryLoad.Failed) defaultGroups else emptyList()
+    fun groupsToSend(): List<String> = if (readyGroups != null) {
+        // Google's own spelling of each ticked group; the defaults Google no longer has are left out.
+        readyGroups.filter { it.email.lowercase() in ticked }.map { it.email }
+    } else {
+        blindDefaults.map { it.email }
+    }
 
     val state = WorkspaceWindowState(
         mode = mode,
@@ -354,33 +447,124 @@ internal fun OnboardingWorkspaceDialog(
         pendingPhoto = person.workspace.pendingPhoto,
         groupNames = groupNames,
         simulation = simulation,
+        blindDefaults = if (mode == WorkspaceWindowMode.CREATE) blindDefaults else emptyList(),
+        noDomains = mode == WorkspaceWindowMode.CREATE && domains.isEmpty(),
+        settingsPath = settingsPath,
+        badNames = mode == WorkspaceWindowMode.CREATE && !workspaceNamesUsable(draft.firstName, draft.lastName),
+        googleAccount = googleAccount,
+        ignored = ignored,
     )
 
-    fun run(block: suspend () -> Unit) {
-        if (running) return
-        running = true
-        step = null
-        workspaceWrites.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                result = WorkspaceWindowResult.Error(null, 0, null)
-            } finally {
-                running = false
-                step = null
+    /** What a run gave, shown once: a retry adds to what the run before it said. */
+    fun applyOutcome(kind: WorkspaceRunKind, outcome: WorkspaceCreateOutcome, mailTo: String, runAddress: String) {
+        val mailSimulated = viewModel.workspaceMailSimulated()
+        if (kind == WorkspaceRunKind.RETRY) {
+            val before = followUp
+            when {
+                outcome is WorkspaceCreateOutcome.Finished -> {
+                    retryProblem = null
+                    followUp = outcome.followUp.copy(
+                        // What the creation already did stays said.
+                        groupsAdded = before?.groupsAdded.orEmpty() + outcome.followUp.groupsAdded,
+                        groupsGone = before?.groupsGone.orEmpty() + outcome.followUp.groupsGone,
+                        photo = if (outcome.followUp.photo == PhotoOutcome.NONE && before?.photo != PhotoOutcome.LEFT) {
+                            before?.photo ?: PhotoOutcome.NONE
+                        } else {
+                            outcome.followUp.photo
+                        },
+                        detailsDropped = before?.detailsDropped == true,
+                    )
+                }
+                outcome is WorkspaceCreateOutcome.Refused && outcome.error == DirectoryError.NO_CONSENT -> {
+                    // Google took its access back: the next « Réessayer » asks it first.
+                    consentLevel = WorkspaceConsent.NONE
+                    retryProblem = null
+                    followUp = before?.copy(needsConsent = true)
+                }
+                else -> retryProblem = windowResult(outcome, mailTo, mailSimulated)
+            }
+            return
+        }
+        if (outcome is WorkspaceCreateOutcome.Refused && outcome.error == DirectoryError.NO_CONSENT) {
+            consentLevel = WorkspaceConsent.NONE
+            result = null
+            return
+        }
+        if (kind == WorkspaceRunKind.CREATE && outcome is WorkspaceCreateOutcome.Refused) {
+            if (outcome.suggestion != null) offeredFrom = lastFrom ?: runAddress
+            if (outcome.error == DirectoryError.ORG_UNIT) {
+                chosenUnit = null
+                unitsAttempt++
             }
         }
+        result = windowResult(outcome, mailTo, mailSimulated)
+        followUp = followUpOf(outcome)
+    }
+
+    // Each run's outcome is shown once, also by a window opened again after the first one went.
+    LaunchedEffect(run?.seq, run?.running) {
+        val current = run ?: return@LaunchedEffect
+        if (current.running || current.seq == appliedSeq) return@LaunchedEffect
+        val kept = current.kept
+        if (appliedSeq < 0 && kept != null && current.kind == WorkspaceRunKind.RETRY) {
+            applyOutcome(current.primary, kept, current.mailTo, current.address)
+        }
+        current.outcome?.let { applyOutcome(current.kind, it, current.mailTo, current.address) }
+        appliedSeq = current.seq
+    }
+
+    // Another device gave the card an account while this window waited, or a refused tie left one on it: the window
+    // goes on with that account instead of a creation that can only be refused.
+    LaunchedEffect(person.workspace.state, person.workspace.email, state.finished, running, appliedSeq, run?.seq) {
+        // Only once the last run's outcome is shown: a creation that just ended is never taken for another device's.
+        val outcomeShown = run == null || run.seq == appliedSeq
+        if (mode == WorkspaceWindowMode.CREATE && !running && outcomeShown && !state.finished &&
+            person.workspace.state != WorkspaceState.NONE
+        ) {
+            mode = WorkspaceWindowMode.RESEND
+            address = person.workspace.email.trim()
+            result = null
+        }
+    }
+
+    fun start(kind: WorkspaceRunKind, block: suspend ((WorkspaceStep) -> Unit) -> WorkspaceCreateOutcome) {
+        if (running) return
+        if (kind != WorkspaceRunKind.RETRY) retryProblem = null
+        runs.start(id, kind, address.trim(), name = name, mailTo = personalEmail) { onStep -> block(onStep) }
     }
 
     /** Asks Google's consent; true when accounts may be created afterwards. */
     suspend fun askConsent(): Boolean {
         val granted = viewModel.requestWorkspaceConsent()
         consentLevel = viewModel.workspaceConsentLevel()
+        googleAccount = viewModel.workspaceGoogleAccount()
         consentAsked = true
         consentRefused = !granted
         return granted
+    }
+
+    fun consentThen(after: () -> Unit = {}) {
+        if (running) return
+        asking = true
+        workspaceWrites.launch {
+            try {
+                askConsent()
+                after()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                consentRefused = true
+            } finally {
+                asking = false
+            }
+        }
+    }
+
+    val close: () -> Unit = {
+        if (!running) {
+            runs.acknowledge(id)
+            onDismiss()
+        }
     }
 
     val actions = WorkspaceWindowActions(
@@ -390,48 +574,29 @@ internal fun OnboardingWorkspaceDialog(
         },
         onPrimary = {
             if (state.consentNeeded) {
-                run { askConsent() }
+                consentThen()
             } else if (!state.running && !state.finished) {
                 when (mode) {
                     WorkspaceWindowMode.CREATE -> {
                         val target = state.address.trim()
                         val from = inUse?.takeIf { (base, n) -> suggestionNumber(base, target) == n }
-                        // Google's own spelling of each ticked group; the defaults Google no longer has are left out.
-                        val groups = readyGroups.orEmpty().filter { it.email.lowercase() in ticked }.map { it.email }
-                        run {
-                            val outcome = viewModel.createWorkspaceAccount(
+                        lastFrom = from?.first ?: target
+                        val groups = groupsToSend()
+                        val unit = unitPath
+                        start(WorkspaceRunKind.CREATE) { onStep ->
+                            viewModel.createWorkspaceAccount(
                                 id, target, personalEmail, subject, mailText, from?.first, from?.second ?: 1,
                                 groups = groups,
-                                orgUnitPath = unitPath,
-                                onStep = { step = it },
+                                orgUnitPath = unit,
+                                onStep = onStep,
                             )
-                            if (outcome is WorkspaceCreateOutcome.Refused && outcome.suggestion != null) offeredFrom = from?.first ?: target
-                            if (outcome is WorkspaceCreateOutcome.Refused && outcome.error == DirectoryError.NO_CONSENT) {
-                                consentLevel = WorkspaceConsent.NONE
-                                result = null
-                            } else {
-                                if (outcome is WorkspaceCreateOutcome.Refused && outcome.error == DirectoryError.ORG_UNIT) {
-                                    chosenUnit = null
-                                    unitsAttempt++
-                                }
-                                result = windowResult(outcome, personalEmail)
-                                followUp = followUpOf(outcome)
-                            }
                         }
                     }
-                    WorkspaceWindowMode.RESEND -> run {
-                        val outcome = viewModel.resendWorkspaceMail(id, personalEmail, subject, mailText)
-                        if (outcome is WorkspaceCreateOutcome.Refused && outcome.error == DirectoryError.NO_CONSENT) {
-                            consentLevel = WorkspaceConsent.NONE
-                            result = null
-                        } else {
-                            result = windowResult(outcome, personalEmail)
-                        }
+                    WorkspaceWindowMode.RESEND -> start(WorkspaceRunKind.RESEND) {
+                        viewModel.resendWorkspaceMail(id, personalEmail, subject, mailText)
                     }
-                    WorkspaceWindowMode.FINISH -> run {
-                        val outcome = viewModel.finishWorkspaceAccount(id) { step = it }
-                        result = windowResult(outcome, personalEmail)
-                        followUp = followUpOf(outcome)
+                    WorkspaceWindowMode.FINISH -> start(WorkspaceRunKind.FINISH) { onStep ->
+                        viewModel.finishWorkspaceAccount(id, onStep)
                     }
                 }
             }
@@ -444,17 +609,15 @@ internal fun OnboardingWorkspaceDialog(
         onAttach = {
             val there = result as? WorkspaceWindowResult.AlreadyThere
             if (there != null && !running) {
-                val groups = readyGroups.orEmpty().filter { it.email.lowercase() in ticked }.map { it.email }
-                run {
-                    val outcome = viewModel.attachWorkspaceAccount(id, there.address, personalEmail, subject, mailText, groups) { step = it }
-                    result = windowResult(outcome, personalEmail)
-                    followUp = followUpOf(outcome)
+                val groups = groupsToSend()
+                start(WorkspaceRunKind.ATTACH) { onStep ->
+                    viewModel.attachWorkspaceAccount(id, there.address, personalEmail, subject, mailText, groups, onStep)
                 }
             }
         },
         onOtherAddress = { if (!running) result = null },
         onHelp = { runCatching { uriHandler.openUri(ADMIN_SDK_HELP_URL) } },
-        onDismiss = { if (!running) onDismiss() },
+        onDismiss = close,
         onQuery = { query = it },
         onToggleGroup = { group ->
             val key = group.email.lowercase()
@@ -462,8 +625,7 @@ internal fun OnboardingWorkspaceDialog(
         },
         onReloadGroups = { groupsAttempt++ },
         onConsent = {
-            run {
-                askConsent()
+            consentThen {
                 groupsAttempt++
                 unitsAttempt++
             }
@@ -471,31 +633,24 @@ internal fun OnboardingWorkspaceDialog(
         onChangeUnit = { if (!running) pickingUnit = true },
         onRetry = {
             if (!running && state.canRetry) {
-                run {
-                    // Google asked again, or the consent lacks the groups: ask before trying.
-                    val groupsLeft = followUp?.groupsLeft.orEmpty().isNotEmpty()
-                    if (followUp?.needsConsent == true || (groupsLeft && viewModel.workspaceConsentLevel() != WorkspaceConsent.FULL)) {
-                        askConsent()
-                    }
-                    val before = followUp
-                    when (val outcome = viewModel.finishWorkspaceAccount(id) { step = it }) {
-                        is WorkspaceCreateOutcome.Finished -> {
-                            retryProblem = null
-                            followUp = outcome.followUp.copy(
-                                // What the creation already did stays said.
-                                groupsAdded = before?.groupsAdded.orEmpty() + outcome.followUp.groupsAdded,
-                                groupsGone = before?.groupsGone.orEmpty() + outcome.followUp.groupsGone,
-                                photo = if (outcome.followUp.photo == PhotoOutcome.NONE && before?.photo != PhotoOutcome.LEFT) {
-                                    before?.photo ?: PhotoOutcome.NONE
-                                } else {
-                                    outcome.followUp.photo
-                                },
-                                detailsDropped = before?.detailsDropped == true,
-                            )
-                        }
-                        else -> retryProblem = windowResult(outcome, personalEmail)
-                    }
+                // Google asked again, or the consent lacks the groups: ask before trying.
+                val groupsLeft = followUp?.groupsLeft.orEmpty().isNotEmpty()
+                val askFirst = followUp?.needsConsent == true || (groupsLeft && consentLevel != WorkspaceConsent.FULL)
+                start(WorkspaceRunKind.RETRY) { onStep ->
+                    if (askFirst) askConsent()
+                    viewModel.finishWorkspaceAccount(id, onStep)
                 }
+            }
+        },
+        onIgnore = { if (state.canIgnore) confirmingIgnore = true },
+        onOpenSettings = {
+            viewModel.requestSettingsPage(SettingsPageId.Online)
+            close()
+        },
+        onChangeAccount = {
+            consentThen {
+                groupsAttempt++
+                unitsAttempt++
             }
         },
     )
@@ -520,6 +675,102 @@ internal fun OnboardingWorkspaceDialog(
             onDismiss = { pickingUnit = false },
         )
     }
+
+    if (confirmingIgnore) {
+        WorkspaceIgnoreDialog(
+            onConfirm = {
+                confirmingIgnore = false
+                asking = true
+                workspaceWrites.launch {
+                    val done = try {
+                        viewModel.dismissWorkspacePending(id)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    } finally {
+                        asking = false
+                    }
+                    if (!done) {
+                        retryProblem = WorkspaceWindowResult.Error(null, 0, null)
+                    } else if (result == null) {
+                        // « Terminer » before any run: nothing else to show.
+                        close()
+                    } else {
+                        ignored = true
+                        retryProblem = null
+                    }
+                }
+            },
+            onDismiss = { confirmingIgnore = false },
+        )
+    }
+}
+
+/** « Ignorer le reste ? » with what it means. */
+@Composable
+internal fun WorkspaceIgnoreDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.onboarding_workspace_ignore_title)) },
+        text = { Text(stringResource(Res.string.onboarding_workspace_ignore_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(Res.string.onboarding_workspace_ignore_confirm), fontWeight = FontWeight.SemiBold) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+    )
+}
+
+/**
+ * The result of a run whose card left the board (archived, deleted, filtered by another device) while it held a
+ * password not read yet, or was still going on: shown once, from the view model's memory, then dropped on « Fermer ».
+ */
+@Composable
+internal fun WorkspaceHeldRunDialog(viewModel: EventManagerViewModel, personId: String, compact: Boolean, onDismiss: () -> Unit) {
+    val runs = viewModel.workspaceRuns
+    val allRuns by runs.runs.collectAsState()
+    val run = allRuns[personId]
+    DisposableEffect(personId) {
+        runs.windowShown(personId)
+        onDispose { runs.windowGone(personId) }
+    }
+    if (run == null) {
+        LaunchedEffect(Unit) { onDismiss() }
+        return
+    }
+    val mailSimulated = remember { viewModel.workspaceMailSimulated() }
+    val shown = if (run.running) null else run.kept ?: run.outcome
+    val close: () -> Unit = {
+        if (!run.running) {
+            runs.acknowledge(personId)
+            onDismiss()
+        }
+    }
+    val state = WorkspaceWindowState(
+        mode = modeOf(run.primary),
+        name = run.name,
+        address = run.address,
+        check = AddressCheck.OK,
+        personalEmail = run.mailTo,
+        consentNeeded = false,
+        consentRefused = false,
+        running = run.running,
+        result = shown?.let { windowResult(it, run.mailTo, mailSimulated) },
+        step = run.step,
+        followUp = shown?.let(::followUpOf),
+        cardGone = true,
+    )
+    val actions = WorkspaceWindowActions(
+        onAddress = {}, onPrimary = {}, onUseSuggestion = {}, onAttach = {}, onOtherAddress = {}, onHelp = {},
+        onDismiss = close,
+    )
+    Dialog(
+        onDismissRequest = close,
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true, dismissOnClickOutside = false),
+    ) {
+        DialogWindowFollowsScreenSize()
+        OnboardingWorkspaceWindow(compact = compact, state = state, actions = actions)
+    }
 }
 
 private fun followUpOf(outcome: WorkspaceCreateOutcome): WorkspaceFollowUp? = when (outcome) {
@@ -529,22 +780,31 @@ private fun followUpOf(outcome: WorkspaceCreateOutcome): WorkspaceFollowUp? = wh
     else -> null
 }
 
-private fun windowResult(outcome: WorkspaceCreateOutcome, personalEmail: String, mailSimulated: Boolean): WorkspaceWindowResult = when (outcome) {
+internal fun windowResult(outcome: WorkspaceCreateOutcome, personalEmail: String, mailSimulated: Boolean): WorkspaceWindowResult = when (outcome) {
     is WorkspaceCreateOutcome.Done -> when {
         outcome.mailSent -> WorkspaceWindowResult.Sent(personalEmail, simulated = mailSimulated)
         outcome.password != null -> WorkspaceWindowResult.Password(
             outcome.password,
-            if (personalEmail.isBlank()) WorkspacePasswordReason.NO_MAIL else WorkspacePasswordReason.MAIL_FAILED,
+            when {
+                outcome.withheld -> WorkspacePasswordReason.WITHHELD
+                personalEmail.isBlank() -> WorkspacePasswordReason.NO_MAIL
+                else -> WorkspacePasswordReason.MAIL_FAILED
+            },
         )
         else -> WorkspaceWindowResult.NotSent
     }
     is WorkspaceCreateOutcome.CreatedNotSaved -> WorkspaceWindowResult.Password(outcome.password, WorkspacePasswordReason.NOT_SAVED)
-    is WorkspaceCreateOutcome.Refused -> WorkspaceWindowResult.Error(outcome.error, outcome.status, outcome.suggestion)
+    is WorkspaceCreateOutcome.CreatedConflict -> WorkspaceWindowResult.Conflict(outcome.password, outcome.created, outcome.onCard)
+    is WorkspaceCreateOutcome.CardTaken -> WorkspaceWindowResult.CardTaken(outcome.address)
+    is WorkspaceCreateOutcome.Refused -> WorkspaceWindowResult.Error(
+        outcome.error, outcome.status, outcome.suggestion,
+        recentUnused = outcome.recentUnused,
+        mayHaveApplied = outcome.mayHaveApplied,
+    )
     is WorkspaceCreateOutcome.NotResettable -> WorkspaceWindowResult.NotResettable(outcome.reason)
     is WorkspaceCreateOutcome.AlreadyThere -> WorkspaceWindowResult.AlreadyThere(outcome.address)
     is WorkspaceCreateOutcome.NotAllowed -> WorkspaceWindowResult.Error(null, 0, null, outcome.reason)
     is WorkspaceCreateOutcome.Finished -> WorkspaceWindowResult.Finished
-    else -> WorkspaceWindowResult.Error(null, 0, null)
 }
 
 /** The window itself: 520 dp on a wide screen, the whole screen with a top bar under the compact width. */
@@ -679,6 +939,29 @@ private fun WorkspaceBody(state: WorkspaceWindowState, compact: Boolean, actions
     val editable = state.choosing
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         state.simulation?.let { WorkspaceSimulationBanner(it) }
+        if (state.cardGone) {
+            IconLine(
+                text = stringResource(Res.string.onboarding_workspace_card_gone),
+                icon = Icons.Outlined.Info,
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                iconSize = 18.dp,
+            )
+        }
+        if (state.noDomains && state.choosing) {
+            val open: @Composable (Modifier) -> Unit = { modifier ->
+                NoticeButton(stringResource(Res.string.onboarding_workspace_open_settings), modifier, actions.onOpenSettings)
+            }
+            NoticeBox(
+                text = stringResource(Res.string.onboarding_workspace_no_domains, state.settingsPath),
+                icon = Icons.Outlined.WarningAmber,
+                warn = true,
+                below = open,
+            )
+        }
+        if (state.badNames && state.choosing) {
+            NoticeBox(text = stringResource(Res.string.onboarding_workspace_refused_names), icon = Icons.Outlined.WarningAmber, warn = true)
+        }
         Block {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
                 if (editable) {
@@ -737,17 +1020,45 @@ private fun WorkspaceBody(state: WorkspaceWindowState, compact: Boolean, actions
                 }
             }
         }
+        if (!state.cardGone && !state.consentNeeded && !state.finished && state.googleAccount != null) {
+            GoogleAccountLine(state, actions)
+        }
         if (state.choosing) {
             GroupsSection(state, actions)
             UnitSection(state, compact, actions)
             state.details?.let { FromCardLine(it) }
         }
-        if (state.mode == WorkspaceWindowMode.FINISH && !state.running && !state.finished) LeftToDo(state)
+        if (state.mode == WorkspaceWindowMode.FINISH && !state.running && !state.finished) LeftToDo(state, actions)
         if (state.running && !state.consentNeeded) RunningSteps(state)
         ResultView(state, compact, actions)
         if (!state.running) {
-            state.followUp?.let { FollowUpSummary(state, it) }
+            state.followUp?.let { FollowUpSummary(state, it, actions) }
             state.retryProblem?.let { ProblemView(it, state, compact, actions) }
+        }
+    }
+}
+
+/** « Compte Google : … » and « Changer »: which Google account creates the accounts on this computer. */
+@Composable
+private fun GoogleAccountLine(state: WorkspaceWindowState, actions: WorkspaceWindowActions) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconLine(
+            text = stringResource(Res.string.onboarding_workspace_google_account, state.googleAccount.orEmpty()),
+            icon = Icons.Outlined.AccountCircle,
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+        )
+        // The simulated Workspace has one administrator: nothing to change.
+        if (state.simulation == null) {
+            TextButton(
+                onClick = actions.onChangeAccount,
+                enabled = !state.running,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            ) {
+                Text(stringResource(Res.string.onboarding_workspace_unit_change), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
@@ -806,6 +1117,24 @@ private fun GroupsSection(state: WorkspaceWindowState, actions: WorkspaceWindowA
                     )
                 }
             }
+        }
+        if (state.blindDefaults.isNotEmpty()) {
+            IconLine(
+                text = stringResource(Res.string.onboarding_workspace_groups_defaults_blind, state.blindDefaults.joinToString(", ") { it.name.ifBlank { it.email } }),
+                icon = Icons.Outlined.Info,
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+        if ((state.groups as? DirectoryLoad.Ready)?.items.let { it is WorkspaceGroups && it.truncated }) {
+            IconLine(
+                text = stringResource(Res.string.onboarding_workspace_groups_truncated),
+                icon = Icons.Outlined.Info,
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 4.dp),
+            )
         }
     }
 }
@@ -877,7 +1206,7 @@ private fun FromCardLine(details: WorkspaceCardDetails) {
 
 /** « Terminer »: what the card says is left, before the run. */
 @Composable
-private fun LeftToDo(state: WorkspaceWindowState) {
+private fun LeftToDo(state: WorkspaceWindowState, actions: WorkspaceWindowActions) {
     val scheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(stringResource(Res.string.onboarding_workspace_left))
@@ -900,6 +1229,17 @@ private fun LeftToDo(state: WorkspaceWindowState) {
                     )
                 }
             }
+            if (state.canIgnore) IgnoreButton(actions)
+        }
+    }
+}
+
+/** « Ignorer le reste », at the end of the block that lists what is left. */
+@Composable
+private fun IgnoreButton(actions: WorkspaceWindowActions) {
+    Box(Modifier.fillMaxWidth().padding(end = 6.dp, bottom = 6.dp), contentAlignment = Alignment.CenterEnd) {
+        TextButton(onClick = actions.onIgnore, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+            Text(stringResource(Res.string.onboarding_workspace_ignore_rest), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -979,7 +1319,7 @@ private fun RunningSteps(state: WorkspaceWindowState) {
 
 /** What the steps after the account did and what is left, one line each, in a block. */
 @Composable
-private fun FollowUpSummary(state: WorkspaceWindowState, followUp: WorkspaceFollowUp) {
+private fun FollowUpSummary(state: WorkspaceWindowState, followUp: WorkspaceFollowUp, actions: WorkspaceWindowActions) {
     val scheme = MaterialTheme.colorScheme
     val ok = pillColors(PillTone.OK).content
     val warn = pillColors(PillTone.ATTENTION).content
@@ -988,7 +1328,7 @@ private fun FollowUpSummary(state: WorkspaceWindowState, followUp: WorkspaceFoll
     if (followUp.groupsAdded.isNotEmpty()) {
         lines += Triple(stringResource(Res.string.onboarding_workspace_done_groups, names(followUp.groupsAdded)), Icons.Filled.CheckCircle, ok)
     }
-    if (followUp.groupsLeft.isNotEmpty()) {
+    if (followUp.groupsLeft.isNotEmpty() && !state.ignored) {
         val text = if (followUp.groupsLeft.size == 1) {
             stringResource(Res.string.onboarding_workspace_done_groups_left_one, names(followUp.groupsLeft))
         } else {
@@ -1002,7 +1342,9 @@ private fun FollowUpSummary(state: WorkspaceWindowState, followUp: WorkspaceFoll
     when (followUp.photo) {
         PhotoOutcome.NONE -> Unit
         PhotoOutcome.ADDED -> lines += Triple(stringResource(Res.string.onboarding_workspace_done_photo), Icons.Filled.CheckCircle, ok)
-        PhotoOutcome.LEFT -> lines += Triple(stringResource(Res.string.onboarding_workspace_done_photo_left), Icons.Outlined.WarningAmber, warn)
+        PhotoOutcome.LEFT -> if (!state.ignored) {
+            lines += Triple(stringResource(Res.string.onboarding_workspace_done_photo_left), Icons.Outlined.WarningAmber, warn)
+        }
         PhotoOutcome.DROPPED ->
             lines += Triple(stringResource(Res.string.onboarding_workspace_done_photo_dropped), Icons.Outlined.Info, scheme.onSurfaceVariant)
         PhotoOutcome.SIGNED_IN ->
@@ -1011,7 +1353,7 @@ private fun FollowUpSummary(state: WorkspaceWindowState, followUp: WorkspaceFoll
     if (followUp.detailsDropped) {
         lines += Triple(stringResource(Res.string.onboarding_workspace_done_details_dropped), Icons.Outlined.Info, scheme.onSurfaceVariant)
     }
-    if (followUp.needsConsent && followUp.hasLeft) {
+    if (followUp.needsConsent && followUp.hasLeft && !state.ignored && !state.cardGone) {
         lines += Triple(stringResource(Res.string.onboarding_workspace_done_consent), Icons.Outlined.VerifiedUser, warn)
     }
     if (followUp.hasLeft && !followUp.leftSaved) {
@@ -1019,6 +1361,9 @@ private fun FollowUpSummary(state: WorkspaceWindowState, followUp: WorkspaceFoll
     }
     if (state.mode == WorkspaceWindowMode.FINISH && !followUp.hasLeft) {
         lines += Triple(stringResource(Res.string.onboarding_workspace_done_all), Icons.Outlined.DoneAll, ok)
+    }
+    if (state.ignored) {
+        lines += Triple(stringResource(Res.string.onboarding_workspace_ignored), Icons.Outlined.Info, scheme.onSurfaceVariant)
     }
     if (lines.isEmpty()) return
     Block {
@@ -1033,6 +1378,7 @@ private fun FollowUpSummary(state: WorkspaceWindowState, followUp: WorkspaceFoll
                 )
             }
         }
+        if (state.canIgnore) IgnoreButton(actions)
     }
 }
 
@@ -1078,11 +1424,25 @@ private fun ProblemView(result: WorkspaceWindowResult, state: WorkspaceWindowSta
                     WorkspacePasswordReason.NO_MAIL -> Res.string.onboarding_workspace_password_no_mail
                     WorkspacePasswordReason.MAIL_FAILED -> Res.string.onboarding_workspace_password_mail_failed
                     WorkspacePasswordReason.NOT_SAVED -> Res.string.onboarding_workspace_password_not_saved
+                    WorkspacePasswordReason.WITHHELD -> Res.string.onboarding_workspace_password_withheld
                 },
             )
             NoticeBox(text = text, icon = Icons.Outlined.Key, warn = result.reason != WorkspacePasswordReason.NO_MAIL)
             OneTimePasswordBox(result.password)
         }
+        is WorkspaceWindowResult.Conflict -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            NoticeBox(
+                text = stringResource(Res.string.onboarding_workspace_conflict, result.created, result.onCard),
+                icon = Icons.Outlined.WarningAmber,
+                warn = true,
+            )
+            OneTimePasswordBox(result.password)
+        }
+        is WorkspaceWindowResult.CardTaken -> NoticeBox(
+            text = stringResource(Res.string.onboarding_workspace_card_taken, result.address),
+            icon = Icons.Outlined.Info,
+            warn = true,
+        )
         is WorkspaceWindowResult.AlreadyThere -> NoticeBox(
             text = stringResource(Res.string.onboarding_workspace_already_there),
             icon = Icons.Outlined.Info,
@@ -1113,29 +1473,20 @@ private fun ProblemView(result: WorkspaceWindowResult, state: WorkspaceWindowSta
                     NotResettableReason.NO_DOMAINS -> Res.string.onboarding_workspace_reset_no_domains
                     NotResettableReason.OTHER_OWNER -> Res.string.onboarding_workspace_reset_other_owner
                     NotResettableReason.OTHER_ADDRESS -> Res.string.onboarding_workspace_reset_other_address
-                    else -> Res.string.onboarding_workspace_reset_other_address
+                    NotResettableReason.ROLE_UNKNOWN -> Res.string.onboarding_workspace_reset_role_unknown
+                    NotResettableReason.PASSWORD_CHANGED -> Res.string.onboarding_workspace_reset_password_changed
+                    NotResettableReason.NOT_YET -> Res.string.onboarding_workspace_reset_not_yet
                 },
             ),
-            icon = if (result.reason == NotResettableReason.SIGNED_IN) Icons.Outlined.Info else Icons.Outlined.WarningAmber,
-            warn = result.reason != NotResettableReason.SIGNED_IN,
+            icon = if (result.reason in CALM_REASONS) Icons.Outlined.Info else Icons.Outlined.WarningAmber,
+            warn = result.reason !in CALM_REASONS,
         )
         is WorkspaceWindowResult.Error -> {
             val suggestion = result.suggestion?.takeIf { result.error == DirectoryError.TAKEN && state.mode == WorkspaceWindowMode.CREATE }
-            val text = when (result.error) {
-                null -> notAllowedText(result.refused)
-                DirectoryError.NOT_ADMIN -> stringResource(Res.string.onboarding_workspace_err_not_admin)
-                DirectoryError.TAKEN -> stringResource(
-                    if (suggestion != null) Res.string.onboarding_workspace_err_taken else Res.string.onboarding_workspace_err_taken_other,
-                )
-                DirectoryError.BUSY -> stringResource(Res.string.onboarding_workspace_err_busy)
-                DirectoryError.DOMAIN -> stringResource(Res.string.onboarding_workspace_err_domain)
-                DirectoryError.INVALID -> stringResource(Res.string.onboarding_workspace_err_invalid)
-                DirectoryError.ORG_UNIT -> stringResource(Res.string.onboarding_workspace_err_org_unit)
-                DirectoryError.LICENSES -> stringResource(Res.string.onboarding_workspace_err_licenses)
-                DirectoryError.API_DISABLED -> stringResource(Res.string.onboarding_workspace_err_api)
-                DirectoryError.NETWORK -> stringResource(Res.string.onboarding_workspace_err_network)
-                DirectoryError.NOT_FOUND -> stringResource(Res.string.onboarding_workspace_err_not_found)
-                DirectoryError.FAILED, DirectoryError.NO_CONSENT -> stringResource(Res.string.onboarding_workspace_err_failed, result.status)
+            val text = when {
+                result.mayHaveApplied -> stringResource(Res.string.onboarding_workspace_err_may_have_changed)
+                result.recentUnused -> stringResource(Res.string.onboarding_workspace_err_recent_unused)
+                else -> errorText(result, suggestion)
             }
             val button: (@Composable (Modifier) -> Unit)? = when {
                 suggestion != null -> { modifier ->
@@ -1143,6 +1494,9 @@ private fun ProblemView(result: WorkspaceWindowResult, state: WorkspaceWindowSta
                 }
                 result.error == DirectoryError.API_DISABLED -> { modifier ->
                     NoticeButton(stringResource(Res.string.onboarding_workspace_see_help), modifier, actions.onHelp)
+                }
+                result.error == null && result.refused == NotAllowedReason.NO_DOMAINS && !state.cardGone -> { modifier ->
+                    NoticeButton(stringResource(Res.string.onboarding_workspace_open_settings), modifier, actions.onOpenSettings)
                 }
                 else -> null
             }
@@ -1157,6 +1511,30 @@ private fun ProblemView(result: WorkspaceWindowResult, state: WorkspaceWindowSta
     }
 }
 
+/** The new-password refusals that are no problem of the app: said calmly. */
+private val CALM_REASONS = setOf(NotResettableReason.SIGNED_IN, NotResettableReason.PASSWORD_CHANGED, NotResettableReason.NOT_YET)
+
+/** What Google, or the app before asking Google, answered. */
+@Composable
+private fun errorText(result: WorkspaceWindowResult.Error, suggestion: String?): String {
+    return when (result.error) {
+        null -> notAllowedText(result.refused)
+        DirectoryError.NOT_ADMIN -> stringResource(Res.string.onboarding_workspace_err_not_admin)
+        DirectoryError.TAKEN -> stringResource(
+            if (suggestion != null) Res.string.onboarding_workspace_err_taken else Res.string.onboarding_workspace_err_taken_other,
+        )
+        DirectoryError.BUSY -> stringResource(Res.string.onboarding_workspace_err_busy)
+        DirectoryError.DOMAIN -> stringResource(Res.string.onboarding_workspace_err_domain)
+        DirectoryError.INVALID -> stringResource(Res.string.onboarding_workspace_err_invalid)
+        DirectoryError.ORG_UNIT -> stringResource(Res.string.onboarding_workspace_err_org_unit)
+        DirectoryError.LICENSES -> stringResource(Res.string.onboarding_workspace_err_licenses)
+        DirectoryError.API_DISABLED -> stringResource(Res.string.onboarding_workspace_err_api)
+        DirectoryError.NETWORK -> stringResource(Res.string.onboarding_workspace_err_network)
+        DirectoryError.NOT_FOUND -> stringResource(Res.string.onboarding_workspace_err_not_found)
+        DirectoryError.FAILED, DirectoryError.NO_CONSENT -> stringResource(Res.string.onboarding_workspace_err_failed, result.status)
+    }
+}
+
 /** « Impossible pour le moment. », then why when the app can tell. */
 @Composable
 private fun notAllowedText(reason: NotAllowedReason?): String {
@@ -1168,7 +1546,8 @@ private fun notAllowedText(reason: NotAllowedReason?): String {
         NotAllowedReason.OFFLINE -> Res.string.onboarding_workspace_refused_offline
         NotAllowedReason.CARD -> Res.string.onboarding_workspace_refused_card
         NotAllowedReason.BUSY -> Res.string.onboarding_workspace_refused_busy
-        else -> Res.string.onboarding_workspace_refused_busy
+        NotAllowedReason.NO_DOMAINS -> Res.string.onboarding_workspace_refused_no_domains
+        NotAllowedReason.NAMES -> Res.string.onboarding_workspace_refused_names
     }
     return stringResource(Res.string.onboarding_workspace_not_allowed_because, stringResource(why))
 }
@@ -1224,7 +1603,8 @@ private fun WorkspaceFooter(state: WorkspaceWindowState, actions: WorkspaceWindo
         val listsRead = state.groups != DirectoryLoad.Loading && state.unitsLoad != DirectoryLoad.Loading
         val ready = when {
             state.consentNeeded -> true
-            state.mode == WorkspaceWindowMode.CREATE -> state.check == AddressCheck.OK && listsRead && !state.unitGone
+            state.mode == WorkspaceWindowMode.CREATE ->
+                state.check == AddressCheck.OK && listsRead && !state.unitGone && !state.noDomains && !state.badNames
             else -> true
         }
         Button(

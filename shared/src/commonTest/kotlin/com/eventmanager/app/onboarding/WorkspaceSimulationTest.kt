@@ -478,8 +478,9 @@ class WorkspaceSimulationTest {
         val example = listOf(File("../docs/fake-workspace.example.json"), File("docs/fake-workspace.example.json")).firstOrNull { it.isFile }
         assertNotNull(example, "docs/fake-workspace.example.json")
         val scenario = assertNotNull(parseSimulationScenario(example.readText()))
-        assertTrue(scenario.domains.isNotEmpty())
+        assertEquals(listOf("asso-test.example"), scenario.domains)
         assertTrue(scenario.groups.size >= 12)
+        assertEquals(com.eventmanager.app.onboarding.workspace.SimulationSwitches(), scenario.switches.copy(flakyGroups = emptyMap()))
         assertTrue(scenario.users.any { it.signedIn } && scenario.users.any { it.admin } && scenario.users.any { !it.signedIn && it.createdHoursAgo < 24 })
     }
 

@@ -63,9 +63,13 @@ class WorkspaceRunsTest {
     fun aRetryAfterACreationKeepsTheUnreadPassword() = runBlocking {
         runs.start("p1", WorkspaceRunKind.CREATE, "lea@x.org") { WorkspaceCreateOutcome.CreatedNotSaved("Pw-1") }
         settle("p1")
-        runs.start("p1", WorkspaceRunKind.FINISH, "lea@x.org") { WorkspaceCreateOutcome.Finished(com.eventmanager.app.onboarding.workspace.WorkspaceFollowUp()) }
+        val first = runs.runs.value.getValue("p1").seq
+        runs.start("p1", WorkspaceRunKind.RETRY, "lea@x.org") { WorkspaceCreateOutcome.Finished(com.eventmanager.app.onboarding.workspace.WorkspaceFollowUp()) }
         settle("p1")
         val run = runs.runs.value.getValue("p1")
+        assertTrue(run.seq > first)
+        // The window opened again keeps the title of the creation.
+        assertEquals(WorkspaceRunKind.CREATE, run.primary)
         assertEquals(WorkspaceCreateOutcome.CreatedNotSaved("Pw-1"), run.kept)
         assertTrue(run.outcome is WorkspaceCreateOutcome.Finished)
         runs.windowGone("p1")

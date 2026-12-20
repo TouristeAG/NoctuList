@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import com.eventmanager.app.ui.screens.onboarding.WorkspaceUnitPickerDialog
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.launch
 
 private fun prefillNameRes(field: PrefillField): StringResource = when (field) {
     PrefillField.FIRST_NAME -> Res.string.onboarding_prefill_first_name
@@ -76,6 +78,8 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
     val workspaceUnit by viewModel.onboardingWorkspaceOrgUnit.collectAsState()
     var editingGroups by remember { mutableStateOf(false) }
     var editingUnit by remember { mutableStateOf(false) }
+    var googleAccount by remember { mutableStateOf(viewModel.workspaceGoogleAccount()) }
+    val scope = rememberCoroutineScope()
 
     OnboardingAccountsBlockContent(
         prefillOn = prefillOn,
@@ -101,6 +105,13 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
         onEditGroups = { editingGroups = true },
         onEditUnit = { editingUnit = true },
         workspaceSimulation = remember { if (viewModel.workspaceSimulated) viewModel.workspaceSimulationDomains() else null },
+        workspaceGoogleAccount = googleAccount,
+        onChangeGoogleAccount = {
+            scope.launch {
+                viewModel.requestWorkspaceConsent()
+                googleAccount = viewModel.workspaceGoogleAccount()
+            }
+        },
     )
 
     if (editingGroups) {
@@ -174,6 +185,9 @@ internal fun OnboardingAccountsBlockContent(
     onEditUnit: () -> Unit = {},
     /** The simulated Workspace's domains when it acts on this computer, null otherwise. */
     workspaceSimulation: List<String>? = null,
+    /** The Google account the Workspace accounts are created with on this computer, null while none was chosen. */
+    workspaceGoogleAccount: String? = null,
+    onChangeGoogleAccount: () -> Unit = {},
 ) {
     val active = canEdit && enabled
     val names = PrefillField.entries.associateWith { stringResource(prefillNameRes(it)) }
@@ -247,6 +261,8 @@ internal fun OnboardingAccountsBlockContent(
             onEditGroups = onEditGroups,
             onEditUnit = onEditUnit,
             simulation = workspaceSimulation,
+            googleAccount = workspaceGoogleAccount,
+            onChangeGoogleAccount = onChangeGoogleAccount,
         )
         if (!canEdit) {
             Text(
@@ -323,10 +339,10 @@ private fun UnderRowButton(content: @Composable () -> Unit) {
 
 /** A row of the Workspace settings: the value under the title, « Modifier » at the end, or under it on a phone. */
 @Composable
-private fun EditRow(title: String, value: String, enabled: Boolean, compact: Boolean, onEdit: () -> Unit) {
+private fun EditRow(title: String, value: String, enabled: Boolean, compact: Boolean, onEdit: () -> Unit, label: String? = null) {
     val edit: @Composable () -> Unit = {
         TextButton(onClick = onEdit, enabled = enabled, modifier = if (compact) Modifier else EndAligned) {
-            Text(stringResource(Res.string.edit))
+            Text(label ?: stringResource(Res.string.edit))
         }
     }
     SettingsDivider()
@@ -466,6 +482,9 @@ internal fun WorkspaceSettingsRows(
     onEditUnit: () -> Unit = {},
     /** The simulated Workspace's domains when it acts on this computer: a band under the switch says so. */
     simulation: List<String>? = null,
+    /** The Google account the accounts are created with on this computer; null while none was chosen. */
+    googleAccount: String? = null,
+    onChangeGoogleAccount: () -> Unit = {},
 ) {
     SettingsDivider()
     SettingsSwitchRow(
@@ -479,6 +498,7 @@ internal fun WorkspaceSettingsRows(
         com.eventmanager.app.ui.screens.onboarding.WorkspaceSimulationBanner(
             simulation,
             Modifier.padding(start = SettingsKitDefaults.RowHorizontalPadding, end = SettingsKitDefaults.RowHorizontalPadding, bottom = 12.dp),
+            note = stringResource(Res.string.onboarding_workspace_sim_settings_local),
         )
     }
     if (on) {
@@ -517,5 +537,16 @@ internal fun WorkspaceSettingsRows(
             compact = compact,
             onEdit = onEditUnit,
         )
+        if (directory) {
+            // Its own Google sign-in, apart from the one of the Drive import and the forms: which account, and a way to change it.
+            EditRow(
+                title = stringResource(Res.string.onboarding_workspace_setting_google),
+                value = googleAccount ?: stringResource(Res.string.onboarding_workspace_setting_google_none),
+                enabled = active && simulation == null,
+                compact = compact,
+                onEdit = onChangeGoogleAccount,
+                label = stringResource(Res.string.onboarding_workspace_unit_change),
+            )
+        }
     }
 }

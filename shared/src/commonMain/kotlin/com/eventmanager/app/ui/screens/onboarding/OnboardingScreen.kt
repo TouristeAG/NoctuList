@@ -534,8 +534,19 @@ private fun BoardContent(
     LaunchedEffect(openId) { openId?.let(viewModel::refreshWorkspaceAccount) }
 
     val workspacePerson = workspaceId?.let { id -> people.firstOrNull { it.id == id } }
-    LaunchedEffect(workspaceId, workspacePerson == null) {
-        if (workspaceId != null && workspacePerson == null) workspaceId = null
+    // A Workspace run outlives its window: one still going on, or a password not read yet, opens its window again.
+    val workspaceRuns by viewModel.workspaceRuns.runs.collectAsState()
+    val heldRun = workspaceId?.let { workspaceRuns[it] }?.takeIf { it.needsReading }
+    LaunchedEffect(workspaceRuns, workspaceId) {
+        if (workspaceId == null) {
+            viewModel.workspaceRuns.waiting().firstOrNull()?.let {
+                workspaceFinish = false
+                workspaceId = it
+            }
+        }
+    }
+    LaunchedEffect(workspaceId, workspacePerson == null, heldRun == null) {
+        if (workspaceId != null && workspacePerson == null && heldRun == null) workspaceId = null
     }
     if (workspacePerson != null) {
         key(workspacePerson.id) {
@@ -546,6 +557,15 @@ private fun BoardContent(
                 compact = compact,
                 onDismiss = { workspaceId = null },
                 finish = workspaceFinish,
+            )
+        }
+    } else if (workspaceId != null && heldRun != null) {
+        key(workspaceId) {
+            WorkspaceHeldRunDialog(
+                viewModel = viewModel,
+                personId = workspaceId.orEmpty(),
+                compact = compact,
+                onDismiss = { workspaceId = null },
             )
         }
     }

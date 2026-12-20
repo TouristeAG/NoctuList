@@ -594,6 +594,9 @@ class EventManagerViewModel(
 
     private val onboardingGoogleAuth by lazy { createGoogleUserApiAuth(platformContext) }
 
+    /** The Workspace account creation's own Google credential, apart from [onboardingGoogleAuth]. */
+    private val workspaceGoogleAuth by lazy { com.eventmanager.app.data.drive.createWorkspaceGoogleAuth(platformContext) }
+
     /**
      * The simulated Workspace of the isolated desktop test session ([com.eventmanager.app.onboarding.workspace.createWorkspaceSimulation]),
      * null everywhere else. When it is there, every Workspace call, consent and welcome mail of the Intégration goes
@@ -1613,16 +1616,12 @@ class EventManagerViewModel(
     /** Welcome mail of a new Workspace account; "" means the built-in text (`onboarding_workspace_mail`). */
     val onboardingWorkspaceMail: StateFlow<String> = _onboardingWorkspaceMail.asStateFlow()
 
-    private val _onboardingWorkspaceGroups = MutableStateFlow(
-        com.eventmanager.app.onboarding.workspace.workspaceGroupsFromSetting(settingsManagerCached?.onboardingWorkspaceGroups().orEmpty()),
-    )
+    private val _onboardingWorkspaceGroups = MutableStateFlow(workspaceDefaultGroupsNow())
 
     /** Groups ticked by default in the Workspace window (`onboarding_workspace_groups`). */
     val onboardingWorkspaceGroups: StateFlow<List<com.eventmanager.app.onboarding.workspace.WorkspaceGroup>> = _onboardingWorkspaceGroups.asStateFlow()
 
-    private val _onboardingWorkspaceOrgUnit = MutableStateFlow(
-        com.eventmanager.app.onboarding.workspace.orgUnitFromSetting(settingsManagerCached?.onboardingWorkspaceOrgUnit().orEmpty()),
-    )
+    private val _onboardingWorkspaceOrgUnit = MutableStateFlow(workspaceDefaultOrgUnitNow())
 
     /** Organisational unit of a new Workspace account, "/" the root (`onboarding_workspace_orgunit`). */
     val onboardingWorkspaceOrgUnit: StateFlow<String> = _onboardingWorkspaceOrgUnit.asStateFlow()
@@ -1654,12 +1653,46 @@ class EventManagerViewModel(
 
     fun setOnboardingWorkspaceMail(text: String) = setOnboardingOrgSetting { it.setOnboardingWorkspaceMail(text) }
 
-    fun setOnboardingWorkspaceGroups(groups: List<com.eventmanager.app.onboarding.workspace.WorkspaceGroup>) =
+    /** In the simulated Workspace the default groups stay in its own file: nothing fake reaches the organisation. */
+    fun setOnboardingWorkspaceGroups(groups: List<com.eventmanager.app.onboarding.workspace.WorkspaceGroup>) {
+        val simulation = workspaceSimulation
+        if (simulation != null) {
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) { runCatching { simulation.setDefaultGroups(groups) } }
+                _onboardingWorkspaceGroups.value = workspaceDefaultGroupsNow()
+            }
+            return
+        }
         setOnboardingOrgSetting { it.setOnboardingWorkspaceGroups(com.eventmanager.app.onboarding.workspace.workspaceGroupsToSetting(groups)) }
+    }
 
-    /** The root "/" is stored as "", the default. */
-    fun setOnboardingWorkspaceOrgUnit(path: String) =
-        setOnboardingOrgSetting { it.setOnboardingWorkspaceOrgUnit(path.trim().takeIf { p -> p.startsWith("/") && p != "/" }.orEmpty()) }
+    /** The root "/" is stored as "", the default. In the simulated Workspace the unit stays in its own file. */
+    fun setOnboardingWorkspaceOrgUnit(path: String) {
+        val clean = path.trim().takeIf { p -> p.startsWith("/") && p != "/" }.orEmpty()
+        val simulation = workspaceSimulation
+        if (simulation != null) {
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) { runCatching { simulation.setDefaultOrgUnit(clean.ifEmpty { "/" }) } }
+                _onboardingWorkspaceOrgUnit.value = workspaceDefaultOrgUnitNow()
+            }
+            return
+        }
+        setOnboardingOrgSetting { it.setOnboardingWorkspaceOrgUnit(clean) }
+    }
+
+    /** The groups ticked by default: the simulated Workspace's own while it acts here, else the organisation's. */
+    private fun workspaceDefaultGroupsNow(): List<com.eventmanager.app.onboarding.workspace.WorkspaceGroup> {
+        val simulation = workspaceSimulation
+        if (simulation != null) return runCatching { simulation.defaultGroups() }.getOrNull().orEmpty()
+        return com.eventmanager.app.onboarding.workspace.workspaceGroupsFromSetting(settingsManagerCached?.onboardingWorkspaceGroups().orEmpty())
+    }
+
+    /** The unit of a new account: the simulated Workspace's own while it acts here, else the organisation's. */
+    private fun workspaceDefaultOrgUnitNow(): String {
+        val simulation = workspaceSimulation
+        if (simulation != null) return runCatching { simulation.defaultOrgUnit() }.getOrNull() ?: "/"
+        return com.eventmanager.app.onboarding.workspace.orgUnitFromSetting(settingsManagerCached?.onboardingWorkspaceOrgUnit().orEmpty())
+    }
 
     /**
      * Same guard as the `onboarding_*` switches (organisation admin, no update lock, server reachable), without
@@ -1687,8 +1720,8 @@ class EventManagerViewModel(
         _onboardingWorkspaceEnabled.value = settings.isOnboardingWorkspaceEnabled()
         _onboardingWorkspaceTemplate.value = settings.onboardingWorkspaceTemplate()
         _onboardingWorkspaceMail.value = settings.onboardingWorkspaceMail()
-        _onboardingWorkspaceGroups.value = com.eventmanager.app.onboarding.workspace.workspaceGroupsFromSetting(settings.onboardingWorkspaceGroups())
-        _onboardingWorkspaceOrgUnit.value = com.eventmanager.app.onboarding.workspace.orgUnitFromSetting(settings.onboardingWorkspaceOrgUnit())
+        _onboardingWorkspaceGroups.value = workspaceDefaultGroupsNow()
+        _onboardingWorkspaceOrgUnit.value = workspaceDefaultOrgUnitNow()
         _volunteerSignupReviewEnabled.value = settings.isVolunteerSignupReviewEnabled()
     }
 
@@ -5033,7 +5066,27 @@ class EventManagerViewModel(
     // Intégration, Part 4: the card's Google Workspace account (desktop, organisation admin, the switch on).
 
     /** This device can create a Workspace account: a computer with the Google sign-in that hands out a token. */
-    fun workspaceCreationSupported(): Boolean = platformContext?.isDesktop == true && onboardingGoogleAuth.isSupported
+    fun workspaceCreationSupported(): Boolean = platformContext?.isDesktop == true && workspaceGoogleAuth.isSupported
+
+    /**
+     * The domains an account may be created on: the simulated Workspace's own while it acts here (nothing of the
+     * organisation's settings is used or changed), else the NoctuSpace Google Workspace domains.
+     */
+    fun workspaceVerifiedDomains(): List<String> {
+        val simulation = workspaceSimulation
+        if (simulation != null) return workspaceSimulationDomains()
+        return settingsManagerCached?.volunteerPortalGoogleDomains().orEmpty()
+    }
+
+    /** The Google account the Workspace accounts are created with on this device; null while none was chosen. */
+    fun workspaceGoogleAccount(): String? {
+        val simulation = workspaceSimulation
+        if (simulation != null) return runCatching { simulation.adminAccount() }.getOrNull()
+        return runCatching { workspaceGoogleAuth.accountEmail() }.getOrNull()
+    }
+
+    /** The runs of the Workspace windows, held here so a result outlives its window until the admin has read it. */
+    val workspaceRuns = com.eventmanager.app.onboarding.workspace.WorkspaceRuns(viewModelScope)
 
     /** The simulated Workspace is on (the test session with a scenario file): the screens say so. */
     val workspaceSimulated: Boolean get() = workspaceSimulation != null
@@ -5068,7 +5121,7 @@ class EventManagerViewModel(
         val granted = if (simulation != null) {
             runCatching { simulation.grantedScopes() }.getOrDefault(emptySet())
         } else {
-            runCatching { onboardingGoogleAuth.grantedScopes() }.getOrDefault(emptySet())
+            runCatching { workspaceGoogleAuth.grantedScopes() }.getOrDefault(emptySet())
         }
         return com.eventmanager.app.onboarding.workspace.workspaceConsent(granted)
     }
@@ -5089,7 +5142,8 @@ class EventManagerViewModel(
             // The simulated consent page: no browser, no Google account.
             withContext(Dispatchers.IO) { simulation.requestConsent() }
         } else {
-            onboardingGoogleAuth.requestScopes(com.eventmanager.app.data.remote.InstitutionGoogleWebOAuth.WORKSPACE_SCOPES)
+            // The Workspace's own credential: the account chooser opens, the sign-in credential is never replaced.
+            workspaceGoogleAuth.requestScopes(com.eventmanager.app.data.remote.InstitutionGoogleWebOAuth.WORKSPACE_SCOPES)
         }
         return workspaceConsentGranted()
     }
@@ -5107,7 +5161,7 @@ class EventManagerViewModel(
     }
 
     private fun workspaceDirectory() = com.eventmanager.app.onboarding.workspace.WorkspaceDirectory(
-        workspaceSimulation?.http ?: com.eventmanager.app.onboarding.workspace.GoogleDirectoryHttp(onboardingGoogleAuth),
+        workspaceSimulation?.http ?: com.eventmanager.app.onboarding.workspace.GoogleDirectoryHttp(workspaceGoogleAuth),
     )
 
     /** The volunteer profile the card is linked to, when it still exists. */
@@ -5197,7 +5251,7 @@ class EventManagerViewModel(
                     },
                     newPassword = { com.eventmanager.app.portal.PortalPasswordGenerator.generate() },
                     now = { System.currentTimeMillis() },
-                    verifiedDomains = { settingsManagerCached?.volunteerPortalGoogleDomains().orEmpty() },
+                    verifiedDomains = { workspaceVerifiedDomains() },
                     otherCardHas = { personId, address ->
                         service.people.value.any {
                             it.id != personId && it.status != com.eventmanager.app.onboarding.OnboardingStatus.DELETED &&
@@ -5336,8 +5390,10 @@ class EventManagerViewModel(
         personId: String,
         address: String,
     ): Pair<Triple<com.eventmanager.app.onboarding.OnboardingService, com.eventmanager.app.onboarding.OnboardingPerson, String>?, com.eventmanager.app.onboarding.workspace.NotAllowedReason?> {
-        val settings = settingsManagerCached ?: return null to null
-        val check = com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress(address, settings.volunteerPortalGoogleDomains())
+        settingsManagerCached ?: return null to null
+        val domains = workspaceVerifiedDomains()
+        if (domains.isEmpty()) return null to com.eventmanager.app.onboarding.workspace.NotAllowedReason.NO_DOMAINS
+        val check = com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress(address, domains)
         if (check != com.eventmanager.app.onboarding.workspace.AddressCheck.OK) return null to null
         val (service, refused) = workspaceWriteGate()
         if (service == null) return null to refused
@@ -5371,6 +5427,16 @@ class EventManagerViewModel(
                 workspaceMailText(defaultMailText, draft.firstName, person.workspace.email.trim()),
             )
         }
+    }
+
+    /**
+     * « Ignorer le reste »: what a creation left on the card (groups, photo) is dropped for good, under the guards
+     * of a write. Nothing changes at Google.
+     */
+    suspend fun dismissWorkspacePending(personId: String): Boolean {
+        val service = workspaceWritableService() ?: return false
+        val person = workspaceActiveCard(service, personId) ?: return false
+        return withContext(Dispatchers.IO) { workspaceActions(service).dismissPending(person) }
     }
 
     private val workspaceRefreshedAt = mutableMapOf<String, Long>()

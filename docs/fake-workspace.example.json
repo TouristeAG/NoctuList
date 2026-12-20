@@ -5,9 +5,9 @@
 // Supprimer fake-workspace-state.json remet le Workspace comme au début. Tout ce qui suit // est ignoré.
 // Le fichier est relu à chaque appel : un interrupteur changé ici agit tout de suite, sans relancer l'app.
 {
-  // Le domaine doit aussi figurer dans Réglages > NoctuSpace > « Domaines Google Workspace des bénévoles »,
-  // sinon l'app refuse l'adresse. Ce réglage vérifie le domaine chez Google : mets un vrai domaine Workspace.
-  "domains": ["mon-asso.ch"],
+  // Le domaine du test. En simulation, l'app prend les domaines d'ici et ne lit ni ne change ceux des réglages
+  // de l'organisation. Un domaine fictif suffit (".example" n'existe pas sur Internet).
+  "domains": ["asso-test.example"],
 
   // Unités d'organisation (la racine « / » existe toujours).
   "orgUnits": [
@@ -19,20 +19,20 @@
 
   // Groupes (plus de 10 pour voir le champ de recherche). "members" : membres déjà là.
   "groups": [
-    {"email": "benevoles@mon-asso.ch", "name": "Bénévoles"},
-    {"email": "bar@mon-asso.ch", "name": "Bar"},
-    {"email": "accueil@mon-asso.ch", "name": "Accueil"},
-    {"email": "technique@mon-asso.ch", "name": "Technique"},
-    {"email": "securite@mon-asso.ch", "name": "Sécurité"},
-    {"email": "comite@mon-asso.ch", "name": "Comité", "members": ["camille.admin@mon-asso.ch"]},
-    {"email": "communication@mon-asso.ch", "name": "Communication"},
-    {"email": "programmation@mon-asso.ch", "name": "Programmation"},
-    {"email": "cuisine@mon-asso.ch", "name": "Cuisine"},
-    {"email": "vestiaire@mon-asso.ch", "name": "Vestiaire"},
-    {"email": "montage@mon-asso.ch", "name": "Montage et démontage"},
-    {"email": "photo@mon-asso.ch", "name": "Photo et vidéo"},
-    {"email": "tresorerie@mon-asso.ch", "name": "Trésorerie"},
-    {"email": "newsletter@mon-asso.ch", "name": "Newsletter"}
+    {"email": "benevoles@asso-test.example", "name": "Bénévoles"},
+    {"email": "bar@asso-test.example", "name": "Bar"},
+    {"email": "accueil@asso-test.example", "name": "Accueil"},
+    {"email": "technique@asso-test.example", "name": "Technique"},
+    {"email": "securite@asso-test.example", "name": "Sécurité"},
+    {"email": "comite@asso-test.example", "name": "Comité", "members": ["camille.admin@asso-test.example"]},
+    {"email": "communication@asso-test.example", "name": "Communication"},
+    {"email": "programmation@asso-test.example", "name": "Programmation"},
+    {"email": "cuisine@asso-test.example", "name": "Cuisine"},
+    {"email": "vestiaire@asso-test.example", "name": "Vestiaire"},
+    {"email": "montage@asso-test.example", "name": "Montage et démontage"},
+    {"email": "photo@asso-test.example", "name": "Photo et vidéo"},
+    {"email": "tresorerie@asso-test.example", "name": "Trésorerie"},
+    {"email": "newsletter@asso-test.example", "name": "Newsletter"}
   ],
   // Combien de groupes par page de réponse (200 chez Google) : plus petit pour tester les pages.
   "groupsPageSize": 5,
@@ -40,12 +40,12 @@
   // Comptes déjà là. "createdHoursAgo" compte depuis maintenant.
   "users": [
     // Déjà connecté : son adresse est prise, l'app propose la suivante (jules.martin2@...).
-    {"email": "jules.martin@mon-asso.ch", "firstName": "Jules", "lastName": "Martin", "signedIn": true, "createdHoursAgo": 4000},
+    {"email": "jules.martin@asso-test.example", "firstName": "Jules", "lastName": "Martin", "signedIn": true, "createdHoursAgo": 4000},
     // Administrateur : jamais de nouveau mot de passe depuis l'app.
-    {"email": "camille.admin@mon-asso.ch", "firstName": "Camille", "lastName": "Admin", "admin": true, "signedIn": true},
+    {"email": "camille.admin@asso-test.example", "firstName": "Camille", "lastName": "Admin", "admin": true, "signedIn": true},
     // Jamais utilisé, créé il y a 2 heures : une fiche avec l'adresse perso lina.test@example.com
     // et cette adresse voit « Ce compte existe déjà » et peut le rattacher.
-    {"email": "lina.roux@mon-asso.ch", "firstName": "Lina", "lastName": "Roux", "recoveryEmail": "lina.test@example.com", "createdHoursAgo": 2}
+    {"email": "lina.roux@asso-test.example", "firstName": "Lina", "lastName": "Roux", "recoveryEmail": "lina.test@example.com", "createdHoursAgo": 2}
   ],
 
   // Consentement Google de départ : "full", "accounts_only" (pas les groupes ni les unités) ou "none".
@@ -63,11 +63,18 @@
     "apiDisabled": false,            // l'API Admin SDK n'est pas activée
     "groupsConsentMissing": false,   // Google refuse les groupes et les unités (consentement manquant)
     "rateLimit": false,              // trop de requêtes : chaque écriture est refusée (429)
-    "refuseCardDetails": false,      // Google refuse téléphone et fonction : le compte est créé sans
+    "refuseCardDetails": false,      // Google refuse les téléphones : le compte est créé sans
     "photo": "ok",                   // "ok", "refused" (photo écartée) ou "fail" (photo à refaire)
     "slowMs": 0,                     // chaque réponse prend ce temps (millisecondes, 60000 au plus)
     "networkDown": false,            // aucune réponse
+    // Réponse perdue : le compte est créé chez Google mais l'app ne reçoit rien (puis « Ce compte existe déjà »).
+    "loseInsertAnswer": false,
+    // Groupes toujours refusés (403) : les autres groupes passent, celui-ci reste à faire.
+    "refusedGroups": [],             // par exemple ["comite@asso-test.example"]
+    "omitAdminFlags": false,         // Google ne dit pas si le compte est administrateur : aucun nouveau mot de passe
+    "lateAccountSeconds": 0,         // un nouveau compte reste introuvable ce temps-là (secondes, 600 au plus)
+    "revokeConsentAfterInsert": false, // Google retire son accès juste après la création d'un compte
     // Un groupe qui échoue N fois puis marche (compté dans le fichier d'état).
-    "flakyGroups": {"technique@mon-asso.ch": 3}
+    "flakyGroups": {"technique@asso-test.example": 3}
   }
 }
