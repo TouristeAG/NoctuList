@@ -223,7 +223,13 @@ class OnboardingCodecTest {
         val ws = WorkspaceAccount(WorkspaceState.MAIL_SENT, "lea.martin@x.org", 12L, 34L)
         val p = person().copy(workspace = ws)
         val map = personToMap(p)
-        assertEquals(mapOf("state" to "MAIL_SENT", "email" to "lea.martin@x.org", "at" to 12.0, "mailAt" to 34.0), map["workspace"])
+        assertEquals(
+            mapOf(
+                "state" to "MAIL_SENT", "email" to "lea.martin@x.org", "at" to 12.0, "mailAt" to 34.0,
+                "pendingGroups" to emptyList<String>(), "pendingPhoto" to false,
+            ),
+            map["workspace"],
+        )
         assertEquals(p, personFromMap(p.id, map))
         @Suppress("UNCHECKED_CAST")
         val long = personToMap(person().copy(workspace = ws.copy(email = "a".repeat(300))))["workspace"] as Map<String, Any?>
@@ -237,5 +243,42 @@ class OnboardingCodecTest {
         assertEquals(WorkspaceAccount(), personFromMap("a", base())!!.workspace)
         val lenient = personFromMap("a", base(mapOf("workspace" to mapOf("state" to "CREATED", "email" to 5L, "at" to "77"))))!!.workspace
         assertEquals(WorkspaceAccount(WorkspaceState.CREATED, "", 77L, 0L), lenient)
+    }
+
+    @Test
+    fun whatIsLeftToDoRoundTrips() {
+        val ws = WorkspaceAccount(
+            WorkspaceState.MAIL_SENT, "lea.martin@x.org", 12L, 34L,
+            pendingGroups = listOf("benevoles@x.org", "news@x.org"), pendingPhoto = true,
+        )
+        val p = person().copy(workspace = ws)
+        val map = personToMap(p)
+        @Suppress("UNCHECKED_CAST")
+        val stored = map["workspace"] as Map<String, Any?>
+        assertEquals(listOf("benevoles@x.org", "news@x.org"), stored["pendingGroups"])
+        assertEquals(true, stored["pendingPhoto"])
+        assertEquals(p, personFromMap(p.id, map))
+    }
+
+    @Test
+    fun anOlderCardHasNothingLeftToDo() {
+        val old = personFromMap("a", base(mapOf("workspace" to mapOf("state" to "MAIL_SENT", "email" to "a@x.org", "at" to 1L, "mailAt" to 2L))))!!
+        assertEquals(WorkspaceAccount(WorkspaceState.MAIL_SENT, "a@x.org", 1L, 2L), old.workspace)
+        assertTrue(old.workspace.pendingGroups.isEmpty())
+        assertFalse(old.workspace.pendingPhoto)
+    }
+
+    @Test
+    fun aDamagedListOfGroupsIsReadLeniently() {
+        val raw = mapOf(
+            "state" to "CREATED", "email" to "a@x.org",
+            "pendingGroups" to listOf(" A@x.org ", 5L, "", "a@x.org", "b@x.org", "x".repeat(300)),
+            "pendingPhoto" to "yes",
+        )
+        val ws = personFromMap("a", base(mapOf("workspace" to raw)))!!.workspace
+        assertEquals(listOf("A@x.org", "b@x.org"), ws.pendingGroups)
+        assertFalse(ws.pendingPhoto)
+        val many = personFromMap("a", base(mapOf("workspace" to raw + ("pendingGroups" to (1..80).map { "g$it@x.org" }))))!!.workspace
+        assertEquals(WORKSPACE_PENDING_GROUPS, many.pendingGroups.size)
     }
 }

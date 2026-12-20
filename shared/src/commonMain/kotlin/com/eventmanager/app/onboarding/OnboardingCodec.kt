@@ -60,7 +60,22 @@ internal fun accountToMap(account: OnboardingAccount): Map<String, Any?> = mapOf
 /** Longest address kept in `workspace`, as an e-mail address can be. */
 internal const val WORKSPACE_EMAIL = 254
 
-/** Lenient: a missing map, a non-map or an unknown state give the default block. */
+/** Most groups kept in `workspace.pendingGroups`; the creation window never ticks more. */
+const val WORKSPACE_PENDING_GROUPS = 50
+
+/**
+ * Group addresses as kept on the card: trimmed, not empty, no longer than an address can be, each address once
+ * (case ignored), at most [WORKSPACE_PENDING_GROUPS]. Anything that is not text is left out.
+ */
+internal fun cleanGroupAddresses(raw: List<Any?>): List<String> =
+    raw.asSequence()
+        .mapNotNull { (it as? String)?.trim() }
+        .filter { it.isNotEmpty() && it.length <= WORKSPACE_EMAIL }
+        .distinctBy { it.lowercase() }
+        .take(WORKSPACE_PENDING_GROUPS)
+        .toList()
+
+/** Lenient: a missing map, a non-map or an unknown state give the default block; an older card has nothing left. */
 internal fun workspaceFromMap(raw: Any?): WorkspaceAccount {
     val m = raw.asMap() ?: return WorkspaceAccount()
     val state = enumOrNull<WorkspaceState>(m["state"]) ?: return WorkspaceAccount()
@@ -69,15 +84,19 @@ internal fun workspaceFromMap(raw: Any?): WorkspaceAccount {
         email = m["email"].asString().trim().take(WORKSPACE_EMAIL),
         at = m["at"].asLong(),
         mailAt = m["mailAt"].asLong(),
+        pendingGroups = cleanGroupAddresses(m["pendingGroups"].asList()),
+        pendingPhoto = m["pendingPhoto"] == true,
     )
 }
 
-/** All four keys, so a merge write never leaves a stale value. */
+/** All six keys, so a merge write never leaves a stale value (a list is replaced whole by a merge). */
 internal fun workspaceToMap(workspace: WorkspaceAccount): Map<String, Any?> = mapOf(
     "state" to workspace.state.name,
     "email" to workspace.email.trim().take(WORKSPACE_EMAIL),
     "at" to firestoreMillis(workspace.at),
     "mailAt" to firestoreMillis(workspace.mailAt),
+    "pendingGroups" to cleanGroupAddresses(workspace.pendingGroups),
+    "pendingPhoto" to workspace.pendingPhoto,
 )
 
 fun personFromMap(id: String, map: Map<String, Any?>): OnboardingPerson? {

@@ -52,13 +52,22 @@ data class OnboardingAccount(
 /** Stored state of the card's Google Workspace account. */
 enum class WorkspaceState { NONE, CREATED, MAIL_SENT, DONE }
 
-/** `workspace` on the card: never the password, only the address and when it was created and mailed. */
+/**
+ * `workspace` on the card: never the password, only the address, when it was created and mailed, and what is left
+ * to do after the creation: the groups the person is still to be added to ([pendingGroups], their addresses) and
+ * whether the card's photo is still to be put on the account ([pendingPhoto]).
+ */
 data class WorkspaceAccount(
     val state: WorkspaceState = WorkspaceState.NONE,
     val email: String = "",
     val at: Long = 0L,
     val mailAt: Long = 0L,
-)
+    val pendingGroups: List<String> = emptyList(),
+    val pendingPhoto: Boolean = false,
+) {
+    /** Something is left to do after the creation. */
+    val hasPending: Boolean get() = pendingGroups.isNotEmpty() || pendingPhoto
+}
 
 data class OnboardingPerson(
     val id: String,
