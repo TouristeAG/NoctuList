@@ -41,7 +41,11 @@ data class SimulatedSeedUser(
 
 /**
  * The failures the owner can provoke. [flakyGroups]: a group address (lower case) and how many member additions
- * fail before it works. [slowMs]: the time every answer takes.
+ * fail before it works. [slowMs]: the time every answer takes. [loseInsertAnswer]: the account is created but its
+ * answer never comes. [refusedGroups]: groups whose member additions are always refused (403). [omitAdminFlags]:
+ * Google leaves isAdmin and isDelegatedAdmin out of its answers. [lateAccountSeconds]: for that long after its
+ * creation a new account is not found yet by the other calls. [revokeConsentAfterInsert]: Google's access is taken
+ * back right after an account is created.
  */
 data class SimulationSwitches(
     val networkDown: Boolean = false,
@@ -54,6 +58,11 @@ data class SimulationSwitches(
     val photo: SimulatedPhoto = SimulatedPhoto.OK,
     val slowMs: Long = 0L,
     val flakyGroups: Map<String, Int> = emptyMap(),
+    val loseInsertAnswer: Boolean = false,
+    val refusedGroups: Set<String> = emptySet(),
+    val omitAdminFlags: Boolean = false,
+    val lateAccountSeconds: Long = 0L,
+    val revokeConsentAfterInsert: Boolean = false,
 )
 
 /**
@@ -183,6 +192,12 @@ fun parseSimulationScenario(text: String): SimulationScenario? {
                 val times = (value as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.toInt() ?: return@mapNotNull null
                 key.trim().lowercase() to times.coerceIn(0, 100)
             }.toMap(),
+            loseInsertAnswer = switches.flag("loseInsertAnswer") ?: false,
+            refusedGroups = switches.strings("refusedGroups").map { it.lowercase() }.toSet(),
+            omitAdminFlags = switches.flag("omitAdminFlags") ?: false,
+            lateAccountSeconds = ((switches["lateAccountSeconds"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull ?: 0L)
+                .coerceIn(0L, 600L),
+            revokeConsentAfterInsert = switches.flag("revokeConsentAfterInsert") ?: false,
         ),
     )
 }

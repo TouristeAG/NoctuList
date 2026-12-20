@@ -1,0 +1,86 @@
+package com.eventmanager.app.onboarding
+
+import com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome
+import com.eventmanager.app.onboarding.workspace.WorkspaceRunKind
+import com.eventmanager.app.onboarding.workspace.WorkspaceRuns
+import com.eventmanager.app.onboarding.workspace.WorkspaceStep
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** A run's result outlives the window that started it, until the admin has read it (M12). */
+class WorkspaceRunsTest {
+    private val runs = WorkspaceRuns(CoroutineScope(SupervisorJob() + Dispatchers.Default))
+
+    private suspend fun settle(personId: String) = withTimeout(5_000L) {
+        while (runs.runs.value[personId]?.running == true) yield()
+    }
+
+    @Test
+    fun aPasswordStaysUntilTheAdminHasReadIt() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        assertTrue(runs.start("p1", WorkspaceRunKind.CREATE, "lea@x.org") { step ->
+            step(WorkspaceStep.Account)
+            gate.await()
+            WorkspaceCreateOutcome.Done(false, "Pw-1")
+        })
+        // One run per card at a time.
+        assertFalse(runs.start("p1", WorkspaceRunKind.CREATE, "lea@x.org") { WorkspaceCreateOutcome.NotAllowed() })
+        assertTrue(runs.runs.value.getValue("p1").running)
+        gate.complete(Unit)
+        settle("p1")
+        val run = runs.runs.value.getValue("p1")
+        assertEquals(WorkspaceCreateOutcome.Done(false, "Pw-1"), run.outcome)
+        assertNull(run.step)
+        // The window closed by itself (the card left the screen): the password is still there.
+        runs.windowGone("p1")
+        assertEquals(setOf("p1"), runs.waiting())
+        assertFalse("Pw-1" in run.toString())
+        runs.acknowledge("p1")
+        assertNull(runs.runs.value["p1"])
+        assertTrue(runs.waiting().isEmpty())
+    }
+
+    @Test
+    fun aResultWithoutPasswordGoesWithItsWindow() = runBlocking {
+        runs.start("p1", WorkspaceRunKind.RESEND, "lea@x.org") { WorkspaceCreateOutcome.Done(true, null) }
+        settle("p1")
+        assertTrue(runs.waiting().isEmpty())
+        runs.windowGone("p1")
+        assertNull(runs.runs.value["p1"])
+    }
+
+    @Test
+    fun aRetryAfterACreationKeepsTheUnreadPassword() = runBlocking {
+        runs.start("p1", WorkspaceRunKind.CREATE, "lea@x.org") { WorkspaceCreateOutcome.CreatedNotSaved("Pw-1") }
+        settle("p1")
+        runs.start("p1", WorkspaceRunKind.FINISH, "lea@x.org") { WorkspaceCreateOutcome.Finished(com.eventmanager.app.onboarding.workspace.WorkspaceFollowUp()) }
+        settle("p1")
+        val run = runs.runs.value.getValue("p1")
+        assertEquals(WorkspaceCreateOutcome.CreatedNotSaved("Pw-1"), run.kept)
+        assertTrue(run.outcome is WorkspaceCreateOutcome.Finished)
+        runs.windowGone("p1")
+        assertEquals(setOf("p1"), runs.waiting())
+    }
+
+    @Test
+    fun aRunThatThrowsEndsAsRefused() = runBlocking {
+        runs.start("p1", WorkspaceRunKind.CREATE, "lea@x.org") { throw IllegalStateException("boom") }
+        settle("p1")
+        assertEquals(WorkspaceCreateOutcome.NotAllowed(), runs.runs.value.getValue("p1").outcome)
+        var reacted: WorkspaceCreateOutcome? = null
+        runs.acknowledge("p1")
+        runs.start("p1", WorkspaceRunKind.CREATE, "lea@x.org", after = { reacted = it }) { WorkspaceCreateOutcome.Done(true, null) }
+        settle("p1")
+        assertEquals(WorkspaceCreateOutcome.Done(true, null), reacted)
+    }
+}

@@ -1,0 +1,108 @@
+package com.eventmanager.app.onboarding.workspace
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Which press started a run, so a window opened again shows it the same way. */
+enum class WorkspaceRunKind { CREATE, ATTACH, RESEND, FINISH }
+
+/**
+ * One card's Workspace run: what started it, at which [address], whether it is [running] and at which [step], and
+ * its [outcome] once over. [kept] is the last outcome that carried a password, until the admin has read it, even
+ * after another run. Held in memory only; [toString] never prints a password.
+ */
+data class WorkspaceRun(
+    val kind: WorkspaceRunKind,
+    val address: String,
+    val running: Boolean,
+    val step: WorkspaceStep? = null,
+    val outcome: WorkspaceCreateOutcome? = null,
+    val kept: WorkspaceCreateOutcome? = null,
+    /** A window shows this run now. */
+    val shown: Boolean = true,
+) {
+    override fun toString(): String = "WorkspaceRun(kind=$kind, running=$running, outcome=$outcome, kept=${kept != null})"
+}
+
+/** The outcome carries a temporary password the admin must still see. */
+val WorkspaceCreateOutcome.hasPassword: Boolean
+    get() = (this is WorkspaceCreateOutcome.Done && password != null) ||
+        this is WorkspaceCreateOutcome.CreatedNotSaved || this is WorkspaceCreateOutcome.CreatedConflict
+
+/**
+ * The Workspace runs of the board, held apart from any window: a run goes on, and its result (password included)
+ * stays here, when its window closes or its card leaves the screen, until the admin has read it ([acknowledge]).
+ * Nothing here is written anywhere or logged.
+ */
+class WorkspaceRuns(private val scope: CoroutineScope) {
+    private val _runs = MutableStateFlow<Map<String, WorkspaceRun>>(emptyMap())
+    val runs: StateFlow<Map<String, WorkspaceRun>> = _runs.asStateFlow()
+
+    /**
+     * Starts [block] for [personId]; false when a run is already going on for it. [block] gets the step callback.
+     * A throw ends the run as [WorkspaceCreateOutcome.NotAllowed]. [after] runs with the outcome, once it is held.
+     */
+    fun start(
+        personId: String,
+        kind: WorkspaceRunKind,
+        address: String,
+        after: (WorkspaceCreateOutcome) -> Unit = {},
+        block: suspend (onStep: (WorkspaceStep) -> Unit) -> WorkspaceCreateOutcome,
+    ): Boolean {
+        var started = false
+        _runs.update { map ->
+            val before = map[personId]
+            if (before?.running == true) return@update map
+            started = true
+            val kept = before?.outcome?.takeIf { it.hasPassword } ?: before?.kept
+            map + (personId to WorkspaceRun(kind, address, running = true, kept = kept))
+        }
+        if (!started) return false
+        scope.launch {
+            val outcome = try {
+                block { step -> _runs.update { map -> map[personId]?.let { map + (personId to it.copy(step = step)) } ?: map } }
+            } catch (e: Exception) {
+                WorkspaceCreateOutcome.NotAllowed()
+            }
+            _runs.update { map ->
+                val run = map[personId] ?: WorkspaceRun(kind, address, running = false)
+                map + (personId to run.copy(running = false, step = null, outcome = outcome))
+            }
+            try {
+                after(outcome)
+            } catch (e: Exception) {
+                // The window that asked may be gone; the outcome is held above.
+            }
+        }
+        return true
+    }
+
+    /** The window of [personId] is open again. */
+    fun windowShown(personId: String) = _runs.update { map -> map[personId]?.let { map + (personId to it.copy(shown = true)) } ?: map }
+
+    /**
+     * The window of [personId] went without the admin closing it: a result with a password stays, to be shown
+     * again; anything else goes with the window.
+     */
+    fun windowGone(personId: String) = _runs.update { map ->
+        val run = map[personId] ?: return@update map
+        when {
+            run.running || run.outcome?.hasPassword == true || run.kept != null -> map + (personId to run.copy(shown = false))
+            else -> map - personId
+        }
+    }
+
+    /** The admin closed the window: what it showed is read. A run still going on is kept. */
+    fun acknowledge(personId: String) = _runs.update { map ->
+        val run = map[personId] ?: return@update map
+        if (run.running) map + (personId to run.copy(outcome = null, kept = null)) else map - personId
+    }
+
+    /** The cards whose run is going on or holds a password not read yet, and no window shows. */
+    fun waiting(): Set<String> =
+        _runs.value.filterValues { !it.shown && (it.running || it.outcome?.hasPassword == true || it.kept != null) }.keys
+}

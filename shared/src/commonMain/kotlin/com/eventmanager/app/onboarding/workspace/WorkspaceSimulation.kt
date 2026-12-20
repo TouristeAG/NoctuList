@@ -82,6 +82,9 @@ internal data class SimulationState(
     val members: Map<String, List<String>> = emptyMap(),
     val flakyUsed: Map<String, Int> = emptyMap(),
     val consent: WorkspaceConsent? = null,
+    /** The groups ticked by default and the unit of a new account, kept here so nothing fake reaches the organisation. */
+    val defaultGroups: List<WorkspaceGroup>? = null,
+    val defaultOrgUnit: String? = null,
 )
 
 /**
@@ -143,6 +146,22 @@ class WorkspaceSimulation(
         return done
     }
 
+    /** The Google account the simulated consent stands for: the scenario's first administrator, else admin@ its domain. */
+    fun adminAccount(): String? {
+        val scenario = scenario() ?: return null
+        return scenario.users.firstOrNull { it.admin }?.email ?: scenario.domains.firstOrNull()?.let { "admin@$it" }
+    }
+
+    /** The groups ticked by default in this simulation; null while none was saved here. */
+    fun defaultGroups(): List<WorkspaceGroup>? = synchronized(lock) { loadState().defaultGroups }
+
+    fun setDefaultGroups(groups: List<WorkspaceGroup>) = synchronized(lock) { saveState(loadState().copy(defaultGroups = groups)) }
+
+    /** The unit of a new account in this simulation, "/" the root; null while none was saved here. */
+    fun defaultOrgUnit(): String? = synchronized(lock) { loadState().defaultOrgUnit }
+
+    fun setDefaultOrgUnit(path: String) = synchronized(lock) { saveState(loadState().copy(defaultOrgUnit = path)) }
+
     /** True when the simulated Workspace has [address] and the person never signed in. */
     fun neverSignedIn(address: String): Boolean {
         val scenario = scenario() ?: return false
@@ -170,6 +189,9 @@ class WorkspaceSimulation(
         if (switches.notAdmin) return googleError(403, "Not Authorized to access this resource/api", "forbidden", "PERMISSION_DENIED")
         val directoryScoped = route == ROUTE_GROUPS || route == ROUTE_MEMBERS || route == ROUTE_UNITS
         if (switches.groupsConsentMissing && directoryScoped) return insufficientScopes()
+        if (switches.revokeConsentAfterInsert && synchronized(lock) { loadState().consent } == WorkspaceConsent.NONE) {
+            return insufficientScopes()
+        }
         val write = method != "GET"
         if (switches.rateLimit && write) {
             return googleError(429, "Quota exceeded for quota metric 'Queries' and limit 'Queries per minute per user'.", "rateLimitExceeded", "RESOURCE_EXHAUSTED")
@@ -177,9 +199,16 @@ class WorkspaceSimulation(
         val path = url.removePrefix("$DIRECTORY_URL/").substringBefore('?')
         val query = queryOf(url)
         val parts = path.split('/')
+        // A new account Google does not show everywhere yet.
+        if (route == ROUTE_GET || route == ROUTE_UPDATE || route == ROUTE_PHOTO || route == ROUTE_MEMBERS) {
+            val key = if (route == ROUTE_MEMBERS) parse(body)?.text("email").orEmpty() else decode(parts[1])
+            if (tooNew(scenario, key)) {
+                return if (route == ROUTE_MEMBERS) googleError(404, "Resource Not Found: memberKey", "notFound", "NOT_FOUND") else userNotFound()
+            }
+        }
         return when (route) {
             ROUTE_INSERT -> insert(scenario, body)
-            ROUTE_GET -> get(scenario, decode(parts[1]), query["fields"])
+            ROUTE_GET -> get(scenario, decode(parts[1]), query["fields"], switches.omitAdminFlags)
             ROUTE_UPDATE -> update(scenario, decode(parts[1]), body)
             ROUTE_PHOTO -> photo(scenario, decode(parts[1]), body)
             ROUTE_GROUPS -> groups(scenario, query)
@@ -230,15 +259,25 @@ class WorkspaceSimulation(
                 phone = (json["phones"] as? JsonArray)?.firstOrNull()?.let { it as? JsonObject }?.text("value").orEmpty(),
                 recoveryPhone = json.text("recoveryPhone"),
             )
-            saveState(state.withUser(user))
+            val after = state.withUser(user)
+            saveState(if (scenario.switches.revokeConsentAfterInsert) after.copy(consent = WorkspaceConsent.NONE) else after)
             user
         } ?: return googleError(409, "Entity already exists.", "duplicate", "ALREADY_EXISTS")
-        return ok(userJson(created, null))
+        if (scenario.switches.loseInsertAnswer) return NO_ANSWER
+        return ok(userJson(created, null, scenario.switches.omitAdminFlags))
     }
 
-    private fun get(scenario: SimulationScenario, key: String, fields: String?): HttpReply {
+    private fun get(scenario: SimulationScenario, key: String, fields: String?, omitAdminFlags: Boolean): HttpReply {
         val user = synchronized(lock) { find(directory(scenario, loadState()), key) } ?: return userNotFound()
-        return ok(userJson(user, fields))
+        return ok(userJson(user, fields, omitAdminFlags))
+    }
+
+    /** [key] is an account created less than [SimulationSwitches.lateAccountSeconds] ago. */
+    private fun tooNew(scenario: SimulationScenario, key: String): Boolean {
+        val late = scenario.switches.lateAccountSeconds
+        if (late <= 0L || key.isBlank()) return false
+        val user = synchronized(lock) { find(loadState().users, key) } ?: return false
+        return user.lastLoginMillis == 0L && now() - user.creationMillis < late * 1000L
     }
 
     private fun update(scenario: SimulationScenario, key: String, body: String?): HttpReply {
@@ -255,7 +294,7 @@ class WorkspaceSimulation(
             saveState(state.withUser(changed))
             changed
         } ?: return userNotFound()
-        return ok(userJson(updated, null))
+        return ok(userJson(updated, null, scenario.switches.omitAdminFlags))
     }
 
     private fun photo(scenario: SimulationScenario, key: String, body: String?): HttpReply {
@@ -328,6 +367,9 @@ class WorkspaceSimulation(
         if ('@' !in memberEmail) return invalid("Invalid Input: memberKey")
         val group = scenario.groups.firstOrNull { it.email == groupKey.trim().lowercase() }
             ?: return googleError(404, "Resource Not Found: groupKey", "notFound", "NOT_FOUND")
+        if (group.email in scenario.switches.refusedGroups) {
+            return googleError(403, "Not Authorized to access this resource/api", "forbidden", "PERMISSION_DENIED")
+        }
         return synchronized(lock) {
             val state = loadState()
             val failures = scenario.switches.flakyGroups[group.email] ?: 0
@@ -536,8 +578,11 @@ private fun insufficientScopes() = googleError(
     authenticate = "Bearer realm=\"https://accounts.google.com/\", error=\"insufficient_scope\"",
 )
 
-/** Google's user resource; only the [fields] asked for (top-level names), all of them when none is asked. */
-private fun userJson(user: SimulatedUser, fields: String?): JsonObject {
+/**
+ * Google's user resource; only the [fields] asked for (top-level names), all of them when none is asked. With
+ * [omitAdminFlags] the administrator flags are left out, as Google might.
+ */
+private fun userJson(user: SimulatedUser, fields: String?, omitAdminFlags: Boolean = false): JsonObject {
     val full = buildJsonObject {
         put("kind", "admin#directory#user")
         put("id", idOf(user.email))
@@ -547,8 +592,10 @@ private fun userJson(user: SimulatedUser, fields: String?): JsonObject {
             put("familyName", user.lastName)
             put("fullName", "${user.firstName} ${user.lastName}".trim())
         }
-        put("isAdmin", user.isAdmin)
-        put("isDelegatedAdmin", user.isDelegatedAdmin)
+        if (!omitAdminFlags) {
+            put("isAdmin", user.isAdmin)
+            put("isDelegatedAdmin", user.isDelegatedAdmin)
+        }
         put("lastLoginTime", Instant.ofEpochMilli(user.lastLoginMillis).toString().let(::googleTime))
         put("creationTime", Instant.ofEpochMilli(user.creationMillis).toString().let(::googleTime))
         put("agreedToTerms", user.lastLoginMillis > 0L)
@@ -628,6 +675,17 @@ internal fun stateTo(state: SimulationState): String {
         }
         putJsonObject("members") { state.members.forEach { (group, list) -> putJsonArray(group) { list.forEach { add(JsonPrimitive(it)) } } } }
         putJsonObject("flakyUsed") { state.flakyUsed.forEach { (group, n) -> put(group, n) } }
+        state.defaultGroups?.let { groups ->
+            putJsonArray("defaultGroups") {
+                groups.forEach { group ->
+                    addJsonObject {
+                        put("email", group.email)
+                        put("name", group.name)
+                    }
+                }
+            }
+        }
+        state.defaultOrgUnit?.let { put("defaultOrgUnit", it) }
     }
     return PRETTY.encodeToString(JsonElement.serializer(), json)
 }
@@ -670,6 +728,12 @@ internal fun stateFrom(text: String): SimulationState? {
             "full" -> WorkspaceConsent.FULL
             else -> null
         },
+        defaultGroups = (json["defaultGroups"] as? JsonArray)?.mapNotNull { item ->
+            val group = item as? JsonObject ?: return@mapNotNull null
+            val email = group.text("email").takeIf { '@' in it } ?: return@mapNotNull null
+            WorkspaceGroup(email, group.text("name"))
+        },
+        defaultOrgUnit = json.text("defaultOrgUnit").takeIf { it.startsWith("/") },
     )
 }
 

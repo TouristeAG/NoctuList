@@ -484,4 +484,76 @@ class WorkspaceSimulationTest {
     }
 
     // endregion
+
+    // region The switches added for the review's cases
+
+    @Test
+    fun theLostAnswerSwitchCreatesTheAccountWithoutAnAnswer() = runBlocking {
+        switch(""""loseInsertAnswer": true""")
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.NETWORK, 0, null), create(personal = ""))
+        assertNull(cards["p1"])
+        assertTrue(simulation.neverSignedIn("zoe.blanc@asso-test.ch"))
+        switch("")
+        // A card without a personal address: found again by the name.
+        assertEquals(WorkspaceCreateOutcome.AlreadyThere("zoe.blanc@asso-test.ch"), create(personal = ""))
+    }
+
+    @Test
+    fun aGroupAlwaysRefusedLeavesOnlyItselfAndCanBeIgnored() = runBlocking {
+        switch(""""refusedGroups": ["benevoles@asso-test.ch"]""")
+        val groups = listOf("benevoles@asso-test.ch", "accueil@asso-test.ch")
+        val outcome = create(extras = WorkspaceExtras(groups = groups)) as WorkspaceCreateOutcome.Done
+        assertEquals(WorkspaceFollowUp(groupsAdded = listOf("accueil@asso-test.ch"), groupsLeft = listOf("benevoles@asso-test.ch")), outcome.followUp)
+        assertEquals(1, logLines.count { it == "members.insert 403" })
+        assertEquals(listOf("benevoles@asso-test.ch"), cards["p1"]!!.pendingGroups)
+        assertTrue(actions.dismissPending(person()))
+        assertTrue(cards["p1"]!!.pendingGroups.isEmpty())
+    }
+
+    @Test
+    fun adminFlagsLeftOutStopEveryNewPassword() = runBlocking {
+        switch(""""omitAdminFlags": true""")
+        assertTrue(create() is WorkspaceCreateOutcome.Done)
+        assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.ROLE_UNKNOWN), actions.resend(person(), "zoe@gmail.com") { "Bienvenue $it" })
+        assertEquals(listOf("zoe@gmail.com"), mails)
+    }
+
+    @Test
+    fun aNewAccountGoogleDoesNotShowYetKeepsItsGroupsForLater() = runBlocking {
+        switch(""""lateAccountSeconds": 30""")
+        val groups = listOf("benevoles@asso-test.ch")
+        val outcome = create(extras = WorkspaceExtras(groups = groups)) as WorkspaceCreateOutcome.Done
+        assertEquals(groups, outcome.followUp.groupsLeft)
+        assertEquals(groups, cards["p1"]!!.pendingGroups)
+        // Right after, « Terminer » is told Google is late, not that the account is gone.
+        assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.NOT_YET), actions.finish(person()))
+        clock += 60_000L
+        assertEquals(WorkspaceFollowUp(groupsAdded = groups), (actions.finish(person()) as WorkspaceCreateOutcome.Finished).followUp)
+    }
+
+    @Test
+    fun aConsentTakenBackMidWayKeepsTheRestAndAsksAgain() = runBlocking {
+        switch(""""revokeConsentAfterInsert": true""")
+        val groups = listOf("benevoles@asso-test.ch")
+        val outcome = create(extras = WorkspaceExtras(groups = groups)) as WorkspaceCreateOutcome.Done
+        assertTrue(outcome.mailSent)
+        assertEquals(WorkspaceFollowUp(groupsLeft = groups, needsConsent = true), outcome.followUp)
+        assertEquals(WorkspaceConsent.NONE, workspaceConsent(simulation.grantedScopes()))
+        assertTrue(simulation.requestConsent())
+        assertEquals(WorkspaceFollowUp(groupsAdded = groups), (actions.finish(person()) as WorkspaceCreateOutcome.Finished).followUp)
+    }
+
+    @Test
+    fun theDefaultsOfASimulationStayInItsOwnFile() {
+        assertNull(simulation.defaultGroups())
+        assertNull(simulation.defaultOrgUnit())
+        simulation.setDefaultGroups(listOf(WorkspaceGroup("benevoles@asso-test.ch", "Bénévoles")))
+        simulation.setDefaultOrgUnit("/Staff")
+        val again = WorkspaceSimulation(store, now = { clock })
+        assertEquals(listOf(WorkspaceGroup("benevoles@asso-test.ch", "Bénévoles")), again.defaultGroups())
+        assertEquals("/Staff", again.defaultOrgUnit())
+        assertEquals("admin@asso-test.ch", again.adminAccount())
+    }
+
+    // endregion
 }
