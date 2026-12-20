@@ -1,6 +1,7 @@
 package com.eventmanager.app.ui.components.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +31,8 @@ import com.eventmanager.app.onboarding.PrefillField
 import com.eventmanager.app.onboarding.ReviewNotice
 import com.eventmanager.app.onboarding.prefillSummary
 import com.eventmanager.app.onboarding.reviewNotice
+import com.eventmanager.app.portal.PortalGoogleAddressTemplate
+import com.eventmanager.app.portal.TemplateCheck
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.settings.nav.SettingsPageId
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -58,6 +62,12 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
     LaunchedEffect(Unit) { viewModel.refreshSignupReviewReadiness() }
     val active = canEdit && enabled
     var choosing by remember { mutableStateOf(false) }
+    val workspaceOn by viewModel.onboardingWorkspaceEnabled.collectAsState()
+    val workspaceTemplate by viewModel.onboardingWorkspaceTemplate.collectAsState()
+    val workspaceMail by viewModel.onboardingWorkspaceMail.collectAsState()
+    val domains by viewModel.volunteerPortalGoogleDomains.collectAsState()
+    var editingAddress by remember { mutableStateOf(false) }
+    var editingMail by remember { mutableStateOf(false) }
 
     val names = PrefillField.entries.associateWith { stringResource(prefillNameRes(it)) }
     val summary = prefillSummary(prefillFields, { names.getValue(it) }, stringResource(Res.string.onboarding_accounts_prefill_none))
@@ -70,7 +80,10 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
 
     SettingsBlock(
         title = title,
-        help = HelpContent(title = title, body = stringResource(Res.string.onboarding_accounts_help)),
+        help = HelpContent(
+            title = title,
+            body = stringResource(Res.string.onboarding_accounts_help) + "\n\n" + stringResource(Res.string.onboarding_workspace_help),
+        ),
     ) {
         val choose: @Composable () -> Unit = {
             TextButton(onClick = { choosing = true }, enabled = active) {
@@ -112,6 +125,16 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
         if (compact) {
             Row(Modifier.padding(horizontal = SettingsKitDefaults.RowHorizontalPadding - 12.dp)) { open() }
         }
+        WorkspaceSettingsRows(
+            on = workspaceOn,
+            template = workspaceTemplate,
+            mailCustom = workspaceMail.isNotBlank(),
+            active = active,
+            compact = compact,
+            onToggle = { viewModel.setOnboardingWorkspaceEnabled(it) },
+            onEditAddress = { editingAddress = true },
+            onEditMail = { editingMail = true },
+        )
         if (!canEdit) {
             Text(
                 stringResource(Res.string.onboarding_settings_admin_only),
@@ -124,6 +147,23 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
                 ),
             )
         }
+    }
+
+    if (editingAddress) {
+        WorkspaceAddressDialog(
+            initial = workspaceTemplate,
+            domains = domains,
+            onSave = { viewModel.setOnboardingWorkspaceTemplate(it); editingAddress = false },
+            onDismiss = { editingAddress = false },
+        )
+    }
+    if (editingMail) {
+        WorkspaceMailDialog(
+            initial = workspaceMail,
+            original = stringResource(Res.string.onboarding_workspace_mail_default),
+            onSave = { viewModel.setOnboardingWorkspaceMail(it); editingMail = false },
+            onDismiss = { editingMail = false },
+        )
     }
 
     if (choosing) {
@@ -162,6 +202,167 @@ internal fun OnboardingAccountsBlock(viewModel: EventManagerViewModel, canEdit: 
             dismissButton = {
                 TextButton(onClick = { choosing = false }) { Text(stringResource(Res.string.cancel)) }
             },
+        )
+    }
+}
+
+/** A row of the Workspace settings: the value under the title, « Modifier » at the end, or under it on a phone. */
+@Composable
+private fun EditRow(title: String, value: String, enabled: Boolean, compact: Boolean, onEdit: () -> Unit) {
+    val edit: @Composable () -> Unit = {
+        TextButton(onClick = onEdit, enabled = enabled) { Text(stringResource(Res.string.edit)) }
+    }
+    SettingsDivider()
+    SettingsRow(title = title, subtitle = value, enabled = enabled, trailing = if (compact) null else edit)
+    if (compact) {
+        Row(Modifier.padding(horizontal = SettingsKitDefaults.RowHorizontalPadding - 12.dp)) { edit() }
+    }
+}
+
+/**
+ * The address rule of the Workspace accounts, with a live example. Empty keeps the NoctuSpace rule; a rule is
+ * saved only when it gives a valid address on a verified domain.
+ */
+@Composable
+private fun WorkspaceAddressDialog(initial: String, domains: List<String>, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var input by remember { mutableStateOf(initial) }
+    val check = PortalGoogleAddressTemplate.check(input, domains)
+    val scheme = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.onboarding_workspace_setting_address_title)) },
+        text = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    label = { Text(stringResource(Res.string.portal_google_template_label)) },
+                    placeholder = { Text(stringResource(Res.string.portal_google_template_placeholder)) },
+                    singleLine = true,
+                    isError = check == TemplateCheck.INVALID || check == TemplateCheck.DOMAIN,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    stringResource(Res.string.portal_google_template_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                when (check) {
+                    TemplateCheck.OK -> Text(
+                        stringResource(
+                            Res.string.portal_google_template_preview,
+                            "${PortalGoogleAddressTemplate.SAMPLE_FIRST} ${PortalGoogleAddressTemplate.SAMPLE_LAST}",
+                            PortalGoogleAddressTemplate.render(
+                                input,
+                                PortalGoogleAddressTemplate.SAMPLE_FIRST,
+                                PortalGoogleAddressTemplate.SAMPLE_LAST,
+                            ).orEmpty(),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurface,
+                    )
+                    TemplateCheck.INVALID -> Text(
+                        stringResource(Res.string.portal_google_template_invalid),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.error,
+                    )
+                    TemplateCheck.DOMAIN -> Text(
+                        stringResource(Res.string.portal_google_template_domain),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.error,
+                    )
+                    TemplateCheck.EMPTY -> Text(
+                        stringResource(Res.string.onboarding_workspace_setting_address_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(input.trim()) },
+                enabled = check == TemplateCheck.OK || check == TemplateCheck.EMPTY,
+            ) { Text(stringResource(Res.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+    )
+}
+
+/** The welcome mail: the text, the four placeholders, and « Rétablir le texte d'origine ». */
+@Composable
+private fun WorkspaceMailDialog(initial: String, original: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var input by remember { mutableStateOf(initial.ifBlank { original }) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.onboarding_workspace_setting_mail)) },
+        text = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    minLines = 8,
+                    maxLines = 14,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    stringResource(Res.string.onboarding_workspace_setting_mail_placeholders),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = { input = original },
+                    enabled = input != original,
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                ) { Text(stringResource(Res.string.onboarding_workspace_setting_mail_restore)) }
+            }
+        },
+        confirmButton = {
+            // The built-in text is saved as "": it then follows the app's language.
+            TextButton(onClick = { onSave(if (input.trim() == original.trim() || input.isBlank()) "" else input) }) {
+                Text(stringResource(Res.string.save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+    )
+}
+
+/** The switch « Créer des comptes Google Workspace » and, when on, its address rule and welcome mail. */
+@Composable
+internal fun WorkspaceSettingsRows(
+    on: Boolean,
+    template: String,
+    mailCustom: Boolean,
+    active: Boolean,
+    compact: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onEditAddress: () -> Unit,
+    onEditMail: () -> Unit,
+) {
+    SettingsDivider()
+    SettingsSwitchRow(
+        title = stringResource(Res.string.onboarding_workspace_setting),
+        subtitle = null,
+        checked = on,
+        enabled = active,
+        onCheckedChange = onToggle,
+    )
+    if (on) {
+        EditRow(
+            title = stringResource(Res.string.onboarding_workspace_setting_address),
+            value = template.ifBlank { stringResource(Res.string.onboarding_workspace_setting_as_noctuspace) },
+            enabled = active,
+            compact = compact,
+            onEdit = onEditAddress,
+        )
+        EditRow(
+            title = stringResource(Res.string.onboarding_workspace_setting_mail),
+            value = stringResource(
+                if (mailCustom) Res.string.onboarding_workspace_setting_mail_custom else Res.string.onboarding_workspace_setting_mail_default,
+            ),
+            enabled = active,
+            compact = compact,
+            onEdit = onEditMail,
         )
     }
 }

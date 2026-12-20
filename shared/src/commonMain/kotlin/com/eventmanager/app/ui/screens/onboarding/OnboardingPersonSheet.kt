@@ -227,6 +227,7 @@ internal fun OnboardingPersonSheetHost(
     onSendForm: (OnboardingPerson) -> Unit,
     onShowLink: (OnboardingPerson) -> Unit,
     onReview: (SignupFormView) -> Unit,
+    onWorkspace: (OnboardingPerson) -> Unit = {},
 ) {
     val person = openId?.let { id -> people.firstOrNull { it.id == id } }
     LaunchedEffect(openId, person == null) {
@@ -268,6 +269,7 @@ internal fun OnboardingPersonSheetHost(
                         onSendForm = { onSendForm(shown) },
                         onShowLink = { onShowLink(shown) },
                         onReview = onReview,
+                        onWorkspace = { onWorkspace(shown) },
                     )
                 }
             }
@@ -376,6 +378,7 @@ private fun PersonSheet(
     onSendForm: () -> Unit,
     onShowLink: () -> Unit,
     onReview: (SignupFormView) -> Unit,
+    onWorkspace: () -> Unit = {},
 ) {
     val id = person.id
     val draft = remember(id) { SheetDraft(person.note) }
@@ -549,6 +552,7 @@ private fun PersonSheet(
                 onSendForm = onSendForm,
                 onShowLink = onShowLink,
                 onReview = onReview,
+                onWorkspace = onWorkspace,
             )
             if (showOtherAnswers(content, editable)) {
                 Section(stringResource(Res.string.onboarding_other_answers), soft = true) {

@@ -851,7 +851,7 @@ private fun ReviewNoticeLine(notice: ReviewNotice, compact: Boolean, retryEnable
  * [trailing] sits at the end of the text, [below] under it (a phone puts its button there).
  */
 @Composable
-private fun NoticeBox(
+internal fun NoticeBox(
     text: String,
     icon: ImageVector,
     warn: Boolean,
@@ -1067,7 +1067,7 @@ private fun LinkFooter(actions: SendFormActions) {
 
 /** An icon and a text that wraps, aligned on the text's first line. */
 @Composable
-private fun IconLine(
+internal fun IconLine(
     text: String,
     icon: ImageVector,
     color: Color,

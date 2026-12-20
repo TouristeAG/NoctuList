@@ -380,6 +380,8 @@ private fun BoardContent(
     var sendingId by rememberSaveable { mutableStateOf<String?>(null) }
     // The request open in the review window, by form id: from the fiche's « Relire » or the card's « À valider ».
     var reviewingId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The Workspace window, by card id. Saved like the form window; the password it may show is not.
+    var workspaceId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var archivesOpen by remember { mutableStateOf(false) }
     val openAdd: () -> Unit = { if (editable) adding = true }
@@ -515,7 +517,27 @@ private fun BoardContent(
             onSendForm = { sendingId = it.id },
             onShowLink = { sendingId = it.id },
             onReview = { form -> reviewingId = form.formId },
+            onWorkspace = { workspaceId = it.id },
         )
+    }
+
+    // An opened fiche reads its Workspace account once (at most once a minute): « Compte actif » after the first sign-in.
+    LaunchedEffect(openId) { openId?.let(viewModel::refreshWorkspaceAccount) }
+
+    val workspacePerson = workspaceId?.let { id -> people.firstOrNull { it.id == id } }
+    LaunchedEffect(workspaceId, workspacePerson == null) {
+        if (workspaceId != null && workspacePerson == null) workspaceId = null
+    }
+    if (workspacePerson != null) {
+        key(workspacePerson.id) {
+            OnboardingWorkspaceDialog(
+                viewModel = viewModel,
+                person = workspacePerson,
+                fields = fields,
+                compact = compact,
+                onDismiss = { workspaceId = null },
+            )
+        }
     }
 
     // « Envoyer le formulaire » and « Voir le lien » open the same window; it shows the link at once when the

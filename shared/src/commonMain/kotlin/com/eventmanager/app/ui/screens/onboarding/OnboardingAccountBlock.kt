@@ -22,6 +22,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.AlternateEmail
+import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import com.eventmanager.app.onboarding.WorkspaceState
+import com.eventmanager.app.resources.onboarding_workspace_create
+import com.eventmanager.app.resources.onboarding_workspace_created
+import com.eventmanager.app.resources.onboarding_workspace_done
+import com.eventmanager.app.resources.onboarding_workspace_from_computer
+import com.eventmanager.app.resources.onboarding_workspace_mail_sent
+import com.eventmanager.app.resources.onboarding_workspace_none
+import com.eventmanager.app.resources.onboarding_workspace_resend
+import com.eventmanager.app.resources.onboarding_workspace_step_created
+import com.eventmanager.app.resources.onboarding_workspace_step_login
+import com.eventmanager.app.resources.onboarding_workspace_step_mail
+import com.eventmanager.app.resources.onboarding_workspace_title
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HowToReg
 import androidx.compose.material.icons.outlined.Info
@@ -169,8 +186,11 @@ internal fun OnboardingAccountBlock(
     onSendForm: () -> Unit,
     onShowLink: () -> Unit,
     onReview: (SignupFormView) -> Unit,
+    /** Opens the Workspace window of this card (creation, or a new temporary password). */
+    onWorkspace: () -> Unit = {},
 ) {
     val forms by viewModel.signupForms.collectAsState()
+    val workspaceOn by viewModel.onboardingWorkspaceEnabled.collectAsState()
     val formsLoaded by viewModel.signupFormsLoaded.collectAsState()
     val duplicatesOn by viewModel.onboardingDuplicatesEnabled.collectAsState()
     val volunteers by viewModel.volunteers.collectAsState()
@@ -243,6 +263,10 @@ internal fun OnboardingAccountBlock(
             }
         },
         onLink = { confirmLink = it },
+        workspace = person.workspace.takeIf { workspaceOn || it.state != WorkspaceState.NONE }?.let {
+            WorkspaceRowModel(it.state, it.email.trim(), it.mailAt, canCreate = viewModel.workspaceCreationSupported())
+        },
+        onWorkspace = onWorkspace,
     )
 
     if (confirmCancel) {
@@ -361,6 +385,9 @@ internal fun OnboardingAccountSection(
     /** The volunteer was saved by « Créer à la main » but the card was not marked: [onLinkSaved] links them. */
     cardNotSaved: Boolean = false,
     onLinkSaved: () -> Unit = {},
+    /** The Workspace row under the NoctuList one; null hides it (the switch off and no account yet). */
+    workspace: WorkspaceRowModel? = null,
+    onWorkspace: () -> Unit = {},
 ) {
     val formatDate = rememberOnboardingDateFormatter()
     val showBanner = matches.isNotEmpty() &&
@@ -394,6 +421,18 @@ internal fun OnboardingAccountSection(
                         buttonsIndent = buttonsIndent,
                         onAction = onAction,
                     )
+                    if (workspace != null) {
+                        RowDivider()
+                        WorkspaceRow(
+                            model = workspace,
+                            mailDate = formatDate(workspace.mailAt),
+                            enabled = enabled,
+                            wide = wide,
+                            buttonsMax = buttonsMax,
+                            buttonsIndent = buttonsIndent,
+                            onAction = onWorkspace,
+                        )
+                    }
                 }
             }
         }
@@ -559,8 +598,11 @@ private fun labelFor(action: AccountAction): String = stringResource(
 /** The first action is tonal with its icon, the others are text buttons; « Annuler le formulaire » is neutral. */
 @Composable
 private fun AccountButton(action: AccountAction, primary: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val label = labelFor(action)
-    val icon = iconFor(action)
+    RowButton(labelFor(action), iconFor(action), primary, enabled, neutral = action == AccountAction.CANCEL_FORM, onClick = onClick)
+}
+
+@Composable
+private fun RowButton(label: String, icon: ImageVector?, primary: Boolean, enabled: Boolean, neutral: Boolean = false, onClick: () -> Unit) {
     if (primary) {
         FilledTonalButton(
             onClick = onClick,
@@ -579,7 +621,7 @@ private fun AccountButton(action: AccountAction, primary: Boolean, enabled: Bool
             onClick = onClick,
             enabled = enabled,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            colors = if (action == AccountAction.CANCEL_FORM) {
+            colors = if (neutral) {
                 ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 ButtonDefaults.textButtonColors()
@@ -733,5 +775,134 @@ private fun DuplicateBanner(
             }
         }
         Spacer(Modifier.height(if (inline) 6.dp else 4.dp))
+    }
+}
+
+/** What the Workspace row shows: the card's state and address, and whether this device can create. */
+internal data class WorkspaceRowModel(
+    val state: WorkspaceState,
+    val email: String,
+    val mailAt: Long,
+    val canCreate: Boolean,
+)
+
+/**
+ * The Google Workspace row, built like the NoctuList one: icon, title, state line, the address once it exists,
+ * the three steps, and its one action. A phone, or a computer without the Google sign-in, says where it is done.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WorkspaceRow(
+    model: WorkspaceRowModel,
+    mailDate: String,
+    enabled: Boolean,
+    wide: Boolean,
+    buttonsMax: Dp,
+    buttonsIndent: Dp,
+    onAction: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val state = model.state
+    val line = when (state) {
+        WorkspaceState.NONE -> stringResource(Res.string.onboarding_workspace_none)
+        WorkspaceState.CREATED -> stringResource(Res.string.onboarding_workspace_created)
+        WorkspaceState.MAIL_SENT -> stringResource(Res.string.onboarding_workspace_mail_sent, mailDate)
+        WorkspaceState.DONE -> stringResource(Res.string.onboarding_workspace_done)
+    }
+    val lineColor = when (state) {
+        WorkspaceState.DONE -> pillColors(PillTone.OK).content
+        WorkspaceState.CREATED -> pillColors(PillTone.ATTENTION).content
+        else -> scheme.onSurfaceVariant
+    }
+    val action = when (state) {
+        WorkspaceState.NONE -> stringResource(Res.string.onboarding_workspace_create)
+        WorkspaceState.CREATED, WorkspaceState.MAIL_SENT -> stringResource(Res.string.onboarding_workspace_resend)
+        WorkspaceState.DONE -> null
+    }?.takeIf { model.canCreate }
+    // The mail never went out: sending it is the next thing to do.
+    val primary = state != WorkspaceState.MAIL_SENT
+    val icon = if (state == WorkspaceState.NONE) Icons.Outlined.PersonAdd else Icons.AutoMirrored.Outlined.Send
+    val button: @Composable (Modifier) -> Unit = { modifier ->
+        Row(modifier) { RowButton(action.orEmpty(), icon.takeIf { primary }, primary, enabled, onClick = onAction) }
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = if (wide) 10.dp else 16.dp, top = 12.dp, bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(
+                Icons.Outlined.AlternateEmail,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 1.dp).size(20.dp),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(Res.string.onboarding_workspace_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurface,
+                )
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (state == WorkspaceState.CREATED) FontWeight.Medium else null,
+                    color = lineColor,
+                    modifier = Modifier.padding(top = 1.dp),
+                )
+                if (model.email.isNotEmpty()) {
+                    Text(model.email, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+            }
+            if (wide && action != null) {
+                Spacer(Modifier.width(8.dp))
+                button(Modifier.widthIn(max = buttonsMax))
+            }
+        }
+        if (state != WorkspaceState.NONE) WorkspaceSteps(state, Modifier.padding(start = TEXT_INSET, top = 8.dp))
+        if (!wide && action != null) button(Modifier.padding(start = buttonsIndent, top = 8.dp))
+        if (!model.canCreate && state != WorkspaceState.DONE) {
+            InfoLine(
+                text = stringResource(Res.string.onboarding_workspace_from_computer),
+                icon = Icons.Outlined.Computer,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** « Compte créé », « Mail envoyé », « Première connexion »: ticked in green once reached. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun WorkspaceSteps(state: WorkspaceState, modifier: Modifier = Modifier) {
+    val reached = when (state) {
+        WorkspaceState.NONE -> 0
+        WorkspaceState.CREATED -> 1
+        WorkspaceState.MAIL_SENT -> 2
+        WorkspaceState.DONE -> 3
+    }
+    val steps = listOf(
+        Res.string.onboarding_workspace_step_created,
+        Res.string.onboarding_workspace_step_mail,
+        Res.string.onboarding_workspace_step_login,
+    )
+    val ok = pillColors(PillTone.OK).content
+    val scheme = MaterialTheme.colorScheme
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        steps.forEachIndexed { index, label ->
+            val done = index < reached
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (done) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                    contentDescription = null,
+                    tint = if (done) ok else scheme.outline,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(label),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (done) scheme.onSurface else scheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
