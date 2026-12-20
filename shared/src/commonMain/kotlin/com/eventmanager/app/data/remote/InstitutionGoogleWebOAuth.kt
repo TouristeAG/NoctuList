@@ -47,6 +47,26 @@ object InstitutionGoogleWebOAuth {
     /** Intégration: create a person's Google Workspace account. Asked only when an admin creates one. */
     const val SCOPE_ADMIN_DIRECTORY_USER = "https://www.googleapis.com/auth/admin.directory.user"
 
+    /** Intégration: list the Workspace's groups, to choose the ones a new account joins. */
+    const val SCOPE_ADMIN_DIRECTORY_GROUP_READONLY = "https://www.googleapis.com/auth/admin.directory.group.readonly"
+
+    /** Intégration: add a new account to its groups (members only, never the groups themselves). */
+    const val SCOPE_ADMIN_DIRECTORY_GROUP_MEMBER = "https://www.googleapis.com/auth/admin.directory.group.member"
+
+    /** Intégration: list the organisational units, to choose where a new account goes. */
+    const val SCOPE_ADMIN_DIRECTORY_ORGUNIT_READONLY = "https://www.googleapis.com/auth/admin.directory.orgunit.readonly"
+
+    /**
+     * Everything the Workspace account creation asks for, together, so an admin consents once. The user scope also
+     * covers the account's photo.
+     */
+    val WORKSPACE_SCOPES: List<String> = listOf(
+        SCOPE_ADMIN_DIRECTORY_USER,
+        SCOPE_ADMIN_DIRECTORY_GROUP_READONLY,
+        SCOPE_ADMIN_DIRECTORY_GROUP_MEMBER,
+        SCOPE_ADMIN_DIRECTORY_ORGUNIT_READONLY,
+    )
+
     /**
      * Requested on top of [OAUTH_SCOPES] when the institution enabled Drive shift import.
      * Docs/Sheets/Contacts are "sensitive" scopes; [SCOPE_DRIVE_METADATA_READONLY] is "restricted"
