@@ -288,6 +288,8 @@ private fun domainsSettingsPath(): String = listOf(
 @Composable
 internal fun OnboardingWorkspaceDialog(
     viewModel: EventManagerViewModel,
+    /** The organisation of the board: a run is started for it, and only its own runs are shown. */
+    orgId: String,
     person: OnboardingPerson,
     fields: List<OnboardingField>,
     compact: Boolean,
@@ -298,9 +300,9 @@ internal fun OnboardingWorkspaceDialog(
     val id = person.id
     val runs = viewModel.workspaceRuns
     val allRuns by runs.runs.collectAsState()
-    val run = allRuns[id]
+    val run = allRuns[id]?.takeIf { it.orgId == orgId }
     // A run this card still holds (going on, or a password not read yet): the window opens on it.
-    val held = remember(id) { runs.runs.value[id]?.takeIf { it.needsReading } }
+    val held = remember(id) { runs.held(id, orgId)?.takeIf { it.needsReading } }
     var mode by remember(id) {
         mutableStateOf(
             held?.let { modeOf(it.primary) } ?: when {
@@ -530,7 +532,7 @@ internal fun OnboardingWorkspaceDialog(
     fun start(kind: WorkspaceRunKind, block: suspend ((WorkspaceStep) -> Unit) -> WorkspaceCreateOutcome) {
         if (running) return
         if (kind != WorkspaceRunKind.RETRY) retryProblem = null
-        runs.start(id, kind, address.trim(), name = name, mailTo = personalEmail) { onStep -> block(onStep) }
+        runs.start(id, orgId, kind, address.trim(), name = name, mailTo = personalEmail) { onStep -> block(onStep) }
     }
 
     /** Asks Google's consent; true when accounts may be created afterwards. */
@@ -726,10 +728,17 @@ internal fun WorkspaceIgnoreDialog(onConfirm: () -> Unit, onDismiss: () -> Unit)
  * password not read yet, or was still going on: shown once, from the view model's memory, then dropped on « Fermer ».
  */
 @Composable
-internal fun WorkspaceHeldRunDialog(viewModel: EventManagerViewModel, personId: String, compact: Boolean, onDismiss: () -> Unit) {
+internal fun WorkspaceHeldRunDialog(
+    viewModel: EventManagerViewModel,
+    personId: String,
+    orgId: String,
+    compact: Boolean,
+    onDismiss: () -> Unit,
+) {
     val runs = viewModel.workspaceRuns
     val allRuns by runs.runs.collectAsState()
-    val run = allRuns[personId]
+    // Only a run of the organisation shown: another organisation's password never reaches this admin.
+    val run = allRuns[personId]?.takeIf { it.orgId == orgId }
     DisposableEffect(personId) {
         runs.windowShown(personId)
         onDispose { runs.windowGone(personId) }

@@ -536,10 +536,11 @@ private fun BoardContent(
     val workspacePerson = workspaceId?.let { id -> people.firstOrNull { it.id == id } }
     // A Workspace run outlives its window: one still going on, or a password not read yet, opens its window again.
     val workspaceRuns by viewModel.workspaceRuns.runs.collectAsState()
-    val heldRun = workspaceId?.let { workspaceRuns[it] }?.takeIf { it.needsReading }
-    LaunchedEffect(workspaceRuns, workspaceId) {
+    // Only the runs of the organisation this board shows: another organisation's result is never offered here.
+    val heldRun = workspaceId?.let { id -> workspaceRuns[id]?.takeIf { it.orgId == service.orgId } }?.takeIf { it.needsReading }
+    LaunchedEffect(workspaceRuns, workspaceId, service.orgId) {
         if (workspaceId == null) {
-            viewModel.workspaceRuns.waiting().firstOrNull()?.let {
+            viewModel.workspaceRuns.waiting(service.orgId).firstOrNull()?.let {
                 workspaceFinish = false
                 workspaceId = it
             }
@@ -552,6 +553,7 @@ private fun BoardContent(
         key(workspacePerson.id) {
             OnboardingWorkspaceDialog(
                 viewModel = viewModel,
+                orgId = service.orgId,
                 person = workspacePerson,
                 fields = fields,
                 compact = compact,
@@ -564,6 +566,7 @@ private fun BoardContent(
             WorkspaceHeldRunDialog(
                 viewModel = viewModel,
                 personId = workspaceId.orEmpty(),
+                orgId = service.orgId,
                 compact = compact,
                 onDismiss = { workspaceId = null },
             )

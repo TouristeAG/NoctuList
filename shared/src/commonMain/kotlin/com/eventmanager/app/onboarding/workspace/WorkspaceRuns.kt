@@ -31,12 +31,14 @@ data class WorkspaceRun(
     /** The card's name and the personal address the mail went to, for a window shown after the card left. */
     val name: String = "",
     val mailTo: String = "",
+    /** The organisation whose board started the run: it is shown only while that organisation is open. */
+    val orgId: String = "",
 ) {
     /** Still going on, or a password the admin has not read yet. */
     val needsReading: Boolean
         get() = running || outcome?.hasPassword == true || kept != null
 
-    override fun toString(): String = "WorkspaceRun(kind=$kind, running=$running, seq=$seq, outcome=$outcome, kept=${kept != null})"
+    override fun toString(): String = "WorkspaceRun(kind=$kind, org=$orgId, running=$running, seq=$seq, outcome=$outcome, kept=${kept != null})"
 }
 
 /** The outcome carries a temporary password the admin must still see. */
@@ -47,11 +49,17 @@ val WorkspaceCreateOutcome.hasPassword: Boolean
 /**
  * The Workspace runs of the board, held apart from any window: a run goes on, and its result (password included)
  * stays here, when its window closes or its card leaves the screen, until the admin has read it ([acknowledge]).
- * Nothing here is written anywhere or logged.
+ * A run belongs to the organisation that started it: it is only shown while that organisation is open, and
+ * [clear] drops them all when the organisation changes or Firebase signs out. Nothing here is written anywhere or
+ * logged.
  */
 class WorkspaceRuns(private val scope: CoroutineScope) {
     private val _runs = MutableStateFlow<Map<String, WorkspaceRun>>(emptyMap())
     private var counter = 0L
+
+    /** Grows with each [clear]: a run started before it ends without coming back. */
+    @Volatile
+    private var generation = 0L
     val runs: StateFlow<Map<String, WorkspaceRun>> = _runs.asStateFlow()
 
     /**
@@ -60,6 +68,7 @@ class WorkspaceRuns(private val scope: CoroutineScope) {
      */
     fun start(
         personId: String,
+        orgId: String,
         kind: WorkspaceRunKind,
         address: String,
         name: String = "",
@@ -68,6 +77,7 @@ class WorkspaceRuns(private val scope: CoroutineScope) {
         block: suspend (onStep: (WorkspaceStep) -> Unit) -> WorkspaceCreateOutcome,
     ): Boolean {
         var started = false
+        val startedIn = generation
         _runs.update { map ->
             val before = map[personId]
             if (before?.running == true) return@update map
@@ -75,7 +85,7 @@ class WorkspaceRuns(private val scope: CoroutineScope) {
             val kept = before?.outcome?.takeIf { it.hasPassword } ?: before?.kept
             val primary = if (kind == WorkspaceRunKind.RETRY) before?.primary ?: WorkspaceRunKind.FINISH else kind
             counter += 1
-            map + (personId to WorkspaceRun(kind, address, running = true, kept = kept, seq = counter, primary = primary, name = name, mailTo = mailTo))
+            map + (personId to WorkspaceRun(kind, address, running = true, kept = kept, seq = counter, primary = primary, name = name, mailTo = mailTo, orgId = orgId))
         }
         if (!started) return false
         scope.launch {
@@ -84,10 +94,16 @@ class WorkspaceRuns(private val scope: CoroutineScope) {
             } catch (e: Exception) {
                 WorkspaceCreateOutcome.NotAllowed()
             }
+            var kept = false
             _runs.update { map ->
-                val run = map[personId] ?: WorkspaceRun(kind, address, running = false)
+                kept = false
+                // Dropped by [clear] meanwhile: the result goes with the organisation it was made for.
+                if (generation != startedIn) return@update map
+                val run = map[personId] ?: WorkspaceRun(kind, address, running = false, orgId = orgId)
+                kept = true
                 map + (personId to run.copy(running = false, step = null, outcome = outcome))
             }
+            if (!kept) return@launch
             try {
                 after(outcome)
             } catch (e: Exception) {
@@ -115,6 +131,23 @@ class WorkspaceRuns(private val scope: CoroutineScope) {
         if (run.running) map + (personId to run.copy(outcome = null, kept = null)) else map - personId
     }
 
-    /** The cards whose run is going on or holds a password not read yet, and no window shows. */
-    fun waiting(): Set<String> = _runs.value.filterValues { !it.shown && it.needsReading }.keys
+    /**
+     * The cards of [orgId] whose run is going on or holds a password not read yet, and no window shows. A run of
+     * another organisation is never offered.
+     */
+    fun waiting(orgId: String): Set<String> =
+        _runs.value.filterValues { !it.shown && it.needsReading && it.orgId == orgId && orgId.isNotEmpty() }.keys
+
+    /** The run of [personId] when it belongs to [orgId]; null otherwise. */
+    fun held(personId: String, orgId: String): WorkspaceRun? =
+        _runs.value[personId]?.takeIf { it.orgId == orgId && orgId.isNotEmpty() }
+
+    /**
+     * The organisation changed or Firebase signed out: every run is dropped, a password not read yet included (the
+     * card's « Renvoyer le mail » gives a new one). A run still going on ends without coming back.
+     */
+    fun clear() {
+        generation += 1
+        _runs.value = emptyMap()
+    }
 }
