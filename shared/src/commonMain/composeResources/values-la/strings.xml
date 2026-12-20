@@ -3382,6 +3382,16 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_archive">In tabularium mitte</string>
     <string name="onboarding_delete">Dele</string>
     <string name="onboarding_delete_confirm">Delere %1$s? Hoc perpetuum est.</string>
+    <string name="onboarding_select">Selige</string>
+    <string name="onboarding_select_all">Omnes selige</string>
+    <string name="onboarding_selected_none">Nulla selecta</string>
+    <string name="onboarding_selected_one">%1$d selecta</string>
+    <string name="onboarding_selected_other">%1$d selectae</string>
+    <string name="onboarding_selection_close">Selectionem relinque</string>
+    <string name="onboarding_move">Move</string>
+    <string name="onboarding_delete_many_confirm">Delere %1$d personas? Hoc perpetuum est.</string>
+    <string name="onboarding_bulk_failed_one">1 persona mutari non potuit</string>
+    <string name="onboarding_bulk_failed_other">%1$d personae mutari non potuerunt</string>
     <string name="onboarding_restore">Restitue</string>
     <string name="onboarding_archived_on">In tabularium missa die %1$s</string>
     <string name="onboarding_archives_empty">Nemo in tabulario est.</string>

@@ -3377,6 +3377,16 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="onboarding_archive">Archivar</string>
     <string name="onboarding_delete">Eliminar</string>
     <string name="onboarding_delete_confirm">¿Eliminar a %1$s? Es definitivo.</string>
+    <string name="onboarding_select">Seleccionar</string>
+    <string name="onboarding_select_all">Seleccionar todo</string>
+    <string name="onboarding_selected_none">Ninguna seleccionada</string>
+    <string name="onboarding_selected_one">%1$d seleccionada</string>
+    <string name="onboarding_selected_other">%1$d seleccionadas</string>
+    <string name="onboarding_selection_close">Salir de la selección</string>
+    <string name="onboarding_move">Mover</string>
+    <string name="onboarding_delete_many_confirm">¿Eliminar a %1$d personas? Es definitivo.</string>
+    <string name="onboarding_bulk_failed_one">No se pudo cambiar a 1 persona</string>
+    <string name="onboarding_bulk_failed_other">No se pudo cambiar a %1$d personas</string>
     <string name="onboarding_restore">Restaurar</string>
     <string name="onboarding_archived_on">Archivada el %1$s</string>
     <string name="onboarding_archives_empty">Ninguna persona archivada.</string>

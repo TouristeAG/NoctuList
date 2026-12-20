@@ -3377,6 +3377,16 @@
     <string name="onboarding_archive">归档</string>
     <string name="onboarding_delete">删除</string>
     <string name="onboarding_delete_confirm">要删除 %1$s 吗？此操作无法撤销。</string>
+    <string name="onboarding_select">选择</string>
+    <string name="onboarding_select_all">全选</string>
+    <string name="onboarding_selected_none">未选择任何人</string>
+    <string name="onboarding_selected_one">已选择 %1$d 人</string>
+    <string name="onboarding_selected_other">已选择 %1$d 人</string>
+    <string name="onboarding_selection_close">退出选择</string>
+    <string name="onboarding_move">移动</string>
+    <string name="onboarding_delete_many_confirm">要删除 %1$d 人吗？此操作无法撤销。</string>
+    <string name="onboarding_bulk_failed_one">有 1 人无法更改</string>
+    <string name="onboarding_bulk_failed_other">有 %1$d 人无法更改</string>
     <string name="onboarding_restore">恢复</string>
     <string name="onboarding_archived_on">归档于 %1$s</string>
     <string name="onboarding_archives_empty">没有已归档的人员。</string>

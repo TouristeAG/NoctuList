@@ -3372,6 +3372,16 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="onboarding_archive">Archive</string>
     <string name="onboarding_delete">Delete</string>
     <string name="onboarding_delete_confirm">Delete %1$s? This is permanent.</string>
+    <string name="onboarding_select">Select</string>
+    <string name="onboarding_select_all">Select all</string>
+    <string name="onboarding_selected_none">None selected</string>
+    <string name="onboarding_selected_one">%1$d selected</string>
+    <string name="onboarding_selected_other">%1$d selected</string>
+    <string name="onboarding_selection_close">Leave selection</string>
+    <string name="onboarding_move">Move</string>
+    <string name="onboarding_delete_many_confirm">Delete %1$d people? This is permanent.</string>
+    <string name="onboarding_bulk_failed_one">1 person could not be changed</string>
+    <string name="onboarding_bulk_failed_other">%1$d people could not be changed</string>
     <string name="onboarding_restore">Restore</string>
     <string name="onboarding_archived_on">Archived on %1$s</string>
     <string name="onboarding_archives_empty">No archived people.</string>

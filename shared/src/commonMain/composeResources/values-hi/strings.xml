@@ -3382,6 +3382,16 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="onboarding_archive">संग्रह में भेजें</string>
     <string name="onboarding_delete">हटाएँ</string>
     <string name="onboarding_delete_confirm">%1$s को हटाएँ? यह स्थायी है।</string>
+    <string name="onboarding_select">चुनें</string>
+    <string name="onboarding_select_all">सभी चुनें</string>
+    <string name="onboarding_selected_none">कोई नहीं चुना गया</string>
+    <string name="onboarding_selected_one">%1$d चुना गया</string>
+    <string name="onboarding_selected_other">%1$d चुने गए</string>
+    <string name="onboarding_selection_close">चयन बंद करें</string>
+    <string name="onboarding_move">ले जाएँ</string>
+    <string name="onboarding_delete_many_confirm">%1$d लोगों को हटाएँ? यह स्थायी है।</string>
+    <string name="onboarding_bulk_failed_one">1 व्यक्ति को बदला नहीं जा सका</string>
+    <string name="onboarding_bulk_failed_other">%1$d लोगों को बदला नहीं जा सका</string>
     <string name="onboarding_restore">वापस लाएँ</string>
     <string name="onboarding_archived_on">%1$s को संग्रह में भेजी गई</string>
     <string name="onboarding_archives_empty">संग्रह में कोई व्यक्ति नहीं।</string>
