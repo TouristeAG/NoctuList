@@ -2585,6 +2585,10 @@ private fun DesktopDeveloperSettings(
 
     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
+    DesktopWorkspaceSimulationSetting(viewModel = viewModel, platformContext = platformContext)
+
+    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
     val biometricAuth = remember(platformContext) { createBiometricAuth(platformContext) }
     var biometricEnabled by remember { mutableStateOf(settingsManager.isBiometricAdminLoginEnabled()) }
     var showBiometricWarningDialog by remember { mutableStateOf(false) }
@@ -2875,6 +2879,58 @@ private fun DesktopSettingsDetailHeader(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
         )
+    }
+}
+
+/** « Workspace fictif »: this computer's simulated Google Workspace for the Intégration, off by default. */
+@Composable
+private fun DesktopWorkspaceSimulationSetting(
+    viewModel: EventManagerViewModel,
+    platformContext: com.eventmanager.app.platform.PlatformContext,
+) {
+    val on by viewModel.workspaceSimulationOn.collectAsState()
+    val resetDone = stringResource(Res.string.workspace_simulation_reset_done)
+    val scenarioPath = remember(on) { if (on) viewModel.workspaceSimulationScenarioPath() else null }
+    WorkspaceSimulationSettingRow(
+        on = on,
+        scenarioPath = scenarioPath,
+        onToggle = { viewModel.setWorkspaceSimulationEnabled(it) },
+        onReset = {
+            viewModel.resetWorkspaceSimulation()
+            showPlatformToast(platformContext, resetDone)
+        },
+    )
+}
+
+/** The switch, and when it is on the scenario's path and « Remettre à zéro », in the style of the debug mode. */
+@Composable
+internal fun WorkspaceSimulationSettingRow(
+    on: Boolean,
+    scenarioPath: String?,
+    onToggle: (Boolean) -> Unit,
+    onReset: () -> Unit,
+) {
+    DesktopSettingsToggleRow(
+        title = stringResource(Res.string.onboarding_workspace_sim_label),
+        description = stringResource(Res.string.workspace_simulation_description),
+        checked = on,
+        onCheckedChange = onToggle,
+    )
+    if (on) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = scenarioPath?.let { stringResource(Res.string.workspace_simulation_scenario, it) }.orEmpty(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onReset) {
+                Text(stringResource(Res.string.workspace_simulation_reset))
+            }
+        }
     }
 }
 

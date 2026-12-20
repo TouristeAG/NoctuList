@@ -8,7 +8,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** The scenario of the simulated Workspace, in the test session's data folder. */
+/** The scenario of the simulated Workspace, in `<user.home>/.noctulist`; the built-in one when it is not there. */
 const val SIMULATION_SCENARIO_FILE = "fake-workspace.json"
 
 /** What the simulated Workspace holds, next to the scenario. Never a password. */

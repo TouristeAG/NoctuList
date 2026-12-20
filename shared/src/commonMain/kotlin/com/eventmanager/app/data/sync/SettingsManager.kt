@@ -99,6 +99,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_AUTO_SYNC = "auto_sync"
         private const val KEY_SYNC_INTERVAL = "sync_interval"
         private const val KEY_DEBUG_MODE = "debug_mode"
+        private const val KEY_WORKSPACE_SIMULATION = "workspace_simulation"
         private const val KEY_ANIMATED_BACKGROUND = "animated_background"
         private const val KEY_BACKGROUND_ANIMATION_STYLE = "background_animation_style"
         private const val KEY_BACKGROUND_ANIMATION_OPACITY = "background_animation_opacity"
@@ -2163,6 +2164,13 @@ class SettingsManager(private val storage: AppStorage) {
     
     fun saveDebugMode(enabled: Boolean) {
         storage.putBoolean(KEY_DEBUG_MODE, enabled)
+    }
+
+    /** « Workspace fictif » (Développeur & Débogage): this device only, never synced, off by default. */
+    fun isWorkspaceSimulationEnabled(): Boolean = storage.getBoolean(KEY_WORKSPACE_SIMULATION, false)
+
+    fun setWorkspaceSimulationEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_WORKSPACE_SIMULATION, enabled)
     }
     
     fun getBackgroundAnimationStyle(): String {

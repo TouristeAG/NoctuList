@@ -29,18 +29,34 @@ interface SimulationStore {
     fun readScenario(): String?
     fun readState(): String?
     fun writeState(text: String)
+
+    /** Forgets everything the app's calls changed: the simulated Workspace is as its scenario says again. */
+    fun clearState()
 }
 
-/** The scenario file and the state file next to it. */
-class FileSimulationStore(scenarioFile: File) : SimulationStore {
+/**
+ * The scenario file and the state file next to it. Without a scenario file, [defaultScenario] (the built-in one)
+ * is used; a scenario file that exists but cannot be read gives no scenario, as before.
+ */
+class FileSimulationStore(scenarioFile: File, private val defaultScenario: () -> String? = { null }) : SimulationStore {
     private val scenario = scenarioFile.absoluteFile
     val stateFile: File = File(scenario.parentFile, SIMULATION_STATE_FILE)
 
-    override fun readScenario(): String? = runCatching { scenario.takeIf { it.isFile }?.readText(Charsets.UTF_8) }.getOrNull()
+    override fun readScenario(): String? =
+        if (scenario.exists()) {
+            runCatching { scenario.takeIf { it.isFile }?.readText(Charsets.UTF_8) }.getOrNull()
+        } else {
+            defaultScenario()
+        }
 
     override fun readState(): String? = runCatching { stateFile.takeIf { it.isFile }?.readText(Charsets.UTF_8) }.getOrNull()
 
+    override fun clearState() {
+        stateFile.delete()
+    }
+
     override fun writeState(text: String) {
+        stateFile.parentFile?.mkdirs()
         val tmp = File(stateFile.parentFile, "$SIMULATION_STATE_FILE.tmp")
         tmp.writeText(text, Charsets.UTF_8)
         try {
@@ -88,8 +104,8 @@ internal data class SimulationState(
 )
 
 /**
- * A Google Workspace that lives in two local files, for the isolated test session: the scenario the owner writes
- * and the state the app's calls change. Its [http] answers the Admin SDK Directory calls the app makes, with
+ * A Google Workspace that lives on this computer while « Workspace fictif » is on: the scenario (the owner's file,
+ * else the built-in one) and the state the app's calls change. Its [http] answers the Admin SDK Directory calls the app makes, with
  * Google's status codes and JSON bodies, so every real path of [WorkspaceDirectory] and [WorkspaceAccountActions]
  * runs unchanged; nothing reaches the network. [log] gets the call and its status only.
  */
@@ -161,6 +177,9 @@ class WorkspaceSimulation(
     fun defaultOrgUnit(): String? = synchronized(lock) { loadState().defaultOrgUnit }
 
     fun setDefaultOrgUnit(path: String) = synchronized(lock) { saveState(loadState().copy(defaultOrgUnit = path)) }
+
+    /** « Remettre à zéro »: the accounts, members, consent and defaults made here are forgotten. */
+    fun reset() = synchronized(lock) { store.clearState() }.also { log("state reset") }
 
     /** True when the simulated Workspace has [address] and the person never signed in. */
     fun neverSignedIn(address: String): Boolean {

@@ -1,8 +1,9 @@
-// Workspace fictif de la session de test (Intégration > Créer le compte Google Workspace).
-// À copier dans ~/.noctulist-test/home/.noctulist/fake-workspace.json, puis lancer la session de test.
-// Il ne s'active que dans la session de test (-Dnoctulist.prefsNode=.../noctulist-test) ET si ce fichier existe.
+// Workspace fictif (Intégration > Créer le compte Google Workspace), pour tester sans toucher à Google.
+// S'active sur un ordinateur avec l'interrupteur « Workspace fictif » de Réglages > Développeur & Débogage
+// (réglage de cet appareil seulement, désactivé par défaut). Sans fichier, l'app prend ce scénario tel quel.
+// Pour le changer, le copier dans ~/.noctulist/fake-workspace.json (session de test : ~/.noctulist-test/home/.noctulist/).
 // Rien ne part chez Google. Les comptes créés vont dans fake-workspace-state.json, à côté (jamais de mot de passe).
-// Supprimer fake-workspace-state.json remet le Workspace comme au début. Tout ce qui suit // est ignoré.
+// « Remettre à zéro » sous l'interrupteur supprime fake-workspace-state.json. Tout ce qui suit // est ignoré.
 // Le fichier est relu à chaque appel : un interrupteur changé ici agit tout de suite, sans relancer l'app.
 {
   // Le domaine du test. En simulation, l'app prend les domaines d'ici et ne lit ni ne change ceux des réglages
