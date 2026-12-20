@@ -1,0 +1,73 @@
+// Workspace fictif de la session de test (Intégration > Créer le compte Google Workspace).
+// À copier dans ~/.noctulist-test/home/.noctulist/fake-workspace.json, puis lancer la session de test.
+// Il ne s'active que dans la session de test (-Dnoctulist.prefsNode=.../noctulist-test) ET si ce fichier existe.
+// Rien ne part chez Google. Les comptes créés vont dans fake-workspace-state.json, à côté (jamais de mot de passe).
+// Supprimer fake-workspace-state.json remet le Workspace comme au début. Tout ce qui suit // est ignoré.
+// Le fichier est relu à chaque appel : un interrupteur changé ici agit tout de suite, sans relancer l'app.
+{
+  // Le domaine doit aussi figurer dans Réglages > NoctuSpace > « Domaines Google Workspace des bénévoles »,
+  // sinon l'app refuse l'adresse. Ce réglage vérifie le domaine chez Google : mets un vrai domaine Workspace.
+  "domains": ["mon-asso.ch"],
+
+  // Unités d'organisation (la racine « / » existe toujours).
+  "orgUnits": [
+    {"path": "/Bénévoles", "name": "Bénévoles"},
+    {"path": "/Bénévoles/Bar", "name": "Bar"},
+    {"path": "/Staff", "name": "Staff"},
+    {"path": "/Comité", "name": "Comité"}
+  ],
+
+  // Groupes (plus de 10 pour voir le champ de recherche). "members" : membres déjà là.
+  "groups": [
+    {"email": "benevoles@mon-asso.ch", "name": "Bénévoles"},
+    {"email": "bar@mon-asso.ch", "name": "Bar"},
+    {"email": "accueil@mon-asso.ch", "name": "Accueil"},
+    {"email": "technique@mon-asso.ch", "name": "Technique"},
+    {"email": "securite@mon-asso.ch", "name": "Sécurité"},
+    {"email": "comite@mon-asso.ch", "name": "Comité", "members": ["camille.admin@mon-asso.ch"]},
+    {"email": "communication@mon-asso.ch", "name": "Communication"},
+    {"email": "programmation@mon-asso.ch", "name": "Programmation"},
+    {"email": "cuisine@mon-asso.ch", "name": "Cuisine"},
+    {"email": "vestiaire@mon-asso.ch", "name": "Vestiaire"},
+    {"email": "montage@mon-asso.ch", "name": "Montage et démontage"},
+    {"email": "photo@mon-asso.ch", "name": "Photo et vidéo"},
+    {"email": "tresorerie@mon-asso.ch", "name": "Trésorerie"},
+    {"email": "newsletter@mon-asso.ch", "name": "Newsletter"}
+  ],
+  // Combien de groupes par page de réponse (200 chez Google) : plus petit pour tester les pages.
+  "groupsPageSize": 5,
+
+  // Comptes déjà là. "createdHoursAgo" compte depuis maintenant.
+  "users": [
+    // Déjà connecté : son adresse est prise, l'app propose la suivante (jules.martin2@...).
+    {"email": "jules.martin@mon-asso.ch", "firstName": "Jules", "lastName": "Martin", "signedIn": true, "createdHoursAgo": 4000},
+    // Administrateur : jamais de nouveau mot de passe depuis l'app.
+    {"email": "camille.admin@mon-asso.ch", "firstName": "Camille", "lastName": "Admin", "admin": true, "signedIn": true},
+    // Jamais utilisé, créé il y a 2 heures : une fiche avec l'adresse perso lina.test@example.com
+    // et cette adresse voit « Ce compte existe déjà » et peut le rattacher.
+    {"email": "lina.roux@mon-asso.ch", "firstName": "Lina", "lastName": "Roux", "recoveryEmail": "lina.test@example.com", "createdHoursAgo": 2}
+  ],
+
+  // Consentement Google de départ : "full", "accounts_only" (pas les groupes ni les unités) ou "none".
+  "consent": "full",
+  // Réponse de la fausse page Google à « Autoriser Google » : "full", "accounts_only" ou "denied".
+  "consentAnswer": "full",
+
+  // Mail d'accueil : "simulated" (rien ne part, la fenêtre dit où il serait allé), "real" (envoi normal) ou "fail".
+  "mail": "simulated",
+
+  // Pannes à provoquer. Tout à false : tout marche.
+  "switches": {
+    "licencesExhausted": false,      // plus de licence : la création est refusée
+    "notAdmin": false,               // le compte connecté n'est pas administrateur
+    "apiDisabled": false,            // l'API Admin SDK n'est pas activée
+    "groupsConsentMissing": false,   // Google refuse les groupes et les unités (consentement manquant)
+    "rateLimit": false,              // trop de requêtes : chaque écriture est refusée (429)
+    "refuseCardDetails": false,      // Google refuse téléphone et fonction : le compte est créé sans
+    "photo": "ok",                   // "ok", "refused" (photo écartée) ou "fail" (photo à refaire)
+    "slowMs": 0,                     // chaque réponse prend ce temps (millisecondes, 60000 au plus)
+    "networkDown": false,            // aucune réponse
+    // Un groupe qui échoue N fois puis marche (compté dans le fichier d'état).
+    "flakyGroups": {"technique@mon-asso.ch": 3}
+  }
+}
