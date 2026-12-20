@@ -40,7 +40,7 @@ import {
   uploadBytes,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 import { EMULATOR_PORTS, isLocalDev, loadConfig, parseOrgPath } from "./firebase-env.js?v=portal-2";
-import { applyStaticI18n, bindLanguageSelect, currentLang, locale, t } from "./portal-i18n.js?v=review-1";
+import { applyStaticI18n, authLang, bindLanguageSelect, currentLang, locale, t } from "./portal-i18n.js?v=nst-4";
 import {
   canSend,
   certificateNotice,
@@ -54,6 +54,7 @@ import {
   requestFields,
   typesInPeriod,
 } from "./portal-certificate.js?v=review-1";
+import { armSecret, openStylePicker } from "./portal-styles.js?v=nst-3";
 import { cachedQrEntries, clearQr, closeQrDialog, isStaleFor, missingIsFinal, openQrDialog, readCachedQr, storeQr } from "./portal-qr.js?v=guest-8";
 import {
   EMAIL_RE,
@@ -207,6 +208,74 @@ function registerWorker() {
   navigator.serviceWorker.register("/portal-sw.js", { scope: "/v/" }).catch(() => {});
 }
 
+// ---------- Motion (spec 2026-12-20): short, springy, and off when the device asks for less ----------
+
+const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+/** Shakes a block side to side, like a refused password. */
+function shake(node) {
+  if (!node || REDUCED_MOTION.matches) return;
+  node.classList.remove("shake");
+  void node.offsetWidth;
+  node.classList.add("shake");
+  node.addEventListener("animationend", () => node.classList.remove("shake"), { once: true });
+}
+
+/** Last value shown for each animated number, so a re-render only animates what changed. */
+const shownNumbers = new Map();
+
+/** Counts a number up (or down) to its new value; the first time from zero. */
+function countTo(node, key, value, format) {
+  const to = Number(value) || 0;
+  const from = shownNumbers.has(key) ? shownNumbers.get(key) : 0;
+  shownNumbers.set(key, to);
+  node.textContent = format(to);
+  if (from === to || REDUCED_MOTION.matches) return;
+  const start = performance.now();
+  const duration = Math.min(1100, 520 + Math.abs(to - from) * 6);
+  node.textContent = format(from);
+  const step = (now) => {
+    const k = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - k, 4);
+    node.textContent = format(k >= 1 ? to : from + (to - from) * eased);
+    if (k < 1 && node.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/** Closes a window with its exit animation; the dialog's own close event still fires. */
+function closeAnimated(dialog) {
+  if (!dialog?.open || dialog.classList.contains("closing")) return;
+  if (REDUCED_MOTION.matches) return dialog.close();
+  dialog.classList.add("closing");
+  setTimeout(() => {
+    dialog.classList.remove("closing");
+    if (dialog.open) dialog.close();
+  }, 190);
+}
+
+// Escape closes every window with the same exit animation.
+document.addEventListener("cancel", (event) => {
+  const dialog = event.target;
+  if (dialog instanceof HTMLDialogElement && dialog.classList.contains("sheet")) {
+    event.preventDefault();
+    closeAnimated(dialog);
+  }
+}, true);
+
+/** Amount and currency apart, so the number can be large and the currency quiet. */
+function moneyParts(amount, currency) {
+  const value = Number(amount) || 0;
+  try {
+    const parts = new Intl.NumberFormat(locale(), { style: "currency", currency: currency || "CHF" }).formatToParts(value);
+    const cur = parts.find((part) => part.type === "currency")?.value || "";
+    const num = parts.filter((part) => part.type !== "currency" && part.type !== "literal").map((part) => part.value).join("");
+    return { num, cur };
+  } catch {
+    return { num: value.toFixed(2), cur: currency || "" };
+  }
+}
+
 function setError(id, key, vars) {
   const node = $(id);
   if (!key) {
@@ -283,11 +352,6 @@ function renderBranding() {
   const safeLogo = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logo) ? logo : "";
   if (safeLogo) brand.append(el("img", { src: safeLogo, alt: "" }));
   if (name) brand.append(el("span", { text: name }));
-  const signinLogo = $("signin-logo");
-  if (safeLogo) {
-    signinLogo.src = safeLogo;
-    signinLogo.classList.remove("hidden");
-  }
   $("google-signin").classList.toggle("hidden", branding?.googleLogin !== true);
   document.title = name ? `${t("portalTitle")} · ${name}` : t("portalTitle");
 }
@@ -300,11 +364,18 @@ async function onSignIn(event) {
   $("signin-notice").classList.add("hidden");
   const email = $("signin-email").value.trim().toLowerCase();
   const password = $("signin-password").value;
-  if (!EMAIL_RE.test(email)) return setError("signin-error", "errEmail");
-  if (!password) return setError("signin-error", "errSignIn");
+  if (!EMAIL_RE.test(email)) {
+    shake($("signin-fields"));
+    return setError("signin-error", "errEmail");
+  }
+  if (!password) {
+    shake($("signin-fields"));
+    return setError("signin-error", "errSignIn");
+  }
   const remember = $("remember").checked;
   const btn = $("signin-btn");
   btn.disabled = true;
+  btn.classList.add("busy");
   try {
     localStorage.setItem(REMEMBER_KEY, remember ? "1" : "0");
     await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
@@ -314,8 +385,10 @@ async function onSignIn(event) {
     const key = authErrorKey(error);
     // An association address belongs on the Google button, not in this form.
     setError("signin-error", key === "errSignIn" && branding?.googleLogin === true ? "errSignInGoogle" : key);
+    shake($("signin-fields"));
   } finally {
     btn.disabled = false;
+    btn.classList.remove("busy");
   }
 }
 
@@ -535,7 +608,7 @@ function linkInstance() {
     connectAuthEmulator(linkAuth, `http://${location.hostname}:${EMULATOR_PORTS.auth}`, { disableWarnings: true });
     connectFirestoreEmulator(linkDb, location.hostname, EMULATOR_PORTS.firestore);
   }
-  linkAuth.languageCode = currentLang();
+  linkAuth.languageCode = authLang();
   return { app, auth: linkAuth, db: linkDb, aborted: false, stopWaiting: null };
 }
 
@@ -1142,10 +1215,31 @@ function requestCooldownMinutes(type) {
 
 // ---------- Dashboard ----------
 
-function tile(name, title, iconName, { alt = false, action = null } = {}) {
-  const head = el("div", { class: "tile-head" }, icon(iconName, 18), el("h2", { text: title }), action);
-  if (alt) head.querySelector(".ico").classList.add("alt");
+/** A home block: its title, and on the right an optional quiet action ("See all"). No icon badge. */
+function tile(name, title, _iconName, { action = null } = {}) {
+  const head = el("div", { class: "tile-head" }, el("h2", { text: title }), action);
   return el("section", { class: `card tile ${name}` }, head);
+}
+
+/** "See all": opens the full list of a home block in a window. */
+function seeAll(title, build) {
+  return el("button", { type: "button", class: "tile-link", onclick: () => openSheet(title, build()), text: t("seeAll") });
+}
+
+/** The main action of the home page: the wallet code, full screen. Absent until the code is published. */
+function qrButton() {
+  if (!qrDoc) return null;
+  const shown = { payload: qrDoc.payload, name: qrDoc.name || projection?.firstName || "", association: projection?.association || "" };
+  return el("button", { type: "button", class: "primary qr-open", onclick: () => showQr(activeKind, shown) },
+    icon("qr", 18), el("span", { text: t("myQr") }));
+}
+
+/** One line of the account list: a label and a chevron, the whole line clickable. */
+function accountRow(label, onclick, { disabled = false } = {}) {
+  const row = el("button", { type: "button", class: "account-row", onclick },
+    el("span", { text: label }), el("span", { class: "chev", "aria-hidden": "true", text: "›" }));
+  row.disabled = disabled;
+  return row;
 }
 
 function kv(rows) {
@@ -1186,21 +1280,13 @@ function avatar() {
   return node;
 }
 
-function profileTile() {
+/**
+ * The account list of the home page. Personal details, photo, password, Google, certificate and
+ * export all open from here (spec 2026-12-20: nothing removed, some things one click further).
+ */
+function accountTile() {
   const p = projection;
-  const editBtn = el("button", { type: "button", class: "mini-btn", onclick: openAccountDialog },
-    icon("edit", 14), el("span", { text: t("edit") }));
-  const card = tile("profile", t("personalInfo"), "user", { action: editBtn });
-  const fullName = `${p.firstName || ""} ${p.lastName || ""}`.trim();
-  card.append(el("div", { class: "profile-top" },
-    avatar(),
-    el("div", {}, el("p", { class: "profile-name", text: fullName }), el("p", { class: "profile-sub", text: p.email }))));
-  // Guests have no date of birth or gender.
-  card.append(kv(activeKind === "guest" ? [[t("phone"), p.phone]] : [
-    [t("phone"), p.phone],
-    [t("dateOfBirth"), fmtIsoDate(p.dateOfBirth)],
-    [t("gender"), p.gender ? t(`gender${p.gender}`) : "-"],
-  ]));
+  const card = el("section", { class: "card tile account" });
   const status = requests[requestType("PROFILE")];
   if (isWaiting(status)) {
     card.append(el("p", { class: "notice", text: t("profilePending") }));
@@ -1209,41 +1295,33 @@ function profileTile() {
   } else if (status?.status === "REJECTED" && millisOf(status.requestedAt) > Date.now() - 86_400_000) {
     card.append(el("p", { class: "error", text: t("profileRejected") }));
   }
+  const list = el("div", { class: "account-list" });
+  list.append(accountRow(t("myInfo"), openAccountDialog));
 
   // QR code by e-mail: the wallet code itself never appears on this page.
-  const qr = el("div", { class: "qr-block" });
-  qr.append(el("div", { class: "tile-head" }, icon("qr", 18), el("h2", { text: t("qrTitle") })));
-  if (qrDoc) {
-    const shown = { payload: qrDoc.payload, name: qrDoc.name || projection?.firstName || "", association: projection?.association || "" };
-    qr.append(el("button", {
-      type: "button",
-      class: "primary qr-open",
-      onclick: () => showQr(activeKind, shown),
-    }, icon("qr", 18), el("span", { text: t("myQr") })));
-  }
   if (!p.qrEmailAllowed) {
-    if (!qrDoc) qr.append(el("p", { class: "small-note", text: t("qrNotAllowed") }));
+    if (!qrDoc) list.append(el("p", { class: "small-note", text: t("qrNotAllowed") }));
   } else {
-    if (!qrDoc) qr.append(el("p", { class: "muted left", text: t("qrBody", { email: p.email }) }));
     const r = requests[requestType("QR_EMAIL")];
     const cooldown = requestCooldownMinutes(requestType("QR_EMAIL"));
-    const btn = el("button", { type: "button", class: qrDoc ? "link-small" : "tonal", onclick: onQrClick }, icon("mail", qrDoc ? 14 : 16), t("qrButton"));
     const waiting = isWaiting(r);
+    const row = accountRow(t("qrButton"), onQrClick, { disabled: waiting || cooldown > 0 });
+    list.append(row);
+    const notes = el("div", { class: "row-notes" });
+    if (!qrDoc) notes.append(el("p", { class: "small-note", text: t("qrBody", { email: p.email }) }));
     if (waiting) {
-      qr.append(el("p", { class: "notice", text: t("qrPending") }));
-      btn.disabled = true;
+      notes.append(el("p", { class: "notice", text: t("qrPending") }));
     } else if (r?.status === "DONE" && millisOf(r.requestedAt) > Date.now() - 15 * 60_000) {
-      qr.append(el("p", { class: "success", text: t("qrSent") }));
+      notes.append(el("p", { class: "success", text: t("qrSent") }));
     } else if (r?.status === "REJECTED" && millisOf(r.requestedAt) > Date.now() - 86_400_000) {
-      qr.append(el("p", { class: "error", text: t("qrRejected") }));
+      notes.append(el("p", { class: "error", text: t("qrRejected") }));
     }
-    if (cooldown > 0 && !waiting) {
-      btn.disabled = true;
-      qr.append(el("p", { class: "small-note", text: t("qrWait", { n: cooldown }) }));
-    }
-    qr.append(btn);
+    if (cooldown > 0 && !waiting) notes.append(el("p", { class: "small-note", text: t("qrWait", { n: cooldown }) }));
+    if (notes.childNodes.length) list.append(notes);
   }
-  card.append(qr);
+  if (activeKind === "volunteer" && p.certificate?.types?.length) list.append(accountRow(t("certLink"), openCertificateSheet));
+  list.append(accountRow(t("signOut"), () => doSignOut()));
+  card.append(list);
   return card;
 }
 
@@ -1336,7 +1414,8 @@ function companionsText(n) {
 
 /** One line of "Right now": what the volunteer gets, then how much when it is counted. */
 function perkRow(label, value = "") {
-  return el("li", {},
+  // A short value ("20 %") sits on the right; a longer one goes under the name.
+  return el("li", { class: String(value).length > 12 ? "stack" : "" },
     el("span", { class: "perk-name", text: label }),
     value ? el("span", { class: "perk-amount", text: value }) : null);
 }
@@ -1361,8 +1440,14 @@ function entriesBanner(entries, invites, freeEntry) {
       el("div", { class: "entries-hint", text: hint })));
 }
 
+function benefitsHead(until) {
+  return el("div", { class: "benefits-head" },
+    el("h2", { text: t("benefits") }),
+    until ? el("span", { class: "until", text: t("untilShort", { date: fmtDate(until) }) }) : null);
+}
+
 function benefitsTile(view) {
-  const card = tile("benefits", t("benefits"), "gift");
+  const card = el("section", { class: "card tile benefits" });
   const list = view.benefits;
   const entries = view.entries;
   const s = view.summary;
@@ -1376,23 +1461,23 @@ function benefitsTile(view) {
   // Drink tokens stay out: the bar applies them, the volunteer has nothing to do with the number.
   const perks = [];
   if (s && list.length) {
-    if (freeEntry) perks.push(perkRow(freeEntryLabel(invites)));
+    if (freeEntry) perks.push(perkRow(t("perkFreeEntry"), invites > 0 ? companionsText(invites) : ""));
     else if (invites > 0 && entries <= 0) perks.push(perkRow(companionsText(invites)));
     if (Number(s.barDiscount) > 0) perks.push(perkRow(t("perkBarDiscount"), `${s.barDiscount} %`));
     // Free entry already gets you in: the guest list only matters without it.
     if (s.guestListAccess && !freeEntry) perks.push(perkRow(t("perkGuestList")));
   }
+  const until = perks.length ? Number(s.validUntil) || Math.max(0, ...list.map((b) => Number(b.validUntil) || 0)) : 0;
+  card.prepend(benefitsHead(until));
   if (perks.length) {
-    const until = Number(s.validUntil) || Math.max(0, ...list.map((b) => Number(b.validUntil) || 0));
-    card.append(el("div", { class: "section-row" },
-      el("h3", { class: "list-title", text: t("nowTitle") }),
-      until ? el("span", { class: "until", text: t("untilShort", { date: fmtDate(until) }) }) : null));
     card.append(el("ul", { class: "perk-list" }, perks));
   } else if (!entries) {
     card.append(el("p", { class: "empty", text: t("noBenefits") }));
   }
   // Below the rest: the free entry is what gets the volunteer in, the entries stay for later.
   if (entries > 0 && freeEntry) card.append(entriesBanner(entries, entryInvites, true));
+  const qr = qrButton();
+  if (qr) card.append(qr);
   return card;
 }
 
@@ -1409,18 +1494,7 @@ function gainsText(b) {
   return parts.join(" · ");
 }
 
-function walletTile() {
-  const w = projection.wallet || {};
-  const card = tile("wallet", t("wallet"), "wallet", { alt: true });
-  card.append(el("div", { class: "balance-box" },
-    el("div", { class: "label", text: t("balance") }),
-    el("div", { class: "value", text: fmtMoney(w.balance, w.currency) })));
-  card.append(el("h3", { class: "list-title", text: t("lastTransfers") }));
-  const transfers = Array.isArray(w.transfers) ? w.transfers.slice(0, 5) : [];
-  if (!transfers.length) {
-    card.append(el("p", { class: "empty", text: t("noTransfers") }));
-    return card;
-  }
+function transferList(w, transfers) {
   const ul = el("ul", { class: "list" });
   transfers.forEach((tr) => {
     const label = String(tr.label || "").trim();
@@ -1431,7 +1505,31 @@ function walletTile() {
         el("div", { class: "meta-line", text: [label ? kind : "", fmtDate(tr.at), venueText(tr.venue)].filter(Boolean).join(" · ") })),
       el("span", { class: `amount ${Number(tr.amount) >= 0 ? "plus" : "minus"}`, text: fmtMoney(tr.amount, w.currency, true) })));
   });
-  card.append(ul);
+  return ul;
+}
+
+const HOME_TRANSFERS = 3;
+
+function walletTile() {
+  const w = projection.wallet || {};
+  const all = Array.isArray(w.transfers) ? w.transfers : [];
+  const action = all.length > HOME_TRANSFERS ? seeAll(t("wallet"), () => transferList(w, all)) : null;
+  const card = tile("wallet", t("wallet"), "wallet", { action });
+  const value = el("span", { class: "num" });
+  const cur = el("span", { class: "cur", text: moneyParts(w.balance, w.currency).cur });
+  const balance = Number(w.balance) || 0;
+  countTo(value, `balance:${activeKind}`, balance, (n) => {
+    const { num } = moneyParts(Math.abs(n), w.currency);
+    return (balance < 0 ? "−" : "") + num;
+  });
+  card.append(el("div", { class: "balance-box", "aria-label": `${t("balance")} ${fmtMoney(w.balance, w.currency)}` },
+    el("div", { class: "label", text: t("balance") }),
+    el("div", { class: "value" }, value, cur)));
+  if (!all.length) {
+    card.append(el("p", { class: "empty", text: t("noTransfers") }));
+    return card;
+  }
+  card.append(transferList(w, all.slice(0, HOME_TRANSFERS)));
   return card;
 }
 
@@ -1440,7 +1538,7 @@ function walletTile() {
 /** A permanent guest's benefits: bar discount, invitations and venue, as the door and bar apply them. */
 function guestBenefitsTile() {
   const p = projection;
-  const card = tile("benefits", t("benefits"), "gift");
+  const card = el("section", { class: "card tile benefits" }, benefitsHead(0));
   const perks = [];
   const discount = Number(p.barDiscountPercent) || 0;
   const invites = Number(p.invitations) || 0;
@@ -1450,6 +1548,8 @@ function guestBenefitsTile() {
   if (venue) perks.push(perkRow(t("freeEntryAt"), venue));
   if (perks.length) card.append(el("ul", { class: "perk-list" }, perks));
   else card.append(el("p", { class: "empty", text: t("noBenefits") }));
+  const qr = qrButton();
+  if (qr) card.append(qr);
   return card;
 }
 
@@ -1462,8 +1562,8 @@ function openSheet(title, body) {
     el("div", { class: "sheet-head" }, el("h2", { text: title }), close),
     el("div", { class: "sheet-body" }, body));
   const done = () => {
-    if (typeof dialog.close === "function") dialog.close();
-    dialog.remove();
+    if (typeof dialog.close === "function") closeAnimated(dialog);
+    else dialog.remove();
   };
   close.addEventListener("click", done);
   dialog.addEventListener("close", () => dialog.remove());
@@ -1617,6 +1717,7 @@ function renderGroups() {
   if (!p) return;
   const association = String(p.association || "");
   $("dash-hello").textContent = t("profileTemporary");
+  $("dash-sub").classList.remove("assoc");
   $("dash-sub").textContent = [association, String(p.contactEmail || ""), projectionUpdatedAt ? t("updatedAgo", { ago: ago(projectionUpdatedAt) }) : ""]
     .filter(Boolean).join(" · ");
   const cards = listCards();
@@ -1934,6 +2035,7 @@ function guestListChanged() {
 function renderGuestListOnly() {
   $("dash-hello").textContent = t("guestListsHeading");
   $("dash-sub").textContent = String(guestListPage?.association || "");
+  $("dash-sub").classList.add("assoc");
   const dash = $("dash");
   clear(dash);
   dash.className = "dash cols-1";
@@ -2528,6 +2630,23 @@ function profileChoices(available) {
   return personal.length ? personal : managed ? ["temporary"] : [];
 }
 
+/** The round button at the top right: the volunteer's photo or initials; opens "My account". */
+function renderAvatarBtn() {
+  const btn = $("avatar-btn");
+  clear(btn);
+  btn.style.backgroundImage = "";
+  if (projection && activeKind !== "temporary" && activeKind !== "guestList") {
+    if (photoUrl && /^(https?:)\/\//.test(photoUrl)) btn.style.backgroundImage = `url("${photoUrl.replace(/"/g, "%22")}")`;
+    else btn.textContent = initials();
+  } else {
+    btn.append(icon("user", 18));
+  }
+  btn.classList.remove("hidden");
+}
+
+/** Where the sliding thumb of the profile switch last stood, to glide from there. */
+let switchThumb = null;
+
 function renderSwitch() {
   const box = $("profile-switch");
   clear(box);
@@ -2537,6 +2656,8 @@ function renderSwitch() {
     return;
   }
   box.setAttribute("aria-label", t("profileSwitch"));
+  const thumb = el("span", { class: "switch-thumb", "aria-hidden": "true" });
+  box.append(thumb);
   available.forEach((kind) => {
     box.append(el("button", {
       type: "button",
@@ -2547,12 +2668,30 @@ function renderSwitch() {
     }));
   });
   box.classList.remove("hidden");
+  // The thumb glides from the last choice to the new one.
+  requestAnimationFrame(() => {
+    const on = box.querySelector(".switch-btn.on");
+    if (!on) return;
+    const to = { left: on.offsetLeft, width: on.offsetWidth };
+    if (switchThumb && !REDUCED_MOTION.matches) {
+      thumb.style.transition = "none";
+      thumb.style.transform = `translateX(${switchThumb.left}px)`;
+      thumb.style.width = `${switchThumb.width}px`;
+      void thumb.offsetWidth;
+      thumb.style.transition = "";
+    }
+    thumb.style.transform = `translateX(${to.left}px)`;
+    thumb.style.width = `${to.width}px`;
+    box.classList.add("ready");
+    switchThumb = to;
+  });
 }
 
 function dateBadge(millis, soon = false) {
   const d = new Date(Number(millis));
   return el("div", { class: `date-badge${soon ? " soon" : ""}` },
-    el("div", { class: "d", text: new Intl.DateTimeFormat(locale(), { day: "2-digit" }).format(d) }),
+    // Digits only: some languages add a day word ("21日") that would not fit the badge.
+    el("div", { class: "d", text: String(d.getDate()).padStart(2, "0") }),
     el("div", { class: "m", text: new Intl.DateTimeFormat(locale(), { month: "short" }).format(d).replace(".", "") }));
 }
 
@@ -2577,10 +2716,7 @@ function gainLines(shift) {
   ];
 }
 
-function upcomingTile(view) {
-  const list = view.upcoming;
-  if (!list.length) return null;
-  const card = tile("upcoming", t("upcoming"), "calendar");
+function upcomingCards(list) {
   const grid = el("div", { class: "upcoming-grid" });
   list.forEach((s) => {
     grid.append(el("div", { class: "upcoming-card" },
@@ -2590,37 +2726,52 @@ function upcomingTile(view) {
         el("div", { class: "meta-line", text: shiftMeta(s) }),
         ...gainLines(s))));
   });
-  card.append(grid);
+  return grid;
+}
+
+function upcomingTile(view) {
+  const list = view.upcoming;
+  if (!list.length) return null;
+  const action = list.length > 1 ? seeAll(t("upcoming"), () => upcomingCards(list)) : null;
+  const card = tile("upcoming", t("upcoming"), "calendar", { action });
+  card.append(upcomingCards(list.slice(0, 1)));
   return card;
 }
 
-function historyTile(view) {
-  const list = view.past;
-  const card = tile("history", t("history"), "clock", { alt: true });
-  if (view.totalShifts > 0 || view.lastShiftAt) {
-    card.append(el("div", { class: "stat-row" },
-      el("div", { class: "stat" },
-        el("div", { class: "value", text: String(view.totalShifts) }),
-        el("div", { class: "label", text: t("totalShifts") })),
-      el("div", { class: "stat" },
-        el("div", { class: "value", text: view.lastShiftAt ? fmtDate(view.lastShiftAt) : "-" }),
-        el("div", { class: "label", text: t("lastShift") }))));
-  }
-  if (!list.length) {
-    card.append(el("p", { class: "empty", text: t("noShifts") }));
-    return card;
-  }
+function shiftList(view) {
+  const box = el("div", {});
   const ul = el("ul", { class: "list shift-list" });
-  list.forEach((s) => {
+  view.past.forEach((s) => {
     ul.append(el("li", {},
       dateBadge(s.date),
       el("div", { class: "grow" },
         el("div", { class: "title", text: s.jobTypeName }),
         el("div", { class: "meta-line", text: shiftMeta(s) }))));
   });
-  card.append(ul);
-  const more = view.moreShifts;
-  if (more > 0) card.append(el("p", { class: "small-note", text: t("moreShifts", { n: more }) }));
+  box.append(ul);
+  if (view.moreShifts > 0) box.append(el("p", { class: "small-note", text: t("moreShifts", { n: view.moreShifts }) }));
+  return box;
+}
+
+function historyTile(view) {
+  const action = view.past.length ? seeAll(t("history"), () => shiftList(view)) : null;
+  const card = tile("history", t("history"), "clock", { action });
+  if (view.totalShifts > 0 || view.lastShiftAt) {
+    card.append(el("div", { class: "stat-row" },
+      el("div", { class: "stat" },
+        (() => {
+          const node = el("div", { class: "value" });
+          countTo(node, "totalShifts", view.totalShifts, (n) => String(Math.round(n)));
+          return node;
+        })(),
+        el("div", { class: "label", text: t("totalShifts") })),
+      el("div", { class: "stat" },
+        // This year's date without the year, as in the mockup ("16.12").
+        el("div", { class: "value", text: view.lastShiftAt ? fmtDate(view.lastShiftAt).replace(new RegExp(`[./ ]+${new Date().getFullYear()}$`), "") : "-" }),
+        el("div", { class: "label", text: t("lastShift") }))));
+  } else if (!view.past.length) {
+    card.append(el("p", { class: "empty", text: t("noShifts") }));
+  }
   return card;
 }
 
@@ -2631,34 +2782,62 @@ function photosEnabled() {
   return branding?.photosEnabled === true;
 }
 
-/** Current photo with a button to pick a new one; the picked JPEG is kept until the form is sent. */
-function photoPicker(onError) {
+/**
+ * The profile photo in large, opened from the photo of "My account". When photos are on, a new
+ * one can be picked here; `onSave` receives the JPEG and sends it with the profile.
+ */
+function openPhotoViewer(onSave) {
   let blob = null;
   let previewUrl = "";
-  const preview = avatar();
-  preview.classList.add("avatar-edit");
+  const big = avatar();
+  big.classList.add("avatar-big");
+  const msg = el("p", { class: "hidden", role: "status" });
   const file = el("input", { type: "file", accept: "image/*", class: "hidden" });
   const choose = el("button", { type: "button", class: "ghost", text: t(photoUrl ? "changePhoto" : "choosePhoto") });
+  const save = el("button", { type: "button", class: "primary hidden", text: t("save") });
+  const close = el("button", { type: "button", class: "icon-btn", "aria-label": t("close"), text: "✕" });
+  const dialog = el("dialog", { class: "sheet photo-view" },
+    el("div", { class: "sheet-head" }, el("h2", { text: t("stepPhoto") }), close),
+    el("div", { class: "sheet-body" }, big, msg,
+      onSave ? el("div", { class: "photo-actions" }, choose, save, file) : null));
   choose.addEventListener("click", () => file.click());
   file.addEventListener("change", async () => {
-    onError("");
+    msg.className = "hidden";
     const picked = file.files && file.files[0];
     file.value = "";
     if (!picked) return;
-    if (picked.type && !picked.type.startsWith("image/")) return onError("notImage");
+    const fail = (key) => {
+      msg.className = "error";
+      msg.textContent = t(key);
+    };
+    if (picked.type && !picked.type.startsWith("image/")) return fail("notImage");
     try {
       blob = await toJpeg(picked);
     } catch {
-      return onError("unreadable");
+      return fail("unreadable");
     }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = URL.createObjectURL(blob);
-    preview.textContent = "";
-    preview.style.backgroundImage = `url("${previewUrl}")`;
+    big.textContent = "";
+    big.style.backgroundImage = `url("${previewUrl}")`;
     choose.textContent = t("changePhoto");
+    save.classList.remove("hidden");
   });
-  const node = el("div", { class: "photo-edit" }, preview, choose, file);
-  return { node, picked: () => blob };
+  save.addEventListener("click", () => {
+    const picked = blob;
+    closeAnimated(dialog);
+    if (picked) onSave(picked);
+  });
+  close.addEventListener("click", () => closeAnimated(dialog));
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) closeAnimated(dialog); });
+  dialog.addEventListener("close", () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    dialog.remove();
+  });
+  // Inside "My account", so it opens above it.
+  ($("account-dialog").open ? $("account-dialog") : document.body).append(dialog);
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
 }
 
 function profileForm(onDone) {
@@ -2677,11 +2856,9 @@ function profileForm(onDone) {
     msg.className = cls;
     msg.textContent = t(key);
   };
-  const photo = photosEnabled()
-    ? photoPicker((key) => (key ? say("error", key) : (msg.className = "hidden")))
-    : null;
+  // A photo picked in the large view (openPhotoViewer); it leaves with the next successful send.
+  let photoBlob = null;
   const form = el("form", { novalidate: true },
-    photo?.node ?? null,
     el("div", { class: "row-2" },
       el("label", {}, el("span", { text: t("firstName") }), first),
       el("label", {}, el("span", { text: t("lastName") }), last)),
@@ -2711,7 +2888,7 @@ function profileForm(onDone) {
     if (isWaiting(requests[type])) return fail("profilePending", first);
     if (requestCooldownMinutes(type) > 0) return fail("profileWait", first);
     save.disabled = true;
-    const blob = photo?.picked() ?? null;
+    const blob = photosEnabled() ? photoBlob : null;
     if (blob) {
       try {
         const upload = storageRef(storage, `orgs/${path.orgId}/portalPhotoUploads/${portalUid}.jpg`);
@@ -2731,6 +2908,7 @@ function profileForm(onDone) {
         ...(gender ? { gender: gender.value } : {}),
         ...(blob ? { photo: true } : {}),
       });
+      photoBlob = null;
       say("success", "profileSent");
       onDone?.();
     } catch (error) {
@@ -2740,6 +2918,11 @@ function profileForm(onDone) {
       save.disabled = false;
     }
   });
+  /** Sends the profile as filled in, with this new photo. */
+  form.sendPhoto = (blob) => {
+    photoBlob = blob;
+    form.requestSubmit();
+  };
   return form;
 }
 
@@ -3000,6 +3183,17 @@ function passwordForm() {
   return form;
 }
 
+/** NoctuSpace-Temps: the look chooser, kept out of the way at the bottom of "My account". */
+function openStyles() {
+  const account = $("account-dialog");
+  if (account.open) account.close();
+  openStylePicker({ t, onChange: () => { if (document.body.classList.contains("dash-open")) render(); } });
+}
+
+function stylePickerLink() {
+  return el("button", { type: "button", class: "link-btn nst-link", onclick: openStyles }, t("nstTitle"));
+}
+
 function openAccountDialog() {
   const dialog = $("account-dialog");
   const body = $("account-body");
@@ -3013,6 +3207,7 @@ function openAccountDialog() {
         el("h3", { text: t("changePassword") }),
         passwordForm()),
       el("section", { class: "dialog-section quiet" },
+        stylePickerLink(),
         el("p", { class: "small-note", text: t("signedInAs", { email: user.email }) }),
         el("button", { type: "button", class: "ghost", onclick: () => doSignOut(), text: t("signOut") })));
     $("account-title").textContent = t("account");
@@ -3021,10 +3216,22 @@ function openAccountDialog() {
     return;
   }
   googleBox = el("section", { class: "dialog-section hidden" });
+  const form = profileForm();
+  const p = projection || {};
+  const fullName = `${p.firstName || ""} ${p.lastName || ""}`.trim();
   body.append(...[
+    // What the home page showed before (spec 2026-12-20): photo, name, e-mail and the date of
+    // birth, which the form below cannot change.
+    el("section", { class: "dialog-section account-summary" },
+      el("div", { class: "profile-top" },
+        // The photo opens in large; that is also where a new one is chosen.
+        el("button", { type: "button", class: "avatar-open", "aria-label": t("stepPhoto"),
+          onclick: () => openPhotoViewer(photosEnabled() ? (blob) => form.sendPhoto(blob) : null) }, avatar()),
+        el("div", {}, el("p", { class: "profile-name", text: fullName }), el("p", { class: "profile-sub", text: p.email || user.email }))),
+      activeKind === "guest" ? null : kv([[t("dateOfBirth"), fmtIsoDate(p.dateOfBirth)]])),
     el("section", { class: "dialog-section" },
       el("h3", { text: t("myInfo") }),
-      profileForm()),
+      form),
     // The password belongs to the e-mail sign-in; a Google session cannot change it.
     isGoogleUser(user) ? null : el("details", { class: "dialog-section fold" },
       el("summary", {}, icon("shield", 16), el("span", { text: t("changePassword") })),
@@ -3036,7 +3243,9 @@ function openAccountDialog() {
         : null,
       el("button", { type: "button", class: "link-btn", onclick: exportData }, t("exportData")),
       el("p", { class: "small-note", text: t("exportHint") }),
-      el("p", { class: "small-note", text: t("signedInAs", { email: user.email }) })),
+      stylePickerLink(),
+      el("p", { class: "small-note", text: t("signedInAs", { email: user.email }) }),
+      el("button", { type: "button", class: "ghost", onclick: () => doSignOut(), text: t("signOut") })),
   ].filter(Boolean));
   $("account-title").textContent = t("account");
   if (typeof dialog.showModal === "function") dialog.showModal();
@@ -3067,67 +3276,83 @@ function renderDashboard() {
   // The certificate sheet, when open, follows the page (name published) and its requests.
   certificateRefresh?.();
   renderSwitch();
-  // "My account" has its own button only on the groups page: elsewhere "Edit" opens it.
-  $("account-btn").classList.toggle("hidden", activeKind !== "temporary" && activeKind !== "guestList");
+  renderAvatarBtn();
   if (activeKind === "guestList") return renderGuestListOnly();
   if (activeKind === "temporary") return renderGroups();
   if (!projection) return;
   $("dash-hello").textContent = t("hello", { name: projection.firstName || "" });
-  const sub = [projection.association, projectionUpdatedAt ? t("updatedAgo", { ago: ago(projectionUpdatedAt) }) : ""]
-    .filter(Boolean).join(" · ");
-  $("dash-sub").textContent = sub;
+  // The association is in the top bar on wide screens; phones show it above the greeting.
+  $("dash-sub").textContent = projection.association || "";
+  $("dash-sub").classList.add("assoc");
   const dash = $("dash");
   clear(dash);
   if (activeKind === "guest") {
     renderGuest(dash);
     appendManagedLists(dash);
     appendGuestLists(dash);
+    appendUpdatedNote(dash);
     ensurePhoto();
     return;
   }
   const view = portalView(projection, Date.now());
   const tiles = {
-    profile: profileTile(),
+    account: accountTile(),
     benefits: benefitsTile(view),
     wallet: walletTile(),
     upcoming: upcomingTile(view),
     history: historyTile(view),
   };
+  const col = (...names) => el("div", { class: "col" }, names.map((n) => tiles[n]).filter(Boolean));
   const columns = layoutColumns();
   dash.className = `dash cols-${columns}`;
-  const col = (...names) => el("div", { class: "col" }, names.map((n) => tiles[n]).filter(Boolean));
-  if (columns === 1) {
-    dash.append(col("profile", "benefits", "wallet", "upcoming", "history"));
-  } else if (columns === 2) {
-    dash.append(col("profile", "upcoming"), col("benefits", "wallet"));
-    tiles.history.classList.add("full");
-    dash.append(tiles.history);
-  } else {
-    dash.append(col("profile", "upcoming"), col("benefits", "wallet"), col("history"));
-  }
+  if (columns === 1) dash.append(col("benefits", "upcoming", "wallet", "history", "account"));
+  else if (columns === 2) dash.append(col("benefits", "account"), col("upcoming", "wallet", "history"));
+  else dash.append(col("benefits", "account"), col("upcoming", "history"), col("wallet"));
+  enterDash(dash);
   appendManagedLists(dash);
   appendGuestLists(dash);
+  appendUpdatedNote(dash);
   ensurePhoto();
+}
+
+/** When the page was last published, quiet at the very bottom. */
+function appendUpdatedNote(dash) {
+  if (projectionUpdatedAt) dash.append(el("p", { class: "updated-note", text: t("updatedAgo", { ago: ago(projectionUpdatedAt) }) }));
 }
 
 function renderGuest(dash) {
   const tiles = {
-    profile: profileTile(),
+    account: accountTile(),
     benefits: guestBenefitsTile(),
     wallet: projection.wallet ? walletTile() : null,
   };
   const col = (...names) => el("div", { class: "col" }, names.map((n) => tiles[n]).filter(Boolean));
   if (layoutColumns() === 1) {
     dash.className = "dash cols-1";
-    dash.append(col("profile", "benefits", "wallet"));
+    dash.append(col("benefits", "wallet", "account"));
+  } else if (tiles.wallet) {
+    dash.className = "dash cols-2";
+    dash.append(col("benefits", "account"), col("wallet"));
   } else {
     dash.className = "dash cols-2";
-    dash.append(col("profile"), col("benefits", "wallet"));
+    dash.append(col("benefits"), col("account"));
   }
+  enterDash(dash);
+}
+
+/** The home blocks rise in one after the other, once per profile shown (not on every refresh). */
+let enteredKind = "";
+function enterDash(dash) {
+  const first = enteredKind !== activeKind;
+  enteredKind = activeKind;
+  if (!first || REDUCED_MOTION.matches) return;
+  dash.querySelectorAll(".card").forEach((card, i) => card.style.setProperty("--i", String(i)));
+  dash.classList.add("enter");
+  setTimeout(() => dash.classList.remove("enter"), 1400);
 }
 
 const MEDIA_2 = window.matchMedia("(min-width: 760px)");
-const MEDIA_3 = window.matchMedia("(min-width: 1500px) and (min-height: 760px)");
+const MEDIA_3 = window.matchMedia("(min-width: 1100px)");
 
 function layoutColumns() {
   if (MEDIA_3.matches) return 3;
@@ -3201,9 +3426,18 @@ function bindStatic() {
   ["pointerdown", "keydown", "scroll", "touchstart"].forEach((type) =>
     window.addEventListener(type, armIdleTimer, { passive: true }));
   [MEDIA_2, MEDIA_3].forEach((m) => m.addEventListener("change", () => render()));
-  $("account-btn").prepend(icon("user", 16));
-  $("account-btn").addEventListener("click", openAccountDialog);
-  $("account-close").addEventListener("click", () => $("account-dialog").close());
+  $("avatar-btn").addEventListener("click", openAccountDialog);
+  // The NoctuSpace mark of the top bar is the sign-in wordmark, drawn once.
+  const mark = document.querySelector("#view-signin .ns-mark")?.cloneNode(true);
+  if (mark) {
+    mark.removeAttribute("role");
+    mark.removeAttribute("aria-label");
+    $("brand-mark").append(mark);
+  }
+  // Five quick presses on the NoctuSpace logo also open the look chooser.
+  armSecret($("brand-mark"), openStyles);
+  armSecret(document.querySelector("#view-signin .brand-title"), openStyles);
+  $("account-close").addEventListener("click", () => closeAnimated($("account-dialog")));
   // Closing "My account" stops a link in progress and drops the second Auth instance.
   $("account-dialog").addEventListener("close", () => {
     googleBox = null;
@@ -3212,7 +3446,7 @@ function bindStatic() {
   });
   $("account-dialog").addEventListener("click", (event) => {
     // A click on the backdrop (outside the panel) closes the window.
-    if (event.target === $("account-dialog")) $("account-dialog").close();
+    if (event.target === $("account-dialog")) closeAnimated($("account-dialog"));
   });
   // Keep "updated … ago" fresh.
   setInterval(() => render(), 60_000);
@@ -3221,7 +3455,7 @@ function bindStatic() {
 async function main() {
   $("remember").checked = rememberDefault();
   bindLanguageSelect($("lang"), () => {
-    if (auth) auth.languageCode = currentLang();
+    if (auth) auth.languageCode = authLang();
     if (user?.email) $("verify-body").textContent = t("verifyBody", { email: user.email });
     renderBranding();
     renderPending();
@@ -3275,7 +3509,7 @@ async function main() {
     connectFirestoreEmulator(db, location.hostname, EMULATOR_PORTS.firestore);
     connectStorageEmulator(storage, location.hostname, EMULATOR_PORTS.storage);
   }
-  auth.languageCode = currentLang();
+  auth.languageCode = authLang();
   bindStatic();
   const open = await loadBranding();
   renderBranding();

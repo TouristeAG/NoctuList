@@ -1,9 +1,13 @@
 const canvas = document.getElementById("topo");
 if (!canvas) throw new Error("missing topo canvas");
 
+// "low-power" keeps laptops with two graphics chips on the integrated one: waking the big chip
+// for a background heats the machine and makes other apps (a video in another window) stutter.
+// No multisampling either: the shader already smooths its own lines.
+const GL_OPTIONS = { powerPreference: "low-power", antialias: false, depth: false, stencil: false };
 const gl =
-  canvas.getContext("webgl") ||
-  canvas.getContext("experimental-webgl");
+  canvas.getContext("webgl", GL_OPTIONS) ||
+  canvas.getContext("experimental-webgl", GL_OPTIONS);
 if (!gl) {
   canvas.style.display = "none";
 } else {
@@ -183,15 +187,21 @@ if (!gl) {
   const renderScale = isMobile ? 0.5 : 0.75;
   // Noise is sampled per buffer pixel, so scale the zoom with the buffer: the topographic lines
   // keep the same size on screen whatever the render scale (desktop stays at 0.0028).
-  gl.uniform1f(u("uZoom"), 0.0021 / renderScale);
+  const zoomLoc = u("uZoom");
   const reduceMotion = window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const iTimeLoc = u("iTime");
   const uResLoc = u("uRes");
 
+  // A very large window never costs more than this many pixels per frame.
+  const MAX_PIXELS = 900000;
+
   function resize() {
-    const w = Math.max(1, Math.round(window.innerWidth * renderScale));
-    const h = Math.max(1, Math.round(window.innerHeight * renderScale));
+    const area = window.innerWidth * window.innerHeight * renderScale * renderScale;
+    const scale = renderScale * Math.min(1, Math.sqrt(MAX_PIXELS / Math.max(1, area)));
+    gl.uniform1f(zoomLoc, 0.0021 / scale);
+    const w = Math.max(1, Math.round(window.innerWidth * scale));
+    const h = Math.max(1, Math.round(window.innerHeight * scale));
     if (canvas.width === w && canvas.height === h) return;
     canvas.width = w;
     canvas.height = h;
@@ -205,30 +215,41 @@ if (!gl) {
   // The field drifts about 3 px per second, so 12 fps moves each line a quarter pixel per frame:
   // indistinguishable from 60 fps, at a fifth of the GPU work for long sessions.
   const frameBudgetMs = 1000 / 12;
-  let lastDraw = 0;
   let rafId = 0;
+  let timer = 0;
 
   function draw(elapsedMs) {
     gl.uniform1f(iTimeLoc, elapsedMs / 1000);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  function frame(now) {
-    rafId = requestAnimationFrame(frame);
-    if (now - lastDraw < frameBudgetMs) return;
-    lastDraw = now;
-    draw(now - start);
+  // One timer tick per drawn frame. Asking for every screen refresh and skipping most of them
+  // would still wake the browser 60 to 120 times a second for nothing.
+  function frame() {
+    rafId = 0;
+    timer = setTimeout(() => {
+      timer = 0;
+      if (!shown()) return; // a look without this background: the loop restarts on "nl-themechange"
+      rafId = requestAnimationFrame(frame);
+    }, frameBudgetMs);
+    draw(performance.now() - start);
+  }
+
+  /** False when a style hides the canvas (display: none): nothing to paint then. */
+  function shown() {
+    return canvas.offsetParent !== null || getComputedStyle(canvas).display !== "none";
   }
 
   function play() {
-    if (rafId || reduceMotion) return;
-    lastDraw = 0;
+    if (rafId || timer || reduceMotion || document.hidden || !shown()) return;
     rafId = requestAnimationFrame(frame);
   }
 
   function stop() {
     if (rafId) cancelAnimationFrame(rafId);
+    if (timer) clearTimeout(timer);
     rafId = 0;
+    timer = 0;
   }
 
   // Never keep painting for a tab nobody is looking at.
@@ -245,7 +266,9 @@ if (!gl) {
 
   window.addEventListener("nl-themechange", () => {
     applyThemeColors();
-    if (!rafId) draw(reduceMotion ? 0 : performance.now() - start);
+    if (!shown()) return stop();
+    if (reduceMotion) draw(0);
+    else play();
   });
 
   if (reduceMotion) {

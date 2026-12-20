@@ -12,6 +12,9 @@
     es: { auto: "Tema: automático", light: "Tema: claro", dark: "Tema: oscuro" },
     de: { auto: "Design: automatisch", light: "Design: hell", dark: "Design: dunkel" },
     it: { auto: "Tema: automatico", light: "Tema: chiaro", dark: "Tema: scuro" },
+    zh: { auto: "主題：自動", light: "主題：淺色", dark: "主題：深色" },
+    hi: { auto: "थीम: अपने आप", light: "थीम: हल्की", dark: "थीम: गहरी" },
+    la: { auto: "Species: sua sponte", light: "Species: clara", dark: "Species: obscura" },
   };
 
   var ICONS = {

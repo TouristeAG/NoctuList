@@ -10,8 +10,8 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=ns-4" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=ns-4" />
   <script src="/theme.js?v=mist-1"></script>
-  <link rel="stylesheet" href="/theme.css?v=root-1" />
-  <link rel="stylesheet" href="/styles.css?v=mist-1" />
+  <link rel="stylesheet" href="/theme.css?v=clean-5" />
+  <link rel="stylesheet" href="/styles.css?v=clean-1" />
 </head>
 <body>
   <canvas id="topo" aria-hidden="true"></canvas>
@@ -20,11 +20,11 @@
       <button type="button" class="icon-btn" data-theme-toggle></button>
       <label class="sr-only" for="lang" data-i18n="lang">Language</label>
       <select id="lang" class="lang-select" aria-label="Language">
-        <option value="fr">FR</option>
-        <option value="en">EN</option>
-        <option value="es">ES</option>
-        <option value="de">DE</option>
-        <option value="it">IT</option>
+        <option value="fr" data-name="Français">FR</option>
+        <option value="en" data-name="English">EN</option>
+        <option value="es" data-name="Español">ES</option>
+        <option value="de" data-name="Deutsch">DE</option>
+        <option value="it" data-name="Italiano">IT</option>
       </select>
     </div>
   </header>
@@ -60,7 +60,8 @@
       <p class="error hidden" id="error"></p>
     </section>
   </main>
-  <script type="module" src="/topo.js?v=topo-perf-1"></script>
+  <script type="module" src="/topo.js?v=topo-perf-2"></script>
+  <script type="module" src="/ns-select.js?v=1"></script>
   <script type="module" src="/photo.js?v=mist-1"></script>
 </body>
 </html>
