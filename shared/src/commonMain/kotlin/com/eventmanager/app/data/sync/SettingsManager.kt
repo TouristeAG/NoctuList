@@ -277,6 +277,12 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_ONBOARDING_WORKSPACE_MAIL = "onboarding_workspace_mail"
         private const val MAX_ONBOARDING_WORKSPACE_TEMPLATE = 254
         private const val MAX_ONBOARDING_WORKSPACE_MAIL = 4000
+        private const val KEY_ONBOARDING_WORKSPACE_GROUPS = "onboarding_workspace_groups"
+        private const val KEY_ONBOARDING_WORKSPACE_ORGUNIT = "onboarding_workspace_orgunit"
+
+        /** 50 groups of a long address and a long name, as JSON. */
+        private const val MAX_ONBOARDING_WORKSPACE_GROUPS = 40_000
+        private const val MAX_ONBOARDING_WORKSPACE_ORGUNIT = 1000
         private const val KEY_ONBOARDING_PREFILL_FIELDS = "onboarding_prefill_fields"
         private const val KEY_ONBOARDING_DUPLICATES_ENABLED = "onboarding_duplicates_enabled"
         private const val KEY_VOLUNTEER_SIGNUP_REVIEW_ENABLED = "volunteer_signup_review_enabled"
@@ -644,6 +650,24 @@ class SettingsManager(private val storage: AppStorage) {
     fun setOnboardingWorkspaceMail(text: String) {
         storage.putString(KEY_ONBOARDING_WORKSPACE_MAIL, text.take(MAX_ONBOARDING_WORKSPACE_MAIL))
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_WORKSPACE_MAIL)
+    }
+
+    /** Default groups of a new Workspace account, as stored (read with `workspaceGroupsFromSetting`). */
+    fun onboardingWorkspaceGroups(): String = storage.getString(KEY_ONBOARDING_WORKSPACE_GROUPS, "").orEmpty()
+
+    /** A value longer than the cap would be cut in the middle of the JSON: it is refused, nothing is stored. */
+    fun setOnboardingWorkspaceGroups(raw: String) {
+        if (raw.length > MAX_ONBOARDING_WORKSPACE_GROUPS) return
+        storage.putString(KEY_ONBOARDING_WORKSPACE_GROUPS, raw)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_WORKSPACE_GROUPS)
+    }
+
+    /** Unit of a new Workspace account, as stored; "" means the root (read with `orgUnitFromSetting`). */
+    fun onboardingWorkspaceOrgUnit(): String = storage.getString(KEY_ONBOARDING_WORKSPACE_ORGUNIT, "")?.trim().orEmpty()
+
+    fun setOnboardingWorkspaceOrgUnit(path: String) {
+        storage.putString(KEY_ONBOARDING_WORKSPACE_ORGUNIT, path.trim().take(MAX_ONBOARDING_WORKSPACE_ORGUNIT))
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ONBOARDING_WORKSPACE_ORGUNIT)
     }
 
     /** Fields ticked by default in the send window, as stored (read with `prefillFieldsFromSetting`). */
@@ -1694,6 +1718,8 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.ONBOARDING_WORKSPACE_ENABLED -> isOnboardingWorkspaceEnabled().toString()
             InstitutionSettingsKeys.ONBOARDING_WORKSPACE_TEMPLATE -> onboardingWorkspaceTemplate()
             InstitutionSettingsKeys.ONBOARDING_WORKSPACE_MAIL -> onboardingWorkspaceMail()
+            InstitutionSettingsKeys.ONBOARDING_WORKSPACE_GROUPS -> onboardingWorkspaceGroups()
+            InstitutionSettingsKeys.ONBOARDING_WORKSPACE_ORGUNIT -> onboardingWorkspaceOrgUnit()
             InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS -> getOnboardingPrefillFields()
             InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED -> isOnboardingDuplicatesEnabled().toString()
             InstitutionSettingsKeys.VOLUNTEER_SIGNUP_REVIEW_ENABLED -> isVolunteerSignupReviewEnabled().toString()
@@ -1940,6 +1966,16 @@ class SettingsManager(private val storage: AppStorage) {
                 storage.putString(KEY_ONBOARDING_WORKSPACE_TEMPLATE, value.trim().take(MAX_ONBOARDING_WORKSPACE_TEMPLATE))
             InstitutionSettingsKeys.ONBOARDING_WORKSPACE_MAIL ->
                 storage.putString(KEY_ONBOARDING_WORKSPACE_MAIL, value.take(MAX_ONBOARDING_WORKSPACE_MAIL))
+            // Re-encoded, so a damaged or oversized remote value cannot poison the window's list.
+            InstitutionSettingsKeys.ONBOARDING_WORKSPACE_GROUPS ->
+                storage.putString(
+                    KEY_ONBOARDING_WORKSPACE_GROUPS,
+                    com.eventmanager.app.onboarding.workspace.workspaceGroupsToSetting(
+                        com.eventmanager.app.onboarding.workspace.workspaceGroupsFromSetting(value.take(MAX_ONBOARDING_WORKSPACE_GROUPS)),
+                    ),
+                )
+            InstitutionSettingsKeys.ONBOARDING_WORKSPACE_ORGUNIT ->
+                storage.putString(KEY_ONBOARDING_WORKSPACE_ORGUNIT, value.trim().take(MAX_ONBOARDING_WORKSPACE_ORGUNIT))
             InstitutionSettingsKeys.ONBOARDING_PREFILL_FIELDS ->
                 storage.putString(KEY_ONBOARDING_PREFILL_FIELDS, value.take(MAX_ONBOARDING_PREFILL_FIELDS))
             InstitutionSettingsKeys.ONBOARDING_DUPLICATES_ENABLED ->

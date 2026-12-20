@@ -91,6 +91,12 @@ object InstitutionSettingsKeys {
     /** Welcome mail of a new Workspace account; "" means the built-in text. */
     const val ONBOARDING_WORKSPACE_MAIL = "onboarding_workspace_mail"
 
+    /** Groups ticked by default when a Workspace account is created: a JSON list of `{email, name}`, "" for none. */
+    const val ONBOARDING_WORKSPACE_GROUPS = "onboarding_workspace_groups"
+
+    /** Organisational unit of a new Workspace account, as a path; "" means the root "/". */
+    const val ONBOARDING_WORKSPACE_ORGUNIT = "onboarding_workspace_orgunit"
+
     /** Fields ticked by default in the send window, comma separated `PrefillField` names, `NONE` for none (Firebase only). */
     const val ONBOARDING_PREFILL_FIELDS = "onboarding_prefill_fields"
 
@@ -294,6 +300,8 @@ object InstitutionSettingsKeys {
         ONBOARDING_WORKSPACE_ENABLED,
         ONBOARDING_WORKSPACE_TEMPLATE,
         ONBOARDING_WORKSPACE_MAIL,
+        ONBOARDING_WORKSPACE_GROUPS,
+        ONBOARDING_WORKSPACE_ORGUNIT,
         ONBOARDING_PREFILL_FIELDS,
         ONBOARDING_DUPLICATES_ENABLED,
         VOLUNTEER_SIGNUP_REVIEW_ENABLED,
@@ -334,6 +342,8 @@ object InstitutionSettingsKeys {
         ONBOARDING_WORKSPACE_ENABLED,
         ONBOARDING_WORKSPACE_TEMPLATE,
         ONBOARDING_WORKSPACE_MAIL,
+        ONBOARDING_WORKSPACE_GROUPS,
+        ONBOARDING_WORKSPACE_ORGUNIT,
         ONBOARDING_PREFILL_FIELDS,
         ONBOARDING_DUPLICATES_ENABLED,
         VOLUNTEER_SIGNUP_REVIEW_ENABLED,

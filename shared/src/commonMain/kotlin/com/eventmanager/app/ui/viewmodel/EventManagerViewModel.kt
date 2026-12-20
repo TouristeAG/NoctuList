@@ -1599,6 +1599,20 @@ class EventManagerViewModel(
     /** Welcome mail of a new Workspace account; "" means the built-in text (`onboarding_workspace_mail`). */
     val onboardingWorkspaceMail: StateFlow<String> = _onboardingWorkspaceMail.asStateFlow()
 
+    private val _onboardingWorkspaceGroups = MutableStateFlow(
+        com.eventmanager.app.onboarding.workspace.workspaceGroupsFromSetting(settingsManagerCached?.onboardingWorkspaceGroups().orEmpty()),
+    )
+
+    /** Groups ticked by default in the Workspace window (`onboarding_workspace_groups`). */
+    val onboardingWorkspaceGroups: StateFlow<List<com.eventmanager.app.onboarding.workspace.WorkspaceGroup>> = _onboardingWorkspaceGroups.asStateFlow()
+
+    private val _onboardingWorkspaceOrgUnit = MutableStateFlow(
+        com.eventmanager.app.onboarding.workspace.orgUnitFromSetting(settingsManagerCached?.onboardingWorkspaceOrgUnit().orEmpty()),
+    )
+
+    /** Organisational unit of a new Workspace account, "/" the root (`onboarding_workspace_orgunit`). */
+    val onboardingWorkspaceOrgUnit: StateFlow<String> = _onboardingWorkspaceOrgUnit.asStateFlow()
+
     /** Same guard as [setOnboardingServerCheck]: organisation admin, no update lock, server reachable. */
     private fun setOnboardingOrgSetting(write: (SettingsManager) -> Unit) {
         val settings = settingsManagerCached ?: return
@@ -1626,6 +1640,13 @@ class EventManagerViewModel(
 
     fun setOnboardingWorkspaceMail(text: String) = setOnboardingOrgSetting { it.setOnboardingWorkspaceMail(text) }
 
+    fun setOnboardingWorkspaceGroups(groups: List<com.eventmanager.app.onboarding.workspace.WorkspaceGroup>) =
+        setOnboardingOrgSetting { it.setOnboardingWorkspaceGroups(com.eventmanager.app.onboarding.workspace.workspaceGroupsToSetting(groups)) }
+
+    /** The root "/" is stored as "", the default. */
+    fun setOnboardingWorkspaceOrgUnit(path: String) =
+        setOnboardingOrgSetting { it.setOnboardingWorkspaceOrgUnit(path.trim().takeIf { p -> p.startsWith("/") && p != "/" }.orEmpty()) }
+
     /**
      * Same guard as the `onboarding_*` switches (organisation admin, no update lock, server reachable), without
      * needing the Intégration board: the switch lives in « Fonctions en ligne » and works with the space turned off.
@@ -1652,6 +1673,8 @@ class EventManagerViewModel(
         _onboardingWorkspaceEnabled.value = settings.isOnboardingWorkspaceEnabled()
         _onboardingWorkspaceTemplate.value = settings.onboardingWorkspaceTemplate()
         _onboardingWorkspaceMail.value = settings.onboardingWorkspaceMail()
+        _onboardingWorkspaceGroups.value = com.eventmanager.app.onboarding.workspace.workspaceGroupsFromSetting(settings.onboardingWorkspaceGroups())
+        _onboardingWorkspaceOrgUnit.value = com.eventmanager.app.onboarding.workspace.orgUnitFromSetting(settings.onboardingWorkspaceOrgUnit())
         _volunteerSignupReviewEnabled.value = settings.isVolunteerSignupReviewEnabled()
     }
 
@@ -4998,17 +5021,80 @@ class EventManagerViewModel(
     /** This device can create a Workspace account: a computer with the Google sign-in that hands out a token. */
     fun workspaceCreationSupported(): Boolean = platformContext?.isDesktop == true && onboardingGoogleAuth.isSupported
 
-    /** The signed-in admin already gave the Directory access on this device. */
-    fun workspaceConsentGranted(): Boolean = workspaceCreationSupported() && runCatching {
-        com.eventmanager.app.data.remote.InstitutionGoogleWebOAuth.SCOPE_ADMIN_DIRECTORY_USER in onboardingGoogleAuth.grantedScopes()
-    }.getOrDefault(false)
+    /** What the signed-in admin's Google consent on this device allows (accounts, groups and units). */
+    fun workspaceConsentLevel(): com.eventmanager.app.onboarding.workspace.WorkspaceConsent {
+        if (!workspaceCreationSupported()) return com.eventmanager.app.onboarding.workspace.WorkspaceConsent.NONE
+        val granted = runCatching { onboardingGoogleAuth.grantedScopes() }.getOrDefault(emptySet())
+        return com.eventmanager.app.onboarding.workspace.workspaceConsent(granted)
+    }
 
-    /** Asks Google for the Directory access, from the organisation admin's tap only, under the guards of a write. */
+    /** The signed-in admin already gave the Directory access to accounts on this device. */
+    fun workspaceConsentGranted(): Boolean =
+        workspaceConsentLevel() != com.eventmanager.app.onboarding.workspace.WorkspaceConsent.NONE
+
+    /**
+     * Asks Google for the Directory access (accounts, groups, units, together), from the organisation admin's tap
+     * only, under the guards of a write. True when accounts may be created afterwards; the groups and units may
+     * still be missing when the admin unticked them ([workspaceConsentLevel]).
+     */
     suspend fun requestWorkspaceConsent(): Boolean {
         workspaceWritableService() ?: return false
-        return onboardingGoogleAuth.requestScopes(
-            listOf(com.eventmanager.app.data.remote.InstitutionGoogleWebOAuth.SCOPE_ADMIN_DIRECTORY_USER),
-        ) is com.eventmanager.app.data.drive.DriveConsentResult.Granted
+        onboardingGoogleAuth.requestScopes(com.eventmanager.app.data.remote.InstitutionGoogleWebOAuth.WORKSPACE_SCOPES)
+        return workspaceConsentGranted()
+    }
+
+    /** The Workspace's groups, for the window and the settings; null when no Workspace write may start here. */
+    suspend fun loadWorkspaceGroups(): com.eventmanager.app.onboarding.workspace.DirectoryResult<List<com.eventmanager.app.onboarding.workspace.WorkspaceGroup>>? {
+        workspaceWritableService() ?: return null
+        return withContext(Dispatchers.IO) { workspaceDirectory().listGroups() }
+    }
+
+    /** The Workspace's organisational units, the root first; null when no Workspace write may start here. */
+    suspend fun loadWorkspaceOrgUnits(): com.eventmanager.app.onboarding.workspace.DirectoryResult<List<com.eventmanager.app.onboarding.workspace.WorkspaceOrgUnit>>? {
+        workspaceWritableService() ?: return null
+        return withContext(Dispatchers.IO) { workspaceDirectory().listOrgUnits() }
+    }
+
+    private fun workspaceDirectory() = com.eventmanager.app.onboarding.workspace.WorkspaceDirectory(
+        com.eventmanager.app.onboarding.workspace.GoogleDirectoryHttp(onboardingGoogleAuth),
+    )
+
+    /** The volunteer profile the card is linked to, when it still exists. */
+    private fun workspaceProfileOf(person: com.eventmanager.app.onboarding.OnboardingPerson): Volunteer? =
+        person.account.volunteerId.trim().takeIf { it.isNotEmpty() }?.let { id -> _volunteers.value.firstOrNull { it.id == id } }
+
+    private fun Volunteer.hasWorkspacePhoto(): Boolean =
+        (profilePhotoUrl.isStoredProfilePhotoRef() || profilePhotoPath.isStoredProfilePhotoRef()) &&
+            !com.eventmanager.app.data.remote.isProfilePhotoCleared(profilePhotoPath, profilePhotoUrl)
+
+    /** What the card gives the new account without asking: the linked profile's photo, the phone. */
+    fun workspaceCardDetails(
+        person: com.eventmanager.app.onboarding.OnboardingPerson,
+        fields: List<com.eventmanager.app.onboarding.OnboardingField>,
+    ): com.eventmanager.app.onboarding.workspace.WorkspaceCardDetails {
+        val profile = workspaceProfileOf(person)
+        return com.eventmanager.app.onboarding.workspace.workspaceCardDetails(
+            cardPhone = com.eventmanager.app.onboarding.valueOf(person, fields, com.eventmanager.app.onboarding.OnboardingTarget.PHONE),
+            profilePhone = profile?.phoneNumber.orEmpty(),
+            hasPhoto = profile?.hasWorkspacePhoto() == true,
+        )
+    }
+
+    /** The linked profile's photo for the Workspace account; read from Storage only when the photo step comes. */
+    private suspend fun workspacePhotoOf(
+        service: com.eventmanager.app.onboarding.OnboardingService,
+        personId: String,
+    ): com.eventmanager.app.onboarding.workspace.WorkspacePhoto {
+        val person = service.people.value.firstOrNull { it.id == personId } ?: return com.eventmanager.app.onboarding.workspace.WorkspacePhoto.None
+        val profile = workspaceProfileOf(person)?.takeIf { it.hasWorkspacePhoto() } ?: return com.eventmanager.app.onboarding.workspace.WorkspacePhoto.None
+        val bytes = runCatching {
+            downloadProfilePhotoBytes(platformContext, profile.profilePhotoUrl, profile.resolvedProfilePhotoPath())
+        }.getOrNull()
+        return if (bytes == null || bytes.isEmpty()) {
+            com.eventmanager.app.onboarding.workspace.WorkspacePhoto.Unreadable
+        } else {
+            com.eventmanager.app.onboarding.workspace.WorkspacePhoto.Image(bytes)
+        }
     }
 
     /** The address the window proposes: the Workspace rule, else the NoctuSpace one; "" when there is none. */
@@ -5040,9 +5126,7 @@ class EventManagerViewModel(
         synchronized(this) {
             workspaceActionsFor?.takeIf { it.first === service }?.second
                 ?: com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions(
-                    directory = com.eventmanager.app.onboarding.workspace.WorkspaceDirectory(
-                        com.eventmanager.app.onboarding.workspace.GoogleDirectoryHttp(onboardingGoogleAuth),
-                    ),
+                    directory = workspaceDirectory(),
                     saveCard = { personId, workspace ->
                         _onboardingService.value === service && signupAdminActionsAllowed() && service.setWorkspace(personId, workspace)
                     },
@@ -5058,6 +5142,7 @@ class EventManagerViewModel(
                                 it.workspace.email.trim().equals(address.trim(), ignoreCase = true)
                         }
                     },
+                    photoOf = { personId -> workspacePhotoOf(service, personId) },
                 ).also { workspaceActionsFor = service to it }
         }
 
@@ -5097,7 +5182,9 @@ class EventManagerViewModel(
      * Creates the card's Workspace account at [address] and mails the temporary password to [personalEmail]
      * ([com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions.create]). The password leaves only in the
      * outcome. [mailSubject] and [defaultMailText] are the UI's string resources. [suggestFrom] and [suggestAfter]
-     * say where the last refused suggestion came from, so a taken address is not suggested again.
+     * say where the last refused suggestion came from, so a taken address is not suggested again. [groups] (their
+     * addresses) are joined after the mail, [orgUnitPath] is the unit ("" Google's default); the photo and the
+     * phone come from the card ([workspaceCardDetails]). [onStep] follows the run.
      */
     suspend fun createWorkspaceAccount(
         personId: String,
@@ -5107,15 +5194,29 @@ class EventManagerViewModel(
         defaultMailText: String,
         suggestFrom: String? = null,
         suggestAfter: Int = 1,
+        groups: List<String> = emptyList(),
+        orgUnitPath: String = "",
+        onStep: (com.eventmanager.app.onboarding.workspace.WorkspaceStep) -> Unit = {},
     ): com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome {
         val target = workspaceCreationTarget(personId, address)
         val (service, person, clean) = target.first ?: return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed(target.second)
-        val draft = com.eventmanager.app.onboarding.volunteerDraft(person, service.fields.value)
+        val fields = service.fields.value
+        val draft = com.eventmanager.app.onboarding.volunteerDraft(person, fields)
+        val details = workspaceCardDetails(person, fields)
+        val extras = com.eventmanager.app.onboarding.workspace.WorkspaceExtras(
+            groups = groups,
+            orgUnitPath = orgUnitPath.trim().takeIf { it.startsWith("/") }.orEmpty(),
+            phone = details.phone,
+            recoveryPhone = details.recoveryPhone,
+            photo = details.photo,
+        )
         workspaceMailSubject = mailSubject
         return withContext(Dispatchers.IO) {
             workspaceActions(service).create(
                 person, draft.firstName, draft.lastName, clean, personalEmail, suggestFrom, suggestAfter,
-                workspaceMailText(defaultMailText, draft.firstName, clean),
+                extras = extras,
+                onStep = onStep,
+                mailText = workspaceMailText(defaultMailText, draft.firstName, clean),
             )
         }
     }
@@ -5131,14 +5232,36 @@ class EventManagerViewModel(
         personalEmail: String,
         mailSubject: String,
         defaultMailText: String,
+        groups: List<String> = emptyList(),
+        onStep: (com.eventmanager.app.onboarding.workspace.WorkspaceStep) -> Unit = {},
     ): com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome {
         val target = workspaceCreationTarget(personId, address)
         val (service, person, clean) = target.first ?: return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed(target.second)
-        val draft = com.eventmanager.app.onboarding.volunteerDraft(person, service.fields.value)
+        val fields = service.fields.value
+        val draft = com.eventmanager.app.onboarding.volunteerDraft(person, fields)
+        val photo = workspaceCardDetails(person, fields).photo
         workspaceMailSubject = mailSubject
         return withContext(Dispatchers.IO) {
-            workspaceActions(service).attach(person, clean, personalEmail, workspaceMailText(defaultMailText, draft.firstName, clean))
+            workspaceActions(service).attach(
+                person, clean, personalEmail, groups, photo, onStep,
+                workspaceMailText(defaultMailText, draft.firstName, clean),
+            )
         }
+    }
+
+    /**
+     * « Terminer »: tries again what a creation left on the card (groups, photo), with the same guards as a resend
+     * ([com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions.finish]). Never a new password.
+     */
+    suspend fun finishWorkspaceAccount(
+        personId: String,
+        onStep: (com.eventmanager.app.onboarding.workspace.WorkspaceStep) -> Unit = {},
+    ): com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome {
+        val (service, refused) = workspaceWriteGate()
+        if (service == null) return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed(refused)
+        val person = workspaceActiveCard(service, personId)
+            ?: return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed(com.eventmanager.app.onboarding.workspace.NotAllowedReason.CARD)
+        return withContext(Dispatchers.IO) { workspaceActions(service).finish(person, onStep) }
     }
 
     /**
