@@ -3882,6 +3882,10 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_workspace_address_invalid">Haec inscriptio non valet.</string>
     <string name="onboarding_workspace_sent">Rationarium paratum. Epistula salutationis ad %1$s missa est.</string>
     <string name="onboarding_workspace_sim_label">Workspace fictum</string>
+    <string name="workspace_simulation_description">Integratio rationes Google in indice probationis in hoc computatro creat. Nihil ad Google mittitur.</string>
+    <string name="workspace_simulation_scenario">Scaena: %1$s</string>
+    <string name="workspace_simulation_reset">Restituere</string>
+    <string name="workspace_simulation_reset_done">Workspace fictum restitutum</string>
     <string name="onboarding_workspace_sim_banner">Nihil ad Google mittitur: rationaria in indice probationis huius computatri creantur.</string>
     <string name="onboarding_workspace_sim_domains">Dominium probationis: %1$s</string>
     <string name="onboarding_workspace_sim_unreadable">Plica Workspace ficti legi non potest. Corrige fake-workspace.json et iterum conare.</string>

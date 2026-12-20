@@ -3877,6 +3877,10 @@
     <string name="onboarding_workspace_address_invalid">此地址無效。</string>
     <string name="onboarding_workspace_sent">帳號已就緒。歡迎郵件已寄至 %1$s。</string>
     <string name="onboarding_workspace_sim_label">模擬 Workspace</string>
+    <string name="workspace_simulation_description">Intégration 會在這台電腦上的測試目錄中建立 Google 帳號。不會向 Google 傳送任何內容。</string>
+    <string name="workspace_simulation_scenario">情境：%1$s</string>
+    <string name="workspace_simulation_reset">重設</string>
+    <string name="workspace_simulation_reset_done">模擬 Workspace 已重設</string>
     <string name="onboarding_workspace_sim_banner">不會傳送任何資料給 Google：帳號建立在這台電腦上的測試目錄中。</string>
     <string name="onboarding_workspace_sim_domains">測試網域：%1$s</string>
     <string name="onboarding_workspace_sim_unreadable">無法讀取模擬 Workspace 檔案。請修正 fake-workspace.json 後再試一次。</string>

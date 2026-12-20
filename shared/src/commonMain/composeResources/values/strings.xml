@@ -3872,6 +3872,10 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="onboarding_workspace_address_invalid">This address is not valid.</string>
     <string name="onboarding_workspace_sent">Account ready. The welcome mail went to %1$s.</string>
     <string name="onboarding_workspace_sim_label">Simulated Workspace</string>
+    <string name="workspace_simulation_description">The Intégration creates the Google accounts in a test directory on this computer. Nothing is sent to Google.</string>
+    <string name="workspace_simulation_scenario">Scenario: %1$s</string>
+    <string name="workspace_simulation_reset">Reset</string>
+    <string name="workspace_simulation_reset_done">Simulated Workspace reset</string>
     <string name="onboarding_workspace_sim_banner">Nothing goes to Google: accounts are created in a test directory on this computer.</string>
     <string name="onboarding_workspace_sim_domains">Test domain: %1$s</string>
     <string name="onboarding_workspace_sim_unreadable">The simulated Workspace file cannot be read. Fix fake-workspace.json, then try again.</string>
