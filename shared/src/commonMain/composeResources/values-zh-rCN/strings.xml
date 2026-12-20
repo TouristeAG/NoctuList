@@ -3879,6 +3879,10 @@
     <string name="onboarding_workspace_see_help">查看帮助</string>
     <string name="onboarding_workspace_err_network">没有连接。请再试一次。</string>
     <string name="onboarding_workspace_err_not_found">此账号已不存在于 Google。</string>
+    <string name="onboarding_workspace_err_invalid">Google 拒绝此地址。</string>
+    <string name="onboarding_workspace_already_there">此账号已存在且从未使用过，可能来自之前的尝试。</string>
+    <string name="onboarding_workspace_attach">关联到此卡片</string>
+    <string name="onboarding_workspace_other_address">选择其他地址</string>
     <string name="onboarding_workspace_reset_signed_in">此人已经登录过。可以在 Google 上自行更改密码。</string>
     <string name="onboarding_workspace_reset_admin">此账号是 Workspace 管理员，无法在这里更改密码。</string>
     <string name="onboarding_workspace_reset_domain">此地址不在你的 Workspace 域名中。</string>
@@ -3898,5 +3902,5 @@
     <string name="onboarding_workspace_setting_address_empty">留空时使用 Noctuspace 的规则。</string>
     <string name="onboarding_workspace_setting_mail_placeholders">你可以使用 {prénom}, {adresse}, {mot de passe} 和 {association}。</string>
     <string name="onboarding_workspace_setting_mail_restore">恢复原始文字</string>
-    <string name="onboarding_workspace_help">要创建 Google Workspace 账号，协会的 Google 项目必须启用 Admin SDK API，且登录的 Google 账号必须是域名管理员。根据套餐不同，Google 可能会按账号收取许可费用。使用 Google Workspace for Nonprofits 则免费。</string>
+    <string name="onboarding_workspace_help">要创建 Google Workspace 账号，协会的 Google 项目必须启用 Admin SDK API，且登录的 Google 账号必须是域名管理员。根据套餐不同，Google 可能会按账号收取许可费用。使用 Google Workspace for Nonprofits 则免费。欢迎邮件包含临时密码，会留在发件账号的已发送邮件中。</string>
 </resources>

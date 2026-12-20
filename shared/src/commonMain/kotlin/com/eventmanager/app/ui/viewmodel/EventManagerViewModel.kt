@@ -5084,7 +5084,8 @@ class EventManagerViewModel(
     /**
      * Creates the card's Workspace account at [address] and mails the temporary password to [personalEmail]
      * ([com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions.create]). The password leaves only in the
-     * outcome. [mailSubject] and [defaultMailText] are the UI's string resources.
+     * outcome. [mailSubject] and [defaultMailText] are the UI's string resources. [suggestFrom] and [suggestAfter]
+     * say where the last refused suggestion came from, so a taken address is not suggested again.
      */
     suspend fun createWorkspaceAccount(
         personId: String,
@@ -5092,23 +5093,56 @@ class EventManagerViewModel(
         personalEmail: String,
         mailSubject: String,
         defaultMailText: String,
+        suggestFrom: String? = null,
+        suggestAfter: Int = 1,
     ): com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome {
-        val refused = com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed
-        val settings = settingsManagerCached ?: return refused
-        val check = com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress(address, settings.volunteerPortalGoogleDomains())
-        if (check != com.eventmanager.app.onboarding.workspace.AddressCheck.OK) return refused
-        val service = workspaceWritableService() ?: return refused
-        val person = service.people.value.firstOrNull { it.id == personId } ?: return refused
-        if (person.status != com.eventmanager.app.onboarding.OnboardingStatus.ACTIVE) return refused
+        val (service, person, clean) = workspaceCreationTarget(personId, address) ?: return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed
         val draft = com.eventmanager.app.onboarding.volunteerDraft(person, service.fields.value)
-        val clean = com.eventmanager.app.portal.PortalInputValidator.cleanEmail(address) ?: return refused
         workspaceMailSubject = mailSubject
         return withContext(Dispatchers.IO) {
             workspaceActions(service).create(
-                person, draft.firstName, draft.lastName, clean, personalEmail,
+                person, draft.firstName, draft.lastName, clean, personalEmail, suggestFrom, suggestAfter,
                 workspaceMailText(defaultMailText, draft.firstName, clean),
             )
         }
+    }
+
+    /**
+     * Ties the unused account at [address] (a creation whose answer was lost) to the card and mails it a new
+     * temporary password ([com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions.attach]). Same guards as
+     * [createWorkspaceAccount].
+     */
+    suspend fun attachWorkspaceAccount(
+        personId: String,
+        address: String,
+        personalEmail: String,
+        mailSubject: String,
+        defaultMailText: String,
+    ): com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome {
+        val (service, person, clean) = workspaceCreationTarget(personId, address) ?: return com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome.NotAllowed
+        val draft = com.eventmanager.app.onboarding.volunteerDraft(person, service.fields.value)
+        workspaceMailSubject = mailSubject
+        return withContext(Dispatchers.IO) {
+            workspaceActions(service).attach(person, clean, personalEmail, workspaceMailText(defaultMailText, draft.firstName, clean))
+        }
+    }
+
+    /**
+     * The board, the active card and the cleaned address when an account may be created or attached there: the
+     * address passes [com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress] and every write guard holds.
+     */
+    private suspend fun workspaceCreationTarget(
+        personId: String,
+        address: String,
+    ): Triple<com.eventmanager.app.onboarding.OnboardingService, com.eventmanager.app.onboarding.OnboardingPerson, String>? {
+        val settings = settingsManagerCached ?: return null
+        val check = com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress(address, settings.volunteerPortalGoogleDomains())
+        if (check != com.eventmanager.app.onboarding.workspace.AddressCheck.OK) return null
+        val service = workspaceWritableService() ?: return null
+        val person = service.people.value.firstOrNull { it.id == personId } ?: return null
+        if (person.status != com.eventmanager.app.onboarding.OnboardingStatus.ACTIVE) return null
+        val clean = com.eventmanager.app.portal.PortalInputValidator.cleanEmail(address) ?: return null
+        return Triple(service, person, clean)
     }
 
     /**

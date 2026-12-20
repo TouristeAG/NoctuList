@@ -5,7 +5,10 @@ import com.eventmanager.app.onboarding.OnboardingStatus
 import com.eventmanager.app.onboarding.WorkspaceAccount
 import com.eventmanager.app.onboarding.WorkspaceState
 import com.eventmanager.app.portal.PortalInputValidator
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /**
  * What a creation or a resend gave. The temporary password is carried only here, to be shown once in the window;
@@ -27,6 +30,12 @@ sealed interface WorkspaceCreateOutcome {
 
     /** The account behind the card may not get a new password from here; nothing was sent to Google. */
     data class NotResettable(val reason: NotResettableReason) : WorkspaceCreateOutcome
+
+    /**
+     * The address is taken by an account that was never used, is no administrator, and was created less than a day
+     * ago: most likely this app's own earlier try whose answer was lost. Offered to [WorkspaceAccountActions.attach].
+     */
+    data class AlreadyThere(val address: String) : WorkspaceCreateOutcome
 
     data object NotAllowed : WorkspaceCreateOutcome
 }
@@ -55,6 +64,7 @@ enum class NotResettableReason {
 /**
  * Creates a card's Google Workspace account, mails its temporary password, and follows the first sign-in. The order
  * is: Google, the card (`CREATED`), the mail, the card (`MAIL_SENT`). One run per card at a time; nothing is logged.
+ * From the first call that changes something at Google, a run goes to its end even if its caller is cancelled.
  */
 class WorkspaceAccountActions(
     private val directory: WorkspaceDirectory,
@@ -87,12 +97,20 @@ class WorkspaceAccountActions(
         }
     }
 
+    /**
+     * Creates the account at [address]. When Google says the address is taken, an account there that this app may
+     * have made a moment ago (a lost answer) is reported as [WorkspaceCreateOutcome.AlreadyThere]; otherwise the
+     * next free address is suggested, searching from [suggestFrom] (the address the last suggestion came from)
+     * after the number [suggestAfter].
+     */
     suspend fun create(
         person: OnboardingPerson,
         firstName: String,
         lastName: String,
         address: String,
         personalEmail: String,
+        suggestFrom: String? = null,
+        suggestAfter: Int = 1,
         mailText: (password: String) -> String,
     ): WorkspaceCreateOutcome = once(person.id, WorkspaceCreateOutcome.NotAllowed) {
         if (person.status != OnboardingStatus.ACTIVE || stateOf(person) != WorkspaceState.NONE) return@once WorkspaceCreateOutcome.NotAllowed
@@ -100,29 +118,61 @@ class WorkspaceAccountActions(
         val recovery = PortalInputValidator.cleanEmail(personalEmail).orEmpty()
         val password = newPassword()
         val user = NewWorkspaceUser(email, firstName.trim(), lastName.trim(), password, recovery)
-        when (val inserted = directory.insert(user)) {
-            is DirectoryResult.Failed -> {
-                val suggestion = if (inserted.error == DirectoryError.TAKEN) directory.nextFree(email) else null
-                return@once WorkspaceCreateOutcome.Refused(inserted.error, inserted.status, suggestion)
+        var refused: DirectoryResult.Failed? = null
+        // Once the insert is sent, Google may have created the account: nothing cuts the run before the card
+        // says so and the password has a way out (the mail, or the outcome).
+        val done = withContext(NonCancellable) {
+            when (val inserted = directory.insert(user)) {
+                is DirectoryResult.Failed -> {
+                    refused = inserted
+                    return@withContext null
+                }
+                is DirectoryResult.Ok -> Unit
             }
-            is DirectoryResult.Ok -> Unit
+            val created = WorkspaceAccount(WorkspaceState.CREATED, email, now(), 0L)
+            if (!saveCard(person.id, created)) return@withContext WorkspaceCreateOutcome.CreatedNotSaved(password)
+            remember(person.id, WorkspaceState.CREATED)
+            mailAndMark(person.id, created, recovery, password, mailText)
         }
-        val createdAt = now()
-        val created = WorkspaceAccount(WorkspaceState.CREATED, email, createdAt, 0L)
-        if (!saveCard(person.id, created)) return@once WorkspaceCreateOutcome.CreatedNotSaved(password)
-        remember(person.id, WorkspaceState.CREATED)
-        if (recovery.isEmpty() || !sendMail(recovery, mailText(password))) {
-            return@once WorkspaceCreateOutcome.Done(mailSent = false, password = password)
+        if (done != null) return@once done
+        val failed = refused ?: return@once WorkspaceCreateOutcome.NotAllowed
+        if (failed.error != DirectoryError.TAKEN) return@once WorkspaceCreateOutcome.Refused(failed.error, failed.status, null)
+        val existing = (directory.get(email) as? DirectoryResult.Ok)?.value
+        if (existing != null && unusedAndRecent(existing, email)) return@once WorkspaceCreateOutcome.AlreadyThere(email)
+        WorkspaceCreateOutcome.Refused(failed.error, failed.status, directory.nextFree(suggestFrom ?: email, suggestAfter))
+    }
+
+    /**
+     * Ties an account found by [create] ([WorkspaceCreateOutcome.AlreadyThere]) to the card, then gives it a new
+     * temporary password: only an account that may be reset ([resetCheck]) and that was created less than a day
+     * ago. The card is written first, so a reset never happens for an account no card shows.
+     */
+    suspend fun attach(
+        person: OnboardingPerson,
+        address: String,
+        personalEmail: String,
+        mailText: (password: String) -> String,
+    ): WorkspaceCreateOutcome = once(person.id, WorkspaceCreateOutcome.NotAllowed) {
+        if (person.status != OnboardingStatus.ACTIVE || stateOf(person) != WorkspaceState.NONE) return@once WorkspaceCreateOutcome.NotAllowed
+        val email = PortalInputValidator.cleanEmail(address) ?: return@once WorkspaceCreateOutcome.NotAllowed
+        val recovery = PortalInputValidator.cleanEmail(personalEmail).orEmpty()
+        val info = when (val check = resetCheck(email)) {
+            is ResetCheck.Refused -> return@once check.outcome
+            is ResetCheck.Allowed -> check.info
         }
-        if (saveCard(person.id, created.copy(state = WorkspaceState.MAIL_SENT, mailAt = now()))) {
-            remember(person.id, WorkspaceState.MAIL_SENT)
+        val at = now()
+        if (!unusedAndRecent(info, email, at)) return@once WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, null)
+        withContext(NonCancellable) {
+            val attached = WorkspaceAccount(WorkspaceState.CREATED, email, at, 0L)
+            if (!saveCard(person.id, attached)) return@withContext WorkspaceCreateOutcome.NotAllowed
+            remember(person.id, WorkspaceState.CREATED)
+            resetAndMail(person.id, attached, recovery, mailText)
         }
-        WorkspaceCreateOutcome.Done(mailSent = true, password = null)
     }
 
     /**
      * A new temporary password, mailed again; only in `CREATED` and `MAIL_SENT`, on an active card, with a valid
-     * e-mail, and only when [resetRefusal] finds nothing against the account. No reset is sent otherwise.
+     * e-mail, and only when [resetCheck] finds nothing against the account. No reset is sent otherwise.
      */
     suspend fun resend(person: OnboardingPerson, personalEmail: String, mailText: (String) -> String): WorkspaceCreateOutcome =
         once(person.id, WorkspaceCreateOutcome.NotAllowed) {
@@ -132,44 +182,83 @@ class WorkspaceAccountActions(
             val email = person.workspace.email.trim()
             if (email.isEmpty()) return@once WorkspaceCreateOutcome.NotAllowed
             val recovery = PortalInputValidator.cleanEmail(personalEmail) ?: return@once WorkspaceCreateOutcome.NotAllowed
-            resetRefusal(email)?.let { return@once it }
-            val password = newPassword()
-            when (val reset = directory.resetPassword(email, password)) {
-                is DirectoryResult.Failed -> return@once WorkspaceCreateOutcome.Refused(reset.error, reset.status, null)
-                is DirectoryResult.Ok -> Unit
-            }
-            if (!sendMail(recovery, mailText(password))) return@once WorkspaceCreateOutcome.Done(mailSent = false, password = password)
-            val mailed = person.workspace.copy(state = WorkspaceState.MAIL_SENT, mailAt = now())
-            if (saveCard(person.id, mailed)) remember(person.id, WorkspaceState.MAIL_SENT)
-            WorkspaceCreateOutcome.Done(mailSent = true, password = null)
+            (resetCheck(email) as? ResetCheck.Refused)?.let { return@once it.outcome }
+            withContext(NonCancellable) { resetAndMail(person.id, person.workspace, recovery, mailText) }
         }
 
+    /** Sets a new temporary password on [account]'s address, then mails it ([mailAndMark]). */
+    private suspend fun resetAndMail(
+        personId: String,
+        account: WorkspaceAccount,
+        recovery: String,
+        mailText: (String) -> String,
+    ): WorkspaceCreateOutcome {
+        val password = newPassword()
+        when (val reset = directory.resetPassword(account.email.trim(), password)) {
+            is DirectoryResult.Failed -> return WorkspaceCreateOutcome.Refused(reset.error, reset.status, null)
+            is DirectoryResult.Ok -> Unit
+        }
+        return mailAndMark(personId, account, recovery, password, mailText)
+    }
+
+    /** Mails [password] to [recovery] and marks the card `MAIL_SENT`; without a mail, the password is returned. */
+    private suspend fun mailAndMark(
+        personId: String,
+        account: WorkspaceAccount,
+        recovery: String,
+        password: String,
+        mailText: (String) -> String,
+    ): WorkspaceCreateOutcome {
+        if (recovery.isEmpty() || !sendMail(recovery, mailText(password))) {
+            return WorkspaceCreateOutcome.Done(mailSent = false, password = password)
+        }
+        if (saveCard(personId, account.copy(state = WorkspaceState.MAIL_SENT, mailAt = now()))) {
+            remember(personId, WorkspaceState.MAIL_SENT)
+        }
+        return WorkspaceCreateOutcome.Done(mailSent = true, password = null)
+    }
+
+    /** An account this app may have just made: [email] is its own address, never used, no admin, made within a day. */
+    private fun unusedAndRecent(info: WorkspaceUserInfo, email: String, at: Long = now()): Boolean =
+        info.primaryEmail.equals(email, ignoreCase = true) &&
+            !info.isAdmin && !info.isDelegatedAdmin &&
+            info.lastLoginMillis == 0L &&
+            info.creationMillis > 0L && abs(at - info.creationMillis) < RECENT_MS
+
+    private sealed interface ResetCheck {
+        data class Allowed(val info: WorkspaceUserInfo) : ResetCheck
+        data class Refused(val outcome: WorkspaceCreateOutcome) : ResetCheck
+    }
+
     /**
-     * Null when [email] may get a new password: on a verified domain (the list not empty), known to Google under
+     * Allowed when [email] may get a new password: on a verified domain (the list not empty), known to Google under
      * that very address, never signed in, and neither administrator nor delegated administrator. Otherwise the
      * outcome to return; a failed read is returned as Google's error. Only a GET is sent.
      */
-    private suspend fun resetRefusal(email: String): WorkspaceCreateOutcome? {
+    private suspend fun resetCheck(email: String): ResetCheck {
+        fun refuse(reason: NotResettableReason) = ResetCheck.Refused(WorkspaceCreateOutcome.NotResettable(reason))
         val domains = verifiedDomains()
-        if (domains.isEmpty()) return WorkspaceCreateOutcome.NotResettable(NotResettableReason.NO_DOMAINS)
-        if (checkWorkspaceAddress(email, domains) != AddressCheck.OK) {
-            return WorkspaceCreateOutcome.NotResettable(NotResettableReason.DOMAIN)
-        }
+        if (domains.isEmpty()) return refuse(NotResettableReason.NO_DOMAINS)
+        if (checkWorkspaceAddress(email, domains) != AddressCheck.OK) return refuse(NotResettableReason.DOMAIN)
         val info = when (val got = directory.get(email)) {
             is DirectoryResult.Failed -> return if (got.error == DirectoryError.NOT_FOUND) {
-                WorkspaceCreateOutcome.NotResettable(NotResettableReason.GONE)
+                refuse(NotResettableReason.GONE)
             } else {
-                WorkspaceCreateOutcome.Refused(got.error, got.status, null)
+                ResetCheck.Refused(WorkspaceCreateOutcome.Refused(got.error, got.status, null))
             }
             is DirectoryResult.Ok -> got.value
         }
-        val reason = when {
-            info.isAdmin || info.isDelegatedAdmin -> NotResettableReason.ADMIN
-            !info.primaryEmail.equals(email, ignoreCase = true) -> NotResettableReason.GONE
-            info.lastLoginMillis != 0L -> NotResettableReason.SIGNED_IN
-            else -> return null
+        return when {
+            info.isAdmin || info.isDelegatedAdmin -> refuse(NotResettableReason.ADMIN)
+            !info.primaryEmail.equals(email, ignoreCase = true) -> refuse(NotResettableReason.GONE)
+            info.lastLoginMillis != 0L -> refuse(NotResettableReason.SIGNED_IN)
+            else -> ResetCheck.Allowed(info)
         }
-        return WorkspaceCreateOutcome.NotResettable(reason)
+    }
+
+    private companion object {
+        /** How recent an unused account must be to be taken for the remains of this app's own lost answer. */
+        const val RECENT_MS = 24L * 60 * 60 * 1000
     }
 
     /** Reads the account and marks the card `DONE` once the person signed in and chose a password. */

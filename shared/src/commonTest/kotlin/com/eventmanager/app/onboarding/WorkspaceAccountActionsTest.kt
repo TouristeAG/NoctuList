@@ -8,7 +8,9 @@ import com.eventmanager.app.onboarding.workspace.WorkspaceAccountActions
 import com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome
 import com.eventmanager.app.onboarding.workspace.WorkspaceDirectory
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlin.test.Test
@@ -25,11 +27,13 @@ class WorkspaceAccountActionsTest {
     private var clock = 100L
     private var gate: CompletableDeferred<Unit>? = null
     private var domains = listOf("x.org")
+    private var onSend: (suspend (method: String) -> Unit)? = null
 
     private val actions = WorkspaceAccountActions(
         directory = WorkspaceDirectory { method, url, body ->
             log += "http $method"
             gate?.await()
+            onSend?.invoke(method)
             http.send(method, url, body)
         },
         saveCard = { _, ws -> log += "card ${ws.state}"; saved += ws; saveOk },
@@ -71,18 +75,144 @@ class WorkspaceAccountActionsTest {
         assertFalse("recoveryEmail" in http.calls.single().body!!)
     }
 
+    private val taken = googleError(409, "Entity already exists.", "duplicate")
+
     @Test
     fun aTakenAddressSuggestsTheNextAndWritesNothing() = runBlocking {
-        http.replies[DIRECTORY_USERS_URL] = HttpReply(409, "Entity already exists.")
-        http.replies["$DIRECTORY_USERS_URL/lea.martin2%40x.org"] = HttpReply(404, "Resource Not Found: userKey")
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.replies[leaUrl] = account(login = "2025-03-01T10:00:00.000Z", creation = "2025-02-01T10:00:00.000Z")
+        http.replies["$DIRECTORY_USERS_URL/lea.martin2%40x.org"] = NOT_FOUND_REPLY
         assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, "lea.martin2@x.org"), create())
         assertTrue(saved.isEmpty())
         assertTrue(log.none { it.startsWith("mail") })
     }
 
+    private val nowMillis = java.time.Instant.parse("2026-12-20T10:00:00Z").toEpochMilli()
+
+    @Test
+    fun anUnusedAccountFromALostAnswerIsAlreadyThere() = runBlocking {
+        clock = nowMillis
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:59:00.000Z")
+        assertEquals(WorkspaceCreateOutcome.AlreadyThere("lea.martin@x.org"), create())
+        assertEquals(listOf("POST", "GET"), http.calls.map { it.method })
+        assertTrue(saved.isEmpty())
+        assertTrue(log.none { it.startsWith("mail") })
+    }
+
+    @Test
+    fun aTakenAccountThatServedOrIsOldOrAdminGetsASuggestion() = runBlocking {
+        clock = nowMillis
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.replies["$DIRECTORY_USERS_URL/lea.martin2%40x.org"] = NOT_FOUND_REPLY
+        for (reply in listOf(
+            account(creation = "2026-12-19T09:59:00.000Z"),
+            account(creation = "2026-12-20T09:00:00.000Z", login = "2026-12-20T09:30:00.000Z"),
+            account(creation = "2026-12-20T09:00:00.000Z", admin = true),
+            account(creation = "2026-12-20T09:00:00.000Z", delegated = null),
+            account(creation = "2026-12-20T09:00:00.000Z", primary = "lea@x.org"),
+            NOT_FOUND_REPLY,
+        )) {
+            http.replies[leaUrl] = reply
+            assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, "lea.martin2@x.org"), create(), reply.body)
+        }
+        assertTrue(saved.isEmpty())
+    }
+
+    @Test
+    fun theSuggestionSearchStartsAfterTheRefusedOne() = runBlocking {
+        // lea.martin2 was suggested (404 to users.get) but is a group: users.insert answers 409.
+        http.replies[DIRECTORY_USERS_URL] = taken
+        http.default = NOT_FOUND_REPLY
+        val outcome = actions.create(person(), "Léa", "Martin", "lea.martin2@x.org", "lea@gmail.com", suggestFrom = "lea.martin@x.org", suggestAfter = 2) { it }
+        assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, "lea.martin3@x.org"), outcome)
+    }
+
+    @Test
+    fun aCreationRunsToTheCardEvenWhenTheCallerIsCancelled() = runBlocking {
+        var caller: Job? = null
+        onSend = { method ->
+            if (method == "POST") {
+                caller?.cancel()
+                yield()
+            }
+        }
+        val job = launch { create() }
+        caller = job
+        job.join()
+        assertTrue(job.isCancelled)
+        assertEquals(1, http.calls.count { it.method == "POST" })
+        // Google created it: the card says so, and the password went out.
+        assertEquals(listOf(WorkspaceState.CREATED, WorkspaceState.MAIL_SENT), saved.map { it.state })
+        assertTrue(log.any { it == "mail lea@gmail.com text Pw-1" })
+    }
+
+    @Test
+    fun attachingAnUnusedAccountWritesTheCardThenMailsANewPassword() = runBlocking {
+        clock = nowMillis
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:00:00.000Z")
+        assertEquals(WorkspaceCreateOutcome.Done(true, null), actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { "again $it" })
+        assertEquals(listOf("http GET", "card CREATED", "http PUT", "mail lea@gmail.com again Pw-1", "card MAIL_SENT"), log)
+        assertEquals(WorkspaceAccount(WorkspaceState.CREATED, "lea.martin@x.org", nowMillis, 0L), saved[0])
+        assertEquals(WorkspaceState.MAIL_SENT, saved[1].state)
+        // The card is now taken: no second attach, no create.
+        assertEquals(WorkspaceCreateOutcome.NotAllowed, actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it })
+        assertEquals(1, http.calls.count { it.method == "PUT" })
+    }
+
+    @Test
+    fun attachingWithoutAPersonalMailShowsThePassword() = runBlocking {
+        clock = nowMillis
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:00:00.000Z")
+        assertEquals(WorkspaceCreateOutcome.Done(false, "Pw-1"), actions.attach(person(), "lea.martin@x.org", "") { it })
+        assertEquals(listOf(WorkspaceState.CREATED), saved.map { it.state })
+    }
+
+    @Test
+    fun attachingIsGuardedLikeAResend() = runBlocking {
+        clock = nowMillis
+        val cases = listOf(
+            account(creation = "2026-12-20T09:00:00.000Z", login = "2026-12-20T09:30:00.000Z") to
+                WorkspaceCreateOutcome.NotResettable(NotResettableReason.SIGNED_IN),
+            account(creation = "2026-12-20T09:00:00.000Z", admin = true) to WorkspaceCreateOutcome.NotResettable(NotResettableReason.ADMIN),
+            account(creation = "2026-12-20T09:00:00.000Z", primary = "boss@x.org") to WorkspaceCreateOutcome.NotResettable(NotResettableReason.GONE),
+            NOT_FOUND_REPLY to WorkspaceCreateOutcome.NotResettable(NotResettableReason.GONE),
+            // Older than a day: not the remains of a lost answer.
+            account(creation = "2026-12-01T09:00:00.000Z") to WorkspaceCreateOutcome.Refused(DirectoryError.TAKEN, 409, null),
+        )
+        for ((reply, expected) in cases) {
+            http.replies[leaUrl] = reply
+            assertEquals(expected, actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it }, reply.body)
+        }
+        assertEquals(
+            WorkspaceCreateOutcome.NotResettable(NotResettableReason.DOMAIN),
+            actions.attach(person(), "lea.martin@other.org", "lea@gmail.com") { it },
+        )
+        domains = emptyList()
+        assertEquals(
+            WorkspaceCreateOutcome.NotResettable(NotResettableReason.NO_DOMAINS),
+            actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it },
+        )
+        noReset()
+        assertEquals(
+            WorkspaceCreateOutcome.NotAllowed,
+            actions.attach(person(created), "lea.martin@x.org", "lea@gmail.com") { it },
+        )
+    }
+
+    @Test
+    fun aFailedCardWriteOnAttachResetsNothing() = runBlocking {
+        clock = nowMillis
+        saveOk = false
+        http.replies[leaUrl] = account(creation = "2026-12-20T09:00:00.000Z")
+        assertEquals(WorkspaceCreateOutcome.NotAllowed, actions.attach(person(), "lea.martin@x.org", "lea@gmail.com") { it })
+        assertTrue(http.calls.none { it.method == "PUT" })
+        assertTrue(log.none { it.startsWith("mail") })
+    }
+
     @Test
     fun anyRefusalWritesAndSendsNothing() = runBlocking {
-        http.default = HttpReply(403, "Not Authorized to access this resource/api")
+        http.default = googleError(403, "Not Authorized to access this resource/api", "forbidden")
         assertEquals(WorkspaceCreateOutcome.Refused(DirectoryError.NOT_ADMIN, 403, null), create())
         assertEquals(listOf("http POST"), log)
     }
@@ -204,7 +334,7 @@ class WorkspaceAccountActionsTest {
 
     @Test
     fun resendRefusesAGoneAccountOrAnAlias() = runBlocking {
-        http.replies[leaUrl] = HttpReply(404, "Resource Not Found: userKey")
+        http.replies[leaUrl] = NOT_FOUND_REPLY
         assertEquals(WorkspaceCreateOutcome.NotResettable(NotResettableReason.GONE), resend())
         // The card's address now leads to another account (an alias after a rename, a group's member...).
         http.replies[leaUrl] = account(primary = "president@x.org")

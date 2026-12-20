@@ -44,6 +44,9 @@ class GoogleDirectoryHttp(private val auth: GoogleUserApiAuth) : WorkspaceHttp {
                     .createRequestFactory(initializer)
                     .buildRequest(method, GenericUrl(url), content)
                 request.throwExceptionOnExecuteError = false
+                // google-http-client can log whole requests at a verbose log level; these bodies carry a password.
+                request.isLoggingEnabled = false
+                request.isCurlLoggingEnabled = false
                 request.followRedirects = false
                 request.connectTimeout = TIMEOUT_MS
                 request.readTimeout = TIMEOUT_MS

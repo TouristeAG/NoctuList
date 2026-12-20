@@ -3871,6 +3871,10 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_workspace_see_help">Voir l'aide</string>
     <string name="onboarding_workspace_err_network">Pas de connexion. Réessaie.</string>
     <string name="onboarding_workspace_err_not_found">Ce compte n'existe plus chez Google.</string>
+    <string name="onboarding_workspace_err_invalid">Google refuse cette adresse.</string>
+    <string name="onboarding_workspace_already_there">Ce compte existe déjà et n'a jamais servi. Il vient peut-être d'un essai précédent.</string>
+    <string name="onboarding_workspace_attach">Rattacher à cette fiche</string>
+    <string name="onboarding_workspace_other_address">Choisir une autre adresse</string>
     <string name="onboarding_workspace_reset_signed_in">Cette personne s'est déjà connectée. Elle peut changer son mot de passe depuis Google.</string>
     <string name="onboarding_workspace_reset_admin">Ce compte est administrateur du Workspace. Son mot de passe ne se change pas d'ici.</string>
     <string name="onboarding_workspace_reset_domain">Cette adresse n'est pas sur un domaine de ton Workspace.</string>
@@ -3890,5 +3894,5 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="onboarding_workspace_setting_address_empty">Vide, la règle de Noctuspace s'applique.</string>
     <string name="onboarding_workspace_setting_mail_placeholders">Tu peux utiliser {prénom}, {adresse}, {mot de passe} et {association}.</string>
     <string name="onboarding_workspace_setting_mail_restore">Rétablir le texte d'origine</string>
-    <string name="onboarding_workspace_help">Pour créer des comptes Google Workspace, l'API Admin SDK doit être activée dans le projet Google de l'association, et le compte Google connecté doit être administrateur du domaine. Selon l'offre, Google peut facturer une licence par compte. Avec Google Workspace for Nonprofits, c'est gratuit.</string>
+    <string name="onboarding_workspace_help">Pour créer des comptes Google Workspace, l'API Admin SDK doit être activée dans le projet Google de l'association, et le compte Google connecté doit être administrateur du domaine. Selon l'offre, Google peut facturer une licence par compte. Avec Google Workspace for Nonprofits, c'est gratuit. Le mail d'accueil contient le mot de passe provisoire : il reste dans les messages envoyés du compte qui l'envoie.</string>
 </resources>

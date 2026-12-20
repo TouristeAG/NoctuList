@@ -3879,6 +3879,10 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="onboarding_workspace_see_help">Ver la ayuda</string>
     <string name="onboarding_workspace_err_network">Sin conexión. Inténtalo de nuevo.</string>
     <string name="onboarding_workspace_err_not_found">Esta cuenta ya no existe en Google.</string>
+    <string name="onboarding_workspace_err_invalid">Google rechaza esta dirección.</string>
+    <string name="onboarding_workspace_already_there">Esta cuenta ya existe y nunca se ha usado. Quizá viene de un intento anterior.</string>
+    <string name="onboarding_workspace_attach">Vincular a esta ficha</string>
+    <string name="onboarding_workspace_other_address">Elegir otra dirección</string>
     <string name="onboarding_workspace_reset_signed_in">Esta persona ya inició sesión. Puede cambiar su contraseña desde Google.</string>
     <string name="onboarding_workspace_reset_admin">Esta cuenta es administradora del Workspace. Su contraseña no se cambia desde aquí.</string>
     <string name="onboarding_workspace_reset_domain">Esta dirección no está en un dominio de tu Workspace.</string>
@@ -3898,5 +3902,5 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="onboarding_workspace_setting_address_empty">Vacío, se aplica la regla de Noctuspace.</string>
     <string name="onboarding_workspace_setting_mail_placeholders">Puedes usar {prénom}, {adresse}, {mot de passe} y {association}.</string>
     <string name="onboarding_workspace_setting_mail_restore">Restablecer el texto original</string>
-    <string name="onboarding_workspace_help">Para crear cuentas de Google Workspace, la API Admin SDK debe estar activada en el proyecto de Google de la asociación, y la cuenta de Google conectada debe ser administradora del dominio. Según el plan, Google puede cobrar una licencia por cuenta. Con Google Workspace for Nonprofits es gratis.</string>
+    <string name="onboarding_workspace_help">Para crear cuentas de Google Workspace, la API Admin SDK debe estar activada en el proyecto de Google de la asociación, y la cuenta de Google conectada debe ser administradora del dominio. Según el plan, Google puede cobrar una licencia por cuenta. Con Google Workspace for Nonprofits es gratis. El correo de bienvenida contiene la contraseña provisional: queda en los mensajes enviados de la cuenta que lo envía.</string>
 </resources>

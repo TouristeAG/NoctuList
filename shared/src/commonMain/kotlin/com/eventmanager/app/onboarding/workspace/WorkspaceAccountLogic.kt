@@ -45,3 +45,18 @@ fun welcomeMailText(template: String, default: String, firstName: String, addres
 
 /** The person signed in and chose their own password. */
 fun workspaceDone(info: WorkspaceUserInfo): Boolean = info.lastLoginMillis > 0L && !info.mustChangePassword
+
+/**
+ * The number [suggestion] adds to [base] (`lea.martin3@x.org` from `lea.martin@x.org` is 3), or null when the
+ * suggestion is not [base] with a number from 2 to 9 on the same domain.
+ */
+fun suggestionNumber(base: String, suggestion: String): Int? {
+    val b = base.trim().lowercase()
+    val s = suggestion.trim().lowercase()
+    if (b.count { it == '@' } != 1 || s.count { it == '@' } != 1) return null
+    if (b.substringAfter('@') != s.substringAfter('@')) return null
+    val local = b.substringBefore('@')
+    val rest = s.substringBefore('@')
+    if (local.isEmpty() || !rest.startsWith(local)) return null
+    return rest.removePrefix(local).toIntOrNull()?.takeIf { it in 2..9 }
+}

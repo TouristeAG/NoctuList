@@ -4,11 +4,13 @@ import com.eventmanager.app.onboarding.workspace.AddressCheck
 import com.eventmanager.app.onboarding.workspace.WorkspaceUserInfo
 import com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress
 import com.eventmanager.app.onboarding.workspace.proposedWorkspaceAddress
+import com.eventmanager.app.onboarding.workspace.suggestionNumber
 import com.eventmanager.app.onboarding.workspace.welcomeMailText
 import com.eventmanager.app.onboarding.workspace.workspaceDone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WorkspaceAccountLogicTest {
@@ -51,5 +53,16 @@ class WorkspaceAccountLogicTest {
         assertFalse(workspaceDone(WorkspaceUserInfo(5L, true)))
         assertFalse(workspaceDone(WorkspaceUserInfo(0L, false)))
         assertFalse(workspaceDone(WorkspaceUserInfo(-1L, false)))
+    }
+
+    @Test
+    fun aSuggestionsNumberIsReadAgainstItsBase() {
+        assertEquals(3, suggestionNumber("lea.martin@x.org", "lea.martin3@x.org"))
+        assertEquals(2, suggestionNumber(" Lea.Martin@X.org", "lea.martin2@x.org"))
+        assertNull(suggestionNumber("lea.martin@x.org", "lea.martin3@y.org"))
+        assertNull(suggestionNumber("lea.martin@x.org", "lea.dupont3@x.org"))
+        assertNull(suggestionNumber("lea.martin@x.org", "lea.martin@x.org"))
+        assertNull(suggestionNumber("lea.martin@x.org", "lea.martin12@x.org"))
+        assertNull(suggestionNumber("not an address", "lea.martin2@x.org"))
     }
 }

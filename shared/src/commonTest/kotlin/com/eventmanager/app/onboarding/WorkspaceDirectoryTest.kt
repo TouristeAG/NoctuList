@@ -23,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /** Records every call; answers from [replies] by URL, else [default]. */
@@ -35,6 +36,24 @@ class FakeWorkspaceHttp(var default: HttpReply = HttpReply(200, "{}")) : Workspa
         return replies[url.substringBefore('?')] ?: default
     }
 }
+
+/**
+ * An error body as Google's Directory API sends it: `error.code`, `error.message`, `error.errors[]` (each with
+ * `"domain": "global"` or another, which is NOT about the Workspace domain), and for some errors `status` and
+ * `details[]` with an ErrorInfo reason.
+ */
+fun googleError(code: Int, message: String, reason: String, errorDomain: String = "global", detailReason: String? = null): HttpReply {
+    val esc = message.replace("\"", "\\\"")
+    val details = detailReason?.let {
+        ""","status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"$it","domain":"googleapis.com","metadata":{"service":"admin.googleapis.com"}}]"""
+    }.orEmpty()
+    return HttpReply(
+        code,
+        """{"error":{"code":$code,"message":"$esc","errors":[{"message":"$esc","domain":"$errorDomain","reason":"$reason"}]$details}}""",
+    )
+}
+
+val NOT_FOUND_REPLY = googleError(404, "Resource Not Found: userKey", "notFound")
 
 class WorkspaceDirectoryTest {
     private val user = NewWorkspaceUser("lea.martin@x.org", "Léa", "Martin \"L\"", "Secret-Pass-1234", "lea@gmail.com")
@@ -60,24 +79,60 @@ class WorkspaceDirectoryTest {
         assertFalse("recoveryEmail" in Json.parseToJsonElement(http.calls.last().body!!).jsonObject)
     }
 
+    private fun err(reply: HttpReply) = directoryError(reply)
+
     @Test
-    fun errorsAreMapped() = runBlocking {
-        val http = FakeWorkspaceHttp(HttpReply(409, "{\"error\":{\"message\":\"Entity already exists.\"}}"))
+    fun errorsAreMappedFromGooglesRealAnswers() = runBlocking {
+        val taken = googleError(409, "Entity already exists.", "duplicate")
+        val http = FakeWorkspaceHttp(taken)
         assertEquals(DirectoryResult.Failed(DirectoryError.TAKEN, 409), WorkspaceDirectory(http).insert(user))
-        assertEquals(DirectoryError.NO_CONSENT, err(401))
-        assertEquals(DirectoryError.NO_CONSENT, err(STATUS_NO_CREDENTIAL))
-        assertEquals(DirectoryError.NO_CONSENT, err(403, "ACCESS_TOKEN_SCOPE_INSUFFICIENT"))
-        assertEquals(DirectoryError.NO_CONSENT, err(403, "", "Bearer error=\"insufficient_scope\""))
-        assertEquals(DirectoryError.NOT_ADMIN, err(403, "{\"message\":\"Not Authorized to access this resource/api\"}"))
-        assertEquals(DirectoryError.API_DISABLED, err(403, "accessNotConfigured"))
-        assertEquals(DirectoryError.LICENSES, err(412, "Domain user limit reached"))
-        assertEquals(DirectoryError.LICENSES, err(400, "No available licenses"))
-        assertEquals(DirectoryError.DOMAIN, err(400, "Invalid domain name"))
-        assertEquals(DirectoryError.DOMAIN, err(404, "Domain not found."))
-        assertEquals(DirectoryError.NOT_FOUND, err(404, "Resource Not Found: userKey"))
-        assertEquals(DirectoryError.NETWORK, err(0))
-        assertEquals(DirectoryError.FAILED, err(500, "Backend Error"))
-        assertEquals(DirectoryError.FAILED, err(403, "something else"))
+        assertEquals(DirectoryError.TAKEN, err(taken))
+        assertEquals(DirectoryError.TAKEN, err(googleError(400, "Entity already exists.", "duplicate")))
+        // "domain": "global" is in every body: never read as the Workspace domain.
+        assertEquals(DirectoryError.NOT_FOUND, err(NOT_FOUND_REPLY))
+        assertEquals(DirectoryError.NOT_FOUND, err(googleError(404, "Domain not found.", "notFound")))
+        assertEquals(DirectoryError.INVALID, err(googleError(400, "Invalid Input: primary_user_email", "invalid")))
+        assertEquals(DirectoryError.DOMAIN, err(googleError(400, "Domain not found.", "invalid")))
+        assertEquals(DirectoryError.DOMAIN, err(googleError(400, "Invalid domain name", "invalid")))
+        assertEquals(DirectoryError.FAILED, err(googleError(400, "Bad Request", "badRequest")))
+        assertEquals(DirectoryError.NO_CONSENT, err(googleError(401, "Request had invalid authentication credentials.", "authError")))
+        assertEquals(DirectoryError.NO_CONSENT, err(HttpReply(STATUS_NO_CREDENTIAL, "")))
+        assertEquals(
+            DirectoryError.NO_CONSENT,
+            err(googleError(403, "Request had insufficient authentication scopes.", "insufficientPermissions", detailReason = "ACCESS_TOKEN_SCOPE_INSUFFICIENT")),
+        )
+        assertEquals(DirectoryError.NO_CONSENT, err(HttpReply(403, "", "Bearer realm=\"x\", error=\"insufficient_scope\"")))
+        assertEquals(DirectoryError.NOT_ADMIN, err(googleError(403, "Not Authorized to access this resource/api", "forbidden")))
+        assertEquals(
+            DirectoryError.API_DISABLED,
+            err(
+                googleError(
+                    403,
+                    "Admin SDK API has not been used in project 123 before or it is disabled.",
+                    "accessNotConfigured",
+                    errorDomain = "usageLimits",
+                    detailReason = "SERVICE_DISABLED",
+                ),
+            ),
+        )
+        assertEquals(DirectoryError.API_DISABLED, err(googleError(403, "Access Not Configured.", "SERVICE_DISABLED")))
+        assertEquals(DirectoryError.LICENSES, err(googleError(412, "Domain user limit reached.", "conditionNotMet")))
+        assertEquals(DirectoryError.LICENSES, err(googleError(403, "Limit exceeded.", "limitExceeded", errorDomain = "usageLimits")))
+        assertEquals(DirectoryError.LICENSES, err(googleError(400, "No available licenses for this product.", "invalid")))
+        assertEquals(DirectoryError.NETWORK, err(HttpReply(0, "")))
+        assertEquals(DirectoryError.FAILED, err(googleError(500, "Backend Error", "backendError")))
+        assertEquals(DirectoryError.FAILED, err(googleError(503, "The service is currently unavailable.", "backendError")))
+        // A body that is not JSON is still read by its status.
+        assertEquals(DirectoryError.NOT_FOUND, err(HttpReply(404, "<html>Not Found</html>")))
+        assertEquals(DirectoryError.FAILED, err(HttpReply(502, "<html>Bad Gateway</html>")))
+    }
+
+    @Test
+    fun aMissingDomainOnCreationIsADomainError() = runBlocking {
+        val http = FakeWorkspaceHttp(googleError(404, "Domain not found.", "notFound"))
+        assertEquals(DirectoryResult.Failed(DirectoryError.DOMAIN, 404), WorkspaceDirectory(http).insert(user))
+        http.default = googleError(404, "Resource Not Found: customer", "notFound")
+        assertEquals(DirectoryResult.Failed(DirectoryError.FAILED, 404), WorkspaceDirectory(http).insert(user))
     }
 
     @Test
@@ -125,11 +180,11 @@ class WorkspaceDirectoryTest {
 
     @Test
     fun nextFreeTriesTwoToNine() = runBlocking {
-        val http = FakeWorkspaceHttp(HttpReply(200, "{}"))
-        http.replies["$DIRECTORY_USERS_URL/lea.martin2%40x.org"] = HttpReply(404, "Resource Not Found: userKey")
+        val http = FakeWorkspaceHttp(HttpReply(200, "{\"primaryEmail\":\"someone@x.org\"}"))
+        http.replies["$DIRECTORY_USERS_URL/lea.martin2%40x.org"] = NOT_FOUND_REPLY
         assertEquals("lea.martin2@x.org", WorkspaceDirectory(http).nextFree("lea.martin@x.org"))
         http.replies.clear()
-        http.replies["$DIRECTORY_USERS_URL/lea.martin4%40x.org"] = HttpReply(404, "Resource Not Found: userKey")
+        http.replies["$DIRECTORY_USERS_URL/lea.martin4%40x.org"] = NOT_FOUND_REPLY
         assertEquals("lea.martin4@x.org", WorkspaceDirectory(http).nextFree("lea.martin@x.org"))
         http.replies.clear()
         http.calls.clear()
@@ -137,6 +192,18 @@ class WorkspaceDirectoryTest {
         assertEquals(8, http.calls.size)
         http.default = HttpReply(0, "")
         assertNull(WorkspaceDirectory(http).nextFree("lea.martin@x.org"))
+    }
+
+    @Test
+    fun nextFreeStartsAfterTheLastRefusedSuggestion() = runBlocking {
+        // lea.martin2 is a group or an alias: users.get says 404, users.insert says 409.
+        val http = FakeWorkspaceHttp(NOT_FOUND_REPLY)
+        val dir = WorkspaceDirectory(http)
+        assertEquals("lea.martin2@x.org", dir.nextFree("lea.martin@x.org"))
+        assertEquals("lea.martin3@x.org", dir.nextFree("lea.martin@x.org", after = 2))
+        http.calls.clear()
+        assertNull(dir.nextFree("lea.martin@x.org", after = 9))
+        assertTrue(http.calls.isEmpty())
     }
 
     @Test

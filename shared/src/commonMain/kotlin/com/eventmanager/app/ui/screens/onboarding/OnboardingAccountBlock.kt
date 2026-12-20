@@ -858,7 +858,13 @@ private fun WorkspaceRow(
             }
         }
         if (state != WorkspaceState.NONE) WorkspaceSteps(state, Modifier.padding(start = TEXT_INSET, top = 8.dp))
-        if (!wide && action != null) button(Modifier.padding(start = buttonsIndent, top = 8.dp))
+        if (!wide && action != null) {
+            // A text button under the text: its label, not its padding, lines up with the edge of a tonal one.
+            button(
+                if (primary) Modifier.padding(start = buttonsIndent, top = 8.dp)
+                else Modifier.padding(start = buttonsIndent, top = 2.dp).offset(x = (-12).dp),
+            )
+        }
         if (!model.canCreate && state != WorkspaceState.DONE) {
             InfoLine(
                 text = stringResource(Res.string.onboarding_workspace_from_computer),

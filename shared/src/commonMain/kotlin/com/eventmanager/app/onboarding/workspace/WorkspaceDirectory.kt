@@ -1,8 +1,10 @@
 package com.eventmanager.app.onboarding.workspace
 
 import com.eventmanager.app.onboarding.google.HttpReply
+import com.eventmanager.app.onboarding.google.STATUS_NO_CREDENTIAL
 import com.eventmanager.app.onboarding.google.googleErrorCode
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -17,7 +19,8 @@ fun interface WorkspaceHttp {
     suspend fun send(method: String, url: String, body: String?): HttpReply
 }
 
-enum class DirectoryError { NO_CONSENT, NOT_ADMIN, TAKEN, DOMAIN, LICENSES, API_DISABLED, NETWORK, NOT_FOUND, FAILED }
+/** [INVALID]: Google refuses the address itself ("Invalid Input: primary_user_email"). */
+enum class DirectoryError { NO_CONSENT, NOT_ADMIN, TAKEN, DOMAIN, INVALID, LICENSES, API_DISABLED, NETWORK, NOT_FOUND, FAILED }
 
 sealed interface DirectoryResult<out T> {
     data class Ok<T>(val value: T) : DirectoryResult<T>
@@ -68,7 +71,14 @@ class WorkspaceDirectory(private val http: WorkspaceHttp) {
             put("changePasswordAtNextLogin", true)
             if (user.recoveryEmail.isNotBlank()) put("recoveryEmail", user.recoveryEmail.trim())
         }.toString()
-        return unit(http.send("POST", DIRECTORY_USERS_URL, body))
+        val reply = http.send("POST", DIRECTORY_USERS_URL, body)
+        val result = unit(reply)
+        // On a creation, a 404 can only be about the domain or the customer, never about the new user.
+        if (result is DirectoryResult.Failed && result.error == DirectoryError.NOT_FOUND) {
+            val domain = DOMAIN_MESSAGE.containsMatchIn(googleErrorOf(reply).message)
+            return DirectoryResult.Failed(if (domain) DirectoryError.DOMAIN else DirectoryError.FAILED, result.status)
+        }
+        return result
     }
 
     suspend fun get(email: String): DirectoryResult<WorkspaceUserInfo> {
@@ -86,14 +96,18 @@ class WorkspaceDirectory(private val http: WorkspaceHttp) {
         return unit(http.send("PUT", userUrl(email), body))
     }
 
-    /** The first of `local2@domain` .. `local9@domain` that Google does not know; null when all exist or a call fails. */
-    suspend fun nextFree(address: String): String? {
+    /**
+     * The first of `local{after+1}@domain` .. `local9@domain` that Google does not know; null when all exist, when
+     * [after] is 9 or more, or when a call fails. [after] is the number of the last suggestion Google refused (a
+     * group or an alias is unknown to `users.get` but taken for `users.insert`), so the search moves past it.
+     */
+    suspend fun nextFree(address: String, after: Int = 1): String? {
         val clean = address.trim()
         if (clean.count { it == '@' } != 1) return null
         val local = clean.substringBefore('@')
         val domain = clean.substringAfter('@')
         if (local.isEmpty() || domain.isEmpty()) return null
-        for (n in 2..9) {
+        for (n in maxOf(2, after + 1)..9) {
             val candidate = "$local$n@$domain"
             when (val result = get(candidate)) {
                 is DirectoryResult.Ok -> continue
@@ -134,25 +148,55 @@ internal fun parseUserInfo(body: String): WorkspaceUserInfo? {
     )
 }
 
-private val LICENSE_MARKERS = listOf("licen", "user limit")
-private const val NOT_ADMIN_MARKER = "not authorized to access this resource"
+/** What Google's error body says: `error.message` and every `reason` of `error.errors[]` and `error.details[]`. */
+internal data class GoogleError(val message: String, val reasons: Set<String>)
+
+/** Reads Google's JSON error; a body that is not one gives its own text as the message and no reason. */
+internal fun googleErrorOf(reply: HttpReply): GoogleError {
+    val error = try {
+        (Json.parseToJsonElement(reply.body) as? JsonObject)?.get("error") as? JsonObject
+    } catch (e: Exception) {
+        null
+    } ?: return GoogleError(reply.body.take(500), emptySet())
+    val message = (error["message"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+    val reasons = listOf("errors", "details").flatMap { key ->
+        (error[key] as? JsonArray).orEmpty().mapNotNull { item ->
+            ((item as? JsonObject)?.get("reason") as? JsonPrimitive)?.takeIf { it.isString }?.content
+        }
+    }.toSet()
+    return GoogleError(message, reasons)
+}
+
+private val DOMAIN_MESSAGE = Regex("""domain (name )?(not found|does not exist|is not verified|not verified)|invalid domain|unknown domain""", RegexOption.IGNORE_CASE)
+private val LICENSE_MESSAGE = Regex("""licen[cs]e|user limit""", RegexOption.IGNORE_CASE)
+private val SCOPE_REASONS = setOf("insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT")
+private val API_REASONS = setOf("accessNotConfigured", "SERVICE_DISABLED")
 
 /**
- * The error of a refused Directory call. Google's text is only searched for markers, never passed on; the
- * licence and domain texts are matched loosely (to confirm on a real Workspace).
+ * The error of a refused Directory call, read from Google's JSON error (`error.code`, `error.message`, the
+ * `reason`s). Every Google body carries `"domain": "global"`, so the word "domain" alone means nothing; only a
+ * message about a domain gives DOMAIN. Google's text is never passed on. The licence and domain messages are
+ * matched loosely (to confirm on a real Workspace).
  */
 fun directoryError(reply: HttpReply): DirectoryError {
-    val body = reply.body.lowercase()
-    val code = googleErrorCode(reply)
+    when (googleErrorCode(reply)) {
+        "NETWORK" -> return DirectoryError.NETWORK
+        "TOO_BIG" -> return DirectoryError.FAILED
+    }
+    if (reply.status == STATUS_NO_CREDENTIAL) return DirectoryError.NO_CONSENT
+    val error = googleErrorOf(reply)
+    val status = reply.status
     return when {
-        code == "NETWORK" -> DirectoryError.NETWORK
-        code == "NO_CONSENT" -> DirectoryError.NO_CONSENT
-        code == "API_DISABLED" -> DirectoryError.API_DISABLED
-        reply.status == 409 -> DirectoryError.TAKEN
-        LICENSE_MARKERS.any { it in body } -> DirectoryError.LICENSES
-        (reply.status == 400 || reply.status == 404) && "domain" in body -> DirectoryError.DOMAIN
-        reply.status == 403 && NOT_ADMIN_MARKER in body -> DirectoryError.NOT_ADMIN
-        reply.status == 404 -> DirectoryError.NOT_FOUND
+        status == 404 -> DirectoryError.NOT_FOUND
+        status == 409 || "duplicate" in error.reasons -> DirectoryError.TAKEN
+        error.reasons.any { it in API_REASONS } -> DirectoryError.API_DISABLED
+        status == 401 || error.reasons.any { it in SCOPE_REASONS } || "insufficient_scope" in reply.authenticate ->
+            DirectoryError.NO_CONSENT
+        status == 412 || "limitExceeded" in error.reasons || LICENSE_MESSAGE.containsMatchIn(error.message) -> DirectoryError.LICENSES
+        status == 403 -> DirectoryError.NOT_ADMIN
+        status == 400 && DOMAIN_MESSAGE.containsMatchIn(error.message) -> DirectoryError.DOMAIN
+        status == 400 && ("invalid" in error.reasons || error.message.startsWith("Invalid Input", ignoreCase = true)) ->
+            DirectoryError.INVALID
         else -> DirectoryError.FAILED
     }
 }

@@ -65,11 +65,14 @@ import com.eventmanager.app.onboarding.workspace.DirectoryError
 import com.eventmanager.app.onboarding.workspace.NotResettableReason
 import com.eventmanager.app.onboarding.workspace.WorkspaceCreateOutcome
 import com.eventmanager.app.onboarding.workspace.checkWorkspaceAddress
+import com.eventmanager.app.onboarding.workspace.suggestionNumber
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.cancel
 import com.eventmanager.app.resources.close
 import com.eventmanager.app.resources.onboarding_workspace_address
 import com.eventmanager.app.resources.onboarding_workspace_address_invalid
+import com.eventmanager.app.resources.onboarding_workspace_already_there
+import com.eventmanager.app.resources.onboarding_workspace_attach
 import com.eventmanager.app.resources.onboarding_workspace_consent
 import com.eventmanager.app.resources.onboarding_workspace_consent_refused
 import com.eventmanager.app.resources.onboarding_workspace_create
@@ -77,6 +80,7 @@ import com.eventmanager.app.resources.onboarding_workspace_create_button
 import com.eventmanager.app.resources.onboarding_workspace_err_api
 import com.eventmanager.app.resources.onboarding_workspace_err_domain
 import com.eventmanager.app.resources.onboarding_workspace_err_failed
+import com.eventmanager.app.resources.onboarding_workspace_err_invalid
 import com.eventmanager.app.resources.onboarding_workspace_err_licenses
 import com.eventmanager.app.resources.onboarding_workspace_err_network
 import com.eventmanager.app.resources.onboarding_workspace_err_not_admin
@@ -90,6 +94,7 @@ import com.eventmanager.app.resources.onboarding_workspace_mail_subject_plain
 import com.eventmanager.app.resources.onboarding_workspace_mail_to
 import com.eventmanager.app.resources.onboarding_workspace_no_mail
 import com.eventmanager.app.resources.onboarding_workspace_not_allowed
+import com.eventmanager.app.resources.onboarding_workspace_other_address
 import com.eventmanager.app.resources.onboarding_workspace_password_mail_failed
 import com.eventmanager.app.resources.onboarding_workspace_password_no_mail
 import com.eventmanager.app.resources.onboarding_workspace_password_not_saved
@@ -143,6 +148,9 @@ internal sealed interface WorkspaceWindowResult {
     /** [error] null: the app refused before asking Google (offline, update lock, not admin of the organisation). */
     data class Error(val error: DirectoryError?, val status: Int, val suggestion: String?) : WorkspaceWindowResult
 
+    /** The address is taken by an unused account, probably an earlier try: it can be tied to this card. */
+    data class AlreadyThere(val address: String) : WorkspaceWindowResult
+
     /** The account may not get a new password from here; nothing was changed at Google. */
     data class NotResettable(val reason: NotResettableReason) : WorkspaceWindowResult
 }
@@ -169,6 +177,8 @@ internal class WorkspaceWindowActions(
     val onAddress: (String) -> Unit,
     val onPrimary: () -> Unit,
     val onUseSuggestion: (String) -> Unit,
+    val onAttach: () -> Unit,
+    val onOtherAddress: () -> Unit,
     val onHelp: () -> Unit,
     val onDismiss: () -> Unit,
 )
@@ -198,6 +208,10 @@ internal fun OnboardingWorkspaceDialog(
     var consentRefused by remember(id) { mutableStateOf(false) }
     var running by remember(id) { mutableStateOf(false) }
     var result by remember(id) { mutableStateOf<WorkspaceWindowResult?>(null) }
+    // Where the suggestion on screen came from, and the suggestion in use with its number: a suggestion Google then
+    // refuses (a group, an alias) is never offered again.
+    var offeredFrom by remember(id) { mutableStateOf<String?>(null) }
+    var inUse by remember(id) { mutableStateOf<Pair<String, Int>?>(null) }
 
     val personalEmail = valueOf(person, fields, OnboardingTarget.EMAIL).trim()
     val name = remember(person, fields) { volunteerDraft(person, fields).let { "${it.firstName} ${it.lastName}".trim() } }
@@ -239,7 +253,10 @@ internal fun OnboardingWorkspaceDialog(
     }
 
     val actions = WorkspaceWindowActions(
-        onAddress = { address = it; if (result is WorkspaceWindowResult.Error) result = null },
+        onAddress = {
+            address = it
+            if (result is WorkspaceWindowResult.Error || result is WorkspaceWindowResult.AlreadyThere) result = null
+        },
         onPrimary = {
             if (consentNeeded) {
                 run {
@@ -249,12 +266,14 @@ internal fun OnboardingWorkspaceDialog(
                 }
             } else if (!state.running && !state.finished) {
                 val target = state.address.trim()
+                val from = inUse?.takeIf { (base, n) -> suggestionNumber(base, target) == n }
                 run {
                     val outcome = if (mode == WorkspaceWindowMode.CREATE) {
-                        viewModel.createWorkspaceAccount(id, target, personalEmail, subject, mailText)
+                        viewModel.createWorkspaceAccount(id, target, personalEmail, subject, mailText, from?.first, from?.second ?: 1)
                     } else {
                         viewModel.resendWorkspaceMail(id, personalEmail, subject, mailText)
                     }
+                    if (outcome is WorkspaceCreateOutcome.Refused && outcome.suggestion != null) offeredFrom = from?.first ?: target
                     if (outcome is WorkspaceCreateOutcome.Refused && outcome.error == DirectoryError.NO_CONSENT) {
                         consentNeeded = true
                         result = null
@@ -264,7 +283,18 @@ internal fun OnboardingWorkspaceDialog(
                 }
             }
         },
-        onUseSuggestion = { address = it; result = null },
+        onUseSuggestion = { suggestion ->
+            inUse = offeredFrom?.let { base -> suggestionNumber(base, suggestion)?.let { base to it } }
+            address = suggestion
+            result = null
+        },
+        onAttach = {
+            val there = result as? WorkspaceWindowResult.AlreadyThere
+            if (there != null && !running) {
+                run { result = windowResult(viewModel.attachWorkspaceAccount(id, there.address, personalEmail, subject, mailText), personalEmail) }
+            }
+        },
+        onOtherAddress = { if (!running) result = null },
         onHelp = { runCatching { uriHandler.openUri(ADMIN_SDK_HELP_URL) } },
         onDismiss = { if (!running) onDismiss() },
     )
@@ -290,6 +320,7 @@ private fun windowResult(outcome: WorkspaceCreateOutcome, personalEmail: String)
     is WorkspaceCreateOutcome.CreatedNotSaved -> WorkspaceWindowResult.Password(outcome.password, WorkspacePasswordReason.NOT_SAVED)
     is WorkspaceCreateOutcome.Refused -> WorkspaceWindowResult.Error(outcome.error, outcome.status, outcome.suggestion)
     is WorkspaceCreateOutcome.NotResettable -> WorkspaceWindowResult.NotResettable(outcome.reason)
+    is WorkspaceCreateOutcome.AlreadyThere -> WorkspaceWindowResult.AlreadyThere(outcome.address)
     WorkspaceCreateOutcome.NotAllowed -> WorkspaceWindowResult.Error(null, 0, null)
 }
 
@@ -530,6 +561,26 @@ private fun ResultView(state: WorkspaceWindowState, compact: Boolean, actions: W
             NoticeBox(text = text, icon = Icons.Outlined.Key, warn = result.reason != WorkspacePasswordReason.NO_MAIL)
             OneTimePasswordBox(result.password)
         }
+        is WorkspaceWindowResult.AlreadyThere -> NoticeBox(
+            text = stringResource(Res.string.onboarding_workspace_already_there),
+            icon = Icons.Outlined.Info,
+            warn = true,
+            below = { modifier ->
+                val attach = stringResource(Res.string.onboarding_workspace_attach)
+                val other = stringResource(Res.string.onboarding_workspace_other_address)
+                if (compact) {
+                    Column(modifier) {
+                        NoticeButton(attach, Modifier, actions.onAttach)
+                        NoticeButton(other, Modifier, actions.onOtherAddress)
+                    }
+                } else {
+                    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        NoticeButton(attach, Modifier, actions.onAttach)
+                        NoticeButton(other, Modifier, actions.onOtherAddress)
+                    }
+                }
+            },
+        )
         is WorkspaceWindowResult.NotResettable -> NoticeBox(
             text = stringResource(
                 when (result.reason) {
@@ -549,6 +600,7 @@ private fun ResultView(state: WorkspaceWindowState, compact: Boolean, actions: W
                 DirectoryError.NOT_ADMIN -> stringResource(Res.string.onboarding_workspace_err_not_admin)
                 DirectoryError.TAKEN -> stringResource(Res.string.onboarding_workspace_err_taken)
                 DirectoryError.DOMAIN -> stringResource(Res.string.onboarding_workspace_err_domain)
+                DirectoryError.INVALID -> stringResource(Res.string.onboarding_workspace_err_invalid)
                 DirectoryError.LICENSES -> stringResource(Res.string.onboarding_workspace_err_licenses)
                 DirectoryError.API_DISABLED -> stringResource(Res.string.onboarding_workspace_err_api)
                 DirectoryError.NETWORK -> stringResource(Res.string.onboarding_workspace_err_network)
@@ -596,6 +648,8 @@ private fun WorkspaceFooter(state: WorkspaceWindowState, actions: WorkspaceWindo
             return@Row
         }
         TextButton(onClick = actions.onDismiss, enabled = !state.running) { Text(stringResource(Res.string.cancel)) }
+        // An account is already there: the choice is in the notice, « Créer » would only find it again.
+        if (state.result is WorkspaceWindowResult.AlreadyThere) return@Row
         val label = when {
             state.consentNeeded -> stringResource(Res.string.onboarding_workspace_consent)
             state.mode == WorkspaceWindowMode.CREATE -> stringResource(Res.string.onboarding_workspace_create_button)

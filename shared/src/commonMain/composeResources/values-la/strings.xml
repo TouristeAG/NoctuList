@@ -3884,6 +3884,10 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_workspace_see_help">Auxilium videre</string>
     <string name="onboarding_workspace_err_network">Nullus nexus. Iterum conare.</string>
     <string name="onboarding_workspace_err_not_found">Hoc rationarium apud Google iam non exstat.</string>
+    <string name="onboarding_workspace_err_invalid">Google hanc inscriptionem recusat.</string>
+    <string name="onboarding_workspace_already_there">Hoc rationarium iam exstat neque umquam adhibitum est. Fortasse ex conatu priore venit.</string>
+    <string name="onboarding_workspace_attach">Huic schedae adiungere</string>
+    <string name="onboarding_workspace_other_address">Aliam inscriptionem eligere</string>
     <string name="onboarding_workspace_reset_signed_in">Haec persona iam intravit. Tesseram suam apud Google mutare potest.</string>
     <string name="onboarding_workspace_reset_admin">Hoc rationarium administrator Workspace est. Eius tessera hinc non mutatur.</string>
     <string name="onboarding_workspace_reset_domain">Haec inscriptio in nullo dominio Workspace tui est.</string>
@@ -3903,5 +3907,5 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="onboarding_workspace_setting_address_empty">Vacua, regula Noctuspace valet.</string>
     <string name="onboarding_workspace_setting_mail_placeholders">Uti potes {prénom}, {adresse}, {mot de passe} et {association}.</string>
     <string name="onboarding_workspace_setting_mail_restore">Textum originalem restituere</string>
-    <string name="onboarding_workspace_help">Ut rationaria Google Workspace crees, API Admin SDK in incepto Google consociationis activa esse debet, et rationarium Google conexum administrator dominii esse debet. Pro forma, Google licentiam per rationarium exigere potest. Cum Google Workspace for Nonprofits gratis est.</string>
+    <string name="onboarding_workspace_help">Ut rationaria Google Workspace crees, API Admin SDK in incepto Google consociationis activa esse debet, et rationarium Google conexum administrator dominii esse debet. Pro forma, Google licentiam per rationarium exigere potest. Cum Google Workspace for Nonprofits gratis est. Epistula salutationis tesseram provisoriam continet: in epistulis missis rationarii mittentis manet.</string>
 </resources>
