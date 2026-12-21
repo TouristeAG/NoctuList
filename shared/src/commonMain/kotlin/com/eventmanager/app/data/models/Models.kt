@@ -1060,6 +1060,23 @@ object BenefitCalculator {
         )
     }
 
+    /**
+     * Event-day starts of one volunteer's contributions that count toward Galaxie at [currentTime],
+     * most recent first, by the same rule as the benefit status (meetings left out for a running Orion mandate).
+     */
+    fun galaxieContributionDaysAt(
+        volunteerJobs: List<Job>,
+        jobTypeConfigs: List<JobTypeConfig>,
+        currentTime: Long = System.currentTimeMillis(),
+        offsetHours: Int = 0,
+    ): List<Long> {
+        val ctx = CalculationContext(jobTypeConfigs, currentTime, offsetHours)
+        val orionJobs = volunteerJobs
+            .filter { ctx.orionJobTypeNames.contains(it.jobTypeName) }
+            .sortedByDescending { it.date }
+        return galaxieContributionDays(volunteerJobs, ctx, excludeMeetingsForOrion = isVolunteerOrionOptimized(orionJobs, ctx))
+    }
+
     // ========== HELPER METHODS ==========
 
     /**
