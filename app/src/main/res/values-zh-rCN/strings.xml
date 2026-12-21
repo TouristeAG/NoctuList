@@ -204,7 +204,7 @@
     <string name="manual_rewards_details">手动奖励详情</string>
     <string name="days_n">%1$d 天</string>
     <string name="free_drinks_n">%1$d 杯免费饮料</string>
-    <string name="bar_discount_n">%1$d%% 酒吧折扣</string>
+    <string name="bar_discount_n">%1$d%% 折扣</string>
     <string name="invites_n">%1$d 个邀请</string>
     <string name="no_rewards_configured">未配置奖励</string>
     <!-- Shift Type Dialog -->
@@ -226,7 +226,7 @@
     <string name="requires_shift_time_label">必填设置：可享受/不可享受当晚活动</string>
     <string name="duration_days_label">有效天数</string>
     <string name="free_drinks_label">免费饮品</string>
-    <string name="bar_discount_percent_label">酒吧折扣（%）</string>
+    <string name="bar_discount_percent_label">折扣（%）</string>
     <string name="free_entry_label">免费入场</string>
     <string name="number_of_invites_label">邀请人数</string>
     <string name="duration_invites_label">有效期内的同行宾客</string>
@@ -256,32 +256,32 @@
     <string name="benefits_help_section_nova_title">Nova（班次工作）- 权益一览</string>
     <string name="benefits_help_nova_profité_title">默认班次 - profité</string>
     <string name="benefits_help_nova_profité_rationale">仅限活动当晚。</string>
-    <string name="benefits_help_nova_profité_perks">免费入场 + 1 名同伴 - 活动当晚\n酒吧 50\u0025 - 活动当晚\n2 杯免费饮品（约 10 CHF）- 活动当晚</string>
+    <string name="benefits_help_nova_profité_perks">免费入场 + 1 名同伴 - 活动当晚\n50\u0025 折扣 - 活动当晚\n2 杯免费饮品（约 10 CHF）- 活动当晚</string>
     <string name="benefits_help_nova_non_profité_title">默认班次 - non-profité</string>
     <string name="benefits_help_nova_non_profité_rationale">当晚权益 + 一季免费入场（+1 同伴）。</string>
     <string name="benefits_help_nova_non_profité_perks">与 profité 相同的当晚权益\n另 + 1 次季票免费入场 + 1 同伴（应用内跟踪）</string>
     <string name="benefits_help_nova_photo_title">摄影 / 摄像（当晚）</string>
     <string name="benefits_help_nova_photo_rationale">大致同默认 non-profité。</string>
-    <string name="benefits_help_nova_photo_perks">免费入场 + 1 名同伴 - 覆盖当晚\n酒吧 50\u0025 - 覆盖当晚\n2 杯免费饮品（约 10 CHF）- 覆盖当晚\n1 次季票免费入场 + 1 同伴</string>
+    <string name="benefits_help_nova_photo_perks">免费入场 + 1 名同伴 - 覆盖当晚\n50\u0025 折扣 - 覆盖当晚\n2 杯免费饮品（约 10 CHF）- 覆盖当晚\n1 次季票免费入场 + 1 同伴</string>
     <string name="benefits_help_nova_meeting_title">会议</string>
     <string name="benefits_help_nova_meeting_rationale">一月内 3 场会议仍算 Galaxie - Orion 除外（会议不计）。</string>
     <string name="benefits_help_nova_meeting_perks">1 次季票免费入场 + 1 同伴\n1 杯免费饮品（约 5 CHF）</string>
     <string name="benefits_help_nova_gd_event_title">平面设计 - 单场活动</string>
     <string name="benefits_help_nova_gd_event_rationale">当晚逻辑同摄影/摄像。</string>
-    <string name="benefits_help_nova_gd_event_perks">免费入场 + 1 同伴 - 活动当晚\n酒吧 50\u0025 - 活动当晚\n2 杯免费饮品（约 10 CHF）- 活动当晚\n1 次季票免费入场 + 1 同伴</string>
+    <string name="benefits_help_nova_gd_event_perks">免费入场 + 1 同伴 - 活动当晚\n50\u0025 折扣 - 活动当晚\n2 杯免费饮品（约 10 CHF）- 活动当晚\n1 次季票免费入场 + 1 同伴</string>
     <string name="benefits_help_nova_gd_asso_title">平面设计 - 协会整体</string>
-    <string name="benefits_help_nova_gd_asso_rationale">不绑单场派对 → 多饮品，无酒吧\u0025。</string>
+    <string name="benefits_help_nova_gd_asso_rationale">不绑单场派对 → 多饮品，无折扣。</string>
     <string name="benefits_help_nova_gd_asso_perks">2 次季票免费入场，各 +1 同伴\n4 杯免费饮品（约 20 CHF）</string>
     <string name="benefits_help_section_galaxie_title">Galaxie</string>
-    <string name="benefits_help_section_galaxie_body">同一自然月内 3 次贡献（班次 + 会议）\nOrion：会议不计入这 3 次\n该月：所有活动免费入场 + 整月酒吧 50\u0025 + 多 1 杯饮品\n与单次班次权益叠加</string>
+    <string name="benefits_help_section_galaxie_body">同一自然月内 3 次贡献（班次 + 会议）\nOrion：会议不计入这 3 次\n该月：所有活动免费入场 + 整月50\u0025 折扣 + 多 1 杯饮品\n与单次班次权益叠加</string>
     <string name="benefits_help_section_orion_title">Orion</string>
-    <string name="benefits_help_section_orion_body">把工作标为 Orion\n自任期起 1 年：免费入场 + 酒吧 50\u0025 + 1 名同伴\n270 CHF 内部钱包（T 恤 + 饮品预算）</string>
+    <string name="benefits_help_section_orion_body">把工作标为 Orion\n自任期起 1 年：免费入场 + 50\u0025 折扣 + 1 名同伴\n270 CHF 内部钱包（T 恤 + 饮品预算）</string>
     <string name="benefits_help_section_veteran_title">Veteran</string>
-    <string name="benefits_help_section_veteran_body">Orion 后那一年\n仍有免费入场 + 酒吧 50\u0025\n钱包随任期结束停</string>
+    <string name="benefits_help_section_veteran_body">Orion 后那一年\n仍有免费入场 + 50\u0025 折扣\n钱包随任期结束停</string>
     <string name="benefits_help_section_timing_title">应用何时启用权益</string>
     <string name="benefits_help_section_timing_body">当晚权益 = 场地的活动日（设置里「换日时间」）\n未来入场从同一时刻起可用\nOrion / Galaxie / Veteran 时间窗更长</string>
     <string name="benefits_help_footer_title">小提示</string>
-    <string name="benefits_help_footer_bullets">Profité / non-profité - 排班是否仍让人享受当晚（与入场无关）\n酒吧 50\u0025 跟 Lightspeed 价格走\nGalaxie 与班次权益可叠</string>
+    <string name="benefits_help_footer_bullets">Profité / non-profité - 排班是否仍让人享受当晚（与入场无关）\n50\u0025 折扣跟 Lightspeed 价格走\nGalaxie 与班次权益可叠</string>
     <string name="nova_job_type_label">Nova 权益类型</string>
     <string name="nova_type_default_shift">默认班次</string>
     <string name="nova_type_meeting">会议</string>
@@ -644,7 +644,7 @@
     <string name="benefits_overview_info_button">说明</string>
     <string name="benefits_overview_totals_section">合计</string>
     <string name="benefits_overview_ranks_section">等级</string>
-    <string name="benefits_overview_line_50_bar">酒吧50%%: %d</string>
+    <string name="benefits_overview_line_50_bar">50%% 折扣: %d</string>
     <string name="benefits_overview_line_free_entry">免票: %1$d·%2$d邀</string>
     <string name="benefits_overview_line_extraordinary">特别: %d</string>
     <string name="benefits_overview_line_future_tickets">余票: %1$d·%2$d邀</string>
@@ -656,7 +656,7 @@
     <string name="companions_many">+%1$d 位同伴</string>
     <string name="friend_invitation">👥 朋友邀请</string>
     <string name="drink_tokens">🍺 %d 个饮料券</string>
-    <string name="bar_discount">💰 %d%% 酒吧折扣</string>
+    <string name="bar_discount">💰 %d%% 折扣</string>
     <string name="extraordinary_benefits">💎 特别福利</string>
     
     <!-- Shifts Screen -->

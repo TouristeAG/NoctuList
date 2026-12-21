@@ -840,12 +840,17 @@ actual fun AppRootContent(
                                             viewModel.importJobs(importedJobs, onComplete)
                                         },
                                     )
-                                    AdminTab.Benefits -> BenefitsScreen(
-                                        volunteers = volunteers,
-                                        jobs = jobs,
-                                        jobTypeConfigs = jobTypeConfigs,
-                                        scrollBehavior = settingsManager.getScrollBehavior()
-                                    )
+                                    AdminTab.Benefits -> {
+                                        val accountBalances by viewModel.accountBalances.collectAsState()
+                                        BenefitsScreen(
+                                            volunteers = volunteers,
+                                            jobs = jobs,
+                                            jobTypeConfigs = jobTypeConfigs,
+                                            scrollBehavior = settingsManager.getScrollBehavior(),
+                                            accountBalances = accountBalances,
+                                            onOpenVolunteer = { showVolunteerBenefits = it },
+                                        )
+                                    }
                                     AdminTab.Onboarding -> OnboardingScreen(
                                         viewModel,
                                         isPhone = false,
