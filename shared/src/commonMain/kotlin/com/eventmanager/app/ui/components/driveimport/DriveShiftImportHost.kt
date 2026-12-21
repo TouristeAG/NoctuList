@@ -7,6 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.drive.DriveConsentResult
@@ -41,6 +44,8 @@ fun DriveShiftImportEntry(
     onImported: () -> Unit,
     modifier: Modifier = Modifier,
     jobs: List<Job> = emptyList(),
+    /** A small outlined button instead of the explanatory card. */
+    compact: Boolean = false,
 ) {
     val platformContext = LocalPlatformContext.current
     val scope = rememberCoroutineScope()
@@ -61,7 +66,20 @@ fun DriveShiftImportEntry(
         capabilities = withContext(Dispatchers.IO) { service.capabilities() }
     }
 
-    OutlinedCard(modifier = modifier.fillMaxWidth()) {
+    if (compact) {
+        androidx.compose.material3.OutlinedButton(
+            onClick = {
+                analysisError = null
+                showPicker = true
+            },
+            enabled = analyzingDocument == null,
+            modifier = modifier.height(40.dp),
+        ) {
+            Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+            Text(stringResource(Res.string.shifts_add_import_planning))
+        }
+    } else OutlinedCard(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
