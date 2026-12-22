@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.benefits
 
+import com.eventmanager.app.ui.components.admin.adminScrollRow
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
@@ -654,7 +656,7 @@ private fun PhoneList(
             onBack = onBack,
             backDescription = stringResource(Res.string.benefits_back),
             below = {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().adminScrollRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     filterOptions(data).forEach { option ->
                         AdminFilterPill(option.label, selected = option.filter == filter, onClick = { onFilter(option.filter) }, count = option.count)
                     }

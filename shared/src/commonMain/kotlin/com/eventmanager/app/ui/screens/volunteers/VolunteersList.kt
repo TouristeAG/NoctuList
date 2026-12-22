@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.volunteers
 
+import com.eventmanager.app.ui.components.admin.adminScrollRow
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -207,7 +209,7 @@ private fun FilterPills(
     onPick: (VolunteerFilter) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth().adminScrollRow(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

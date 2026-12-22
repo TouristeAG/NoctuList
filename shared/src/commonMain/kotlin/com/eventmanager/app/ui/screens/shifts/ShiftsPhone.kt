@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.ui.components.admin.adminScrollRow
+import androidx.compose.material.icons.filled.QrCodeScanner
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -360,7 +363,7 @@ private fun VolunteerFilters(filter: VolunteerFilter, onQuery: (String) -> Unit,
             height = AdminPhoneControlHeight,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.adminScrollRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AdminFilterPill(stringResource(Res.string.shifts_filter_all), selected = filter.rank == null, onClick = { onRank(null) })
             listOf(VolunteerRank.NOVA, VolunteerRank.GALAXIE, VolunteerRank.ORION).forEach { rank ->
                 AdminFilterPill(
@@ -469,7 +472,7 @@ private fun PhoneNight(
                 if (night != null) NightStats(data, night)
                 val counts = jobs.groupingBy { it.jobTypeName }.eachCount().toList().sortedByDescending { it.second }
                 if (counts.size > 1 || venues.size > 1) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.adminScrollRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (venues.size > 1) {
                             val allVenues = stringResource(Res.string.shifts_all_venues)
                             PillPicker(
@@ -611,16 +614,26 @@ private fun PhoneQuickAdd(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        VolunteerSearchField(
-            volunteers = data.volunteers,
-            exclude = emptySet(),
-            placeholder = stringResource(Res.string.shifts_quick_add_placeholder),
-            onPick = { picked = it },
-            selected = picked,
-            onClear = { picked = null },
-            height = AdminPhoneControlHeight,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The floating scanner is hidden while this bar shows: it moves here.
+            com.eventmanager.app.ui.components.admin.LocalAdminOpenScanner.current?.let { openScanner ->
+                com.eventmanager.app.ui.components.admin.AdminHeaderAction(
+                    icon = androidx.compose.material.icons.Icons.Default.QrCodeScanner,
+                    description = stringResource(Res.string.billeterie_button_scanner),
+                    onClick = openScanner,
+                )
+            }
+            VolunteerSearchField(
+                volunteers = data.volunteers,
+                exclude = emptySet(),
+                placeholder = stringResource(Res.string.shifts_quick_add_placeholder),
+                onPick = { picked = it },
+                selected = picked,
+                onClear = { picked = null },
+                height = AdminPhoneControlHeight,
+                modifier = Modifier.weight(1f),
+            )
+        }
         if (picked != null) {
             PickerField(
                 label = stringResource(Res.string.shifts_col_type),

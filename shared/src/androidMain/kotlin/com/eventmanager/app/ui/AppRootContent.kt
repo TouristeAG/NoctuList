@@ -1351,6 +1351,7 @@ actual fun AppRootContent(
                         com.eventmanager.app.ui.components.admin.LocalAdminBottomInset provides AdminFloatingInset,
                         com.eventmanager.app.ui.components.admin.LocalAdminFloatingButtons provides adminFloatingButtons,
                         com.eventmanager.app.ui.components.admin.LocalAdminMotion provides pageAnimationsEnabled,
+                        com.eventmanager.app.ui.components.admin.LocalAdminOpenScanner provides { showQRScanner = true },
                     ) {
                     Box(
                         modifier = Modifier

@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.ui.components.admin.adminScrollRow
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -425,7 +427,7 @@ internal fun GuestFilters(data: GuestListData, state: GuestListState, extras: Gu
     val perms = data.permanents.count { extras.matchesVenue(it, state.venue) }
     val vols = data.volunteerGuests.count { extras.matchesVenue(it, state.venue) }
     fun shown(count: Int?): Int? = if (withCounts) count else null
-    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier.adminScrollRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AdminFilterPill(stringResource(Res.string.gl_filter_all), state.filter == GuestFilter.All, { state.filter = GuestFilter.All }, count = shown(temps?.let { it + perms + vols }))
         AdminFilterPill(stringResource(Res.string.gl_filter_volunteers), state.filter == GuestFilter.Volunteers, { state.filter = GuestFilter.Volunteers }, count = shown(vols))
         AdminFilterPill(stringResource(Res.string.gl_filter_permanent), state.filter == GuestFilter.Permanent, { state.filter = GuestFilter.Permanent }, count = shown(perms))

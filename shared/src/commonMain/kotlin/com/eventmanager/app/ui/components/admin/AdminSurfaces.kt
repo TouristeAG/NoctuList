@@ -6,6 +6,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -205,11 +207,13 @@ fun AdminPhoneHeader(
                 if (actions != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), content = actions)
             }
             if (below != null) {
-                Column(
-                    Modifier.padding(start = if (onBack != null) 12.dp else 0.dp, end = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    content = below,
-                )
+                androidx.compose.runtime.CompositionLocalProvider(LocalInAdminPhoneHeader provides true) {
+                    Column(
+                        Modifier.padding(start = if (onBack != null) 12.dp else 0.dp, end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        content = below,
+                    )
+                }
             }
         }
     }
@@ -262,3 +266,31 @@ fun onPositiveContainerColor(): Color = if (isDarkScheme()) Color(0xFFCDEFD9) el
 /** Grey for zeros and dashes in tables: quieter than other text, still readable. */
 @Composable
 fun adminMutedColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+
+/** True inside the controls of an [AdminPhoneHeader], whose content is inset 16 dp from both screen edges. */
+internal val LocalInAdminPhoneHeader = androidx.compose.runtime.compositionLocalOf { false }
+
+/**
+ * A row of pills that scrolls sideways. Inside a phone header it runs to the screen edges, so
+ * the last pill slides out under the edge instead of being cut 16 dp before it; it still starts
+ * and ends aligned with the rest of the header.
+ */
+@Composable
+fun Modifier.adminScrollRow(): Modifier {
+    val state = androidx.compose.foundation.rememberScrollState()
+    if (!LocalInAdminPhoneHeader.current) return this.horizontalScroll(state)
+    val bleed = 16.dp
+    return this
+        .layout { measurable, constraints ->
+            if (!constraints.hasBoundedWidth) {
+                val p = measurable.measure(constraints)
+                return@layout layout(p.width, p.height) { p.place(0, 0) }
+            }
+            val extra = bleed.roundToPx()
+            val wide = constraints.maxWidth + extra * 2
+            val p = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+            layout(constraints.maxWidth, p.height) { p.place(-extra, 0) }
+        }
+        .horizontalScroll(state)
+        .padding(horizontal = bleed)
+}

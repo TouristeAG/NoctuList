@@ -760,6 +760,7 @@ actual fun AppRootContent(
                                 com.eventmanager.app.ui.components.admin.LocalAdminBottomInset provides 80.dp,
                                 com.eventmanager.app.ui.components.admin.LocalAdminFloatingButtons provides adminFloatingButtons,
                                 com.eventmanager.app.ui.components.admin.LocalAdminMotion provides pageAnimationsEnabled,
+                                com.eventmanager.app.ui.components.admin.LocalAdminOpenScanner provides { showQRScanner = true },
                             ) {
                             when {
                                 showJobTypeManagement -> DesktopJobTypeManagement(viewModel) { showJobTypeManagement = false }

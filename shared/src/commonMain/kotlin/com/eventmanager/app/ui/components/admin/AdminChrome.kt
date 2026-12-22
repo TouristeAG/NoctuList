@@ -88,3 +88,9 @@ fun Modifier.swipeToPage(onPrevious: () -> Unit, onNext: () -> Unit): Modifier =
         }
     }
 }
+
+/**
+ * Opens the admin's QR scanner, the one behind the floating button. A page that hides the
+ * floating buttons can offer it in its own bar so the scanner stays one tap away.
+ */
+val LocalAdminOpenScanner = staticCompositionLocalOf<(() -> Unit)?> { null }
