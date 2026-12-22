@@ -204,6 +204,45 @@ actual fun GuestListScreen(
         }
     }
 
+    if (!readOnly) {
+        // The admin page. Its dialogs are the shared ones below.
+        com.eventmanager.app.ui.screens.guestlist.GuestListHost(
+            guests = guests,
+            volunteers = volunteers,
+            jobs = jobs,
+            jobTypeConfigs = jobTypeConfigs,
+            venues = venues,
+            settings = settingsManager,
+            viewModel = viewModel,
+            readOnly = readOnly,
+            searchFocusTick = searchFocusTick,
+            addMenu = buildList {
+                add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(stringResource(Res.string.add_guest)) { showAddDialog = true })
+                if (guestFormsEnabled && viewModel != null) {
+                    add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(stringResource(Res.string.guest_form_create)) { showGuestFormCreator = true })
+                }
+                if (guestSignupAvailable) {
+                    add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(stringResource(Res.string.gl_menu_signup_link)) { showGuestSignupLink = true })
+                }
+            },
+            onAdd = { showAddDialog = true },
+            onHistory = {
+                onRefreshTemporaryGuests()
+                showTemporaryGuestsTimeline = true
+            },
+            onOpenGuest = { guest ->
+                if (guest.isVolunteerBenefit && guest.volunteerId != null) {
+                    volunteersMap[guest.volunteerId]?.let { showVolunteerBenefits = it }
+                } else {
+                    showGuestDetail = guest
+                }
+            },
+            onUpdateGuest = onUpdateGuest,
+            onDeleteGuest = onDeleteGuest,
+            phone = false,
+        )
+    } else {
+    // The Billetterie keeps its own list, untouched by the admin redesign.
     val pagePadding = 16.dp
     val itemSpacing = 8.dp
 
@@ -367,6 +406,7 @@ actual fun GuestListScreen(
                 guestListItems()
             }
         }
+    }
     }
 
     if (showTemporaryGuestsTimeline) {
