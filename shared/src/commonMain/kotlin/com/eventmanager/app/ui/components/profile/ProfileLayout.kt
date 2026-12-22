@@ -77,9 +77,16 @@ import com.eventmanager.app.resources.profile_send
 import com.eventmanager.app.resources.profile_show
 import com.eventmanager.app.resources.qr_code
 import com.eventmanager.app.ui.components.AppBackgroundAnimation
-import com.eventmanager.app.ui.screens.shifts.GlassCard
-import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
-import com.eventmanager.app.ui.screens.shifts.MainSwitch
+import com.eventmanager.app.ui.components.admin.AdminCardTitle
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.GlassCard
+import com.eventmanager.app.ui.components.admin.LocalAdminBottomInset
+import com.eventmanager.app.ui.components.admin.MainSwitch
+import com.eventmanager.app.ui.components.admin.ProvideAdminMotion
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.swipeToPage
 import org.jetbrains.compose.resources.stringResource
 
 /** One label and value of the identity column, such as the e-mail or the event date. */
@@ -122,11 +129,11 @@ fun ProfileLayout(
     val platformContext = LocalPlatformContext.current
     val settings = remember(platformContext) { SettingsManager(platformContext) }
     val refresh = com.eventmanager.app.ui.platform.AppAppearanceState.refreshNonce
-    val motion = remember(settings, refresh) { settings.isPageAnimationsEnabled() }
     val style = remember(settings, refresh) { settings.getBackgroundAnimationStyle() }
     val opacity = remember(settings, refresh) { settings.getBackgroundAnimationOpacity() }
 
-    CompositionLocalProvider(LocalShiftsMotion provides motion) {
+    // The profile opens in a full-screen window: the shell's floating buttons are not over it.
+    ProvideAdminMotion(settings) { CompositionLocalProvider(LocalAdminBottomInset provides 0.dp) {
         Surface(modifier.fillMaxSize(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Box(Modifier.fillMaxSize()) {
                 AppBackgroundAnimation(style = style, opacity = opacity, settingsManager = settings, isDesktop = platformContext.isDesktop)
@@ -142,7 +149,7 @@ fun ProfileLayout(
                 }
             }
         }
-    }
+    } }
 }
 
 private class Parts(
@@ -167,7 +174,7 @@ private class Parts(
 @Composable
 private fun SideLayout(p: Parts) {
     Row(Modifier.fillMaxSize().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        GlassCard(Modifier.width(300.dp).fillMaxHeight().rise(0)) {
+        GlassCard(Modifier.width(300.dp).fillMaxHeight().adminEntrance(0)) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     p.avatar(112.dp)
@@ -181,7 +188,7 @@ private fun SideLayout(p: Parts) {
                 p.idText?.let { IdLine(it) }
             }
         }
-        Column(Modifier.weight(1f).fillMaxHeight().rise(1), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().adminEntrance(1), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tabs(p, Modifier)
                 Spacer(Modifier.weight(1f))
@@ -200,7 +207,7 @@ private fun SideLayout(p: Parts) {
 @Composable
 private fun BandLayout(p: Parts) {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        GlassCard(Modifier.fillMaxWidth().rise(0)) {
+        GlassCard(Modifier.fillMaxWidth().adminEntrance(0)) {
             Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 p.avatar(88.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -225,13 +232,13 @@ private fun BandLayout(p: Parts) {
                 }
             }
         }
-        p.banner?.let { Column(Modifier.rise(1), verticalArrangement = Arrangement.spacedBy(12.dp), content = it) }
-        Row(Modifier.fillMaxWidth().rise(1), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        p.banner?.let { Column(Modifier.adminEntrance(1), verticalArrangement = Arrangement.spacedBy(12.dp), content = it) }
+        Row(Modifier.fillMaxWidth().adminEntrance(1), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tabs(p, Modifier)
             Spacer(Modifier.weight(1f))
             p.actions(this, false)
         }
-        TabBody(p, Modifier.weight(1f).rise(2))
+        TabBody(p, Modifier.weight(1f).adminEntrance(2))
     }
 }
 
@@ -240,26 +247,32 @@ private fun BandLayout(p: Parts) {
 @Composable
 private fun PhoneLayout(p: Parts) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            CloseButton(p.onClose, back = true)
-            Spacer(Modifier.weight(1f))
-            if (p.onShowQr != null) {
-                IconButton(onClick = p.onShowQr) { Icon(Icons.Default.QrCode2, contentDescription = stringResource(Res.string.qr_code)) }
+        // Who the person is, on a card so the name never sits on the moving background; the
+        // back, QR and menu buttons share its top corners.
+        GlassCard(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).adminEntrance(0)) {
+            Box(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    p.avatar(80.dp)
+                    Text(p.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), content = p.badges)
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { p.actions(this, true) }
+                }
+                Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CloseButton(p.onClose, back = true)
+                    Spacer(Modifier.weight(1f))
+                    if (p.onShowQr != null) {
+                        IconButton(onClick = p.onShowQr) { Icon(Icons.Default.QrCode2, contentDescription = stringResource(Res.string.qr_code)) }
+                    }
+                    MoreMenu(p.menu, vertical = true)
+                }
             }
-            MoreMenu(p.menu, vertical = true)
-        }
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).rise(0),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            p.avatar(80.dp)
-            Text(p.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), content = p.badges)
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { p.actions(this, true) }
         }
         Spacer(Modifier.height(12.dp))
-        p.banner?.let { Column(Modifier.padding(horizontal = 16.dp).rise(1), verticalArrangement = Arrangement.spacedBy(12.dp), content = it) }
+        p.banner?.let { Column(Modifier.padding(horizontal = 16.dp).adminEntrance(1), verticalArrangement = Arrangement.spacedBy(12.dp), content = it) }
         if (p.banner != null) Spacer(Modifier.height(12.dp))
         if (p.tabs.size > 1) {
             MainSwitch(
@@ -267,11 +280,20 @@ private fun PhoneLayout(p: Parts) {
                 selected = p.selected,
                 onSelect = p.onSelect,
                 segmentWidth = null,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).rise(1),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).adminEntrance(1),
             )
             Spacer(Modifier.height(12.dp))
         }
-        TabBody(p, Modifier.weight(1f).padding(horizontal = 16.dp).rise(2), facts = p.facts)
+        // A sideways swipe moves to the next or previous tab; vertical scrolling inside is untouched.
+        val ids = p.tabs.map { it.id }
+        val at = ids.indexOf(p.selected).coerceAtLeast(0)
+        val swipe = if (ids.size > 1) {
+            Modifier.swipeToPage(
+                onPrevious = { if (at > 0) p.onSelect(ids[at - 1]) },
+                onNext = { if (at < ids.lastIndex) p.onSelect(ids[at + 1]) },
+            )
+        } else Modifier
+        TabBody(p, Modifier.weight(1f).then(swipe).padding(horizontal = 16.dp).adminEntrance(2), facts = p.facts)
     }
 }
 
@@ -286,7 +308,7 @@ private fun Tabs(p: Parts, modifier: Modifier) {
 /** The selected tab's content. Moving right slides in from the right, moving left from the left. */
 @Composable
 private fun TabBody(p: Parts, modifier: Modifier, facts: List<ProfileFact> = emptyList()) {
-    val motion = LocalShiftsMotion.current
+    val motion = adminMotionOn()
     val ids = p.tabs.map { it.id }
     val current = p.tabs.firstOrNull { it.id == p.selected } ?: p.tabs.firstOrNull() ?: return
     AnimatedContent(
@@ -321,7 +343,7 @@ private fun TabBody(p: Parts, modifier: Modifier, facts: List<ProfileFact> = emp
 private fun FactList(facts: List<ProfileFact>) {
     Column {
         facts.forEachIndexed { i, fact ->
-            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            if (i > 0) HorizontalDivider(color = adminBorderColor())
             Column(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
                 Text(fact.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(fact.value, style = MaterialTheme.typography.bodyMedium)
@@ -333,7 +355,7 @@ private fun FactList(facts: List<ProfileFact>) {
 @Composable
 private fun QrCard(onShow: (() -> Unit)?, onSend: (() -> Unit)?) {
     if (onShow == null && onSend == null) return
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(shape = AdminShapes.tile, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
@@ -350,7 +372,7 @@ private fun QrCard(onShow: (() -> Unit)?, onSend: (() -> Unit)?) {
 
 @Composable
 private fun IdLine(text: String) {
-    Text(text, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -379,23 +401,6 @@ private fun CloseButton(onClose: () -> Unit, back: Boolean) {
     }
 }
 
-/** The opening move: each part rises into place a beat after the previous one. Instant when animations are off. */
-@Composable
-internal fun Modifier.rise(step: Int): Modifier {
-    val motion = LocalShiftsMotion.current
-    val progress = remember { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (progress.value < 1f) {
-            kotlinx.coroutines.delay(60L * step)
-            progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 260f))
-        }
-    }
-    return graphicsLayer {
-        alpha = progress.value.coerceIn(0f, 1f)
-        translationY = (1f - progress.value) * 24.dp.toPx()
-    }
-}
-
 /** A titled block of a tab, on a near opaque card. */
 @Composable
 fun ProfileCard(
@@ -404,11 +409,11 @@ fun ProfileCard(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    GlassCard(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), alpha = 0.93f) {
+    GlassCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (title != null || trailing != null) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    title?.let { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)) }
+                    title?.let { AdminCardTitle(it, Modifier.weight(1f)) }
                     trailing?.invoke()
                 }
             }
@@ -434,14 +439,14 @@ fun ProfileStatRow(stats: List<ProfileStat>, modifier: Modifier = Modifier) {
             stats.chunked(perRow.coerceAtLeast(1)).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { stat ->
-                        GlassCard(Modifier.weight(1f), shape = RoundedCornerShape(16.dp), alpha = 0.93f) {
+                        GlassCard(Modifier.weight(1f), shape = AdminShapes.row) {
                             Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                                 Text(stat.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     androidx.compose.ui.text.buildAnnotatedString {
                                         append(stat.value)
                                         if (stat.suffix.isNotEmpty()) {
-                                            pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant))
+                                            pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = MaterialTheme.typography.labelLarge.fontSize, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant))
                                             append(" " + stat.suffix)
                                             pop()
                                         }
@@ -471,7 +476,7 @@ fun ProfileStatusPill(text: String, on: Boolean) {
         fontWeight = FontWeight.SemiBold,
         color = if (on) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(AdminShapes.pill)
             .background(if (on) scheme.secondaryContainer else scheme.surfaceVariant)
             .padding(horizontal = 10.dp, vertical = 3.dp),
     )
@@ -482,7 +487,7 @@ fun ProfileQuickAction(icon: ImageVector, label: String, onClick: () -> Unit, mo
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = AdminShapes.row,
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {

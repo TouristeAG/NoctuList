@@ -109,7 +109,15 @@ import com.eventmanager.app.ui.components.rememberProfilePhotosUploadEnabled
 import com.eventmanager.app.ui.components.rememberTemporaryGroupPortalEnabled
 import com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures
 import com.eventmanager.app.ui.components.temporaryEntryValidatedLabel
-import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.AdminSurfaceAlpha
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminFieldColor
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.onPositiveContainerColor
+import com.eventmanager.app.ui.components.admin.positiveColor
+import com.eventmanager.app.ui.components.admin.positiveContainerColor
 import com.eventmanager.app.ui.utils.getVenueDisplayString
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import com.eventmanager.app.platform.LocalPlatformContext
@@ -166,7 +174,7 @@ fun GuestProfile(
             if (compact) {
                 ProfileQuickAction(Icons.Default.Edit, stringResource(Res.string.edit), { onEdit(guest) }, Modifier.weight(1f))
             } else {
-                OutlinedButton(onClick = { onEdit(guest) }) {
+                OutlinedButton(onClick = { onEdit(guest) }, colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = adminFieldColor())) {
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(Res.string.edit))
@@ -345,7 +353,7 @@ private fun TemporaryGuestProfile(
             if (batch.size > 1) {
                 ProfileCard(title = stringResource(Res.string.profile_same_list)) {
                     batch.forEachIndexed { i, member ->
-                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        if (i > 0) HorizontalDivider(color = adminBorderColor())
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 member.name,
@@ -402,20 +410,21 @@ private fun TemporaryGuestProfile(
  */
 @Composable
 internal fun EntryCard(guest: Guest, onValidate: () -> Unit) {
-    val motion = LocalShiftsMotion.current
+    val motion = adminMotionOn()
     val validated = guest.temporaryEntryValidated
     // Only a validation seen on this screen celebrates; opening an already validated profile stays calm.
     val celebrate = remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val container by androidx.compose.animation.animateColorAsState(
-        if (validated) scheme.tertiaryContainer else scheme.surface.copy(alpha = 0.94f),
-        androidx.compose.animation.core.tween(if (motion) 380 else 0),
+        if (validated) positiveContainerColor() else scheme.surface.copy(alpha = AdminSurfaceAlpha),
+        adminTween(380),
         label = "entryCard",
     )
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = AdminShapes.panel,
         color = container,
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (validated) scheme.tertiary.copy(alpha = 0.4f) else scheme.outlineVariant),
+        contentColor = if (validated) onPositiveContainerColor() else scheme.onSurface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (validated) positiveColor().copy(alpha = 0.5f) else adminBorderColor()),
         modifier = Modifier.fillMaxWidth(),
     ) {
         AnimatedContent(
@@ -430,9 +439,9 @@ internal fun EntryCard(guest: Guest, onValidate: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     PoppingCheck(animate = motion && celebrate.value)
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.profile_entry_done), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.onTertiaryContainer)
+                        Text(stringResource(Res.string.profile_entry_done), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = onPositiveContainerColor())
                         temporaryEntryValidatedLabel(guest)?.let {
-                            Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onTertiaryContainer.copy(alpha = 0.8f))
+                            Text(it, style = MaterialTheme.typography.bodyMedium, color = onPositiveContainerColor())
                         }
                     }
                 }
@@ -459,7 +468,7 @@ internal fun PoppingCheck(animate: Boolean, diameter: androidx.compose.ui.unit.D
             launch { ring.animateTo(1f, tween(700)) }
         }
     }
-    val tint = MaterialTheme.colorScheme.tertiary
+    val tint = positiveColor()
     Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
         if (ring.value < 1f) {
             Canvas(Modifier.size(diameter)) {
