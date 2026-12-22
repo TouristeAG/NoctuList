@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components.admin
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
@@ -59,7 +60,8 @@ object AdminShapes {
  * How opaque the admin surfaces are over the animated background. High enough that text on
  * them reads like on a plain page, low enough that the background still shows at the edges.
  */
-const val AdminSurfaceAlpha = 0.95f
+/** Admin surfaces are opaque: the background shows around them, never through them. */
+const val AdminSurfaceAlpha = 1f
 
 @Composable
 fun isDarkScheme(): Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -71,12 +73,29 @@ fun isDarkScheme(): Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.
 @Composable
 fun adminBorderColor(): Color {
     val scheme = MaterialTheme.colorScheme
-    return if (isDarkScheme()) scheme.outline.copy(alpha = 0.4f) else scheme.outlineVariant.copy(alpha = 0.9f)
+    return if (isDarkScheme()) scheme.outline.copy(alpha = 0.55f) else scheme.outline.copy(alpha = 0.35f)
 }
 
-/** Fill of pills, search fields and pickers drawn on the background. */
+/**
+ * Fill of cards and rows. It is never the background's own colour, so a card reads as a solid
+ * object over the animated lines: white in light themes, a step lighter than the page in dark ones.
+ */
 @Composable
-fun adminFieldColor(): Color = MaterialTheme.colorScheme.surface.copy(alpha = AdminSurfaceAlpha)
+fun adminCardColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (isDarkScheme()) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest
+}
+
+/** Fill of pills, search fields and pickers: a step above the cards so they also stand out inside one. */
+@Composable
+fun adminFieldColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (isDarkScheme()) scheme.surfaceContainerHighest else scheme.surfaceContainerLowest
+}
+
+/** Soft shadow that lifts cards and controls off the background in light themes (dark themes rely on tone). */
+@Composable
+fun adminLift(): Dp = if (isDarkScheme()) 0.dp else 2.dp
 
 /**
  * A panel over the animated background. The background shows a little around it; text sits on
@@ -93,9 +112,10 @@ fun GlassCard(
     Surface(
         modifier = modifier,
         shape = shape,
-        color = scheme.surface.copy(alpha = alpha),
+        color = adminCardColor().copy(alpha = alpha),
         contentColor = scheme.onSurface,
         border = BorderStroke(1.dp, adminBorderColor()),
+        shadowElevation = adminLift(),
         content = content,
     )
 }
@@ -114,21 +134,27 @@ fun AdminRowCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val bg by animateColorAsState(
-        if (selected) scheme.secondaryContainer else scheme.surface.copy(alpha = AdminSurfaceAlpha),
+        if (selected) scheme.secondaryContainer else adminCardColor(),
         animationSpec = adminTween(180),
         label = "rowCard",
     )
+    val interaction = remember { MutableInteractionSource() }
+    val clickable = onClick != null || onLongClick != null
     Surface(
         shape = AdminShapes.row,
         color = bg,
         contentColor = if (selected) scheme.onSecondaryContainer else scheme.onSurface,
         border = BorderStroke(1.dp, if (selected) scheme.secondary.copy(alpha = 0.5f) else adminBorderColor()),
-        modifier = modifier.fillMaxWidth(),
+        shadowElevation = if (selected) 0.dp else adminLift(),
+        modifier = modifier.fillMaxWidth().then(if (clickable) Modifier.adminPress(interaction, AdminRowPressScale) else Modifier),
     ) {
-        val clickModifier = when {
-            onClick == null && onLongClick == null -> Modifier
-            else -> Modifier.combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick)
-        }
+        val clickModifier = if (!clickable) Modifier
+        else Modifier.combinedClickable(
+            interactionSource = interaction,
+            indication = LocalIndication.current,
+            onClick = { onClick?.invoke() },
+            onLongClick = onLongClick,
+        )
         Row(
             clickModifier.heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -267,7 +293,7 @@ fun onPositiveContainerColor(): Color = if (isDarkScheme()) Color(0xFFCDEFD9) el
 
 /** Grey for zeros and dashes in tables: quieter than other text, still readable. */
 @Composable
-fun adminMutedColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+fun adminMutedColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
 
 /** True inside the controls of an [AdminPhoneHeader], whose content is inset 16 dp from both screen edges. */
 internal val LocalInAdminPhoneHeader = androidx.compose.runtime.compositionLocalOf { false }

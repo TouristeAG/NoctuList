@@ -802,7 +802,19 @@ actual fun AppRootContent(
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }
-                                else -> when (visibleAdminTab(selectedTab, adminTabs)) {
+                                // A tab switch slides the new page in from the side of its tab, like the
+                                // admin pages' period changes (the kit's slideThrough).
+                                else -> androidx.compose.animation.AnimatedContent(
+                                    targetState = visibleAdminTab(selectedTab, adminTabs),
+                                    modifier = Modifier.fillMaxSize(),
+                                    transitionSpec = {
+                                        val from = adminTabs.indexOf(initialState).takeIf { it >= 0 } ?: initialState.index
+                                        val to = adminTabs.indexOf(targetState).takeIf { it >= 0 } ?: targetState.index
+                                        com.eventmanager.app.ui.components.admin.slideThrough(pageAnimationsEnabled, forward = to > from)
+                                    },
+                                    label = "desktopAdminTab",
+                                ) { shownTab ->
+                                when (shownTab) {
                                     AdminTab.Dashboard -> DashboardDesktopScreen(
                                         guests = guests,
                                         volunteers = volunteers,
@@ -911,14 +923,25 @@ actual fun AppRootContent(
                                         )
                                     }
                                 }
+                                }
                             }
 
                             }
 
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = !adminFloatingButtons.hidden,
-                                enter = androidx.compose.animation.fadeIn(),
-                                exit = androidx.compose.animation.fadeOut(),
+                                enter = if (pageAnimationsEnabled) {
+                                    androidx.compose.animation.fadeIn(com.eventmanager.app.ui.components.admin.adminTween(180)) +
+                                        androidx.compose.animation.scaleIn(com.eventmanager.app.ui.components.admin.adminTween(180), initialScale = 0.9f)
+                                } else {
+                                    androidx.compose.animation.EnterTransition.None
+                                },
+                                exit = if (pageAnimationsEnabled) {
+                                    androidx.compose.animation.fadeOut(com.eventmanager.app.ui.components.admin.adminTween(120)) +
+                                        androidx.compose.animation.scaleOut(com.eventmanager.app.ui.components.admin.adminTween(120), targetScale = 0.9f)
+                                } else {
+                                    androidx.compose.animation.ExitTransition.None
+                                },
                                 modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
                             ) {
                                 FloatingActionButton(onClick = { showQRScanner = true }) {

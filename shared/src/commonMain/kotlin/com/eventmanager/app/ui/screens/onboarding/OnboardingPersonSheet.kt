@@ -1,12 +1,15 @@
 package com.eventmanager.app.ui.screens.onboarding
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import com.eventmanager.app.ui.components.admin.AdminDialogMotion
+import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.panelEnter
+import com.eventmanager.app.ui.components.admin.panelExit
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,7 +95,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -102,7 +104,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -169,7 +170,6 @@ private val PANEL_WIDTH = 452.dp
 private val COMPACT_WIDTH = 600.dp
 private const val NOTE_SAVE_DELAY_MS = 800L
 private val BlockShape = RoundedCornerShape(16.dp)
-private val PanelEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
 /**
  * Writes started by the sheet. They outlive the sheet so the note and a field being edited are
@@ -251,7 +251,8 @@ internal fun OnboardingPersonSheetHost(
         val last = remember { arrayOfNulls<String>(1) }
         if (openId != null) last[0] = openId
         val shownId = openId ?: last[0]
-        val sheet: @Composable (Boolean, () -> Unit) -> Unit = { isWide, refocus ->
+        // The last argument closes the sheet: on a phone it plays the window's exit first.
+        val sheet: @Composable (Boolean, () -> Unit, () -> Unit) -> Unit = { isWide, refocus, close ->
             val shown = shownId?.let { id -> people.firstOrNull { it.id == id } }
             if (shown != null) {
                 key(shown.id) {
@@ -265,7 +266,7 @@ internal fun OnboardingPersonSheetHost(
                         service = service,
                         wide = isWide,
                         compact = compact,
-                        onClose = onClose,
+                        onClose = close,
                         refocus = refocus,
                         onSendForm = { onSendForm(shown) },
                         onShowLink = { onShowLink(shown) },
@@ -279,8 +280,10 @@ internal fun OnboardingPersonSheetHost(
         if (wide) {
             SidePanel(open = openId != null, onClose = onClose, sheet = sheet)
         } else if (openId != null) {
+            // The system back goes through the same close as the sheet's own button, so it plays the exit too.
+            val dismiss = remember { arrayOf(onClose) }
             Dialog(
-                onDismissRequest = onClose,
+                onDismissRequest = { dismiss[0]() },
                 properties = DialogProperties(
                     usePlatformDefaultWidth = false,
                     dismissOnBackPress = true,
@@ -288,8 +291,11 @@ internal fun OnboardingPersonSheetHost(
                 ),
             ) {
                 DialogWindowFollowsScreenSize()
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                    sheet(false) {}
+                AdminDialogMotion(onDismissed = onClose) { close ->
+                    dismiss[0] = close
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                        sheet(false, {}, close)
+                    }
                 }
             }
         }
@@ -302,15 +308,19 @@ internal fun OnboardingPersonSheetHost(
  * that field first.
  */
 @Composable
-private fun SidePanel(open: Boolean, onClose: () -> Unit, sheet: @Composable (Boolean, () -> Unit) -> Unit) {
+private fun SidePanel(open: Boolean, onClose: () -> Unit, sheet: @Composable (Boolean, () -> Unit, () -> Unit) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val motion = LocalAdminMotion.current
     val focus = remember { FocusRequester() }
     val refocus = { runCatching { focus.requestFocus() }; Unit }
     PlatformBackHandler(enabled = open, onBack = onClose)
     LaunchedEffect(open) { if (open) refocus() }
     Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible = open, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+        AnimatedVisibility(
+            visible = open,
+            enter = if (motion) fadeIn(adminTween(200)) else EnterTransition.None,
+            exit = if (motion) fadeOut(adminTween(200)) else ExitTransition.None,
+        ) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -321,8 +331,8 @@ private fun SidePanel(open: Boolean, onClose: () -> Unit, sheet: @Composable (Bo
         AnimatedVisibility(
             visible = open,
             modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-            enter = slideInHorizontally(tween(240, easing = PanelEasing)) { if (rtl) -it else it },
-            exit = slideOutHorizontally(tween(200)) { if (rtl) -it else it },
+            enter = panelEnter(motion),
+            exit = panelExit(motion),
         ) {
             Surface(
                 modifier = Modifier
@@ -344,7 +354,7 @@ private fun SidePanel(open: Boolean, onClose: () -> Unit, sheet: @Composable (Bo
                 color = scheme.surface,
                 shadowElevation = 12.dp,
             ) {
-                sheet(true, refocus)
+                sheet(true, refocus, onClose)
             }
         }
     }

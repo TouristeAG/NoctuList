@@ -90,6 +90,9 @@ import com.eventmanager.app.resources.onboarding_no_name
 import com.eventmanager.app.resources.onboarding_restore
 import com.eventmanager.app.resources.onboarding_search_empty
 import com.eventmanager.app.ui.components.DialogWindowFollowsScreenSize
+import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
 import org.jetbrains.compose.resources.stringResource
 
 /** Largest height of the add dialog; it never comes closer than [AddDialogMargin] to the window's edges. */
@@ -351,6 +354,8 @@ fun OnboardingArchivesDialog(
                                 )
                             }
                         } else {
+                            val motion = LocalAdminMotion.current
+                            val entrance = rememberAdminEntrance(query.trim())
                             LazyColumn(
                                 modifier = Modifier.fillMaxWidth().weight(1f),
                                 contentPadding = PaddingValues(
@@ -370,6 +375,8 @@ fun OnboardingArchivesDialog(
                                         editable = editable,
                                         onRestore = { onRestore(person) },
                                         onDelete = { deleting = person },
+                                        modifier = (if (motion) Modifier.animateItem() else Modifier)
+                                            .adminEntrance(index, query.trim(), entrance),
                                     )
                                 }
                             }
@@ -462,6 +469,7 @@ private fun ArchiveRow(
     editable: Boolean,
     onRestore: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(
@@ -470,7 +478,7 @@ private fun ArchiveRow(
         bottomStart = if (last) 16.dp else 0.dp,
         bottomEnd = if (last) 16.dp else 0.dp,
     )
-    Column(Modifier.fillMaxWidth().background(scheme.surfaceContainerLow, shape)) {
+    Column(modifier.fillMaxWidth().background(scheme.surfaceContainerLow, shape)) {
         if (!first) {
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 16.dp),

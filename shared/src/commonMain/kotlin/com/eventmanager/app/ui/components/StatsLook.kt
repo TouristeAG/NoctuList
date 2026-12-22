@@ -1,7 +1,6 @@
 package com.eventmanager.app.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -49,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -71,6 +71,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eventmanager.app.resources.Res
+import com.eventmanager.app.ui.components.admin.AdminDrawMillis
+import com.eventmanager.app.ui.components.admin.AdminEasing
+import com.eventmanager.app.ui.components.admin.adminEntrance
 import com.eventmanager.app.resources.dashboard_export_chart
 import com.eventmanager.app.resources.dashboard_about_chart
 import com.eventmanager.app.resources.dashboard_enlarge_chart
@@ -83,14 +86,23 @@ import kotlin.math.roundToInt
  */
 internal class StatsLook(val motion: Boolean, val focus: StatsFocus? = null) {
     private var cards = 0
-    private var last = 0L
+    private var claims = 0
 
-    /** Cards that appear together come in one after the other; one scrolled into view later does not wait. */
-    fun nextDelay(): Int {
-        val now = System.currentTimeMillis()
-        if (now - last > 250) cards = 0
-        last = now
-        return (cards++).coerceAtMost(8) * 45
+    /**
+     * Place of a card in the admin entrance. Cards that appear together come in one after the
+     * other; one scrolled into view later does not wait (see [endBurst]).
+     */
+    fun nextIndex(): Int {
+        claims++
+        return (cards++).coerceAtMost(8)
+    }
+
+    /** Starts counting from the first place again once no card has appeared for a moment. Frame clock, never a timer. */
+    suspend fun endBurst() {
+        val mine = claims
+        val start = withFrameNanos { it }
+        while (withFrameNanos { it } - start < 250_000_000L) Unit
+        if (mine == claims) cards = 0
     }
 }
 
@@ -108,8 +120,6 @@ internal val LocalStatsOpen = compositionLocalOf<((OpenedStat) -> Unit)?> { null
 /** False until the card has been on screen, so a chart further down draws when it is reached. */
 private val LocalStatsSeen = compositionLocalOf { true }
 
-private val StatsEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
-
 /** 0 to 1 while a chart draws itself; starts again when [key] changes. Always 1 in the classic look. */
 @Composable
 internal fun rememberStatsDraw(key: Any?): () -> Float {
@@ -117,7 +127,7 @@ internal fun rememberStatsDraw(key: Any?): () -> Float {
     if (look == null || !look.motion) return { 1f }
     val progress = remember(key) { Animatable(0f) }
     val seen = LocalStatsSeen.current
-    LaunchedEffect(progress, seen) { if (seen) progress.animateTo(1f, tween(950, delayMillis = 140, easing = StatsEasing)) }
+    LaunchedEffect(progress, seen) { if (seen) progress.animateTo(1f, tween(AdminDrawMillis, delayMillis = 140, easing = AdminEasing)) }
     return { progress.value }
 }
 
@@ -217,24 +227,26 @@ internal fun StatsCard(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
-    val lift by animateFloatAsState(if (pressed) -1f else if (hovered) 1f else 0f, if (look.motion) spring(0.7f, 500f) else snap(), label = "statLift")
+    val lift by animateFloatAsState(if (pressed) -1f else if (hovered) 1f else 0f, if (look.motion) spring(dampingRatio = 0.88f, stiffness = 500f) else snap(), label = "statLift")
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val enter = remember { Animatable(if (look.motion) 0f else 1f) }
     var seen by remember { mutableStateOf(!look.motion) }
-    LaunchedEffect(seen) { if (seen) enter.animateTo(1f, tween(520, delayMillis = look.nextDelay(), easing = StatsEasing)) }
+    // The admin entrance, played when the card first shows on screen, so a chart further down rises when it is reached.
+    val order = remember(seen) { if (seen && look.motion) look.nextIndex() else 0 }
+    LaunchedEffect(seen) { if (seen && look.motion) look.endBurst() }
     Surface(
         modifier = (if (seen) Modifier else Modifier.onGloballyPositioned { if (it.boundsInWindow().height > 0f) seen = true })
+            .then(if (look.motion) Modifier.adminEntrance(order, key = seen) else Modifier)
             .graphicsLayer {
-                alpha = enter.value
-                translationY = (1f - enter.value) * 22.dp.toPx() - lift.coerceAtLeast(0f) * 2.dp.toPx()
+                translationY = -lift.coerceAtLeast(0f) * 2.dp.toPx()
                 scaleX = 1f + lift * 0.008f
                 scaleY = scaleX
             }
             .then(modifier),
         shape = RoundedCornerShape(22.dp),
-        color = scheme.surface.copy(alpha = 0.92f),
+        color = com.eventmanager.app.ui.components.admin.adminCardColor(),
         contentColor = scheme.onSurface,
-        border = BorderStroke(1.dp, lerp(scheme.outlineVariant.copy(alpha = 0.35f), scheme.primary.copy(alpha = 0.55f), lift.coerceIn(0f, 1f))),
+        border = BorderStroke(1.dp, lerp(com.eventmanager.app.ui.components.admin.adminBorderColor(), scheme.primary.copy(alpha = 0.55f), lift.coerceIn(0f, 1f))),
+        shadowElevation = com.eventmanager.app.ui.components.admin.adminLift(),
     ) {
         val clicks = if (open == null || title == null) Modifier else Modifier
             .onGloballyPositioned { place[0] = it }

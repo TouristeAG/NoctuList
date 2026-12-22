@@ -41,32 +41,50 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.eventmanager.app.ui.components.admin.AdminEasing
+import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.settings_nav_title
 import com.eventmanager.app.resources.settings_search_empty
 import com.eventmanager.app.resources.settings_search_hint
 import org.jetbrains.compose.resources.stringResource
 
-/** Whether the settings menus animate. Follows the "page animations" setting. */
+/**
+ * Whether the settings menus animate. Follows the "page animations" setting; provide it with
+ * [ProvideSettingsMotion] so it always agrees with the admin pages' LocalAdminMotion.
+ */
 val LocalSettingsNavAnimated = compositionLocalOf { true }
 
 /**
- * A short fade and slide when [key] changes (a page opens, or the home comes back). It runs once,
- * on the drawing layer only, so the page is not laid out again while it plays.
+ * When [key] changes (a page opens, or the home comes back), the page comes in like every view
+ * change of the admin pages (the kit's fadeThrough): it fades in while settling from a slight
+ * zoom. It runs once, on the drawing layer only, so the page is not laid out again while it plays.
+ * Waits on the frame clock only.
  */
 @Composable
-fun Modifier.settingsPageEnter(key: Any?, animated: Boolean, fromEnd: Boolean = true): Modifier {
-    val progress = remember(key) { Animatable(if (animated) 0f else 1f) }
-    LaunchedEffect(key) { progress.animateTo(1f, tween(SETTINGS_PAGE_MS)) }
-    val offsetPx = with(LocalDensity.current) { 24.dp.toPx() } * if (fromEnd) 1f else -1f
+fun Modifier.settingsPageEnter(key: Any?, animated: Boolean): Modifier {
+    val on = animated && LocalAdminMotion.current
+    val fade = remember(key) { Animatable(if (on) 0f else 1f) }
+    val zoom = remember(key) { Animatable(if (on) 0f else 1f) }
+    LaunchedEffect(key) {
+        if (!on) return@LaunchedEffect
+        coroutineScope {
+            launch { fade.animateTo(1f, tween(280, delayMillis = 60, easing = AdminEasing)) }
+            launch { zoom.animateTo(1f, tween(320, easing = AdminEasing)) }
+        }
+    }
     return graphicsLayer {
-        alpha = progress.value
-        translationX = (1f - progress.value) * offsetPx
+        alpha = fade.value
+        val scale = 0.985f + 0.015f * zoom.value
+        scaleX = scale
+        scaleY = scale
     }
 }
 
@@ -149,19 +167,22 @@ fun SettingsHome(
             }
         } else {
             val hits = searchSettingsNav(groups, query) { titles.getValue(it) }
+            // The results rise in like the rows of every admin list, again when the search changes.
+            val replay = query.trim()
             Spacer(Modifier.height(16.dp))
             if (hits.isEmpty()) {
                 Text(
                     text = stringResource(Res.string.settings_search_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                    modifier = Modifier.adminEntrance(0, replay).padding(horizontal = 4.dp, vertical = 8.dp),
                 )
             } else {
                 SettingsHomeCard {
                     hits.forEachIndexed { index, hit ->
                         if (index > 0) SettingsHomeDivider()
                         SettingsHomeRow(
+                            modifier = Modifier.adminEntrance(index, replay),
                             icon = settingsPageIcon(hit.page),
                             title = titles.getValue(hit),
                             // Under a sub-category, the category it belongs to.
@@ -218,9 +239,10 @@ private fun SettingsHomeRow(
     title: String,
     subtitle: String?,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .heightIn(min = 58.dp)

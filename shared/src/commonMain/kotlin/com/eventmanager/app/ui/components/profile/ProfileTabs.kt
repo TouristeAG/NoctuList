@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components.profile
 
+import com.eventmanager.app.ui.components.admin.AdminDrawMillis
+import com.eventmanager.app.ui.components.admin.RollingNumber
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -375,7 +377,7 @@ private fun EntryGroupLine(remaining: Int, invites: Int, onConfirm: (() -> Unit)
     var celebrate by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(remaining.toString(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+            RollingNumber(remaining, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
             Text(
                 if (invites > 0) companionsText(invites) else stringResource(Res.string.profile_entries_solo),
                 style = MaterialTheme.typography.bodyMedium,
@@ -660,7 +662,7 @@ internal fun BalanceHistoryChart(points: List<Pair<Long, Double>>, currencyCode:
     val motion = adminMotionOn()
     val progress = remember(points) { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(points, motion) {
-        if (motion) progress.animateTo(1f, tween(900, easing = AdminEasing)) else progress.snapTo(1f)
+        if (motion) progress.animateTo(1f, tween(AdminDrawMillis, easing = AdminEasing)) else progress.snapTo(1f)
     }
     val scheme = MaterialTheme.colorScheme
     val line = scheme.primary

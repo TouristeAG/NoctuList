@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components.profile
 
+import com.eventmanager.app.ui.components.admin.slideThrough
+import com.eventmanager.app.ui.components.admin.AdminDialogMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -133,13 +135,15 @@ fun ProfileLayout(
     val opacity = remember(settings, refresh) { settings.getBackgroundAnimationOpacity() }
 
     // The profile opens in a full-screen window: the shell's floating buttons are not over it.
+    // Opens and closes like every admin window; the close buttons play the exit first.
     ProvideAdminMotion(settings) { CompositionLocalProvider(LocalAdminBottomInset provides 0.dp) {
+      AdminDialogMotion(onDismissed = onClose) { close ->
         Surface(modifier.fillMaxSize(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Box(Modifier.fillMaxSize()) {
                 AppBackgroundAnimation(style = style, opacity = opacity, settingsManager = settings, isDesktop = platformContext.isDesktop)
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val p = Parts(name, avatar, badges, facts, tabs, selectedTab, onSelectTab, onClose, idText, onShowQr, onSendQr, actions, menu, banner)
+                        val p = Parts(name, avatar, badges, facts, tabs, selectedTab, onSelectTab, close, idText, onShowQr, onSendQr, actions, menu, banner)
                         when {
                             maxWidth >= SideColumnMinWidth -> SideLayout(p)
                             maxWidth >= BandMinWidth -> BandLayout(p)
@@ -149,6 +153,7 @@ fun ProfileLayout(
                 }
             }
         }
+      }
     } }
 }
 
@@ -314,15 +319,8 @@ private fun TabBody(p: Parts, modifier: Modifier, facts: List<ProfileFact> = emp
     AnimatedContent(
         targetState = current.id,
         modifier = modifier.fillMaxWidth(),
-        transitionSpec = {
-            if (!motion) EnterTransition.None togetherWith ExitTransition.None
-            else {
-                val forward = ids.indexOf(targetState) >= ids.indexOf(initialState)
-                val slide = spring<IntOffset>(dampingRatio = 0.9f, stiffness = 520f)
-                (slideInHorizontally(slide) { if (forward) it / 6 else -it / 6 } + fadeIn(tween(220, delayMillis = 40))) togetherWith
-                    (slideOutHorizontally(slide) { if (forward) -it / 8 else it / 8 } + fadeOut(tween(120)))
-            }
-        },
+        // Tabs are peers: they slide like weeks and admin tabs do.
+        transitionSpec = { slideThrough(motion, forward = ids.indexOf(targetState) >= ids.indexOf(initialState)) },
         label = "profileTab",
     ) { id ->
         val tab = p.tabs.first { it.id == id }

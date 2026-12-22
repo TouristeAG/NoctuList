@@ -67,7 +67,7 @@ internal class TodayActions(
 
 @Composable
 internal fun DashboardCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    GlassCard(modifier.fillMaxWidth(), alpha = 0.92f) { Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp), content = content) }
+    GlassCard(modifier.fillMaxWidth()) { Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp), content = content) }
 }
 
 @Composable

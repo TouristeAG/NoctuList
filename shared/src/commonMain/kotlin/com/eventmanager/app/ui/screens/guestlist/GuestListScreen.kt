@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.ui.components.admin.ConfettiBurst
+import com.eventmanager.app.ui.components.admin.adminChevronRotation
 import com.eventmanager.app.ui.components.admin.adminScrollRow
 
 import androidx.compose.animation.AnimatedContent
@@ -593,7 +595,8 @@ private fun GroupHeader(group: GuestGroup, modifier: Modifier = Modifier) {
 /** "Nothing here" inside the table card. */
 @Composable
 private fun TableEmpty(text: String) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
+    // Fades and rises in like the rows it replaces.
+    Box(Modifier.fillMaxWidth().adminEntrance(0, key = text).padding(horizontal = 24.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -750,7 +753,7 @@ internal fun PendingCard(pending: List<PendingItem>, actions: GuestListActions, 
     val motion = adminMotionOn()
     var open by remember { mutableStateOf(false) }
     var burst by remember { mutableStateOf(0) }
-    val turn by animateFloatAsState(if (open) 180f else 0f, adminSpring(stiffness = 500f), label = "pendingArrow")
+    val turn = adminChevronRotation(open)
     Box(modifier) {
         GlassCard(shape = AdminShapes.row) {
             Column {

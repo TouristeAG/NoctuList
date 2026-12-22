@@ -30,6 +30,8 @@ import com.eventmanager.app.ui.components.settings.nav.settingsAnchor
 import com.eventmanager.app.ui.components.settings.nav.settingsAnchorContent
 import com.eventmanager.app.ui.components.settings.nav.settingsChevronRotation
 import com.eventmanager.app.ui.components.settings.nav.settingsPageEnter
+import com.eventmanager.app.ui.components.settings.nav.ProvideSettingsMotion
+import com.eventmanager.app.ui.components.settings.nav.settingsNavAnimated
 import androidx.activity.result.contract.ActivityResultContracts
 import java.io.File
 import androidx.compose.foundation.layout.*
@@ -570,7 +572,7 @@ private fun ExpandableSettingsCategory(
                     contentDescription = null,
                     modifier = Modifier
                         .size(24.dp)
-                        .rotate(2f * settingsChevronRotation(isExpanded, LocalSettingsNavAnimated.current)),
+                        .rotate(settingsChevronRotation(isExpanded, LocalSettingsNavAnimated.current, openDegrees = 180f)),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -2050,7 +2052,8 @@ actual fun SettingsScreen(
         )
     }
     val navPages = navGroups.flatMap { it.pages }
-    val navAnimated = settingsManager.isPageAnimationsEnabled()
+    // The one "page animations" setting, and off whenever the admin shell has the animations off.
+    val navAnimated = settingsNavAnimated(settingsManager.isPageAnimationsEnabled())
     // A sub-page (a Sync tab) is a page of its own; an anchor is a place in its page.
     val openSubPage = openTarget?.child?.takeIf { it.kind == SettingsChildKind.SubPage }
     // Saved: picking a theme or a language recreates the activity, and the page must stay where it was.
@@ -2226,7 +2229,7 @@ actual fun SettingsScreen(
         }
     }
 
-    CompositionLocalProvider(LocalSettingsNavAnimated provides navAnimated) {
+    ProvideSettingsMotion(navAnimated) {
     if (settingsPaged && openTarget == null) {
         SettingsHome(
             groups = navGroups,
@@ -2235,7 +2238,7 @@ actual fun SettingsScreen(
             query = settingsSearch,
             onQueryChange = { settingsSearch = it },
             scrollState = homeScroll,
-            modifier = modifier.settingsPageEnter(key = "home", animated = navAnimated, fromEnd = false),
+            modifier = modifier.settingsPageEnter(key = "home", animated = navAnimated),
         )
     } else {
     Column(modifier = modifier.fillMaxSize()) {

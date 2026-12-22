@@ -88,7 +88,8 @@ fun <T> MainSwitch(
     Surface(
         modifier = modifier,
         shape = AdminShapes.pill,
-        color = scheme.surfaceContainerHigh.copy(alpha = AdminSurfaceAlpha),
+        // The track sits deeper than the page, the thumb above it, in both themes.
+        color = if (isDarkScheme()) scheme.surfaceContainerLowest else scheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, adminBorderColor()),
     ) {
         BoxWithConstraints(Modifier.padding(4.dp)) {
@@ -101,7 +102,7 @@ fun <T> MainSwitch(
                     .height(height - 8.dp)
                     .shadow(2.dp, AdminShapes.pill)
                     .clip(AdminShapes.pill)
-                    .background(scheme.surface),
+                    .background(if (isDarkScheme()) scheme.surfaceContainerHighest else scheme.surfaceContainerLowest),
             )
             Row {
                 options.forEachIndexed { i, (value, label) ->
@@ -220,7 +221,7 @@ fun <T> PillPicker(
 ) {
     val scheme = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
-    val arrow by animateFloatAsState(if (open) 180f else 0f, animationSpec = adminTween(200), label = "pickerArrow")
+    val arrow = adminChevronRotation(open)
     Box(modifier) {
         Row(
             Modifier
@@ -268,16 +269,13 @@ fun AdminFilterPill(
     val bg by animateColorAsState(if (selected) scheme.primary else adminFieldColor(), adminTween(200), label = "pillBg")
     val fg by animateColorAsState(if (selected) scheme.onPrimary else scheme.onSurface, adminTween(200), label = "pillFg")
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val motion = adminMotionOn()
-    val scale by animateFloatAsState(if (pressed && motion) 0.96f else 1f, spring(dampingRatio = 0.5f, stiffness = 700f), label = "pillPress")
     Surface(
         shape = AdminShapes.pill,
         color = bg,
         contentColor = fg,
         border = if (selected) null else BorderStroke(1.dp, adminBorderColor()),
         modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .adminPress(interaction, hoverScale = AdminHoverScale)
             .clip(AdminShapes.pill)
             .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
             .semantics { role = Role.Tab; this.selected = selected },
@@ -357,9 +355,11 @@ fun AdminHeaderAction(
 ) {
     val scheme = MaterialTheme.colorScheme
     val filled = active || primary
+    val interaction = remember { MutableInteractionSource() }
     FilledTonalIconButton(
         onClick = onClick,
-        modifier = modifier.size(AdminPhoneControlHeight),
+        interactionSource = interaction,
+        modifier = modifier.adminPress(interaction, hoverScale = AdminHoverScale).size(AdminPhoneControlHeight),
         colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
             containerColor = if (filled) scheme.primary else scheme.secondaryContainer,
             contentColor = if (filled) scheme.onPrimary else scheme.onSecondaryContainer,

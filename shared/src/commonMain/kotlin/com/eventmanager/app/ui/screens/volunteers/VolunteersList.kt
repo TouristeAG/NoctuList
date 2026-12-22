@@ -143,7 +143,7 @@ internal fun VolunteersList(
                     pending(false)
                     filterBar()
                     when {
-                        shown.isEmpty() -> AdminEmptyState(stringResource(Res.string.volunteers_none_match))
+                        shown.isEmpty() -> AdminEmptyState(stringResource(Res.string.volunteers_none_match), Modifier.adminEntrance(0))
                         table -> GlassCard(Modifier.fillMaxWidth().weight(1f).padding(bottom = 18.dp)) { VolunteerTable(shown, model, currencyCode, filter, onOpen) }
                         else -> VolunteerCards(shown, model, currencyCode, filter, onOpen, Modifier.weight(1f))
                     }
@@ -441,7 +441,7 @@ private fun PhoneList(
         ) {
             item(key = "pending") { pending(true) }
             if (rows.isEmpty()) {
-                item(key = "empty") { AdminEmptyState(stringResource(Res.string.volunteers_none_match)) }
+                item(key = "empty") { AdminEmptyState(stringResource(Res.string.volunteers_none_match), Modifier.adminEntrance(0)) }
             }
             itemsIndexed(rows, key = { _, row -> row.volunteer.id }) { index, row ->
                 AdminRowCard(
