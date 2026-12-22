@@ -57,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -182,9 +183,7 @@ private fun SideLayout(p: Parts) {
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().rise(1), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tabs(p, Modifier)
-                Spacer(Modifier.weight(1f))
+            TabsAndActions(p) {
                 p.actions(this, false)
                 MoreMenu(p.menu, vertical = false)
                 CloseButton(p.onClose, back = false)
@@ -226,11 +225,7 @@ private fun BandLayout(p: Parts) {
             }
         }
         p.banner?.let { Column(Modifier.rise(1), verticalArrangement = Arrangement.spacedBy(12.dp), content = it) }
-        Row(Modifier.fillMaxWidth().rise(1), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tabs(p, Modifier)
-            Spacer(Modifier.weight(1f))
-            p.actions(this, false)
-        }
+        TabsAndActions(p, Modifier.rise(1)) { p.actions(this, false) }
         TabBody(p, Modifier.weight(1f).rise(2))
     }
 }
@@ -281,6 +276,37 @@ private fun PhoneLayout(p: Parts) {
 private fun Tabs(p: Parts, modifier: Modifier) {
     if (p.tabs.size <= 1) return
     MainSwitch(options = p.tabs.map { it.id to it.label }, selected = p.selected, onSelect = p.onSelect, segmentWidth = 110.dp, modifier = modifier)
+}
+
+/**
+ * Tabs on the left, buttons on the right. When both do not fit on one line the buttons keep the
+ * top right corner and the tabs go below, so that no button (the close cross above all) is squeezed out.
+ */
+@Composable
+private fun TabsAndActions(p: Parts, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit) {
+    Layout(
+        modifier = modifier.fillMaxWidth(),
+        content = {
+            Box { Tabs(p, Modifier) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = trailing)
+        },
+    ) { measurables, constraints ->
+        val free = constraints.copy(minWidth = 0, minHeight = 0)
+        val gap = 12.dp.roundToPx()
+        val width = constraints.maxWidth
+        val (tabs, buttons) = measurables.map { it.measure(free) }
+        val oneLine = tabs.width == 0 || tabs.width + gap + buttons.width <= width
+        val height = if (oneLine) maxOf(tabs.height, buttons.height) else tabs.height + gap + buttons.height
+        layout(width, height) {
+            if (oneLine) {
+                tabs.placeRelative(0, (height - tabs.height) / 2)
+                buttons.placeRelative(width - buttons.width, (height - buttons.height) / 2)
+            } else {
+                buttons.placeRelative(width - buttons.width, 0)
+                tabs.placeRelative(0, buttons.height + gap)
+            }
+        }
+    }
 }
 
 /** The selected tab's content. Moving right slides in from the right, moving left from the left. */
