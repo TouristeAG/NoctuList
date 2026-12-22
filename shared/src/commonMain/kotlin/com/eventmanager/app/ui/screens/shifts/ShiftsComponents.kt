@@ -23,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -40,7 +39,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -91,6 +89,14 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminConfirmDialog
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.eventmanager.app.ui.components.admin.AdminMenu
+import com.eventmanager.app.ui.components.admin.AdminMenuItem
 
 // ---------- Text helpers ----------
 
@@ -500,13 +506,13 @@ internal fun VolunteerSearchField(
             height = height,
             modifier = Modifier.fillMaxWidth(),
         )
-        DropdownMenu(
+        AdminMenu(
             expanded = matches.isNotEmpty(),
             onDismissRequest = { query = "" },
             properties = androidx.compose.ui.window.PopupProperties(focusable = false),
         ) {
             matches.forEach { v ->
-                DropdownMenuItem(text = { Text(v.name) }, onClick = { pick(v) })
+                AdminMenuItem(text = v.name, onClick = { pick(v) })
             }
         }
     }
@@ -532,62 +538,76 @@ internal fun Volunteer.matchesSearch(query: String): Boolean {
 
 @Composable
 internal fun DeleteShiftsDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(countText(count, Res.string.shifts_delete_title_one, Res.string.shifts_delete_title_other)) },
-        text = { Text(stringResource(Res.string.shifts_delete_body)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(Res.string.shifts_delete_confirm), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+    AdminConfirmDialog(
+        title = countText(count, Res.string.shifts_delete_title_one, Res.string.shifts_delete_title_other),
+        message = stringResource(Res.string.shifts_delete_body),
+        confirmLabel = stringResource(Res.string.shifts_delete_confirm),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        danger = true,
     )
 }
 
 @Composable
 internal fun ChangeTypeDialog(data: ShiftsData, onApply: (JobTypeConfig) -> Unit, onDismiss: () -> Unit) {
     var picked by remember { mutableStateOf<JobTypeConfig?>(null) }
-    AlertDialog(
+    val scheme = MaterialTheme.colorScheme
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.shifts_bulk_change_type)) },
-        text = {
-            LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                items(data.activeConfigs) { config ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { picked = config }.padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = picked?.name == config.name, onClick = { picked = config })
-                        Text(config.name)
-                    }
+        title = stringResource(Res.string.shifts_bulk_change_type),
+        scrollable = false,
+        actions = {
+            CancelAction()
+            Action(
+                text = stringResource(Res.string.shifts_apply),
+                onClick = { picked?.let { config -> close { onApply(config) } } },
+                enabled = picked != null,
+            )
+        },
+    ) {
+        LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            itemsIndexed(data.activeConfigs) { index, config ->
+                val on = picked?.name == config.name
+                val fill by animateColorAsState(
+                    if (on) scheme.primaryContainer.copy(alpha = 0.55f) else Color.Transparent,
+                    adminTween(180),
+                    label = "typeRow",
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .adminEntrance(index)
+                        .clip(AdminShapes.tile)
+                        .background(fill)
+                        .clickable { picked = config }
+                        .padding(end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = on, onClick = { picked = config })
+                    Text(config.name, style = MaterialTheme.typography.bodyLarge, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { picked?.let(onApply) }, enabled = picked != null) { Text(stringResource(Res.string.shifts_apply)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+        }
+    }
 }
 
 @Composable
 internal fun MoveShiftsDialog(data: ShiftsData, onApply: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     var millis by remember { mutableStateOf<Long?>(null) }
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.shifts_bulk_move)) },
-        text = {
-            EventDatePickerField(selectedDateMillis = millis, onDateSelected = { millis = it }, label = stringResource(Res.string.shifts_col_date))
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { millis?.let { onApply(Instant.ofEpochMilli(it).atZone(data.zone).toLocalDate()) } },
+        title = stringResource(Res.string.shifts_bulk_move),
+        actions = {
+            CancelAction()
+            Action(
+                text = stringResource(Res.string.shifts_move_confirm),
+                onClick = { millis?.let { m -> close { onApply(Instant.ofEpochMilli(m).atZone(data.zone).toLocalDate()) } } },
                 enabled = millis != null,
-            ) { Text(stringResource(Res.string.shifts_move_confirm)) }
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+    ) {
+        EventDatePickerField(selectedDateMillis = millis, onDateSelected = { millis = it }, label = stringResource(Res.string.shifts_col_date))
+    }
 }
 
 /** Copies the volunteers of an earlier night to [target], same type and venue, skipping those already there. */

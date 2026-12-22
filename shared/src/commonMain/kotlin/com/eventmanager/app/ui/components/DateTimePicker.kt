@@ -19,6 +19,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.eventmanager.app.data.utils.DateTimeUtils
 import java.util.*
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -181,27 +185,21 @@ internal fun EventDatePickerDialog(
     dismissButton: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    AlertDialog(
+    val scheme = MaterialTheme.colorScheme
+    AdminDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(Res.string.select_date)) },
-        text = {
-            DialogWindowFollowsScreenSize()
-            // The calendar has a fixed height (~460dp): on phones in landscape it ran off the
-            // bottom of the window with no way to reach the bottom rows or the buttons.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                content()
-            }
+        title = stringResource(Res.string.select_date),
+        maxWidth = 420.dp,
+        actions = {
+            dismissButton?.invoke()
+            confirmButton()
         },
-        confirmButton = confirmButton,
-        dismissButton = dismissButton,
-        // Without the platform width the dialog would otherwise touch the screen edges.
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    )
+    ) {
+        // The calendar paints its own container; give it the window's colour so it blends in.
+        MaterialTheme(colorScheme = scheme.copy(surfaceContainerHigh = scheme.surface)) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
+        }
+    }
 }
 
 @Composable
@@ -211,13 +209,17 @@ private fun TimePickerDialog(
     dismissButton: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(Res.string.select_time)) },
-        text = content,
-        confirmButton = confirmButton,
-        dismissButton = dismissButton
-    )
+        title = stringResource(Res.string.select_time),
+        maxWidth = 380.dp,
+        actions = {
+            dismissButton?.invoke()
+            confirmButton()
+        },
+    ) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
+    }
 }
 
 /**

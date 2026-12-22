@@ -37,18 +37,14 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,6 +99,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
+import com.eventmanager.app.ui.components.admin.AdminBottomSheet
+import com.eventmanager.app.ui.components.admin.AdminMenu
+import com.eventmanager.app.ui.components.admin.AdminMenuItem
 
 internal sealed interface PhoneScreen {
     data object Home : PhoneScreen
@@ -164,10 +163,7 @@ internal fun ShiftsPhoneLayout(
 
     val sheetJob = data.jobs.firstOrNull { it.id == sheetJobId }
     if (sheetJob != null) {
-        ModalBottomSheet(
-            onDismissRequest = { sheetJobId = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
+        AdminBottomSheet(onDismissRequest = { sheetJobId = null }) {
             PhoneShiftSheet(
                 job = sheetJob,
                 data = data,
@@ -461,10 +457,11 @@ private fun PhoneNight(
                     IconButton(onClick = { menu = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = stringResource(Res.string.shifts_more_actions))
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.shifts_add_shifts)) },
+                    AdminMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        AdminMenuItem(
+                            text = stringResource(Res.string.shifts_add_shifts),
                             onClick = { menu = false; actions.openAddDialog(day, null) },
+                            icon = Icons.Default.Add,
                         )
                     }
                 }

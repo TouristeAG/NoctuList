@@ -47,6 +47,8 @@ import com.eventmanager.app.data.utils.orionMandateChoiceApplies
 import java.text.Collator
 import java.text.SimpleDateFormat
 import java.util.*
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonState
 
 /**
  * The admin shifts page: by night, every shift or by volunteer on a wide screen, and the same in
@@ -136,198 +138,117 @@ fun AddJobDialog(
     }
 
     val isCompact = isCompactScreen()
-    val scrollState = rememberScrollState()
-    val isTabletDevice = isTablet()
-
-    Dialog(
-        onDismissRequest = { if (!saving) onDismiss() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .then(
-                    if (isTabletDevice) {
-                        Modifier
-                            .fillMaxSize()
-                            .padding(getTabletDialogScreenEdgeInset())
+    val confirmLabel = if (rows.size > 1) stringResource(Res.string.add_shift_confirm_count, rows.size) else stringResource(Res.string.add_job)
+    AdminDialog(
+        onDismissRequest = onDismiss,
+        title = if (isCompact) stringResource(Res.string.add_shift) else stringResource(Res.string.add_new_shift),
+        maxWidth = 680.dp,
+        dismissible = !saving,
+        actions = {
+            CancelAction(enabled = !saving)
+            Action(
+                text = confirmLabel,
+                state = if (saving) AdminButtonState.Loading else AdminButtonState.Idle,
+                enabled = !submitted && rows.isNotEmpty() && rows.all { it.isReady },
+                onClick = {
+                    if (saving || submitted) return@Action
+                    val shared = sharedDateTime.takeIf { useSharedDateTime }
+                    val newJobs = rows.mapNotNull { row ->
+                        row.toJob(selectedVenueName, shared, orionMandateChoice(row))
+                    }
+                    if (newJobs.size != rows.size) return@Action
+                    submitted = true
+                    if (newJobs.size == 1) {
+                        close { onConfirm(newJobs.first()) }
                     } else {
-                        Modifier
-                            .fillMaxWidth(0.92f)
-                            .fillMaxHeight(0.9f)
-                            .padding(16.dp)
+                        saving = true
+                        saveError = null
+                        onImportJobs(newJobs) { result ->
+                            saving = false
+                            result
+                                .onSuccess { close() }
+                                .onFailure { saveError = it.message ?: it.toString() }
+                        }
                     }
+                },
+            )
+        },
+    ) {
+        // Bulk import from a Google Docs/Sheets planning document or meeting minutes.
+        if (driveImportAvailable) {
+            DriveShiftImportEntry(
+                volunteers = volunteersAlphabetical,
+                jobTypeConfigs = jobTypeConfigs,
+                venues = venues,
+                defaultDateTime = sharedDateTime,
+                jobs = jobs,
+                onImport = onImportJobs,
+                onImported = onDismiss,
+            )
+        }
+
+        SharedImportSettingsCard(
+            selectedVenueName = selectedVenueName,
+            showVenueDropdown = showVenueDropdown,
+            onVenueDropdownChange = { showVenueDropdown = it },
+            onVenueSelected = { selectedVenueName = it },
+            venues = venues,
+            useSharedDateTime = useSharedDateTime,
+            onUseSharedDateTimeChange = { shared ->
+                // Each card starts from the date already picked, not the moment the dialog opened.
+                if (!shared) rows = rows.map { it.copy(dateTime = sharedDateTime) }
+                useSharedDateTime = shared
+            },
+            sharedDateTime = sharedDateTime,
+            onSharedDateTimeChanged = { sharedDateTime = it },
+        )
+
+        rows.forEach { row ->
+            key(row.key) {
+                DriveImportProfileCard(
+                    row = row,
+                    volunteers = volunteersAlphabetical,
+                    activeConfigs = activeJobTypeConfigs,
+                    showDateTime = !useSharedDateTime,
+                    onVolunteerChanged = { volunteer -> update(row.key) { it.copy(volunteer = volunteer) } },
+                    onJobTypeChanged = { config -> update(row.key) { it.copy(jobTypeConfig = config) } },
+                    onShiftTimeChanged = { time -> update(row.key) { it.copy(shiftTime = time) } },
+                    onDateTimeChanged = { millis -> update(row.key) { it.copy(dateTime = millis) } },
+                    onNotesChanged = { text -> update(row.key) { it.copy(notes = text) } },
+                    showOrionMandate = orionMandateChoice(row),
+                    onOutsideOrionMandateChanged = { outside ->
+                        update(row.key) { it.copy(outsideOrionMandate = outside) }
+                    },
+                    onRemove = { if (!saving) rows = rows.filterNot { it.key == row.key } },
+                    isDuplicateVolunteer = row.volunteer?.id in duplicateVolunteerIds,
+                    canRemove = rows.size > 1,
                 )
-        ) {
-            Card(
-                modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    // Header
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isCompact) stringResource(Res.string.add_shift) else stringResource(Res.string.add_new_shift),
-                            style = if (isTabletDevice) getTabletConstrainedTitleTypography() else getResponsiveTypography(),
-                            fontWeight = FontWeight.Bold
-                        )
-                        IconButton(onClick = onDismiss, enabled = !saving) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
-                        }
-                    }
-
-                    // Scrollable content
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(scrollState)
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (isCompact) 12.dp else 16.dp)
-                    ) {
-                        // Bulk import from a Google Docs/Sheets planning document or meeting minutes.
-                        if (driveImportAvailable) {
-                            DriveShiftImportEntry(
-                                volunteers = volunteersAlphabetical,
-                                jobTypeConfigs = jobTypeConfigs,
-                                venues = venues,
-                                defaultDateTime = sharedDateTime,
-                                jobs = jobs,
-                                onImport = onImportJobs,
-                                onImported = onDismiss,
-                            )
-                        }
-
-                        SharedImportSettingsCard(
-                            selectedVenueName = selectedVenueName,
-                            showVenueDropdown = showVenueDropdown,
-                            onVenueDropdownChange = { showVenueDropdown = it },
-                            onVenueSelected = { selectedVenueName = it },
-                            venues = venues,
-                            useSharedDateTime = useSharedDateTime,
-                            onUseSharedDateTimeChange = { shared ->
-                                // Each card starts from the date already picked, not the moment the dialog opened.
-                                if (!shared) rows = rows.map { it.copy(dateTime = sharedDateTime) }
-                                useSharedDateTime = shared
-                            },
-                            sharedDateTime = sharedDateTime,
-                            onSharedDateTimeChanged = { sharedDateTime = it },
-                        )
-
-                        rows.forEach { row ->
-                            key(row.key) {
-                                DriveImportProfileCard(
-                                    row = row,
-                                    volunteers = volunteersAlphabetical,
-                                    activeConfigs = activeJobTypeConfigs,
-                                    showDateTime = !useSharedDateTime,
-                                    onVolunteerChanged = { volunteer -> update(row.key) { it.copy(volunteer = volunteer) } },
-                                    onJobTypeChanged = { config -> update(row.key) { it.copy(jobTypeConfig = config) } },
-                                    onShiftTimeChanged = { time -> update(row.key) { it.copy(shiftTime = time) } },
-                                    onDateTimeChanged = { millis -> update(row.key) { it.copy(dateTime = millis) } },
-                                    onNotesChanged = { text -> update(row.key) { it.copy(notes = text) } },
-                                    showOrionMandate = orionMandateChoice(row),
-                                    onOutsideOrionMandateChanged = { outside ->
-                                        update(row.key) { it.copy(outsideOrionMandate = outside) }
-                                    },
-                                    onRemove = { if (!saving) rows = rows.filterNot { it.key == row.key } },
-                                    isDuplicateVolunteer = row.volunteer?.id in duplicateVolunteerIds,
-                                    canRemove = rows.size > 1,
-                                )
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                val previous = rows.lastOrNull()
-                                rows = rows + DriveImportRowFactory.manualRow(
-                                    key = "manual_$nextRowKey",
-                                    previous = previous,
-                                    defaultDateTime = previous?.dateTime ?: sharedDateTime,
-                                )
-                                nextRowKey += 1
-                            },
-                            enabled = !saving,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(Res.string.add_shift_add_volunteer))
-                        }
-                        Spacer(Modifier.height(4.dp))
-                    }
-
-                    // Action buttons
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        saveError?.let {
-                            Text(
-                                text = it + "\n" + stringResource(Res.string.add_shift_batch_failed),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = onDismiss,
-                                enabled = !saving,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(stringResource(Res.string.cancel))
-                            }
-
-                            Button(
-                                onClick = {
-                                    if (saving || submitted) return@Button
-                                    val shared = sharedDateTime.takeIf { useSharedDateTime }
-                                    val newJobs = rows.mapNotNull { row ->
-                                        row.toJob(selectedVenueName, shared, orionMandateChoice(row))
-                                    }
-                                    if (newJobs.size != rows.size) return@Button
-                                    submitted = true
-                                    if (newJobs.size == 1) {
-                                        onConfirm(newJobs.first())
-                                    } else {
-                                        saving = true
-                                        saveError = null
-                                        onImportJobs(newJobs) { result ->
-                                            saving = false
-                                            result
-                                                .onSuccess { onDismiss() }
-                                                .onFailure { saveError = it.message ?: it.toString() }
-                                        }
-                                    }
-                                },
-                                enabled = !saving && !submitted && rows.isNotEmpty() && rows.all { it.isReady },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                if (saving) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                Text(
-                                    if (rows.size > 1) stringResource(Res.string.add_shift_confirm_count, rows.size)
-                                    else stringResource(Res.string.add_job)
-                                )
-                            }
-                        }
-                    }
-                }
             }
+        }
+
+        OutlinedButton(
+            onClick = {
+                val previous = rows.lastOrNull()
+                rows = rows + DriveImportRowFactory.manualRow(
+                    key = "manual_$nextRowKey",
+                    previous = previous,
+                    defaultDateTime = previous?.dateTime ?: sharedDateTime,
+                )
+                nextRowKey += 1
+            },
+            enabled = !saving,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(Res.string.add_shift_add_volunteer))
+        }
+        saveError?.let {
+            Text(
+                text = it + "\n" + stringResource(Res.string.add_shift_batch_failed),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

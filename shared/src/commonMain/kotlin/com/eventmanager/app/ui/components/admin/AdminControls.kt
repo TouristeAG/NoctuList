@@ -242,9 +242,10 @@ fun <T> PillPicker(
                 modifier = Modifier.padding(start = 4.dp).size(20.dp).graphicsLayer { rotationZ = arrow },
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AdminMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
-                DropdownMenuItem(text = { Text(optionLabel(option)) }, onClick = { onPick(option); open = false })
+                val text = optionLabel(option)
+                AdminMenuItem(text = text, onClick = { onPick(option); open = false }, selected = text == value)
             }
         }
     }
@@ -338,7 +339,7 @@ fun AdminAddButton(
                 Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
+        AdminMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
     }
 }
 
