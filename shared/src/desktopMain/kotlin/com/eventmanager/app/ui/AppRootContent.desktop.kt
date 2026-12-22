@@ -3,6 +3,7 @@ package com.eventmanager.app.ui
 import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
+import com.eventmanager.app.ui.screens.dashboard.DashboardDesktopScreen
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomFlow
 import com.eventmanager.app.ui.screens.photobooth.PhotoBoothSpace
 import androidx.compose.animation.AnimatedContent
@@ -794,22 +795,18 @@ actual fun AppRootContent(
                                     )
                                 }
                                 else -> when (visibleAdminTab(selectedTab, adminTabs)) {
-                                    AdminTab.Dashboard -> DashboardScreen(
+                                    AdminTab.Dashboard -> DashboardDesktopScreen(
                                         guests = guests,
                                         volunteers = volunteers,
                                         jobs = jobs,
                                         venues = venues,
                                         jobTypeConfigs = jobTypeConfigs,
                                         viewModel = viewModel,
-                                        isPhone = false,
-                                        onLogout = {
-                                            showWelcome = true
-                                            showAdminAuth = false
-                                            selectedTab = AdminTab.Dashboard.index
-                                        },
+                                        settings = settingsManager,
+                                        adminTabs = adminTabs,
+                                        onOpenTab = { selectedTab = it.index },
                                         onOpenPosReport = { showPosAccountingReport = true },
                                         onOpenGuestListPdf = { showGuestListPdf = true },
-                                        modifier = Modifier.fillMaxSize()
                                     )
                                     AdminTab.Guests -> DesktopGuestListWithViewModel(viewModel, searchFocusTick)
                                     AdminTab.Volunteers -> VolunteerScreen(

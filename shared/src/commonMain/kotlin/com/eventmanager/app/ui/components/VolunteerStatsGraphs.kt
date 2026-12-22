@@ -79,13 +79,11 @@ fun VolunteerActivityExtraGraphs(
     val recency3090 = stringResource(Res.string.stats_recency_30_90)
     val recency90365 = stringResource(Res.string.stats_recency_90_365)
     val recencyInactive = stringResource(Res.string.stats_recency_inactive)
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    StatsGroup {
         StatsBarCard(
             title = stringResource(Res.string.stats_shift_recency),
             description = stringResource(Res.string.stats_shift_recency_description),
+            timed = false,
             icon = Icons.Default.History,
             bars = stats.recencyHistogram.toBarItems(
                 colorFor = { _, index -> SlicePalette[index % SlicePalette.size] },
@@ -143,10 +141,7 @@ fun VolunteerShiftDetailGraphs(
     val emptyText = stringResource(Res.string.stats_no_volunteer_data)
     val profitedLabel = stringResource(Res.string.shift_time_evening_profited)
     val nonProfitedLabel = stringResource(Res.string.shift_time_evening_non_profited)
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    StatsGroup {
         val jobTypeSeries = stats.shiftsByJobType.mapIndexed { index, series ->
             val label = when (series.key) {
                 VolunteerDashboardStats.OTHER_KEY -> otherLabel
@@ -221,13 +216,11 @@ fun VolunteerRankGraphs(
         VolunteerDashboardStats.RANK_VETERAN -> veteranLabel
         else -> rankOtherLabel
     }
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    StatsGroup {
         StatsPieCard(
             title = stringResource(Res.string.stats_rank_distribution),
             description = rankStringResource(Res.string.stats_rank_distribution_description),
+            timed = false,
             icon = Icons.Default.MilitaryTech,
             slices = stats.rankPie.toPieSlices(
                 colorFor = { item, _ -> RankColors[item.key] ?: SlicePalette.last() },
@@ -261,10 +254,7 @@ fun GuestListExtraGraphs(
 ) {
     val emptyText = stringResource(Res.string.stats_no_volunteer_data)
     val otherLabel = stringResource(Res.string.pos_stats_other_products)
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    StatsGroup {
         PosHighlightCard(
             title = stringResource(Res.string.stats_future_entry_pool),
             icon = Icons.Default.ConfirmationNumber,
@@ -276,6 +266,7 @@ fun GuestListExtraGraphs(
         StatsBarCard(
             title = stringResource(Res.string.stats_temporary_guests),
             description = stringResource(Res.string.stats_temporary_guests_description),
+            timed = false,
             icon = Icons.Default.TheaterComedy,
             bars = stats.temporaryGuestsByEvent.mapIndexed { index, bucket ->
                 StatsBarItem(
