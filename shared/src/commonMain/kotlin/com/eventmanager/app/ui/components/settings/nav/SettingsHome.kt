@@ -175,7 +175,8 @@ fun SettingsHome(
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
+        // Ends above the admin's floating buttons.
+        Spacer(Modifier.height(com.eventmanager.app.ui.components.admin.adminBottomPadding(8.dp)))
     }
 }
 

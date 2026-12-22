@@ -759,6 +759,7 @@ actual fun AppRootContent(
                                 // The QR button covers the bottom-left 72 dp of every page.
                                 com.eventmanager.app.ui.components.admin.LocalAdminBottomInset provides 80.dp,
                                 com.eventmanager.app.ui.components.admin.LocalAdminFloatingButtons provides adminFloatingButtons,
+                                com.eventmanager.app.ui.components.admin.LocalAdminMotion provides pageAnimationsEnabled,
                             ) {
                             when {
                                 showJobTypeManagement -> DesktopJobTypeManagement(viewModel) { showJobTypeManagement = false }

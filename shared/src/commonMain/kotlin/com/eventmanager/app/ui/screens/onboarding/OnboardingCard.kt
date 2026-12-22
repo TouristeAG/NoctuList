@@ -130,7 +130,7 @@ fun OnboardingCard(
     val dark = scheme.surface.luminance() < 0.5f
     val shown = name.ifBlank { stringResource(Res.string.onboarding_no_name) }
     val unseen = !person.seen
-    val outline by animateColorAsState(if (selecting && selected) scheme.primary else Color.Transparent)
+    val outline by animateColorAsState(if (selecting && selected) scheme.primary else Color.Transparent, com.eventmanager.app.ui.components.admin.adminTween(180))
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -278,9 +278,9 @@ private fun AccountLabel(account: AccountDisplay, modifier: Modifier = Modifier,
 @Composable
 private fun SelectMark(selected: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    val fill by animateColorAsState(if (selected) scheme.primary else Color.Transparent)
-    val ring by animateColorAsState(if (selected) scheme.primary else scheme.outline)
-    val tick by animateFloatAsState(if (selected) 1f else 0f)
+    val fill by animateColorAsState(if (selected) scheme.primary else Color.Transparent, com.eventmanager.app.ui.components.admin.adminTween(180))
+    val ring by animateColorAsState(if (selected) scheme.primary else scheme.outline, com.eventmanager.app.ui.components.admin.adminTween(180))
+    val tick by animateFloatAsState(if (selected) 1f else 0f, com.eventmanager.app.ui.components.admin.adminSpring(stiffness = 500f))
     Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
         Box(
             Modifier

@@ -2260,7 +2260,8 @@ actual fun SettingsScreen(
             .weight(1f)
             .verticalScroll(if (settingsPaged) pageScroll else rememberScrollState())
             .settingsAnchorContent(anchorRegistry)
-            .padding(16.dp)
+            // Ends above the floating QR scanner and sync pill.
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = com.eventmanager.app.ui.components.admin.adminBottomPadding(16.dp))
             .then(
                 if (settingsPaged) {
                     Modifier.settingsPageEnter(key = shownTarget?.page, animated = navAnimated)

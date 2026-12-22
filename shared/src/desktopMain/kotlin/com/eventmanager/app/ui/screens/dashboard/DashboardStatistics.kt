@@ -279,6 +279,8 @@ private fun Chapters(chapters: List<Chapter>, padding: Dp, onOpen: (Int, OpenedS
                     }
                 }
             }
+            // Ends above the QR button at the bottom left.
+            Spacer(Modifier.height(com.eventmanager.app.ui.components.admin.LocalAdminBottomInset.current))
         }
     }
 }

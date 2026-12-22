@@ -192,7 +192,7 @@ private fun NothingToDraw(title: String, plot: Dp) {
     // Charts take a moment to calculate; the message must not flash before them.
     var late by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(500); late = true }
-    val alpha by animateFloatAsState(if (late) 1f else 0f, label = "nothingToDraw")
+    val alpha by animateFloatAsState(if (late) 1f else 0f, com.eventmanager.app.ui.components.admin.adminTween(220), label = "nothingToDraw")
     Column(Modifier.fillMaxWidth().padding(20.dp).graphicsLayer { this.alpha = alpha }) {
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Box(Modifier.fillMaxWidth().height(plot), contentAlignment = Alignment.Center) {

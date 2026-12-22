@@ -234,7 +234,8 @@ internal fun DashboardFrame(
             } else {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PagePadding)) {
                     today()
-                    Spacer(Modifier.height(28.dp))
+                    // Ends above the QR button at the bottom left.
+                    Spacer(Modifier.height(com.eventmanager.app.ui.components.admin.adminBottomPadding(12.dp)))
                 }
             }
         }

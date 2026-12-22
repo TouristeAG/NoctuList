@@ -2,7 +2,6 @@ package com.eventmanager.app.ui.screens.dashboard
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -31,25 +30,16 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
+import com.eventmanager.app.ui.components.admin.LocalAdminMotion as LocalShiftsMotion
+import com.eventmanager.app.ui.components.admin.adminEntrance
 import kotlin.math.roundToInt
 
-private val Glide = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+// Same easing as every admin page.
+private val Glide = com.eventmanager.app.ui.components.admin.AdminEasing
 
-/** A block rises into place when the page opens, each one a little after the previous. */
+/** A block rises into place when the page opens, each one a little after the previous: the admin entrance. */
 @Composable
-internal fun Modifier.riseIn(order: Int): Modifier {
-    val motion = LocalShiftsMotion.current
-    val shown = remember { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(Unit) { shown.animateTo(1f, tween(560, delayMillis = order * 55, easing = Glide)) }
-    return graphicsLayer {
-        alpha = shown.value
-        translationY = (1f - shown.value) * 24.dp.toPx()
-        val scale = 0.985f + 0.015f * shown.value
-        scaleX = scale
-        scaleY = scale
-    }
-}
+internal fun Modifier.riseIn(order: Int): Modifier = this.adminEntrance(order)
 
 /** Gives a little under the finger and lifts slightly under the pointer. */
 @Composable
