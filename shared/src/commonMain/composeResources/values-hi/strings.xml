@@ -4328,4 +4328,11 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="dashboard_category_products_info">इस श्रेणी में खरीदी गई वस्तुएँ</string>
     <string name="dashboard_highest_purchase">केवल क्रेडिट से की गई सबसे बड़ी खरीदारी</string>
     <string name="dashboard_highest_purchase_empty">इस अवधि में केवल क्रेडिट से कोई खरीदारी नहीं</string>
+    <string name="nav_invites">मेहमान</string>
+    <string name="gl_manage">प्रबंधन</string>
+    <string name="gi_new_list">नई सूची</string>
+    <string name="gi_to_review">समीक्षा हेतु</string>
+    <string name="gl_pdf">PDF</string>
+    <string name="gi_contact">संपर्क: %1$s</string>
+    <string name="gi_no_permanent">अभी कोई स्थायी अतिथि नहीं।</string>
 </resources>

@@ -528,7 +528,7 @@ actual fun AppRootContent(
                     DesktopNavigationHooks.openSettingsTab = if (inAdmin) {
                         { selectedTab = AdminTab.Settings.index }
                     } else null
-                    DesktopNavigationHooks.focusListSearch = if (inAdmin && selectedTab in listOf(AdminTab.Guests.index, AdminTab.Volunteers.index)) {
+                    DesktopNavigationHooks.focusListSearch = if (inAdmin && selectedTab in listOf(AdminTab.Guests.index, AdminTab.Invites.index, AdminTab.Volunteers.index)) {
                         { searchFocusTick++ }
                     } else null
                     DesktopNavigationHooks.dismissOverlay = {
@@ -695,7 +695,7 @@ actual fun AppRootContent(
                         delay(250)
                         when (visibleAdminTab(selectedTab, adminTabs)) {
                             AdminTab.Dashboard -> viewModel.syncGuestsWithTargetedUpdates()
-                            AdminTab.Guests -> viewModel.syncGuestsWithTargetedUpdates()
+                            AdminTab.Guests, AdminTab.Invites -> viewModel.syncGuestsWithTargetedUpdates()
                             AdminTab.Volunteers -> viewModel.syncVolunteersWithTargetedUpdates()
                             AdminTab.Shifts -> viewModel.syncJobsWithTargetedUpdates()
                             AdminTab.Benefits -> {
@@ -828,7 +828,12 @@ actual fun AppRootContent(
                                         onOpenPosReport = { showPosAccountingReport = true },
                                         onOpenGuestListPdf = { showGuestListPdf = true },
                                     )
-                                    AdminTab.Guests -> DesktopGuestListWithViewModel(viewModel, searchFocusTick)
+                                    AdminTab.Guests -> DesktopGuestListWithViewModel(
+                                        viewModel, searchFocusTick,
+                                        onOpenInvites = { selectedTab = AdminTab.Invites.index },
+                                        onOpenPdf = { showGuestListPdf = true },
+                                    )
+                                    AdminTab.Invites -> DesktopGuestListWithViewModel(viewModel, searchFocusTick, invitesPage = true)
                                     AdminTab.Volunteers -> VolunteerScreen(
                                         volunteers = volunteers,
                                         volunteerJobs = jobs,
@@ -1542,7 +1547,10 @@ private fun DesktopBilleterieFlow(
 private fun DesktopGuestListWithViewModel(
     viewModel: EventManagerViewModel,
     searchFocusTick: Int = 0,
-    readOnly: Boolean = false
+    readOnly: Boolean = false,
+    invitesPage: Boolean = false,
+    onOpenInvites: (() -> Unit)? = null,
+    onOpenPdf: (() -> Unit)? = null,
 ) {
     val guests by viewModel.guests.collectAsState()
     val volunteers by viewModel.volunteers.collectAsState()
@@ -1571,7 +1579,10 @@ private fun DesktopGuestListWithViewModel(
         onRefreshTemporaryGuests = { viewModel.refreshTemporaryGuests() },
         onConfirmEntry = { job, invites -> scope.launch { viewModel.markBenefitAsUsed(job, invites) } },
         searchFocusTick = searchFocusTick,
-        viewModel = viewModel
+        viewModel = viewModel,
+        invitesPage = invitesPage,
+        onOpenInvites = onOpenInvites,
+        onOpenPdf = onOpenPdf,
     )
 }
 

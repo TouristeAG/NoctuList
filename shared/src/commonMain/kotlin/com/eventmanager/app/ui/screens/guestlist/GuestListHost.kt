@@ -50,6 +50,11 @@ internal fun GuestListHost(
     onUpdateGuest: (Guest) -> Unit,
     onDeleteGuest: (Guest) -> Unit,
     phone: Boolean? = null,
+    invitesPage: Boolean = false,
+    onOpenInvites: (() -> Unit)? = null,
+    onOpenPdf: (() -> Unit)? = null,
+    temporaryAddMenu: List<AddMenuEntry> = emptyList(),
+    onAddTemporary: (() -> Unit)? = null,
 ) {
     val offsetHours = remember(settings) { settings.getDateChangeOffsetHours() }
     val today = rememberGuestListEffectiveToday(zone = GuestListDefaultZoneId, offsetHours = offsetHours)
@@ -86,6 +91,11 @@ internal fun GuestListHost(
         onAdd = onAdd,
         readOnly = readOnly,
         onHistory = onHistory,
+        mode = if (invitesPage) GuestListMode.Invites else GuestListMode.Result,
+        onAddTemporary = onAddTemporary,
+        temporaryAddMenu = temporaryAddMenu,
+        onOpenInvites = onOpenInvites,
+        onOpenPdf = onOpenPdf,
     )
 
     ProvideAdminMotion(settings) {

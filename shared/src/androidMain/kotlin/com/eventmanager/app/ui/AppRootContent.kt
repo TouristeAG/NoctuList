@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.HowToReg
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.LocalBar
@@ -1079,7 +1080,7 @@ actual fun AppRootContent(
                         viewModel.refreshVenuesForPeopleCounterQuietly()
                     }
                 }
-                1 -> viewModel.syncGuestsWithTargetedUpdates() // Enter Guest List
+                1, AdminTab.Invites.index -> viewModel.syncGuestsWithTargetedUpdates() // Enter Guest List or Invité·e·s
                 2 -> viewModel.syncVolunteersWithTargetedUpdates() // Enter Volunteers
                 3 -> viewModel.syncJobsWithTargetedUpdates() // Enter Jobs
                 4 -> {
@@ -1123,6 +1124,7 @@ actual fun AppRootContent(
                                 val (labelRes, icon) = when (tab) {
                                     AdminTab.Dashboard -> R.string.nav_dashboard to Icons.Default.Home
                                     AdminTab.Guests -> R.string.nav_guests to Icons.Default.Person
+                                    AdminTab.Invites -> R.string.nav_invites to Icons.Default.PersonAdd
                                     AdminTab.Volunteers -> R.string.nav_volunteers to Icons.Default.Group
                                     AdminTab.Shifts -> R.string.nav_shifts to Icons.Default.Build
                                     AdminTab.Benefits -> R.string.nav_benefits to Icons.Default.Star
@@ -1215,6 +1217,7 @@ actual fun AppRootContent(
                                 val (labelRes, icon) = when (tab) {
                                     AdminTab.Dashboard -> R.string.nav_dashboard to Icons.Default.Home
                                     AdminTab.Guests -> R.string.nav_guests to Icons.Default.Person
+                                    AdminTab.Invites -> R.string.nav_invites to Icons.Default.PersonAdd
                                     AdminTab.Volunteers -> R.string.nav_volunteers to Icons.Default.Group
                                     AdminTab.Shifts -> R.string.nav_shifts to Icons.Default.Build
                                     AdminTab.Benefits -> R.string.nav_benefits to Icons.Default.Star
@@ -1531,7 +1534,10 @@ if (pageAnimationsEnabled) {
                                     onOpenGuestListPdf = { showGuestListPdf = true },
                                 )
                             }
-                            screenState == "tab:1" -> key("guest_list") { GuestListScreenWithViewModel(viewModel) }
+                            screenState == "tab:1" -> key("guest_list") {
+                                GuestListScreenWithViewModel(viewModel, onOpenInvites = { selectedTab = AdminTab.Invites.index }, onOpenPdf = { showGuestListPdf = true })
+                            }
+                            screenState == "tab:7" -> key("invites") { GuestListScreenWithViewModel(viewModel, invitesPage = true) }
                             screenState == "tab:2" -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                             screenState == "tab:3" -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
                             screenState == "tab:4" -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerBenefits = it } }
@@ -1663,7 +1669,10 @@ if (pageAnimationsEnabled) {
                                 onOpenGuestListPdf = { showGuestListPdf = true },
                             )
                         }
-                        selectedTab == 1 -> key("guest_list") { GuestListScreenWithViewModel(viewModel) }
+                        selectedTab == 1 -> key("guest_list") {
+                            GuestListScreenWithViewModel(viewModel, onOpenInvites = { selectedTab = AdminTab.Invites.index }, onOpenPdf = { showGuestListPdf = true })
+                        }
+                        selectedTab == AdminTab.Invites.index -> key("invites") { GuestListScreenWithViewModel(viewModel, invitesPage = true) }
                         selectedTab == 2 -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                         selectedTab == 3 -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
                         selectedTab == 4 -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerBenefits = it } }
@@ -2731,7 +2740,10 @@ fun StatCardV2(
 @Composable
 fun GuestListScreenWithViewModel(
     viewModel: EventManagerViewModel,
-    readOnly: Boolean = false
+    readOnly: Boolean = false,
+    invitesPage: Boolean = false,
+    onOpenInvites: (() -> Unit)? = null,
+    onOpenPdf: (() -> Unit)? = null,
 ) {
     val guests by viewModel.guests.collectAsState()
     val volunteers by viewModel.volunteers.collectAsState()
@@ -2815,7 +2827,10 @@ fun GuestListScreenWithViewModel(
                 }
             }
         },
-        viewModel = viewModel
+        viewModel = viewModel,
+        invitesPage = invitesPage,
+        onOpenInvites = onOpenInvites,
+        onOpenPdf = onOpenPdf,
     )
 }
 

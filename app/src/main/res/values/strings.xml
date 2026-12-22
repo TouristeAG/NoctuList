@@ -1463,4 +1463,5 @@
     <string name="cloakroom_management_title">Cloakroom</string>
     <string name="cloakroom_management_description">NFC cards of each venue</string>
     <string name="manage_cloakroom">Manage cards</string>
+    <string name="nav_invites">Guests</string>
 </resources>

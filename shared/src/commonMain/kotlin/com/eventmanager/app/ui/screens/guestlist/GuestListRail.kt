@@ -32,13 +32,11 @@ import com.eventmanager.app.ui.screens.shifts.ShiftsLocale
 import com.eventmanager.app.ui.screens.shifts.countText
 import org.jetbrains.compose.resources.stringResource
 
-/** The quiet column next to the table: the day in numbers, the requests and the day's lists. */
+/** The quiet column next to the Guest-List table: the day's temporary lists. */
 @Composable
-internal fun SideRail(data: GuestListData, state: GuestListState, extras: GuestListExtras, actions: GuestListActions, modifier: Modifier = Modifier) {
+internal fun SideRail(data: GuestListData, state: GuestListState, actions: GuestListActions, modifier: Modifier = Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DaySummaryCard(data, state)
-        if (extras.pending.isNotEmpty()) PendingCard(extras.pending, actions, Modifier.fillMaxWidth())
-        DayListsCard(data, state)
+        DayListsCard(data, state, onManage = actions.onOpenInvites)
         // Room to scroll the last card above the shell's floating buttons.
         Spacer(Modifier.height(adminBottomPadding(0.dp)))
     }
@@ -68,61 +66,17 @@ private fun RailTitle(text: String) {
 }
 
 @Composable
-private fun DaySummaryCard(data: GuestListData, state: GuestListState) {
-    val scheme = MaterialTheme.colorScheme
-    val temps = data.temporariesOn(state.day)
-    val entered = temps.count { it.temporaryEntryValidated }
-    val isToday = state.day == data.today
-    val invitations = data.invitationsOn(state.day)
-    RailCard {
-        RailTitle(shortDate(state.day, data.today).replaceFirstChar { it.titlecase(ShiftsLocale.current) })
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(data.countOn(state.day).toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.popOn(data.countOn(state.day)))
-                    if (invitations > 0) {
-                        Spacer(Modifier.width(6.dp))
-                        Text("+$invitations", style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
-                    }
-                }
-                Text(stringResource(Res.string.gl_rail_can_enter), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(temps.size.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.popOn(temps.size))
-                Text(stringResource(Res.string.gl_rail_temporaries), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            }
-        }
-        // Entries only mean something for today's temporaries.
-        if (isToday && temps.isNotEmpty()) {
-            val allIn = entered == temps.size
-            Row {
-                Text(
-                    stringResource(if (allIn) Res.string.gl_all_in else Res.string.gl_rail_entered),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (allIn) positiveColor() else scheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(stringResource(Res.string.gl_rail_entered_value, entered, temps.size), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.popOn(entered))
-            }
-            val progress = animatedProgress(entered.toFloat() / temps.size)
-            LinearProgressIndicator(
-                progress = { progress },
-                color = positiveColor(),
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
-                trackColor = scheme.onSurface.copy(alpha = 0.08f),
-                drawStopIndicator = {},
-            )
-        }
-    }
-}
-
-@Composable
-private fun DayListsCard(data: GuestListData, state: GuestListState) {
+private fun DayListsCard(data: GuestListData, state: GuestListState, onManage: (() -> Unit)?) {
     val scheme = MaterialTheme.colorScheme
     val lists = data.listsOn(state.day)
     val isToday = state.day == data.today
     RailCard {
-        RailTitle(stringResource(Res.string.gl_rail_lists))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { RailTitle(stringResource(Res.string.gl_rail_lists)) }
+            if (onManage != null) TextButton(onClick = onManage, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(stringResource(Res.string.gl_manage), style = MaterialTheme.typography.labelLarge)
+            }
+        }
         if (lists.isEmpty()) Text(stringResource(Res.string.gl_rail_no_list), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         lists.forEach { list ->
             // A click shows only this list's people.

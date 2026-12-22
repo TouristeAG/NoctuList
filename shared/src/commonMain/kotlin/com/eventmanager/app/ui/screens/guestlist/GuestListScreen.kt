@@ -24,6 +24,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -110,6 +111,10 @@ internal class GuestListState(initialDay: LocalDate, initialFilter: GuestFilter,
     var pendingRemove by mutableStateOf<List<Guest>?>(null)
     var discountFor by mutableStateOf<List<Guest>?>(null)
     var celebrate by mutableStateOf(0)
+    /** Invité·e·s page: the open tab. */
+    var tab by mutableStateOf(InvitesTab.Permanent)
+    /** Guest-List: only the temporaries whose name is on two lists of the day. */
+    var onlyDuplicates by mutableStateOf(false)
 
     fun toggle(key: String) { checked = if (key in checked) checked - key else checked + key }
 }
@@ -137,7 +142,9 @@ internal fun guestGroups(data: GuestListData, state: GuestListState, extras: Gue
             guest.nfcCardUid.contains(q, true) || guest.temporaryArtistName.contains(q, true)
     }
     // A search looks through every day; otherwise only the chosen day's temporaries are shown.
-    val temps = (if (q.isEmpty()) data.temporariesOn(state.day) else data.temporariesByDay.values.flatten().sortedBy { it.temporaryEventDate }).filter(::matches)
+    val temps = (if (q.isEmpty()) data.temporariesOn(state.day) else data.temporariesByDay.values.flatten().sortedBy { it.temporaryEventDate })
+        .filter(::matches)
+        .filter { !state.onlyDuplicates || data.isDuplicate(it, state.day) }
     val perms = data.permanents.filter(::matches)
     val vols = data.volunteerGuests.filter(::matches)
     val tempMeta = if (temps.isEmpty()) stringResource(Res.string.gl_none_this_day) else countText(temps.size, Res.string.gl_people_one, Res.string.gl_people_other)
@@ -173,7 +180,10 @@ internal fun GuestListPage(
     searchFocusTick: Int = 0,
     phone: Boolean? = null,
 ) {
-    val state = remember { GuestListState(data.today, GuestFilter.All, extras.initialSort) }
+    val invites = actions.mode == GuestListMode.Invites
+    val state = remember { GuestListState(data.today, if (invites) GuestFilter.Permanent else GuestFilter.All, extras.initialSort) }
+    // The Invité·e·s tabs are the list filter: Permanent·e·s or Temporaires, never the volunteers.
+    if (invites) state.filter = if (state.tab == InvitesTab.Permanent) GuestFilter.Permanent else GuestFilter.Temporary
     // Follow midnight (with the day-change offset) when the admin stays on today.
     var lastToday by remember { mutableStateOf(data.today) }
     LaunchedEffect(data.today) {
@@ -196,8 +206,12 @@ internal fun GuestListPage(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val usePhone = phone ?: (maxWidth < 700.dp)
-        if (usePhone) GuestListPhoneLayout(data, actions, extras, state, searchFocusTick)
-        else GuestListWideLayout(data, actions, extras, state, searchFocusTick)
+        when {
+            invites && usePhone -> InvitesPhoneLayout(data, actions, extras, state, searchFocusTick)
+            invites -> InvitesWideLayout(data, actions, extras, state, searchFocusTick)
+            usePhone -> GuestListPhoneLayout(data, actions, extras, state, searchFocusTick)
+            else -> GuestListWideLayout(data, actions, extras, state, searchFocusTick)
+        }
         ConfettiBurst(state.celebrate, Modifier.matchParentSize())
     }
 
@@ -268,14 +282,15 @@ internal fun GuestListWideLayout(
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     TopBar(state, actions, searchFocusTick)
                     WeekStrip(data, state, compact = false)
-                    if (!rail && extras.pending.isNotEmpty()) PendingCard(extras.pending, actions, Modifier.fillMaxWidth())
+                    DaySummaryBand(data, state, extras, compact = false)
+                    ResultShortcuts(data, state, extras, actions)
                     FilterRow(data, state, extras)
                     GlassCard(Modifier.weight(1f).fillMaxWidth()) {
                         GuestTable(data, actions, extras, state, groups)
                     }
                     BulkBarAnimated(actions, state, groups)
                 }
-                if (rail) SideRail(data, state, extras, actions, Modifier.width(280.dp).fillMaxHeight())
+                if (rail) SideRail(data, state, actions, Modifier.width(280.dp).fillMaxHeight())
             }
         }
     }
@@ -294,8 +309,30 @@ private fun TopBar(state: GuestListState, actions: GuestListActions, searchFocus
             placeholder = stringResource(Res.string.gl_search),
             modifier = Modifier.width(300.dp).focusRequester(focus),
         )
-        HistoryButton(actions)
-        if (!actions.readOnly) AddButton(actions)
+        PdfButton(actions)
+    }
+}
+
+/** The Guest-List's only action: the printable list. */
+@Composable
+internal fun PdfButton(actions: GuestListActions, compact: Boolean = false) {
+    val onPdf = actions.onOpenPdf ?: return
+    val label = stringResource(Res.string.gl_pdf)
+    if (compact) {
+        AdminHeaderAction(Icons.Default.Print, label, onPdf)
+        return
+    }
+    OutlinedButton(
+        onClick = onPdf,
+        shape = AdminShapes.pill,
+        border = BorderStroke(1.dp, adminBorderColor()),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = adminFieldColor(), contentColor = MaterialTheme.colorScheme.onSurface),
+        contentPadding = PaddingValues(horizontal = 14.dp),
+        modifier = Modifier.height(44.dp),
+    ) {
+        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, maxLines = 1)
     }
 }
 
@@ -438,7 +475,7 @@ internal fun GuestFilters(data: GuestListData, state: GuestListState, extras: Gu
 }
 
 @Composable
-private fun FilterRow(data: GuestListData, state: GuestListState, extras: GuestListExtras) {
+internal fun FilterRow(data: GuestListData, state: GuestListState, extras: GuestListExtras) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         GuestFilters(data, state, extras, withCounts = true, modifier = Modifier.weight(1f))
         ViewButton(state, extras, compact = false)
@@ -522,7 +559,7 @@ private val ColDiscount = 80.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GuestTable(data: GuestListData, actions: GuestListActions, extras: GuestListExtras, state: GuestListState, groups: List<GuestGroup>) {
+internal fun GuestTable(data: GuestListData, actions: GuestListActions, extras: GuestListExtras, state: GuestListState, groups: List<GuestGroup>) {
     val scheme = MaterialTheme.colorScheme
     val motion = adminMotionOn()
     val replay = Triple(state.day, state.filter, state.venue)
@@ -638,7 +675,7 @@ private fun GuestRow(guest: Guest, data: GuestListData, actions: GuestListAction
         ) {
             Row(Modifier.weight(0.6f).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The avatar is the select box: a click ticks it, the pointer hints at it.
-                GuestAvatar(name, data.volunteerOf(guest), size = 36.dp, checked = checked, selectLabel = stringResource(Res.string.gl_select_one, name), onSelect = if (actions.readOnly) null else ({ state.toggle(key) }))
+                GuestAvatar(name, data.volunteerOf(guest), size = 36.dp, checked = checked, selectLabel = stringResource(Res.string.gl_select_one, name), onSelect = if (actions.canSelect) ({ state.toggle(key) }) else null)
                 GuestNameLines(guest, data, state, Modifier.weight(1f))
             }
             Text(
@@ -699,7 +736,7 @@ private fun NumCell(text: String, modifier: Modifier) {
 }
 
 @Composable
-private fun BulkBarAnimated(actions: GuestListActions, state: GuestListState, groups: List<GuestGroup>) {
+internal fun BulkBarAnimated(actions: GuestListActions, state: GuestListState, groups: List<GuestGroup>) {
     val motion = adminMotionOn()
     val chosen = groups.flatMap { it.rows }.filter { guestKey(it) in state.checked }.distinctBy { guestKey(it) }
     AnimatedVisibility(visible = chosen.isNotEmpty(), enter = barEnter(motion), exit = barExit(motion)) {
@@ -784,7 +821,7 @@ internal fun PendingCard(pending: List<PendingItem>, actions: GuestListActions, 
 }
 
 @Composable
-private fun PendingRow(item: PendingItem, actions: GuestListActions, onAccepted: () -> Unit) {
+internal fun PendingRow(item: PendingItem, actions: GuestListActions, onAccepted: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     HorizontalDivider(color = adminBorderColor())
     Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

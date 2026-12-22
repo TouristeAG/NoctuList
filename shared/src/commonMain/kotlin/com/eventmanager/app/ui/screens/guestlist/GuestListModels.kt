@@ -2,6 +2,15 @@ package com.eventmanager.app.ui.screens.guestlist
 
 import com.eventmanager.app.data.models.Guest
 
+/**
+ * Which page the shared body draws. [Result] is the Guest-List: who may enter, everyone together,
+ * read only. [Invites] manages the permanent and temporary guests, one tab each.
+ */
+internal enum class GuestListMode { Result, Invites }
+
+/** The two tabs of the Invité·e·s page. */
+internal enum class InvitesTab { Permanent, Temporary }
+
 /** Who the list shows. */
 internal enum class GuestFilter { All, Volunteers, Permanent, Temporary }
 
@@ -51,4 +60,15 @@ internal class GuestListActions(
     val readOnly: Boolean,
     /** Opens the timeline of every temporary guest, past and future. */
     val onHistory: (() -> Unit)? = null,
-)
+    val mode: GuestListMode = GuestListMode.Result,
+    /** The Temporaires tab's add: opens the add dialog on its temporary list. */
+    val onAddTemporary: (() -> Unit)? = null,
+    val temporaryAddMenu: List<AddMenuEntry> = emptyList(),
+    /** From the Guest-List: opens the Invité·e·s page. */
+    val onOpenInvites: (() -> Unit)? = null,
+    /** From the Guest-List: opens the PDF creator. */
+    val onOpenPdf: (() -> Unit)? = null,
+) {
+    /** Rows can be ticked for the bulk bar only on the Invité·e·s page. */
+    val canSelect: Boolean get() = mode == GuestListMode.Invites && !readOnly
+}

@@ -58,10 +58,7 @@ internal fun GuestListPhoneLayout(
         Column(Modifier.fillMaxSize()) {
             AdminPhoneHeader(
                 title = stringResource(Res.string.gl_title),
-                actions = {
-                    HistoryButton(actions, compact = true)
-                    if (!actions.readOnly) AddButton(actions, compact = true)
-                },
+                actions = { PdfButton(actions, compact = true) },
                 below = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         PillSearchField(
@@ -82,8 +79,9 @@ internal fun GuestListPhoneLayout(
                 contentPadding = adminListPadding(horizontal = 14.dp, top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(AdminRowSpacing),
             ) {
-                if (extras.pending.isNotEmpty()) {
-                    item(key = "pending") { PendingCard(extras.pending, actions, Modifier.fillMaxWidth()) }
+                if (state.query.isBlank()) {
+                    item(key = "summary") { DaySummaryBand(data, state, extras, compact = true) }
+                    item(key = "shortcuts") { ResultShortcuts(data, state, extras, actions) }
                 }
                 if (state.query.isNotBlank() && groups.all { it.rows.isEmpty() }) {
                     item(key = "nobody") { AdminEmptyState(stringResource(Res.string.gl_empty_search), Modifier.adminEntrance(0)) }
@@ -120,7 +118,7 @@ internal fun GuestListPhoneLayout(
 }
 
 @Composable
-private fun PhoneGuestCard(guest: Guest, data: GuestListData, actions: GuestListActions, state: GuestListState, modifier: Modifier) {
+internal fun PhoneGuestCard(guest: Guest, data: GuestListData, actions: GuestListActions, state: GuestListState, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val key = guestKey(guest)
     val checked = key in state.checked
@@ -129,8 +127,8 @@ private fun PhoneGuestCard(guest: Guest, data: GuestListData, actions: GuestList
     AdminRowCard(
         modifier = modifier,
         selected = checked,
-        onClick = { if (selecting && !actions.readOnly) state.toggle(key) else actions.openGuest(guest) },
-        onLongClick = { if (!actions.readOnly) state.toggle(key) },
+        onClick = { if (selecting && actions.canSelect) state.toggle(key) else actions.openGuest(guest) },
+        onLongClick = if (actions.canSelect) ({ state.toggle(key) }) else null,
     ) {
         GuestAvatar(name, data.volunteerOf(guest), size = 40.dp, checked = checked)
         GuestNameLines(guest, data, state, Modifier.weight(1f))

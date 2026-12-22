@@ -12,11 +12,12 @@ class AdminTabsTest {
     private val tabsOn = adminTabsFor(spacesOn)
 
     @Test
-    fun withTheSpaceOffTheSixTabsKeepTodaysOrder() {
+    fun withTheSpaceOffTheSevenTabsKeepTodaysOrder() {
         assertEquals(
             listOf(
                 AdminTab.Dashboard,
                 AdminTab.Guests,
+                AdminTab.Invites,
                 AdminTab.Volunteers,
                 AdminTab.Shifts,
                 AdminTab.Benefits,
@@ -28,9 +29,15 @@ class AdminTabsTest {
 
     @Test
     fun withTheSpaceOnOnboardingSitsBeforeSettings() {
-        assertEquals(7, tabsOn.size)
-        assertEquals(AdminTab.Onboarding, tabsOn[5])
+        assertEquals(8, tabsOn.size)
+        assertEquals(AdminTab.Onboarding, tabsOn[6])
         assertEquals(AdminTab.Settings, tabsOn.last())
+    }
+
+    @Test
+    fun invitesComesRightAfterTheGuestList() {
+        assertEquals(tabsOff.indexOf(AdminTab.Guests) + 1, tabsOff.indexOf(AdminTab.Invites))
+        assertEquals(AdminTab.Invites, visibleAdminTab(7, tabsOff))
     }
 
     @Test

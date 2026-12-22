@@ -56,7 +56,11 @@ class GuestListRenderTest {
     )
 
     private val data = GuestListData(guests, volunteers, emptyList(), emptyList(), accesses, today, offsetHours = 6)
-    private val actions = GuestListActions({}, {}, {}, listOf(AddMenuEntry("Invité·e") {}), {}, readOnly = false, onHistory = {})
+    private val actions = GuestListActions({}, {}, {}, listOf(AddMenuEntry("Invité·e") {}), {}, readOnly = false, onHistory = {}, onOpenInvites = {}, onOpenPdf = {})
+    private val invitesActions = GuestListActions(
+        {}, {}, {}, listOf(AddMenuEntry("Ajouter un·e invité·e") {}), {}, readOnly = false, onHistory = {},
+        mode = GuestListMode.Invites, onAddTemporary = {}, temporaryAddMenu = listOf(AddMenuEntry("Nouvelle liste") {}, AddMenuEntry("Créer un formulaire") {}),
+    )
     private val extras = GuestListExtras(
         pending = listOf(
             PendingItem("1", "Liste Nova Lux", "Ven. 26 déc. · 5 personnes", {}),
@@ -118,9 +122,21 @@ class GuestListRenderTest {
         render("phone-temporary-empty", 780, 1688, 2f, inset = 64) {
             GuestListPhoneLayout(data, actions, extras, androidx.compose.runtime.remember { GuestListState(today.plusDays(1), GuestFilter.Temporary) })
         }
+        // The Invité·e·s page, one picture per tab, wide and phone.
+        render("invites-permanent", 1440, 940, 1f) { GuestListPage(data, invitesActions, extras, phone = false) }
+        render("invites-temporary", 1440, 940, 1f) {
+            InvitesWideLayout(data, invitesActions, extras, androidx.compose.runtime.remember { GuestListState(today, GuestFilter.Temporary).apply { tab = InvitesTab.Temporary } })
+        }
+        render("invites-temporary-dark", 1440, 940, 1f, dark = true) {
+            InvitesWideLayout(data, invitesActions, extras, androidx.compose.runtime.remember { GuestListState(LocalDate.of(2026, 12, 26), GuestFilter.Temporary).apply { tab = InvitesTab.Temporary } })
+        }
+        render("invites-phone-permanent", 780, 1688, 2f, inset = 64) { GuestListPage(data, invitesActions, extras, phone = true) }
+        render("invites-phone-temporary", 780, 1688, 2f, inset = 64) {
+            InvitesPhoneLayout(data, invitesActions, extras, androidx.compose.runtime.remember { GuestListState(today, GuestFilter.Temporary).apply { tab = InvitesTab.Temporary } })
+        }
         render("phone-selection", 780, 1688, 2f, inset = 64) {
             val state = androidx.compose.runtime.remember { GuestListState(today, GuestFilter.All).apply { checked = setOf(guestKey(guests[0]), guestKey(guests[5])) } }
-            GuestListPhoneLayout(data, actions, extras, state)
+            GuestListPhoneLayout(data, invitesActions, extras, state)
         }
     }
 }
