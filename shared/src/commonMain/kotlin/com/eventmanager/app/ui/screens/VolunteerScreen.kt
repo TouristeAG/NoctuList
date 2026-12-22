@@ -78,7 +78,6 @@ fun VolunteerScreen(
     val platformContext = LocalPlatformContext.current
     val settingsManager = remember(platformContext) { SettingsManager(platformContext) }
     val currencyCode = remember { settingsManager.getCurrencyCode() }
-    val accountTransfers = viewModel?.accountTransfers?.collectAsState()?.value ?: emptyList()
     val accountBalances = viewModel?.accountBalances?.collectAsState()?.value ?: emptyMap()
     var showAddDialog by remember { mutableStateOf(false) }
     val portalEnabled = rememberVolunteerPortalEnabled(viewModel)
@@ -93,9 +92,7 @@ fun VolunteerScreen(
     var showReviewList by remember { mutableStateOf(false) }
     var portalGrant by remember { mutableStateOf<Pair<Volunteer, PortalGrantResult>?>(null) }
     val portalScope = rememberCoroutineScope()
-    var showEditDialog by remember { mutableStateOf<Volunteer?>(null) }
     var showDetailPanel by remember { mutableStateOf<Volunteer?>(null) }
-    var showDeleteDialog by remember { mutableStateOf<Volunteer?>(null) }
     val isCompact = isCompactScreen()
 
     // Same calculation as the Shifts page: ranks, event days and the animations setting.
@@ -200,98 +197,18 @@ fun VolunteerScreen(
         )
     }
     
-    // Edit Volunteer Dialog
-    showEditDialog?.let { volunteer ->
-        EditVolunteerDialog(
-            volunteer = volunteer,
-            onDismiss = { showEditDialog = null },
-            viewModel = viewModel,
-            onConfirm = { updatedVolunteer ->
-                onUpdateVolunteer(updatedVolunteer)
-                showEditDialog = null
-            }
-        )
-    }
-    
-    // Volunteer Detail Panel
-    if (showDetailPanel != null) {
-        // Memoize filtered jobs to prevent unnecessary recompositions
-        val filteredJobsForVolunteer = remember(showDetailPanel?.id, volunteerJobs) {
-            volunteerJobs.filter { it.volunteerId == showDetailPanel?.id }
-        }
-        Dialog(
-            onDismissRequest = { showDetailPanel = null },
-            properties = fullScreenDialogProperties(),
-        ) {
-            DialogWindowFollowsScreenSize()
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(getProfileDialogScreenEdgeInset())
-            ) {
-                VolunteerDetailPanel(
-                    modifier = Modifier.fillMaxSize(),
-                    volunteer = showDetailPanel!!,
-                    volunteerJobs = filteredJobsForVolunteer,
-                    venues = venues,
-                    jobTypeConfigs = jobTypeConfigs,
-                    onConfirmFutureEntry = onConfirmFutureEntry,
-                    onEdit = { volunteer ->
-                        showDetailPanel = null
-                        showEditDialog = volunteer
-                    },
-                    onAssignNfcUid = { volunteer, uid ->
-                        onUpdateVolunteer(
-                            volunteer.copy(
-                                nfcCardUid = uid,
-                                lastModified = System.currentTimeMillis()
-                            )
-                        )
-                        showDetailPanel = volunteer.copy(nfcCardUid = uid)
-                    },
-                    onDelete = { volunteer ->
-                        showDetailPanel = null
-                        showDeleteDialog = volunteer
-                    },
-                    onClose = { showDetailPanel = null },
-                    accountBalance = accountBalances[AccountHolderKey(AccountHolderType.VOLUNTEER, showDetailPanel!!.id)]
-                        ?: viewModel?.getVolunteerAccountBalance(showDetailPanel!!.id)
-                        ?: 0.0,
-                    currencyCode = currencyCode,
-                    recentTransfers = accountTransfers.filter {
-                        it.holderType == AccountHolderType.VOLUNTEER && it.holderId == showDetailPanel!!.id
-                    },
-                    onManualAccountAdjust = if (viewModel != null) { amount, note ->
-                        viewModel.applyManualAccountAdjustment(
-                            AccountHolderType.VOLUNTEER,
-                            showDetailPanel!!.id,
-                            showDetailPanel!!.name,
-                            amount,
-                            note
-                        )
-                    } else null,
-                    viewModel = viewModel
-                )
-            }
-        }
-    }
-    
-    // Delete Volunteer Dialog
-    showDeleteDialog?.let { volunteerToDelete ->
-        val shiftCount = remember(volunteerToDelete.id, volunteerJobs) {
-            volunteerJobs.count { it.volunteerId == volunteerToDelete.id }
-        }
-        
-        DeleteVolunteerDialog(
-            volunteer = volunteerToDelete,
-            shiftCount = shiftCount,
-            onConfirm = { deleteShifts ->
-                onDeleteVolunteer(volunteerToDelete, deleteShifts)
-                showDeleteDialog = null
-            },
-            onDismiss = { showDeleteDialog = null }
-        )
-    }
+    com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+        shown = showDetailPanel,
+        onShow = { showDetailPanel = it },
+        jobs = volunteerJobs,
+        venues = venues,
+        jobTypeConfigs = jobTypeConfigs,
+        currencyCode = currencyCode,
+        onUpdateVolunteer = onUpdateVolunteer,
+        onDeleteVolunteer = onDeleteVolunteer,
+        onConfirmFutureEntry = onConfirmFutureEntry,
+        viewModel = viewModel,
+    )
 }
 
 @Composable
