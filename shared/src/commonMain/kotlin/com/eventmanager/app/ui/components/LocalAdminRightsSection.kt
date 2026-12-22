@@ -188,7 +188,7 @@ fun LocalAdminRightsSection(
 }
 
 @Composable
-private fun GrantLocalAdminDialog(
+internal fun GrantLocalAdminDialog(
     viewModel: EventManagerViewModel,
     targetName: String,
     kind: LocalAdminTargetKind,

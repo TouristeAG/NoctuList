@@ -515,8 +515,11 @@ actual fun GuestListScreen(
     }
 
     showGuestDetail?.let { guest ->
-        Dialog(onDismissRequest = { showGuestDetail = null }) {
+        // Same window as a volunteer profile: big enough for the identity column and the tabs.
+        Dialog(onDismissRequest = { showGuestDetail = null }, properties = com.eventmanager.app.ui.components.fullScreenDialogProperties()) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(com.eventmanager.app.ui.utils.getProfileDialogScreenEdgeInset())) {
             GuestDetailPanel(
+                modifier = Modifier.fillMaxSize(),
                 guest = guest,
                 venues = venues,
                 readOnly = readOnly,
@@ -525,7 +528,8 @@ actual fun GuestListScreen(
                     onUpdateGuest(g.copy(nfcCardUid = uid, lastModified = System.currentTimeMillis()))
                     showGuestDetail = g.copy(nfcCardUid = uid)
                 },
-                onDelete = { if (!readOnly) { showGuestDetail = null; guestToDelete = it } },
+                // The profile already asked for confirmation.
+                onDelete = { if (!readOnly) { showGuestDetail = null; onDeleteGuest(it) } },
                 onClose = { showGuestDetail = null },
                 accountBalance = viewModel?.getGuestAccountBalance(guest.nanoId) ?: 0.0,
                 currencyCode = currencyCode,
@@ -542,8 +546,8 @@ actual fun GuestListScreen(
                     )
                 } else null,
                 viewModel = viewModel,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 400.dp, max = 700.dp)
             )
+            }
         }
     }
 

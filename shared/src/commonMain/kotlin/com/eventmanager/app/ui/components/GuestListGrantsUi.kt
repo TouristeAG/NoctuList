@@ -150,7 +150,7 @@ fun GuestListGrantsDialog(viewModel: EventManagerViewModel, holder: PortalHolder
 
 /** The days a grant covers: one date, a period, or no end. */
 @Composable
-private fun grantDaysText(grant: GuestListGrant): String {
+internal fun grantDaysText(grant: GuestListGrant): String {
     if (grant.unlimited) return stringResource(Res.string.guest_list_access_unlimited)
     val lastKey = grant.lastDayKey()
     if (lastKey == null || grant.untilDateMillis <= 0L || lastKey == GuestListDays.key(grant.eventDateMillis)) {

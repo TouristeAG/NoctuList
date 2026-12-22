@@ -134,7 +134,6 @@ actual fun VolunteerDetailPanel(
         label = "volunteer-glow-alpha"
     )
     var showQrDialog by remember { mutableStateOf(false) }
-    var showNfcDialog by remember { mutableStateOf(false) }
     
     // Calculate age from date of birth
     val age = calculateAge(volunteer.dateOfBirth)
@@ -162,260 +161,34 @@ actual fun VolunteerDetailPanel(
     // Shared by the benefit details card (which picks the ticket type) and the future entries section below it.
     var selectedFutureEntryGroupInvites by remember { mutableStateOf<Int?>(null) }
     
+    // Email confirmation dialog state
+    var showEmailConfirmDialog by remember { mutableStateOf(false) }
+    var showNoEmailDialog by remember { mutableStateOf(false) }
+
     ProfileEasterEggHost(
         enabled = leonardoEasterEggEnabled,
         modifier = modifier.fillMaxSize(),
     ) {
-        // Background
-        Card(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    if (leonardoEasterEggEnabled) {
-                        shadowElevation = 18.dp.toPx() * glow
-                    }
-                }
-                .then(
-                    if (leonardoEasterEggEnabled) {
-                        Modifier.border(
-                            width = 2.dp,
-                            brush = Brush.linearGradient(
-                                listOf(
-                                    Color(0xFFFFC857).copy(alpha = 0.75f),
-                                    Color(0xFF7F5AF0).copy(alpha = 0.75f),
-                                    Color(0xFF2CB67D).copy(alpha = 0.75f)
-                                )
-                            ),
-                            shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp)
-                        )
-                    } else {
-                        Modifier
-                    }
-                ),
-            shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Modern header with volunteer name and status (FIXED AT TOP)
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(responsivePadding)
-                        .padding(bottom = if (isPhone) 8.dp else 12.dp),
-                    shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(if (isPhone) 12.dp else 20.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            ProfilePhotoHeaderAvatar(
-                                name = volunteer.name,
-                                photoUrl = volunteer.profilePhotoUrl,
-                                photoPath = volunteer.resolvedProfilePhotoPath(),
-                                size = if (isPhone) 48.dp else 56.dp,
-                                canExport = true,
-                                canManage = rememberProfilePhotosUploadEnabled(viewModel),
-                                onUpload = { bytes -> viewModel?.uploadProfilePhotoForVolunteer(volunteer, bytes) },
-                                onRemove = { viewModel?.removeProfilePhotoForVolunteer(volunteer) },
-                            )
-                            Spacer(modifier = Modifier.width(if (isPhone) 8.dp else 12.dp))
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = volunteer.name,
-                                    style = if (isPhone) getPhonePortraitTypography() else getResponsiveTypography(),
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (leonardoEasterEggEnabled) easterNameColor else MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                
-                                Spacer(modifier = Modifier.height(if (isPhone) 2.dp else 4.dp))
-                                
-                                Text(
-                                    text = "${volunteer.lastNameAbbreviation} • ${volunteer.email}",
-                                    style = if (isPhone) getPhonePortraitBodyTypography() else getResponsiveBodyTypography(),
-                                    color = if (leonardoEasterEggEnabled) easterSubtitleColor else MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                            
-                            IconButton(onClick = onClose) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = getStringResource(R.string.close),
-                                    tint = if (leonardoEasterEggEnabled) easterHeaderIconTint else MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                        
-                        Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 12.dp))
-                        
-                        // Status indicator
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .background(
-                                        color = if (isActive) Color(0xFF4CAF50) else Color(0xFF9E9E9E),
-                                        shape = CircleShape
-                                    )
-                            )
-                            
-                            Text(
-                                text = activityStatusText,
-                                style = if (isPhone) getPhonePortraitBodyTypography() else getResponsiveBodyTypography(),
-                                color = if (isActive) Color(0xFF4CAF50) else Color(0xFF9E9E9E),
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-                
-                // Scrollable content (SCROLLS BELOW HEADER)
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(if (isPhone) 8.dp else 12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentPadding = PaddingValues(
-                        start = responsivePadding,
-                        end = responsivePadding,
-                        bottom = responsivePadding
-                    )
-                ) {
-                    // Personal Information Section
-                    item {
-                        PersonalInformationSection(
-                            volunteer = volunteer,
-                            age = age,
-                            isPhone = isPhone
-                        )
-                    }
-                    
-                    // Volunteer-Specific Information Section
-                    item {
-                        VolunteerSpecificSection(
-                            volunteer = volunteer,
-                            isActive = isActive,
-                            activityStatusText = activityStatusText,
-                            totalShifts = totalShifts,
-                            lastShiftDate = activityVolunteer.lastShiftDate,
-                            isPhone = isPhone,
-                            currentRank = currentRank
-                        )
-                    }
-
-                    item {
-                        VolunteerPortalAccessCard(viewModel = viewModel, volunteer = volunteer)
-                    }
-
-                    if (onManualAccountAdjust != null && viewModel != null) {
-                        item {
-                            AccountInfoSection(
-                                balance = accountBalance,
-                                currencyCode = currencyCode,
-                                recentTransfers = recentTransfers,
-                                onManualAdjust = onManualAccountAdjust,
-                                viewModel = viewModel,
-                                allowAdjustment = true,
-                                compactAdjust = true
-                            )
-                        }
-                    }
-
-                    // Benefit details, as in the guest list profile
-                    item {
-                        VolunteerBenefitDetailsCard(
-                            volunteerBenefitStatus = volunteerBenefitStatus,
-                            volunteerJobs = volunteerJobs,
-                            jobTypeConfigs = jobTypeConfigs,
-                            selectedFutureEntryGroupInvites = selectedFutureEntryGroupInvites,
-                            onSelectFutureEntryGroup = { selectedFutureEntryGroupInvites = it },
-                            isPhone = isPhone,
-                        )
-                    }
-
-                    item {
-                        VolunteerFutureEntriesSection(
-                            volunteerJobs = volunteerJobs,
-                            jobTypeConfigs = jobTypeConfigs,
-                            onConfirmEntry = onConfirmFutureEntry,
-                            externalSelectedGroupInvites = selectedFutureEntryGroupInvites,
-                            onExternalGroupInvitesChanged = { selectedFutureEntryGroupInvites = it },
-                            showGroupSelector = false,
-                            hasActiveFreeEntryBenefit = volunteerBenefitStatus.benefits.freeEntry,
-                            meetingNovaBenefitsExcludedForOrion = meetingNovaBenefitsExcludedForOrion
-                        )
-                    }
-                    
-                    // Shift History Section
-                    item {
-                        ShiftHistorySection(
-                            jobs = sortedJobs,
-                            isPhone = isPhone,
-                            venues = venues,
-                            jobTypeConfigs = jobTypeConfigs
-                        )
-                    }
-
-                    if (viewModel != null) {
-                        item {
-                            LocalAdminRightsSection(
-                                viewModel = viewModel,
-                                isAdmin = volunteer.isAdmin,
-                                displayName = volunteer.name,
-                                kind = com.eventmanager.app.data.security.LocalAdminTargetKind.VOLUNTEER,
-                                targetId = volunteer.id,
-                                volunteer = volunteer,
-                            )
-                        }
-                    }
-
-                    // Action Buttons Section
-                    item {
-                        ActionButtonsSection(
-                            volunteer = volunteer,
-                            onEdit = onEdit,
-                            onAddNfcCard = { showNfcDialog = true },
-                            onDelete = onDelete,
-                            onShowQr = { showQrDialog = true },
-                            isPhone = isPhone,
-                            canManagePhoto = rememberProfilePhotosUploadEnabled(viewModel),
-                            onUploadPhoto = { bytes -> viewModel?.uploadProfilePhotoForVolunteer(volunteer, bytes) },
-                            onRemovePhoto = { viewModel?.removeProfilePhotoForVolunteer(volunteer) },
-                            onRequestPhoto = rememberVolunteerPhotoRequestLauncher(viewModel, volunteer),
-                            extraActions = {
-                                com.eventmanager.app.ui.components.settings.certificate.VolunteerCertificateButton(
-                                    viewModel = viewModel,
-                                    volunteer = volunteer,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-        }
+        com.eventmanager.app.ui.components.profile.VolunteerProfile(
+            volunteer = volunteer,
+            volunteerJobs = volunteerJobs,
+            venues = venues,
+            jobTypeConfigs = jobTypeConfigs,
+            onEdit = onEdit,
+            onAssignNfcUid = onAssignNfcUid,
+            onDelete = onDelete,
+            onClose = onClose,
+            onConfirmFutureEntry = onConfirmFutureEntry,
+            accountBalance = accountBalance,
+            currencyCode = currencyCode,
+            recentTransfers = recentTransfers,
+            onManualAccountAdjust = onManualAccountAdjust,
+            viewModel = viewModel,
+            onShowQr = { showQrDialog = true },
+            onSendQr = { if (volunteer.email.isNotBlank()) showEmailConfirmDialog = true else showNoEmailDialog = true },
+        )
     }
 
-    // Email confirmation dialog state
-    var showEmailConfirmDialog by remember { mutableStateOf(false) }
-    var showNoEmailDialog by remember { mutableStateOf(false) }
 
     if (showQrDialog) {
         val tabletMaxWidth = getTabletConstrainedDialogMaxWidth()
@@ -1097,21 +870,6 @@ actual fun VolunteerDetailPanel(
                 TextButton(onClick = { showNoEmailDialog = false }) {
                     Text(getStringResource(R.string.ok))
                 }
-            }
-        )
-    }
-
-    if (showNfcDialog) {
-        val platformContext = remember { com.eventmanager.app.platform.createPlatformContext(context) }
-        AddNfcUidDialog(
-            platformContext = platformContext,
-            onDismiss = { showNfcDialog = false },
-            onConfirmUid = { uid ->
-                onAssignNfcUid(
-                    volunteer,
-                    uid
-                )
-                showNfcDialog = false
             }
         )
     }

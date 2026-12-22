@@ -96,220 +96,51 @@ fun VolunteerScreen(
     var showEditDialog by remember { mutableStateOf<Volunteer?>(null) }
     var showDetailPanel by remember { mutableStateOf<Volunteer?>(null) }
     var showDeleteDialog by remember { mutableStateOf<Volunteer?>(null) }
-    var searchText by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf<String?>(null) }
-
     val isCompact = isCompactScreen()
-    val responsivePadding = getResponsivePadding()
-    val responsiveSpacing = getResponsiveSpacing()
 
-    // Memoize filter strings to avoid repeated getString() calls inside filter loop
-    val filterAll = stringResource(Res.string.filter_all)
-    val filterActive = stringResource(Res.string.filter_active)
-    val filterInactive = stringResource(Res.string.filter_inactive)
-    
-    // Memoize filter options list to avoid recomputation on every recomposition
-    val filterOptions = remember { listOf(filterActive, filterInactive) + VolunteerRank.values().map { it.name } }
-
-    val jobsByVolunteerId = remember(volunteerJobs) {
-        VolunteerActivityManager.groupJobsByVolunteerId(volunteerJobs)
+    // Same calculation as the Shifts page: ranks, event days and the animations setting.
+    val offsetHours = remember(settingsManager) { settingsManager.getDateChangeOffsetHours() }
+    val refreshNonce = com.eventmanager.app.ui.platform.AppAppearanceState.refreshNonce
+    val motion = remember(settingsManager, refreshNonce) { settingsManager.isPageAnimationsEnabled() }
+    val languageTag = com.eventmanager.app.ui.platform.LocalAppLocale.current
+    com.eventmanager.app.ui.screens.shifts.ShiftsLocale.current = remember(languageTag) {
+        languageTag.takeIf { it.isNotBlank() }?.let { java.util.Locale.forLanguageTag(it) } ?: java.util.Locale.getDefault()
     }
-
-    // Compute filtered volunteers once - memoized to avoid recalculation on recomposition
-    val filteredVolunteers = remember(volunteers, volunteerJobs, searchText, selectedFilter, filterActive, filterInactive, filterAll) {
-        val lowerSearchText = searchText.lowercase()
-        volunteers.filter { volunteer ->
-            val matchesSearch = searchText.isEmpty() || 
-                volunteer.name.lowercase().contains(lowerSearchText) ||
-                volunteer.email.lowercase().contains(lowerSearchText) ||
-                volunteer.lastNameAbbreviation.lowercase().contains(lowerSearchText) ||
-                volunteer.nfcCardUid.lowercase().contains(lowerSearchText)
-            
-            val isActiveNow = VolunteerActivityManager.isVolunteerActive(
-                volunteer,
-                jobsByVolunteerId[volunteer.id],
-            )
-            val matchesFilter = selectedFilter?.let { filter ->
-                when (filter) {
-                    filterAll -> true
-                    filterActive -> isActiveNow
-                    filterInactive -> !isActiveNow
-                    else -> volunteer.currentRank?.name == filter
-                }
-            } ?: true
-            
-            matchesSearch && matchesFilter
-        }.sortedBy { it.name.lowercase() }
-    }
-    
-    // Pre-compute responsive values to avoid recalculation
-    val itemSpacing = if (isCompact) 6.dp else 8.dp
-    
-    // Extracted header content as a composable lambda to avoid duplication
-    val headerTitleRow: @Composable () -> Unit = {
-        if (isCompact) {
-            Column(verticalArrangement = Arrangement.spacedBy(responsiveSpacing)) {
-                Text(
-                    text = stringResource(Res.string.volunteers_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Button(
-                    onClick = { if (portalSignupAvailable) showAddChoice = true else showAddDialog = true },
-                    modifier = Modifier.fillMaxWidth().height(getResponsiveButtonHeight())
-                ) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(Res.string.add_volunteer))
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(Res.string.volunteer_manager),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Button(
-                    onClick = { if (portalSignupAvailable) showAddChoice = true else showAddDialog = true },
-                    modifier = Modifier.height(getResponsiveButtonHeight())
-                ) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(Res.string.add_volunteer))
-                }
-            }
+    val listModel = remember(volunteers, volunteerJobs, jobTypeConfigs, venues, offsetHours, accountBalances, portalEnabled) {
+        val data = com.eventmanager.app.ui.screens.shifts.ShiftsData(volunteerJobs, volunteers, jobTypeConfigs, venues, offsetHours)
+        val balances = volunteers.associate { v ->
+            v.id to (accountBalances[AccountHolderKey(AccountHolderType.VOLUNTEER, v.id)]
+                ?: viewModel?.getVolunteerAccountBalance(v.id)
+                ?: 0.0)
         }
-    }
-    
-    // The certificate card sits under the title in every layout; it shows nothing when there is nothing to review.
-    val headerContent: @Composable () -> Unit = {
-        Column {
-            headerTitleRow()
-            if (viewModel != null) {
-                com.eventmanager.app.ui.components.settings.certificate.CertificateReviewCard(viewModel, isPhone = isCompact)
-            }
-            if (reviewCount > 0) {
-                com.eventmanager.app.ui.components.SignupReviewRow(
-                    count = reviewCount,
-                    onClick = { showReviewList = true },
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-            }
-        }
+        com.eventmanager.app.ui.screens.volunteers.VolunteersModel(data, balances, portalFeature = portalEnabled)
     }
 
-    // Extracted filter/search content as a composable lambda
-    val filterContent: @Composable () -> Unit = {
-        SearchBarWithFilter(
-            searchText = searchText,
-            onSearchTextChange = { searchText = it },
-            placeholder = stringResource(Res.string.search_volunteers_placeholder),
-            filterOptions = filterOptions,
-            selectedFilter = selectedFilter,
-            onFilterChange = { selectedFilter = it }
-        )
-    }
-    
-    // Extracted count text as a composable lambda
-    val countText: @Composable () -> Unit = {
-        Text(
-            text = "${filteredVolunteers.size} of ${volunteers.size} volunteers",
-            style = getResponsiveBodyTypography(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-    
-    // Common list item rendering function
-    val volunteerItems: LazyListScope.() -> Unit = {
-        items(
-            items = filteredVolunteers,
-            key = { volunteer -> volunteer.id }
-        ) { volunteer ->
-            VolunteerCard(
-                volunteer = volunteer,
-                isActive = VolunteerActivityManager.isVolunteerActive(
-                    volunteer,
-                    jobsByVolunteerId[volunteer.id],
-                ),
-                accountBalance = accountBalances[AccountHolderKey(AccountHolderType.VOLUNTEER, volunteer.id)]
-                    ?: viewModel?.getVolunteerAccountBalance(volunteer.id)
-                    ?: 0.0,
+    // The page draws no background of its own: the admin area's animated background shows through.
+    CompositionLocalProvider(com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion provides motion) {
+        androidx.compose.runtime.key(languageTag) {
+            com.eventmanager.app.ui.screens.volunteers.VolunteersList(
+                model = listModel,
                 currencyCode = currencyCode,
-                onClick = { showDetailPanel = volunteer }
+                pending = { phone ->
+                    if (viewModel != null || reviewCount > 0) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (reviewCount > 0) {
+                                com.eventmanager.app.ui.components.SignupReviewRow(count = reviewCount, onClick = { showReviewList = true })
+                            }
+                            if (viewModel != null) {
+                                com.eventmanager.app.ui.components.settings.certificate.CertificateReviewCard(viewModel, isPhone = phone)
+                            }
+                        }
+                    }
+                },
+                onOpen = { showDetailPanel = it },
+                onAdd = { showAddDialog = true },
+                onSendForm = if (portalSignupAvailable) ({ showSignupLink = true }) else null,
             )
         }
     }
-    
-    when (scrollBehavior) {
-        SettingsManager.HEADER_PINNED -> {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(responsivePadding)
-            ) {
-                headerContent()
-                Spacer(modifier = Modifier.height(responsiveSpacing))
-                filterContent()
-                Spacer(modifier = Modifier.height(16.dp))
-                countText()
-                Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(itemSpacing),
-                    modifier = Modifier.fillMaxWidth().weight(1f)
-                ) {
-                    volunteerItems()
-                }
-            }
-        }
-        SettingsManager.STICKY_FILTERS -> {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(responsivePadding),
-                verticalArrangement = Arrangement.spacedBy(itemSpacing)
-            ) {
-                item(key = "header") { headerContent() }
-                item(key = "header_spacer") { Spacer(modifier = Modifier.height(responsiveSpacing)) }
-                stickyHeader(key = "sticky_filters") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(bottom = 8.dp)
-                    ) {
-                        filterContent()
-                    }
-                }
-                item(key = "count") { 
-                    Column {
-                        countText()
-                        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
-                    }
-                }
-                volunteerItems()
-            }
-        }
-        else -> {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(responsivePadding),
-                verticalArrangement = Arrangement.spacedBy(itemSpacing)
-            ) {
-                item(key = "header") { headerContent() }
-                item(key = "header_spacer") { Spacer(modifier = Modifier.height(responsiveSpacing)) }
-                item(key = "filters") { filterContent() }
-                item(key = "filter_spacer") { Spacer(modifier = Modifier.height(16.dp)) }
-                item(key = "count") { 
-                    Column {
-                        countText()
-                        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
-                    }
-                }
-                volunteerItems()
-            }
-        }
-    }
-    
+
     if (showAddChoice) {
         AddVolunteerChoiceDialog(
             onFillIn = {

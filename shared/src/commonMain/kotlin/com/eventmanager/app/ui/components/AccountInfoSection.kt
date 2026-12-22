@@ -195,7 +195,7 @@ fun AccountInfoSection(
 }
 
 @Composable
-private fun ManualAccountAdjustDialog(
+internal fun ManualAccountAdjustDialog(
     isCredit: Boolean,
     balance: Double,
     currencyCode: String,
