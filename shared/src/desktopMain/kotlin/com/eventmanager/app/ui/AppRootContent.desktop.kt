@@ -754,6 +754,12 @@ actual fun AppRootContent(
                                 settingsManager = settingsManager,
                                 isDesktop = true,
                             )
+                            val adminFloatingButtons = remember { com.eventmanager.app.ui.components.admin.AdminFloatingButtons() }
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                // The QR button covers the bottom-left 72 dp of every page.
+                                com.eventmanager.app.ui.components.admin.LocalAdminBottomInset provides 80.dp,
+                                com.eventmanager.app.ui.components.admin.LocalAdminFloatingButtons provides adminFloatingButtons,
+                            ) {
                             when {
                                 showJobTypeManagement -> DesktopJobTypeManagement(viewModel) { showJobTypeManagement = false }
                                 showVenueManagement -> DesktopVenueManagement(viewModel) { showVenueManagement = false }
@@ -905,11 +911,17 @@ actual fun AppRootContent(
                                 }
                             }
 
-                            FloatingActionButton(
-                                onClick = { showQRScanner = true },
-                                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)
+                            }
+
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = !adminFloatingButtons.hidden,
+                                enter = androidx.compose.animation.fadeIn(),
+                                exit = androidx.compose.animation.fadeOut(),
+                                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
                             ) {
-                                Icon(Icons.Default.QrCodeScanner, contentDescription = null)
+                                FloatingActionButton(onClick = { showQRScanner = true }) {
+                                    Icon(Icons.Default.QrCodeScanner, contentDescription = null)
+                                }
                             }
 
                             // Admin area only: certificate requests never show on welcome, ticketing or POS.

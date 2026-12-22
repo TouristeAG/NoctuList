@@ -1181,7 +1181,7 @@ actual fun AppRootContent(
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = title,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = if (selectedTab == index) 
                                                 MaterialTheme.colorScheme.onPrimaryContainer 
                                             else 
@@ -1346,6 +1346,12 @@ actual fun AppRootContent(
                     // Main content
                     // Capture vibrator for use in suspend context
                     val capturedVibrator = vibrator
+                    val adminFloatingButtons = remember { com.eventmanager.app.ui.components.admin.AdminFloatingButtons() }
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.eventmanager.app.ui.components.admin.LocalAdminBottomInset provides AdminFloatingInset,
+                        com.eventmanager.app.ui.components.admin.LocalAdminFloatingButtons provides adminFloatingButtons,
+                        com.eventmanager.app.ui.components.admin.LocalAdminMotion provides pageAnimationsEnabled,
+                    ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1364,7 +1370,7 @@ actual fun AppRootContent(
                             },
                             onDrag = { change, _ ->
                                 val deltaX = change.position.x - startX
-                                val threshold = 100f
+                                val threshold = 56.dp.toPx()
                                 
                                 if (!hasSwiped) {
                                     when {
@@ -1745,25 +1751,35 @@ if (pageAnimationsEnabled) {
                     }
                 }
                 
-                    // QR Scanner button in bottom left corner above navigation bar
-                    QRScannerButton(
-                        onClick = { showQRScanner = true },
+                    // QR scanner (bottom left) and sync pill (bottom right). Pages keep
+                    // LocalAdminBottomInset free under them, and hide them while they show a bar
+                    // of their own at the bottom (HideAdminFloatingButtons).
+                    val floatingShown = !adminFloatingButtons.hidden
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = floatingShown,
+                        enter = if (pageAnimationsEnabled) androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.scaleIn(tween(180), initialScale = 0.9f) else androidx.compose.animation.EnterTransition.None,
+                        exit = if (pageAnimationsEnabled) androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.scaleOut(tween(120), targetScale = 0.9f) else androidx.compose.animation.ExitTransition.None,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(bottom = 8.dp, start = 8.dp)
-                    )
-                    
-                    // Sync status widget in bottom right corner above navigation bar
-                    SyncStatusWidget(
-                        viewModel = viewModel,
+                            .padding(bottom = 8.dp, start = 8.dp),
+                    ) {
+                        QRScannerButton(onClick = { showQRScanner = true })
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = floatingShown,
+                        enter = if (pageAnimationsEnabled) androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.scaleIn(tween(180), initialScale = 0.9f) else androidx.compose.animation.EnterTransition.None,
+                        exit = if (pageAnimationsEnabled) androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.scaleOut(tween(120), targetScale = 0.9f) else androidx.compose.animation.ExitTransition.None,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(bottom = 8.dp, end = 8.dp)
-                    )
+                            .padding(bottom = 8.dp, end = 8.dp),
+                    ) {
+                        SyncStatusWidget(viewModel = viewModel)
+                    }
 
                     // Admin area only: certificate requests never show on welcome, ticketing or POS.
                     com.eventmanager.app.ui.components.settings.certificate.CertificateRequestToastHost(viewModel)
                 }
+                    }
             }
         }
         }
@@ -3371,3 +3387,9 @@ private fun AdminTabBadge(count: Int, icon: @Composable () -> Unit) {
     }
     BadgedBox(badge = { Badge { Text(if (count > 99) "99+" else count.toString()) } }) { icon() }
 }
+
+/**
+ * Bottom room the Android admin keeps for its floating QR scanner button and sync pill: the
+ * scanner card reaches about 56 dp above the content bottom.
+ */
+private val AdminFloatingInset = 64.dp
