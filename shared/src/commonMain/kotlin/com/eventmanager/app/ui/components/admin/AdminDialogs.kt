@@ -98,6 +98,12 @@ import com.eventmanager.app.resources.close
 import com.eventmanager.app.ui.utils.getScreenWidthDp
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.adminPress
+import com.eventmanager.app.ui.components.admin.AdminPressScale
+import com.eventmanager.app.ui.components.admin.AdminHoverScale
+import com.eventmanager.app.ui.components.admin.AdminRowPressScale
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.SuccessCheck
 
 // ---------------------------------------------------------------- tones
 
@@ -243,7 +249,7 @@ private fun AdminCenteredWindow(
     var closing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        if (motion) progress.animateTo(1f, tween(320, easing = AdminEasing))
+        if (motion) progress.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 520f))
     }
 
     val scope = remember(motion) {
@@ -290,10 +296,9 @@ private fun AdminCenteredWindow(
                     .graphicsLayer {
                         val p = progress.value
                         alpha = p.coerceIn(0f, 1f)
-                        val s = 0.94f + 0.06f * p
+                        val s = 0.96f + 0.04f * p
                         scaleX = s
                         scaleY = s
-                        translationY = (1f - p) * 14.dp.toPx()
                         translationX = shakeX.value.dp.toPx()
                     }
                     // Taps on the card itself must not reach the scrim behind it.
@@ -617,8 +622,6 @@ fun AdminDialogButton(
     val scheme = MaterialTheme.colorScheme
     val motion = adminMotionOn()
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, adminSpring(Spring.StiffnessHigh), label = "buttonPress")
     val done = state == AdminButtonState.Done
     val (container, content) = when {
         done -> positiveColor() to (if (isDarkScheme()) Color(0xFF0F3D22) else Color.White)
@@ -639,7 +642,7 @@ fun AdminDialogButton(
     Surface(
         onClick = onClick,
         enabled = enabled && state == AdminButtonState.Idle,
-        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+        modifier = modifier.adminPress(interaction, AdminPressScale, AdminHoverScale),
         shape = AdminShapes.pill,
         color = containerColor,
         contentColor = contentColor,
@@ -701,16 +704,15 @@ fun AdminChoiceTile(
     val active = (hovered || pressed) && enabled
     val border by animateColorAsState(if (active) scheme.primary else adminBorderColor(), adminTween(180), label = "tileBorder")
     val fill by animateColorAsState(
-        if (active) scheme.primaryContainer.copy(alpha = 0.35f) else scheme.surface,
+        if (active) scheme.primaryContainer.copy(alpha = 0.35f) else adminCardColor(),
         adminTween(180),
         label = "tileFill",
     )
     val arrow by animateDpAsState(if (active) 4.dp else 0.dp, adminSpring(), label = "tileArrow")
-    val scale by animateFloatAsState(if (pressed) 0.98f else 1f, adminSpring(Spring.StiffnessHigh), label = "tilePress")
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.5f },
+        modifier = modifier.fillMaxWidth().adminPress(interaction, AdminRowPressScale).graphicsLayer { alpha = if (enabled) 1f else 0.5f },
         shape = RoundedCornerShape(18.dp),
         color = fill,
         border = BorderStroke(1.dp, border),
@@ -815,15 +817,8 @@ fun AdminSuccess(
     holdMillis: Long = 1200,
 ) {
     val motion = adminMotionOn()
-    val pop = remember { Animatable(if (motion) 0.4f else 1f) }
-    val draw = remember { Animatable(if (motion) 0f else 1f) }
     val latestFinished by rememberUpdatedState(onFinished)
     LaunchedEffect(Unit) {
-        if (motion) {
-            launch { pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 420f)) }
-            awaitFrames(6)
-            draw.animateTo(1f, tween(340, easing = AdminEasing))
-        }
         val start = withFrameNanos { it }
         while (withFrameNanos { it } - start < holdMillis * 1_000_000L) Unit
         latestFinished()
@@ -833,23 +828,7 @@ fun AdminSuccess(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            Modifier
-                .size(72.dp)
-                .graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = ((pop.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
-                .clip(CircleShape)
-                .background(positiveContainerColor()),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Default.Check,
-                contentDescription = null,
-                tint = positiveColor(),
-                modifier = Modifier
-                    .size(38.dp)
-                    .drawWithContent { clipRect(right = size.width * draw.value) { this@drawWithContent.drawContent() } },
-            )
-        }
+        SuccessCheck(animate = true, diameter = 72.dp)
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         if (detail != null) {
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
