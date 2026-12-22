@@ -1221,11 +1221,11 @@ private fun DesktopAddGuestDialog(
             } else {
                 if (guestFormsEnabled) {
                     AdminDialogButton(
-text = stringResource(Res.string.guest_form_create),
-onClick = onCreateForm,
-modifier = Modifier.fillMaxWidth(),
-kind = AdminButtonKind.Secondary,
-icon = Icons.Outlined.Description,
+                        text = stringResource(Res.string.guest_form_create),
+                        onClick = onCreateForm,
+                        modifier = Modifier.fillMaxWidth(),
+                        kind = AdminButtonKind.Secondary,
+                        icon = Icons.Outlined.Description,
                     )
                 }
                 EventDatePickerField(
@@ -1293,14 +1293,14 @@ private fun DesktopAddGuestDialog(
                     )
                 }
                 AdminDialogButton(
-text = stringResource(Res.string.add_guest_add_another_name),
-onClick = {
-    temporaryGuestNames.add("")
-    temporaryGuestAccessIds.add(emptySet())
-},
-modifier = Modifier.fillMaxWidth(),
-kind = AdminButtonKind.Text,
-icon = Icons.Default.Add,
+                        text = stringResource(Res.string.add_guest_add_another_name),
+                        onClick = {
+                            temporaryGuestNames.add("")
+                            temporaryGuestAccessIds.add(emptySet())
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        kind = AdminButtonKind.Text,
+                        icon = Icons.Default.Add,
                 )
                 if (temporaryFeaturesEnabled) {
                     TemporaryGuestVenueDropdown(
