@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.animatedProgress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +32,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +74,15 @@ import com.eventmanager.app.data.utils.orionMandateChoiceApplies
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.EventDatePickerField
+import com.eventmanager.app.ui.components.admin.AdminControlHeight
+import com.eventmanager.app.ui.components.admin.AdminFilterPill
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.AdminSurfaceAlpha
+import com.eventmanager.app.ui.components.admin.PillPicker
+import com.eventmanager.app.ui.components.admin.PillSearchField
+import com.eventmanager.app.ui.components.admin.SmallClearButton
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.rankColors
 import com.eventmanager.app.ui.components.OrionMandateToggleRow
 import com.eventmanager.app.ui.utils.rankStringResource
 import kotlinx.coroutines.delay
@@ -148,20 +158,14 @@ internal fun rankLabel(rank: VolunteerRank): String = when (rank) {
 @Composable
 internal fun RankChip(rank: VolunteerRank?, modifier: Modifier = Modifier) {
     if (rank == null) return
-    val scheme = MaterialTheme.colorScheme
-    val (bg, fg) = when (rank) {
-        VolunteerRank.GALAXIE -> scheme.primaryContainer to scheme.onPrimaryContainer
-        VolunteerRank.ORION, VolunteerRank.SPECIAL -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-        VolunteerRank.VETERAN -> scheme.surfaceVariant to scheme.onSurfaceVariant
-        else -> scheme.secondaryContainer to scheme.onSecondaryContainer
-    }
+    val colors = rankColors(rank)
     Text(
         text = rankLabel(rank),
-        style = MaterialTheme.typography.labelSmall,
+        style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
-        color = fg,
+        color = colors.content,
         maxLines = 1,
-        modifier = modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 7.dp, vertical = 1.dp),
+        modifier = modifier.clip(AdminShapes.pill).background(colors.container).padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
 
@@ -174,7 +178,7 @@ internal fun StatChip(text: String, highlight: Boolean = false) {
         shape = RoundedCornerShape(50),
         color = if (highlight) scheme.primaryContainer else scheme.surface,
         contentColor = if (highlight) scheme.onPrimaryContainer else scheme.onSurface,
-        border = if (highlight) null else androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant),
+        border = if (highlight) null else androidx.compose.foundation.BorderStroke(1.dp, adminBorderColor()),
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
     }
@@ -225,15 +229,24 @@ internal fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 /** Progress toward Galaxie, with one sentence on where the volunteer stands. */
 @Composable
-internal fun GalaxieCard(standing: GalaxieStanding, rank: VolunteerRank?, data: ShiftsData, modifier: Modifier = Modifier) {
+internal fun GalaxieCard(
+    standing: GalaxieStanding,
+    rank: VolunteerRank?,
+    data: ShiftsData,
+    modifier: Modifier = Modifier,
+    /** Drawn straight on the page background, like the cards around it, instead of inside a panel. */
+    onBackground: Boolean = false,
+) {
     val required = GalaxieRule.REQUIRED_CONTRIBUTIONS
     val shown = standing.contributions.coerceAtMost(required)
     val warn = standing.keepsUntil == null && rank == VolunteerRank.GALAXIE
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = if (onBackground) AdminShapes.row else AdminShapes.tile,
+        color = if (onBackground) adminCardColor() else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = if (onBackground) androidx.compose.foundation.BorderStroke(1.dp, adminBorderColor()) else null,
     ) {
+        val galaxieFill = animatedProgress(if (required > 0) shown / required.toFloat() else 0f)
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(rankStringResource(Res.string.stats_rank_galaxie), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
@@ -244,7 +257,7 @@ internal fun GalaxieCard(standing: GalaxieStanding, rank: VolunteerRank?, data: 
                 )
             }
             LinearProgressIndicator(
-                progress = { shown / required.toFloat() },
+                progress = { galaxieFill },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
                 color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -369,11 +382,10 @@ internal fun ShiftEditor(job: Job, data: ShiftsData, onUpdate: (Job) -> Unit, to
             SectionLabel(stringResource(Res.string.shifts_col_type))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 types.forEach { type ->
-                    FilterChip(
+                    AdminFilterPill(
+                        label = type.name,
                         selected = type.name == job.jobTypeName,
                         onClick = { if (type.name != job.jobTypeName) save(job.withType(type, data)) },
-                        label = { Text(type.name) },
-                        modifier = Modifier.heightIn(min = 40.dp),
                     )
                 }
             }
@@ -457,6 +469,7 @@ internal fun VolunteerSearchField(
     selected: Volunteer? = null,
     onClear: () -> Unit = {},
     initialQuery: String = "",
+    height: androidx.compose.ui.unit.Dp = AdminControlHeight,
 ) {
     if (selected != null) {
         val clearLabel = stringResource(Res.string.shifts_clear_volunteer)
@@ -465,6 +478,7 @@ internal fun VolunteerSearchField(
             onValueChange = {},
             placeholder = placeholder,
             readOnly = true,
+            height = height,
             trailing = { SmallClearButton(clearLabel, onClear) },
             modifier = modifier,
         )
@@ -486,6 +500,7 @@ internal fun VolunteerSearchField(
             onValueChange = { query = it },
             placeholder = placeholder,
             onDone = { matches.singleOrNull()?.let { pick(it) } },
+            height = height,
             modifier = Modifier.fillMaxWidth(),
         )
         DropdownMenu(

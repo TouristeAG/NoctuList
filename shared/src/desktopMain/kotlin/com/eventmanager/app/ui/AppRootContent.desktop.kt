@@ -754,6 +754,14 @@ actual fun AppRootContent(
                                 settingsManager = settingsManager,
                                 isDesktop = true,
                             )
+                            val adminFloatingButtons = remember { com.eventmanager.app.ui.components.admin.AdminFloatingButtons() }
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                // The QR button covers the bottom-left 72 dp of every page.
+                                com.eventmanager.app.ui.components.admin.LocalAdminBottomInset provides 80.dp,
+                                com.eventmanager.app.ui.components.admin.LocalAdminFloatingButtons provides adminFloatingButtons,
+                                com.eventmanager.app.ui.components.admin.LocalAdminMotion provides pageAnimationsEnabled,
+                                com.eventmanager.app.ui.components.admin.LocalAdminOpenScanner provides { showQRScanner = true },
+                            ) {
                             when {
                                 showJobTypeManagement -> DesktopJobTypeManagement(viewModel) { showJobTypeManagement = false }
                                 showVenueManagement -> DesktopVenueManagement(viewModel) { showVenueManagement = false }
@@ -794,7 +802,19 @@ actual fun AppRootContent(
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }
-                                else -> when (visibleAdminTab(selectedTab, adminTabs)) {
+                                // A tab switch slides the new page in from the side of its tab, like the
+                                // admin pages' period changes (the kit's slideThrough).
+                                else -> androidx.compose.animation.AnimatedContent(
+                                    targetState = visibleAdminTab(selectedTab, adminTabs),
+                                    modifier = Modifier.fillMaxSize(),
+                                    transitionSpec = {
+                                        val from = adminTabs.indexOf(initialState).takeIf { it >= 0 } ?: initialState.index
+                                        val to = adminTabs.indexOf(targetState).takeIf { it >= 0 } ?: targetState.index
+                                        com.eventmanager.app.ui.components.admin.slideThrough(pageAnimationsEnabled, forward = to > from)
+                                    },
+                                    label = "desktopAdminTab",
+                                ) { shownTab ->
+                                when (shownTab) {
                                     AdminTab.Dashboard -> DashboardDesktopScreen(
                                         guests = guests,
                                         volunteers = volunteers,
@@ -903,13 +923,30 @@ actual fun AppRootContent(
                                         )
                                     }
                                 }
+                                }
                             }
 
-                            FloatingActionButton(
-                                onClick = { showQRScanner = true },
-                                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)
+                            }
+
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = !adminFloatingButtons.hidden,
+                                enter = if (pageAnimationsEnabled) {
+                                    androidx.compose.animation.fadeIn(com.eventmanager.app.ui.components.admin.adminTween(180)) +
+                                        androidx.compose.animation.scaleIn(com.eventmanager.app.ui.components.admin.adminTween(180), initialScale = 0.9f)
+                                } else {
+                                    androidx.compose.animation.EnterTransition.None
+                                },
+                                exit = if (pageAnimationsEnabled) {
+                                    androidx.compose.animation.fadeOut(com.eventmanager.app.ui.components.admin.adminTween(120)) +
+                                        androidx.compose.animation.scaleOut(com.eventmanager.app.ui.components.admin.adminTween(120), targetScale = 0.9f)
+                                } else {
+                                    androidx.compose.animation.ExitTransition.None
+                                },
+                                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
                             ) {
-                                Icon(Icons.Default.QrCodeScanner, contentDescription = null)
+                                FloatingActionButton(onClick = { showQRScanner = true }) {
+                                    Icon(Icons.Default.QrCodeScanner, contentDescription = null)
+                                }
                             }
 
                             // Admin area only: certificate requests never show on welcome, ticketing or POS.

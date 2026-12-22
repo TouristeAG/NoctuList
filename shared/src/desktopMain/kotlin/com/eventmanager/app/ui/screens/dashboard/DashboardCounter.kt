@@ -2,6 +2,7 @@ package com.eventmanager.app.ui.screens.dashboard
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -56,6 +57,7 @@ import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.PeopleCounterUiHint
+import com.eventmanager.app.ui.components.admin.LocalAdminMotion
 import com.eventmanager.app.ui.components.peopleCounterHintMessage
 import com.eventmanager.app.ui.screens.shifts.PillPicker
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -243,7 +245,12 @@ private fun HoldToReset(enabled: Boolean, onReset: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var holding by remember { mutableStateOf(false) }
     val reset by rememberUpdatedState(onReset)
-    val fill by animateFloatAsState(if (holding) 1f else 0f, tween(if (holding) 600 else 180, easing = LinearEasing), label = "resetFill")
+    // Shows the hold going on, so it stays linear; instant when page animations are off.
+    val fill by animateFloatAsState(
+        if (holding) 1f else 0f,
+        if (LocalAdminMotion.current) tween(if (holding) 600 else 180, easing = LinearEasing) else snap(),
+        label = "resetFill",
+    )
     LaunchedEffect(holding) {
         if (!holding) return@LaunchedEffect
         delay(600L)

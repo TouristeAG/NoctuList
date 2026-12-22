@@ -134,7 +134,7 @@ private fun SheetsSyncStatusPill(
         },
         label = label,
         labelColor = if (isHealthy) {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
@@ -187,13 +187,13 @@ private fun FirebaseSyncStatusPill(
         hasPending -> MaterialTheme.colorScheme.error
         isLiveHealthy -> MaterialTheme.colorScheme.primary
         firebaseStatus.mode == FirebaseSyncTransport.OFFLINE -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.primary
     }
     val labelColor = when {
         hasFailedPending -> MaterialTheme.colorScheme.error
         hasPending -> MaterialTheme.colorScheme.error
         isLiveHealthy || firebaseStatus.mode != FirebaseSyncTransport.OFFLINE ->
-            MaterialTheme.colorScheme.onPrimaryContainer
+            MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -281,9 +281,10 @@ private fun SyncStatusPillCard(
             containerColor = if (isSyncing) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
-                MaterialTheme.colorScheme.surfaceVariant
+                MaterialTheme.colorScheme.surface
             },
         ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
         elevation = CardDefaults.cardElevation(
             defaultElevation = if (isPressed && !isSyncing) 4.dp else 2.dp,
         ),
@@ -303,14 +304,14 @@ private fun SyncStatusPillCard(
                 )
                 Text(
                     text = stringResource(Res.string.syncing),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             } else {
                 icon()
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = labelColor,
                 )
             }

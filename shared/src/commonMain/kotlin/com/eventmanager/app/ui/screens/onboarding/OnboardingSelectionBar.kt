@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.onboarding.OnboardingColumn
+import com.eventmanager.app.ui.components.admin.popOn
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.onboarding_archive
 import com.eventmanager.app.resources.onboarding_bulk_failed_one
@@ -131,14 +132,17 @@ internal fun OnboardingSelectionBar(
                     )
                 }
                 Spacer(Modifier.width(4.dp))
-                Text(
-                    selectedCountText(count),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                // The count pops at each change, like every other count of the admin pages.
+                Box(Modifier.weight(1f)) {
+                    Text(
+                        selectedCountText(count),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.popOn(count),
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp)) {
                     MoveAction(
                         compact = compact,

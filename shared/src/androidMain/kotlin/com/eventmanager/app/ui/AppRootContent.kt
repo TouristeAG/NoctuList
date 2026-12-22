@@ -1,5 +1,12 @@
 package com.eventmanager.app.ui
 
+import com.eventmanager.app.ui.components.admin.adminPress
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.animatedCount
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.adminSpring
+import com.eventmanager.app.ui.components.admin.slideThrough
+import com.eventmanager.app.ui.components.admin.pushPop
 import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
@@ -113,6 +120,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.layout.BoxWithConstraints
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.min
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -1164,7 +1172,7 @@ actual fun AppRootContent(
                                     ) {
                                         val scale by animateFloatAsState(
                                             targetValue = if (selectedTab == index && pageAnimationsEnabled) 1.1f else 1.0f,
-                                            animationSpec = if (pageAnimationsEnabled) spring(stiffness = Spring.StiffnessMedium) else spring(stiffness = Spring.StiffnessHigh),
+                                            animationSpec = adminSpring(500f),
                                             label = "bottom_icon_scale"
                                         )
                                         AdminTabBadge(if (index == AdminTab.Onboarding.index) onboardingUnseen else 0) {
@@ -1181,7 +1189,7 @@ actual fun AppRootContent(
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = title,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = if (selectedTab == index) 
                                                 MaterialTheme.colorScheme.onPrimaryContainer 
                                             else 
@@ -1238,7 +1246,7 @@ actual fun AppRootContent(
                                     icon = {
                                         val scale by animateFloatAsState(
                                             targetValue = if (selectedTab == index && pageAnimationsEnabled) 1.1f else 1.0f,
-                                            animationSpec = if (pageAnimationsEnabled) spring(stiffness = Spring.StiffnessMedium) else spring(stiffness = Spring.StiffnessHigh),
+                                            animationSpec = adminSpring(500f),
                                             label = "bottom_icon_scale_tablet"
                                         )
                                         AdminTabBadge(if (index == AdminTab.Onboarding.index) onboardingUnseen else 0) {
@@ -1346,6 +1354,13 @@ actual fun AppRootContent(
                     // Main content
                     // Capture vibrator for use in suspend context
                     val capturedVibrator = vibrator
+                    val adminFloatingButtons = remember { com.eventmanager.app.ui.components.admin.AdminFloatingButtons() }
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.eventmanager.app.ui.components.admin.LocalAdminBottomInset provides AdminFloatingInset,
+                        com.eventmanager.app.ui.components.admin.LocalAdminFloatingButtons provides adminFloatingButtons,
+                        com.eventmanager.app.ui.components.admin.LocalAdminMotion provides pageAnimationsEnabled,
+                        com.eventmanager.app.ui.components.admin.LocalAdminOpenScanner provides { showQRScanner = true },
+                    ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1364,7 +1379,7 @@ actual fun AppRootContent(
                             },
                             onDrag = { change, _ ->
                                 val deltaX = change.position.x - startX
-                                val threshold = 100f
+                                val threshold = 56.dp.toPx()
                                 
                                 if (!hasSwiped) {
                                     when {
@@ -1435,48 +1450,14 @@ if (pageAnimationsEnabled) {
                     AnimatedContent(
                         targetState = currentScreenState,
                         transitionSpec = {
-                            // OPTIMIZED: Shorter duration (180ms) feels snappier while remaining smooth
-                            // Fade starts faster (120ms) so content is visible sooner
-                            // Exit offset reduced to minimize visual complexity
-                            val slideDuration = 180
-                            val fadeDuration = 120
+                            // Same motion as inside the pages: a management screen is pushed on
+                            // top and popped back, admin tabs slide sideways like any peer view.
                             when {
-                                // Opening management screen - slide in from right
-                                targetState.startsWith("management:") && initialState.startsWith("tab:") -> {
-                                    val enter = slideInHorizontally(
-                                        animationSpec = tween(durationMillis = slideDuration, easing = FastOutSlowInEasing),
-                                        initialOffsetX = { fullWidth -> fullWidth }
-                                    ) + fadeIn(animationSpec = tween(durationMillis = fadeDuration))
-                                    val exit = slideOutHorizontally(
-                                        animationSpec = tween(durationMillis = slideDuration, easing = FastOutSlowInEasing),
-                                        targetOffsetX = { fullWidth -> -fullWidth / 4 }
-                                    ) + fadeOut(animationSpec = tween(durationMillis = fadeDuration))
-                                    (enter togetherWith exit).using(SizeTransform(clip = false))
-                                }
-                                // Closing management screen - slide out to right
-                                targetState.startsWith("tab:") && initialState.startsWith("management:") -> {
-                                    val enter = slideInHorizontally(
-                                        animationSpec = tween(durationMillis = slideDuration, easing = FastOutSlowInEasing),
-                                        initialOffsetX = { fullWidth -> -fullWidth / 4 }
-                                    ) + fadeIn(animationSpec = tween(durationMillis = fadeDuration))
-                                    val exit = slideOutHorizontally(
-                                        animationSpec = tween(durationMillis = slideDuration, easing = FastOutSlowInEasing),
-                                        targetOffsetX = { fullWidth -> fullWidth }
-                                    ) + fadeOut(animationSpec = tween(durationMillis = fadeDuration))
-                                    (enter togetherWith exit).using(SizeTransform(clip = false))
-                                }
-                                // Regular tab transitions - optimized for smoothness
-                                else -> {
-                                    val enter = slideInHorizontally(
-                                        animationSpec = tween(durationMillis = slideDuration, easing = FastOutSlowInEasing),
-                                        initialOffsetX = { fullWidth -> if (goingLeft) fullWidth else -fullWidth }
-                                    ) + fadeIn(animationSpec = tween(durationMillis = fadeDuration))
-                                    val exit = slideOutHorizontally(
-                                        animationSpec = tween(durationMillis = slideDuration, easing = FastOutSlowInEasing),
-                                        targetOffsetX = { fullWidth -> if (goingLeft) -fullWidth / 4 else fullWidth / 4 }
-                                    ) + fadeOut(animationSpec = tween(durationMillis = fadeDuration))
-                                    (enter togetherWith exit).using(SizeTransform(clip = false))
-                                }
+                                targetState.startsWith("management:") && initialState.startsWith("tab:") ->
+                                    pushPop(enabled = true, forward = true).using(SizeTransform(clip = false))
+                                targetState.startsWith("tab:") && initialState.startsWith("management:") ->
+                                    pushPop(enabled = true, forward = false).using(SizeTransform(clip = false))
+                                else -> slideThrough(enabled = true, forward = goingLeft).using(SizeTransform(clip = false))
                             }
                         },
                         label = "page_transition"
@@ -1745,25 +1726,35 @@ if (pageAnimationsEnabled) {
                     }
                 }
                 
-                    // QR Scanner button in bottom left corner above navigation bar
-                    QRScannerButton(
-                        onClick = { showQRScanner = true },
+                    // QR scanner (bottom left) and sync pill (bottom right). Pages keep
+                    // LocalAdminBottomInset free under them, and hide them while they show a bar
+                    // of their own at the bottom (HideAdminFloatingButtons).
+                    val floatingShown = !adminFloatingButtons.hidden
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = floatingShown,
+                        enter = if (pageAnimationsEnabled) androidx.compose.animation.fadeIn(adminTween(180)) + androidx.compose.animation.scaleIn(adminTween(180), initialScale = 0.9f) else androidx.compose.animation.EnterTransition.None,
+                        exit = if (pageAnimationsEnabled) androidx.compose.animation.fadeOut(adminTween(120)) + androidx.compose.animation.scaleOut(adminTween(120), targetScale = 0.9f) else androidx.compose.animation.ExitTransition.None,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(bottom = 8.dp, start = 8.dp)
-                    )
-                    
-                    // Sync status widget in bottom right corner above navigation bar
-                    SyncStatusWidget(
-                        viewModel = viewModel,
+                            .padding(bottom = 8.dp, start = 8.dp),
+                    ) {
+                        QRScannerButton(onClick = { showQRScanner = true })
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = floatingShown,
+                        enter = if (pageAnimationsEnabled) androidx.compose.animation.fadeIn(adminTween(180)) + androidx.compose.animation.scaleIn(adminTween(180), initialScale = 0.9f) else androidx.compose.animation.EnterTransition.None,
+                        exit = if (pageAnimationsEnabled) androidx.compose.animation.fadeOut(adminTween(120)) + androidx.compose.animation.scaleOut(adminTween(120), targetScale = 0.9f) else androidx.compose.animation.ExitTransition.None,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(bottom = 8.dp, end = 8.dp)
-                    )
+                            .padding(bottom = 8.dp, end = 8.dp),
+                    ) {
+                        SyncStatusWidget(viewModel = viewModel)
+                    }
 
                     // Admin area only: certificate requests never show on welcome, ticketing or POS.
                     com.eventmanager.app.ui.components.settings.certificate.CertificateRequestToastHost(viewModel)
                 }
+                    }
             }
         }
         }
@@ -2125,17 +2116,11 @@ fun QRScannerButton(
     // Interaction source for press feedback
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    
-    // Animate scale on press
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
-        animationSpec = tween(100),
-        label = "qr_button_scale"
-    )
-    
+
     Card(
         modifier = modifier
             .padding(4.dp)
+            .adminPress(interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -2151,8 +2136,7 @@ fun QRScannerButton(
     ) {
         Box(
             modifier = Modifier
-                .padding(12.dp)
-                .scale(scale),
+                .padding(12.dp),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -2286,6 +2270,8 @@ fun DashboardScreen(
             offsetHours = dateChangeOffsetHours
         )
 
+        // Cards rise in one after the other, the entrance of every admin page.
+        Box(Modifier.adminEntrance(0)) {
         if (viewModel != null) {
             DashboardClockCard(
                 settingsManager = settingsManager,
@@ -2300,6 +2286,7 @@ fun DashboardScreen(
             )
         } else {
             DashboardClockCard(settingsManager = settingsManager, isPhone = isPhone)
+        }
         }
         
         Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
@@ -2365,7 +2352,7 @@ fun DashboardScreen(
                     title = context.getString(R.string.permanent_guests),
                     value = permanentGuestCount.toString(),
                     icon = Icons.Default.Person,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).adminEntrance(1),
                     isPhone = isPhone
                 )
                 
@@ -2373,7 +2360,7 @@ fun DashboardScreen(
                     title = context.getString(R.string.volunteers_total),
                     value = totalVolunteers.toString(),
                     icon = Icons.Default.Group,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).adminEntrance(2),
                     isPhone = isPhone
                 )
             }
@@ -2387,7 +2374,7 @@ fun DashboardScreen(
                     title = context.getString(R.string.filter_temporary_guests),
                     value = temporaryGuestCount.toString(),
                     icon = Icons.Default.Event,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).adminEntrance(3),
                     isPhone = isPhone
                 )
                 
@@ -2395,7 +2382,7 @@ fun DashboardScreen(
                     title = context.getString(R.string.total_people),
                     value = totalPeople.toString(),
                     icon = Icons.Default.Star,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).adminEntrance(4),
                     isPhone = isPhone
                 )
             }
@@ -2408,6 +2395,7 @@ fun DashboardScreen(
                 Card(
                     modifier = Modifier
                         .weight(1f)
+                        .adminEntrance(5)
                         .height(if (isPhone) 140.dp else 160.dp),
                     shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp),
                     colors = CardDefaults.cardColors(
@@ -2450,7 +2438,7 @@ fun DashboardScreen(
                             Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 10.dp))
                             
                             Text(
-                                text = activeVolunteersCount.toString(),
+                                text = animatedCount(activeVolunteersCount.toDouble()).roundToInt().toString(),
                                 style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -2502,7 +2490,7 @@ fun DashboardScreen(
                             Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 10.dp))
                             
                             Text(
-                                text = inactiveVolunteersCount.toString(),
+                                text = animatedCount(inactiveVolunteersCount.toDouble()).roundToInt().toString(),
                                 style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -2533,7 +2521,7 @@ fun DashboardScreen(
                     title = context.getString(R.string.free_drinks_today),
                     value = totalFreeDrinks.toString(),
                     icon = Icons.Default.LocalBar,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).adminEntrance(6),
                     isPhone = isPhone,
                     onTripleTap = { 
                         // Only show animation if seasonal fun is enabled
@@ -2547,7 +2535,7 @@ fun DashboardScreen(
 
         Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
 
-        LogoutCard(isPhone = isPhone, onLogout = onLogout)
+        Box(Modifier.adminEntrance(7)) { LogoutCard(isPhone = isPhone, onLogout = onLogout) }
 
         Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
         
@@ -2555,33 +2543,39 @@ fun DashboardScreen(
         if (isPeopleCounterVisible) {
             Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
             viewModel?.let { vm ->
-                PeopleCounter(isPhone = isPhone, viewModel = vm)
+                Box(Modifier.adminEntrance(8)) { PeopleCounter(isPhone = isPhone, viewModel = vm) }
             }
         }
 
         // Announcement Button - always visible in Admin dashboard
         viewModel?.let { vm ->
             Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-            SendAnnouncementButton(
-                isPhone = isPhone,
-                onClick = { vm.openSendAnnouncementDialog() }
-            )
+            Box(Modifier.adminEntrance(9)) {
+                SendAnnouncementButton(
+                    isPhone = isPhone,
+                    onClick = { vm.openSendAnnouncementDialog() }
+                )
+            }
         }
 
         val dashboardPosEnabled = viewModel?.let { it.enabledSpaces.collectAsState().value.pos } ?: true
         if (dashboardPosEnabled) {
             Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-            PosAccountingReportEntryCard(
-                onClick = onOpenPosReport,
-                isPhone = isPhone,
-            )
+            Box(Modifier.adminEntrance(10)) {
+                PosAccountingReportEntryCard(
+                    onClick = onOpenPosReport,
+                    isPhone = isPhone,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-        GuestListPdfEntryCard(
-            onClick = onOpenGuestListPdf,
-            isPhone = isPhone,
-        )
+        Box(Modifier.adminEntrance(11)) {
+            GuestListPdfEntryCard(
+                onClick = onOpenGuestListPdf,
+                isPhone = isPhone,
+            )
+        }
         
         // Stats Graphs Panel - only show if statistics are enabled
         if (isStatisticsVisible) {
@@ -2707,9 +2701,11 @@ fun StatCardV2(
             
             Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 10.dp))
             
-            // Large value text
+            // Large value text: a count counts up from zero, then glides to new values.
+            val number = value.toIntOrNull()
+            val counted = animatedCount((number ?: 0).toDouble())
             Text(
-                text = value,
+                text = if (number != null) counted.roundToInt().toString() else value,
                 style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -3371,3 +3367,9 @@ private fun AdminTabBadge(count: Int, icon: @Composable () -> Unit) {
     }
     BadgedBox(badge = { Badge { Text(if (count > 99) "99+" else count.toString()) } }) { icon() }
 }
+
+/**
+ * Bottom room the Android admin keeps for its floating QR scanner button and sync pill: the
+ * scanner card reaches about 56 dp above the content bottom.
+ */
+private val AdminFloatingInset = 64.dp

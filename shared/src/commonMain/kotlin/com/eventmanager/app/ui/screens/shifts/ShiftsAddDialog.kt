@@ -1,5 +1,10 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.ui.components.admin.PillPicker
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.adminSpring
+import com.eventmanager.app.ui.components.admin.barEnter
+import com.eventmanager.app.ui.components.admin.barExit
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -150,7 +155,7 @@ internal fun ShiftsAddDialog(
     val missingMandate = rows.any { mandateApplies(it) && it.outsideMandate == null }
     val ready = rows.isNotEmpty() && rows.all { it.config != null } && !missingMandate
     val scheme = MaterialTheme.colorScheme
-    val motion = LocalShiftsMotion.current
+    val motion = adminMotionOn()
 
     Dialog(onDismissRequest = { if (!saving) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -385,7 +390,7 @@ private fun AddLine(
 ) {
     val scheme = MaterialTheme.colorScheme
     val v = row.volunteer
-    Column(Modifier.fillMaxWidth().animateContentSize()) {
+    Column(Modifier.fillMaxWidth().animateContentSize(adminSpring())) {
         ColumnsRow(columns, Modifier.heightIn(min = 60.dp).padding(vertical = 6.dp)) { index ->
             when (columns.kinds[index]) {
                 AddCol.Volunteer -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -431,7 +436,7 @@ private fun AddLine(
                 }
             }
         }
-        AnimatedVisibility(visible = showMandate, enter = barEnter(LocalShiftsMotion.current), exit = barExit(LocalShiftsMotion.current)) {
+        AnimatedVisibility(visible = showMandate, enter = barEnter(adminMotionOn()), exit = barExit(adminMotionOn())) {
             Row(
                 Modifier
                     .padding(start = 46.dp, bottom = 12.dp)

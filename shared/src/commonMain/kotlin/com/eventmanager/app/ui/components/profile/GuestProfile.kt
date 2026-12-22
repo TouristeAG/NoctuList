@@ -1,5 +1,9 @@
 package com.eventmanager.app.ui.components.profile
 
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.dialogEnter
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -109,7 +113,15 @@ import com.eventmanager.app.ui.components.rememberProfilePhotosUploadEnabled
 import com.eventmanager.app.ui.components.rememberTemporaryGroupPortalEnabled
 import com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures
 import com.eventmanager.app.ui.components.temporaryEntryValidatedLabel
-import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.AdminSurfaceAlpha
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminFieldColor
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.onPositiveContainerColor
+import com.eventmanager.app.ui.components.admin.positiveColor
+import com.eventmanager.app.ui.components.admin.positiveContainerColor
 import com.eventmanager.app.ui.utils.getVenueDisplayString
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import com.eventmanager.app.platform.LocalPlatformContext
@@ -166,7 +178,7 @@ fun GuestProfile(
             if (compact) {
                 ProfileQuickAction(Icons.Default.Edit, stringResource(Res.string.edit), { onEdit(guest) }, Modifier.weight(1f))
             } else {
-                OutlinedButton(onClick = { onEdit(guest) }) {
+                OutlinedButton(onClick = { onEdit(guest) }, colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = adminFieldColor())) {
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(Res.string.edit))
@@ -345,7 +357,7 @@ private fun TemporaryGuestProfile(
             if (batch.size > 1) {
                 ProfileCard(title = stringResource(Res.string.profile_same_list)) {
                     batch.forEachIndexed { i, member ->
-                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        if (i > 0) HorizontalDivider(color = adminBorderColor())
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 member.name,
@@ -402,27 +414,29 @@ private fun TemporaryGuestProfile(
  */
 @Composable
 internal fun EntryCard(guest: Guest, onValidate: () -> Unit) {
-    val motion = LocalShiftsMotion.current
+    val motion = adminMotionOn()
     val validated = guest.temporaryEntryValidated
     // Only a validation seen on this screen celebrates; opening an already validated profile stays calm.
     val celebrate = remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val container by androidx.compose.animation.animateColorAsState(
-        if (validated) scheme.tertiaryContainer else scheme.surface.copy(alpha = 0.94f),
-        androidx.compose.animation.core.tween(if (motion) 380 else 0),
+        if (validated) positiveContainerColor() else adminCardColor(),
+        adminTween(380),
         label = "entryCard",
     )
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = AdminShapes.panel,
         color = container,
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (validated) scheme.tertiary.copy(alpha = 0.4f) else scheme.outlineVariant),
+        contentColor = if (validated) onPositiveContainerColor() else scheme.onSurface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (validated) positiveColor().copy(alpha = 0.5f) else adminBorderColor()),
         modifier = Modifier.fillMaxWidth(),
     ) {
         AnimatedContent(
             targetState = validated,
             transitionSpec = {
-                if (!motion) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                else (fadeIn(tween(260, delayMillis = 80)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.92f)) togetherWith fadeOut(tween(140))
+                // Same pop as every success moment: the new state grows in like a window opening.
+                if (!motion) EnterTransition.None togetherWith ExitTransition.None
+                else dialogEnter(true) togetherWith fadeOut(tween(140, easing = com.eventmanager.app.ui.components.admin.AdminEasing))
             },
             label = "entryState",
         ) { done ->
@@ -430,9 +444,9 @@ internal fun EntryCard(guest: Guest, onValidate: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     PoppingCheck(animate = motion && celebrate.value)
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.profile_entry_done), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.onTertiaryContainer)
+                        Text(stringResource(Res.string.profile_entry_done), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = onPositiveContainerColor())
                         temporaryEntryValidatedLabel(guest)?.let {
-                            Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onTertiaryContainer.copy(alpha = 0.8f))
+                            Text(it, style = MaterialTheme.typography.bodyMedium, color = onPositiveContainerColor())
                         }
                     }
                 }
@@ -447,31 +461,7 @@ internal fun EntryCard(guest: Guest, onValidate: () -> Unit) {
     }
 }
 
-/** A check that pops in with a little overshoot while a ring spreads out and fades behind it. */
+/** The admin success check (kit), kept under its old name for the profile. */
 @Composable
-internal fun PoppingCheck(animate: Boolean, diameter: androidx.compose.ui.unit.Dp = 52.dp) {
-    val scale = remember { Animatable(if (animate) 0f else 1f) }
-    val ring = remember { Animatable(if (animate) 0f else 1f) }
-    LaunchedEffect(animate) {
-        if (!animate) return@LaunchedEffect
-        kotlinx.coroutines.coroutineScope {
-            launch { scale.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 380f)) }
-            launch { ring.animateTo(1f, tween(700)) }
-        }
-    }
-    val tint = MaterialTheme.colorScheme.tertiary
-    Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
-        if (ring.value < 1f) {
-            Canvas(Modifier.size(diameter)) {
-                val r = size.minDimension / 2f * (0.6f + ring.value * 0.9f)
-                drawCircle(tint.copy(alpha = (1f - ring.value) * 0.6f), radius = r, center = Offset(size.width / 2f, size.height / 2f), style = Stroke(width = 4.dp.toPx() * (1f - ring.value) + 1f))
-            }
-        }
-        Icon(
-            Icons.Default.CheckCircle,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(diameter * 0.85f).graphicsLayer { scaleX = scale.value; scaleY = scale.value },
-        )
-    }
-}
+internal fun PoppingCheck(animate: Boolean, diameter: androidx.compose.ui.unit.Dp = 52.dp) =
+    com.eventmanager.app.ui.components.admin.SuccessCheck(animate, diameter)

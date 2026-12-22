@@ -1,7 +1,6 @@
 package com.eventmanager.app.ui.screens.dashboard
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -69,7 +68,8 @@ import com.eventmanager.app.ui.components.LocalStatsLook
 import com.eventmanager.app.ui.components.OpenedStat
 import com.eventmanager.app.ui.components.StatsFocus
 import com.eventmanager.app.ui.components.StatsLook
-import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
+import com.eventmanager.app.ui.components.admin.AdminEasing
+import com.eventmanager.app.ui.components.admin.LocalAdminMotion
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -89,15 +89,15 @@ private val AroundPlot = 130.dp
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun StatZoom(stat: OpenedStat, periodPicker: @Composable (Dp) -> Unit, onClosed: () -> Unit, chart: @Composable () -> Unit) {
-    val motion = LocalShiftsMotion.current
+    val motion = LocalAdminMotion.current
     val density = LocalDensity.current
     val grown = remember { Animatable(if (motion) 0f else 1f) }
     var closing by remember { mutableStateOf(false) }
     LaunchedEffect(closing) {
         when {
             !motion -> grown.snapTo(if (closing) 0f else 1f)
-            closing -> grown.animateTo(0f, tween(300, easing = CubicBezierEasing(0.4f, 0f, 0.1f, 1f)))
-            else -> grown.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 260f))
+            closing -> grown.animateTo(0f, tween(300, easing = AdminEasing))
+            else -> grown.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 260f))
         }
         if (closing) onClosed()
     }
@@ -192,7 +192,7 @@ private fun NothingToDraw(title: String, plot: Dp) {
     // Charts take a moment to calculate; the message must not flash before them.
     var late by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(500); late = true }
-    val alpha by animateFloatAsState(if (late) 1f else 0f, label = "nothingToDraw")
+    val alpha by animateFloatAsState(if (late) 1f else 0f, com.eventmanager.app.ui.components.admin.adminTween(220), label = "nothingToDraw")
     Column(Modifier.fillMaxWidth().padding(20.dp).graphicsLayer { this.alpha = alpha }) {
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Box(Modifier.fillMaxWidth().height(plot), contentAlignment = Alignment.Center) {

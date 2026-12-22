@@ -3,8 +3,10 @@ package com.eventmanager.app.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,6 +75,9 @@ import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.platform.vibrateShort
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
+import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminPress
+import com.eventmanager.app.ui.components.admin.popOn
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -156,26 +161,11 @@ fun PeopleCounter(
         }
     }
 
-    var lastAction by remember { mutableStateOf("") }
-    val scale by animateFloatAsState(
-        targetValue = if (lastAction == "increment" || lastAction == "decrement") 1.05f else 1f,
-        label = "counterScale"
-    )
-    var minusPressed by remember { mutableStateOf(false) }
-    var plusPressed by remember { mutableStateOf(false) }
-    var resetPressed by remember { mutableStateOf(false) }
-    val minusScale by animateFloatAsState(
-        targetValue = if (minusPressed) 0.95f else 1f,
-        label = "minusScale"
-    )
-    val plusScale by animateFloatAsState(
-        targetValue = if (plusPressed) 0.95f else 1f,
-        label = "plusScale"
-    )
-    val resetScale by animateFloatAsState(
-        targetValue = if (resetPressed) 0.95f else 1f,
-        label = "resetScale"
-    )
+    // Press feedback of the admin kit on the three buttons; the count pops when it changes.
+    val motion = LocalAdminMotion.current
+    val minusInteraction = remember { MutableInteractionSource() }
+    val plusInteraction = remember { MutableInteractionSource() }
+    val resetInteraction = remember { MutableInteractionSource() }
 
     val count = selectedVenue?.peopleCounterCount ?: 0
     val sheetMod = selectedVenue?.peopleCounterLastModified ?: 0L
@@ -189,9 +179,11 @@ fun PeopleCounter(
 
     var isResetting by remember { mutableStateOf(false) }
     val longPressDuration = 600L
+    // The fill is the hold itself (the reset fires when it is full), so it keeps its length even
+    // with animations off; only letting go empties it at once then.
     val animatedResetProgress by animateFloatAsState(
         targetValue = if (isResetting) 1f else 0f,
-        animationSpec = tween(durationMillis = longPressDuration.toInt(), easing = LinearEasing),
+        animationSpec = if (isResetting || motion) tween(durationMillis = longPressDuration.toInt(), easing = LinearEasing) else snap(),
         label = "resetProgress"
     )
 
@@ -222,13 +214,12 @@ fun PeopleCounter(
                 return@collect
             }
             resetProgressFireConsumed = true
-            lastAction = "reset"
             vibrateShort(platformContext)
             isResetting = false
             val venue = selectedVenue ?: return@collect
             val venueId = venue.id
             val start = venue.peopleCounterCount.coerceAtLeast(0)
-            if (start > 0) {
+            if (start > 0 && motion) {
                 isResetCountAnimation = true
                 resetCountAnim.snapTo(start.toFloat())
                 try {
@@ -637,7 +628,7 @@ fun PeopleCounter(
                                 style = countTextStyle,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (canEdit) scheme.primary else scheme.onSurfaceVariant,
-                                modifier = Modifier.scale(scale),
+                                modifier = Modifier.popOn(count),
                             )
                             Surface(
                                 modifier = Modifier
@@ -648,13 +639,16 @@ fun PeopleCounter(
                                         if (!canEdit || selectedVenue == null) return@pointerInput
                                         detectTapGestures(
                                             onPress = {
+                                                val press = PressInteraction.Press(it)
+                                                resetInteraction.tryEmit(press)
                                                 isResetting = true
                                                 tryAwaitRelease()
                                                 isResetting = false
+                                                resetInteraction.tryEmit(PressInteraction.Release(press))
                                             },
                                         )
                                     }
-                                    .scale(resetScale),
+                                    .adminPress(resetInteraction),
                                 shape = RoundedCornerShape(10.dp),
                                 color = scheme.surface.copy(alpha = 0.92f),
                                 tonalElevation = 1.dp,
@@ -710,7 +704,6 @@ fun PeopleCounter(
                                     onClick = {
                                         if (!canEdit || selectedVenue == null) return@combinedClickable
                                         if (count > 0) {
-                                            lastAction = "decrement"
                                             vibrateShort(platformContext)
                                             viewModel.adjustPeopleCounterCount(selectedVenue.id, -1)
                                         }
@@ -718,13 +711,14 @@ fun PeopleCounter(
                                     onLongClick = {
                                         if (!canEdit || selectedVenue == null) return@combinedClickable
                                         if (count >= 10) {
-                                            lastAction = "decrement"
                                             vibrateShort(platformContext)
                                             viewModel.adjustPeopleCounterCount(selectedVenue.id, -10)
                                         }
                                     },
+                                    interactionSource = minusInteraction,
+                                    indication = LocalIndication.current,
                                 )
-                                .scale(minusScale),
+                                .adminPress(minusInteraction),
                             shape = RoundedCornerShape(controlButtonCorner),
                             color = scheme.secondaryContainer,
                             tonalElevation = 2.dp,
@@ -748,18 +742,18 @@ fun PeopleCounter(
                                 .combinedClickable(
                                     onClick = {
                                         if (!canEdit || selectedVenue == null) return@combinedClickable
-                                        lastAction = "increment"
                                         vibrateShort(platformContext)
                                         viewModel.adjustPeopleCounterCount(selectedVenue.id, 1)
                                     },
                                     onLongClick = {
                                         if (!canEdit || selectedVenue == null) return@combinedClickable
-                                        lastAction = "increment"
                                         vibrateShort(platformContext)
                                         viewModel.adjustPeopleCounterCount(selectedVenue.id, 10)
                                     },
+                                    interactionSource = plusInteraction,
+                                    indication = LocalIndication.current,
                                 )
-                                .scale(plusScale),
+                                .adminPress(plusInteraction),
                             shape = RoundedCornerShape(controlButtonCorner),
                             color = scheme.primary,
                             tonalElevation = 2.dp,
@@ -801,7 +795,7 @@ fun PeopleCounter(
                             style = countTextStyle,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (canEdit) scheme.primary else scheme.onSurfaceVariant,
-                            modifier = Modifier.scale(scale)
+                            modifier = Modifier.popOn(count)
                         )
                     }
                 }
@@ -838,7 +832,6 @@ fun PeopleCounter(
                                 onClick = {
                                     if (!canEdit || selectedVenue == null) return@combinedClickable
                                     if (count > 0) {
-                                        lastAction = "decrement"
                                         vibrateShort(platformContext)
                                         viewModel.adjustPeopleCounterCount(selectedVenue.id, -1)
                                     }
@@ -846,13 +839,14 @@ fun PeopleCounter(
                                 onLongClick = {
                                     if (!canEdit || selectedVenue == null) return@combinedClickable
                                     if (count >= 10) {
-                                        lastAction = "decrement"
                                         vibrateShort(platformContext)
                                         viewModel.adjustPeopleCounterCount(selectedVenue.id, -10)
                                     }
-                                }
+                                },
+                                interactionSource = minusInteraction,
+                                indication = LocalIndication.current,
                             )
-                            .scale(minusScale),
+                            .adminPress(minusInteraction),
                         shape = RoundedCornerShape(controlButtonCorner),
                         color = scheme.secondaryContainer,
                         tonalElevation = 2.dp,
@@ -879,18 +873,18 @@ fun PeopleCounter(
                             .combinedClickable(
                                 onClick = {
                                     if (!canEdit || selectedVenue == null) return@combinedClickable
-                                    lastAction = "increment"
                                     vibrateShort(platformContext)
                                     viewModel.adjustPeopleCounterCount(selectedVenue.id, 1)
                                 },
                                 onLongClick = {
                                     if (!canEdit || selectedVenue == null) return@combinedClickable
-                                    lastAction = "increment"
                                     vibrateShort(platformContext)
                                     viewModel.adjustPeopleCounterCount(selectedVenue.id, 10)
-                                }
+                                },
+                                interactionSource = plusInteraction,
+                                indication = LocalIndication.current,
                             )
-                            .scale(plusScale),
+                            .adminPress(plusInteraction),
                         shape = RoundedCornerShape(controlButtonCorner),
                         color = scheme.primary,
                         tonalElevation = 2.dp,
@@ -921,13 +915,16 @@ fun PeopleCounter(
                             if (!canEdit || selectedVenue == null) return@pointerInput
                             detectTapGestures(
                                 onPress = {
+                                    val press = PressInteraction.Press(it)
+                                    resetInteraction.tryEmit(press)
                                     isResetting = true
                                     tryAwaitRelease()
                                     isResetting = false
+                                    resetInteraction.tryEmit(PressInteraction.Release(press))
                                 }
                             )
                         }
-                        .scale(resetScale),
+                        .adminPress(resetInteraction),
                     shape = RoundedCornerShape(if (isPhone) 12.dp else 14.dp),
                     color = scheme.surfaceContainerHigh,
                     tonalElevation = 1.dp,

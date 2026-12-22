@@ -84,6 +84,8 @@ import com.eventmanager.app.resources.onboarding_move_to
 import com.eventmanager.app.resources.onboarding_no_name
 import com.eventmanager.app.resources.onboarding_select
 import com.eventmanager.app.resources.settings_more_options_cd
+import com.eventmanager.app.ui.components.admin.AdminRowPressScale
+import com.eventmanager.app.ui.components.admin.adminPress
 import com.eventmanager.app.ui.components.settings.PillTone
 import com.eventmanager.app.ui.components.settings.pillColors
 import org.jetbrains.compose.resources.stringResource
@@ -130,10 +132,13 @@ fun OnboardingCard(
     val dark = scheme.surface.luminance() < 0.5f
     val shown = name.ifBlank { stringResource(Res.string.onboarding_no_name) }
     val unseen = !person.seen
-    val outline by animateColorAsState(if (selecting && selected) scheme.primary else Color.Transparent)
+    val outline by animateColorAsState(if (selecting && selected) scheme.primary else Color.Transparent, com.eventmanager.app.ui.components.admin.adminTween(180))
+    val press = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // The admin pages' row press: the card gives a little under the finger.
+            .adminPress(press, AdminRowPressScale)
             .then(if (dark) Modifier else Modifier.shadow(1.dp, CardShape))
             .clip(CardShape)
             .background(if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest)
@@ -152,7 +157,7 @@ fun OnboardingCard(
                     )
                 }
             }
-            .clickable(onClick = onOpen)
+            .clickable(interactionSource = press, indication = ripple(), onClick = onOpen)
             // Inside the click handler and around the chips and the menu: the chips and the menu
             // see a press first, then the drag, then the click.
             .then(dragModifier)
@@ -278,9 +283,9 @@ private fun AccountLabel(account: AccountDisplay, modifier: Modifier = Modifier,
 @Composable
 private fun SelectMark(selected: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    val fill by animateColorAsState(if (selected) scheme.primary else Color.Transparent)
-    val ring by animateColorAsState(if (selected) scheme.primary else scheme.outline)
-    val tick by animateFloatAsState(if (selected) 1f else 0f)
+    val fill by animateColorAsState(if (selected) scheme.primary else Color.Transparent, com.eventmanager.app.ui.components.admin.adminTween(180))
+    val ring by animateColorAsState(if (selected) scheme.primary else scheme.outline, com.eventmanager.app.ui.components.admin.adminTween(180))
+    val tick by animateFloatAsState(if (selected) 1f else 0f, com.eventmanager.app.ui.components.admin.adminSpring(stiffness = 500f))
     Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
         Box(
             Modifier
@@ -405,6 +410,7 @@ private fun CheckChip(label: String, on: Boolean, enabled: Boolean, dimmed: Bool
     ) {
         Row(
             modifier = Modifier
+                .adminPress(interaction)
                 .alpha(if (dimmed) DISABLED_CHIP_ALPHA else 1f)
                 .clip(ChipShape)
                 .then(

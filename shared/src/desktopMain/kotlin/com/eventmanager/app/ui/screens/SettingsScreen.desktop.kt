@@ -10,6 +10,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalDensity
+import com.eventmanager.app.ui.components.settings.nav.settingsNavAnimated
+import com.eventmanager.app.ui.components.settings.nav.settingsPageEnter
 import com.eventmanager.app.ui.components.settings.nav.LocalSettingsAnchors
 import com.eventmanager.app.ui.components.settings.nav.SettingsAnchorHeader
 import com.eventmanager.app.ui.components.settings.nav.SettingsAnchorRegistry
@@ -278,7 +280,8 @@ actual fun SettingsScreen(
     // Counts the clicks on a sub-category, so a second click on the same one scrolls back to it.
     var anchorRequest by remember { mutableStateOf(0) }
     val selectedSection = selectedTarget.toDesktopSection()
-    val navAnimated = settingsManager.isPageAnimationsEnabled()
+    // The one "page animations" setting, and off whenever the admin shell has the animations off.
+    val navAnimated = settingsNavAnimated(settingsManager.isPageAnimationsEnabled())
     val detailScroll = remember(selectedSection) { ScrollState(0) }
     val anchorRegistry = remember(selectedSection) { SettingsAnchorRegistry() }
     val anchorTopMarginPx = with(LocalDensity.current) { 12.dp.roundToPx() }
@@ -414,7 +417,9 @@ actual fun SettingsScreen(
                     .fillMaxSize()
                     .verticalScroll(detailScroll)
                     .settingsAnchorContent(anchorRegistry)
-                    .padding(horizontal = 36.dp, vertical = 28.dp),
+                    .padding(horizontal = 36.dp, vertical = 28.dp)
+                    // A page switch comes in like every view change of the admin pages (fade through).
+                    .settingsPageEnter(key = selectedSection, animated = navAnimated),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 // Variant-specific background animation is embedded in Appearance below.

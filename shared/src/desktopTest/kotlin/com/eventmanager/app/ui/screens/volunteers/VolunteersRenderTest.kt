@@ -28,6 +28,7 @@ import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.utils.AppTimeZone
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformContext
+import com.eventmanager.app.ui.components.admin.LocalAdminBottomInset
 import com.eventmanager.app.ui.components.profile.EntryCard
 import com.eventmanager.app.ui.components.profile.GuestProfile
 import com.eventmanager.app.ui.components.profile.ProfileLayout
@@ -77,11 +78,13 @@ class VolunteersRenderTest {
     private val model = VolunteersModel(data, volunteers.associate { it.id to listOf(12.5, 0.0, -4.0, 30.0)[it.id.drop(1).toInt() % 4] }, portalFeature = true)
 
     private fun render(name: String, width: Int, height: Int, density: Float, dark: Boolean = false, content: @Composable () -> Unit) = runBlocking {
+        // Phones keep room for the floating scanner button and sync pill, as in the Android shell.
+        val inset = if (width / density < 700f) 64.dp else 0.dp
         val context = PlatformContext(Files.createTempDirectory("volunteers-render").toFile())
         // Effects and their delays stay on this thread: resumed from another one, they can deadlock with render().
         val sameThread = coroutineContext[ContinuationInterceptor]!!
         val image = ImageComposeScene(width = width, height = height, density = Density(density), coroutineContext = sameThread) {
-            CompositionLocalProvider(LocalPlatformContext provides context) {
+            CompositionLocalProvider(LocalPlatformContext provides context, LocalAdminBottomInset provides inset) {
                 EventManagerTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
                     Box(
                         Modifier.fillMaxSize().background(
@@ -117,6 +120,8 @@ class VolunteersRenderTest {
         render("list-tablet", 1700, 1200, 2f) { list() }
         render("list-phone", 800, 1640, 2f) { list() }
         render("list-desktop-dark", 1440, 900, 1f, dark = true) { list() }
+        render("list-phone-dark", 800, 1640, 2f, dark = true) { list() }
+        render("list-tablet-dark", 1700, 1200, 2f, dark = true) { list() }
     }
 
     private val transfers = listOf(
@@ -150,6 +155,8 @@ class VolunteersRenderTest {
         render("profile-desktop", 1440, 900, 1f) { Box(Modifier.padding(24.dp)) { volunteerProfile() } }
         render("profile-tablet", 1600, 2000, 2f) { Box(Modifier.padding(12.dp)) { volunteerProfile() } }
         render("profile-phone", 800, 1640, 2f) { volunteerProfile() }
+        render("profile-phone-dark", 800, 1640, 2f, dark = true) { volunteerProfile() }
+        render("profile-desktop-dark", 1440, 900, 1f, dark = true) { Box(Modifier.padding(24.dp)) { volunteerProfile() } }
         listOf("shifts", "account", "access").forEach { tab ->
             render("profile-desktop-$tab", 1440, 900, 1f) { Box(Modifier.padding(24.dp)) { volunteerProfile(tab) } }
             render("profile-phone-$tab", 800, 1640, 2f) { volunteerProfile(tab) }
@@ -191,9 +198,16 @@ class VolunteersRenderTest {
     fun guestProfiles() {
         render("guest-desktop", 1440, 900, 1f) { Box(Modifier.padding(24.dp)) { guestProfile(guest) } }
         render("guest-phone", 800, 1640, 2f) { guestProfile(guest) }
+        render("temp-phone-dark", 800, 1640, 2f, dark = true) { guestProfile(tempGuest) }
         render("guest-desktop-access", 1440, 900, 1f) { Box(Modifier.padding(24.dp)) { guestProfile(guest, "access") } }
         render("temp-desktop", 1440, 900, 1f) { Box(Modifier.padding(24.dp)) { guestProfile(tempGuest) } }
         render("entry-cards", 900, 700, 2f) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                EntryCard(tempGuest) {}
+                EntryCard(tempGuest.copy(temporaryEntryValidatedAt = now)) {}
+            }
+        }
+        render("entry-cards-dark", 900, 700, 2f, dark = true) {
             androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
                 EntryCard(tempGuest) {}
                 EntryCard(tempGuest.copy(temporaryEntryValidatedAt = now)) {}

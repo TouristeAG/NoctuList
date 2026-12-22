@@ -148,6 +148,8 @@ actual fun GuestListScreen(
     var selectedVenueName by remember { mutableStateOf<String?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showVolunteerBenefits by remember { mutableStateOf<Volunteer?>(null) }
+    // The admin page opens the Bénévoles profile; the Billetterie keeps the benefits panel.
+    var showVolunteerProfile by remember { mutableStateOf<Volunteer?>(null) }
     var showGuestDetailPanel by remember { mutableStateOf<Guest?>(null) }
     var showEditGuestDialog by remember { mutableStateOf<Guest?>(null) }
     var searchText by remember { mutableStateOf("") }
@@ -302,7 +304,7 @@ actual fun GuestListScreen(
             },
             onOpenGuest = { guest ->
                 if (guest.isVolunteerBenefit && guest.volunteerId != null) {
-                    volunteersMap[guest.volunteerId]?.let { showVolunteerBenefits = it }
+                    volunteersMap[guest.volunteerId]?.let { showVolunteerProfile = it }
                 } else {
                     showGuestDetailPanel = guest
                 }
@@ -310,6 +312,17 @@ actual fun GuestListScreen(
             onUpdateGuest = onUpdateGuest,
             onDeleteGuest = onDeleteGuest,
             phone = if (isPhone) true else null,
+        )
+        com.eventmanager.app.ui.screens.guestlist.GuestListVolunteerProfile(
+            volunteer = showVolunteerProfile,
+            jobs = jobs,
+            venues = venues,
+            jobTypeConfigs = jobTypeConfigs,
+            currencyCode = currencyCode,
+            viewModel = viewModel,
+            onConfirmEntry = onConfirmEntry,
+            onUpdateVolunteer = onUpdateVolunteer,
+            onShow = { showVolunteerProfile = it },
         )
     } else {
     // The Billetterie keeps its own list, untouched by the admin redesign.
@@ -833,7 +846,7 @@ actual fun GuestListScreen(
             onVolunteerEntryClick = { volunteerId ->
                 volunteers.find { it.id == volunteerId }?.let { v ->
                     showTemporaryGuestsTimeline = false
-                    showVolunteerBenefits = v
+                    if (readOnly) showVolunteerBenefits = v else showVolunteerProfile = v
                 }
             },
             onDismiss = { showTemporaryGuestsTimeline = false },

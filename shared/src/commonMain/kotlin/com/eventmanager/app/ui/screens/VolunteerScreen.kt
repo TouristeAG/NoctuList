@@ -25,11 +25,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -37,7 +35,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -97,8 +94,6 @@ fun VolunteerScreen(
 
     // Same calculation as the Shifts page: ranks, event days and the animations setting.
     val offsetHours = remember(settingsManager) { settingsManager.getDateChangeOffsetHours() }
-    val refreshNonce = com.eventmanager.app.ui.platform.AppAppearanceState.refreshNonce
-    val motion = remember(settingsManager, refreshNonce) { settingsManager.isPageAnimationsEnabled() }
     val languageTag = com.eventmanager.app.ui.platform.LocalAppLocale.current
     com.eventmanager.app.ui.screens.shifts.ShiftsLocale.current = remember(languageTag) {
         languageTag.takeIf { it.isNotBlank() }?.let { java.util.Locale.forLanguageTag(it) } ?: java.util.Locale.getDefault()
@@ -114,7 +109,7 @@ fun VolunteerScreen(
     }
 
     // The page draws no background of its own: the admin area's animated background shows through.
-    CompositionLocalProvider(com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion provides motion) {
+    com.eventmanager.app.ui.components.admin.ProvideAdminMotion(settingsManager) {
         androidx.compose.runtime.key(languageTag) {
             com.eventmanager.app.ui.screens.volunteers.VolunteersList(
                 model = listModel,
@@ -209,97 +204,6 @@ fun VolunteerScreen(
         onConfirmFutureEntry = onConfirmFutureEntry,
         viewModel = viewModel,
     )
-}
-
-@Composable
-fun VolunteerCard(
-    volunteer: Volunteer,
-    onClick: (Volunteer) -> Unit,
-    accountBalance: Double = 0.0,
-    currencyCode: String = "CHF",
-    isActive: Boolean = VolunteerActivityManager.isVolunteerActive(volunteer),
-    modifier: Modifier = Modifier
-) {
-    val platformContext = LocalPlatformContext.current
-    val isCompact = isCompactScreen()
-    val responsivePadding = getResponsiveCardPadding()
-    
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onClick(volunteer) },
-        elevation = CardDefaults.cardElevation(defaultElevation = getResponsiveCardElevation())
-    ) {
-        Column(
-            modifier = Modifier.padding(responsivePadding)
-        ) {
-            // Header with volunteer info
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = volunteer.name,
-                            style = getResponsiveTitleTypography(),
-                            fontWeight = FontWeight.Bold
-                        )
-                        
-                        // Activity indicator
-                        Icon(
-                            Icons.Default.Circle,
-                            contentDescription = if (isActive) stringResource(Res.string.active_status) else stringResource(Res.string.inactive_status),
-                            modifier = Modifier.size(12.dp),
-                            tint = if (isActive) Color(0xFF4CAF50) else Color(0xFF9E9E9E)
-                        )
-                    }
-                    
-                    Text(
-                        text = "${volunteer.lastNameAbbreviation} • ${volunteer.email}",
-                        style = getResponsiveBodyTypography(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    
-                    Text(
-                        text = volunteer.phoneNumber,
-                        style = if (isCompact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    
-                    // Activity status text
-                    Text(
-                        text = if (isActive) stringResource(Res.string.active_status) else stringResource(Res.string.inactive_status),
-                        style = if (isCompact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
-                        color = if (isActive) Color(0xFF4CAF50) else Color(0xFF9E9E9E)
-                    )
-                    Text(
-                        text = "${stringResource(Res.string.account_amount_label)}: ${formatMoney(accountBalance, currencyCode)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = if (accountBalance < 0) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        }
-                    )
-                }
-                
-                // Click indicator
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = stringResource(Res.string.view_details),
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
 }
 
 @Composable

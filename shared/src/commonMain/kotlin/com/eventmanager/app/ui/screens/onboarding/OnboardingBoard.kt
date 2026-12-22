@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -49,6 +48,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -106,6 +108,8 @@ internal class OnboardingBoardContent(
     val accountOf: (OnboardingPerson) -> AccountDisplay = { AccountDisplay.NONE },
     /** The selection mode and the cards picked in it. */
     val selection: BoardSelection = BoardSelection.NONE,
+    /** The cards rise in again when this changes (the search). */
+    val entranceKey: Any? = Unit,
 )
 
 /** Everything a click on the board can do. Each one is ignored by the board while it is read-only. */
@@ -177,7 +181,7 @@ internal fun OnboardingBoardRow(
                         content = content,
                         enabled = enabled,
                         actions = actions,
-                        modifier = columnModifier(boardColumn.column).width(width),
+                        modifier = columnModifier(boardColumn.column).width(width).adminEntrance(index),
                         cardModifier = cardModifier,
                         drag = drag,
                     )
@@ -218,8 +222,11 @@ internal fun OnboardingBoardPager(
     val tabs = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val canAdd = columns.size < OnboardingLimits.COLUMNS
+    val motion = LocalAdminMotion.current
     LaunchedEffect(pager.currentPage) {
-        if (pager.currentPage < tabs.layoutInfo.totalItemsCount) tabs.animateScrollToItem(pager.currentPage)
+        if (pager.currentPage < tabs.layoutInfo.totalItemsCount) {
+            if (motion) tabs.animateScrollToItem(pager.currentPage) else tabs.scrollToItem(pager.currentPage)
+        }
     }
     Column(modifier) {
         LazyRow(
@@ -235,7 +242,7 @@ internal fun OnboardingBoardPager(
                     count = boardColumn.cards.size,
                     arrival = boardColumn.column.id == content.arrivalColumnId,
                     selected = index == pager.currentPage,
-                    onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                    onClick = { scope.launch { if (motion) pager.animateScrollToPage(index) else pager.scrollToPage(index) } },
                     // The column menu sits in the selected tab; a read-only board shows none.
                     menu = if (index == pager.currentPage && enabled) {
                         {
@@ -308,6 +315,8 @@ internal fun OnboardingBoardColumn(
     val targets = content.columns.map { it.column }.filter { it.id != column.column.id }
     val columnId = column.column.id
     val listState = rememberLazyListState()
+    val motion = LocalAdminMotion.current
+    val entrance = rememberAdminEntrance(content.entranceKey)
     val dragSlot = remember { DragColumnSlot() }
     dragSlot.listState = listState
     if (drag != null) {
@@ -388,7 +397,7 @@ internal fun OnboardingBoardColumn(
             contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = if (showHeader) 2.dp else 6.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(column.cards, key = { it.id }) { person ->
+            itemsIndexed(column.cards, key = { _, person -> person.id }) { cardIndex, person ->
                 val selecting = content.selection.active
                 OnboardingCard(
                     person = person,
@@ -406,7 +415,10 @@ internal fun OnboardingBoardColumn(
                     onToggleCheck = { checkId, on -> actions.onToggleCheck(person, checkId, on) },
                     moveTargets = targets,
                     onMoveTo = { toColumnId -> actions.onMovePerson(person, toColumnId) },
-                    modifier = cardModifier(person).onboardingDragFade(drag, person.id),
+                    modifier = (if (motion) Modifier.animateItem() else Modifier)
+                        .then(cardModifier(person))
+                        .adminEntrance(cardIndex, content.entranceKey, entrance)
+                        .onboardingDragFade(drag, person.id),
                     dragModifier = rememberOnboardingDragSource(drag, person, columnId, enabled),
                 )
             }

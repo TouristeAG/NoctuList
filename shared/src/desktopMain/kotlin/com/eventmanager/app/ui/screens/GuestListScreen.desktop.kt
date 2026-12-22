@@ -114,6 +114,8 @@ actual fun GuestListScreen(
     var guestToDelete by remember { mutableStateOf<Guest?>(null) }
     var showGuestDetail by remember { mutableStateOf<Guest?>(null) }
     var showVolunteerBenefits by remember { mutableStateOf<Volunteer?>(null) }
+    // The admin page opens the Bénévoles profile; the Billetterie keeps the benefits panel.
+    var showVolunteerProfile by remember { mutableStateOf<Volunteer?>(null) }
     var showTemporaryGuestsTimeline by remember { mutableStateOf(false) }
     var showGuestFormCreator by remember { mutableStateOf(false) }
     var showGuestSignupLink by remember { mutableStateOf(false) }
@@ -232,7 +234,7 @@ actual fun GuestListScreen(
             },
             onOpenGuest = { guest ->
                 if (guest.isVolunteerBenefit && guest.volunteerId != null) {
-                    volunteersMap[guest.volunteerId]?.let { showVolunteerBenefits = it }
+                    volunteersMap[guest.volunteerId]?.let { showVolunteerProfile = it }
                 } else {
                     showGuestDetail = guest
                 }
@@ -240,6 +242,17 @@ actual fun GuestListScreen(
             onUpdateGuest = onUpdateGuest,
             onDeleteGuest = onDeleteGuest,
             phone = false,
+        )
+        com.eventmanager.app.ui.screens.guestlist.GuestListVolunteerProfile(
+            volunteer = showVolunteerProfile,
+            jobs = jobs,
+            venues = venues,
+            jobTypeConfigs = jobTypeConfigs,
+            currencyCode = currencyCode,
+            viewModel = viewModel,
+            onConfirmEntry = onConfirmEntry,
+            onUpdateVolunteer = onUpdateVolunteer,
+            onShow = { showVolunteerProfile = it },
         )
     } else {
     // The Billetterie keeps its own list, untouched by the admin redesign.

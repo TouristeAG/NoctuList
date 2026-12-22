@@ -33,7 +33,7 @@ import com.eventmanager.app.data.utils.ShiftNights
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.ui.components.AppBackgroundAnimation
-import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
+import com.eventmanager.app.ui.components.admin.LocalAdminMotion
 import com.eventmanager.app.ui.screens.shifts.ShiftsLocale
 import com.eventmanager.app.ui.theme.EventManagerTheme
 import com.eventmanager.app.ui.theme.ThemeMode
@@ -90,7 +90,7 @@ class DashboardRenderTest {
         val settings = SettingsManager(context)
         try {
             val image = ImageComposeScene(width, height, Density(1f)) {
-                CompositionLocalProvider(LocalPlatformContext provides context, LocalShiftsMotion provides motion) {
+                CompositionLocalProvider(LocalPlatformContext provides context, LocalAdminMotion provides motion) {
                     EventManagerTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             Background(settings)
