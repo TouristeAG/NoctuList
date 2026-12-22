@@ -2,16 +2,10 @@ package com.eventmanager.app.ui.screens.guestlist
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -22,10 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.History
@@ -54,15 +45,36 @@ import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.temporaryEntryValidated
 import com.eventmanager.app.resources.*
-import com.eventmanager.app.ui.screens.shifts.GlassCard
-import com.eventmanager.app.ui.screens.shifts.PillSearchField
+import com.eventmanager.app.platform.PlatformBackHandler
+import com.eventmanager.app.ui.components.admin.AdminAddButton
+import com.eventmanager.app.ui.components.admin.AdminControlHeight
+import com.eventmanager.app.ui.components.admin.AdminFilterPill
+import com.eventmanager.app.ui.components.admin.AdminHeaderAction
+import com.eventmanager.app.ui.components.admin.AdminPageTitle
+import com.eventmanager.app.ui.components.admin.AdminSectionLabel
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.AdminSurfaceAlpha
+import com.eventmanager.app.ui.components.admin.GlassCard
+import com.eventmanager.app.ui.components.admin.HideAdminFloatingButtons
+import com.eventmanager.app.ui.components.admin.LocalAdminBottomInset
+import com.eventmanager.app.ui.components.admin.PillSearchField
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.adminFieldColor
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.adminSpring
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.barEnter
+import com.eventmanager.app.ui.components.admin.barExit
+import com.eventmanager.app.ui.components.admin.popOn
+import com.eventmanager.app.ui.components.admin.positiveColor
+import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
+import com.eventmanager.app.ui.components.admin.rowHighlight
+import com.eventmanager.app.ui.components.admin.slideThrough
+import com.eventmanager.app.ui.components.admin.swipeToPage
 import com.eventmanager.app.ui.screens.shifts.RankChip
 import com.eventmanager.app.ui.screens.shifts.ShiftsLocale
-import com.eventmanager.app.ui.screens.shifts.barEnter
-import com.eventmanager.app.ui.screens.shifts.barExit
 import com.eventmanager.app.ui.screens.shifts.countText
-import com.eventmanager.app.ui.screens.shifts.fadeThrough
-import com.eventmanager.app.ui.screens.shifts.rowHighlight
 import com.eventmanager.app.ui.screens.shifts.venueLabel
 import org.jetbrains.compose.resources.stringResource
 import java.time.DayOfWeek
@@ -173,6 +185,11 @@ internal fun GuestListPage(
         wasAllIn = allIn
     }
 
+    // Back first drops the selection, then the search; after that the shell handles it.
+    PlatformBackHandler(enabled = state.checked.isNotEmpty() || state.query.isNotEmpty()) {
+        if (state.checked.isNotEmpty()) state.checked = emptySet() else state.query = ""
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val usePhone = phone ?: (maxWidth < 700.dp)
         if (usePhone) GuestListPhoneLayout(data, actions, extras, state, searchFocusTick)
@@ -265,12 +282,7 @@ private fun TopBar(state: GuestListState, actions: GuestListActions, searchFocus
     val focus = remember { FocusRequester() }
     LaunchedEffect(searchFocusTick) { if (searchFocusTick > 0) runCatching { focus.requestFocus() } }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            stringResource(Res.string.gl_title),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { heading() },
-        )
+        AdminPageTitle(stringResource(Res.string.gl_title), Modifier.semantics { heading() })
         Spacer(Modifier.weight(1f))
         PillSearchField(
             value = state.query,
@@ -283,17 +295,24 @@ private fun TopBar(state: GuestListState, actions: GuestListActions, searchFocus
     }
 }
 
-/** The timeline of every temporary guest. Text on wide screens, a round icon on a phone. */
+
+/** The timeline of every temporary guest. Text on wide screens, a round header action on a phone. */
 @Composable
 internal fun HistoryButton(actions: GuestListActions, compact: Boolean = false) {
     val onHistory = actions.onHistory ?: return
     val label = stringResource(Res.string.gl_history)
     if (compact) {
-        FilledTonalIconButton(onClick = onHistory, modifier = Modifier.size(44.dp)) {
-            Icon(Icons.Default.History, contentDescription = label, modifier = Modifier.size(20.dp))
-        }
+        AdminHeaderAction(Icons.Default.History, label, onHistory)
     } else {
-        OutlinedButton(onClick = onHistory, shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.height(44.dp)) {
+        // Filled like the search field, so it stays readable on the animated background.
+        OutlinedButton(
+            onClick = onHistory,
+            shape = AdminShapes.pill,
+            border = BorderStroke(1.dp, adminBorderColor()),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = adminFieldColor(), contentColor = MaterialTheme.colorScheme.onSurface),
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            modifier = Modifier.height(44.dp),
+        ) {
             Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(label, maxLines = 1)
@@ -301,33 +320,29 @@ internal fun HistoryButton(actions: GuestListActions, compact: Boolean = false) 
     }
 }
 
+/**
+ * "Ajouter": the kit split button on wide screens. On a phone it is the round primary action of
+ * the header; with more than one way to add, it opens the same menu.
+ */
 @Composable
 internal fun AddButton(actions: GuestListActions, compact: Boolean = false) {
+    val label = stringResource(Res.string.gl_add)
+    if (!compact) {
+        AdminAddButton(
+            label = label,
+            onAdd = actions.onAdd,
+            moreDescription = label,
+            menu = if (actions.addMenu.isEmpty()) null else { close ->
+                actions.addMenu.forEach { entry ->
+                    DropdownMenuItem(text = { Text(entry.label) }, onClick = { close(); entry.onClick() })
+                }
+            },
+        )
+        return
+    }
     var open by remember { mutableStateOf(false) }
     Box {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(
-                onClick = actions.onAdd,
-                shape = if (actions.addMenu.isEmpty()) RoundedCornerShape(50) else RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50),
-                contentPadding = PaddingValues(start = 14.dp, end = 16.dp),
-                modifier = Modifier.height(44.dp),
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                if (!compact) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.gl_add), fontWeight = FontWeight.SemiBold)
-                }
-            }
-            if (actions.addMenu.isNotEmpty()) {
-                Spacer(Modifier.width(1.dp))
-                Button(
-                    onClick = { open = true },
-                    shape = RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier.height(44.dp).width(40.dp),
-                ) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = stringResource(Res.string.gl_add)) }
-            }
-        }
+        AdminHeaderAction(Icons.Default.Add, label, onClick = { if (actions.addMenu.size > 1) open = true else actions.onAdd() }, primary = true)
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             actions.addMenu.forEach { entry ->
                 DropdownMenuItem(text = { Text(entry.label) }, onClick = { open = false; entry.onClick() })
@@ -340,20 +355,22 @@ internal fun mondayOf(day: LocalDate): LocalDate = day.with(TemporalAdjusters.pr
 
 @Composable
 internal fun WeekStrip(data: GuestListData, state: GuestListState, compact: Boolean) {
-    var monday by remember { mutableStateOf(mondayOf(state.day)) }
-    LaunchedEffect(state.day) { if (state.day !in monday..monday.plusDays(6)) monday = mondayOf(state.day) }
-    val motion = motionOn()
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
-        IconButton(onClick = { monday = monday.minusWeeks(1); state.day = monday }, modifier = Modifier.size(if (compact) 28.dp else 36.dp)) {
+    val motion = adminMotionOn()
+    // Moving a week keeps the same weekday chosen; the week shown is always the chosen day's.
+    val previousWeek = { state.day = state.day.minusWeeks(1) }
+    val nextWeek = { state.day = state.day.plusWeeks(1) }
+    val gap = if (compact) 4.dp else 8.dp
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+        IconButton(onClick = previousWeek, modifier = Modifier.size(if (compact) 28.dp else 36.dp)) {
             Icon(Icons.Default.KeyboardArrowLeft, contentDescription = stringResource(Res.string.gl_week_previous))
         }
         AnimatedContent(
-            targetState = monday,
-            transitionSpec = { fadeThrough(motion) },
-            modifier = Modifier.weight(1f),
+            targetState = mondayOf(state.day),
+            transitionSpec = { slideThrough(motion, forward = targetState > initialState) },
+            modifier = Modifier.weight(1f).swipeToPage(onPrevious = previousWeek, onNext = nextWeek),
             label = "week",
         ) { shownMonday ->
-            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 (0L..6L).forEach { i ->
                     val d = shownMonday.plusDays(i)
                     DayCard(
@@ -363,40 +380,63 @@ internal fun WeekStrip(data: GuestListData, state: GuestListState, compact: Bool
                         selected = d == state.day,
                         onClick = { state.day = d },
                         compact = compact,
-                        modifier = Modifier.weight(1f).arrive(i.toInt(), shownMonday),
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
-        IconButton(onClick = { monday = monday.plusWeeks(1); state.day = monday }, modifier = Modifier.size(if (compact) 28.dp else 36.dp)) {
+        IconButton(onClick = nextWeek, modifier = Modifier.size(if (compact) 28.dp else 36.dp)) {
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = stringResource(Res.string.gl_week_next))
         }
         // On wide screens the way back sits on the same line, so the calendar never grows.
         if (!compact) AnimatedVisibility(
             visible = state.day != data.today,
-            enter = if (motion) fadeIn() + expandHorizontally() else EnterTransition.None,
-            exit = if (motion) fadeOut() + shrinkHorizontally() else ExitTransition.None,
+            enter = barEnter(motion),
+            exit = barExit(motion),
         ) {
-            TextButton(onClick = { state.day = data.today }) { Text(stringResource(Res.string.gl_back_to_today), maxLines = 1, softWrap = false) }
+            BackToToday(onClick = { state.day = data.today })
         }
     }
     if (compact) AnimatedVisibility(visible = state.day != data.today, enter = barEnter(motion), exit = barExit(motion)) {
-        TextButton(onClick = { state.day = data.today }) { Text(stringResource(Res.string.gl_back_to_today)) }
+        BackToToday(onClick = { state.day = data.today })
+    }
+}
+
+/** A small filled pill, readable on the animated background and on the phone header. */
+@Composable
+private fun BackToToday(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = AdminShapes.pill,
+        color = adminFieldColor(),
+        contentColor = MaterialTheme.colorScheme.primary,
+        border = BorderStroke(1.dp, adminBorderColor()),
+    ) {
+        Box(Modifier.height(38.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(Res.string.gl_back_to_today), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** The four list filters. Counts only on wide screens: on a phone the row already scrolls. */
+@Composable
+internal fun GuestFilters(data: GuestListData, state: GuestListState, extras: GuestListExtras, withCounts: Boolean, modifier: Modifier = Modifier) {
+    val temps = if (state.query.isBlank()) data.temporariesOn(state.day).count { extras.matchesVenue(it, state.venue) } else null
+    val perms = data.permanents.count { extras.matchesVenue(it, state.venue) }
+    val vols = data.volunteerGuests.count { extras.matchesVenue(it, state.venue) }
+    fun shown(count: Int?): Int? = if (withCounts) count else null
+    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AdminFilterPill(stringResource(Res.string.gl_filter_all), state.filter == GuestFilter.All, { state.filter = GuestFilter.All }, count = shown(temps?.let { it + perms + vols }))
+        AdminFilterPill(stringResource(Res.string.gl_filter_volunteers), state.filter == GuestFilter.Volunteers, { state.filter = GuestFilter.Volunteers }, count = shown(vols))
+        AdminFilterPill(stringResource(Res.string.gl_filter_permanent), state.filter == GuestFilter.Permanent, { state.filter = GuestFilter.Permanent }, count = shown(perms))
+        AdminFilterPill(stringResource(Res.string.gl_filter_temporary), state.filter == GuestFilter.Temporary, { state.filter = GuestFilter.Temporary }, count = shown(temps))
     }
 }
 
 @Composable
 private fun FilterRow(data: GuestListData, state: GuestListState, extras: GuestListExtras) {
-    val temps = if (state.query.isBlank()) data.temporariesOn(state.day).count { extras.matchesVenue(it, state.venue) } else null
-    val perms = data.permanents.count { extras.matchesVenue(it, state.venue) }
-    val vols = data.volunteerGuests.count { extras.matchesVenue(it, state.venue) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterPill(stringResource(Res.string.gl_filter_all), temps?.let { it + perms + vols }, state.filter == GuestFilter.All) { state.filter = GuestFilter.All }
-            FilterPill(stringResource(Res.string.gl_filter_volunteers), vols, state.filter == GuestFilter.Volunteers) { state.filter = GuestFilter.Volunteers }
-            FilterPill(stringResource(Res.string.gl_filter_permanent), perms, state.filter == GuestFilter.Permanent) { state.filter = GuestFilter.Permanent }
-            FilterPill(stringResource(Res.string.gl_filter_temporary), temps, state.filter == GuestFilter.Temporary) { state.filter = GuestFilter.Temporary }
-        }
+        GuestFilters(data, state, extras, withCounts = true, modifier = Modifier.weight(1f))
         ViewButton(state, extras, compact = false)
     }
 }
@@ -418,7 +458,8 @@ private fun GuestListState.sortBy(sort: GuestSort, extras: GuestListExtras) {
 
 /**
  * One button for the order of the list and the venue. It says what is chosen on wide screens; on
- * a phone it is a round icon that fills with colour while something other than the default is on.
+ * a phone it is a round header action that fills with colour while something other than the
+ * default is on.
  */
 @Composable
 internal fun ViewButton(state: GuestListState, extras: GuestListExtras, compact: Boolean, modifier: Modifier = Modifier) {
@@ -428,24 +469,23 @@ internal fun ViewButton(state: GuestListState, extras: GuestListExtras, compact:
     val value = listOfNotNull(sortLabel(state.sort), state.venue?.let { venueLabel(it) }).joinToString(" · ")
     val changed = state.sort != GuestSort.Type || state.venue != null
     Box(modifier) {
-        Row(
-            Modifier.height(if (compact) 44.dp else 36.dp)
-                .then(if (compact) Modifier.width(44.dp) else Modifier)
-                .clip(RoundedCornerShape(50))
-                .background(if (compact && changed) scheme.primary else scheme.onSurface.copy(alpha = 0.06f))
-                .clickable { open = true }
-                .semantics(mergeDescendants = true) { contentDescription = "$label: $value"; role = Role.Button }
-                .padding(horizontal = if (compact) 0.dp else 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.Sort,
-                contentDescription = null,
-                tint = if (compact && changed) scheme.onPrimary else scheme.onSurfaceVariant,
-                modifier = Modifier.size(if (compact) 20.dp else 18.dp),
-            )
-            if (!compact) Text(value, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        if (compact) {
+            AdminHeaderAction(Icons.AutoMirrored.Filled.Sort, "$label: $value", onClick = { open = true }, active = changed)
+        } else {
+            Row(
+                Modifier.height(AdminControlHeight)
+                    .clip(AdminShapes.pill)
+                    .background(adminFieldColor())
+                    .border(1.dp, adminBorderColor(), AdminShapes.pill)
+                    .clickable { open = true }
+                    .semantics(mergeDescendants = true) { contentDescription = "$label: $value"; role = Role.Button }
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Text(value, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             GuestSort.entries.forEach { sort ->
@@ -480,9 +520,9 @@ private val ColDiscount = 80.dp
 @Composable
 private fun GuestTable(data: GuestListData, actions: GuestListActions, extras: GuestListExtras, state: GuestListState, groups: List<GuestGroup>) {
     val scheme = MaterialTheme.colorScheme
-    val motion = motionOn()
+    val motion = adminMotionOn()
     val replay = Triple(state.day, state.filter, state.venue)
-    val entrance = rememberEntrance(replay)
+    val entrance = rememberAdminEntrance(replay)
     val listState = rememberLazyListState()
     // A new order starts from its first name.
     LaunchedEffect(state.sort) { listState.scrollToItem(0) }
@@ -500,25 +540,27 @@ private fun GuestTable(data: GuestListData, actions: GuestListActions, extras: G
             HeaderCell(stringResource(Res.string.gl_col_discount), Modifier.width(ColDiscount), end = true)
         }
         if (groups.all { it.rows.isEmpty() } && state.query.isNotBlank()) {
-            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                Text(stringResource(Res.string.gl_empty_search), color = scheme.onSurfaceVariant)
-            }
+            TableEmpty(stringResource(Res.string.gl_empty_search))
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             groups.forEach { group ->
                 item(key = "h-${group.filter}") {
                     GroupHeader(group, Modifier.then(if (motion) Modifier.animateItem() else Modifier))
                 }
+                if (group.rows.isEmpty() && state.query.isBlank()) {
+                    item(key = "e-${group.filter}") { TableEmpty(stringResource(Res.string.gl_none_this_day)) }
+                }
                 var index = 0
                 items(group.rows, key = { rowKey(it) }) { guest ->
                     val i = index++
                     GuestRow(
                         guest, data, actions, state,
-                        Modifier.then(if (motion) Modifier.animateItem() else Modifier).arrive(i, replay, entrance),
+                        Modifier.then(if (motion) Modifier.animateItem() else Modifier).adminEntrance(i, replay, entrance),
                     )
                 }
             }
-            item(key = "bottom") { Spacer(Modifier.height(12.dp)) }
+            // The last rows can scroll above the shell's floating buttons.
+            item(key = "bottom") { Spacer(Modifier.height(maxOf(12.dp, LocalAdminBottomInset.current - 8.dp))) }
         }
     }
 }
@@ -539,14 +581,18 @@ private fun HeaderCell(text: String, modifier: Modifier, end: Boolean = false, u
 
 @Composable
 private fun GroupHeader(group: GuestGroup, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Text(group.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = scheme.onSurfaceVariant, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.width(8.dp))
-        Text(group.meta, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant.copy(alpha = 0.7f))
+    AdminSectionLabel(
+        group.title,
+        modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 18.dp, bottom = 6.dp).semantics { heading() },
+        trailing = group.meta.takeIf { group.rows.isNotEmpty() },
+    )
+}
+
+/** "Nothing here" inside the table card. */
+@Composable
+private fun TableEmpty(text: String) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -587,7 +633,7 @@ private fun GuestRow(guest: Guest, data: GuestListData, actions: GuestListAction
         ) {
             Row(Modifier.weight(0.6f).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The avatar is the select box: a click ticks it, the pointer hints at it.
-                NameAvatar(name, size = 36, checked = checked, selectLabel = stringResource(Res.string.gl_select_one, name), onSelect = if (actions.readOnly) null else ({ state.toggle(key) }))
+                GuestAvatar(name, data.volunteerOf(guest), size = 36.dp, checked = checked, selectLabel = stringResource(Res.string.gl_select_one, name), onSelect = if (actions.readOnly) null else ({ state.toggle(key) }))
                 GuestNameLines(guest, data, state, Modifier.weight(1f))
             }
             Text(
@@ -622,7 +668,7 @@ internal fun GuestNameLines(guest: Guest, data: GuestListData, state: GuestListS
         if (subtitle.isNotBlank()) Text(
             subtitle,
             style = MaterialTheme.typography.bodySmall,
-            color = if (enteredToday) scheme.primary else scheme.onSurfaceVariant,
+            color = if (enteredToday) positiveColor() else scheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -649,9 +695,11 @@ private fun NumCell(text: String, modifier: Modifier) {
 
 @Composable
 private fun BulkBarAnimated(actions: GuestListActions, state: GuestListState, groups: List<GuestGroup>) {
-    val motion = motionOn()
+    val motion = adminMotionOn()
     val chosen = groups.flatMap { it.rows }.filter { guestKey(it) in state.checked }.distinctBy { guestKey(it) }
     AnimatedVisibility(visible = chosen.isNotEmpty(), enter = barEnter(motion), exit = barExit(motion)) {
+        // The bar sits where the shell's floating buttons are: they step aside while it shows.
+        HideAdminFloatingButtons()
         GuestBulkBar(chosen.size, actions, onDiscount = { state.discountFor = chosen }, onRemove = { state.pendingRemove = chosen }, onClear = { state.checked = emptySet() })
     }
 }
@@ -659,19 +707,31 @@ private fun BulkBarAnimated(actions: GuestListActions, state: GuestListState, gr
 @Composable
 internal fun GuestBulkBar(count: Int, actions: GuestListActions, onDiscount: () -> Unit, onRemove: () -> Unit, onClear: () -> Unit, compact: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(16.dp), color = scheme.inverseSurface, contentColor = scheme.inverseOnSurface, shadowElevation = 8.dp) {
+    val countLabel = countText(count, Res.string.gl_selected_one, Res.string.gl_selected_other)
+    if (compact) {
+        // Phone: docked at the bottom on a band, like the selection bar of Shifts.
+        Surface(color = scheme.surface.copy(alpha = AdminSurfaceAlpha), contentColor = scheme.onSurface) {
+            Column {
+                HorizontalDivider(color = adminBorderColor())
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onClear) { Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.gl_clear_selection)) }
+                    Text(countLabel, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).popOn(count))
+                    if (!actions.readOnly) {
+                        TextButton(onClick = onDiscount) { Text(stringResource(Res.string.gl_col_discount), maxLines = 1) }
+                        TextButton(onClick = onRemove, colors = ButtonDefaults.textButtonColors(contentColor = scheme.error)) { Text(stringResource(Res.string.gl_bulk_remove), maxLines = 1) }
+                    }
+                }
+            }
+        }
+        return
+    }
+    Surface(shape = AdminShapes.row, color = scheme.inverseSurface, contentColor = scheme.inverseOnSurface, shadowElevation = 8.dp) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                // A phone has no room for the sentence next to the buttons.
-                if (compact) count.toString() else countText(count, Res.string.gl_selected_one, Res.string.gl_selected_other),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                modifier = Modifier.popOn(count),
-            )
+            Text(countLabel, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.popOn(count))
             Spacer(Modifier.weight(1f))
             val onBar = ButtonDefaults.textButtonColors(contentColor = scheme.inverseOnSurface)
             if (!actions.readOnly) {
-                TextButton(onClick = onDiscount, colors = onBar) { Text(stringResource(if (compact) Res.string.gl_col_discount else Res.string.gl_bulk_discount), maxLines = 1) }
+                TextButton(onClick = onDiscount, colors = onBar) { Text(stringResource(Res.string.gl_bulk_discount), maxLines = 1) }
                 TextButton(onClick = onRemove, colors = ButtonDefaults.textButtonColors(contentColor = scheme.inversePrimary)) { Text(stringResource(Res.string.gl_bulk_remove), maxLines = 1) }
             }
             IconButton(onClick = onClear) { Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.gl_clear_selection)) }
@@ -685,33 +745,29 @@ internal fun GuestBulkBar(count: Int, actions: GuestListActions, onDiscount: () 
 @Composable
 internal fun PendingCard(pending: List<PendingItem>, actions: GuestListActions, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val motion = motionOn()
+    val motion = adminMotionOn()
     var open by remember { mutableStateOf(false) }
     var burst by remember { mutableStateOf(0) }
-    val turn by animateFloatAsState(if (open) 180f else 0f, if (motion) spring(dampingRatio = 0.7f, stiffness = 500f) else snap(), label = "pendingArrow")
+    val turn by animateFloatAsState(if (open) 180f else 0f, adminSpring(stiffness = 500f), label = "pendingArrow")
     Box(modifier) {
-        Surface(shape = RoundedCornerShape(16.dp), color = scheme.surface.copy(alpha = 0.9f), border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f))) {
+        GlassCard(shape = AdminShapes.row) {
             Column {
                 Row(
-                    Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 44.dp).padding(horizontal = 14.dp),
+                    Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 48.dp).padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
                         pending.size.toString(),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = scheme.onTertiary,
-                        modifier = Modifier.popOn(pending.size).background(scheme.tertiary, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.popOn(pending.size).background(scheme.tertiary, AdminShapes.pill).padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                     Text(stringResource(Res.string.gl_rail_requests), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.graphicsLayer { rotationZ = turn })
                 }
-                AnimatedVisibility(
-                    visible = open,
-                    enter = if (motion) expandVertically() + fadeIn() else EnterTransition.None,
-                    exit = if (motion) shrinkVertically() + fadeOut() else ExitTransition.None,
-                ) {
+                AnimatedVisibility(visible = open, enter = barEnter(motion), exit = barExit(motion)) {
                     Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
                         pending.forEach { PendingRow(it, actions, onAccepted = { burst++ }) }
                     }
@@ -725,7 +781,7 @@ internal fun PendingCard(pending: List<PendingItem>, actions: GuestListActions, 
 @Composable
 private fun PendingRow(item: PendingItem, actions: GuestListActions, onAccepted: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.3f))
+    HorizontalDivider(color = adminBorderColor())
     Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(Modifier.weight(1f).clickable(onClick = item.onOpen)) {
             Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)

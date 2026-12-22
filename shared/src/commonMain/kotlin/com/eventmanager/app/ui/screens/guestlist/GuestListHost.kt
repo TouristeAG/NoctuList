@@ -1,7 +1,6 @@
 package com.eventmanager.app.ui.screens.guestlist
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +20,7 @@ import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.GuestFormReviewDialog
 import com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures
-import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
+import com.eventmanager.app.ui.components.admin.ProvideAdminMotion
 import com.eventmanager.app.ui.screens.shifts.ShiftsLocale
 import com.eventmanager.app.ui.screens.shifts.countText
 import com.eventmanager.app.ui.utils.GuestListDefaultZoneId
@@ -53,8 +52,6 @@ internal fun GuestListHost(
     phone: Boolean? = null,
 ) {
     val offsetHours = remember(settings) { settings.getDateChangeOffsetHours() }
-    val refreshNonce = com.eventmanager.app.ui.platform.AppAppearanceState.refreshNonce
-    val motion = remember(settings, refreshNonce) { settings.isPageAnimationsEnabled() }
     val today = rememberGuestListEffectiveToday(zone = GuestListDefaultZoneId, offsetHours = offsetHours)
     val features = rememberTemporaryGuestFeatures(viewModel)
     val data = remember(guests, volunteers, jobs, jobTypeConfigs, features.venueAccesses, today, offsetHours) {
@@ -91,7 +88,7 @@ internal fun GuestListHost(
         onHistory = onHistory,
     )
 
-    CompositionLocalProvider(LocalShiftsMotion provides motion) {
+    ProvideAdminMotion(settings) {
         androidx.compose.runtime.key(languageTag) {
             GuestListPage(data, actions, extras, searchFocusTick, phone)
         }

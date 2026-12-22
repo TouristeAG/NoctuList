@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.VenueAccess
@@ -15,6 +16,7 @@ import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.utils.AppTimeZone
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformContext
+import com.eventmanager.app.ui.components.admin.LocalAdminBottomInset
 import com.eventmanager.app.ui.theme.EventManagerTheme
 import com.eventmanager.app.ui.theme.ThemeMode
 import org.jetbrains.skia.EncodedImageFormat
@@ -83,10 +85,10 @@ class GuestListRenderTest {
         assertEquals(GuestSort.Type, GuestSort.of("unknown"))
     }
 
-    private fun render(name: String, width: Int, height: Int, density: Float, dark: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun render(name: String, width: Int, height: Int, density: Float, dark: Boolean = false, inset: Int = 0, content: @androidx.compose.runtime.Composable () -> Unit) {
         val context = PlatformContext(Files.createTempDirectory("guestlist-render").toFile())
         val image = ImageComposeScene(width = width, height = height, density = Density(density)) {
-            CompositionLocalProvider(LocalPlatformContext provides context) {
+            CompositionLocalProvider(LocalPlatformContext provides context, LocalAdminBottomInset provides inset.dp) {
                 EventManagerTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
                     // The plain surface the app's background paints under its animated lines. The lines
                     // themselves run on timers, which lock this window-less scene, so they are not drawn here.
@@ -109,7 +111,16 @@ class GuestListRenderTest {
         render("wide-name", 1440, 940, 1f) { GuestListPage(data, actions, byName, phone = false) }
         render("wide-dark", 1440, 940, 1f, dark = true) { GuestListPage(data, actions, extras, phone = false) }
         render("tablet", 1668, 2388, 2f) { GuestListPage(data, actions, extras, phone = false) }
-        render("phone", 780, 1688, 2f) { GuestListPage(data, actions, extras, phone = true) }
-        render("phone-small-dark", 720, 1280, 2f, dark = true) { GuestListPage(data, actions, byName, phone = true) }
+        render("phone", 780, 1688, 2f, inset = 64) { GuestListPage(data, actions, extras, phone = true) }
+        render("phone-dark", 780, 1688, 2f, dark = true, inset = 64) { GuestListPage(data, actions, extras, phone = true) }
+        render("phone-small-dark", 720, 1280, 2f, dark = true, inset = 64) { GuestListPage(data, actions, byName, phone = true) }
+        // An empty day under the Temporaires filter, and a selection with its docked bar.
+        render("phone-temporary-empty", 780, 1688, 2f, inset = 64) {
+            GuestListPhoneLayout(data, actions, extras, androidx.compose.runtime.remember { GuestListState(today.plusDays(1), GuestFilter.Temporary) })
+        }
+        render("phone-selection", 780, 1688, 2f, inset = 64) {
+            val state = androidx.compose.runtime.remember { GuestListState(today, GuestFilter.All).apply { checked = setOf(guestKey(guests[0]), guestKey(guests[5])) } }
+            GuestListPhoneLayout(data, actions, extras, state)
+        }
     }
 }
