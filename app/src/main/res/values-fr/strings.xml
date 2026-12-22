@@ -499,7 +499,7 @@
     <string name="benefits_overview_info_button">Aide</string>
     <string name="benefits_overview_totals_section">Totaux</string>
     <string name="benefits_overview_ranks_section">Par rang</string>
-    <string name="benefits_overview_line_50_bar">Bar 50%% : %d</string>
+    <string name="benefits_overview_line_50_bar">50%% de rabais : %d</string>
     <string name="benefits_overview_line_free_entry">Entrée : %1$d · %2$d inv.</string>
     <string name="benefits_overview_line_extraordinary">Extra : %d</string>
     <string name="benefits_overview_line_future_tickets">Billets : %1$d · %2$d inv.</string>
@@ -511,7 +511,7 @@
     <string name="companions_many">+%1$d personnes accompagnantes</string>
     <string name="friend_invitation">👥 Invitation d\'un·e ami·e</string>
     <string name="drink_tokens">🍺 %d jetons de boisson</string>
-    <string name="bar_discount">💰 %d%% de réduction au bar</string>
+    <string name="bar_discount">💰 %d%% de rabais</string>
     <string name="extraordinary_benefits">💎 Avantages extraordinaires</string>
     
     <!-- Shifts Screen -->
@@ -554,7 +554,7 @@
     <string name="manual_rewards_details">Détails des récompenses manuelles</string>
     <string name="days_n">%1$d jours</string>
     <string name="free_drinks_n">%1$d boissons gratuites</string>
-    <string name="bar_discount_n">%1$d%% de réduction au bar</string>
+    <string name="bar_discount_n">%1$d%% de rabais</string>
     <string name="invites_n">%1$d invitations</string>
     <string name="no_rewards_configured">Aucune récompense configurée</string>
     <!-- Shift Type Dialog -->
@@ -576,7 +576,7 @@
     <string name="requires_shift_time_label">Paramètre requis : peut/ne peut pas profiter de la soirée</string>
     <string name="duration_days_label">Durée (jours)</string>
     <string name="free_drinks_label">Boissons gratuites</string>
-    <string name="bar_discount_percent_label">Réduction bar (%)</string>
+    <string name="bar_discount_percent_label">Rabais (%)</string>
     <string name="free_entry_label">Entrée gratuite</string>
     <string name="number_of_invites_label">Nombre d\'invitations</string>
     <string name="duration_invites_label">Invités accompagnants pendant la durée</string>
@@ -600,38 +600,38 @@
     <string name="benefits_help_tab_nova">Types de shift</string>
     <string name="benefits_help_tab_extras">Bonus et dates</string>
     <string name="benefits_help_app_stellar">Active « Shift job », puis choisis le type Nova qui convient\nActive « Orion job » pour un mandat (année Orion, puis statut Vétéran l\'année suivante)\nBoissons, liste d\'invités et entrées futures : calcul automatique</string>
-    <string name="benefits_help_app_manual">Tu saisis toi-même la durée, le crédit versé au compte, la réduction, les invités accompagnants, etc.\nÀ utiliser pour des cas particuliers hors grille habituelle\nÉvite de compter deux fois le même engagement s\'il est déjà pris en charge en mode Stellaire</string>
+    <string name="benefits_help_app_manual">Tu saisis toi-même la durée, le crédit versé au compte, le rabais, les invités accompagnants, etc.\nÀ utiliser pour des cas particuliers hors grille habituelle\nÉvite de compter deux fois le même engagement s\'il est déjà pris en charge en mode Stellaire</string>
     <string name="benefits_help_section_profité_title">Profité / non-profité</string>
     <string name="benefits_help_section_profité_body">Uniquement pour le type Nova « Shift par défaut », avec le réglage « profiter de la soirée » activé.\nCe n\'est pas une question d\'entrée : on indique simplement si les horaires du shift ont permis à la personne de profiter de la soirée malgré le travail, ou non.\nLes autres types Nova n\'utilisent pas ce paramètre.</string>
     <string name="benefits_help_section_nova_title">Avantages par type Nova (shift job)</string>
     <string name="benefits_help_nova_profité_title">Shift soirée - profité</string>
     <string name="benefits_help_nova_profité_rationale">Uniquement pour la soirée de l\'événement concerné.</string>
-    <string name="benefits_help_nova_profité_perks">Entrée gratuite + 1 ami·e - soirée de l\'événement\n50\u0025 au bar - soirée de l\'événement\n2 boissons offertes (~10 CHF) - soirée de l\'événement</string>
+    <string name="benefits_help_nova_profité_perks">Entrée gratuite + 1 ami·e - soirée de l\'événement\n50\u0025 de rabais - soirée de l\'événement\n2 boissons offertes (~10 CHF) - soirée de l\'événement</string>
     <string name="benefits_help_nova_non_profité_title">Shift soirée - non-profité</string>
     <string name="benefits_help_nova_non_profité_rationale">Mêmes avantages pour la nuit d\'événement, plus une entrée saisonnière gratuite (+1 ami·e).</string>
     <string name="benefits_help_nova_non_profité_perks">Même paquet que le profité pour la nuit d\'événement\n+ 1 entrée saisonnière + 1 ami·e (suivie dans l\'application)</string>
     <string name="benefits_help_nova_photo_title">Photographe / vidéaste (soirée)</string>
     <string name="benefits_help_nova_photo_rationale">Même principe que le shift par défaut en non-profité.</string>
-    <string name="benefits_help_nova_photo_perks">Entrée gratuite + 1 ami·e - nuit couverte\n50\u0025 au bar - nuit couverte\n2 boissons offertes (~10 CHF) - nuit couverte\n1 entrée saisonnière + 1 ami·e</string>
+    <string name="benefits_help_nova_photo_perks">Entrée gratuite + 1 ami·e - nuit couverte\n50\u0025 de rabais - nuit couverte\n2 boissons offertes (~10 CHF) - nuit couverte\n1 entrée saisonnière + 1 ami·e</string>
     <string name="benefits_help_nova_meeting_title">Réunion</string>
     <string name="benefits_help_nova_meeting_rationale">Trois réunions dans le même mois comptent pour Galaxie, sauf pour Orion : les réunions ne sont pas comptabilisées dans leur total.</string>
     <string name="benefits_help_nova_meeting_perks">1 entrée saisonnière + 1 ami·e\n1 boisson offerte (~5 CHF)</string>
     <string name="benefits_help_nova_gd_event_title">Graphiste - pour un événement précis</string>
     <string name="benefits_help_nova_gd_event_rationale">Même logique que la photo ou la vidéo pour cette soirée.</string>
-    <string name="benefits_help_nova_gd_event_perks">Entrée gratuite + 1 ami·e - soirée de l\'événement\n50\u0025 au bar - soirée de l\'événement\n2 boissons offertes (~10 CHF) - soirée de l\'événement\n1 entrée saisonnière + 1 ami·e</string>
+    <string name="benefits_help_nova_gd_event_perks">Entrée gratuite + 1 ami·e - soirée de l\'événement\n50\u0025 de rabais - soirée de l\'événement\n2 boissons offertes (~10 CHF) - soirée de l\'événement\n1 entrée saisonnière + 1 ami·e</string>
     <string name="benefits_help_nova_gd_asso_title">Graphiste - pour l\'association (hors une seule soirée)</string>
-    <string name="benefits_help_nova_gd_asso_rationale">Travail non limité à une soirée : davantage de boissons offertes, sans 50\u0025 au bar.</string>
+    <string name="benefits_help_nova_gd_asso_rationale">Travail non limité à une soirée : davantage de boissons offertes, sans rabais.</string>
     <string name="benefits_help_nova_gd_asso_perks">2 entrées saisonnières + 1 ami·e chacune\n4 boissons offertes (~20 CHF)</string>
     <string name="benefits_help_section_galaxie_title">Galaxie</string>
-    <string name="benefits_help_section_galaxie_body">Trois contributions le même mois civil (shifts et réunions)\nPour Orion, les réunions ne comptent pas dans ces trois contributions\nCe mois-là : entrée gratuite à tous les événements, 50\u0025 au bar, et une boisson supplémentaire\nCes avantages s\'ajoutent à ceux de chaque shift</string>
+    <string name="benefits_help_section_galaxie_body">Trois contributions le même mois civil (shifts et réunions)\nPour Orion, les réunions ne comptent pas dans ces trois contributions\nCe mois-là : entrée gratuite à tous les événements, 50\u0025 de rabais, et une boisson supplémentaire\nCes avantages s\'ajoutent à ceux de chaque shift</string>
     <string name="benefits_help_section_orion_title">Orion</string>
-    <string name="benefits_help_section_orion_body">Indique que le type de poste est un job Orion\nPendant un an à partir du début du mandat : entrée gratuite, 50\u0025 au bar, 1 invité·e\n270 CHF sur le porte-monnaie interne (budget T-shirt et boissons)</string>
+    <string name="benefits_help_section_orion_body">Indique que le type de poste est un job Orion\nPendant un an à partir du début du mandat : entrée gratuite, 50\u0025 de rabais, 1 invité·e\n270 CHF sur le porte-monnaie interne (budget T-shirt et boissons)</string>
     <string name="benefits_help_section_veteran_title">Vétéran·e·x</string>
-    <string name="benefits_help_section_veteran_body">L\'année suivant Orion\nEntrée gratuite et 50\u0025 au bar sont maintenus\nLe porte-monnaie interne prend fin avec le mandat</string>
+    <string name="benefits_help_section_veteran_body">L\'année suivant Orion\nEntrée gratuite et 50\u0025 de rabais sont maintenus\nLe porte-monnaie interne prend fin avec le mandat</string>
     <string name="benefits_help_section_timing_title">Quand les avantages s\'activent dans l\'application</string>
     <string name="benefits_help_section_timing_body">Les avantages « nuit d\'événement » suivent le jour de soirée du lieu (paramètre « changement de jour » dans les réglages)\nLes entrées futures deviennent utilisables à partir du même moment\nOrion, Galaxie et Vétéran suivent des périodes plus longues</string>
     <string name="benefits_help_footer_title">Remarques utiles</string>
-    <string name="benefits_help_footer_bullets">Profité / non-profité - savoir si les horaires du shift ont permis de profiter de la soirée ou non (sans lien avec l\'entrée)\nLe 50\u0025 au bar dépend des prix enregistrés dans Lightspeed\nGalaxie se cumule avec les avantages par shift</string>
+    <string name="benefits_help_footer_bullets">Profité / non-profité - savoir si les horaires du shift ont permis de profiter de la soirée ou non (sans lien avec l\'entrée)\nLes 50\u0025 de rabais dépendent des prix enregistrés dans Lightspeed\nGalaxie se cumule avec les avantages par shift</string>
     <string name="nova_job_type_label">Type d\'avantages Nova</string>
     <string name="nova_type_default_shift">Shift par défaut</string>
     <string name="nova_type_meeting">Réunion</string>
@@ -653,10 +653,10 @@
     <string name="search_sales_items_placeholder">Rechercher des articles de vente...</string>
     <string name="sales_items_count">Articles de vente : %1$d/%2$d</string>
     <string name="sales_price_label">Prix (CHF)</string>
-    <string name="sales_discount_label">Réduction applicable</string>
+    <string name="sales_discount_label">Rabais applicable</string>
     <string name="sales_required_rank_label">Rang minimum requis</string>
     <string name="sales_rank_none_required">Aucun rang requis</string>
-    <string name="sales_item_summary_line">CHF %1$.2f • Réduction : %2$s • Rang min. : %3$s</string>
+    <string name="sales_item_summary_line">CHF %1$.2f • Rabais : %2$s • Rang min. : %3$s</string>
     <string name="venues_title">Lieux</string>
     <string name="add_venue">Ajouter un lieu</string>
     <string name="search_venues_placeholder">Rechercher des lieux...</string>
