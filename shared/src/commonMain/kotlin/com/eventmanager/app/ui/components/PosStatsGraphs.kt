@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,9 +39,6 @@ import com.eventmanager.app.resources.pos_stats_repeat_2_5
 import com.eventmanager.app.resources.pos_stats_repeat_6_9
 import com.eventmanager.app.resources.pos_stats_repeat_customers
 import com.eventmanager.app.resources.pos_stats_repeat_customers_description
-import com.eventmanager.app.resources.pos_stats_repeat_return_empty
-import com.eventmanager.app.resources.pos_stats_repeat_return_rate
-import com.eventmanager.app.resources.pos_stats_repeat_return_subtitle
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Percent
@@ -92,6 +88,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.dashboard_category_products
+import com.eventmanager.app.resources.dashboard_category_products_info
+import com.eventmanager.app.resources.dashboard_credits_used
+import com.eventmanager.app.resources.dashboard_credits_used_info
+import com.eventmanager.app.resources.dashboard_highest_purchase
+import com.eventmanager.app.resources.dashboard_highest_purchase_empty
+import com.eventmanager.app.resources.dashboard_peak_hours_info
+import com.eventmanager.app.resources.dashboard_purchases
+import com.eventmanager.app.resources.dashboard_purchases_by_category
+import com.eventmanager.app.resources.dashboard_purchases_by_venue
+import com.eventmanager.app.resources.dashboard_purchases_by_venue_info
+import com.eventmanager.app.resources.dashboard_purchases_info
 import com.eventmanager.app.resources.pos_stats_cash_personnel
 import com.eventmanager.app.resources.pos_stats_cash_personnel_description
 import com.eventmanager.app.resources.pos_stats_category_mix
@@ -128,6 +136,7 @@ import com.eventmanager.app.resources.sales_category_entry
 import com.eventmanager.app.resources.sales_category_merch
 import com.eventmanager.app.resources.sales_category_other
 import com.eventmanager.app.resources.sales_category_vestiaire
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
 
@@ -149,6 +158,11 @@ internal val SlicePalette = listOf(
     Color(0xFFB8B8B8),
 )
 
+/** The desktop dashboard speaks of purchases and credits used, where the classic one speaks of sales. */
+@Composable
+private fun posText(classic: StringResource, desktop: StringResource, vararg args: Any): String =
+    stringResource(if (LocalStatsLook.current == null) classic else desktop, *args)
+
 @Composable
 fun PosSalesGraphs(
     stats: PosDashboardSnapshot,
@@ -156,13 +170,10 @@ fun PosSalesGraphs(
     isPhone: Boolean,
     now: Long,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    StatsGroup {
         PosLineGraph(
-            title = stringResource(Res.string.pos_stats_sales_count),
-            description = stringResource(Res.string.pos_stats_sales_count_description),
+            title = posText(Res.string.pos_stats_sales_count, Res.string.dashboard_purchases),
+            description = posText(Res.string.pos_stats_sales_count_description, Res.string.dashboard_purchases_info),
             icon = Icons.Default.ShoppingCart,
             series = stats.salesCount,
             timePeriod = timePeriod,
@@ -171,14 +182,14 @@ fun PosSalesGraphs(
         )
         PosHourGraph(
             title = stringResource(Res.string.pos_stats_peak_hours),
-            description = stringResource(Res.string.pos_stats_peak_hours_description),
+            description = posText(Res.string.pos_stats_peak_hours_description, Res.string.dashboard_peak_hours_info),
             icon = Icons.Default.AccessTime,
             hours = stats.peakHourSales,
             isPhone = isPhone,
         )
         PosLineGraph(
-            title = stringResource(Res.string.pos_stats_credit_used),
-            description = stringResource(Res.string.pos_stats_credit_used_description),
+            title = posText(Res.string.pos_stats_credit_used, Res.string.dashboard_credits_used),
+            description = posText(Res.string.pos_stats_credit_used_description, Res.string.dashboard_credits_used_info),
             icon = Icons.Default.AccountBalanceWallet,
             series = stats.creditUsedChf,
             timePeriod = timePeriod,
@@ -204,10 +215,7 @@ fun PosCreditsGraphs(
     isPhone: Boolean,
     now: Long,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    StatsGroup {
         PosLineGraph(
             title = stringResource(Res.string.pos_stats_credits_granted),
             description = stringResource(Res.string.pos_stats_credits_granted_description),
@@ -278,12 +286,9 @@ fun PosMixGraphs(
         else -> otherCategoryLabel
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    StatsGroup {
         StatsPieCard(
-            title = stringResource(Res.string.pos_stats_category_mix),
+            title = posText(Res.string.pos_stats_category_mix, Res.string.dashboard_purchases_by_category),
             description = stringResource(Res.string.pos_stats_category_mix_description),
             icon = Icons.Default.PointOfSale,
             slices = stats.revenueByCategory.toPieSlices(
@@ -298,8 +303,8 @@ fun PosMixGraphs(
         stats.productsByCategory.forEach { breakdown ->
             val categoryTitle = categoryLabel(breakdown.category.name)
             StatsPieCard(
-                title = stringResource(Res.string.pos_stats_category_products, categoryTitle),
-                description = stringResource(Res.string.pos_stats_category_products_description),
+                title = posText(Res.string.pos_stats_category_products, Res.string.dashboard_category_products, categoryTitle),
+                description = posText(Res.string.pos_stats_category_products_description, Res.string.dashboard_category_products_info),
                 icon = Icons.Default.ShoppingCart,
                 slices = breakdown.toProductSlices(otherLabel),
                 isPhone = isPhone,
@@ -308,8 +313,8 @@ fun PosMixGraphs(
         }
 
         StatsPieCard(
-            title = stringResource(Res.string.pos_stats_sales_by_venue),
-            description = stringResource(Res.string.pos_stats_sales_by_venue_description),
+            title = posText(Res.string.pos_stats_sales_by_venue, Res.string.dashboard_purchases_by_venue),
+            description = posText(Res.string.pos_stats_sales_by_venue_description, Res.string.dashboard_purchases_by_venue_info),
             icon = Icons.Default.Place,
             slices = stats.salesByVenue.toPieSlices(
                 colorFor = { _, index -> SlicePalette[index % SlicePalette.size] },
@@ -346,19 +351,16 @@ fun PosCustomerGraphs(
     currencyCode: String,
 ) {
     val emptyText = stringResource(Res.string.pos_stats_no_data)
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    StatsGroup {
         PosHighlightCard(
-            title = stringResource(Res.string.pos_stats_highest_credit_sale),
+            title = posText(Res.string.pos_stats_highest_credit_sale, Res.string.dashboard_highest_purchase),
             icon = Icons.Default.EmojiEvents,
             isPhone = isPhone,
             value = stats.highestCreditOnlySale?.let { formatMoney(it.amount, currencyCode) },
             subtitle = stats.highestCreditOnlySale?.let {
                 stringResource(Res.string.pos_stats_highest_credit_sale_subtitle, it.holderName)
             },
-            emptyText = stringResource(Res.string.pos_stats_highest_credit_sale_empty),
+            emptyText = posText(Res.string.pos_stats_highest_credit_sale_empty, Res.string.dashboard_highest_purchase_empty),
         )
 
         PosHighlightCard(
@@ -398,15 +400,6 @@ fun PosCustomerGraphs(
             isPhone = isPhone,
             emptyText = emptyText,
         )
-        val returnPct = formatPct(stats.repeatCustomers.returnPercent.toFloat())
-        PosHighlightCard(
-            title = stringResource(Res.string.pos_stats_repeat_return_rate),
-            icon = Icons.Default.Repeat,
-            isPhone = isPhone,
-            value = if (stats.repeatCustomers.totalHolders > 0) returnPct else null,
-            subtitle = stringResource(Res.string.pos_stats_repeat_return_subtitle),
-            emptyText = stringResource(Res.string.pos_stats_repeat_return_empty),
-        )
 
         val leZero = stringResource(Res.string.pos_stats_balance_le_zero)
         val d0To10 = stringResource(Res.string.pos_stats_balance_0_10)
@@ -422,6 +415,7 @@ fun PosCustomerGraphs(
         StatsBarCard(
             title = stringResource(Res.string.pos_stats_balances_volunteers),
             description = stringResource(Res.string.pos_stats_balances_volunteers_description),
+            timed = false,
             icon = Icons.Default.AccountBalance,
             bars = stats.volunteerBalanceBuckets.toBarItems(
                 colorFor = { _, index -> SlicePalette[index % SlicePalette.size] },
@@ -433,6 +427,7 @@ fun PosCustomerGraphs(
         StatsBarCard(
             title = stringResource(Res.string.pos_stats_balances_guests),
             description = stringResource(Res.string.pos_stats_balances_guests_description),
+            timed = false,
             icon = Icons.Default.People,
             bars = stats.guestBalanceBuckets.toBarItems(
                 colorFor = { _, index -> SlicePalette[index % SlicePalette.size] },
@@ -529,6 +524,7 @@ internal fun StatsPieCard(
     isPhone: Boolean,
     emptyText: String,
     description: String? = null,
+    timed: Boolean = true,
 ) {
     val platformContext = LocalPlatformContext.current
     val useTouchGestures = !platformContext.isDesktop
@@ -540,7 +536,7 @@ internal fun StatsPieCard(
     var pendingExportType by remember { mutableStateOf<ExportType?>(null) }
     val canExport = slices.isNotEmpty()
 
-    Card(
+    StatsCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
@@ -560,6 +556,10 @@ internal fun StatsPieCard(
             },
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp),
+        title = title,
+        timed = timed,
+        info = description,
+        onExport = if (canExport) ({ showExportDialog = true }) else null,
     ) {
         Column(
             modifier = Modifier
@@ -570,7 +570,7 @@ internal fun StatsPieCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().then(statsHeaderRoom()),
             ) {
                 Box(
                     modifier = Modifier
@@ -591,11 +591,11 @@ internal fun StatsPieCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = if (isPhone) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        style = statsTitleStyle(isPhone),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    if (description != null) {
+                    if (description != null && statsShowsDescription()) {
                         Text(
                             text = description,
                             style = MaterialTheme.typography.bodySmall,
@@ -622,11 +622,12 @@ internal fun StatsPieCard(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = statsPieAlignment(),
                 ) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .aspectRatio(1f)
+                            .then(statsPieSize())
                             .padding(8.dp),
                     ) {
                         PieChart(data = slices, modifier = Modifier.fillMaxSize())
@@ -760,7 +761,7 @@ internal fun PosHighlightCard(
     subtitle: String?,
     emptyText: String,
 ) {
-    Card(
+    StatsCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp),
@@ -812,7 +813,7 @@ internal fun PosHighlightCard(
                 } else {
                     Text(
                         text = value,
-                        style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+                        style = if (isPhone || LocalStatsLook.current != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -845,6 +846,7 @@ internal fun StatsBarCard(
     isPhone: Boolean,
     emptyText: String,
     description: String? = null,
+    timed: Boolean = true,
 ) {
     val platformContext = LocalPlatformContext.current
     val useTouchGestures = !platformContext.isDesktop
@@ -858,7 +860,7 @@ internal fun StatsBarCard(
     val maxValue = bars.maxOfOrNull { it.value }?.coerceAtLeast(1f) ?: 1f
     val total = bars.sumOf { it.value.toDouble() }.toFloat().coerceAtLeast(0.0001f)
 
-    Card(
+    StatsCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
@@ -878,6 +880,10 @@ internal fun StatsBarCard(
             },
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp),
+        title = title,
+        timed = timed,
+        info = description,
+        onExport = if (canExport) ({ showExportDialog = true }) else null,
     ) {
         Column(
             modifier = Modifier
@@ -888,7 +894,7 @@ internal fun StatsBarCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().then(statsHeaderRoom()),
             ) {
                 Box(
                     modifier = Modifier
@@ -909,11 +915,11 @@ internal fun StatsBarCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = if (isPhone) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        style = statsTitleStyle(isPhone),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    if (description != null) {
+                    if (description != null && statsShowsDescription()) {
                         Text(
                             text = description,
                             style = MaterialTheme.typography.bodySmall,
@@ -937,7 +943,10 @@ internal fun StatsBarCard(
                     )
                 }
             } else {
-                val barMaxHeight = if (isPhone) 120.dp else 160.dp
+                val draw = rememberStatsDraw(bars.map { it.value })
+                val barMaxHeight = LocalStatsLook.current?.focus?.let { it.plotHeight - 48.dp } ?: if (isPhone) 120.dp else 160.dp
+                // Labels may take two lines; without this room the tallest bar pushes its own out of the card.
+                val barRoom = if (LocalStatsLook.current == null) 0f else 18f
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -963,7 +972,7 @@ internal fun StatsBarCard(
                                 modifier = Modifier
                                     .padding(horizontal = 4.dp, vertical = 4.dp)
                                     .fillMaxWidth()
-                                    .height((barMaxHeight.value * fraction).dp.coerceAtLeast(if (bar.value > 0f) 4.dp else 0.dp))
+                                    .height(((barMaxHeight.value - barRoom) * fraction * draw()).dp.coerceAtLeast(if (bar.value > 0f) 4.dp else 0.dp))
                                     .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
                                     .background(bar.color),
                             )

@@ -1010,7 +1010,7 @@ private fun PeopleCounterSyncLine(
 }
 
 @Composable
-private fun peopleCounterHintMessage(hint: PeopleCounterUiHint): String = when (hint) {
+internal fun peopleCounterHintMessage(hint: PeopleCounterUiHint): String = when (hint) {
     PeopleCounterUiHint.NeedSheets -> stringResource(Res.string.people_counter_need_sheets)
     PeopleCounterUiHint.SelectVenue -> stringResource(Res.string.people_counter_select_venue)
     PeopleCounterUiHint.AnotherDeviceBlocked -> stringResource(Res.string.people_counter_another_device)

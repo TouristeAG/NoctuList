@@ -1,0 +1,256 @@
+package com.eventmanager.app.ui.screens.dashboard
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.eventmanager.app.data.models.Guest
+import com.eventmanager.app.data.models.Job
+import com.eventmanager.app.data.models.JobTypeConfig
+import com.eventmanager.app.data.models.VenueEntity
+import com.eventmanager.app.data.models.Volunteer
+import com.eventmanager.app.data.sync.SettingsManager
+import com.eventmanager.app.portal.reviewQueue
+import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.*
+import com.eventmanager.app.ui.components.SignupReviewListDialog
+import com.eventmanager.app.ui.components.settings.certificate.rememberCertificateReviewActive
+import com.eventmanager.app.ui.navigation.AdminTab
+import com.eventmanager.app.ui.platform.AppAppearanceState
+import com.eventmanager.app.ui.platform.LocalAppLocale
+import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
+import com.eventmanager.app.ui.screens.shifts.MainSwitch
+import com.eventmanager.app.ui.screens.shifts.ShiftsAddDialog
+import com.eventmanager.app.ui.screens.shifts.ShiftsData
+import com.eventmanager.app.ui.screens.shifts.ShiftsLocale
+import com.eventmanager.app.ui.screens.shifts.fadeThrough
+import com.eventmanager.app.ui.utils.GuestListDefaultZoneId
+import com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday
+import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * The admin dashboard of the desktop app: what is happening today, and every statistic. It draws no
+ * background, so the animated one of the admin area shows between the cards.
+ */
+@Composable
+internal fun DashboardDesktopScreen(
+    guests: List<Guest>,
+    volunteers: List<Volunteer>,
+    jobs: List<Job>,
+    venues: List<VenueEntity>,
+    jobTypeConfigs: List<JobTypeConfig>,
+    viewModel: EventManagerViewModel,
+    settings: SettingsManager,
+    adminTabs: List<AdminTab>,
+    onOpenTab: (AdminTab) -> Unit,
+    onOpenPosReport: () -> Unit,
+    onOpenGuestListPdf: () -> Unit,
+) {
+    val refresh = AppAppearanceState.refreshNonce
+    val motion = remember(settings, refresh) { settings.isPageAnimationsEnabled() }
+    val showCounter = remember(settings, refresh) { settings.isPeopleCounterVisible() }
+    val showStats = remember(settings, refresh) { settings.isStatisticsVisible() }
+    val offsetHours = remember(settings, refresh) { settings.getDateChangeOffsetHours() }
+    val currency = remember(settings, refresh) { settings.getCurrencyCode() }
+    val spaces by viewModel.enabledSpaces.collectAsState()
+    val transfers by viewModel.accountTransfers.collectAsState()
+    val balances by viewModel.accountBalances.collectAsState()
+    val salesItems by viewModel.salesSheetItems.collectAsState()
+    val today = rememberGuestListEffectiveToday(zone = GuestListDefaultZoneId, offsetHours = offsetHours)
+
+    val languageTag = LocalAppLocale.current
+    ShiftsLocale.current = remember(languageTag) {
+        languageTag.takeIf { it.isNotBlank() }?.let(Locale::forLanguageTag) ?: Locale.getDefault()
+    }
+
+    val timeFormat = remember(refresh, languageTag) { DateTimeFormatter.ofPattern(settings.getTimeFormat(), ShiftsLocale.current) }
+    // Only the text and the minute are kept, so the page is drawn again when they change and not every second.
+    var clock by remember(timeFormat) { mutableStateOf(ZonedDateTime.now(GuestListDefaultZoneId).format(timeFormat)) }
+    var minute by remember { mutableStateOf(System.currentTimeMillis() / 60_000L) }
+    LaunchedEffect(timeFormat) {
+        while (true) {
+            clock = ZonedDateTime.now(GuestListDefaultZoneId).format(timeFormat)
+            minute = System.currentTimeMillis() / 60_000L
+            delay(1_000L)
+        }
+    }
+
+    // Benefits can end during the evening, so the figures are taken again every minute.
+    val data by produceState<TodayData?>(null, today, guests, volunteers, jobs, jobTypeConfigs, offsetHours, minute) {
+        value = withContext(Dispatchers.Default) {
+            todayData(today, System.currentTimeMillis(), guests, volunteers, jobs, jobTypeConfigs, offsetHours)
+        }
+    }
+    val sales = remember(transfers, today, offsetHours, spaces.pos) { if (spaces.pos) salesToday(transfers, today, offsetHours) else null }
+    val credits = remember(balances) { volunteerCredits(balances) }
+
+    var reviewingAccounts by remember { mutableStateOf(false) }
+    var addingShift by remember { mutableStateOf(false) }
+
+    CompositionLocalProvider(LocalShiftsMotion provides motion) {
+        key(languageTag) {
+            val reviews = rememberReviews(viewModel, adminTabs, onOpenTab) { reviewingAccounts = true }
+            DashboardFrame(
+                showStats = showStats,
+                showPos = spaces.pos,
+                onOpenPosReport = onOpenPosReport,
+                onOpenGuestListPdf = onOpenGuestListPdf,
+                onAnnounce = { viewModel.openSendAnnouncementDialog() },
+                today = {
+                    data?.let { ready ->
+                        TodayPage(
+                            data = ready,
+                            sales = sales,
+                            credits = credits,
+                            currency = currency,
+                            clock = clock,
+                            nextDayAt = if (offsetHours == 0) null else stringResource(
+                                Res.string.dashboard_next_day_at,
+                                LocalTime.of(Math.floorMod(offsetHours, 24), 0).format(timeFormat),
+                            ),
+                            reviews = reviews,
+                            actions = TodayActions(openTab = onOpenTab, addShift = { addingShift = true }),
+                            counter = if (showCounter) ({ DashboardCounter(viewModel, settings, it) }) else null,
+                        )
+                    }
+                },
+                statistics = {
+                    val input = remember(guests, volunteers, jobs, venues, jobTypeConfigs, transfers, salesItems, offsetHours, currency) {
+                        StatsInput(guests, volunteers, jobs, venues, jobTypeConfigs, transfers, salesItems, offsetHours, currency)
+                    }
+                    StatisticsPage(input, showPos = spaces.pos, settings = settings, padding = PagePadding)
+                },
+            )
+        }
+        if (reviewingAccounts) SignupReviewListDialog(viewModel, compact = false) { reviewingAccounts = false }
+        if (addingShift) {
+            ShiftsAddDialog(
+                data = remember(jobs, volunteers, jobTypeConfigs, venues, offsetHours) { ShiftsData(jobs, volunteers, jobTypeConfigs, venues, offsetHours) },
+                initialDay = today,
+                initialVolunteer = null,
+                driveImportAvailable = viewModel.isDriveShiftImportAvailable(),
+                onAddOne = { viewModel.addJob(it) },
+                onAddMany = { list, onComplete -> viewModel.importJobs(list, onComplete) },
+                onDismiss = { addingShift = false },
+            )
+        }
+    }
+}
+
+private val PagePadding = 28.dp
+
+/** What waits for an admin, each leading to the place where it is handled. Empty queues are left out. */
+@Composable
+private fun rememberReviews(
+    viewModel: EventManagerViewModel,
+    adminTabs: List<AdminTab>,
+    onOpenTab: (AdminTab) -> Unit,
+    onReviewAccounts: () -> Unit,
+): List<ReviewItem> {
+    val forms by viewModel.signupForms.collectAsState()
+    val guestForms by viewModel.pendingGuestForms.collectAsState()
+    val certificates by viewModel.certificateRequests.collectAsState()
+    val onboarding by viewModel.onboardingUnseenCount.collectAsState()
+    val certificatesOn = rememberCertificateReviewActive(viewModel)
+    return listOf(
+        ReviewItem(stringResource(Res.string.dashboard_review_accounts), reviewQueue(forms).size, onReviewAccounts),
+        ReviewItem(stringResource(Res.string.dashboard_review_guest_lists), guestForms.size) { onOpenTab(AdminTab.Guests) },
+        ReviewItem(stringResource(Res.string.dashboard_review_certificates), if (certificatesOn) certificates.size else 0) { onOpenTab(AdminTab.Volunteers) },
+        ReviewItem(stringResource(Res.string.dashboard_review_onboarding), if (AdminTab.Onboarding in adminTabs) onboarding else 0) { onOpenTab(AdminTab.Onboarding) },
+    ).filter { it.count > 0 }
+}
+
+/** The bar with the two pages and the actions, and the page below it. */
+@Composable
+internal fun DashboardFrame(
+    showStats: Boolean,
+    showPos: Boolean,
+    onOpenPosReport: () -> Unit,
+    onOpenGuestListPdf: () -> Unit,
+    onAnnounce: () -> Unit,
+    startOnStats: Boolean = false,
+    today: @Composable () -> Unit,
+    statistics: @Composable () -> Unit,
+) {
+    val motion = LocalShiftsMotion.current
+    var stats by remember { mutableStateOf(startOnStats) }
+    val onStats = stats && showStats
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = PagePadding, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (showStats) {
+                MainSwitch(
+                    listOf(false to stringResource(Res.string.dashboard_tab_today), true to stringResource(Res.string.dashboard_tab_stats)),
+                    onStats,
+                    { stats = it },
+                    segmentWidth = 148.dp,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            PdfButton(showPos, onOpenGuestListPdf, onOpenPosReport)
+            PillButton(stringResource(Res.string.announcement_send_title), Icons.Default.Campaign, primary = true, onClick = onAnnounce)
+        }
+        AnimatedContent(onStats, transitionSpec = { fadeThrough(motion) }, modifier = Modifier.weight(1f), label = "dashboardPage") { shown ->
+            if (shown) {
+                statistics()
+            } else {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PagePadding)) {
+                    today()
+                    Spacer(Modifier.height(28.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PdfButton(showPos: Boolean, onGuestList: () -> Unit, onPos: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        PillButton(stringResource(Res.string.dashboard_create_pdf), Icons.Default.PictureAsPdf, primary = false, modifier = Modifier.height(44.dp)) {
+            if (showPos) open = true else onGuestList()
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text(stringResource(Res.string.dashboard_guest_list)) }, onClick = { open = false; onGuestList() })
+            DropdownMenuItem(text = { Text(stringResource(Res.string.pos_report_title)) }, onClick = { open = false; onPos() })
+        }
+    }
+}

@@ -149,6 +149,8 @@ internal fun GraphLoadingPlaceholder(
     modifier: Modifier = Modifier,
     cardCount: Int = 1,
 ) {
+    // The enlarged view shows one statistic, so the others must not leave a card while they load.
+    if (LocalStatsLook.current?.focus != null) return
     val pulse = rememberInfiniteTransition(label = "graphLoadingPulse")
     val alpha by pulse.animateFloat(
         initialValue = 0.4f,
@@ -732,7 +734,7 @@ private fun TimePeriodSelector(
 }
 
 @Composable
-private fun ActiveVolunteersGraph(
+internal fun ActiveVolunteersGraph(
     volunteers: List<Volunteer>,
     jobs: List<Job>,
     timePeriod: TimePeriod,
@@ -964,7 +966,7 @@ internal fun GraphCardWithExport(
 }
 
 @Composable
-private fun FreeDrinksGraph(
+internal fun FreeDrinksGraph(
     volunteers: List<Volunteer>,
     jobs: List<Job>,
     jobTypeConfigs: List<JobTypeConfig>,
@@ -1009,7 +1011,7 @@ private fun FreeDrinksGraph(
 }
 
 @Composable
-private fun ShiftStatisticsGraph(
+internal fun ShiftStatisticsGraph(
     jobs: List<Job>,
     venues: List<VenueEntity>,
     timePeriod: TimePeriod,
@@ -1050,10 +1052,7 @@ private fun ShiftStatisticsGraph(
     val allVenueData = shiftLoad.value.first
     val totalData = shiftLoad.value.second
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    StatsGroup {
         // Show graphs for each active venue
         allVenueData.forEach { (venueName, dataPoints) ->
             if (dataPoints.isNotEmpty()) {
@@ -1087,7 +1086,7 @@ private fun ShiftStatisticsGraph(
 }
 
 @Composable
-private fun GuestListStatisticsGraph(
+internal fun GuestListStatisticsGraph(
     volunteers: List<Volunteer>,
     guests: List<Guest>,
     jobs: List<Job>,
@@ -1130,10 +1129,7 @@ private fun GuestListStatisticsGraph(
     val volunteerInvitesData = guestListLoad.value.invites
     val totalGuestData = guestListLoad.value.total
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    StatsGroup {
         // Show volunteer guest list graph
         if (volunteerGuestData.isNotEmpty()) {
             GraphCardWithExport(
@@ -1180,7 +1176,7 @@ private fun GuestListStatisticsGraph(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GenderParityGraph(
+internal fun GenderParityGraph(
     volunteers: List<Volunteer>,
     jobs: List<Job>,
     isPhone: Boolean = true
@@ -1212,7 +1208,7 @@ private fun GenderParityGraph(
     val genderData = genderLoad.value
     
     if (genderData.totalCount == 0) {
-        Card(
+        StatsCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp),
@@ -1239,7 +1235,7 @@ private fun GenderParityGraph(
         return
     }
 
-    Card(
+    StatsCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
@@ -1252,7 +1248,10 @@ private fun GenderParityGraph(
                 MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp),
+        title = stringResource(Res.string.gender_distribution),
+        timed = false,
+        onExport = { showExportDialog = true }
     ) {
         Column(
             modifier = Modifier
@@ -1264,7 +1263,7 @@ private fun GenderParityGraph(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().then(statsHeaderRoom())
             ) {
                 Box(
                     modifier = Modifier
@@ -1285,7 +1284,7 @@ private fun GenderParityGraph(
                 
                 Text(
                     text = stringResource(Res.string.gender_distribution),
-                    style = if (isPhone) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                    style = statsTitleStyle(isPhone),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -1294,13 +1293,14 @@ private fun GenderParityGraph(
             // Pie chart and legend
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = statsPieAlignment()
             ) {
                 // Pie chart
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .aspectRatio(1f)
+                        .then(statsPieSize())
                         .padding(8.dp)
                 ) {
                     PieChart(
@@ -1529,7 +1529,7 @@ private fun calculateGenderDistribution(volunteers: List<Volunteer>): GenderDist
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AgeDistributionGraph(
+internal fun AgeDistributionGraph(
     volunteers: List<Volunteer>,
     jobs: List<Job>,
     isPhone: Boolean = true
@@ -1561,7 +1561,7 @@ private fun AgeDistributionGraph(
     val ageData = ageLoad.value
     
     if (ageData.totalCount == 0) {
-        Card(
+        StatsCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp),
@@ -1588,7 +1588,7 @@ private fun AgeDistributionGraph(
         return
     }
 
-    Card(
+    StatsCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
@@ -1601,7 +1601,10 @@ private fun AgeDistributionGraph(
                 MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp),
+        title = stringResource(Res.string.age_distribution_title),
+        timed = false,
+        onExport = { showExportDialog = true }
     ) {
         Column(
             modifier = Modifier
@@ -1613,7 +1616,7 @@ private fun AgeDistributionGraph(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().then(statsHeaderRoom())
             ) {
                 Box(
                     modifier = Modifier
@@ -1634,7 +1637,7 @@ private fun AgeDistributionGraph(
                 
                 Text(
                     text = stringResource(Res.string.age_distribution_title),
-                    style = if (isPhone) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                    style = statsTitleStyle(isPhone),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -1643,13 +1646,14 @@ private fun AgeDistributionGraph(
             // Pie chart and legend
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = statsPieAlignment()
             ) {
                 // Pie chart
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .aspectRatio(1f)
+                        .then(statsPieSize())
                         .padding(8.dp)
                 ) {
                     PieChart(
@@ -1924,7 +1928,10 @@ internal fun PieChart(
     data: List<PieSlice>,
     modifier: Modifier = Modifier
 ) {
+    val donut = LocalStatsLook.current != null
+    val draw = rememberStatsDraw(data)
     Canvas(modifier = modifier) {
+        val progress = draw()
         val canvasSize = size.minDimension
         val center = Offset(size.width / 2f, size.height / 2f)
         val radius = canvasSize / 2f * 0.85f
@@ -1932,16 +1939,30 @@ internal fun PieChart(
         var startAngle = -90f
 
         data.forEach { segment ->
-            val sweepAngle = (segment.percentage / 100f) * 360f
+            val sweepAngle = (segment.percentage / 100f) * 360f * progress
 
-            drawArc(
-                color = segment.color,
-                startAngle = startAngle,
-                sweepAngle = sweepAngle,
-                useCenter = true,
-                topLeft = Offset(center.x - radius, center.y - radius),
-                size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f)
-            )
+            if (donut) {
+                val ring = radius * 0.34f
+                val gap = if (data.size > 1 && sweepAngle > 4f) 1.6f else 0f
+                drawArc(
+                    color = segment.color,
+                    startAngle = startAngle + gap / 2f,
+                    sweepAngle = sweepAngle - gap,
+                    useCenter = false,
+                    topLeft = Offset(center.x - radius + ring / 2f, center.y - radius + ring / 2f),
+                    size = androidx.compose.ui.geometry.Size(radius * 2f - ring, radius * 2f - ring),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(ring)
+                )
+            } else {
+                drawArc(
+                    color = segment.color,
+                    startAngle = startAngle,
+                    sweepAngle = sweepAngle,
+                    useCenter = true,
+                    topLeft = Offset(center.x - radius, center.y - radius),
+                    size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f)
+                )
+            }
 
             startAngle += sweepAngle
         }
@@ -1964,7 +1985,7 @@ internal fun MultiLineGraph(
     val useTouchGestures = !platformContext.isDesktop
     if (seriesData.isEmpty() || seriesData.all { it.second.isEmpty() }) return
 
-    val height = if (isPhone) 200.dp else 240.dp
+    val height = statsPlotHeight(if (isPhone) 200.dp else 240.dp)
     val allDataPoints = remember(seriesData) { 
         seriesData.flatMap { it.second } 
     }
@@ -2001,7 +2022,7 @@ internal fun MultiLineGraph(
     var isExporting by remember { mutableStateOf(false) }
     var pendingExportType by remember { mutableStateOf<ExportType?>(null) }
 
-    Card(
+    StatsCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
@@ -2014,7 +2035,10 @@ internal fun MultiLineGraph(
                 MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp),
+        title = label,
+        info = description,
+        onExport = if (canExport) ({ showExportDialog = true }) else null
     ) {
         Column(
             modifier = Modifier
@@ -2025,11 +2049,12 @@ internal fun MultiLineGraph(
         ) {
             Text(
                 text = label,
-                style = if (isPhone) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                modifier = statsHeaderRoom(),
+                style = statsTitleStyle(isPhone),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            if (description != null) {
+            if (description != null && statsShowsDescription()) {
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
@@ -2046,7 +2071,7 @@ internal fun MultiLineGraph(
             // Y-axis labels
             Column(
                 modifier = Modifier
-                    .width(32.dp)
+                    .width(statsAxisWidth())
                     .height(height)
                     .padding(end = 4.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
@@ -2055,24 +2080,24 @@ internal fun MultiLineGraph(
                 Text(
                     text = maxValue.toInt().toString(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    fontSize = 9.sp,
+                    color = statsAxisColor(),
+                    fontSize = statsAxisFont(),
                     fontWeight = FontWeight.Medium
                 )
                 
                 Text(
                     text = ((maxValue + minValue) / 2f).toInt().toString(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    fontSize = 9.sp,
+                    color = statsAxisColor(),
+                    fontSize = statsAxisFont(),
                     fontWeight = FontWeight.Medium
                 )
                 
                 Text(
                     text = minValue.toInt().toString(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    fontSize = 9.sp,
+                    color = statsAxisColor(),
+                    fontSize = statsAxisFont(),
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -2084,7 +2109,7 @@ internal fun MultiLineGraph(
                     .height(height)
                     .background(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(
-                            alpha = if (isPhone) 0.15f else 0.35f
+                            alpha = statsPlotAlpha(isPhone)
                         ),
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -2129,36 +2154,31 @@ internal fun MultiLineGraph(
         }
 
         // X-axis labels
-        Row(
+        if (LocalStatsLook.current?.focus != null) StatsDates(seriesData.firstOrNull()?.second.orEmpty()) else Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 36.dp),
+                .padding(start = statsAxisWidth() + 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = seriesData.firstOrNull()?.second?.firstOrNull()?.label ?: "",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = statsAxisColor(),
                 textAlign = TextAlign.Start,
-                fontSize = 9.sp,
+                fontSize = statsAxisFont(),
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = seriesData.firstOrNull()?.second?.lastOrNull()?.label ?: "",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = statsAxisColor(),
                 textAlign = TextAlign.End,
-                fontSize = 9.sp,
+                fontSize = statsAxisFont(),
                 fontWeight = FontWeight.Medium
             )
         }
         if (seriesData.size > 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
-            ) {
+            StatsLegend {
                 seriesData.forEach { (name, _, color) ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -2173,7 +2193,7 @@ internal fun MultiLineGraph(
                             text = name,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 9.sp,
+                            fontSize = statsAxisFont(),
                             maxLines = 1
                         )
                     }
@@ -2274,6 +2294,14 @@ private fun MultiLineGraphContent(
     interactionState: InteractionState
 ) {
     val valueRange = maxValue - minValue
+    if (LocalStatsLook.current != null) {
+        StatsLines(
+            seriesDataWithTrends.map { (series, color) -> StatsLine(series.second, series.third, color, color) },
+            maxValue,
+            interactionState.hoveredPointIndex,
+        )
+        return
+    }
     // Compute colors first (this is Composable context)
     val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
     // Cache only the PathEffect
@@ -2391,7 +2419,7 @@ private fun MultiLineGraphTooltip(
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary,
-                    fontSize = 10.sp
+                    fontSize = statsAxisFont(10.sp)
                 )
             }
             
@@ -2412,7 +2440,7 @@ private fun MultiLineGraphTooltip(
                             text = "${seriesName}: ${dataPoints[pointIndex].value.toInt()}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
-                            fontSize = 8.sp
+                            fontSize = statsAxisFont(8.sp)
                         )
                     }
                 }
@@ -2668,7 +2696,7 @@ private fun GraphCard(
     onLongPress: (() -> Unit)? = null
 ) {
     val useTouchGestures = !LocalPlatformContext.current.isDesktop
-    Card(
+    StatsCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
@@ -2687,7 +2715,10 @@ private fun GraphCard(
                 MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp),
+        title = title,
+        info = description,
+        onExport = onLongPress
     ) {
         Column(
             modifier = Modifier
@@ -2703,7 +2734,7 @@ private fun GraphCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().then(statsHeaderRoom())
                 ) {
                     Box(
                         modifier = Modifier
@@ -2724,14 +2755,14 @@ private fun GraphCard(
                     
                     Text(
                         text = title,
-                        style = if (isPhone) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        style = statsTitleStyle(isPhone),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 
                 // Description if provided
-                description?.let {
+                description?.takeIf { statsShowsDescription() }?.let {
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodySmall,
@@ -2789,7 +2820,7 @@ private fun InteractiveLineGraph(
     val lineColorArgb = MaterialTheme.colorScheme.primary.toArgb()
     if (dataPoints.size < 2) return
 
-    val height = if (isPhone) 180.dp else 220.dp
+    val height = statsPlotHeight(if (isPhone) 180.dp else 220.dp)
     val trendPoints = remember(dataPoints) { calculateTrendLine(dataPoints) }
     val maxValue = remember(dataPoints) {
         (dataPoints.maxOfOrNull { it.value } ?: 0f).let { if (it == 0f) 1f else it * 1.15f }
@@ -2812,7 +2843,7 @@ private fun InteractiveLineGraph(
     var isExporting by remember { mutableStateOf(false) }
     var pendingExportType by remember { mutableStateOf<ExportType?>(null) }
 
-    Card(
+    StatsCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
@@ -2825,22 +2856,25 @@ private fun InteractiveLineGraph(
                 MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp),
+        nested = true
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(if (isPhone) 16.dp else 20.dp)
+                .padding(if (LocalStatsLook.current != null) 0.dp else if (isPhone) 16.dp else 20.dp)
                 .padding(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
         // Label
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (LocalStatsLook.current == null) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         // Graph with Y-axis labels
         Row(
@@ -2852,7 +2886,7 @@ private fun InteractiveLineGraph(
             // Y-axis labels
             Column(
                 modifier = Modifier
-                    .width(32.dp)
+                    .width(statsAxisWidth())
                     .height(height)
                     .padding(top = 12.dp, bottom = 12.dp, end = 4.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
@@ -2861,24 +2895,24 @@ private fun InteractiveLineGraph(
                 Text(
                     text = maxValue.toInt().toString(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    fontSize = 9.sp,
+                    color = statsAxisColor(),
+                    fontSize = statsAxisFont(),
                     fontWeight = FontWeight.Medium
                 )
                 
                 Text(
                     text = ((maxValue + minValue) / 2f).toInt().toString(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    fontSize = 9.sp,
+                    color = statsAxisColor(),
+                    fontSize = statsAxisFont(),
                     fontWeight = FontWeight.Medium
                 )
                 
                 Text(
                     text = minValue.toInt().toString(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    fontSize = 9.sp,
+                    color = statsAxisColor(),
+                    fontSize = statsAxisFont(),
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -2890,7 +2924,7 @@ private fun InteractiveLineGraph(
                     .height(height)
                     .background(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(
-                            alpha = if (isPhone) 0.15f else 0.35f
+                            alpha = statsPlotAlpha(isPhone)
                         ),
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -2937,26 +2971,26 @@ private fun InteractiveLineGraph(
         }
 
         // X-axis labels
-        Row(
+        if (LocalStatsLook.current?.focus != null) StatsDates(dataPoints) else Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 36.dp),
+                .padding(start = statsAxisWidth() + 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = dataPoints.firstOrNull()?.label ?: "",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = statsAxisColor(),
                 textAlign = TextAlign.Start,
-                fontSize = 9.sp,
+                fontSize = statsAxisFont(),
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = dataPoints.lastOrNull()?.label ?: "",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = statsAxisColor(),
                 textAlign = TextAlign.End,
-                fontSize = 9.sp,
+                fontSize = statsAxisFont(),
                 fontWeight = FontWeight.Medium
             )
         }
@@ -3071,7 +3105,7 @@ private fun GraphTooltip(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
-                fontSize = 9.sp
+                fontSize = statsAxisFont(9.sp)
             )
         }
     }
@@ -3090,6 +3124,10 @@ private fun InteractiveLineGraphContent(
     interactionState: InteractionState
 ) {
     val valueRange = maxValue - minValue
+    if (LocalStatsLook.current != null) {
+        StatsLines(listOf(StatsLine(dataPoints, trendPoints, color, MaterialTheme.colorScheme.tertiary)), maxValue, interactionState.hoveredPointIndex)
+        return
+    }
     // Compute colors first (this is Composable context)
     val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
     // Cache only the PathEffect
