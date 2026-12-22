@@ -232,7 +232,7 @@
     <string name="manual_rewards_details">Detalles de recompensas manuales</string>
     <string name="days_n">%1$d días</string>
     <string name="free_drinks_n">%1$d bebidas gratis</string>
-    <string name="bar_discount_n">%1$d% descuento en bar</string>
+    <string name="bar_discount_n">%1$d% de descuento</string>
     <string name="manual_discount_n">%1$d% de descuento</string>
     <string name="invites_n">%1$d invitaciones</string>
     <string name="no_rewards_configured">No hay recompensas configuradas</string>
@@ -258,7 +258,7 @@
     <string name="manual_account_credit_label">Crédito en la cuenta (CHF)</string>
     <string name="manual_account_credit_helper">Se abona a la cuenta de quien hace el turno, el día en que se realiza.</string>
     <string name="manual_account_credit_summary">%1$s CHF en la cuenta</string>
-    <string name="bar_discount_percent_label">Descuento en barra (%)</string>
+    <string name="bar_discount_percent_label">Descuento (%)</string>
     <string name="manual_discount_percent_label">Descuento (%)</string>
     <string name="free_entry_label">Entrada gratuita</string>
     <string name="number_of_invites_label">Número de invitaciones</string>
@@ -290,32 +290,32 @@
     <string name="benefits_help_section_nova_title">{nova|Nova} (shift job) - qué toca</string>
     <string name="benefits_help_nova_profité_title">Turno velada - profité</string>
     <string name="benefits_help_nova_profité_rationale">Solo esa noche de evento.</string>
-    <string name="benefits_help_nova_profité_perks">Entrada gratis + 1 invitado/a - noche del evento\n50\u0025 barra - noche del evento\n2 bebidas gratis (~10 CHF) - noche del evento</string>
+    <string name="benefits_help_nova_profité_perks">Entrada gratis + 1 invitado/a - noche del evento\n50\u0025 de descuento - noche del evento\n2 bebidas gratis (~10 CHF) - noche del evento</string>
     <string name="benefits_help_nova_non_profité_title">Turno velada - non-profité</string>
     <string name="benefits_help_nova_non_profité_rationale">Paquete de noche + una entrada de temporada (+1 invitado/a).</string>
     <string name="benefits_help_nova_non_profité_perks">Mismo paquete de noche que profité\n+ 1 entrada de temporada + 1 invitado/a (en la app)</string>
     <string name="benefits_help_nova_photo_title">Foto / vídeo de velada</string>
     <string name="benefits_help_nova_photo_rationale">Misma idea que turno por defecto non-profité.</string>
-    <string name="benefits_help_nova_photo_perks">Entrada gratis + 1 invitado/a - noche cubierta\n50\u0025 barra - noche cubierta\n2 bebidas gratis (~10 CHF) - noche cubierta\n1 entrada de temporada + 1 invitado/a</string>
+    <string name="benefits_help_nova_photo_perks">Entrada gratis + 1 invitado/a - noche cubierta\n50\u0025 de descuento - noche cubierta\n2 bebidas gratis (~10 CHF) - noche cubierta\n1 entrada de temporada + 1 invitado/a</string>
     <string name="benefits_help_nova_meeting_title">Reunión</string>
     <string name="benefits_help_nova_meeting_rationale">3 reuniones en 30 días cuentan para {galaxie|Galaxia}, salvo las que forman parte de un mandato {orion|Orion}.</string>
     <string name="benefits_help_nova_meeting_perks">1 entrada de temporada + 1 invitado/a\n1 bebida gratis (~5 CHF)</string>
     <string name="benefits_help_nova_gd_event_title">Diseño gráfico - un evento</string>
     <string name="benefits_help_nova_gd_event_rationale">Como foto/vídeo esa misma noche.</string>
-    <string name="benefits_help_nova_gd_event_perks">Entrada gratis + 1 invitado/a - noche del evento\n50\u0025 barra - noche del evento\n2 bebidas gratis (~10 CHF) - noche del evento\n1 entrada de temporada + 1 invitado/a</string>
+    <string name="benefits_help_nova_gd_event_perks">Entrada gratis + 1 invitado/a - noche del evento\n50\u0025 de descuento - noche del evento\n2 bebidas gratis (~10 CHF) - noche del evento\n1 entrada de temporada + 1 invitado/a</string>
     <string name="benefits_help_nova_gd_asso_title">Diseño gráfico - la aso en general</string>
-    <string name="benefits_help_nova_gd_asso_rationale">No atado a una fiesta → más bebidas, sin 50\u0025 barra.</string>
+    <string name="benefits_help_nova_gd_asso_rationale">No atado a una fiesta → más bebidas, sin descuento.</string>
     <string name="benefits_help_nova_gd_asso_perks">2 entradas de temporada + 1 invitado/a cada una\n4 bebidas gratis (~20 CHF)</string>
     <string name="benefits_help_section_galaxie_title">{galaxie|Galaxie}</string>
-    <string name="benefits_help_section_galaxie_body">3 contribuciones en 30 días (turnos + reuniones)\n{orion|Orion}: las reuniones dentro del mandato no cuentan\nCon 3 contribuciones en los últimos 30 días: entrada en todos + 50% barra\n1 bebida extra, como máximo una vez cada 30 días\nSe suma a los perks por turno</string>
+    <string name="benefits_help_section_galaxie_body">3 contribuciones en 30 días (turnos + reuniones)\n{orion|Orion}: las reuniones dentro del mandato no cuentan\nCon 3 contribuciones en los últimos 30 días: entrada en todos + 50% de descuento\n1 bebida extra, como máximo una vez cada 30 días\nSe suma a los perks por turno</string>
     <string name="benefits_help_section_orion_title">{orion|Orion}</string>
-    <string name="benefits_help_section_orion_body">Marca el tipo como {orion|Orion}\n1 año desde el inicio del mandato: entrada + 50\u0025 barra + 1 invitado/a\n270 CHF wallet (camiseta + bebidas)</string>
+    <string name="benefits_help_section_orion_body">Marca el tipo como {orion|Orion}\n1 año desde el inicio del mandato: entrada + 50\u0025 de descuento + 1 invitado/a\n270 CHF wallet (camiseta + bebidas)</string>
     <string name="benefits_help_section_veteran_title">{veteran|Veterano}</string>
-    <string name="benefits_help_section_veteran_body">El año después de {orion|Orion}\nSigues con entrada + 50\u0025 barra\nEl wallet corta cuando acaba el mandato</string>
+    <string name="benefits_help_section_veteran_body">El año después de {orion|Orion}\nSigues con entrada + 50\u0025 de descuento\nEl wallet corta cuando acaba el mandato</string>
     <string name="benefits_help_section_timing_title">Cuándo la app activa perks</string>
     <string name="benefits_help_section_timing_body">Perks de noche = día de velada del local (Ajustes → cambio de día)\nEntradas futuras: desde ese mismo inicio\n{orion|Orion} / {galaxie|Galaxie} / {veteran|Veterano}: ventanas más largas</string>
     <string name="benefits_help_footer_title">Ojo</string>
-    <string name="benefits_help_footer_bullets">Profité / non-profité - si el horario del turno te dejó disfrutar la velada o no (no es la entrada)\nEl 50\u0025 barra sigue precios Lightspeed\n{galaxie|Galaxie} se acumula con turnos</string>
+    <string name="benefits_help_footer_bullets">Profité / non-profité - si el horario del turno te dejó disfrutar la velada o no (no es la entrada)\nEl 50\u0025 de descuento sigue los precios Lightspeed\n{galaxie|Galaxie} se acumula con turnos</string>
     <string name="nova_job_type_label">Tipo de beneficios {nova|Nova}</string>
     <string name="nova_type_default_shift">Turno por defecto</string>
     <string name="nova_type_meeting">Reunión</string>
@@ -752,7 +752,7 @@
     <string name="benefits_overview_info_button">Guía</string>
     <string name="benefits_overview_totals_section">Totales</string>
     <string name="benefits_overview_ranks_section">Por rango</string>
-    <string name="benefits_overview_line_50_bar">Barra 50%: %1$d</string>
+    <string name="benefits_overview_line_50_bar">50% de descuento: %1$d</string>
     <string name="benefits_overview_line_free_entry">Entrada: %1$d · %2$d inv.</string>
     <string name="benefits_overview_line_extraordinary">Extra: %1$d</string>
     <string name="benefits_overview_line_future_tickets">Entradas: %1$d · %2$d inv.</string>
@@ -764,7 +764,7 @@
     <string name="companions_many">+%1$d acompañantes</string>
     <string name="friend_invitation">👥 Invitación de amigo</string>
     <string name="drink_tokens">🍺 %1$d fichas de bebida</string>
-    <string name="bar_discount">💰 %1$d% descuento en bar</string>
+    <string name="bar_discount">💰 %1$d% de descuento</string>
     <string name="extraordinary_benefits">💎 Beneficios extraordinarios</string>
     
     <!-- Shifts Screen -->
@@ -1240,8 +1240,8 @@
     <string name="pos_stats_credits_shift_chf">Créditos de turno</string>
     <string name="pos_stats_credits_manual_chf">Ajustes manuales</string>
     <string name="pos_stats_credits_reversal_chf">Reversiones</string>
-    <string name="pos_stats_bar_discount_savings">Ahorro del descuento de barra</string>
-    <string name="pos_stats_bar_discount_savings_description">Dinero ahorrado con el descuento de barra del POS</string>
+    <string name="pos_stats_bar_discount_savings">Ahorro por descuento</string>
+    <string name="pos_stats_bar_discount_savings_description">Dinero ahorrado con el descuento del POS</string>
     <string name="pos_stats_repeat_customers">Clientes recurrentes</string>
     <string name="pos_stats_repeat_customers_description">Cuántas veces compró cada cuenta en el POS</string>
     <string name="pos_stats_repeat_1">1 compra</string>
@@ -1946,12 +1946,12 @@ Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y 
     <string name="numpad_clear">Borrar</string>
     <string name="pos_background_animation_description">Elija un fondo animado solo para las pantallas del POS</string>
     <string name="pos_background_animation_title">Fondo del POS</string>
-    <string name="pos_bar_discount_at_bar">en el bar</string>
-    <string name="pos_bar_discount_badge">-%1$d\u0025 en el bar</string>
+    <string name="pos_bar_discount_at_bar">descuento</string>
+    <string name="pos_bar_discount_badge">%1$d\u0025 de descuento</string>
     <string name="pos_bar_discount_cash_hint">En pago en efectivo o con tarjeta</string>
     <string name="pos_cart_empty">Carrito vacío — toque los productos para añadir</string>
     <string name="pos_cart_title">Carrito</string>
-    <string name="pos_cash_payment_bar_discount_applied">Descuento de bar -%1$d\u0025 aplicado a la diferencia</string>
+    <string name="pos_cash_payment_bar_discount_applied">Descuento de %1$d\u0025 aplicado a la diferencia</string>
     <string name="pos_cash_payment_cancel">Cancelar la venta</string>
     <string name="pos_cash_payment_confirm">Pagar y validar</string>
     <string name="pos_cash_payment_credit_covers">La cuenta cubre %1$s.</string>

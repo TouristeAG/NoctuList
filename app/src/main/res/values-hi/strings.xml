@@ -201,7 +201,7 @@
     <string name="manual_rewards_details">मैनुअल पुरस्कार विवरण</string>
     <string name="days_n">%1$d दिन</string>
     <string name="free_drinks_n">%1$d निःशुल्क पेय</string>
-    <string name="bar_discount_n">%1$d%% बार छूट</string>
+    <string name="bar_discount_n">%1$d%% छूट</string>
     <string name="invites_n">%1$d आमंत्रण</string>
     <string name="no_rewards_configured">कोई पुरस्कार कॉन्फ़िगर नहीं किया गया</string>
     <!-- Shift Type Dialog -->
@@ -223,7 +223,7 @@
     <string name="requires_shift_time_label">आवश्यक कैन/कैन\'शाम की सेटिंग का आनंद लें</string>
     <string name="duration_days_label">अवधि (दिन)</string>
     <string name="free_drinks_label">मुफ़्त पेय</string>
-    <string name="bar_discount_percent_label">बार छूट (%)</string>
+    <string name="bar_discount_percent_label">छूट (%)</string>
     <string name="free_entry_label">निःशुल्क प्रवेश</string>
     <string name="number_of_invites_label">आमंत्रणों की संख्या</string>
     <string name="duration_invites_label">अवधि के दौरान साथ आने वाले अतिथि</string>
@@ -253,32 +253,32 @@
     <string name="benefits_help_section_nova_title">नोवा पर्क्स (शिफ्ट जॉब)</string>
     <string name="benefits_help_nova_profité_title">डिफ़ॉल्ट शिफ्ट - मुनाफ़ा</string>
     <string name="benefits_help_nova_profité_rationale">वह घटना वाली रात ही.</string>
-    <string name="benefits_help_nova_profité_perks">निःशुल्क प्रवेश + 1 अतिथि - कार्यक्रम की रात\n50\u0025 बार - कार्यक्रम की रात\n2 निःशुल्क पेय (~10 सीएचएफ) - कार्यक्रम की रात</string>
+    <string name="benefits_help_nova_profité_perks">निःशुल्क प्रवेश + 1 अतिथि - कार्यक्रम की रात\n50\u0025 छूट - कार्यक्रम की रात\n2 निःशुल्क पेय (~10 सीएचएफ) - कार्यक्रम की रात</string>
     <string name="benefits_help_nova_non_profité_title">डिफ़ॉल्ट शिफ्ट - गैर-लाभकारी</string>
     <string name="benefits_help_nova_non_profité_rationale">रात्रि पैकेज + मौसमी कॉम्प (+1 अतिथि)।</string>
     <string name="benefits_help_nova_non_profité_perks">लाभ के समान इवेंट-नाइट पैकेज\nप्लस 1 मौसमी निःशुल्क प्रवेश + 1 अतिथि (ऐप में)</string>
     <string name="benefits_help_nova_photo_title">फोटोग्राफर/वीडियोग्राफर</string>
     <string name="benefits_help_nova_photo_rationale">गैर-लाभकारी डिफ़ॉल्ट के समान बॉलपार्क।</string>
-    <string name="benefits_help_nova_photo_perks">निःशुल्क प्रवेश + 1 अतिथि - ढकी हुई रात\n50\u0025 बार - ढकी हुई रात\n2 मुफ़्त पेय (~10 CHF) - ढकी हुई रात\n1 मौसमी मुफ़्त प्रवेश + 1 अतिथि</string>
+    <string name="benefits_help_nova_photo_perks">निःशुल्क प्रवेश + 1 अतिथि - ढकी हुई रात\n50\u0025 छूट - ढकी हुई रात\n2 मुफ़्त पेय (~10 CHF) - ढकी हुई रात\n1 मौसमी मुफ़्त प्रवेश + 1 अतिथि</string>
     <string name="benefits_help_nova_meeting_title">बैठक</string>
     <string name="benefits_help_nova_meeting_rationale">एक महीने में 3 बैठकें अभी भी गैलेक्सी को बढ़ावा देती हैं - ओरियन को छोड़कर (बैठकें नहीं)।\'टी गिनती)।</string>
     <string name="benefits_help_nova_meeting_perks">1 मौसमी निःशुल्क प्रवेश + 1 अतिथि\n1 निःशुल्क पेय (~5 CHF)</string>
     <string name="benefits_help_nova_gd_event_title">ग्राफ़िक डिज़ाइनर - एक इवेंट</string>
     <string name="benefits_help_nova_gd_event_rationale">उस रात के फोटो/वीडियो जैसा ही माहौल।</string>
-    <string name="benefits_help_nova_gd_event_perks">निःशुल्क प्रवेश + 1 अतिथि - कार्यक्रम रात्रि\n50\u0025 बार - कार्यक्रम रात्रि\n2 निःशुल्क पेय (~10 सीएचएफ) - कार्यक्रम रात्रि\n1 मौसमी निःशुल्क प्रवेश + 1 अतिथि</string>
+    <string name="benefits_help_nova_gd_event_perks">निःशुल्क प्रवेश + 1 अतिथि - कार्यक्रम रात्रि\n50\u0025 छूट - कार्यक्रम रात्रि\n2 निःशुल्क पेय (~10 सीएचएफ) - कार्यक्रम रात्रि\n1 मौसमी निःशुल्क प्रवेश + 1 अतिथि</string>
     <string name="benefits_help_nova_gd_asso_title">ग्राफ़िक डिज़ाइनर - एसोसिएशन-व्यापी</string>
-    <string name="benefits_help_nova_gd_asso_rationale">एक पार्टी से बंधा नहीं → अधिक पेय, कोई रोक नहीं \u0025।</string>
+    <string name="benefits_help_nova_gd_asso_rationale">एक पार्टी से बंधा नहीं → अधिक पेय, कोई छूट नहीं।</string>
     <string name="benefits_help_nova_gd_asso_perks">2 मौसमी निःशुल्क प्रविष्टियाँ + 1 अतिथि प्रत्येक\n4 निःशुल्क पेय (~20 CHF)</string>
     <string name="benefits_help_section_galaxie_title">आकाशगंगा</string>
-    <string name="benefits_help_section_galaxie_body">एक ही कैलेंडर माह में 3 योगदान (शिफ्ट + मीटिंग)\nओरियन: मीटिंग\'को 3\nकी गिनती में नहीं लिया जाता है: हर जगह मुफ्त प्रवेश + 50\u0025 बार + 1 अतिरिक्त ड्रिंक\nसामान्य शिफ्ट भत्तों के साथ ढेर</string>
+    <string name="benefits_help_section_galaxie_body">एक ही कैलेंडर माह में 3 योगदान (शिफ्ट + मीटिंग)\nओरियन: मीटिंग\'को 3\nकी गिनती में नहीं लिया जाता है: हर जगह मुफ्त प्रवेश + 50\u0025 छूट + 1 अतिरिक्त ड्रिंक\nसामान्य शिफ्ट भत्तों के साथ ढेर</string>
     <string name="benefits_help_section_orion_title">ओरायन</string>
-    <string name="benefits_help_section_orion_body">नौकरी के प्रकार को ओरियन के रूप में टैग करें\nमैंडेट प्रारंभ से 1 वर्ष: निःशुल्क प्रवेश + 50\u0025 बार + 1 अतिथि\n270 सीएचएफ वॉलेट (शर्ट पॉट + पेय बजट)</string>
+    <string name="benefits_help_section_orion_body">नौकरी के प्रकार को ओरियन के रूप में टैग करें\nमैंडेट प्रारंभ से 1 वर्ष: निःशुल्क प्रवेश + 50\u0025 छूट + 1 अतिथि\n270 सीएचएफ वॉलेट (शर्ट पॉट + पेय बजट)</string>
     <string name="benefits_help_section_veteran_title">वयोवृद्ध</string>
-    <string name="benefits_help_section_veteran_body">ओरियन के बाद का वर्ष\nफिर भी: नि:शुल्क प्रवेश + 50\u0025 बार\nमैंडेट समाप्त होने पर वॉलेट बंद हो जाता है</string>
+    <string name="benefits_help_section_veteran_body">ओरियन के बाद का वर्ष\nफिर भी: नि:शुल्क प्रवेश + 50\u0025 छूट\nमैंडेट समाप्त होने पर वॉलेट बंद हो जाता है</string>
     <string name="benefits_help_section_timing_title">जब ऐप अनुलाभ चालू करता है</string>
     <string name="benefits_help_section_timing_body">नाइट-ऑफ़ पर्क्स = वह स्थान\'s इवेंट का दिन (सेटिंग्स → दिन-परिवर्तन का समय)\nभविष्य की प्रविष्टियाँ उसी क्षण से अनलॉक हो जाती हैं\nओरियन / गैलेक्सी / वेटरन लंबी विंडो का उपयोग करते हैं</string>
     <string name="benefits_help_footer_title">सचेत रहें</string>
-    <string name="benefits_help_footer_bullets">लाभ/गैर-लाभकारी - शिफ्ट के घंटे आपको रात का आनंद लेने देते हैं या नहीं (प्रवेश के बारे में नहीं)\n50\u0025 बार दर लाइटस्पीड की कीमतों को ट्रैक करती है\nशिफ्ट सुविधाओं के साथ गैलेक्सी स्टैक</string>
+    <string name="benefits_help_footer_bullets">लाभ/गैर-लाभकारी - शिफ्ट के घंटे आपको रात का आनंद लेने देते हैं या नहीं (प्रवेश के बारे में नहीं)\n50\u0025 छूट की दर लाइटस्पीड की कीमतों को ट्रैक करती है\nशिफ्ट सुविधाओं के साथ गैलेक्सी स्टैक</string>
     <string name="nova_job_type_label">नोवा लाभ प्रकार</string>
     <string name="nova_type_default_shift">डिफ़ॉल्ट बदलाव</string>
     <string name="nova_type_meeting">बैठक</string>
@@ -683,7 +683,7 @@
     <string name="benefits_overview_info_button">मार्गदर्शक</string>
     <string name="benefits_overview_totals_section">कुल</string>
     <string name="benefits_overview_ranks_section">रैंक के अनुसार</string>
-    <string name="benefits_overview_line_50_bar">50%% बार: %d</string>
+    <string name="benefits_overview_line_50_bar">50%% छूट: %d</string>
     <string name="benefits_overview_line_free_entry">नि:शुल्क प्रवेश: %1$d · %2$d आमंत्रण।</string>
     <string name="benefits_overview_line_extraordinary">अतिरिक्त: %d</string>
     <string name="benefits_overview_line_future_tickets">टिकट: %1$d · %2$d आमंत्रण।</string>
@@ -695,7 +695,7 @@
     <string name="companions_many">+%1$d साथी</string>
     <string name="friend_invitation">👥मित्र निमंत्रण</string>
     <string name="drink_tokens">🍺 %d ड्रिंक टोकन</string>
-    <string name="bar_discount">💰 %d%% बार डिस्काउंट</string>
+    <string name="bar_discount">💰 %d%% छूट</string>
     <string name="extraordinary_benefits">💎असाधारण लाभ</string>
     
     <!-- Shifts Screen -->
