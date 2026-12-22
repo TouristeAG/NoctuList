@@ -115,7 +115,6 @@ actual fun GuestDetailPanel(
         label = "guest-glow-alpha"
     )
     var showQrDialog by remember { mutableStateOf(false) }
-    var showNfcDialog by remember { mutableStateOf(false) }
     var showGroupPortal by remember { mutableStateOf(false) }
     // Address and default password handed over by the group space window, for the next group mail only.
     var groupMailHandover by remember { mutableStateOf<GroupMailHandover?>(null) }
@@ -126,187 +125,6 @@ actual fun GuestDetailPanel(
         VenueAccessCatalog.resolve(temporaryGuestFeatures.venueAccesses, guest.temporaryAccessIdSet())
     }
 
-    ProfileEasterEggHost(
-        enabled = leonardoEasterEggEnabled,
-        modifier = modifier.fillMaxSize(),
-    ) {
-        // Background
-        Card(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    if (leonardoEasterEggEnabled) {
-                        shadowElevation = 18.dp.toPx() * glow
-                    }
-                }
-                .then(
-                    if (leonardoEasterEggEnabled) {
-                        Modifier.border(
-                            width = 2.dp,
-                            brush = Brush.linearGradient(
-                                listOf(
-                                    Color(0xFFFFC857).copy(alpha = 0.75f),
-                                    Color(0xFF7F5AF0).copy(alpha = 0.75f),
-                                    Color(0xFF2CB67D).copy(alpha = 0.75f)
-                                )
-                            ),
-                            shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp)
-                        )
-                    } else {
-                        Modifier
-                    }
-                ),
-            shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Scrollable content
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(if (isPhone) 8.dp else 12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentPadding = PaddingValues(
-                        top = responsivePadding,
-                        start = responsivePadding,
-                        end = responsivePadding,
-                        bottom = responsivePadding
-                    )
-                ) {
-                    // Guest Information Section
-                    item {
-                        GuestInformationSection(
-                            guest = guest,
-                            venues = venues,
-                            isPhone = isPhone,
-                            onClose = onClose,
-                            easterEggEnabled = leonardoEasterEggEnabled,
-                            barDiscountPercent = guest.activeBarDiscountPercent(
-                                rememberGuestBarDiscountEnabled(viewModel)
-                            ),
-                            readOnly = readOnly,
-                            canManagePhoto = !readOnly && (rememberProfilePhotosUploadEnabled(viewModel)) && !guest.isTemporaryGuest,
-                            canExportPhoto = !readOnly,
-                            onUploadPhoto = { bytes -> viewModel?.uploadProfilePhotoForGuest(guest, bytes) },
-                            onRemovePhoto = { viewModel?.removeProfilePhotoForGuest(guest) },
-                            onShowQr = if (readOnly || guest.isTemporaryGuest) {
-                                { showQrDialog = true }
-                            } else {
-                                null
-                            },
-                            temporaryFeaturesEnabled = temporaryGuestFeatures.enabled,
-                            temporaryAccesses = guestAccesses,
-                        )
-                    }
-
-                    // Single-use door validation, available to both Billeterie and Admin.
-                    if (guest.isTemporaryGuest &&
-                        temporaryGuestFeatures.enabled &&
-                        !guest.temporaryEntryValidated &&
-                        viewModel != null
-                    ) {
-                        item {
-                            TemporaryGuestEntrySection(
-                                guest = guest,
-                                onValidate = { viewModel.validateTemporaryGuestEntry(guest) },
-                            )
-                        }
-                    }
-
-                    if (!readOnly &&
-                        guest.isTemporaryGuest &&
-                        temporaryGuestFeatures.enabled &&
-                        groupPortalOn &&
-                        viewModel != null
-                    ) {
-                        item {
-                            TemporaryGroupPortalSection(
-                                viewModel = viewModel,
-                                guest = guest,
-                                onOpen = { showGroupPortal = true },
-                            )
-                        }
-                    }
-
-                    if (!readOnly &&
-                        guest.isTemporaryGuest &&
-                        temporaryGuestFeatures.creditsEnabled &&
-                        onManualAccountAdjust != null &&
-                        viewModel != null
-                    ) {
-                        item {
-                            AccountInfoSection(
-                                balance = accountBalance,
-                                currencyCode = currencyCode,
-                                recentTransfers = recentTransfers,
-                                onManualAdjust = onManualAccountAdjust,
-                                viewModel = viewModel,
-                                allowAdjustment = true,
-                                compactAdjust = true
-                            )
-                        }
-                    }
-
-                    if (!readOnly && !guest.isTemporaryGuest && !guest.isVolunteerBenefit && onManualAccountAdjust != null && viewModel != null) {
-                        item {
-                            AccountInfoSection(
-                                balance = accountBalance,
-                                currencyCode = currencyCode,
-                                recentTransfers = recentTransfers,
-                                onManualAdjust = onManualAccountAdjust,
-                                viewModel = viewModel,
-                                allowAdjustment = true,
-                                compactAdjust = true
-                            )
-                        }
-                    }
-
-                    if (!readOnly) {
-                        item {
-                            GuestPortalAccessCard(viewModel = viewModel, guest = guest)
-                        }
-                    }
-
-                    if (!readOnly && viewModel != null && !guest.isTemporaryGuest && !guest.isVolunteerBenefit) {
-                        item {
-                            LocalAdminRightsSection(
-                                viewModel = viewModel,
-                                isAdmin = guest.isAdmin,
-                                displayName = guest.name,
-                                kind = com.eventmanager.app.data.security.LocalAdminTargetKind.GUEST,
-                                targetId = guest.nanoId,
-                                guest = guest,
-                            )
-                        }
-                    }
-                    
-                    // Action Buttons Section
-                    if (!readOnly) {
-                        item {
-                            ActionButtonsSection(
-                                guest = guest,
-                                onEdit = onEdit,
-                                onAddNfcCard = { showNfcDialog = true },
-                                onDelete = onDelete,
-                                onShowQr = { showQrDialog = true },
-                                isPhone = isPhone,
-                                canManagePhoto = rememberProfilePhotosUploadEnabled(viewModel) && !guest.isTemporaryGuest,
-                                onUploadPhoto = { bytes -> viewModel?.uploadProfilePhotoForGuest(guest, bytes) },
-                                onRemovePhoto = { viewModel?.removeProfilePhotoForGuest(guest) },
-                                onRequestPhoto = rememberGuestPhotoRequestLauncher(viewModel, guest),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-    
     // Email confirmation dialog state
     var showEmailConfirmDialog by remember { mutableStateOf(false) }
     var showEmailInputDialog by remember { mutableStateOf(false) }
@@ -345,6 +163,29 @@ actual fun GuestDetailPanel(
                 showEmailInputDialog = true
             }
         }
+    }
+
+    ProfileEasterEggHost(
+        enabled = leonardoEasterEggEnabled,
+        modifier = modifier.fillMaxSize(),
+    ) {
+        com.eventmanager.app.ui.components.profile.GuestProfile(
+            guest = guest,
+            venues = venues,
+            onEdit = onEdit,
+            onAssignNfcUid = onAssignNfcUid,
+            onDelete = onDelete,
+            onClose = onClose,
+            readOnly = readOnly,
+            accountBalance = accountBalance,
+            currencyCode = currencyCode,
+            recentTransfers = recentTransfers,
+            onManualAccountAdjust = onManualAccountAdjust,
+            viewModel = viewModel,
+            onShowQr = { showQrDialog = true },
+            onSendQr = { requestGuestEmailSend() },
+            onOpenGroupPortal = { showGroupPortal = true },
+        )
     }
 
     if (showQrDialog) {
@@ -1229,18 +1070,6 @@ actual fun GuestDetailPanel(
                 TextButton(onClick = { showGuestNoEmailStaffDialog = false }) {
                     Text(getStringResource(R.string.ok))
                 }
-            }
-        )
-    }
-
-    if (showNfcDialog) {
-        val platformContext = remember { com.eventmanager.app.platform.createPlatformContext(context) }
-        AddNfcUidDialog(
-            platformContext = platformContext,
-            onDismiss = { showNfcDialog = false },
-            onConfirmUid = { uid ->
-                onAssignNfcUid(guest, uid)
-                showNfcDialog = false
             }
         )
     }

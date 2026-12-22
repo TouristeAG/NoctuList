@@ -573,7 +573,7 @@ fun EventManagerViewModel.portalAccessActions(guest: Guest) = PortalAccessAction
 )
 
 /** Card and Google texts that name a volunteer or a guest. */
-private data class PortalHolderTexts(
+internal data class PortalHolderTexts(
     val title: String,
     val noEmail: String,
     val adminNote: String,
@@ -583,7 +583,7 @@ private data class PortalHolderTexts(
 )
 
 @Composable
-private fun portalHolderTexts(kind: PortalHolderKind): PortalHolderTexts = when (kind) {
+internal fun portalHolderTexts(kind: PortalHolderKind): PortalHolderTexts = when (kind) {
     PortalHolderKind.VOLUNTEER -> PortalHolderTexts(
         title = stringResource(Res.string.portal_access_title),
         noEmail = stringResource(Res.string.portal_access_no_email),
@@ -736,7 +736,7 @@ fun PortalGrantResultDialog(
 }
 
 @Composable
-private fun PortalGrantResultDialog(
+internal fun PortalGrantResultDialog(
     viewModel: EventManagerViewModel?,
     name: String,
     email: String,
@@ -959,7 +959,7 @@ private fun PortalAccessCard(
 
 /** Google account of a profile whose portal access is open (only when the option is on). */
 @Composable
-private fun PortalGoogleAccountRow(viewModel: EventManagerViewModel, actions: PortalAccessActions, texts: PortalHolderTexts) {
+internal fun PortalGoogleAccountRow(viewModel: EventManagerViewModel, actions: PortalAccessActions, texts: PortalHolderTexts) {
     val holder = actions.holder
     val scope = rememberCoroutineScope()
     val anyAccount by viewModel.volunteerPortalGoogleAnyAccount.collectAsState()

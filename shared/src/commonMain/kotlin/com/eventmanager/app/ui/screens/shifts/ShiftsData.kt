@@ -33,6 +33,8 @@ internal class ShiftsData(
     val nightsByDay: Map<LocalDate, ShiftNight> = nights.associateBy { it.day }
     val jobsByVolunteer: Map<String, List<Job>> = jobs.groupBy { it.volunteerId }
     val activeConfigs: List<JobTypeConfig> = configs.filter { it.isActive }
+    private val configsByName: Map<String, JobTypeConfig> by lazy { configs.associateBy { it.name } }
+    fun configOf(job: Job): JobTypeConfig? = configsByName[job.jobTypeName]
 
     private val ranks = HashMap<String, VolunteerRank?>()
     private val standings = HashMap<String, GalaxieStanding>()

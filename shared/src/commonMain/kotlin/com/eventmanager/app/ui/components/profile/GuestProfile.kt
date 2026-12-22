@@ -1,0 +1,477 @@
+package com.eventmanager.app.ui.components.profile
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.eventmanager.app.data.models.AccountTransfer
+import com.eventmanager.app.data.models.Guest
+import com.eventmanager.app.data.models.VenueAccessCatalog
+import com.eventmanager.app.data.models.VenueEntity
+import com.eventmanager.app.data.models.activeBarDiscountPercent
+import com.eventmanager.app.data.models.temporaryAccessIdSet
+import com.eventmanager.app.data.models.temporaryEntryValidated
+import com.eventmanager.app.portal.isPermanentPortalGuest
+import kotlinx.coroutines.launch
+import com.eventmanager.app.data.remote.resolvedProfilePhotoPath
+import com.eventmanager.app.data.utils.DateTimeUtils
+import com.eventmanager.app.data.utils.formatMoney
+import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.profile_discount
+import com.eventmanager.app.data.security.LocalAdminTargetKind
+import com.eventmanager.app.data.security.shouldShowLocalAdminRightsSection
+import com.eventmanager.app.ui.components.rememberVolunteerPortalEnabled
+import com.eventmanager.app.ui.components.portalAccessActions
+import androidx.compose.material3.TextButton
+import com.eventmanager.app.resources.bar_discount_percent_label
+import com.eventmanager.app.resources.delete
+import com.eventmanager.app.resources.delete_guest
+import com.eventmanager.app.resources.edit
+import com.eventmanager.app.resources.guest_email
+import com.eventmanager.app.resources.guest_phone_number
+import com.eventmanager.app.resources.invitations
+import com.eventmanager.app.resources.notes
+import com.eventmanager.app.resources.permanent_guest_label
+import com.eventmanager.app.resources.profile_entry_done
+import com.eventmanager.app.resources.profile_entry_pending
+import com.eventmanager.app.resources.profile_manage
+import com.eventmanager.app.resources.profile_not_yet
+import com.eventmanager.app.resources.profile_request_photo
+import com.eventmanager.app.resources.profile_same_list
+import com.eventmanager.app.resources.profile_tab_access
+import com.eventmanager.app.resources.profile_tab_account
+import com.eventmanager.app.resources.profile_tab_overview
+import com.eventmanager.app.resources.temp_guest_artist_label
+import com.eventmanager.app.resources.temp_guest_chip_label
+import com.eventmanager.app.resources.temp_guest_contact_email_label
+import com.eventmanager.app.resources.temp_guest_contact_phone_label
+import com.eventmanager.app.resources.temp_guest_entry_single_use_hint
+import com.eventmanager.app.resources.temp_guest_entry_validated_short
+import com.eventmanager.app.resources.temp_guest_event_date_label
+import com.eventmanager.app.resources.temp_guest_venue_label
+import com.eventmanager.app.resources.venue
+import com.eventmanager.app.resources.volunteers_access_card
+import com.eventmanager.app.resources.volunteers_access_portal
+import com.eventmanager.app.resources.volunteers_col_credits
+import com.eventmanager.app.resources.remove
+import com.eventmanager.app.resources.cancel
+import com.eventmanager.app.resources.profile_card_remove_confirm
+import com.eventmanager.app.ui.components.AddNfcUidDialog
+import com.eventmanager.app.ui.components.EntryConfirmControl
+import com.eventmanager.app.ui.components.ProfilePhotoHeaderAvatar
+import com.eventmanager.app.ui.components.TemporaryGroupPortalSection
+import com.eventmanager.app.ui.components.TemporaryGuestAccessBlock
+import com.eventmanager.app.ui.components.rememberGuestBarDiscountEnabled
+import com.eventmanager.app.ui.components.rememberGuestPhotoRequestLauncher
+import com.eventmanager.app.ui.components.rememberLiveGuest
+import com.eventmanager.app.ui.components.rememberProfilePhotosUploadEnabled
+import com.eventmanager.app.ui.components.rememberTemporaryGroupPortalEnabled
+import com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures
+import com.eventmanager.app.ui.components.temporaryEntryValidatedLabel
+import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
+import com.eventmanager.app.ui.utils.getVenueDisplayString
+import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
+import com.eventmanager.app.platform.LocalPlatformContext
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * The profile of a permanent or temporary guest, the same on every device. Platform code keeps the
+ * QR window, its e-mail sending and the group space window, which hands its address to that e-mail.
+ * [readOnly] is the door staff view: identity, entry and accesses only.
+ */
+@Composable
+fun GuestProfile(
+    guest: Guest,
+    venues: List<VenueEntity>,
+    onEdit: (Guest) -> Unit,
+    onAssignNfcUid: (Guest, String) -> Unit,
+    onDelete: (Guest) -> Unit,
+    onClose: () -> Unit,
+    readOnly: Boolean,
+    accountBalance: Double,
+    currencyCode: String,
+    recentTransfers: List<AccountTransfer>,
+    onManualAccountAdjust: ((Double, String) -> Unit)?,
+    viewModel: EventManagerViewModel?,
+    onShowQr: (() -> Unit)?,
+    onSendQr: (() -> Unit)?,
+    onOpenGroupPortal: () -> Unit,
+    modifier: Modifier = Modifier,
+    initialTab: String = "overview",
+) {
+    val guest = rememberLiveGuest(guest, viewModel)
+    val platformContext = LocalPlatformContext.current
+    val photoEnabled = rememberProfilePhotosUploadEnabled(viewModel)
+    val discount = guest.activeBarDiscountPercent(rememberGuestBarDiscountEnabled(viewModel))
+    var nfcDialog by remember { mutableStateOf(false) }
+    var removeCard by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    val avatar: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { size ->
+        ProfilePhotoHeaderAvatar(
+            name = guest.name,
+            photoUrl = guest.profilePhotoUrl,
+            photoPath = guest.resolvedProfilePhotoPath(),
+            size = size,
+            canExport = !readOnly,
+            canManage = !readOnly && photoEnabled && !guest.isTemporaryGuest,
+            fullQuality = true,
+            onUpload = { bytes -> viewModel?.uploadProfilePhotoForGuest(guest, bytes) },
+            onRemove = { viewModel?.removeProfilePhotoForGuest(guest) },
+        )
+    }
+    val editButton: @Composable androidx.compose.foundation.layout.RowScope.(Boolean) -> Unit = { compact ->
+        if (!readOnly) {
+            if (compact) {
+                ProfileQuickAction(Icons.Default.Edit, stringResource(Res.string.edit), { onEdit(guest) }, Modifier.weight(1f))
+            } else {
+                OutlinedButton(onClick = { onEdit(guest) }) {
+                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(Res.string.edit))
+                }
+            }
+        }
+    }
+    val requestPhoto = if (!readOnly && !guest.isTemporaryGuest) rememberGuestPhotoRequestLauncher(viewModel, guest) else null
+    val menu = if (readOnly) emptyList() else buildList {
+        if (requestPhoto != null) add(ProfileMenuItem(stringResource(Res.string.profile_request_photo), onClick = requestPhoto))
+        add(ProfileMenuItem(stringResource(Res.string.delete), destructive = true) { confirmDelete = true })
+    }
+
+    if (guest.isTemporaryGuest) {
+        TemporaryGuestProfile(guest, readOnly, discount, accountBalance, currencyCode, recentTransfers, onManualAccountAdjust, viewModel, onShowQr, onSendQr, onOpenGroupPortal, onClose, avatar, editButton, menu, modifier)
+    } else {
+        var tab by rememberSaveable(guest.nanoId) { mutableStateOf(initialTab) }
+        val facts = buildList {
+            add(ProfileFact(stringResource(Res.string.venue), getVenueDisplayString(guest.venueName, venues)))
+            if (guest.email.isNotBlank()) add(ProfileFact(stringResource(Res.string.guest_email), guest.email))
+            if (guest.phoneNumber.isNotBlank()) add(ProfileFact(stringResource(Res.string.guest_phone_number), guest.phoneNumber))
+        }
+        val hasAccount = !readOnly && !guest.isVolunteerBenefit && onManualAccountAdjust != null && viewModel != null
+        val portalOn = rememberVolunteerPortalEnabled(viewModel)
+        val guestSpaceOn = viewModel?.guestPortalEnabled?.collectAsState()?.value == true
+        val portal = remember(viewModel, guest, portalOn, guestSpaceOn) {
+            if (!readOnly && portalOn && guestSpaceOn && guest.isPermanentPortalGuest) viewModel?.portalAccessActions(guest) else null
+        }
+        val admin = if (!readOnly && viewModel != null && !guest.isVolunteerBenefit &&
+            shouldShowLocalAdminRightsSection(viewModel.getActiveBackendType(), readOnly = false, guest = guest, volunteer = null)
+        ) {
+            AdminTarget(guest.isAdmin, guest.name, LocalAdminTargetKind.GUEST, guest.nanoId)
+        } else null
+        val grants = rememberGuestListGrants(viewModel, portal?.holder)
+        val tabs = buildList {
+            add(ProfileTab("overview", stringResource(Res.string.profile_tab_overview)) {
+                ProfileStatRow(buildList {
+                    add(ProfileStat(stringResource(Res.string.invitations), "+${guest.invitations}"))
+                    if (discount > 0) add(ProfileStat(stringResource(Res.string.profile_discount), "$discount%"))
+                    if (!readOnly) add(ProfileStat(stringResource(Res.string.volunteers_col_credits), moneyNumber(accountBalance), currencySuffix(currencyCode)))
+                })
+                if (guest.notes.isNotBlank() || !readOnly) {
+                    ProfileCard(
+                        title = stringResource(Res.string.notes),
+                        trailing = if (readOnly) null else ({ TextButton(onClick = { onEdit(guest) }) { Text(stringResource(Res.string.edit)) } }),
+                    ) {
+                        Text(
+                            guest.notes.ifBlank { "-" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (guest.notes.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                if (!readOnly) {
+                    AccessSummaryCard(
+                        hasCard = guest.nfcCardUid.isNotBlank(),
+                        portal = portal?.holder,
+                        canInvite = portal?.holder?.portalUiState == PortalUiState.ACTIVE && grants.isNotEmpty(),
+                        admin = admin,
+                        onManage = { tab = "access" },
+                    )
+                }
+            })
+            if (hasAccount) {
+                add(ProfileTab("account", stringResource(Res.string.profile_tab_account)) {
+                    ProfileAccountTab(accountBalance, currencyCode, recentTransfers, onManualAccountAdjust, viewModel)
+                })
+            }
+            if (!readOnly) {
+                add(ProfileTab("access", stringResource(Res.string.profile_tab_access)) {
+                    ProfileAccessTab(
+                        nfcUid = guest.nfcCardUid,
+                        onChangeCard = { nfcDialog = true },
+                        onRemoveCard = { removeCard = true },
+                        viewModel = viewModel,
+                        portal = portal,
+                        admin = admin,
+                    )
+                })
+            }
+        }
+        ProfileLayout(
+            name = guest.name,
+            avatar = avatar,
+            badges = { ProfileStatusPill(stringResource(Res.string.permanent_guest_label), true) },
+            facts = facts,
+            tabs = tabs,
+            selectedTab = tab,
+            onSelectTab = { tab = it },
+            onClose = onClose,
+            modifier = modifier,
+            idText = if (readOnly) null else guest.nanoId,
+            onShowQr = onShowQr,
+            onSendQr = if (readOnly) null else onSendQr,
+            actions = editButton,
+            menu = menu,
+        )
+    }
+
+    if (nfcDialog) {
+        AddNfcUidDialog(
+            platformContext = platformContext,
+            onDismiss = { nfcDialog = false },
+            onConfirmUid = { uid -> onAssignNfcUid(guest, uid); nfcDialog = false },
+        )
+    }
+    if (confirmDelete) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(Res.string.delete_guest)) },
+            text = { Text(guest.name) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmDelete = false; onDelete(guest) }) {
+                    Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+    if (removeCard) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { removeCard = false },
+            text = { Text(stringResource(Res.string.profile_card_remove_confirm)) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { onAssignNfcUid(guest, ""); removeCard = false }) { Text(stringResource(Res.string.remove)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { removeCard = false }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+}
+
+// ---------- Temporary guest ----------
+
+@Composable
+private fun TemporaryGuestProfile(
+    guest: Guest,
+    readOnly: Boolean,
+    discount: Int,
+    accountBalance: Double,
+    currencyCode: String,
+    recentTransfers: List<AccountTransfer>,
+    onManualAccountAdjust: ((Double, String) -> Unit)?,
+    viewModel: EventManagerViewModel?,
+    onShowQr: (() -> Unit)?,
+    onSendQr: (() -> Unit)?,
+    onOpenGroupPortal: () -> Unit,
+    onClose: () -> Unit,
+    avatar: @Composable (androidx.compose.ui.unit.Dp) -> Unit,
+    actions: @Composable androidx.compose.foundation.layout.RowScope.(Boolean) -> Unit,
+    menu: List<ProfileMenuItem>,
+    modifier: Modifier,
+) {
+    val features = rememberTemporaryGuestFeatures(viewModel)
+    val enabled = features.enabled
+    val groupPortalOn = rememberTemporaryGroupPortalEnabled(viewModel)
+    val accesses = remember(guest.temporaryAccessIds, features.venueAccesses) {
+        VenueAccessCatalog.resolve(features.venueAccesses, guest.temporaryAccessIdSet())
+    }
+    val allGuests = viewModel?.guests?.collectAsState()?.value
+    val batch = remember(guest.nanoId, enabled, allGuests) {
+        if (enabled) viewModel?.temporaryGuestBatch(guest).orEmpty() else emptyList()
+    }
+
+    val facts = buildList {
+        add(ProfileFact(stringResource(Res.string.temp_guest_artist_label), guest.temporaryArtistName.ifBlank { "-" }))
+        add(ProfileFact(stringResource(Res.string.temp_guest_event_date_label), guest.temporaryEventDate?.let { DateTimeUtils.formatGenevaDateOnly(it) } ?: "-"))
+        if (enabled && guest.temporaryVenueName.isNotBlank()) add(ProfileFact(stringResource(Res.string.temp_guest_venue_label), guest.temporaryVenueName))
+        if (enabled && guest.temporaryContactEmail.isNotBlank()) add(ProfileFact(stringResource(Res.string.temp_guest_contact_email_label), guest.temporaryContactEmail))
+        if (guest.temporaryContactPhone.isNotBlank()) add(ProfileFact(stringResource(Res.string.temp_guest_contact_phone_label), guest.temporaryContactPhone))
+        if (discount > 0) add(ProfileFact(stringResource(Res.string.bar_discount_percent_label), "$discount%"))
+    }
+
+    val tabs = listOf(
+        ProfileTab("overview", stringResource(Res.string.profile_tab_overview)) {
+            if (enabled && accesses.isNotEmpty()) {
+                ProfileCard { TemporaryGuestAccessBlock(accesses = accesses) }
+            }
+            if (batch.size > 1) {
+                ProfileCard(title = stringResource(Res.string.profile_same_list)) {
+                    batch.forEachIndexed { i, member ->
+                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                member.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (member.nanoId == guest.nanoId) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            ProfileStatusPill(
+                                stringResource(if (member.temporaryEntryValidated) Res.string.temp_guest_entry_validated_short else Res.string.profile_not_yet),
+                                member.temporaryEntryValidated,
+                            )
+                        }
+                    }
+                }
+            }
+            if (enabled && groupPortalOn && !readOnly && viewModel != null) {
+                TemporaryGroupPortalSection(viewModel = viewModel, guest = guest, onOpen = onOpenGroupPortal)
+            }
+            if (enabled && features.creditsEnabled && !readOnly && viewModel != null && onManualAccountAdjust != null) {
+                ProfileAccountTab(accountBalance, currencyCode, recentTransfers, onManualAccountAdjust, viewModel)
+            }
+            if (guest.notes.isNotBlank()) {
+                ProfileCard(title = stringResource(Res.string.notes)) { Text(guest.notes, style = MaterialTheme.typography.bodyMedium) }
+            }
+        },
+    )
+
+    ProfileLayout(
+        name = guest.name,
+        avatar = avatar,
+        badges = { ProfileStatusPill(stringResource(Res.string.temp_guest_chip_label), true) },
+        facts = facts,
+        tabs = tabs,
+        selectedTab = "overview",
+        onSelectTab = {},
+        onClose = onClose,
+        modifier = modifier,
+        idText = if (readOnly) null else guest.nanoId,
+        onShowQr = if (readOnly || enabled) onShowQr else null,
+        onSendQr = if (readOnly) null else onSendQr,
+        actions = actions,
+        menu = menu,
+        banner = if (enabled && viewModel != null) {
+            { EntryCard(guest, onValidate = { viewModel.validateTemporaryGuestEntry(guest) }) }
+        } else null,
+    )
+}
+
+/**
+ * The entry, front and center: a swipe on touch screens, a button on a computer. Once validated the card
+ * turns green with a check that pops in and a ring that spreads out, so the door team feels it landed.
+ */
+@Composable
+internal fun EntryCard(guest: Guest, onValidate: () -> Unit) {
+    val motion = LocalShiftsMotion.current
+    val validated = guest.temporaryEntryValidated
+    // Only a validation seen on this screen celebrates; opening an already validated profile stays calm.
+    val celebrate = remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    val container by androidx.compose.animation.animateColorAsState(
+        if (validated) scheme.tertiaryContainer else scheme.surface.copy(alpha = 0.94f),
+        androidx.compose.animation.core.tween(if (motion) 380 else 0),
+        label = "entryCard",
+    )
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = container,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (validated) scheme.tertiary.copy(alpha = 0.4f) else scheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        AnimatedContent(
+            targetState = validated,
+            transitionSpec = {
+                if (!motion) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                else (fadeIn(tween(260, delayMillis = 80)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.92f)) togetherWith fadeOut(tween(140))
+            },
+            label = "entryState",
+        ) { done ->
+            if (done) {
+                Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    PoppingCheck(animate = motion && celebrate.value)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(Res.string.profile_entry_done), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.onTertiaryContainer)
+                        temporaryEntryValidatedLabel(guest)?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onTertiaryContainer.copy(alpha = 0.8f))
+                        }
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(Res.string.profile_entry_pending), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(Res.string.temp_guest_entry_single_use_hint), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    EntryConfirmControl(onConfirm = { celebrate.value = true; onValidate() }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+/** A check that pops in with a little overshoot while a ring spreads out and fades behind it. */
+@Composable
+internal fun PoppingCheck(animate: Boolean, diameter: androidx.compose.ui.unit.Dp = 52.dp) {
+    val scale = remember { Animatable(if (animate) 0f else 1f) }
+    val ring = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
+        kotlinx.coroutines.coroutineScope {
+            launch { scale.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 380f)) }
+            launch { ring.animateTo(1f, tween(700)) }
+        }
+    }
+    val tint = MaterialTheme.colorScheme.tertiary
+    Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
+        if (ring.value < 1f) {
+            Canvas(Modifier.size(diameter)) {
+                val r = size.minDimension / 2f * (0.6f + ring.value * 0.9f)
+                drawCircle(tint.copy(alpha = (1f - ring.value) * 0.6f), radius = r, center = Offset(size.width / 2f, size.height / 2f), style = Stroke(width = 4.dp.toPx() * (1f - ring.value) + 1f))
+            }
+        }
+        Icon(
+            Icons.Default.CheckCircle,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(diameter * 0.85f).graphicsLayer { scaleX = scale.value; scaleY = scale.value },
+        )
+    }
+}
