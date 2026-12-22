@@ -393,8 +393,8 @@ internal fun WeekStrip(data: GuestListData, state: GuestListState, compact: Bool
         // On wide screens the way back sits on the same line, so the calendar never grows.
         if (!compact) AnimatedVisibility(
             visible = state.day != data.today,
-            enter = barEnter(motion),
-            exit = barExit(motion),
+            enter = com.eventmanager.app.ui.components.admin.pillEnter(motion),
+            exit = com.eventmanager.app.ui.components.admin.pillExit(motion),
         ) {
             BackToToday(onClick = { state.day = data.today })
         }

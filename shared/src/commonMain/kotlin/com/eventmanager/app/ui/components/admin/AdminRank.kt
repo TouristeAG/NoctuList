@@ -19,7 +19,9 @@ fun rankColors(rank: VolunteerRank?): RankColors {
     val scheme = MaterialTheme.colorScheme
     return when (rank) {
         VolunteerRank.GALAXIE -> RankColors(scheme.primaryContainer, scheme.onPrimaryContainer, scheme.primary)
-        VolunteerRank.ORION, VolunteerRank.SPECIAL -> RankColors(scheme.tertiaryContainer, scheme.onTertiaryContainer, scheme.tertiary)
+        VolunteerRank.ORION -> RankColors(scheme.tertiaryContainer, scheme.onTertiaryContainer, scheme.tertiary)
+        // Manual rewards: neutral and strong, so they never read as Orion.
+        VolunteerRank.SPECIAL -> RankColors(scheme.inverseSurface, scheme.inverseOnSurface, scheme.inverseSurface)
         VolunteerRank.VETERAN -> RankColors(scheme.surfaceVariant, scheme.onSurfaceVariant, scheme.outline)
         VolunteerRank.NOVA, VolunteerRank.ETOILE -> RankColors(scheme.secondaryContainer, scheme.onSecondaryContainer, scheme.secondary)
         null -> RankColors(scheme.surfaceVariant, scheme.onSurfaceVariant, scheme.outlineVariant)

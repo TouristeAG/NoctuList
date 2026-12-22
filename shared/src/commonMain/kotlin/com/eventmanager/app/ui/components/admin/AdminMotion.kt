@@ -12,10 +12,12 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -103,11 +105,18 @@ fun slideThrough(enabled: Boolean, forward: Boolean): ContentTransform {
     }
 }
 
-fun barEnter(enabled: Boolean): EnterTransition =
-    if (enabled) expandVertically(spring(dampingRatio = 0.9f, stiffness = 500f)) + fadeIn(tween(180)) else EnterTransition.None
+fun barEnter(enabled: Boolean, clip: Boolean = true): EnterTransition =
+    if (enabled) expandVertically(spring(dampingRatio = 0.9f, stiffness = 500f), clip = clip) + fadeIn(tween(180)) else EnterTransition.None
 
-fun barExit(enabled: Boolean): ExitTransition =
-    if (enabled) shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 500f)) + fadeOut(tween(140)) else ExitTransition.None
+fun barExit(enabled: Boolean, clip: Boolean = true): ExitTransition =
+    if (enabled) shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 500f), clip = clip) + fadeOut(tween(140)) else ExitTransition.None
+
+/** The same, sideways: for a pill that appears at the end of a row. */
+fun pillEnter(enabled: Boolean): EnterTransition =
+    if (enabled) expandHorizontally(spring(dampingRatio = 0.9f, stiffness = 500f)) + fadeIn(tween(180)) else EnterTransition.None
+
+fun pillExit(enabled: Boolean): ExitTransition =
+    if (enabled) shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 500f)) + fadeOut(tween(140)) else ExitTransition.None
 
 /** Open for a moment after a list is shown or changes; rows that only scroll in later skip [adminEntrance]. */
 class AdminEntrance internal constructor() { var open = true }

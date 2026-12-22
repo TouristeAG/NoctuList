@@ -228,7 +228,8 @@ private fun PhoneHome(
                 AnimatedVisibility(visible = !showVolunteers, enter = barEnter(motion), exit = barExit(motion)) {
                     WeekStrip(data, onOpenNight)
                 }
-                AnimatedVisibility(visible = showVolunteers, enter = barEnter(motion), exit = barExit(motion)) {
+                // No clip: the pill row runs to the screen edges.
+                AnimatedVisibility(visible = showVolunteers, enter = barEnter(motion, clip = false), exit = barExit(motion, clip = false)) {
                     VolunteerFilters(filter, onQuery, onRank)
                 }
             },
