@@ -1489,7 +1489,7 @@ function gainsText(b) {
   if (b.freeEntry) parts.push(freeEntryLabel(invites));
   else if (invites > 0) parts.push(companionsText(invites));
   if (Number(b.drinkTokens) > 0) parts.push(`${b.drinkTokens} ${t("perkDrinks")}`);
-  if (Number(b.barDiscount) > 0) parts.push(`${b.barDiscount} % ${t("perkBarDiscount")}`);
+  if (Number(b.barDiscount) > 0) parts.push(t("barDiscount", { n: b.barDiscount }));
   if (b.guestListAccess && !b.freeEntry) parts.push(t("perkGuestList"));
   return parts.join(" · ");
 }
