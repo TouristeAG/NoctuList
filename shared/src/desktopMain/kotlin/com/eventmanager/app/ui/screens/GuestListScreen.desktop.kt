@@ -88,6 +88,11 @@ import com.eventmanager.app.ui.components.admin.fadeThrough
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Description
+import com.eventmanager.app.ui.components.admin.AdminMenu
+import com.eventmanager.app.ui.components.admin.AdminMenuItem
+import com.eventmanager.app.ui.components.admin.AdminMenuDivider
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Delete
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -789,14 +794,18 @@ private fun GuestListRow(
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = "Actions")
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.edit)) },
-                            onClick = { menuOpen = false; onEdit() }
+                    AdminMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        AdminMenuItem(
+                            text = stringResource(Res.string.edit),
+                            onClick = { menuOpen = false; onEdit() },
+                            icon = Icons.Default.Edit,
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.delete)) },
-                            onClick = { menuOpen = false; onDelete() }
+                        AdminMenuDivider()
+                        AdminMenuItem(
+                            text = stringResource(Res.string.delete),
+                            onClick = { menuOpen = false; onDelete() },
+                            icon = Icons.Outlined.Delete,
+                            danger = true,
                         )
                     }
                 }

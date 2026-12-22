@@ -144,6 +144,48 @@ class AdminDialogsRenderTest {
         }
     }
 
+    /** Real windows of the app, not samples: they must look like the kit. */
+    @Test
+    fun realWindows() {
+        render("real-account", height = 720) {
+            com.eventmanager.app.ui.components.ManualAccountAdjustDialog(
+                isCredit = true,
+                balance = 18.5,
+                currencyCode = "CHF",
+                defaultNote = "",
+                onDismiss = {},
+                onContinue = { _, _ -> },
+            )
+        }
+        render("real-account-debit-dark", height = 720, dark = true) {
+            com.eventmanager.app.ui.components.ManualAccountAdjustDialog(
+                isCredit = false,
+                balance = 18.5,
+                currencyCode = "CHF",
+                defaultNote = "",
+                onDismiss = {},
+                onContinue = { _, _ -> },
+            )
+        }
+        render("real-add-volunteer-choice") {
+            com.eventmanager.app.ui.components.AddVolunteerChoiceDialog(onFillIn = {}, onSendForm = {}, onDismiss = {})
+        }
+        render("real-send-choice") {
+            com.eventmanager.app.ui.components.TemporaryGuestSendChoiceDialog(
+                artistName = "Nora Vale",
+                batchSize = 4,
+                onChoose = {},
+                onDismiss = {},
+            )
+        }
+        render("real-benefits-help", height = 820) {
+            com.eventmanager.app.ui.components.BenefitsSystemHelpDialog(onDismiss = {})
+        }
+        render("real-benefits-help-phone", width = 390, height = 844, density = 1f, sheet = true) {
+            com.eventmanager.app.ui.components.BenefitsSystemHelpDialog(onDismiss = {})
+        }
+    }
+
     @Test
     fun phoneSheets() {
         render("sheet-form", width = 390, height = 844, density = 1f, sheet = true) { FormSample() }
