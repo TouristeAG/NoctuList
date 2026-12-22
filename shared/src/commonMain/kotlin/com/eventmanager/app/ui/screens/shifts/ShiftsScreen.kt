@@ -3,7 +3,6 @@ package com.eventmanager.app.ui.screens.shifts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,6 +15,7 @@ import com.eventmanager.app.data.models.VenueEntity
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.platform.LocalPlatformContext
+import com.eventmanager.app.ui.components.admin.ProvideAdminMotion
 import com.eventmanager.app.ui.screens.AddJobDialog
 import java.time.LocalDate
 
@@ -39,8 +39,6 @@ internal fun ShiftsScreen(
     val platformContext = LocalPlatformContext.current
     val settings = remember(platformContext) { SettingsManager(platformContext) }
     val offsetHours = remember(settings) { settings.getDateChangeOffsetHours() }
-    val refreshNonce = com.eventmanager.app.ui.platform.AppAppearanceState.refreshNonce
-    val motion = remember(settings, refreshNonce) { settings.isPageAnimationsEnabled() }
     val data = remember(jobs, volunteers, jobTypeConfigs, venues, offsetHours) {
         ShiftsData(jobs, volunteers, jobTypeConfigs, venues, offsetHours)
     }
@@ -62,7 +60,7 @@ internal fun ShiftsScreen(
     ShiftsLocale.current = remember(languageTag) {
         languageTag.takeIf { it.isNotBlank() }?.let { java.util.Locale.forLanguageTag(it) } ?: java.util.Locale.getDefault()
     }
-    CompositionLocalProvider(LocalShiftsMotion provides motion) {
+    ProvideAdminMotion(settings) {
         androidx.compose.runtime.key(languageTag) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wideNow = maxWidth >= PhoneLayoutMaxWidth
@@ -74,7 +72,7 @@ internal fun ShiftsScreen(
 
     addRequest?.let { request ->
         if (pageWide) {
-            CompositionLocalProvider(LocalShiftsMotion provides motion) {
+            ProvideAdminMotion(settings) {
                 ShiftsAddDialog(
                     data = data,
                     initialDay = request.day,
