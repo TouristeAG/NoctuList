@@ -31,10 +31,13 @@ import com.eventmanager.app.ui.components.profile.VolunteerProfile
 import com.eventmanager.app.ui.screens.shifts.ShiftsData
 import com.eventmanager.app.ui.theme.EventManagerTheme
 import com.eventmanager.app.ui.theme.ThemeMode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import java.nio.file.Files
 import java.time.LocalDate
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -67,9 +70,11 @@ class VolunteersRenderTest {
     private val data = ShiftsData(jobs, volunteers, configs, venues, offsetHours = 6, now = now)
     private val model = VolunteersModel(data, volunteers.associate { it.id to listOf(12.5, 0.0, -4.0, 30.0)[it.id.drop(1).toInt() % 4] }, portalFeature = true)
 
-    private fun render(name: String, width: Int, height: Int, density: Float, dark: Boolean = false, content: @Composable () -> Unit) {
+    private fun render(name: String, width: Int, height: Int, density: Float, dark: Boolean = false, content: @Composable () -> Unit) = runBlocking {
         val context = PlatformContext(Files.createTempDirectory("volunteers-render").toFile())
-        val image = ImageComposeScene(width = width, height = height, density = Density(density)) {
+        // Effects and their delays stay on this thread: resumed from another one, they can deadlock with render().
+        val sameThread = coroutineContext[ContinuationInterceptor]!!
+        val image = ImageComposeScene(width = width, height = height, density = Density(density), coroutineContext = sameThread) {
             CompositionLocalProvider(LocalPlatformContext provides context) {
                 EventManagerTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
                     Box(
@@ -86,7 +91,10 @@ class VolunteersRenderTest {
                 }
             }
         }.use { scene ->
-            (0..20).forEach { scene.render(it * 100_000_000L) }
+            (0..20).forEach {
+                scene.render(it * 100_000_000L)
+                delay(20)
+            }
             scene.render(2_100_000_000L)
         }
         val bytes = image.encodeToData(EncodedImageFormat.PNG)!!.bytes

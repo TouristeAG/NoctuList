@@ -682,7 +682,6 @@ internal fun BalanceHistoryChart(points: List<Pair<Long, Double>>, currencyCode:
             val first = points.first().first
             val last = points.last().first
             val range = (last - first).coerceAtLeast(1L).toDouble()
-            // Spread points by time, but never closer than a few pixels so a busy night stays readable.
             fun x(t: Long) = (w * ((t - first) / range)).toFloat()
             val xs = points.map { x(it.first) }
 
@@ -708,7 +707,9 @@ internal fun BalanceHistoryChart(points: List<Pair<Long, Double>>, currencyCode:
                 lineTo(xs[0], size.height)
                 close()
             }
-            clipRect(right = w * progress.value) {
+            // Room for the first and last dots, which sit on the edges.
+            val dot = 5.dp.toPx()
+            clipRect(left = -dot, right = (w + dot * 2) * progress.value - dot) {
                 drawPath(fill, Brush.verticalGradient(listOf(line.copy(alpha = 0.22f), line.copy(alpha = 0f))))
                 drawPath(path, line, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 points.forEachIndexed { i, p ->
