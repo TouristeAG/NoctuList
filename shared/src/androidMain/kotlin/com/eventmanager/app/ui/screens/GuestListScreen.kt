@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.resources.add_guest
+import com.eventmanager.app.resources.guest_form_create
+import com.eventmanager.app.resources.gl_menu_signup_link
 import androidx.compose.foundation.ExperimentalFoundationApi
 import com.eventmanager.app.ui.components.DialogWindowFollowsScreenSize
 import androidx.compose.foundation.background
@@ -271,6 +274,45 @@ actual fun GuestListScreen(
         }
     }
     
+    if (!readOnly) {
+        // The admin page. Its dialogs are the shared ones below.
+        com.eventmanager.app.ui.screens.guestlist.GuestListHost(
+            guests = guests,
+            volunteers = volunteers,
+            jobs = jobs,
+            jobTypeConfigs = jobTypeConfigs,
+            venues = venues,
+            settings = settingsManager,
+            viewModel = viewModel,
+            readOnly = readOnly,
+            searchFocusTick = searchFocusTick,
+            addMenu = buildList {
+                add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(org.jetbrains.compose.resources.stringResource(com.eventmanager.app.resources.Res.string.add_guest)) { showAddDialog = true })
+                if (guestFormsEnabled && viewModel != null) {
+                    add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(org.jetbrains.compose.resources.stringResource(com.eventmanager.app.resources.Res.string.guest_form_create)) { showGuestFormCreator = true })
+                }
+                if (guestSignupAvailable) {
+                    add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(org.jetbrains.compose.resources.stringResource(com.eventmanager.app.resources.Res.string.gl_menu_signup_link)) { showGuestSignupLink = true })
+                }
+            },
+            onAdd = { showAddDialog = true },
+            onHistory = {
+                refreshTemporaryGuestsLatest()
+                showTemporaryGuestsTimeline = true
+            },
+            onOpenGuest = { guest ->
+                if (guest.isVolunteerBenefit && guest.volunteerId != null) {
+                    volunteersMap[guest.volunteerId]?.let { showVolunteerBenefits = it }
+                } else {
+                    showGuestDetailPanel = guest
+                }
+            },
+            onUpdateGuest = onUpdateGuest,
+            onDeleteGuest = onDeleteGuest,
+            phone = if (isPhone) true else null,
+        )
+    } else {
+    // The Billetterie keeps its own list, untouched by the admin redesign.
     when (scrollBehavior) {
         SettingsManager.HEADER_PINNED -> {
             // Original behavior: header fixed, only list scrolls
@@ -776,7 +818,8 @@ actual fun GuestListScreen(
             }
         }
     }
-    
+    }
+
     if (showTemporaryGuestsTimeline) {
         TemporaryGuestsTimelineDialog(
             guests = guests,
