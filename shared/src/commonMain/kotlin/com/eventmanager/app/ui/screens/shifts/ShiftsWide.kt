@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,7 +53,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -93,6 +94,26 @@ import com.eventmanager.app.data.utils.orionMandateChoiceApplies
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.ProfilePhotoAvatar
+import com.eventmanager.app.ui.components.admin.AdminAddButton
+import com.eventmanager.app.ui.components.admin.AdminFilterPill
+import com.eventmanager.app.ui.components.admin.AdminPageTitle
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.GlassCard
+import com.eventmanager.app.ui.components.admin.MainSwitch
+import com.eventmanager.app.ui.components.admin.PillPicker
+import com.eventmanager.app.ui.components.admin.PillSearchField
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminBottomPadding
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.adminListPadding
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.barEnter
+import com.eventmanager.app.ui.components.admin.barExit
+import com.eventmanager.app.ui.components.admin.fadeThrough
+import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
+import com.eventmanager.app.ui.components.admin.rowHighlight
+import com.eventmanager.app.ui.components.admin.slideThrough
+import com.eventmanager.app.ui.components.admin.swipeToPage
 import com.eventmanager.app.ui.utils.rankStringResource
 import com.eventmanager.app.ui.components.OrionMandateToggleRow
 import org.jetbrains.compose.resources.stringResource
@@ -189,7 +210,7 @@ internal fun ShiftsWideLayout(
     val checkedJobs = rows.filter { it.id in checked }
     val panelInline = maxWidth >= 1100.dp
 
-    val motion = LocalShiftsMotion.current
+    val motion = adminMotionOn()
     val scheme = MaterialTheme.colorScheme
     CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
     Column(
@@ -268,6 +289,8 @@ internal fun ShiftsWideLayout(
                         onCheck = { id, on -> checked = if (on) checked + id else checked - id },
                         onCheckAll = { on -> checked = if (on) rows.map { it.id }.toSet() else emptySet() },
                         onSelect = { selectedJobId = if (selectedJobId == it.id) null else it.id },
+                        entranceKey = listOf(view, day, volunteerId, typeFilter, venueFilter),
+                        bottomRoom = view == ShiftsView.All,
                         footer = {
                             when (view) {
                                 ShiftsView.Nights -> NightQuickAdd(data, day, night, actions)
@@ -393,14 +416,10 @@ internal fun ViewTabs(view: ShiftsView, onChange: (ShiftsView) -> Unit) {
 @Composable
 private fun PageTopBar(view: ShiftsView, onView: (ShiftsView) -> Unit, onAdd: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Text(stringResource(Res.string.shifts_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        AdminPageTitle(stringResource(Res.string.shifts_title))
         ViewTabs(view, onView)
         Spacer(Modifier.weight(1f))
-        Button(onClick = onAdd, modifier = Modifier.height(44.dp)) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.shifts_add_shifts))
-        }
+        AdminAddButton(stringResource(Res.string.shifts_add_shifts), onAdd)
     }
 }
 
@@ -509,16 +528,13 @@ private fun FilterRow(
     val venues = venueChoices(data)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = typeFilter == null,
-                onClick = { onType(null) },
-                label = { Text("${stringResource(Res.string.shifts_filter_all)}  ${rows.size}") },
-            )
+            AdminFilterPill(stringResource(Res.string.shifts_filter_all), selected = typeFilter == null, onClick = { onType(null) }, count = rows.size)
             counts.forEach { (name, count) ->
-                FilterChip(
+                AdminFilterPill(
+                    name,
                     selected = typeFilter == name,
                     onClick = { onType(if (typeFilter == name) null else name) },
-                    label = { Text("$name  $count") },
+                    count = count,
                 )
             }
         }
@@ -603,6 +619,9 @@ private fun ShiftTable(
     onCheck: (Long, Boolean) -> Unit,
     onCheckAll: (Boolean) -> Unit,
     onSelect: (Job) -> Unit,
+    entranceKey: Any?,
+    /** True when nothing sits below the table: its last rows must scroll above the shell's QR button. */
+    bottomRoom: Boolean,
     footer: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -613,7 +632,7 @@ private fun ShiftTable(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, adminBorderColor()),
     ) {
         Column {
             Row(
@@ -635,19 +654,24 @@ private fun ShiftTable(
                 HeaderCell(stringResource(Res.string.shifts_col_notes), 2.0f)
             }
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
-            val motion = LocalShiftsMotion.current
+            val motion = adminMotionOn()
             if (rows.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(Res.string.shifts_empty_list),
                         color = scheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.adminEntrance(0, entranceKey),
                     )
                 }
             } else {
-                LazyColumn(Modifier.weight(1f)) {
-                    items(rows, key = { it.id }) { job ->
-                        Column(if (motion) Modifier.animateItem() else Modifier) {
+                val entrance = rememberAdminEntrance(entranceKey)
+                LazyColumn(
+                    Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = if (bottomRoom) adminBottomPadding(0.dp) else 0.dp),
+                ) {
+                    itemsIndexed(rows, key = { _, job -> job.id }) { index, job ->
+                        Column((if (motion) Modifier.animateItem() else Modifier).adminEntrance(index, entranceKey, entrance)) {
                         ShiftRow(
                             job = job,
                             data = data,
@@ -762,7 +786,7 @@ private fun QuickAddRow(
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val motion = LocalShiftsMotion.current
+    val motion = adminMotionOn()
     HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
     Column(
         Modifier.fillMaxWidth().background(scheme.surfaceContainerLow.copy(alpha = 0.7f)).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -810,9 +834,9 @@ internal fun NightQuickAdd(data: ShiftsData, day: LocalDate, night: ShiftNight?,
             onPick = { picked = it },
             selected = picked,
             onClear = { picked = null },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1.3f),
         )
-        VenuePicker(data, venue, { venue = it })
+        VenuePicker(data, venue, { venue = it }, Modifier.weight(1f))
         TypeAndProfitPickers(data, config, { config = it }, profited, { profited = it })
         Button(
             onClick = {
@@ -846,10 +870,10 @@ private fun VolunteerQuickAdd(data: ShiftsData, volunteer: Volunteer, actions: S
             options = choices.map<LocalDate, LocalDate?> { it } + listOf(null),
             optionLabel = { it?.let { d -> nightShort(d, data.today) } ?: otherDate },
             onPick = { picked -> if (picked == null) actions.openAddDialog(null, volunteer) else day = picked },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1.3f),
             dense = true,
         )
-        VenuePicker(data, venue, { venue = it })
+        VenuePicker(data, venue, { venue = it }, Modifier.weight(1f))
         TypeAndProfitPickers(data, config, { config = it }, profited, { profited = it })
         Button(
             onClick = {
@@ -877,7 +901,7 @@ internal fun VenuePicker(data: ShiftsData, venue: String, onVenue: (String) -> U
 }
 
 @Composable
-private fun TypeAndProfitPickers(
+private fun androidx.compose.foundation.layout.RowScope.TypeAndProfitPickers(
     data: ShiftsData,
     config: JobTypeConfig?,
     onConfig: (JobTypeConfig) -> Unit,
@@ -890,7 +914,7 @@ private fun TypeAndProfitPickers(
         options = data.activeConfigs,
         optionLabel = { it.name },
         onPick = onConfig,
-        modifier = Modifier.width(170.dp),
+        modifier = Modifier.weight(1f),
         dense = true,
     )
     if (config?.showsProfit() == true) {
@@ -902,7 +926,7 @@ private fun TypeAndProfitPickers(
             options = listOf(true, false),
             optionLabel = { if (it) yes else no },
             onPick = onProfited,
-            modifier = Modifier.width(150.dp),
+            modifier = Modifier.weight(1f),
             dense = true,
         )
     }
@@ -948,17 +972,19 @@ private fun NightsSidebar(data: ShiftsData, selected: LocalDate, onPick: (LocalD
                 modifier = Modifier.padding(8.dp),
             )
         }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = adminListPadding(),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             var lastMonth: YearMonth? = null
             nights.forEach { night ->
                 val month = YearMonth.from(night.day)
                 if (month != lastMonth) {
                     lastMonth = month
                     item(key = "m$month") {
-                        Text(
+                        SectionLabel(
                             monthTitle(night.day),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
                         )
                     }
@@ -1023,21 +1049,39 @@ private fun SidebarItem(
 @Composable
 private fun MiniCalendar(data: ShiftsData, selected: LocalDate, onPick: (LocalDate) -> Unit) {
     var month by remember(selected) { mutableStateOf(YearMonth.from(selected)) }
+    var forward by remember { mutableStateOf(true) }
+    fun move(months: Long) {
+        forward = months > 0
+        month = month.plusMonths(months)
+    }
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.45f)), color = androidx.compose.ui.graphics.Color.Transparent) {
+    val motion = adminMotionOn()
+    Surface(
+        shape = AdminShapes.row,
+        border = BorderStroke(1.dp, adminBorderColor()),
+        color = androidx.compose.ui.graphics.Color.Transparent,
+        modifier = Modifier.swipeToPage(onPrevious = { move(-1) }, onNext = { move(1) }),
+    ) {
         Column(Modifier.padding(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { month = month.minusMonths(1) }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { move(-1) }, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Default.ChevronLeft, contentDescription = stringResource(Res.string.shifts_previous_month))
                 }
-                Text(
-                    monthTitle(month.atDay(1)),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { month = month.plusMonths(1) }, modifier = Modifier.size(32.dp)) {
+                AnimatedContent(
+                    targetState = month,
+                    transitionSpec = { slideThrough(motion, forward) },
+                    modifier = Modifier.weight(1f).clipToBounds(),
+                    label = "calendarTitle",
+                ) { shown ->
+                    Text(
+                        monthTitle(shown.atDay(1)),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                IconButton(onClick = { move(1) }, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Default.ChevronRight, contentDescription = stringResource(Res.string.shifts_next_month))
                 }
             }
@@ -1045,31 +1089,40 @@ private fun MiniCalendar(data: ShiftsData, selected: LocalDate, onPick: (LocalDa
                 DayOfWeek.entries.forEach { dow ->
                     Text(
                         dow.getDisplayName(TextStyle.NARROW, ShiftsLocale.current),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         color = scheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
-            val first = month.atDay(1)
-            val lead = first.dayOfWeek.value - 1
-            val cells = lead + month.lengthOfMonth()
-            val weeks = (cells + 6) / 7
-            for (w in 0 until weeks) {
-                Row(Modifier.fillMaxWidth()) {
-                    for (d in 0 until 7) {
-                        val index = w * 7 + d - lead
-                        Box(Modifier.weight(1f).height(30.dp), contentAlignment = Alignment.Center) {
-                            if (index in 0 until month.lengthOfMonth()) {
-                                val date = month.atDay(index + 1)
-                                CalendarDay(
-                                    date = date,
-                                    hasShifts = date in data.nightsByDay,
-                                    isSelected = date == selected,
-                                    isToday = date == data.today,
-                                    onClick = { onPick(date) },
-                                )
+            AnimatedContent(
+                targetState = month,
+                transitionSpec = { slideThrough(motion, forward) },
+                modifier = Modifier.clipToBounds(),
+                label = "calendarDays",
+            ) { shown ->
+                Column {
+                    val first = shown.atDay(1)
+                    val lead = first.dayOfWeek.value - 1
+                    val cells = lead + shown.lengthOfMonth()
+                    val weeks = (cells + 6) / 7
+                    for (w in 0 until weeks) {
+                        Row(Modifier.fillMaxWidth()) {
+                            for (d in 0 until 7) {
+                                val index = w * 7 + d - lead
+                                Box(Modifier.weight(1f).height(30.dp), contentAlignment = Alignment.Center) {
+                                    if (index in 0 until shown.lengthOfMonth()) {
+                                        val date = shown.atDay(index + 1)
+                                        CalendarDay(
+                                            date = date,
+                                            hasShifts = date in data.nightsByDay,
+                                            isSelected = date == selected,
+                                            isToday = date == data.today,
+                                            onClick = { onPick(date) },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1098,7 +1151,7 @@ private fun CalendarDay(date: LocalDate, hasShifts: Boolean, isSelected: Boolean
             color = when {
                 isSelected -> scheme.onPrimary
                 hasShifts -> scheme.onSurface
-                else -> scheme.onSurfaceVariant.copy(alpha = 0.7f)
+                else -> scheme.onSurfaceVariant
             },
         )
         if (hasShifts) {
@@ -1135,9 +1188,9 @@ private fun VolunteersSidebar(data: ShiftsData, selected: String?, onPick: (Stri
     )
     SidebarColumn(300.dp) {
         SidebarSearch(query, { query = it }, stringResource(Res.string.shifts_search_volunteers))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(VolunteerRank.NOVA, VolunteerRank.GALAXIE, VolunteerRank.ORION).forEach { rank ->
-                FilterChip(selected = rankFilter == rank, onClick = { rankFilter = if (rankFilter == rank) null else rank }, label = { Text(rankLabel(rank)) })
+                AdminFilterPill(rankLabel(rank), selected = rankFilter == rank, onClick = { rankFilter = if (rankFilter == rank) null else rank })
             }
         }
         PickerField(
@@ -1148,7 +1201,11 @@ private fun VolunteersSidebar(data: ShiftsData, selected: String?, onPick: (Stri
             onPick = { sort = it },
             dense = true,
         )
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = adminListPadding(),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             items(list, key = { it.id }) { v ->
                 val jobs = data.jobsOf(v.id)
                 val last = jobs.maxByOrNull { it.date }

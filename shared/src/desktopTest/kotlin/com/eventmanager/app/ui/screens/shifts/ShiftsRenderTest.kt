@@ -76,10 +76,10 @@ class ShiftsRenderTest {
     private val actions = ShiftsActions({}, { _, _ -> }, {}, {}, { _, _ -> })
     private val firstJob = jobs.first { it.date == at(12, 19) }.id
 
-    private fun render(name: String, width: Int, height: Int, density: Float, dark: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun render(name: String, width: Int, height: Int, density: Float, dark: Boolean = false, inset: androidx.compose.ui.unit.Dp = 0.dp, content: @androidx.compose.runtime.Composable () -> Unit) {
         val context = PlatformContext(Files.createTempDirectory("shifts-render").toFile())
         val image = ImageComposeScene(width = width, height = height, density = Density(density)) {
-            CompositionLocalProvider(LocalPlatformContext provides context) {
+            CompositionLocalProvider(LocalPlatformContext provides context, com.eventmanager.app.ui.components.admin.LocalAdminBottomInset provides inset) {
                 EventManagerTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
                     // Stands in for the admin area's background, which the page lets show through.
                     androidx.compose.foundation.layout.Box(
@@ -106,10 +106,10 @@ class ShiftsRenderTest {
 
     @Test
     fun wideScreens() {
-        render("wide-night", 1440, 900, 1f) { ShiftsWideLayout(data, actions, 1440.dp, initialJobId = firstJob) }
-        render("wide-volunteer", 1440, 900, 1f) { ShiftsWideLayout(data, actions, 1440.dp, ShiftsView.Volunteers, firstJob) }
-        render("wide-all", 1280, 800, 1f) { ShiftsWideLayout(data, actions, 1280.dp, ShiftsView.All) }
-        render("wide-night-dark", 1440, 900, 1f, dark = true) { ShiftsWideLayout(data, actions, 1440.dp) }
+        render("wide-night", 1440, 900, 1f, inset = DesktopInset) { ShiftsWideLayout(data, actions, 1440.dp, initialJobId = firstJob) }
+        render("wide-volunteer", 1440, 900, 1f, inset = DesktopInset) { ShiftsWideLayout(data, actions, 1440.dp, ShiftsView.Volunteers, firstJob) }
+        render("wide-all", 1280, 800, 1f, inset = DesktopInset) { ShiftsWideLayout(data, actions, 1280.dp, ShiftsView.All) }
+        render("wide-night-dark", 1440, 900, 1f, dark = true, inset = DesktopInset) { ShiftsWideLayout(data, actions, 1440.dp) }
     }
 
     @Test
@@ -141,10 +141,16 @@ class ShiftsRenderTest {
     @Test
     fun phoneScreens() {
         val day = LocalDate.of(2026, 12, 19)
-        render("phone-home", 780, 1688, 2f) { ShiftsPhoneLayout(data, actions) }
-        render("phone-volunteers", 780, 1688, 2f) { ShiftsPhoneLayout(data, actions, initialVolunteersTab = true) }
-        render("phone-night", 780, 1688, 2f) { ShiftsPhoneLayout(data, actions, PhoneScreen.Night(day)) }
-        render("phone-person", 780, 1688, 2f) { ShiftsPhoneLayout(data, actions, PhoneScreen.Person("v0")) }
-        render("phone-sheet", 780, 1688, 2f) { ShiftsPhoneLayout(data, actions, PhoneScreen.Night(day), initialSheetJobId = firstJob) }
+        render("phone-home", 780, 1688, 2f, inset = PhoneInset) { ShiftsPhoneLayout(data, actions) }
+        render("phone-volunteers", 780, 1688, 2f, inset = PhoneInset) { ShiftsPhoneLayout(data, actions, initialVolunteersTab = true) }
+        render("phone-night", 780, 1688, 2f, inset = PhoneInset) { ShiftsPhoneLayout(data, actions, PhoneScreen.Night(day)) }
+        render("phone-person", 780, 1688, 2f, inset = PhoneInset) { ShiftsPhoneLayout(data, actions, PhoneScreen.Person("v0")) }
+        render("phone-home-dark", 780, 1688, 2f, dark = true, inset = PhoneInset) { ShiftsPhoneLayout(data, actions) }
+        render("phone-night-dark", 780, 1688, 2f, dark = true, inset = PhoneInset) { ShiftsPhoneLayout(data, actions, PhoneScreen.Night(day)) }
+        render("phone-sheet", 780, 1688, 2f, inset = PhoneInset) { ShiftsPhoneLayout(data, actions, PhoneScreen.Night(day), initialSheetJobId = firstJob) }
     }
 }
+
+/** Room the admin shell keeps for its floating buttons, as on a phone and on desktop. */
+private val PhoneInset = 64.dp
+private val DesktopInset = 80.dp

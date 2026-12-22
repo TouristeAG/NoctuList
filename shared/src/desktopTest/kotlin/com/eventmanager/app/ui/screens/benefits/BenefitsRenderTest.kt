@@ -83,12 +83,12 @@ class BenefitsRenderTest {
         assertEquals(overview.rows.size, overview.groups.sumOf { it.totals.volunteers })
     }
 
-    private fun render(name: String, width: Int, height: Int, density: Float, dark: Boolean = false, background: String = BackgroundAnimationStyle.TOPOGRAPHIC, content: @Composable () -> Unit) = runBlocking {
+    private fun render(name: String, width: Int, height: Int, density: Float, dark: Boolean = false, background: String = BackgroundAnimationStyle.TOPOGRAPHIC, inset: androidx.compose.ui.unit.Dp = if (density == 1f) DesktopInset else PhoneInset, content: @Composable () -> Unit) = runBlocking {
         val context = PlatformContext(Files.createTempDirectory("benefits-render").toFile())
         // Effects and their delays stay on this thread: resumed from another one, they can deadlock with render().
         val sameThread = coroutineContext[ContinuationInterceptor]!!
         val image = ImageComposeScene(width = width, height = height, density = Density(density), coroutineContext = sameThread) {
-            CompositionLocalProvider(LocalPlatformContext provides context) {
+            CompositionLocalProvider(LocalPlatformContext provides context, com.eventmanager.app.ui.components.admin.LocalAdminBottomInset provides inset) {
                 EventManagerTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
                     // The admin area's own background, which the page lets show through.
                     val settings = remember { SettingsManager(context) }
@@ -123,5 +123,10 @@ class BenefitsRenderTest {
         render("phone-overview", 780, 1688, 2f) { PhoneLayout(overview, env) }
         render("phone-list-dark", 780, 1688, 2f, dark = true) { PhoneLayout(overview, env, PhoneScreen.LIST) }
         render("phone-list", 780, 1688, 2f) { PhoneLayout(overview, env, PhoneScreen.LIST) }
+        render("phone-overview-dark", 780, 1688, 2f, dark = true) { PhoneLayout(overview, env) }
     }
 }
+
+/** Room the admin shell keeps for its floating buttons, as on a phone and on desktop. */
+private val PhoneInset = 64.dp
+private val DesktopInset = 80.dp

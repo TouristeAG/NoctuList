@@ -2,9 +2,8 @@ package com.eventmanager.app.ui.screens.benefits
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -28,11 +27,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -63,6 +61,30 @@ import com.eventmanager.app.platform.PlatformBackHandler
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.BenefitsSystemHelpDialog
+import com.eventmanager.app.ui.components.admin.AdminCardTitle
+import com.eventmanager.app.ui.components.admin.AdminEmptyState
+import com.eventmanager.app.ui.components.admin.AdminFilterPill
+import com.eventmanager.app.ui.components.admin.AdminHeaderAction
+import com.eventmanager.app.ui.components.admin.AdminPhoneControlHeight
+import com.eventmanager.app.ui.components.admin.AdminPhoneHeader
+import com.eventmanager.app.ui.components.admin.AdminRowCard
+import com.eventmanager.app.ui.components.admin.AdminRowSpacing
+import com.eventmanager.app.ui.components.admin.AdminSectionLabel
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.AdminSurfaceAlpha
+import com.eventmanager.app.ui.components.admin.GlassCard
+import com.eventmanager.app.ui.components.admin.MainSwitch
+import com.eventmanager.app.ui.components.admin.PillSearchField
+import com.eventmanager.app.ui.components.admin.ProvideAdminMotion
+import com.eventmanager.app.ui.components.admin.adminBottomPadding
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.adminListPadding
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.adminMutedColor
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.pushPop
+import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
+import com.eventmanager.app.ui.components.admin.rowHighlight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -101,7 +123,6 @@ internal fun BenefitsPage(
     val settings = remember(platformContext) { settingsManagerFor(platformContext) }
     val offsetHours = remember(settings) { settings.getDateChangeOffsetHours() }
     val refreshNonce = com.eventmanager.app.ui.platform.AppAppearanceState.refreshNonce
-    val motion = remember(settings, refreshNonce) { settings.isPageAnimationsEnabled() }
     val currency = remember(settings, refreshNonce) { settings.getCurrencyCode() }
     var showHelp by remember { mutableStateOf(false) }
 
@@ -124,14 +145,15 @@ internal fun BenefitsPage(
     val env = PageEnv(currency, dateText, onOpenVolunteer) { showHelp = true }
 
     // The page draws no background of its own: the admin area's topographic or arcs background shows through.
-    CompositionLocalProvider(LocalBenefitsMotion provides motion) {
+    ProvideAdminMotion(settings) {
         androidx.compose.runtime.key(languageTag) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val data = overview
+                // Blank for the moment the figures take to compute, then the page fades in.
                 AnimatedVisibility(
                     visible = data != null,
-                    enter = if (motion) fadeIn(tween(220)) else androidx.compose.animation.EnterTransition.None,
-                    exit = fadeOut(tween(0)),
+                    enter = fadeIn(adminTween(220)),
+                    exit = ExitTransition.None,
                 ) {
                     if (data != null) {
                         if (maxWidth < PhoneLayoutMaxWidth) PhoneLayout(data, env)
@@ -147,12 +169,14 @@ internal fun BenefitsPage(
 
 // ---------- Filtering ----------
 
+private class FilterOption(val filter: BenefitsFilter, val label: String, val count: Int)
+
 @Composable
-private fun filterOptions(data: BenefitsOverview): List<Pair<BenefitsFilter, String>> = listOf(
-    BenefitsFilter.ACTIVE to "${stringResource(Res.string.benefits_filter_active)} ${data.activeCount}",
-    BenefitsFilter.UPCOMING to "${stringResource(Res.string.benefits_upcoming_title)} ${data.withFutureCount}",
-    BenefitsFilter.WITHOUT to "${stringResource(Res.string.benefits_no_benefit)} ${data.withoutCount}",
-    BenefitsFilter.ALL to "${stringResource(Res.string.benefits_filter_all)} ${data.rows.size}",
+private fun filterOptions(data: BenefitsOverview): List<FilterOption> = listOf(
+    FilterOption(BenefitsFilter.ACTIVE, stringResource(Res.string.benefits_filter_active), data.activeCount),
+    FilterOption(BenefitsFilter.UPCOMING, stringResource(Res.string.benefits_upcoming_title), data.withFutureCount),
+    FilterOption(BenefitsFilter.WITHOUT, stringResource(Res.string.benefits_no_benefit), data.withoutCount),
+    FilterOption(BenefitsFilter.ALL, stringResource(Res.string.benefits_filter_all), data.rows.size),
 )
 
 private fun filteredRows(data: BenefitsOverview, filter: BenefitsFilter, query: String): List<VolunteerBenefitsRow> {
@@ -192,7 +216,8 @@ private fun WideContent(data: BenefitsOverview, env: PageEnv, width: Dp, scrollB
     var filter by rememberSaveable { mutableStateOf(BenefitsFilter.ACTIVE) }
     var query by rememberSaveable { mutableStateOf("") }
     val rows = remember(data, filter, query) { filteredRows(data, filter, query) }
-    val motion = LocalBenefitsMotion.current
+    val listEntrance = rememberAdminEntrance(filter)
+    val motion = adminMotionOn()
     val horizontal = if (width < 900.dp) 20.dp else 32.dp
     val pinnedHeader = scrollBehavior == SettingsManager.HEADER_PINNED
     val stickyFilters = scrollBehavior != SettingsManager.FULL_SCROLL
@@ -200,26 +225,26 @@ private fun WideContent(data: BenefitsOverview, env: PageEnv, width: Dp, scrollB
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (pinnedHeader) {
-            BenefitsHeader(env.dateText, env.onOpenHelp, compact = false, modifier = Modifier.widthIn(max = MaxContentWidth).padding(horizontal = horizontal).padding(top = 24.dp, bottom = 8.dp))
+            BenefitsHeader(env.dateText, env.onOpenHelp, modifier = Modifier.widthIn(max = MaxContentWidth).padding(horizontal = horizontal).padding(top = 24.dp, bottom = 8.dp))
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = if (pinnedHeader) 8.dp else 24.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(top = if (pinnedHeader) 8.dp else 24.dp, bottom = adminBottomPadding(24.dp)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val section = Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().padding(horizontal = horizontal)
             if (!pinnedHeader) {
-                item(key = "header") { BenefitsHeader(env.dateText, env.onOpenHelp, compact = false, modifier = section.entrance(0)) }
+                item(key = "header") { BenefitsHeader(env.dateText, env.onOpenHelp, modifier = section.adminEntrance(0)) }
             }
             item(key = "overview") {
-                Box(section.padding(top = 18.dp).entrance(1)) { OverviewCards(data, env, sideBySide = !tablet) }
+                Box(section.padding(top = 18.dp).adminEntrance(1)) { OverviewCards(data, env, sideBySide = !tablet) }
             }
             item(key = "ranks") {
-                Box(section.padding(top = 18.dp).entrance(2)) { RankTable(data, env) }
+                Box(section.padding(top = 18.dp).adminEntrance(2)) { RankTable(data, env) }
             }
             item(key = "list-title") {
-                Row(section.padding(top = 30.dp, bottom = 10.dp).entrance(3), verticalAlignment = Alignment.CenterVertically) {
-                    SectionTitle(stringResource(Res.string.benefits_volunteers_title))
+                Row(section.padding(top = 30.dp, bottom = 6.dp).adminEntrance(3), verticalAlignment = Alignment.CenterVertically) {
+                    AdminSectionLabel(stringResource(Res.string.benefits_volunteers_title))
                 }
             }
             if (stickyFilters) {
@@ -227,23 +252,10 @@ private fun WideContent(data: BenefitsOverview, env: PageEnv, width: Dp, scrollB
             } else {
                 item(key = "filters") { FilterBar(data, filter, { filter = it }, query, { query = it }, section, tablet) }
             }
-            item(key = "list-head") { VolunteerTableHead(section, tablet) }
             if (rows.isEmpty()) {
-                item(key = "list-empty") {
-                    Box(section) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                            shape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                stringResource(Res.string.benefits_list_empty),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(24.dp),
-                            )
-                        }
-                    }
-                }
+                item(key = "list-empty") { Box(section.padding(top = 4.dp)) { AdminEmptyState(stringResource(Res.string.benefits_list_empty), Modifier.adminEntrance(0, filter)) } }
+            } else {
+                item(key = "list-head") { VolunteerTableHead(section, tablet) }
             }
             itemsIndexed(rows, key = { _, row -> "v-" + row.volunteer.id }) { index, row ->
                 val last = index == rows.lastIndex
@@ -254,7 +266,7 @@ private fun WideContent(data: BenefitsOverview, env: PageEnv, width: Dp, scrollB
                     tablet = tablet,
                     modifier = section.then(
                         if (motion) Modifier.animateItem() else Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
-                    ),
+                    ).adminEntrance(index, filter, listEntrance),
                 )
             }
         }
@@ -274,7 +286,12 @@ private fun FilterBar(
     tablet: Boolean,
 ) {
     Row(modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PillTabs(filterOptions(data), filter, onFilter, segmentWidth = if (tablet) 116.dp else 140.dp)
+        MainSwitch(
+            options = filterOptions(data).map { it.filter to "${it.label} ${it.count}" },
+            selected = filter,
+            onSelect = onFilter,
+            segmentWidth = if (tablet) 116.dp else 140.dp,
+        )
         Spacer(Modifier.width(12.dp))
         Spacer(Modifier.weight(1f))
         PillSearchField(query, onQuery, stringResource(Res.string.benefits_search), Modifier.widthIn(min = 150.dp, max = 300.dp).weight(1f, fill = false))
@@ -286,7 +303,7 @@ private fun OverviewCards(data: BenefitsOverview, env: PageEnv, sideBySide: Bool
     val active = @Composable { modifier: Modifier ->
         GlassCard(modifier) {
             Column(Modifier.padding(22.dp)) {
-                SectionTitle(
+                CardTitle(
                     stringResource(Res.string.benefits_active_title),
                     trailing = stringResource(Res.string.benefits_active_count, data.activeCount, data.rows.size),
                 )
@@ -303,7 +320,7 @@ private fun OverviewCards(data: BenefitsOverview, env: PageEnv, sideBySide: Bool
     val upcoming = @Composable { modifier: Modifier ->
         GlassCard(modifier) {
             Column(Modifier.padding(22.dp)) {
-                SectionTitle(stringResource(Res.string.benefits_upcoming_title))
+                CardTitle(stringResource(Res.string.benefits_upcoming_title))
                 Spacer(Modifier.height(if (sideBySide) 38.dp else 16.dp))
                 Figure(data.all.futureEntries.toDouble(), stringResource(Res.string.benefits_future_entries), plus = data.all.futureCompanions)
             }
@@ -331,7 +348,7 @@ private fun RankTable(data: BenefitsOverview, env: PageEnv) {
     val scheme = MaterialTheme.colorScheme
     GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 18.dp)) {
-            SectionTitle(stringResource(Res.string.benefits_by_rank), modifier = Modifier.padding(horizontal = 22.dp))
+            CardTitle(stringResource(Res.string.benefits_by_rank), modifier = Modifier.padding(horizontal = 22.dp))
             Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 8.dp)) {
                 listOf(
                     Res.string.benefits_col_rank, Res.string.benefits_col_volunteers, Res.string.benefits_col_entries,
@@ -366,7 +383,6 @@ private fun RankTableRow(group: RankGroup, env: PageEnv, muted: Boolean = false,
     Row(
         Modifier
             .fillMaxWidth()
-            .rowHighlight(onClick = null)
             .padding(horizontal = 22.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -407,7 +423,7 @@ private fun VolunteerTableHead(modifier: Modifier, tablet: Boolean) {
     val weights = volunteerWeights(tablet)
     Box(modifier) {
         Surface(
-            color = scheme.surface.copy(alpha = 0.9f),
+            color = scheme.surface.copy(alpha = AdminSurfaceAlpha),
             shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -439,12 +455,12 @@ private fun VolunteerTableRow(row: VolunteerBenefitsRow, env: PageEnv, last: Boo
     val weights = volunteerWeights(tablet)
     val shape = if (last) RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp) else RoundedCornerShape(0.dp)
     Box(modifier) {
-        Surface(color = scheme.surface.copy(alpha = 0.9f), shape = shape, modifier = Modifier.fillMaxWidth()) {
+        Surface(color = scheme.surface.copy(alpha = AdminSurfaceAlpha), shape = shape, modifier = Modifier.fillMaxWidth()) {
             Column {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .rowHighlight(onClick = env.onOpenVolunteer?.let { open -> { open(row.volunteer) } })
+                        .rowHighlight(selected = false, onClick = env.onOpenVolunteer?.let { open -> { open(row.volunteer) } })
                         .heightIn(min = if (tablet) 56.dp else 50.dp)
                         .padding(horizontal = 22.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -464,13 +480,13 @@ private fun VolunteerTableRow(row: VolunteerBenefitsRow, env: PageEnv, last: Boo
                             Spacer(Modifier.width(8.dp))
                             Text(rankLabel(row.rank), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         } else {
-                            Text("–", color = mutedColor())
+                            Text("–", color = adminMutedColor())
                         }
                     }
                     Text(
                         activePerksText(row) ?: "–",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (row.active) scheme.onSurface else mutedColor(),
+                        color = if (row.active) scheme.onSurface else adminMutedColor(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(weights[2]).padding(end = 8.dp),
@@ -500,8 +516,11 @@ private fun PhoneContent(data: BenefitsOverview, env: PageEnv, initial: PhoneScr
     var screen by rememberSaveable { mutableStateOf(initial) }
     var filter by rememberSaveable { mutableStateOf(BenefitsFilter.ACTIVE) }
     var query by rememberSaveable { mutableStateOf("") }
-    val motion = LocalBenefitsMotion.current
-    PlatformBackHandler(enabled = screen == PhoneScreen.LIST) { screen = PhoneScreen.OVERVIEW }
+    val motion = adminMotionOn()
+    // Back clears the search first, then returns to the overview.
+    PlatformBackHandler(enabled = screen == PhoneScreen.LIST) {
+        if (query.isNotEmpty()) query = "" else screen = PhoneScreen.OVERVIEW
+    }
     AnimatedContent(
         targetState = screen,
         transitionSpec = { pushPop(motion, forward = targetState == PhoneScreen.LIST) },
@@ -518,71 +537,69 @@ private fun PhoneContent(data: BenefitsOverview, env: PageEnv, initial: PhoneScr
 @Composable
 private fun PhoneOverview(data: BenefitsOverview, env: PageEnv, onShowList: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item(key = "header") {
-            Column(Modifier.entrance(0)) {
-                BenefitsHeader("", env.onOpenHelp, compact = true)
-                Text(env.dateText, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
-            }
-        }
-        item(key = "active") {
-            GlassCard(Modifier.fillMaxWidth().entrance(1)) {
-                Column(Modifier.padding(18.dp)) {
-                    Text(stringResource(Res.string.benefits_active_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        stringResource(Res.string.benefits_active_count, data.activeCount, data.rows.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    ShareBar(data.activeCount, data.rows.size, Modifier.padding(top = 10.dp).fillMaxWidth())
-                    Row(Modifier.padding(top = 16.dp)) {
-                        Figure(data.active.entries.toDouble(), stringResource(Res.string.benefits_free_entries), Modifier.weight(1f), plus = data.active.companions, big = false)
-                        Figure(data.all.credit, stringResource(Res.string.benefits_credits_available), Modifier.weight(1f), suffix = env.currency, big = false)
+    Column(Modifier.fillMaxSize()) {
+        AdminPhoneHeader(
+            title = stringResource(Res.string.benefits_title),
+            subtitle = env.dateText,
+            actions = {
+                AdminHeaderAction(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(Res.string.benefits_overview_info_button), env.onOpenHelp)
+            },
+        )
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = adminListPadding(horizontal = 12.dp, top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "active") {
+                GlassCard(Modifier.fillMaxWidth().adminEntrance(0)) {
+                    Column(Modifier.padding(18.dp)) {
+                        AdminCardTitle(stringResource(Res.string.benefits_active_title))
+                        Text(
+                            stringResource(Res.string.benefits_active_count, data.activeCount, data.rows.size),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                        ShareBar(data.activeCount, data.rows.size, Modifier.padding(top = 10.dp).fillMaxWidth())
+                        Row(Modifier.padding(top = 16.dp)) {
+                            Figure(data.active.entries.toDouble(), stringResource(Res.string.benefits_free_entries), Modifier.weight(1f), plus = data.active.companions, big = false)
+                            Figure(data.all.credit, stringResource(Res.string.benefits_credits_available), Modifier.weight(1f), suffix = env.currency, big = false)
+                        }
+                        Row(Modifier.padding(top = 14.dp)) {
+                            Figure(data.active.discounted.toDouble(), stringResource(Res.string.benefits_with_discount), Modifier.weight(1f), big = false)
+                            Figure(data.active.extraordinary.toDouble(), stringResource(Res.string.benefits_extraordinary), Modifier.weight(1f), big = false)
+                        }
                     }
-                    Row(Modifier.padding(top = 14.dp)) {
-                        Figure(data.active.discounted.toDouble(), stringResource(Res.string.benefits_with_discount), Modifier.weight(1f), big = false)
-                        Figure(data.active.extraordinary.toDouble(), stringResource(Res.string.benefits_extraordinary), Modifier.weight(1f), big = false)
+                }
+            }
+            item(key = "upcoming") {
+                GlassCard(Modifier.fillMaxWidth().adminEntrance(1)) {
+                    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AdminCardTitle(stringResource(Res.string.benefits_upcoming_title), Modifier.weight(1f))
+                        Figure(data.all.futureEntries.toDouble(), stringResource(Res.string.benefits_future_entries), plus = data.all.futureCompanions, big = false)
                     }
                 }
             }
-        }
-        item(key = "upcoming") {
-            GlassCard(Modifier.fillMaxWidth().entrance(2)) {
-                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(Res.string.benefits_upcoming_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Figure(data.all.futureEntries.toDouble(), stringResource(Res.string.benefits_future_entries), plus = data.all.futureCompanions, big = false)
+            item(key = "ranks") {
+                GlassCard(Modifier.fillMaxWidth().adminEntrance(2)) {
+                    Column(Modifier.padding(vertical = 14.dp)) {
+                        AdminCardTitle(stringResource(Res.string.benefits_by_rank), Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
+                        data.groups.forEach { group -> PhoneRankLine(group, env) }
+                    }
                 }
             }
-        }
-        item(key = "ranks") {
-            GlassCard(Modifier.fillMaxWidth().entrance(3)) {
-                Column(Modifier.padding(vertical = 14.dp)) {
-                    Text(
-                        stringResource(Res.string.benefits_by_rank),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-                    )
-                    data.groups.forEach { group -> PhoneRankLine(group, env) }
-                }
-            }
-        }
-        item(key = "show-list") {
-            Surface(
-                onClick = onShowList,
-                shape = RoundedCornerShape(50),
-                color = scheme.primary,
-                contentColor = scheme.onPrimary,
-                modifier = Modifier.fillMaxWidth().height(52.dp).entrance(4),
-            ) {
-                Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Text(stringResource(Res.string.benefits_show_volunteers), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp))
+            item(key = "show-list") {
+                Surface(
+                    onClick = onShowList,
+                    shape = AdminShapes.pill,
+                    color = scheme.primary,
+                    contentColor = scheme.onPrimary,
+                    modifier = Modifier.fillMaxWidth().height(52.dp).adminEntrance(3),
+                ) {
+                    Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Text(stringResource(Res.string.benefits_show_volunteers), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
@@ -629,58 +646,47 @@ private fun PhoneList(
     onQuery: (String) -> Unit,
     onBack: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val motion = LocalBenefitsMotion.current
+    val motion = adminMotionOn()
     val rows = remember(data, filter, query) { filteredRows(data, filter, query) }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.benefits_back))
-            }
-            Text(stringResource(Res.string.benefits_volunteers_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            filterOptions(data).forEach { (value, label) -> FilterChipPill(label, value == filter) { onFilter(value) } }
-        }
-        PillSearchField(query, onQuery, stringResource(Res.string.benefits_search), Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-        ) {
-            if (rows.isEmpty()) {
-                item(key = "empty") {
-                    Text(stringResource(Res.string.benefits_list_empty), color = scheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
-                }
-            }
-            itemsIndexed(rows, key = { _, row -> "v-" + row.volunteer.id }) { index, row ->
-                val first = index == 0
-                val last = index == rows.lastIndex
-                val shape = RoundedCornerShape(
-                    topStart = if (first) 20.dp else 0.dp, topEnd = if (first) 20.dp else 0.dp,
-                    bottomStart = if (last) 20.dp else 0.dp, bottomEnd = if (last) 20.dp else 0.dp,
-                )
-                Surface(
-                    color = scheme.surface.copy(alpha = 0.9f),
-                    shape = shape,
-                    modifier = Modifier.fillMaxWidth().then(
-                        if (motion) Modifier.animateItem() else Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
-                    ),
-                ) {
-                    Column {
-                        PhoneVolunteerRow(row, env)
-                        if (!last) HorizontalDivider(Modifier.padding(start = 38.dp, end = 16.dp), color = scheme.outlineVariant.copy(alpha = 0.3f))
+        AdminPhoneHeader(
+            title = stringResource(Res.string.benefits_volunteers_title),
+            onBack = onBack,
+            backDescription = stringResource(Res.string.benefits_back),
+            below = {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    filterOptions(data).forEach { option ->
+                        AdminFilterPill(option.label, selected = option.filter == filter, onClick = { onFilter(option.filter) }, count = option.count)
                     }
                 }
+                PillSearchField(query, onQuery, stringResource(Res.string.benefits_search), Modifier.fillMaxWidth(), height = AdminPhoneControlHeight)
+            },
+        )
+        if (rows.isEmpty()) {
+            AdminEmptyState(stringResource(Res.string.benefits_list_empty), Modifier.padding(12.dp).adminEntrance(0, filter))
+            return@Column
+        }
+        val entrance = rememberAdminEntrance(filter)
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = adminListPadding(horizontal = 12.dp, top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(AdminRowSpacing),
+        ) {
+            itemsIndexed(rows, key = { _, row -> "v-" + row.volunteer.id }) { index, row ->
+                PhoneVolunteerRow(
+                    row,
+                    env,
+                    Modifier.then(
+                        if (motion) Modifier.animateItem() else Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
+                    ).adminEntrance(index, filter, entrance),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun PhoneVolunteerRow(row: VolunteerBenefitsRow, env: PageEnv) {
+private fun PhoneVolunteerRow(row: VolunteerBenefitsRow, env: PageEnv, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val upcoming = if (row.hasFuture) {
         val n = row.futureEntries
@@ -688,16 +694,8 @@ private fun PhoneVolunteerRow(row: VolunteerBenefitsRow, env: PageEnv) {
         stringResource(Res.string.benefits_upcoming_line, entries + if (row.futureCompanions > 0) " +${row.futureCompanions}" else "")
     } else null
     val perks = activePerksText(row)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .rowHighlight(onClick = env.onOpenVolunteer?.let { open -> { open(row.volunteer) } })
-            .heightIn(min = 60.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    AdminRowCard(modifier, onClick = env.onOpenVolunteer?.let { open -> { open(row.volunteer) } }) {
         RankDot(row.rank, 10.dp)
-        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 row.volunteer.name.ifBlank { row.volunteer.email },
@@ -712,12 +710,7 @@ private fun PhoneVolunteerRow(row: VolunteerBenefitsRow, env: PageEnv) {
             }
         }
         if (row.credit >= 0.5) {
-            Text(
-                creditText(row.credit, env.currency),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(start = 8.dp),
-            )
+            Text(creditText(row.credit, env.currency), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         }
     }
 }
