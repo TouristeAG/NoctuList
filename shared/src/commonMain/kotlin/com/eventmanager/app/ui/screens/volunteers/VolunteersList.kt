@@ -1,31 +1,19 @@
 package com.eventmanager.app.ui.screens.volunteers
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,20 +21,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -54,8 +38,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,23 +45,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.models.Volunteer
-import com.eventmanager.app.data.models.VolunteerRank
 import com.eventmanager.app.data.utils.formatMoney
+import com.eventmanager.app.platform.PlatformBackHandler
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.filter_active
 import com.eventmanager.app.resources.filter_all
@@ -104,15 +78,27 @@ import com.eventmanager.app.resources.volunteers_none_match
 import com.eventmanager.app.resources.volunteers_search_hint
 import com.eventmanager.app.resources.volunteers_title
 import com.eventmanager.app.ui.components.ProfilePhotoAvatar
-import com.eventmanager.app.ui.screens.shifts.GlassCard
-import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
-import com.eventmanager.app.ui.screens.shifts.PillSearchField
+import com.eventmanager.app.ui.components.admin.AdminAddButton
+import com.eventmanager.app.ui.components.admin.AdminEmptyState
+import com.eventmanager.app.ui.components.admin.AdminFilterPill
+import com.eventmanager.app.ui.components.admin.AdminHeaderAction
+import com.eventmanager.app.ui.components.admin.AdminPageTitle
+import com.eventmanager.app.ui.components.admin.AdminPhoneControlHeight
+import com.eventmanager.app.ui.components.admin.AdminPhoneHeader
+import com.eventmanager.app.ui.components.admin.AdminRowCard
+import com.eventmanager.app.ui.components.admin.AdminRowSpacing
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.GlassCard
+import com.eventmanager.app.ui.components.admin.PillSearchField
+import com.eventmanager.app.ui.components.admin.RollingNumber
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.adminListPadding
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
+import com.eventmanager.app.ui.components.admin.rowHighlight
 import com.eventmanager.app.ui.screens.shifts.RankChip
 import com.eventmanager.app.ui.screens.shifts.nightShort
 import com.eventmanager.app.ui.screens.shifts.rankLabel
-import com.eventmanager.app.ui.screens.shifts.rowHighlight
-import com.eventmanager.app.ui.screens.shifts.shiftsTween
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 /** Narrower than this, the list becomes a phone list; between this and [TableMinWidth], two columns of cards. */
@@ -133,31 +119,31 @@ internal fun VolunteersList(
     var filter by rememberSaveable { mutableStateOf(VolunteerFilter.All) }
     val shown = remember(model, query, filter) { model.rows.filter { it.matches(query) && filter.accepts(it) } }
     val filters = remember(model) { VolunteerFilter.entries.filter { it.alwaysShown || model.count(it) > 0 } }
-    // Rows that appear when the page opens slide in one after the other; later ones just appear.
-    val openedAt = remember { System.currentTimeMillis() }
+
+    // Back clears the search first, then the filter; after that the shell handles it.
+    PlatformBackHandler(enabled = query.isNotEmpty() || filter != VolunteerFilter.All) {
+        if (query.isNotEmpty()) query = "" else filter = VolunteerFilter.All
+    }
 
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val phone = maxWidth < PhoneMaxWidth
             val table = maxWidth >= TableMinWidth
+            val filterBar: @Composable () -> Unit = { FilterPills(filters, filter, model, onPick = { filter = it }) }
             if (phone) {
-                PhoneList(model, shown, filters, filter, { filter = it }, query, { query = it }, currencyCode, openedAt, pending, onOpen, onAdd, onSendForm)
+                PhoneList(model, shown, filter, query, { query = it }, filterBar, currencyCode, pending, onOpen, onAdd, onSendForm)
             } else {
                 Column(
-                    Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
+                    Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     TopBar(model.rows.size, query, { query = it }, onAdd, onSendForm, searchWidth = if (table) 340.dp else 260.dp)
                     pending(false)
-                    FilterChips(filters, filter, model, onPick = { filter = it })
-                    GlassCard(Modifier.fillMaxWidth().weight(1f)) {
-                        if (shown.isEmpty()) {
-                            EmptyResult()
-                        } else if (table) {
-                            VolunteerTable(shown, model, currencyCode, openedAt, onOpen)
-                        } else {
-                            VolunteerCards(shown, model, currencyCode, openedAt, onOpen)
-                        }
+                    filterBar()
+                    when {
+                        shown.isEmpty() -> AdminEmptyState(stringResource(Res.string.volunteers_none_match))
+                        table -> GlassCard(Modifier.fillMaxWidth().weight(1f).padding(bottom = 18.dp)) { VolunteerTable(shown, model, currencyCode, filter, onOpen) }
+                        else -> VolunteerCards(shown, model, currencyCode, filter, onOpen, Modifier.weight(1f))
                     }
                 }
             }
@@ -176,8 +162,10 @@ private fun TopBar(
     onSendForm: (() -> Unit)?,
     searchWidth: Dp,
 ) {
+    val addMenu: (@Composable (close: () -> Unit) -> Unit)? =
+        if (onSendForm == null) null else { close -> AddChoices(onAdd, onSendForm, close) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(Res.string.volunteers_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        AdminPageTitle(stringResource(Res.string.volunteers_title))
         CountBadge(total)
         Spacer(Modifier.weight(1f))
         PillSearchField(
@@ -186,116 +174,46 @@ private fun TopBar(
             placeholder = stringResource(Res.string.volunteers_search_hint),
             modifier = Modifier.width(searchWidth),
         )
-        AddButton(onAdd, onSendForm)
+        AdminAddButton(
+            label = stringResource(Res.string.volunteers_add),
+            onAdd = onAdd,
+            moreDescription = stringResource(Res.string.volunteers_add_more),
+            menu = addMenu,
+        )
     }
 }
 
-/** A number in a soft pill that rolls to its new value. */
+/** The two ways to add a volunteer when the sign-up form is available. */
+@Composable
+private fun AddChoices(onAdd: () -> Unit, onSendForm: () -> Unit, close: () -> Unit) {
+    DropdownMenuItem(text = { Text(stringResource(Res.string.portal_add_choice_fill)) }, onClick = { close(); onAdd() })
+    DropdownMenuItem(text = { Text(stringResource(Res.string.portal_add_choice_link)) }, onClick = { close(); onSendForm() })
+}
+
+/** The number of volunteers in a soft pill that rolls to its new value. */
 @Composable
 private fun CountBadge(count: Int) {
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(50), color = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer) {
-        RollingNumber(count, Modifier.padding(horizontal = 10.dp, vertical = 3.dp), MaterialTheme.typography.labelLarge)
+    Surface(shape = AdminShapes.pill, color = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer) {
+        RollingNumber(count, Modifier.padding(horizontal = 10.dp, vertical = 3.dp), MaterialTheme.typography.labelLarge, color = scheme.onPrimaryContainer)
     }
 }
 
 @Composable
-internal fun RollingNumber(value: Int, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelMedium) {
-    val motion = LocalShiftsMotion.current
-    AnimatedContent(
-        targetState = value,
-        modifier = modifier,
-        transitionSpec = {
-            if (!motion) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-            else {
-                val up = targetState > initialState
-                (slideInVertically(tween(220)) { if (up) it else -it } + fadeIn(tween(220))) togetherWith
-                    (slideOutVertically(tween(180)) { if (up) -it else it } + fadeOut(tween(160)))
-            }
-        },
-        label = "rollingNumber",
-    ) { shown ->
-        Text(shown.toString(), style = style, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}
-
-/** "Ajouter" fills in the form; the arrow next to it offers the sign-up form when the portal is on. */
-@Composable
-private fun AddButton(onAdd: () -> Unit, onSendForm: (() -> Unit)?) {
-    if (onSendForm == null) {
-        Button(onClick = onAdd, modifier = Modifier.height(44.dp)) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.volunteers_add))
-        }
-        return
-    }
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Row {
-            Button(
-                onClick = onAdd,
-                modifier = Modifier.height(44.dp),
-                shape = RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50, topEndPercent = 8, bottomEndPercent = 8),
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.volunteers_add))
-            }
-            Spacer(Modifier.width(2.dp))
-            val more = stringResource(Res.string.volunteers_add_more)
-            Button(
-                onClick = { open = true },
-                modifier = Modifier.height(44.dp).semantics { this.contentDescription = more },
-                contentPadding = PaddingValues(horizontal = 10.dp),
-                shape = RoundedCornerShape(topStartPercent = 8, bottomStartPercent = 8, topEndPercent = 50, bottomEndPercent = 50),
-            ) {
-                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-            }
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(Res.string.portal_add_choice_fill)) }, onClick = { open = false; onAdd() })
-            DropdownMenuItem(text = { Text(stringResource(Res.string.portal_add_choice_link)) }, onClick = { open = false; onSendForm() })
-        }
-    }
-}
-
-@Composable
-private fun FilterChips(
+private fun FilterPills(
     filters: List<VolunteerFilter>,
     selected: VolunteerFilter,
     model: VolunteersModel,
     onPick: (VolunteerFilter) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         filters.forEachIndexed { index, f ->
             if (index > 0 && f.group != filters[index - 1].group) Spacer(Modifier.width(6.dp))
-            FilterChip(f.label(), model.count(f), f == selected) { onPick(f) }
-        }
-    }
-}
-
-@Composable
-private fun FilterChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (selected) scheme.primary else scheme.surface, shiftsTween(200), label = "chipBg")
-    val fg by animateColorAsState(if (selected) scheme.onPrimary else scheme.onSurface, shiftsTween(200), label = "chipFg")
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = bg,
-        contentColor = fg,
-        border = BorderStroke(1.dp, if (selected) scheme.primary else scheme.outlineVariant),
-        modifier = Modifier.height(36.dp).semantics { this.selected = selected; role = Role.Tab },
-    ) {
-        Row(Modifier.padding(start = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
-            RollingNumber(count, Modifier.graphicsLayer { alpha = 0.75f }, MaterialTheme.typography.labelMedium)
+            AdminFilterPill(label = f.label(), selected = f == selected, onClick = { onPick(f) }, count = model.count(f))
         }
     }
 }
@@ -311,36 +229,6 @@ private fun VolunteerFilter.label(): String = when (this) {
     else -> rankLabel(rank!!)
 }
 
-@Composable
-private fun EmptyResult() {
-    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(stringResource(Res.string.volunteers_none_match), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    }
-}
-
-// ---------- Entrance motion ----------
-
-/**
- * Rows present when the page opens rise and fade in one after the other, so the page feels alive
- * without slowing anyone down. Rows that scroll in later, or any row when animations are off, show at once.
- */
-@Composable
-private fun Modifier.entrance(index: Int, openedAt: Long): Modifier {
-    val motion = LocalShiftsMotion.current
-    val animate = motion && index < 14 && System.currentTimeMillis() - openedAt < 500
-    val progress = remember { Animatable(if (animate) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (progress.value < 1f) {
-            delay(30L * index)
-            progress.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
-        }
-    }
-    return graphicsLayer {
-        alpha = progress.value
-        translationY = (1f - progress.value) * 18.dp.toPx()
-    }
-}
-
 // ---------- Computer: table ----------
 
 private object Col {
@@ -354,10 +242,16 @@ private object Col {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VolunteerTable(rows: List<VolunteerRow>, model: VolunteersModel, currencyCode: String, openedAt: Long, onOpen: (Volunteer) -> Unit) {
-    val motion = LocalShiftsMotion.current
+private fun VolunteerTable(rows: List<VolunteerRow>, model: VolunteersModel, currencyCode: String, replay: Any, onOpen: (Volunteer) -> Unit) {
+    val motion = adminMotionOn()
+    val entrance = rememberAdminEntrance(replay)
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f))
+                .padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 8.dp),
+        ) {
             HeaderCell(stringResource(Res.string.volunteers_col_volunteer), Col.Name)
             HeaderCell(stringResource(Res.string.volunteers_col_rank), Col.Rank)
             HeaderCell(stringResource(Res.string.volunteers_col_last_shift), Col.Last)
@@ -366,17 +260,16 @@ private fun VolunteerTable(rows: List<VolunteerRow>, model: VolunteersModel, cur
             Spacer(Modifier.width(16.dp))
             HeaderCell(stringResource(Res.string.volunteers_col_access), Col.Access)
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
-            items(rows, key = { it.volunteer.id }) { row ->
-                val index = rows.indexOf(row)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = adminListPadding(horizontal = 8.dp, top = 4.dp, bottomExtra = 8.dp)) {
+            itemsIndexed(rows, key = { _, row -> row.volunteer.id }) { index, row ->
                 Row(
                     Modifier
                         .then(if (motion) Modifier.animateItem() else Modifier)
-                        .entrance(index, openedAt)
+                        .adminEntrance(index, replay, entrance)
                         .fillMaxWidth()
                         .heightIn(min = 60.dp)
-                        .rowHighlight(selected = false, shape = RoundedCornerShape(14.dp)) { onOpen(row.volunteer) }
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .rowHighlight(selected = false, shape = AdminShapes.row) { onOpen(row.volunteer) }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(Modifier.weight(Col.Name), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -416,27 +309,23 @@ private fun RowScope.HeaderCell(text: String, weight: Float, align: TextAlign = 
     )
 }
 
+/** Card or portal: a filled pill when the volunteer has it, an outlined one when not. */
 @Composable
 private fun AccessPill(icon: ImageVector, label: String, on: Boolean) {
     val scheme = MaterialTheme.colorScheme
+    val fg = if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) scheme.secondaryContainer else scheme.surfaceVariant.copy(alpha = 0.6f)).padding(horizontal = 7.dp, vertical = 3.dp),
+        Modifier
+            .then(
+                if (on) Modifier.background(scheme.primaryContainer, AdminShapes.pill)
+                else Modifier.border(BorderStroke(1.dp, scheme.outline.copy(alpha = 0.6f)), AdminShapes.pill),
+            )
+            .padding(horizontal = 9.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            modifier = Modifier.size(14.dp),
-            tint = if (on) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-        )
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            color = if (on) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-            textDecoration = if (on) TextDecoration.None else TextDecoration.LineThrough,
-        )
+        Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = fg)
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = fg, maxLines = 1)
     }
 }
 
@@ -471,41 +360,39 @@ private fun lastShift(row: VolunteerRow, model: VolunteersModel): String =
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VolunteerCards(rows: List<VolunteerRow>, model: VolunteersModel, currencyCode: String, openedAt: Long, onOpen: (Volunteer) -> Unit) {
-    val motion = LocalShiftsMotion.current
+private fun VolunteerCards(rows: List<VolunteerRow>, model: VolunteersModel, currencyCode: String, replay: Any, onOpen: (Volunteer) -> Unit, modifier: Modifier) {
+    val motion = adminMotionOn()
+    val entrance = rememberAdminEntrance(replay)
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = adminListPadding(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(AdminRowSpacing),
     ) {
-        items(rows, key = { it.volunteer.id }) { row ->
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                modifier = Modifier.then(if (motion) Modifier.animateItem() else Modifier).entrance(rows.indexOf(row), openedAt),
+        itemsIndexed(rows, key = { _, row -> row.volunteer.id }) { index, row ->
+            AdminRowCard(
+                Modifier.then(if (motion) Modifier.animateItem() else Modifier).adminEntrance(index, replay, entrance),
+                onClick = { onOpen(row.volunteer) },
             ) {
-                CompactRow(row, model, currencyCode, Modifier.rowHighlight(false) { onOpen(row.volunteer) }.padding(12.dp), avatar = 44.dp)
+                RowContent(row, model, currencyCode, avatar = 44.dp)
             }
         }
     }
 }
 
+/** Avatar, name, rank and last shift, credits on the right: one row of the phone and tablet lists. */
 @Composable
-private fun CompactRow(row: VolunteerRow, model: VolunteersModel, currencyCode: String, modifier: Modifier, avatar: Dp) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Avatar(row.volunteer, avatar)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(row.volunteer.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                RankChip(row.rank)
-                Text(lastShift(row, model), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+private fun RowScope.RowContent(row: VolunteerRow, model: VolunteersModel, currencyCode: String, avatar: Dp) {
+    Avatar(row.volunteer, avatar)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(row.volunteer.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RankChip(row.rank)
+            Text(lastShift(row, model), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Credits(row.balance, currencyCode)
     }
+    Credits(row.balance, currencyCode)
 }
 
 // ---------- Phone ----------
@@ -515,66 +402,71 @@ private fun CompactRow(row: VolunteerRow, model: VolunteersModel, currencyCode: 
 private fun PhoneList(
     model: VolunteersModel,
     rows: List<VolunteerRow>,
-    filters: List<VolunteerFilter>,
     filter: VolunteerFilter,
-    onFilter: (VolunteerFilter) -> Unit,
     query: String,
     onQuery: (String) -> Unit,
+    filterBar: @Composable () -> Unit,
     currencyCode: String,
-    openedAt: Long,
     pending: @Composable (isPhone: Boolean) -> Unit,
     onOpen: (Volunteer) -> Unit,
     onAdd: () -> Unit,
     onSendForm: (() -> Unit)?,
 ) {
-    val motion = LocalShiftsMotion.current
+    val motion = adminMotionOn()
     val listState = rememberLazyListState()
-    val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-    var addMenu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize()) {
+    val entrance = rememberAdminEntrance(filter)
+    Column(Modifier.fillMaxSize()) {
+        AdminPhoneHeader(
+            title = stringResource(Res.string.volunteers_title),
+            titleTrailing = { CountBadge(model.rows.size) },
+            actions = { PhoneAddAction(onAdd, onSendForm) },
+            below = {
+                PillSearchField(
+                    value = query,
+                    onValueChange = onQuery,
+                    placeholder = stringResource(Res.string.volunteers_search_hint),
+                    height = AdminPhoneControlHeight,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                filterBar()
+            },
+        )
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = adminListPadding(horizontal = 12.dp, top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(AdminRowSpacing),
         ) {
-            item(key = "header") {
-                Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(stringResource(Res.string.volunteers_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        CountBadge(model.rows.size)
-                    }
-                    PillSearchField(value = query, onValueChange = onQuery, placeholder = stringResource(Res.string.volunteers_search_hint), modifier = Modifier.fillMaxWidth())
-                    pending(true)
-                    FilterChips(filters, filter, model, onFilter)
-                    Spacer(Modifier.height(2.dp))
-                }
-            }
+            item(key = "pending") { pending(true) }
             if (rows.isEmpty()) {
-                item(key = "empty") { GlassCard(Modifier.fillMaxWidth().height(160.dp)) { EmptyResult() } }
+                item(key = "empty") { AdminEmptyState(stringResource(Res.string.volunteers_none_match)) }
             }
-            items(rows, key = { it.volunteer.id }) { row ->
-                GlassCard(
-                    Modifier.then(if (motion) Modifier.animateItem() else Modifier).entrance(rows.indexOf(row), openedAt).fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    alpha = 0.94f,
+            itemsIndexed(rows, key = { _, row -> row.volunteer.id }) { index, row ->
+                AdminRowCard(
+                    Modifier.then(if (motion) Modifier.animateItem() else Modifier).adminEntrance(index, filter, entrance),
+                    onClick = { onOpen(row.volunteer) },
                 ) {
-                    CompactRow(row, model, currencyCode, Modifier.rowHighlight(false) { onOpen(row.volunteer) }.heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp), avatar = 40.dp)
+                    RowContent(row, model, currencyCode, avatar = 40.dp)
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
-            ExtendedFloatingActionButton(
-                onClick = { if (onSendForm != null) addMenu = true else onAdd() },
-                expanded = expanded,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(Res.string.volunteers_add)) },
-            )
-            if (onSendForm != null) {
-                DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.portal_add_choice_fill)) }, onClick = { addMenu = false; onAdd() })
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.portal_add_choice_link)) }, onClick = { addMenu = false; onSendForm() })
-                }
+    }
+}
+
+/** "Ajouter" of the phone header; with the sign-up form available it first asks how. */
+@Composable
+private fun PhoneAddAction(onAdd: () -> Unit, onSendForm: (() -> Unit)?) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        AdminHeaderAction(
+            icon = Icons.Default.Add,
+            description = stringResource(Res.string.volunteers_add),
+            onClick = { if (onSendForm != null) menu = true else onAdd() },
+            primary = true,
+        )
+        if (onSendForm != null) {
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                AddChoices(onAdd, onSendForm) { menu = false }
             }
         }
     }

@@ -173,7 +173,14 @@ import com.eventmanager.app.ui.components.PortalInvitesDialog
 import com.eventmanager.app.ui.components.grantDaysText
 import com.eventmanager.app.ui.components.portalHolderTexts
 import com.eventmanager.app.ui.components.rememberGuestFormsEnabled
-import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
+import com.eventmanager.app.ui.components.admin.AdminEasing
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.barEnter
+import com.eventmanager.app.ui.components.admin.barExit
+import com.eventmanager.app.ui.components.admin.positiveColor
 import com.eventmanager.app.ui.screens.shifts.ShiftsData
 import com.eventmanager.app.ui.screens.shifts.ShiftsLocale
 import com.eventmanager.app.ui.screens.shifts.nightShort
@@ -256,8 +263,8 @@ internal fun ProfileChip(text: String) {
         fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSecondaryContainer,
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f))
+            .clip(AdminShapes.pill)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }
@@ -270,18 +277,11 @@ private fun StateDot(text: String, on: Boolean) {
             Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(if (on) positiveColor() else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                .background(if (on) positiveColor() else MaterialTheme.colorScheme.outline),
         )
         Text(text, style = MaterialTheme.typography.bodyMedium, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-
-/** Green for money in and things that are on, readable on light and dark themes. */
-@Composable
-internal fun positiveColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFF2E7D4F) else Color(0xFF7BD89F)
-
-private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
 private fun stripEmoji(text: String): String = text.trimStart { !it.isLetterOrDigit() && it != '+' }.trim()
 
@@ -342,7 +342,7 @@ internal fun ProfileBenefits(
     val entriesCard: @Composable (Modifier) -> Unit = { m ->
         ProfileCard(m, title = stringResource(Res.string.profile_entries_left)) {
             groups.forEachIndexed { i, group ->
-                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                if (i > 0) HorizontalDivider(color = adminBorderColor())
                 EntryGroupLine(group.totalRemaining, group.invites, onConfirm = onConfirmEntry?.let { confirm ->
                     group.jobs.firstOrNull()?.let { job -> { confirm(job, group.invites) } }
                 })
@@ -369,7 +369,7 @@ internal fun ProfileBenefits(
 
 @Composable
 private fun EntryGroupLine(remaining: Int, invites: Int, onConfirm: (() -> Unit)?) {
-    val motion = LocalShiftsMotion.current
+    val motion = adminMotionOn()
     val scope = rememberCoroutineScope()
     var confirming by remember { mutableStateOf(false) }
     var celebrate by remember { mutableStateOf(false) }
@@ -382,7 +382,7 @@ private fun EntryGroupLine(remaining: Int, invites: Int, onConfirm: (() -> Unit)
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            AnimatedVisibility(visible = celebrate, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visible = celebrate, enter = fadeIn(adminTween(200)), exit = fadeOut(adminTween(160))) {
                 PoppingCheck(animate = motion, diameter = 36.dp)
             }
         }
@@ -545,7 +545,7 @@ internal fun ProfileAccountTab(
             var all by remember { mutableStateOf(false) }
             val shown = if (all) ledger else ledger.take(8)
             shown.forEachIndexed { i, t ->
-                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                if (i > 0) HorizontalDivider(color = adminBorderColor())
                 TransferRow(t, currencyCode)
             }
             if (!all && ledger.size > shown.size) {
@@ -657,10 +657,10 @@ internal fun balanceHistory(newestFirst: List<AccountTransfer>, balance: Double)
 @Composable
 internal fun BalanceHistoryChart(points: List<Pair<Long, Double>>, currencyCode: String) {
     if (points.isEmpty()) return
-    val motion = LocalShiftsMotion.current
+    val motion = adminMotionOn()
     val progress = remember(points) { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(points, motion) {
-        if (motion) progress.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) else progress.snapTo(1f)
+        if (motion) progress.animateTo(1f, tween(900, easing = AdminEasing)) else progress.snapTo(1f)
     }
     val scheme = MaterialTheme.colorScheme
     val line = scheme.primary
@@ -886,7 +886,7 @@ private fun PortalBlock(viewModel: EventManagerViewModel, actions: PortalAccessA
     val googleEnabled by viewModel.volunteerPortalGoogleEnabled.collectAsState()
     val conflicts by viewModel.portalAddressConflicts.collectAsState()
     val state = holder.portalUiState
-    val motion = LocalShiftsMotion.current
+    val motion = adminMotionOn()
 
     AccessBlock(
         stringResource(Res.string.profile_portal),
@@ -919,8 +919,8 @@ private fun PortalBlock(viewModel: EventManagerViewModel, actions: PortalAccessA
         if (state != PortalUiState.NONE && googleEnabled) {
             AnimatedVisibility(
                 visible = editGoogle,
-                enter = if (motion) expandVertically() + fadeIn() else fadeIn(tween(0)),
-                exit = if (motion) shrinkVertically() + fadeOut() else fadeOut(tween(0)),
+                enter = barEnter(motion),
+                exit = barExit(motion),
             ) {
                 PortalGoogleAccountRow(viewModel, actions, texts)
             }

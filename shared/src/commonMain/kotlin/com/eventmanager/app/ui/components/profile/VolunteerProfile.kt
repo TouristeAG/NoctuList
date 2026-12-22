@@ -114,7 +114,11 @@ import com.eventmanager.app.ui.components.settings.certificate.CertificateReview
 import com.eventmanager.app.ui.components.settings.certificate.CertificateReviewModel
 import com.eventmanager.app.ui.components.settings.certificate.CertificateReviewTarget
 import com.eventmanager.app.ui.components.settings.certificate.rememberCertificateReviewActive
-import com.eventmanager.app.ui.screens.shifts.LocalShiftsMotion
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminFieldColor
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.barEnter
+import com.eventmanager.app.ui.components.admin.barExit
 import com.eventmanager.app.ui.screens.shifts.MonthBars
 import com.eventmanager.app.ui.screens.shifts.RankChip
 import com.eventmanager.app.ui.screens.shifts.ShiftEditor
@@ -285,7 +289,7 @@ fun VolunteerProfile(
                 ProfileQuickAction(Icons.Default.AccountBalanceWallet, stringResource(Res.string.volunteers_col_credits), { tab = "account" }, Modifier.weight(1f))
                 ProfileQuickAction(Icons.Default.Edit, stringResource(Res.string.edit), { onEdit(volunteer) }, Modifier.weight(1f))
             } else {
-                OutlinedButton(onClick = { onEdit(volunteer) }) {
+                OutlinedButton(onClick = { onEdit(volunteer) }, colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = adminFieldColor())) {
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(Res.string.edit))
@@ -303,17 +307,15 @@ fun VolunteerProfile(
     )
 
     if (addShift && viewModel != null) {
-        CompositionLocalProvider(LocalShiftsMotion provides LocalShiftsMotion.current) {
-            ShiftsAddDialog(
-                data = data,
-                initialDay = null,
-                initialVolunteer = volunteer,
-                driveImportAvailable = false,
-                onAddOne = { viewModel.addJob(it) },
-                onAddMany = { list, done -> viewModel.importJobs(list, done) },
-                onDismiss = { addShift = false },
-            )
-        }
+        ShiftsAddDialog(
+            data = data,
+            initialDay = null,
+            initialVolunteer = volunteer,
+            driveImportAvailable = false,
+            onAddOne = { viewModel.addJob(it) },
+            onAddMany = { list, done -> viewModel.importJobs(list, done) },
+            onDismiss = { addShift = false },
+        )
     }
     if (nfcDialog) {
         AddNfcUidDialog(
@@ -369,7 +371,7 @@ private fun Overview(
                 val wide = maxWidth >= 560.dp
                 Column {
                     jobs.take(4).forEach { job ->
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(color = adminBorderColor())
                         ShiftTableRow(job, data, data.configOf(job), wide)
                     }
                 }
@@ -394,21 +396,21 @@ private fun ShiftsTab(volunteer: Volunteer, jobs: List<Job>, data: ShiftsData, o
             return@ProfileCard
         }
         var open by remember { mutableStateOf<Long?>(null) }
-        val motion = LocalShiftsMotion.current
+        val motion = adminMotionOn()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wide = maxWidth >= 560.dp
             Column {
                 if (wide) ShiftTableHeader(trailingSpace = canEdit)
                 jobs.forEach { job ->
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    HorizontalDivider(color = adminBorderColor())
                     ShiftTableRow(
                         job, data, data.configOf(job), wide,
                         trailing = if (canEdit) ({ ShiftEditButton(open == job.id) { open = if (open == job.id) null else job.id } }) else null,
                     )
                     AnimatedVisibility(
                         visible = open == job.id,
-                        enter = if (motion) expandVertically() + fadeIn() else fadeIn(androidx.compose.animation.core.snap()),
-                        exit = if (motion) shrinkVertically() + fadeOut() else fadeOut(androidx.compose.animation.core.snap()),
+                        enter = barEnter(motion),
+                        exit = barExit(motion),
                     ) {
                         Box(Modifier.padding(vertical = 8.dp)) { ShiftEditor(job, data, onUpdate) }
                     }
