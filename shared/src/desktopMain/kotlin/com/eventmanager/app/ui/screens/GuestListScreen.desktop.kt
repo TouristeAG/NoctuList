@@ -73,6 +73,26 @@ import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminConfirmDialog
+import com.eventmanager.app.ui.components.admin.AdminDialogButton
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.positiveColor
+import com.eventmanager.app.ui.components.admin.MainSwitch
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.fadeThrough
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Description
+import com.eventmanager.app.ui.components.admin.AdminMenu
+import com.eventmanager.app.ui.components.admin.AdminMenuItem
+import com.eventmanager.app.ui.components.admin.AdminMenuDivider
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Delete
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -511,19 +531,16 @@ actual fun GuestListScreen(
     }
 
     guestToDelete?.let { guest ->
-        AlertDialog(
-            onDismissRequest = { guestToDelete = null },
-            title = { Text(stringResource(Res.string.delete_guest)) },
-            text = { Text(guest.name) },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDeleteGuest(guest)
-                    guestToDelete = null
-                }) { Text(stringResource(Res.string.delete)) }
+        AdminConfirmDialog(
+            title = stringResource(Res.string.delete_guest),
+            items = listOf(guest.name),
+            confirmLabel = stringResource(Res.string.delete),
+            danger = true,
+            onConfirm = {
+                onDeleteGuest(guest)
+                guestToDelete = null
             },
-            dismissButton = {
-                TextButton(onClick = { guestToDelete = null }) { Text(stringResource(Res.string.cancel)) }
-            }
+            onDismiss = { guestToDelete = null },
         )
     }
 
@@ -791,14 +808,18 @@ private fun GuestListRow(
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = "Actions")
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.edit)) },
-                            onClick = { menuOpen = false; onEdit() }
+                    AdminMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        AdminMenuItem(
+                            text = stringResource(Res.string.edit),
+                            onClick = { menuOpen = false; onEdit() },
+                            icon = Icons.Default.Edit,
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.delete)) },
-                            onClick = { menuOpen = false; onDelete() }
+                        AdminMenuDivider()
+                        AdminMenuItem(
+                            text = stringResource(Res.string.delete),
+                            onClick = { menuOpen = false; onDelete() },
+                            icon = Icons.Outlined.Delete,
+                            danger = true,
                         )
                     }
                 }
@@ -878,162 +899,137 @@ private fun DesktopTemporaryGuestsTimelineDialog(
         mutableStateOf(if (temporaryFeaturesEnabled) tabTonight else tabFuture)
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Card(modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp, max = 640.dp)) {
-            Column(Modifier.fillMaxSize().padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(Res.string.temp_guest_timeline_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
+    val tabs = buildList {
+        if (temporaryFeaturesEnabled) add(tabTonight to stringResource(Res.string.temp_guest_tab_tonight))
+        add(tabFuture to stringResource(Res.string.temp_guest_tab_future))
+        add(tabHistory to stringResource(Res.string.temp_guest_tab_history))
+    }
+    AdminDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.temp_guest_timeline_title),
+        maxWidth = 620.dp,
+        scrollable = false,
+    ) {
+        MainSwitch(tabs, selectedTab, { selectedTab = it }, Modifier.fillMaxWidth(), segmentWidth = null)
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp, max = 460.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (temporaryFeaturesEnabled && selectedTab == tabTonight) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AdminShapes.row,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                stringResource(Res.string.temp_guest_tonight_title),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                            Text(
+                                stringResource(Res.string.temp_guest_tonight_tracking),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                            Text(
+                                stringResource(
+                                    Res.string.temp_guest_validated_count,
+                                    tonightEntered.size,
+                                    tonightTotal,
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                        }
+                    }
                 }
-                Spacer(Modifier.height(8.dp))
-                TabRow(selectedTabIndex = selectedTab) {
-                    if (temporaryFeaturesEnabled) {
-                        Tab(
-                            selected = selectedTab == tabTonight,
-                            onClick = { selectedTab = tabTonight },
-                            text = { Text(stringResource(Res.string.temp_guest_tab_tonight)) },
+                item {
+                    Text(
+                        stringResource(Res.string.temp_guest_section_validated),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (tonightEntered.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(Res.string.temp_guest_none_validated),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Tab(
-                        selected = selectedTab == tabFuture,
-                        onClick = { selectedTab = tabFuture },
-                        text = { Text(stringResource(Res.string.temp_guest_tab_future)) },
-                    )
-                    Tab(
-                        selected = selectedTab == tabHistory,
-                        onClick = { selectedTab = tabHistory },
-                        text = { Text(stringResource(Res.string.temp_guest_tab_history)) },
+                } else {
+                    items(tonightEntered, key = { "entered_${it.id}_${it.nanoId}" }) { guest ->
+                        DesktopTimelineGuestRow(
+                            guest = guest,
+                            zone = zone,
+                            dateFormatter = dateFormatter,
+                            onClick = onGuestClick,
+                            showEntryValidation = true,
+                        )
+                    }
+                }
+                item { Spacer(Modifier.height(8.dp)) }
+                item {
+                    Text(
+                        stringResource(Res.string.temp_guest_section_remaining),
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (temporaryFeaturesEnabled && selectedTab == tabTonight) {
-                        item {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                ),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        stringResource(Res.string.temp_guest_tonight_title),
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    )
-                                    Text(
-                                        stringResource(Res.string.temp_guest_tonight_tracking),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    )
-                                    Text(
-                                        stringResource(
-                                            Res.string.temp_guest_validated_count,
-                                            tonightEntered.size,
-                                            tonightTotal,
-                                        ),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    )
-                                }
-                            }
-                        }
-                        item {
-                            Text(
-                                stringResource(Res.string.temp_guest_section_validated),
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        if (tonightEntered.isEmpty()) {
-                            item {
-                                Text(
-                                    stringResource(Res.string.temp_guest_none_validated),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        } else {
-                            items(tonightEntered, key = { "entered_${it.id}_${it.nanoId}" }) { guest ->
-                                DesktopTimelineGuestRow(
-                                    guest = guest,
-                                    zone = zone,
-                                    dateFormatter = dateFormatter,
-                                    onClick = onGuestClick,
-                                    showEntryValidation = true,
-                                )
-                            }
-                        }
-                        item { Spacer(Modifier.height(8.dp)) }
-                        item {
-                            Text(
-                                stringResource(Res.string.temp_guest_section_remaining),
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        if (tonightRemaining.isEmpty()) {
-                            item {
-                                Text(
-                                    stringResource(Res.string.temp_guest_none_remaining),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        } else {
-                            items(tonightRemaining, key = { "remain_${it.id}_${it.nanoId}" }) { guest ->
-                                DesktopTimelineGuestRow(guest, zone, dateFormatter, onGuestClick)
-                            }
-                        }
-                    } else if (selectedTab == tabFuture) {
-                        item {
-                            Text(
-                                "${stringResource(Res.string.temp_guest_section_upcoming)} (${futureGuests.size})",
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        if (futureGuests.isEmpty()) {
-                            item {
-                                Text(
-                                    stringResource(Res.string.temp_guest_none_upcoming),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        } else {
-                            items(futureGuests, key = { "future_${it.id}_${it.temporaryEventDate}" }) { guest ->
-                                DesktopTimelineGuestRow(guest, zone, dateFormatter, onGuestClick)
-                            }
-                        }
-                    } else {
-                        item {
-                            Text(
-                                "${stringResource(Res.string.temp_guest_section_past)} (${pastGuests.size})",
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        if (pastGuests.isEmpty()) {
-                            item {
-                                Text(
-                                    stringResource(Res.string.temp_guest_none_past),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        } else {
-                            items(pastGuests, key = { "past_${it.id}_${it.temporaryEventDate}" }) { guest ->
-                                DesktopTimelineGuestRow(guest, zone, dateFormatter, onGuestClick)
-                            }
-                        }
+                if (tonightRemaining.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(Res.string.temp_guest_none_remaining),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    items(tonightRemaining, key = { "remain_${it.id}_${it.nanoId}" }) { guest ->
+                        DesktopTimelineGuestRow(guest, zone, dateFormatter, onGuestClick)
+                    }
+                }
+            } else if (selectedTab == tabFuture) {
+                item {
+                    Text(
+                        "${stringResource(Res.string.temp_guest_section_upcoming)} (${futureGuests.size})",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (futureGuests.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(Res.string.temp_guest_none_upcoming),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    items(futureGuests, key = { "future_${it.id}_${it.temporaryEventDate}" }) { guest ->
+                        DesktopTimelineGuestRow(guest, zone, dateFormatter, onGuestClick)
+                    }
+                }
+            } else {
+                item {
+                    Text(
+                        "${stringResource(Res.string.temp_guest_section_past)} (${pastGuests.size})",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (pastGuests.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(Res.string.temp_guest_none_past),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    items(pastGuests, key = { "past_${it.id}_${it.temporaryEventDate}" }) { guest ->
+                        DesktopTimelineGuestRow(guest, zone, dateFormatter, onGuestClick)
                     }
                 }
             }
@@ -1054,18 +1050,21 @@ private fun DesktopTimelineGuestRow(
         Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
     }
     val entryTimeText = temporaryEntryValidatedLabel(guest)
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable { onClick(guest) },
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    androidx.compose.material3.Surface(
+        onClick = { onClick(guest) },
+        modifier = Modifier.fillMaxWidth(),
+        shape = AdminShapes.row,
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, adminBorderColor()),
     ) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showEntryValidation) {
                     Icon(
                         Icons.Default.CheckCircle,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.tertiary,
+                        tint = positiveColor(),
                     )
                 }
                 Text(guest.name, fontWeight = FontWeight.SemiBold)
@@ -1141,222 +1140,218 @@ private fun DesktopAddGuestDialog(
         temporaryArtist.trim().isNotEmpty() &&
         trimmedTempEntries.isNotEmpty()
 
-    Dialog(onDismissRequest = onDismiss) {
-        Card(modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
-            Column(Modifier.fillMaxWidth()) {
-                Text(
-                    stringResource(Res.string.add_guest),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(16.dp)
-                )
-                TabRow(selectedTabIndex = selectedTab) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = { Text(stringResource(Res.string.add_guest_tab_permanent)) }
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = { Text(stringResource(Res.string.add_guest_tab_temporary)) }
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+    AdminDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.add_guest),
+        maxWidth = 560.dp,
+        actions = {
+            CancelAction()
+            Action(
+                text = stringResource(Res.string.add),
+                enabled = if (selectedTab == 0) name.isNotBlank() && selectedVenueName != null else temporaryFormValid,
+                onClick = {
+                    close {
                     if (selectedTab == 0) {
-                        if (onSendSignupForm != null) {
-                            OutlinedButton(onClick = onSendSignupForm, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(Res.string.portal_add_choice_link))
-                            }
-                        }
-                        OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.name)) }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(email, { email = it }, label = { Text(stringResource(Res.string.email)) }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(phone, { phone = it }, label = { Text(stringResource(Res.string.phone)) }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(invitations, { invitations = it }, label = { Text(stringResource(Res.string.invitations)) }, modifier = Modifier.fillMaxWidth())
-                        GuestVenueDropdownField(
-                            venues = venues,
-                            selectedVenueName = selectedVenueName,
-                            onVenueSelected = { selectedVenueName = it },
-                            modifier = Modifier.fillMaxWidth(),
+                        val defaultVenue = activeVenues.firstOrNull()?.name ?: "GROOVE"
+                        onConfirmPermanent(
+                            Guest(
+                                name = name.trim(),
+                                email = email.trim(),
+                                phoneNumber = phone.trim(),
+                                invitations = invitations.toIntOrNull() ?: 0,
+                                venueName = selectedVenueName ?: defaultVenue,
+                                notes = notes.trim(),
+                                barDiscountPercent = if (barDiscountEnabled) barDiscount.toIntOrNull() ?: 0 else 0
+                            ),
+                            pendingPhotoBytes,
+                            portalAccessToggle && email.isNotBlank() && createPortalAccess,
                         )
-                        OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(Res.string.notes)) }, modifier = Modifier.fillMaxWidth())
-                        if (barDiscountEnabled) {
-                            GuestBarDiscountField(barDiscount, { barDiscount = it })
-                        }
-                        ProfilePhotoFormPicker(
-                            enabled = profilePhotosEnabled,
-                            currentUrl = "",
-                            name = name,
-                            pendingBytes = pendingPhotoBytes,
-                            onPicked = { pendingPhotoBytes = it },
-                            onClearPending = { pendingPhotoBytes = null },
-                        )
-                        if (portalAccessToggle && email.isNotBlank()) {
-                            PortalAccessToggleRow(
-                                checked = createPortalAccess,
-                                onCheckedChange = { createPortalAccess = it },
-                                enabled = true,
-                                title = stringResource(Res.string.portal_guest_create_access_toggle),
-                                description = stringResource(Res.string.portal_guest_create_access_toggle_desc),
-                            )
-                        }
                     } else {
-                        if (guestFormsEnabled) {
-                            OutlinedButton(
-                                onClick = onCreateForm,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(Res.string.guest_form_create))
-                            }
-                        }
-                        EventDatePickerField(
-                            selectedDateMillis = temporaryEventDateMillis,
-                            onDateSelected = { temporaryEventDateMillis = it },
-                        )
-                        OutlinedTextField(
-                            temporaryArtist,
-                            { temporaryArtist = it },
-                            label = { Text(stringResource(Res.string.temp_guest_artist_label)) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            temporaryEmergencyPhone,
-                            { temporaryEmergencyPhone = it },
-                            label = { Text(stringResource(Res.string.temp_guest_contact_phone_label)) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (temporaryFeaturesEnabled) {
-                            OutlinedTextField(
-                                temporaryContactEmail,
-                                { temporaryContactEmail = it },
-                                label = { Text(stringResource(Res.string.temp_guest_contact_email_label)) },
-                                supportingText = {
-                                    Text(stringResource(Res.string.temp_guest_contact_email_hint))
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        temporaryGuestNames.forEachIndexed { index, guestNameValue ->
-                            TemporaryGuestNameCard(
-                                name = guestNameValue,
-                                onNameChange = { temporaryGuestNames[index] = it },
-                                label = if (index == 0) {
-                                    stringResource(Res.string.name)
+                        val millis = temporaryEventDateMillis ?: return@close
+                        onConfirmTemporary(
+                            ManualTemporaryGuestBatch(
+                                eventDateMillis = millis,
+                                artistName = temporaryArtist.trim(),
+                                emergencyContactPhone = temporaryEmergencyPhone.trim(),
+                                comments = temporaryComments.trim(),
+                                guests = trimmedTempEntries,
+                                venueName = temporaryVenueName.orEmpty(),
+                                contactEmail = temporaryContactEmail.trim(),
+                                barDiscountPercent = if (barDiscountEnabled) {
+                                    temporaryBarDiscount.toIntOrNull() ?: 0
                                 } else {
-                                    stringResource(Res.string.add_guest_additional_name_label, index + 1)
-                                },
-                                venueAccesses = selectedVenueAccesses,
-                                selectedAccessIds = temporaryGuestAccessIds.getOrElse(index) { emptySet() },
-                                onToggleAccess = { accessId ->
-                                    val current = temporaryGuestAccessIds.getOrElse(index) { emptySet() }
-                                    temporaryGuestAccessIds[index] = if (current.contains(accessId)) {
-                                        current - accessId
-                                    } else {
-                                        current + accessId
-                                    }
-                                },
-                                onRemove = if (index > 0) {
-                                    {
-                                        if (temporaryGuestNames.size > 1) {
-                                            temporaryGuestNames.removeAt(index)
-                                            temporaryGuestAccessIds.removeAt(index)
-                                        }
-                                    }
-                                } else {
-                                    null
+                                    0
                                 },
                             )
-                        }
-                        TextButton(
-                            onClick = {
-                                temporaryGuestNames.add("")
-                                temporaryGuestAccessIds.add(emptySet())
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(Res.string.add_guest_add_another_name))
-                        }
-                        if (temporaryFeaturesEnabled) {
-                            TemporaryGuestVenueDropdown(
-                                venues = venues,
-                                selectedVenueName = temporaryVenueName,
-                                onVenueSelected = { picked ->
-                                    if (picked != temporaryVenueName) {
-                                        temporaryGuestAccessIds.indices.forEach {
-                                            temporaryGuestAccessIds[it] = emptySet()
-                                        }
-                                    }
-                                    temporaryVenueName = picked
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        OutlinedTextField(
-                            temporaryComments,
-                            { temporaryComments = it },
-                            label = { Text(stringResource(Res.string.notes)) },
-                            modifier = Modifier.fillMaxWidth()
                         )
-                        if (barDiscountEnabled) {
-                            GuestBarDiscountField(temporaryBarDiscount, { temporaryBarDiscount = it })
-                        }
                     }
+                    }
+                },
+            )
+        },
+    ) {
+        MainSwitch(
+            options = listOf(0 to stringResource(Res.string.add_guest_tab_permanent), 1 to stringResource(Res.string.add_guest_tab_temporary)),
+            selected = selectedTab,
+            onSelect = { selectedTab = it },
+            modifier = Modifier.fillMaxWidth(),
+            segmentWidth = null,
+        )
+        val motion = adminMotionOn()
+        AnimatedContent(targetState = selectedTab, transitionSpec = { fadeThrough(motion) }, label = "addGuestTab") { tab ->
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (tab == 0) {
+                if (onSendSignupForm != null) {
+                    AdminDialogButton(
+                        text = stringResource(Res.string.portal_add_choice_link),
+                        onClick = onSendSignupForm,
+                        modifier = Modifier.fillMaxWidth(),
+                        kind = AdminButtonKind.Secondary,
+                        icon = Icons.Outlined.Email,
+                    )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-                    Spacer(Modifier.width(8.dp))
-                    Button(
-                        onClick = {
-                            if (selectedTab == 0) {
-                                val defaultVenue = activeVenues.firstOrNull()?.name ?: "GROOVE"
-                                onConfirmPermanent(
-                                    Guest(
-                                        name = name.trim(),
-                                        email = email.trim(),
-                                        phoneNumber = phone.trim(),
-                                        invitations = invitations.toIntOrNull() ?: 0,
-                                        venueName = selectedVenueName ?: defaultVenue,
-                                        notes = notes.trim(),
-                                        barDiscountPercent = if (barDiscountEnabled) barDiscount.toIntOrNull() ?: 0 else 0
-                                    ),
-                                    pendingPhotoBytes,
-                                    portalAccessToggle && email.isNotBlank() && createPortalAccess,
-                                )
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.name)) }, modifier = Modifier.fillMaxWidth(), shape = AdminFieldShape, colors = adminTextFieldColors())
+                OutlinedTextField(email, { email = it }, label = { Text(stringResource(Res.string.email)) }, modifier = Modifier.fillMaxWidth(), shape = AdminFieldShape, colors = adminTextFieldColors())
+                OutlinedTextField(phone, { phone = it }, label = { Text(stringResource(Res.string.phone)) }, modifier = Modifier.fillMaxWidth(), shape = AdminFieldShape, colors = adminTextFieldColors())
+                OutlinedTextField(invitations, { invitations = it }, label = { Text(stringResource(Res.string.invitations)) }, modifier = Modifier.fillMaxWidth(), shape = AdminFieldShape, colors = adminTextFieldColors())
+                GuestVenueDropdownField(
+                    venues = venues,
+                    selectedVenueName = selectedVenueName,
+                    onVenueSelected = { selectedVenueName = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(Res.string.notes)) }, modifier = Modifier.fillMaxWidth(), shape = AdminFieldShape, colors = adminTextFieldColors())
+                if (barDiscountEnabled) {
+                    GuestBarDiscountField(barDiscount, { barDiscount = it })
+                }
+                ProfilePhotoFormPicker(
+                    enabled = profilePhotosEnabled,
+                    currentUrl = "",
+                    name = name,
+                    pendingBytes = pendingPhotoBytes,
+                    onPicked = { pendingPhotoBytes = it },
+                    onClearPending = { pendingPhotoBytes = null },
+                )
+                if (portalAccessToggle && email.isNotBlank()) {
+                    PortalAccessToggleRow(
+                        checked = createPortalAccess,
+                        onCheckedChange = { createPortalAccess = it },
+                        enabled = true,
+                        title = stringResource(Res.string.portal_guest_create_access_toggle),
+                        description = stringResource(Res.string.portal_guest_create_access_toggle_desc),
+                    )
+                }
+            } else {
+                if (guestFormsEnabled) {
+                    AdminDialogButton(
+                        text = stringResource(Res.string.guest_form_create),
+                        onClick = onCreateForm,
+                        modifier = Modifier.fillMaxWidth(),
+                        kind = AdminButtonKind.Secondary,
+                        icon = Icons.Outlined.Description,
+                    )
+                }
+                EventDatePickerField(
+                    selectedDateMillis = temporaryEventDateMillis,
+                    onDateSelected = { temporaryEventDateMillis = it },
+                )
+                OutlinedTextField(
+                    temporaryArtist,
+                    { temporaryArtist = it },
+                    label = { Text(stringResource(Res.string.temp_guest_artist_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors()
+                )
+                OutlinedTextField(
+                    temporaryEmergencyPhone,
+                    { temporaryEmergencyPhone = it },
+                    label = { Text(stringResource(Res.string.temp_guest_contact_phone_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors()
+                )
+                if (temporaryFeaturesEnabled) {
+                    OutlinedTextField(
+                        temporaryContactEmail,
+                        { temporaryContactEmail = it },
+                        label = { Text(stringResource(Res.string.temp_guest_contact_email_label)) },
+                        supportingText = {
+                            Text(stringResource(Res.string.temp_guest_contact_email_hint))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AdminFieldShape,
+                        colors = adminTextFieldColors()
+                    )
+                }
+                temporaryGuestNames.forEachIndexed { index, guestNameValue ->
+                    TemporaryGuestNameCard(
+                        name = guestNameValue,
+                        onNameChange = { temporaryGuestNames[index] = it },
+                        label = if (index == 0) {
+                            stringResource(Res.string.name)
+                        } else {
+                            stringResource(Res.string.add_guest_additional_name_label, index + 1)
+                        },
+                        venueAccesses = selectedVenueAccesses,
+                        selectedAccessIds = temporaryGuestAccessIds.getOrElse(index) { emptySet() },
+                        onToggleAccess = { accessId ->
+                            val current = temporaryGuestAccessIds.getOrElse(index) { emptySet() }
+                            temporaryGuestAccessIds[index] = if (current.contains(accessId)) {
+                                current - accessId
                             } else {
-                                val millis = temporaryEventDateMillis ?: return@Button
-                                onConfirmTemporary(
-                                    ManualTemporaryGuestBatch(
-                                        eventDateMillis = millis,
-                                        artistName = temporaryArtist.trim(),
-                                        emergencyContactPhone = temporaryEmergencyPhone.trim(),
-                                        comments = temporaryComments.trim(),
-                                        guests = trimmedTempEntries,
-                                        venueName = temporaryVenueName.orEmpty(),
-                                        contactEmail = temporaryContactEmail.trim(),
-                                        barDiscountPercent = if (barDiscountEnabled) {
-                                            temporaryBarDiscount.toIntOrNull() ?: 0
-                                        } else {
-                                            0
-                                        },
-                                    )
-                                )
+                                current + accessId
                             }
                         },
-                        enabled = if (selectedTab == 0) name.isNotBlank() && selectedVenueName != null else temporaryFormValid
-                    ) { Text(stringResource(Res.string.add)) }
+                        onRemove = if (index > 0) {
+                            {
+                                if (temporaryGuestNames.size > 1) {
+                                    temporaryGuestNames.removeAt(index)
+                                    temporaryGuestAccessIds.removeAt(index)
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                    )
                 }
+                AdminDialogButton(
+                        text = stringResource(Res.string.add_guest_add_another_name),
+                        onClick = {
+                            temporaryGuestNames.add("")
+                            temporaryGuestAccessIds.add(emptySet())
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        kind = AdminButtonKind.Text,
+                        icon = Icons.Default.Add,
+                )
+                if (temporaryFeaturesEnabled) {
+                    TemporaryGuestVenueDropdown(
+                        venues = venues,
+                        selectedVenueName = temporaryVenueName,
+                        onVenueSelected = { picked ->
+                            if (picked != temporaryVenueName) {
+                                temporaryGuestAccessIds.indices.forEach {
+                                    temporaryGuestAccessIds[it] = emptySet()
+                                }
+                            }
+                            temporaryVenueName = picked
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                OutlinedTextField(
+                    temporaryComments,
+                    { temporaryComments = it },
+                    label = { Text(stringResource(Res.string.notes)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors()
+                )
+                if (barDiscountEnabled) {
+                    GuestBarDiscountField(temporaryBarDiscount, { temporaryBarDiscount = it })
+                }
+            }
             }
         }
     }
@@ -1396,102 +1391,14 @@ private fun DesktopEditGuestDialog(
         temporaryVenueName?.let { VenueAccessCatalog.forVenue(venueAccesses, it) }.orEmpty()
     }
 
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.edit_guest)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.name)) }, modifier = Modifier.fillMaxWidth())
-                if (isTemporaryGuest) {
-                    OutlinedTextField(
-                        temporaryArtist,
-                        { temporaryArtist = it },
-                        label = { Text(stringResource(Res.string.temp_guest_artist_label)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    EventDatePickerField(
-                        selectedDateMillis = temporaryEventDateMillis,
-                        onDateSelected = { temporaryEventDateMillis = it },
-                    )
-                    OutlinedTextField(
-                        temporaryContactPhone,
-                        { temporaryContactPhone = it },
-                        label = { Text(stringResource(Res.string.temp_guest_contact_phone_label)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (temporaryFeaturesEnabled) {
-                        OutlinedTextField(
-                            temporaryContactEmail,
-                            { temporaryContactEmail = it },
-                            label = { Text(stringResource(Res.string.temp_guest_contact_email_label)) },
-                            supportingText = {
-                                Text(stringResource(Res.string.temp_guest_contact_email_hint))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        TemporaryGuestVenueDropdown(
-                            venues = venues,
-                            selectedVenueName = temporaryVenueName,
-                            onVenueSelected = { picked ->
-                                if (picked != temporaryVenueName) temporaryAccessIds = emptySet()
-                                temporaryVenueName = picked
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (selectedVenueAccesses.isNotEmpty()) {
-                            Text(
-                                text = stringResource(Res.string.temp_guest_access_person_label),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            TemporaryGuestAccessSelector(
-                                venueAccesses = selectedVenueAccesses,
-                                selectedAccessIds = temporaryAccessIds,
-                                onToggleAccess = { accessId ->
-                                    temporaryAccessIds = if (temporaryAccessIds.contains(accessId)) {
-                                        temporaryAccessIds - accessId
-                                    } else {
-                                        temporaryAccessIds + accessId
-                                    }
-                                },
-                            )
-                        }
-                    }
-                } else {
-                    OutlinedTextField(email, { email = it }, label = { Text(stringResource(Res.string.email)) }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(phone, { phone = it }, label = { Text(stringResource(Res.string.phone)) }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(invitations, { invitations = it }, label = { Text(stringResource(Res.string.invitations)) }, modifier = Modifier.fillMaxWidth())
-                    GuestVenueDropdownField(
-                        venues = venues,
-                        selectedVenueName = selectedVenueName,
-                        onVenueSelected = { selectedVenueName = it },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(Res.string.notes)) }, modifier = Modifier.fillMaxWidth())
-                if (barDiscountEnabled && (!isTemporaryGuest || temporaryFeaturesEnabled)) {
-                    GuestBarDiscountField(barDiscount, { barDiscount = it })
-                }
-                if (!isTemporaryGuest) {
-                    ProfilePhotoFormPicker(
-                        enabled = profilePhotosEnabled,
-                        currentUrl = guest.profilePhotoUrl,
-                        currentPath = guest.resolvedProfilePhotoPath(),
-                        name = name,
-                        pendingBytes = pendingPhotoBytes,
-                        onPicked = { pendingPhotoBytes = it },
-                        onClearPending = { pendingPhotoBytes = null },
-                        onRemoveExisting = { viewModel?.removeProfilePhotoForGuest(guest) },
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
+        title = stringResource(Res.string.edit_guest),
+        scrollable = false,
+        actions = {
+            CancelAction(text = stringResource(Res.string.cancel))
+            Action(text = stringResource(Res.string.save), onClick = {
+                close {
                     val updated = if (isTemporaryGuest) {
                         guest.copy(
                             name = name.trim(),
@@ -1541,10 +1448,103 @@ private fun DesktopEditGuestDialog(
                     if (!isTemporaryGuest) {
                         pendingPhotoBytes?.let { viewModel?.uploadProfilePhotoForGuest(updated, it) }
                     }
-                },
-                enabled = name.isNotBlank() && (!isTemporaryGuest || temporaryEventDateMillis != null)
-            ) { Text(stringResource(Res.string.save)) }
+                }
+            }, kind = AdminButtonKind.Primary, enabled = name.isNotBlank() && (!isTemporaryGuest || temporaryEventDateMillis != null))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
-    )
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.name)) }, modifier = Modifier.fillMaxWidth(), shape = AdminFieldShape, colors = adminTextFieldColors())
+            if (isTemporaryGuest) {
+                OutlinedTextField(
+                    temporaryArtist,
+                    { temporaryArtist = it },
+                    label = { Text(stringResource(Res.string.temp_guest_artist_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors(),
+                )
+                EventDatePickerField(
+                    selectedDateMillis = temporaryEventDateMillis,
+                    onDateSelected = { temporaryEventDateMillis = it },
+                )
+                OutlinedTextField(
+                    temporaryContactPhone,
+                    { temporaryContactPhone = it },
+                    label = { Text(stringResource(Res.string.temp_guest_contact_phone_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors(),
+                )
+                if (temporaryFeaturesEnabled) {
+                    OutlinedTextField(
+                        temporaryContactEmail,
+                        { temporaryContactEmail = it },
+                        label = { Text(stringResource(Res.string.temp_guest_contact_email_label)) },
+                        supportingText = {
+                            Text(stringResource(Res.string.temp_guest_contact_email_hint))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AdminFieldShape,
+                        colors = adminTextFieldColors(),
+                    )
+                    TemporaryGuestVenueDropdown(
+                        venues = venues,
+                        selectedVenueName = temporaryVenueName,
+                        onVenueSelected = { picked ->
+                            if (picked != temporaryVenueName) temporaryAccessIds = emptySet()
+                            temporaryVenueName = picked
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (selectedVenueAccesses.isNotEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.temp_guest_access_person_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TemporaryGuestAccessSelector(
+                            venueAccesses = selectedVenueAccesses,
+                            selectedAccessIds = temporaryAccessIds,
+                            onToggleAccess = { accessId ->
+                                temporaryAccessIds = if (temporaryAccessIds.contains(accessId)) {
+                                    temporaryAccessIds - accessId
+                                } else {
+                                    temporaryAccessIds + accessId
+                                }
+                            },
+                        )
+                    }
+                }
+            } else {
+                OutlinedTextField(email, { email = it }, label = { Text(stringResource(Res.string.email)) }, modifier = Modifier.fillMaxWidth(), shape = AdminFieldShape, colors = adminTextFieldColors())
+                OutlinedTextField(phone, { phone = it }, label = { Text(stringResource(Res.string.phone)) }, modifier = Modifier.fillMaxWidth(), shape = AdminFieldShape, colors = adminTextFieldColors())
+                OutlinedTextField(invitations, { invitations = it }, label = { Text(stringResource(Res.string.invitations)) }, modifier = Modifier.fillMaxWidth(), shape = AdminFieldShape, colors = adminTextFieldColors())
+                GuestVenueDropdownField(
+                    venues = venues,
+                    selectedVenueName = selectedVenueName,
+                    onVenueSelected = { selectedVenueName = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(Res.string.notes)) }, modifier = Modifier.fillMaxWidth(), shape = AdminFieldShape, colors = adminTextFieldColors())
+            if (barDiscountEnabled && (!isTemporaryGuest || temporaryFeaturesEnabled)) {
+                GuestBarDiscountField(barDiscount, { barDiscount = it })
+            }
+            if (!isTemporaryGuest) {
+                ProfilePhotoFormPicker(
+                    enabled = profilePhotosEnabled,
+                    currentUrl = guest.profilePhotoUrl,
+                    currentPath = guest.resolvedProfilePhotoPath(),
+                    name = name,
+                    pendingBytes = pendingPhotoBytes,
+                    onPicked = { pendingPhotoBytes = it },
+                    onClearPending = { pendingPhotoBytes = null },
+                    onRemoveExisting = { viewModel?.removeProfilePhotoForGuest(guest) },
+                )
+            }
+        }
+    }
 }

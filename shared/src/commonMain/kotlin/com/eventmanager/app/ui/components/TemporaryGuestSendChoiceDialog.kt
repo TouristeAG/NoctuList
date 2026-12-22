@@ -27,6 +27,14 @@ import androidx.compose.ui.unit.dp
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import com.eventmanager.app.ui.components.admin.AdminChoiceTile
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.material.icons.outlined.Delete
 
 /** Which QR codes an artist mail should carry. */
 enum class TemporaryGuestSendScope {
@@ -49,106 +57,37 @@ fun TemporaryGuestSendChoiceDialog(
     onChoose: (TemporaryGuestSendScope) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        icon = {
-            Icon(Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        },
-        title = {
-            Text(
-                text = stringResource(Res.string.temp_guest_send_choice_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SendChoiceCard(
-                    icon = Icons.Default.Groups,
-                    title = stringResource(Res.string.temp_guest_send_choice_all, artistName),
-                    description = stringResource(Res.string.temp_guest_send_choice_all_description, batchSize),
-                    highlighted = true,
-                    onClick = { onChoose(TemporaryGuestSendScope.WholeBatch) },
-                )
-                SendChoiceCard(
-                    icon = Icons.Default.Person,
-                    title = stringResource(Res.string.temp_guest_send_choice_single),
-                    description = stringResource(Res.string.temp_guest_send_choice_single_description),
-                    highlighted = false,
-                    onClick = { onChoose(TemporaryGuestSendScope.SinglePerson) },
-                )
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
-            }
-        },
-    )
-}
+        title = stringResource(Res.string.temp_guest_send_choice_title),
+        icon = Icons.Default.Email,
+        actions = {
+            CancelAction(text = stringResource(Res.string.cancel))
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun SendChoiceCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    description: String,
-    highlighted: Boolean,
-    onClick: () -> Unit,
-) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (highlighted) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            },
-        ),
+        },
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-                tint = if (highlighted) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+        val dialog = this
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AdminChoiceTile(
+                icon = Icons.Default.Groups,
+                title = stringResource(Res.string.temp_guest_send_choice_all, artistName),
+                description = stringResource(Res.string.temp_guest_send_choice_all_description, batchSize),
+                onClick = { dialog.close { onChoose(TemporaryGuestSendScope.WholeBatch) } },
+                modifier = Modifier.adminEntrance(1),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (highlighted) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (highlighted) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
+            AdminChoiceTile(
+                icon = Icons.Default.Person,
+                title = stringResource(Res.string.temp_guest_send_choice_single),
+                description = stringResource(Res.string.temp_guest_send_choice_single_description),
+                onClick = { dialog.close { onChoose(TemporaryGuestSendScope.SinglePerson) } },
+                tone = AdminTone.Neutral,
+                modifier = Modifier.adminEntrance(2),
+            )
         }
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 /** Asks for the address an artist mail should go to. */
 @Composable
 fun TemporaryGuestEmailPromptDialog(
@@ -158,42 +97,29 @@ fun TemporaryGuestEmailPromptDialog(
     onDismiss: () -> Unit,
 ) {
     val valid = value.isNotBlank() && value.contains("@")
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        icon = {
-            Icon(Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        title = stringResource(Res.string.guest_email_input_title),
+        icon = Icons.Default.Email,
+        actions = {
+            CancelAction(text = stringResource(Res.string.cancel))
+            Action(text = stringResource(Res.string.continue_button), onClick = { close { onConfirm() } }, kind = AdminButtonKind.Primary, enabled = valid)
         },
-        title = {
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
-                text = stringResource(Res.string.guest_email_input_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                text = stringResource(Res.string.temp_guest_contact_email_hint),
+                style = MaterialTheme.typography.bodyMedium,
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(
-                    text = stringResource(Res.string.temp_guest_contact_email_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    label = { Text(stringResource(Res.string.guest_email)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm, enabled = valid) {
-                Text(stringResource(Res.string.continue_button))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
-            }
-        },
-    )
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                label = { Text(stringResource(Res.string.guest_email)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = AdminFieldShape,
+                colors = adminTextFieldColors(),
+            )
+        }
+    }
 }

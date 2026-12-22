@@ -125,6 +125,13 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminConfirmDialog
+import com.eventmanager.app.ui.components.admin.AdminDialogButton
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminButtonState
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.foundation.BorderStroke
 
 private val REVIEW_WINDOW_WIDTH = 480.dp
 private val LIST_WINDOW_WIDTH = 520.dp
@@ -284,15 +291,18 @@ fun SignupReviewDialog(viewModel: EventManagerViewModel, form: SignupFormView, c
         SignupReviewWindow(compact = compact, state = state, actions = actions)
     }
     if (confirming) {
-        Dialog(onDismissRequest = { confirming = false }) {
-            RefuseConfirmCard(
-                onConfirm = {
-                    confirming = false
-                    run(ReviewAction.REFUSE)
-                },
-                onCancel = { confirming = false },
-            )
-        }
+        AdminConfirmDialog(
+            title = stringResource(Res.string.signup_review_refuse_title),
+            message = stringResource(Res.string.signup_review_refuse_body),
+            confirmLabel = stringResource(Res.string.signup_review_refuse),
+            onConfirm = {
+                confirming = false
+                run(ReviewAction.REFUSE)
+            },
+            onDismiss = { confirming = false },
+            danger = true,
+            icon = Icons.Outlined.Block,
+        )
     }
 }
 
@@ -433,9 +443,12 @@ private fun ReviewFooter(state: ReviewWindowState, compact: Boolean, actions: Re
                 else -> ToneBox(stringResource(Res.string.signup_review_already), Icons.Outlined.Info, pillColors(PillTone.ATTENTION).container, pillColors(PillTone.ATTENTION).content)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                FilledTonalButton(onClick = actions.onDismiss, modifier = if (compact) Modifier.fillMaxWidth() else Modifier) {
-                    Text(stringResource(Res.string.close))
-                }
+                AdminDialogButton(
+                    text = stringResource(Res.string.close),
+                    onClick = actions.onDismiss,
+                    modifier = if (compact) Modifier.fillMaxWidth() else Modifier,
+                    kind = AdminButtonKind.Secondary,
+                )
             }
             return@Column
         }
@@ -457,31 +470,25 @@ private fun ReviewFooter(state: ReviewWindowState, compact: Boolean, actions: Re
         state.readOnlyReason?.let { IconText(it, Icons.Outlined.Info, scheme.onSurfaceVariant) }
         val enabled = state.busy == null && state.readOnlyReason == null
         val validate: @Composable (Modifier) -> Unit = { modifier ->
-            Button(
+            AdminDialogButton(
+                text = stringResource(Res.string.signup_review_validate),
                 onClick = actions.onValidate,
-                enabled = enabled,
                 modifier = modifier,
-                contentPadding = PaddingValues(start = 16.dp, end = 22.dp, top = 10.dp, bottom = 10.dp),
-            ) {
-                ButtonIcon(busy = state.busy == ReviewAction.VALIDATE, icon = Icons.Filled.Check)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.signup_review_validate), fontWeight = FontWeight.SemiBold)
-            }
+                kind = AdminButtonKind.Primary,
+                enabled = enabled,
+                state = if (state.busy == ReviewAction.VALIDATE) AdminButtonState.Loading else AdminButtonState.Idle,
+                icon = Icons.Filled.Check,
+            )
         }
         val refuse: @Composable (Modifier) -> Unit = { modifier ->
-            TextButton(
+            AdminDialogButton(
+                text = stringResource(Res.string.signup_review_refuse),
                 onClick = actions.onRefuse,
-                enabled = enabled,
                 modifier = modifier,
-                colors = ButtonDefaults.textButtonColors(contentColor = scheme.error),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                if (state.busy == ReviewAction.REFUSE) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = scheme.error)
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(stringResource(Res.string.signup_review_refuse), fontWeight = FontWeight.SemiBold)
-            }
+                kind = AdminButtonKind.Secondary,
+                enabled = enabled,
+                state = if (state.busy == ReviewAction.REFUSE) AdminButtonState.Loading else AdminButtonState.Idle,
+            )
         }
         if (compact) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -495,17 +502,6 @@ private fun ReviewFooter(state: ReviewWindowState, compact: Boolean, actions: Re
             }
         }
         if (result == ReviewResult.FAILED) IconText(stringResource(Res.string.signup_review_failed), Icons.Outlined.ErrorOutline, scheme.error)
-    }
-}
-
-@Composable
-private fun ButtonIcon(busy: Boolean, icon: ImageVector) {
-    Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
-        } else {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        }
     }
 }
 
@@ -530,51 +526,6 @@ private fun IconText(text: String, icon: ImageVector, color: Color, style: TextS
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.padding(top = top.dp).size(iconSize))
         Spacer(Modifier.width(8.dp))
         Text(text, style = style, color = color)
-    }
-}
-
-/**
- * « Refuser cette demande ? ». « Annuler » takes the focus: the irreversible button is never the default.
- */
-@Composable
-internal fun RefuseConfirmCard(onConfirm: () -> Unit, onCancel: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val cancelFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
-    Surface(
-        modifier = Modifier.widthIn(min = 280.dp, max = 420.dp),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = scheme.surfaceContainerHigh,
-    ) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 18.dp)) {
-            Text(
-                stringResource(Res.string.signup_review_refuse_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.onSurface,
-            )
-            Text(
-                stringResource(Res.string.signup_review_refuse_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(top = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) {
-                    Text(stringResource(Res.string.cancel))
-                }
-                TextButton(
-                    onClick = onConfirm,
-                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.error),
-                ) {
-                    Text(stringResource(Res.string.signup_review_refuse), fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
     }
 }
 
@@ -626,9 +577,12 @@ private fun WindowFrame(
     } else {
         BoxWithConstraints(Modifier.fillMaxSize().padding(WINDOW_MARGIN), contentAlignment = Alignment.Center) {
             Surface(
-                modifier = Modifier.width(width).heightIn(max = maxHeight),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = scheme.surfaceContainerHigh,
+                modifier = Modifier.width(width).heightIn(max = maxHeight).adminEntrance(0),
+                shape = RoundedCornerShape(28.dp),
+                color = scheme.surface,
+                tonalElevation = 2.dp,
+                shadowElevation = 16.dp,
+                border = BorderStroke(1.dp, adminBorderColor()),
             ) {
                 Column {
                     Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp)) {
@@ -738,7 +692,7 @@ internal fun SignupReviewListWindow(compact: Boolean, items: List<ReviewListItem
         } else {
             {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    FilledTonalButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
+                    AdminDialogButton(text = stringResource(Res.string.close), onClick = onDismiss, kind = AdminButtonKind.Secondary)
                 }
             }
         },

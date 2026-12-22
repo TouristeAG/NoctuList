@@ -76,6 +76,13 @@ import kotlinx.coroutines.CoroutineScope
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.material.icons.outlined.Delete
+import com.eventmanager.app.ui.components.admin.AdminChoiceTile
 
 @Composable
 private fun getStringResource(@StringRes stringRes: Int, vararg args: Any): String {
@@ -693,175 +700,108 @@ actual fun VolunteerDetailPanel(
             }
         }
         
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = { showEmailConfirmDialog = false },
-            icon = {
-                Icon(
-                    Icons.Default.Email,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
+            title = getStringResource(R.string.email_confirm_send_title),
+            icon = Icons.Default.Email,
+            actions = {
+                CancelAction(text = getStringResource(R.string.cancel))
+
             },
-            title = {
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 Text(
-                    text = getStringResource(R.string.email_confirm_send_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    text = getStringResource(R.string.email_confirm_send_message, volunteer.email),
+                    style = MaterialTheme.typography.bodyMedium
                 )
-            },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        text = getStringResource(R.string.email_confirm_send_message, volunteer.email),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    
-                    HorizontalDivider()
-                    
-                    // Manual Send Option
-                    OutlinedButton(
+
+                HorizontalDivider()
+
+                // Manual Send Option
+                AdminChoiceTile(
+                    icon = Icons.AutoMirrored.Filled.Send,
+                    title = getStringResource(R.string.email_send_manual),
+                    description = getStringResource(R.string.email_send_manual_description),
+                    onClick = {
+                        showEmailConfirmDialog = false
+                        sendEmailManually(emailContext, emailPanelSettingsManager, volunteer)
+                    },
+                    tone = AdminTone.Neutral,
+                )
+
+                // API Send Option (only if authenticated)
+                if (isGmailAuthenticated || siteAvailable) {
+                    AdminChoiceTile(
+                        icon = Icons.Default.CloudUpload,
+                        title = if (isSendingEmail) getStringResource(R.string.email_sending) else if (isGmailAuthenticated) getStringResource(R.string.email_send_api) else getStringResource(R.string.email_send_site),
+                        description = if (isGmailAuthenticated) getStringResource(R.string.email_send_api_description) else getStringResource(R.string.email_send_site_description),
                         onClick = {
-                            showEmailConfirmDialog = false
-                            sendEmailManually(emailContext, emailPanelSettingsManager, volunteer)
+                            // Don't dismiss dialog immediately - wait for success or auth required
+                            isSendingEmail = true
+                            coroutineScope.launch {
+                                sendEmailViaApi(
+                                    emailContext,
+                                    emailPanelSettingsManager,
+                                    gmailAuthService,
+                                    gmailSendService,
+                                    volunteer,
+                                    onSuccess = {
+                                        isSendingEmail = false
+                                        showEmailConfirmDialog = false
+                                    }
+                                )
+                                isSendingEmail = false
+                            }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        enabled = !isSendingEmail,
+                    )
+                } else {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
                     ) {
                         Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(8.dp)
+                            modifier = Modifier.padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
+                            Icon(
+                                Icons.Default.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = getStringResource(R.string.email_send_manual),
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Text(
-                                text = getStringResource(R.string.email_send_manual_description),
+                                text = getStringResource(R.string.email_api_not_authenticated),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
-                    
-                    // API Send Option (only if authenticated)
-                    if (isGmailAuthenticated || siteAvailable) {
-                        Button(
-                            onClick = {
-                                // Don't dismiss dialog immediately - wait for success or auth required
-                                isSendingEmail = true
-                                coroutineScope.launch {
-                                    sendEmailViaApi(
-                                        emailContext,
-                                        emailPanelSettingsManager,
-                                        gmailAuthService,
-                                        gmailSendService,
-                                        volunteer,
-                                        onSuccess = {
-                                            isSendingEmail = false
-                                            showEmailConfirmDialog = false
-                                        }
-                                    )
-                                    isSendingEmail = false
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !isSendingEmail
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(8.dp)
-                            ) {
-                                if (isSendingEmail) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp),
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        strokeWidth = 2.dp
-                                    )
-                                } else {
-                                    Icon(Icons.Default.CloudUpload, contentDescription = null)
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = if (isSendingEmail) getStringResource(R.string.email_sending) else if (isGmailAuthenticated) getStringResource(R.string.email_send_api) else getStringResource(R.string.email_send_site),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Text(
-                                    text = if (isGmailAuthenticated) getStringResource(R.string.email_send_api_description) else getStringResource(R.string.email_send_site_description),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
-                                )
-                            }
-                        }
-                    } else {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    Icons.Default.Info,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = getStringResource(R.string.email_api_not_authenticated),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showEmailConfirmDialog = false }) {
-                    Text(getStringResource(R.string.cancel))
                 }
             }
-        )
+        }
     }
     
     // No Email Dialog
     if (showNoEmailDialog) {
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = { showNoEmailDialog = false },
-            icon = {
-                Icon(
-                    Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
+            title = getStringResource(R.string.email_no_email_title),
+            icon = Icons.Default.Warning,
+            actions = {
+                Action(text = getStringResource(R.string.ok), onClick = { close { showNoEmailDialog = false } }, kind = AdminButtonKind.Primary)
             },
-            title = {
-                Text(
-                    text = getStringResource(R.string.email_no_email_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = getStringResource(R.string.email_no_email_message),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showNoEmailDialog = false }) {
-                    Text(getStringResource(R.string.ok))
-                }
-            }
-        )
+        ) {
+            Text(
+                text = getStringResource(R.string.email_no_email_message),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }
 

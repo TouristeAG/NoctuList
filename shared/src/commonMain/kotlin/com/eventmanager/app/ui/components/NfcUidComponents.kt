@@ -22,6 +22,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminDialogButton
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminToneIcon
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.foundation.layout.padding
 
 @Composable
 fun NfcUidInfoRow(uid: String, isPhone: Boolean, modifier: Modifier = Modifier) {
@@ -121,7 +129,7 @@ fun NfcUidCaptureContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(40.dp))
+        AdminToneIcon(Icons.Default.Nfc, AdminTone.Primary, size = 52.dp)
         Text(
             text = stringResource(Res.string.add_nfc_card_uid_title),
             style = MaterialTheme.typography.titleLarge,
@@ -169,18 +177,25 @@ fun NfcUidCaptureContent(
             label = { Text(stringResource(Res.string.nfc_uid_label)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors(),
         )
         statusMessage?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
             onCancel?.let { cancel ->
-                TextButton(onClick = cancel) {
-                    Text(stringResource(Res.string.cancel))
-                }
-                Spacer(Modifier.width(8.dp))
+                AdminDialogButton(
+                    text = stringResource(Res.string.cancel),
+                    onClick = cancel,
+                    kind = AdminButtonKind.Secondary,
+                )
             }
-            Button(
+            AdminDialogButton(
+                text = stringResource(Res.string.confirm),
                 onClick = {
                     val uid = NfcUid.normalize(manualUid)
                     if (uid.isBlank()) {
@@ -189,9 +204,8 @@ fun NfcUidCaptureContent(
                         onConfirmUid(uid)
                     }
                 },
-            ) {
-                Text(stringResource(Res.string.confirm))
-            }
+                kind = AdminButtonKind.Primary,
+            )
         }
     }
 }
@@ -205,28 +219,20 @@ fun AddNfcUidDialog(
     var manualUid by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
 
-    Dialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        properties = phoneFractionDialogProperties(),
+        showClose = false,
+        maxWidth = 420.dp,
     ) {
-        DialogFractionSizer(profile = FractionalDialogProfile.Card) { maxDialogWidth, maxDialogHeight ->
-            Card(
-                modifier = Modifier
-                    .widthIn(max = maxDialogWidth)
-                    .heightIn(max = maxDialogHeight)
-                    .padding(16.dp),
-            ) {
-                NfcUidCaptureContent(
-                    platformContext = platformContext,
-                    manualUid = manualUid,
-                    onManualUidChange = { manualUid = it },
-                    onConfirmUid = onConfirmUid,
-                    onCancel = onDismiss,
-                    statusMessage = statusMessage,
-                    onStatusMessageChange = { statusMessage = it },
-                    modifier = Modifier.padding(24.dp),
-                )
-            }
-        }
+        NfcUidCaptureContent(
+            platformContext = platformContext,
+            manualUid = manualUid,
+            onManualUidChange = { manualUid = it },
+            onConfirmUid = { uid -> close { onConfirmUid(uid) } },
+            onCancel = { close() },
+            statusMessage = statusMessage,
+            onStatusMessageChange = { statusMessage = it },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

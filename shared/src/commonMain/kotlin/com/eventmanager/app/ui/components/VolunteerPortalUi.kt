@@ -181,6 +181,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import com.eventmanager.app.ui.components.admin.AdminChoiceTile
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.material.icons.outlined.Delete
 
 private const val SIGNUP_POLL_MS = 4_000L
 
@@ -230,57 +238,26 @@ fun AddVolunteerChoiceDialog(
     onSendForm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.portal_add_choice_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChoiceRow(
-                    icon = Icons.Default.EditNote,
-                    title = stringResource(Res.string.portal_add_choice_fill),
-                    body = stringResource(Res.string.portal_add_choice_fill_desc),
-                    onClick = onFillIn,
-                )
-                ChoiceRow(
-                    icon = Icons.Default.QrCode2,
-                    title = stringResource(Res.string.portal_add_choice_link),
-                    body = stringResource(Res.string.portal_add_choice_link_desc),
-                    onClick = onSendForm,
-                )
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
-}
-
-@Composable
-private fun ChoiceRow(icon: ImageVector, title: String, body: String, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
+        title = stringResource(Res.string.portal_add_choice_title),
+        maxWidth = 460.dp,
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        AdminChoiceTile(
+            icon = Icons.Default.EditNote,
+            title = stringResource(Res.string.portal_add_choice_fill),
+            description = stringResource(Res.string.portal_add_choice_fill_desc),
+            onClick = { close { onFillIn() } },
+            modifier = Modifier.adminEntrance(1),
+        )
+        AdminChoiceTile(
+            icon = Icons.Default.QrCode2,
+            title = stringResource(Res.string.portal_add_choice_link),
+            description = stringResource(Res.string.portal_add_choice_link_desc),
+            onClick = { close { onSendForm() } },
+            tone = AdminTone.Neutral,
+            modifier = Modifier.adminEntrance(2),
+        )
     }
 }
 
@@ -313,24 +290,21 @@ fun GuestSignupLinkDialog(viewModel: EventManagerViewModel, venues: List<VenueEn
     var confirmedVenue by remember { mutableStateOf<String?>(null) }
     val chosen = confirmedVenue
     if (chosen == null) {
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = onDismiss,
-            title = { Text(stringResource(Res.string.portal_signup_link_title)) },
-            text = {
-                GuestVenueDropdownField(
-                    venues = venues,
-                    selectedVenueName = venueName,
-                    onVenueSelected = { venueName = it },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            title = stringResource(Res.string.portal_signup_link_title),
+            actions = {
+                CancelAction(text = stringResource(Res.string.cancel))
+                Action(text = stringResource(Res.string.portal_guest_signup_create), onClick = { close { confirmedVenue = venueName } }, kind = AdminButtonKind.Primary, enabled = !venueName.isNullOrBlank())
             },
-            confirmButton = {
-                TextButton(onClick = { confirmedVenue = venueName }, enabled = !venueName.isNullOrBlank()) {
-                    Text(stringResource(Res.string.portal_guest_signup_create))
-                }
-            },
-            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-        )
+        ) {
+            GuestVenueDropdownField(
+                venues = venues,
+                selectedVenueName = venueName,
+                onVenueSelected = { venueName = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         return
     }
     SignupLinkDialog(
@@ -391,21 +365,22 @@ private fun SignupLinkDialog(
         }
     }
 
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.portal_signup_link_title)) },
-        text = {
-            SignupLinkContent(
-                failed = failed,
-                created = form != null,
-                state = state,
-                url = url,
-                texts = texts,
-                review = review,
-            )
+        title = stringResource(Res.string.portal_signup_link_title),
+        actions = {
+            Action(text = stringResource(Res.string.close), onClick = { close { onDismiss() } }, kind = AdminButtonKind.Primary)
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
-    )
+    ) {
+        SignupLinkContent(
+            failed = failed,
+            created = form != null,
+            state = state,
+            url = url,
+            texts = texts,
+            review = review,
+        )
+    }
 }
 
 /** States after which the link dialog stops asking. */
@@ -745,31 +720,32 @@ internal fun PortalGrantResultDialog(
     onDismiss: () -> Unit,
 ) {
     val portalUrl = viewModel?.volunteerPortalUrl().orEmpty()
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = {},
-        icon = { Icon(Icons.Default.Key, contentDescription = null) },
-        title = { Text(stringResource(Res.string.portal_password_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when (result) {
-                    is PortalGrantResult.Created -> {
-                        Text(stringResource(Res.string.portal_password_body, name))
-                        OneTimePasswordBox(result.password)
-                    }
-                    is PortalGrantResult.ExistingAccount -> Text(stringResource(Res.string.portal_access_existing, email))
-                    is PortalGrantResult.Failed -> Text(
-                        stringResource(Res.string.portal_access_failed, result.code),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (result !is PortalGrantResult.Failed && sendReset != null && email.isNotBlank()) {
-                    PortalResetLinkButton(email = email, send = sendReset, once = true)
-                }
-                if (result !is PortalGrantResult.Failed) PortalSignInAtLine(portalUrl)
-            }
+        title = stringResource(Res.string.portal_password_title),
+        icon = Icons.Default.Key,
+        actions = {
+            Action(text = stringResource(Res.string.close), onClick = { close { onDismiss() } }, kind = AdminButtonKind.Primary)
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
-    )
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when (result) {
+                is PortalGrantResult.Created -> {
+                    Text(stringResource(Res.string.portal_password_body, name))
+                    OneTimePasswordBox(result.password)
+                }
+                is PortalGrantResult.ExistingAccount -> Text(stringResource(Res.string.portal_access_existing, email))
+                is PortalGrantResult.Failed -> Text(
+                    stringResource(Res.string.portal_access_failed, result.code),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (result !is PortalGrantResult.Failed && sendReset != null && email.isNotBlank()) {
+                PortalResetLinkButton(email = email, send = sendReset, once = true)
+            }
+            if (result !is PortalGrantResult.Failed) PortalSignInAtLine(portalUrl)
+        }
+    }
 }
 
 /**
@@ -935,25 +911,27 @@ private fun PortalAccessCard(
         )
     }
     if (confirmRevoke) {
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = { confirmRevoke = false },
-            title = { Text(stringResource(Res.string.portal_access_revoke_confirm_title)) },
-            text = { Text(stringResource(Res.string.portal_access_revoke_confirm_body, actions.name)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
+            title = stringResource(Res.string.portal_access_revoke_confirm_title),
+            icon = Icons.Outlined.Delete,
+            iconTone = AdminTone.Danger,
+            actions = {
+                CancelAction(text = stringResource(Res.string.cancel))
+                Action(text = stringResource(Res.string.portal_access_revoke), onClick = {
+                    close {
                         confirmRevoke = false
                         busy = true
                         scope.launch {
                             actions.revoke()
                             busy = false
                         }
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(Res.string.portal_access_revoke)) }
+                    }
+                }, kind = AdminButtonKind.Danger)
             },
-            dismissButton = { TextButton(onClick = { confirmRevoke = false }) { Text(stringResource(Res.string.cancel)) } },
-        )
+        ) {
+            Text(stringResource(Res.string.portal_access_revoke_confirm_body, actions.name))
+        }
     }
 }
 
@@ -1011,6 +989,8 @@ internal fun PortalGoogleAccountRow(viewModel: EventManagerViewModel, actions: P
                 singleLine = true,
                 isError = errorText != null,
                 modifier = Modifier.fillMaxWidth(),
+                shape = AdminFieldShape,
+                colors = adminTextFieldColors(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
@@ -1036,25 +1016,27 @@ internal fun PortalGoogleAccountRow(viewModel: EventManagerViewModel, actions: P
     }
 
     if (confirmRemove) {
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text(stringResource(Res.string.portal_access_google_remove_title)) },
-            text = { Text(stringResource(Res.string.portal_access_google_remove_body, actions.name, holder.portalGoogleEmail)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
+            title = stringResource(Res.string.portal_access_google_remove_title),
+            icon = Icons.Outlined.Delete,
+            iconTone = AdminTone.Danger,
+            actions = {
+                CancelAction(text = stringResource(Res.string.cancel))
+                Action(text = stringResource(Res.string.remove), onClick = {
+                    close {
                         confirmRemove = false
                         busy = true
                         scope.launch {
                             if (!actions.removeGoogle()) errorCode = "SAVE_FAILED"
                             busy = false
                         }
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(Res.string.remove)) }
+                    }
+                }, kind = AdminButtonKind.Danger)
             },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(Res.string.cancel)) } },
-        )
+        ) {
+            Text(stringResource(Res.string.portal_access_google_remove_body, actions.name, holder.portalGoogleEmail))
+        }
     }
 }
 

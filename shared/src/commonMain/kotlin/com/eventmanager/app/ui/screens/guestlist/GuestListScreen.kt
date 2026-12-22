@@ -87,6 +87,19 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.TemporalAdjusters
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminConfirmDialog
+import com.eventmanager.app.ui.components.admin.AdminQuickChips
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import com.eventmanager.app.ui.components.admin.AdminMenu
+import com.eventmanager.app.ui.components.admin.AdminMenuItem
+import com.eventmanager.app.ui.components.admin.AdminMenuDivider
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import com.eventmanager.app.resources.gl_selected_one
+import com.eventmanager.app.resources.gl_selected_other
 
 /** Everything the page needs besides the guests themselves. */
 internal class GuestListExtras(
@@ -202,22 +215,23 @@ internal fun GuestListPage(
     }
 
     state.pendingRemove?.let { victims ->
-        AlertDialog(
-            onDismissRequest = { state.pendingRemove = null },
-            title = { Text(countText(victims.size, Res.string.gl_remove_title_one, Res.string.gl_remove_title_other)) },
-            text = { Text(stringResource(Res.string.gl_remove_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    actions.deleteGuests(victims.filter { !it.isVolunteerBenefit })
-                    state.checked = emptySet()
-                    state.pendingRemove = null
-                }) { Text(stringResource(Res.string.gl_bulk_remove), color = MaterialTheme.colorScheme.error) }
+        AdminConfirmDialog(
+            title = countText(victims.size, Res.string.gl_remove_title_one, Res.string.gl_remove_title_other),
+            message = stringResource(Res.string.gl_remove_text),
+            items = victims.map { it.name },
+            confirmLabel = stringResource(Res.string.gl_bulk_remove),
+            danger = true,
+            onConfirm = {
+                actions.deleteGuests(victims.filter { !it.isVolunteerBenefit })
+                state.checked = emptySet()
+                state.pendingRemove = null
             },
-            dismissButton = { TextButton(onClick = { state.pendingRemove = null }) { Text(stringResource(Res.string.cancel)) } },
+            onDismiss = { state.pendingRemove = null },
         )
     }
     state.discountFor?.let { targets ->
         DiscountDialog(
+            count = targets.size,
             onApply = { percent ->
                 targets.filter { !it.isVolunteerBenefit }.forEach { actions.updateGuest(it.copy(barDiscountPercent = percent, lastModified = System.currentTimeMillis())) }
                 state.checked = emptySet()
@@ -229,23 +243,46 @@ internal fun GuestListPage(
 }
 
 @Composable
-private fun DiscountDialog(onApply: (Int) -> Unit, onDismiss: () -> Unit) {
+private fun DiscountDialog(count: Int, onApply: (Int) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     val value = text.toIntOrNull()?.takeIf { it in 0..100 }
-    AlertDialog(
+    val presets = listOf(0, 25, 50, 75, 100)
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.gl_bulk_discount)) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { new -> text = new.filter { it.isDigit() }.take(3) },
-                label = { Text(stringResource(Res.string.gl_col_discount) + " (%)") },
-                singleLine = true,
-            )
+        title = stringResource(Res.string.gl_bulk_discount),
+        subtitle = countText(count, Res.string.gl_selected_one, Res.string.gl_selected_other),
+        maxWidth = 420.dp,
+        actions = {
+            CancelAction()
+            Action(stringResource(Res.string.ok), onClick = { value?.let { v -> close { onApply(v) } } ?: shake() }, enabled = text.isNotEmpty())
         },
-        confirmButton = { TextButton(enabled = value != null, onClick = { value?.let(onApply) }) { Text(stringResource(Res.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+    ) {
+        val scheme = MaterialTheme.colorScheme
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+            Text(
+                text.ifEmpty { "0" },
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (text.isEmpty()) scheme.onSurfaceVariant.copy(alpha = 0.5f) else scheme.onSurface,
+            )
+            Text(" %", style = MaterialTheme.typography.headlineSmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        val shown by animateFloatAsState(((value ?: 0) / 100f), adminSpring(), label = "discountBar")
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(AdminShapes.pill).background(scheme.surfaceVariant)) {
+            Box(Modifier.fillMaxWidth(shown).fillMaxHeight().clip(AdminShapes.pill).background(scheme.primary))
+        }
+        AdminQuickChips(presets, value, { "$it %" }, { text = it.toString() })
+        OutlinedTextField(
+            value = text,
+            onValueChange = { new -> text = new.filter { it.isDigit() }.take(3) },
+            label = { Text(stringResource(Res.string.gl_col_discount) + " (%)") },
+            singleLine = true,
+            isError = text.isNotEmpty() && value == null,
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 // ---------------------------------------------------------------- wide
@@ -338,7 +375,7 @@ internal fun AddButton(actions: GuestListActions, compact: Boolean = false) {
             moreDescription = label,
             menu = if (actions.addMenu.isEmpty()) null else { close ->
                 actions.addMenu.forEach { entry ->
-                    DropdownMenuItem(text = { Text(entry.label) }, onClick = { close(); entry.onClick() })
+                    AdminMenuItem(text = entry.label, onClick = { close(); entry.onClick() })
                 }
             },
         )
@@ -347,9 +384,9 @@ internal fun AddButton(actions: GuestListActions, compact: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     Box {
         AdminHeaderAction(Icons.Default.Add, label, onClick = { if (actions.addMenu.size > 1) open = true else actions.onAdd() }, primary = true)
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AdminMenu(expanded = open, onDismissRequest = { open = false }) {
             actions.addMenu.forEach { entry ->
-                DropdownMenuItem(text = { Text(entry.label) }, onClick = { open = false; entry.onClick() })
+                AdminMenuItem(text = entry.label, onClick = { open = false; entry.onClick() })
             }
         }
     }
@@ -491,12 +528,12 @@ internal fun ViewButton(state: GuestListState, extras: GuestListExtras, compact:
                 Text(value, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AdminMenu(expanded = open, onDismissRequest = { open = false }) {
             GuestSort.entries.forEach { sort ->
                 ViewChoice(sortLabel(sort), sort == state.sort) { state.sortBy(sort, extras); open = false }
             }
             if (extras.venueOptions.size > 1) {
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                AdminMenuDivider()
                 ViewChoice(stringResource(Res.string.gl_all_venues), state.venue == null) { state.venue = null; open = false }
                 extras.venueOptions.forEach { venue ->
                     ViewChoice(venueLabel(venue), venue == state.venue) { state.venue = venue; open = false }
@@ -508,11 +545,7 @@ internal fun ViewButton(state: GuestListState, extras: GuestListExtras, compact:
 
 @Composable
 private fun ViewChoice(text: String, chosen: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(text, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal) },
-        trailingIcon = { if (chosen) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) },
-        onClick = onClick,
-    )
+    AdminMenuItem(text = text, onClick = onClick, selected = chosen)
 }
 
 // ---------------------------------------------------------------- table

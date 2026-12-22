@@ -62,6 +62,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminDialogButton
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminToneIcon
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.fadeThrough
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.material.icons.filled.Check
 
 private enum class GrantLocalAdminUiStep {
     EXPLAIN,
@@ -300,148 +309,119 @@ internal fun GrantLocalAdminDialog(
         onUidRead = ::resolveUidMatch
     )
 
-    Dialog(
+    val motion = adminMotionOn()
+    AdminDialog(
         onDismissRequest = onDismiss,
-        properties = phoneFractionDialogProperties(dismissOnClickOutside = step != GrantLocalAdminUiStep.CHECKING),
-    ) {
-        DialogFractionSizer(profile = FractionalDialogProfile.Card) { maxDialogWidth, maxDialogHeight ->
-            Card(
-                modifier = Modifier
-                    .widthIn(max = maxDialogWidth)
-                    .heightIn(max = maxDialogHeight)
-                    .padding(16.dp),
-                shape = RoundedCornerShape(24.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        Icons.Default.AdminPanelSettings,
-                        contentDescription = null,
-                        modifier = Modifier.size(44.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = if (makeAdmin) {
-                            stringResource(Res.string.local_admin_grant_subtitle, targetName)
-                        } else {
-                            stringResource(Res.string.local_admin_revoke_subtitle, targetName)
+        title = title,
+        subtitle = if (makeAdmin) {
+            stringResource(Res.string.local_admin_grant_subtitle, targetName)
+        } else {
+            stringResource(Res.string.local_admin_revoke_subtitle, targetName)
+        },
+        icon = Icons.Default.AdminPanelSettings,
+        maxWidth = 440.dp,
+        dismissible = step != GrantLocalAdminUiStep.CHECKING,
+        actions = when (step) {
+            GrantLocalAdminUiStep.EXPLAIN -> {
+                {
+                    CancelAction()
+                    Action(
+                        text = stringResource(Res.string.local_admin_continue_scan),
+                        onClick = {
+                            errorMessage = null
+                            step = GrantLocalAdminUiStep.SCAN
                         },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
                     )
-
-                    HorizontalDivider()
-
-                    when (step) {
-                        GrantLocalAdminUiStep.EXPLAIN -> {
-                            GrantStepLine(
-                                number = "1",
-                                text = stringResource(Res.string.local_admin_step1)
-                            )
-                            GrantStepLine(
-                                number = "2",
-                                text = stringResource(Res.string.local_admin_step2)
-                            )
-                            Text(
-                                text = stringResource(Res.string.local_admin_scan_own_card_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Button(
-                                onClick = {
-                                    errorMessage = null
-                                    step = GrantLocalAdminUiStep.SCAN
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(stringResource(Res.string.local_admin_continue_scan))
-                            }
-                        }
-                        GrantLocalAdminUiStep.SCAN -> {
-                            Icon(
-                                Icons.Default.Nfc,
-                                contentDescription = null,
-                                modifier = Modifier.size(36.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = stringResource(Res.string.local_admin_scan_prompt),
-                                style = MaterialTheme.typography.bodyMedium,
-                                textAlign = TextAlign.Center
-                            )
-                            errorMessage?.let {
-                                Text(
-                                    text = it,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.error,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = { showQRScanner = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(Res.string.admin_auth_scan_qr), fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        GrantLocalAdminUiStep.CHECKING -> {
-                            CircularProgressIndicator()
-                            Text(
-                                text = if (grantorName.isNotBlank()) {
-                                    stringResource(Res.string.local_admin_checking_firebase_named, grantorName)
-                                } else {
-                                    stringResource(Res.string.local_admin_checking_firebase)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        GrantLocalAdminUiStep.DONE -> {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                modifier = Modifier.size(44.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = if (makeAdmin) {
-                                    stringResource(Res.string.local_admin_grant_success, targetName)
-                                } else {
-                                    stringResource(Res.string.local_admin_revoke_success, targetName)
-                                },
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                textAlign = TextAlign.Center
-                            )
-                            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(Res.string.done))
-                            }
-                        }
+                }
+            }
+            GrantLocalAdminUiStep.SCAN -> {
+                { CancelAction() }
+            }
+            GrantLocalAdminUiStep.CHECKING -> null
+            GrantLocalAdminUiStep.DONE -> {
+                { Action(text = stringResource(Res.string.done), onClick = { close() }) }
+            }
+        },
+    ) {
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = { fadeThrough(motion) },
+            label = "grantStep",
+        ) { current ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (current) {
+                    GrantLocalAdminUiStep.EXPLAIN -> {
+                        GrantStepLine(
+                            number = "1",
+                            text = stringResource(Res.string.local_admin_step1)
+                        )
+                        GrantStepLine(
+                            number = "2",
+                            text = stringResource(Res.string.local_admin_step2)
+                        )
+                        Text(
+                            text = stringResource(Res.string.local_admin_scan_own_card_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
                     }
-
-                    if (step != GrantLocalAdminUiStep.DONE && step != GrantLocalAdminUiStep.CHECKING) {
-                        TextButton(onClick = onDismiss) {
-                            Text(stringResource(Res.string.cancel))
+                    GrantLocalAdminUiStep.SCAN -> {
+                        Icon(
+                            Icons.Default.Nfc,
+                            contentDescription = null,
+                            modifier = Modifier.size(36.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = stringResource(Res.string.local_admin_scan_prompt),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center
+                        )
+                        errorMessage?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center
+                            )
                         }
+                        AdminDialogButton(
+                            text = stringResource(Res.string.admin_auth_scan_qr),
+                            onClick = { showQRScanner = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            kind = AdminButtonKind.Secondary,
+                            icon = Icons.Default.QrCodeScanner,
+                        )
+                    }
+                    GrantLocalAdminUiStep.CHECKING -> {
+                        CircularProgressIndicator(strokeWidth = 3.dp)
+                        Text(
+                            text = if (grantorName.isNotBlank()) {
+                                stringResource(Res.string.local_admin_checking_firebase_named, grantorName)
+                            } else {
+                                stringResource(Res.string.local_admin_checking_firebase)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    GrantLocalAdminUiStep.DONE -> {
+                        AdminToneIcon(Icons.Default.Check, AdminTone.Positive, size = 52.dp)
+                        Text(
+                            text = if (makeAdmin) {
+                                stringResource(Res.string.local_admin_grant_success, targetName)
+                            } else {
+                                stringResource(Res.string.local_admin_revoke_success, targetName)
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }

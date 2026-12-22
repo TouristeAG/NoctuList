@@ -14,6 +14,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.models.Volunteer
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import com.eventmanager.app.ui.components.admin.AdminChoiceTile
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.Icons
 
 @Composable
 fun DeleteVolunteerDialog(
@@ -24,27 +33,24 @@ fun DeleteVolunteerDialog(
 ) {
     val platformContext = LocalPlatformContext.current
     var deleteShifts by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.delete_volunteer_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.delete_volunteer_confirm, volunteer.name))
-                if (shiftCount > 0) {
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Checkbox(checked = deleteShifts, onCheckedChange = { deleteShifts = it })
-                        Text(stringResource(Res.string.delete_volunteer_also_delete_shifts_other, shiftCount))
-                    }
+        title = stringResource(Res.string.delete_volunteer_title),
+        icon = Icons.Outlined.Delete,
+        iconTone = AdminTone.Danger,
+        actions = {
+            CancelAction(text = stringResource(Res.string.cancel))
+            Action(text = stringResource(Res.string.delete), onClick = { close { onConfirm(deleteShifts) } }, kind = AdminButtonKind.Danger)
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(Res.string.delete_volunteer_confirm, volunteer.name))
+            if (shiftCount > 0) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = deleteShifts, onCheckedChange = { deleteShifts = it })
+                    Text(stringResource(Res.string.delete_volunteer_also_delete_shifts_other, shiftCount))
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(deleteShifts) }) {
-                Text(stringResource(Res.string.delete))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         }
-    )
+    }
 }

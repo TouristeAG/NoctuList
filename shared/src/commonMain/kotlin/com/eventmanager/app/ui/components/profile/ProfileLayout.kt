@@ -91,6 +91,9 @@ import com.eventmanager.app.ui.components.admin.adminEntrance
 import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.swipeToPage
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminMenu
+import com.eventmanager.app.ui.components.admin.AdminMenuItem
+import com.eventmanager.app.ui.components.admin.AdminMenuDivider
 
 /** One label and value of the identity column, such as the e-mail or the event date. */
 class ProfileFact(val label: String, val value: String)
@@ -407,11 +410,13 @@ private fun MoreMenu(items: List<ProfileMenuItem>, vertical: Boolean) {
         IconButton(onClick = { open = true }) {
             Icon(if (vertical) Icons.Default.MoreVert else Icons.Default.MoreHoriz, contentDescription = stringResource(Res.string.profile_more_actions))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            items.forEach { item ->
-                DropdownMenuItem(
-                    text = { Text(item.label, color = if (item.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) },
+        AdminMenu(expanded = open, onDismissRequest = { open = false }) {
+            items.forEachIndexed { index, item ->
+                if (item.destructive && index > 0 && !items[index - 1].destructive) AdminMenuDivider()
+                AdminMenuItem(
+                    text = item.label,
                     onClick = { open = false; item.onClick() },
+                    danger = item.destructive,
                 )
             }
         }
