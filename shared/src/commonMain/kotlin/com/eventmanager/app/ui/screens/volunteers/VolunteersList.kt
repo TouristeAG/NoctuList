@@ -102,6 +102,10 @@ import com.eventmanager.app.ui.screens.shifts.RankChip
 import com.eventmanager.app.ui.screens.shifts.nightShort
 import com.eventmanager.app.ui.screens.shifts.rankLabel
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminMenu
+import com.eventmanager.app.ui.components.admin.AdminMenuItem
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.QrCode2
 
 /** Narrower than this, the list becomes a phone list; between this and [TableMinWidth], two columns of cards. */
 private val PhoneMaxWidth = 700.dp
@@ -188,8 +192,8 @@ private fun TopBar(
 /** The two ways to add a volunteer when the sign-up form is available. */
 @Composable
 private fun AddChoices(onAdd: () -> Unit, onSendForm: () -> Unit, close: () -> Unit) {
-    DropdownMenuItem(text = { Text(stringResource(Res.string.portal_add_choice_fill)) }, onClick = { close(); onAdd() })
-    DropdownMenuItem(text = { Text(stringResource(Res.string.portal_add_choice_link)) }, onClick = { close(); onSendForm() })
+    AdminMenuItem(text = stringResource(Res.string.portal_add_choice_fill), onClick = { close(); onAdd() }, icon = Icons.Default.EditNote)
+    AdminMenuItem(text = stringResource(Res.string.portal_add_choice_link), onClick = { close(); onSendForm() }, icon = Icons.Default.QrCode2)
 }
 
 /** The number of volunteers in a soft pill that rolls to its new value. */
@@ -467,7 +471,7 @@ private fun PhoneAddAction(onAdd: () -> Unit, onSendForm: (() -> Unit)?) {
             primary = true,
         )
         if (onSendForm != null) {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            AdminMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 AddChoices(onAdd, onSendForm) { menu = false }
             }
         }

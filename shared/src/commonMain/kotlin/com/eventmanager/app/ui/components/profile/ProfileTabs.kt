@@ -196,6 +196,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.round
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Block
 
 // ---------- Money ----------
 
@@ -974,22 +981,24 @@ private fun PortalBlock(viewModel: EventManagerViewModel, actions: PortalAccessA
         )
     }
     if (confirmRevoke) {
-        androidx.compose.material3.AlertDialog(
+        AdminDialog(
             onDismissRequest = { confirmRevoke = false },
-            title = { Text(stringResource(Res.string.portal_access_revoke_confirm_title)) },
-            text = { Text(stringResource(Res.string.portal_access_revoke_confirm_body, actions.name)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
+            title = stringResource(Res.string.portal_access_revoke_confirm_title),
+            icon = Icons.Outlined.Block,
+            iconTone = AdminTone.Danger,
+            actions = {
+                CancelAction(text = stringResource(Res.string.cancel))
+                Action(text = stringResource(Res.string.portal_access_revoke), onClick = {
+                    close {
                         confirmRevoke = false
                         busy = true
                         scope.launch { actions.revoke(); busy = false }
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(Res.string.portal_access_revoke)) }
+                    }
+                }, kind = AdminButtonKind.Danger)
             },
-            dismissButton = { TextButton(onClick = { confirmRevoke = false }) { Text(stringResource(Res.string.cancel)) } },
-        )
+        ) {
+            Text(stringResource(Res.string.portal_access_revoke_confirm_body, actions.name))
+        }
     }
 }
 

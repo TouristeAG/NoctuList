@@ -122,6 +122,13 @@ import com.eventmanager.app.ui.utils.getVenueDisplayString
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import com.eventmanager.app.platform.LocalPlatformContext
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.material.icons.outlined.Delete
+import com.eventmanager.app.ui.components.admin.AdminConfirmDialog
 
 /**
  * The profile of a permanent or temporary guest, the same on every device. Platform code keeps the
@@ -282,24 +289,22 @@ fun GuestProfile(
         )
     }
     if (confirmDelete) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(Res.string.delete_guest)) },
-            text = { Text(guest.name) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { confirmDelete = false; onDelete(guest) }) {
-                    Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.cancel)) } },
+        AdminConfirmDialog(
+            title = stringResource(Res.string.delete_guest),
+            items = listOf(guest.name),
+            confirmLabel = stringResource(Res.string.delete),
+            onConfirm = { confirmDelete = false; onDelete(guest) },
+            onDismiss = { confirmDelete = false },
+            danger = true,
         )
     }
     if (removeCard) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { removeCard = false },
-            text = { Text(stringResource(Res.string.profile_card_remove_confirm)) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { onAssignNfcUid(guest, ""); removeCard = false }) { Text(stringResource(Res.string.remove)) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { removeCard = false }) { Text(stringResource(Res.string.cancel)) } },
+        AdminConfirmDialog(
+            title = stringResource(Res.string.profile_card_remove_confirm),
+            confirmLabel = stringResource(Res.string.remove),
+            onConfirm = { onAssignNfcUid(guest, ""); removeCard = false },
+            onDismiss = { removeCard = false },
+            danger = true,
         )
     }
 }

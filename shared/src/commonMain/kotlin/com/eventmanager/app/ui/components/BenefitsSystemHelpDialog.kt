@@ -18,6 +18,14 @@ import androidx.compose.ui.window.Dialog
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.MainSwitch
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.fadeThrough
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
 
 private enum class BenefitsHelpTab { Modes, Nova, Extras }
 
@@ -30,131 +38,49 @@ fun BenefitsSystemHelpDialog(onDismiss: () -> Unit) {
         scrollState.scrollTo(0)
     }
 
-    Dialog(
+    val motion = adminMotionOn()
+    AdminDialog(
         onDismissRequest = onDismiss,
-        properties = phoneFractionDialogProperties(),
+        title = stringResource(Res.string.benefits_help_dialog_title),
+        subtitle = stringResource(Res.string.benefits_help_dialog_subtitle),
+        maxWidth = 600.dp,
+        scrollable = false,
+        actions = { Action(text = stringResource(Res.string.got_it), onClick = { close() }) },
     ) {
-        DialogFractionSizer(profile = FractionalDialogProfile.Compact) { maxDialogWidth, maxDialogHeight ->
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                tonalElevation = 6.dp,
+        Text(
+            text = rankStringResource(Res.string.benefits_help_intro),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        MainSwitch(
+            options = listOf(
+                BenefitsHelpTab.Modes to stringResource(Res.string.benefits_help_tab_modes),
+                BenefitsHelpTab.Nova to stringResource(Res.string.benefits_help_tab_nova),
+                BenefitsHelpTab.Extras to stringResource(Res.string.benefits_help_tab_extras),
+            ),
+            selected = selectedTab,
+            onSelect = { selectedTab = it },
+            modifier = Modifier.fillMaxWidth(),
+            segmentWidth = null,
+        )
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = { fadeThrough(motion) },
+            label = "benefitsHelpTab",
+        ) { tab ->
+            Column(
                 modifier = Modifier
-                    .widthIn(max = maxDialogWidth)
-                    .heightIn(max = maxDialogHeight)
-                    .padding(16.dp),
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-            Column(Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = stringResource(Res.string.benefits_help_dialog_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(Res.string.benefits_help_dialog_subtitle),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = rankStringResource(Res.string.benefits_help_intro),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                BenefitsHelpTabRow(
-                    selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it }
-                )
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    when (selectedTab) {
-                        BenefitsHelpTab.Modes -> BenefitsHelpModesTab()
-                        BenefitsHelpTab.Nova -> BenefitsHelpNovaTab()
-                        BenefitsHelpTab.Extras -> BenefitsHelpExtrasTab()
-                    }
-                }
-
-                HorizontalDivider()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(stringResource(Res.string.got_it))
-                    }
+                when (tab) {
+                    BenefitsHelpTab.Modes -> BenefitsHelpModesTab()
+                    BenefitsHelpTab.Nova -> BenefitsHelpNovaTab()
+                    BenefitsHelpTab.Extras -> BenefitsHelpExtrasTab()
                 }
             }
         }
-        }
-    }
-}
-
-@Composable
-private fun BenefitsHelpTabRow(
-    selectedTab: BenefitsHelpTab,
-    onTabSelected: (BenefitsHelpTab) -> Unit
-) {
-    val tabs = listOf(
-        BenefitsHelpTab.Modes to stringResource(Res.string.benefits_help_tab_modes),
-        BenefitsHelpTab.Nova to stringResource(Res.string.benefits_help_tab_nova),
-        BenefitsHelpTab.Extras to stringResource(Res.string.benefits_help_tab_extras)
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        tabs.forEach { (tab, label) ->
-            BenefitsHelpTabChip(
-                label = label,
-                selected = selectedTab == tab,
-                onClick = { onTabSelected(tab) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun BenefitsHelpTabChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .background(
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                shape = RoundedCornerShape(10.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            textAlign = TextAlign.Center,
-            maxLines = 2
-        )
     }
 }
 
@@ -253,7 +179,9 @@ private fun HelpSectionBlock(title: String, body: String) {
 private fun HelpBulletBlock(title: String, body: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        shape = AdminShapes.row,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f)),
+        border = BorderStroke(1.dp, adminBorderColor())
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -273,7 +201,9 @@ private fun HelpBulletBlock(title: String, body: String) {
 private fun NovaHelpCard(title: String, rationale: String, perks: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        shape = AdminShapes.row,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f)),
+        border = BorderStroke(1.dp, adminBorderColor())
     ) {
         Column(
             modifier = Modifier.padding(14.dp),

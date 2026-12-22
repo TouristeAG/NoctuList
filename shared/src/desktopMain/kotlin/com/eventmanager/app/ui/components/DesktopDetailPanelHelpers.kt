@@ -49,6 +49,27 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import java.text.SimpleDateFormat
 import java.util.*
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminDialogButton
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminChoiceTile
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminSuccess
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.fadeThrough
+import com.eventmanager.app.ui.components.admin.barEnter
+import com.eventmanager.app.ui.components.admin.barExit
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.border
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 
 typealias DesktopQrEmailProfile = QrEmailProfile
 
@@ -262,50 +283,42 @@ fun DesktopQrCodeDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            modifier = Modifier.widthIn(max = 420.dp).padding(16.dp),
-            shape = RoundedCornerShape(20.dp)
+    AdminDialog(
+        onDismissRequest = onDismiss,
+        title = title,
+        maxWidth = 420.dp,
+        actions = { Action(text = stringResource(Res.string.close), onClick = { close() }, kind = AdminButtonKind.Secondary) },
+    ) {
+        Column(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (qrImage != null) {
-                    Image(
-                        bitmap = qrImage,
-                        contentDescription = if (staffSafeMode) null else title,
-                        modifier = Modifier
-                            .size(280.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White)
-                            .then(if (staffSafeMode) Modifier.blur(24.dp) else Modifier)
-                    )
-                    Text(displayName, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!staffSafeMode) {
-                        OutlinedButton(onClick = onRequestSendEmail, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(Res.string.send_by_mail))
-                        }
-                    } else {
-                        Button(onClick = onRequestSendEmail, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(Res.string.email_send_api))
-                        }
-                    }
-                } else {
-                    Text(
-                        stringResource(Res.string.failed_to_generate_qr_code),
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
-                }
+            if (qrImage != null) {
+                Image(
+                    bitmap = qrImage,
+                    contentDescription = if (staffSafeMode) null else title,
+                    modifier = Modifier
+                        .adminEntrance(1)
+                        .size(280.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .border(1.dp, adminBorderColor(), RoundedCornerShape(16.dp))
+                        .then(if (staffSafeMode) Modifier.blur(24.dp) else Modifier)
+                )
+                Text(displayName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AdminDialogButton(
+                    text = stringResource(if (staffSafeMode) Res.string.email_send_api else Res.string.send_by_mail),
+                    onClick = onRequestSendEmail,
+                    modifier = Modifier.fillMaxWidth().adminEntrance(2),
+                    kind = if (staffSafeMode) AdminButtonKind.Primary else AdminButtonKind.Secondary,
+                    icon = if (staffSafeMode) Icons.Default.CloudUpload else Icons.Default.Email,
+                )
+            } else {
+                Text(
+                    stringResource(Res.string.failed_to_generate_qr_code),
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
     }
@@ -318,30 +331,28 @@ fun DesktopGuestEmailInputDialog(
     onDismiss: () -> Unit,
     onContinue: () -> Unit
 ) {
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        title = { Text(stringResource(Res.string.guest_email_input_title), fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(Res.string.guest_email_input_message))
-                OutlinedTextField(
-                    value = emailValue,
-                    onValueChange = onEmailChange,
-                    label = { Text(stringResource(Res.string.guest_email)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+        title = stringResource(Res.string.guest_email_input_title),
+        icon = Icons.Default.Email,
+        actions = {
+            CancelAction(text = stringResource(Res.string.cancel))
+            Action(text = stringResource(Res.string.continue_button), onClick = { close { onContinue() } }, kind = AdminButtonKind.Primary, enabled = emailValue.isNotBlank() && emailValue.contains("@"))
         },
-        confirmButton = {
-            Button(
-                onClick = onContinue,
-                enabled = emailValue.isNotBlank() && emailValue.contains("@")
-            ) { Text(stringResource(Res.string.continue_button)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
-    )
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(Res.string.guest_email_input_message))
+            OutlinedTextField(
+                value = emailValue,
+                onValueChange = onEmailChange,
+                label = { Text(stringResource(Res.string.guest_email)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = AdminFieldShape,
+                colors = adminTextFieldColors()
+            )
+        }
+    }
 }
 
 @Composable
@@ -397,125 +408,117 @@ fun DesktopEmailConfirmDialog(
         tempGuestContentAfterDefault = stringResource(Res.string.temp_guest_email_content_after_default),
     )
 
-    AlertDialog(
+    var sent by remember { mutableStateOf(false) }
+    val motion = adminMotionOn()
+    AdminDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        title = { Text(stringResource(Res.string.email_confirm_send_title), fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(Res.string.email_confirm_send_message, recipientEmail))
-                    HorizontalDivider()
-
+        title = if (sent) null else stringResource(Res.string.email_confirm_send_title),
+        subtitle = if (sent) null else stringResource(Res.string.email_confirm_send_message, recipientEmail),
+        icon = if (sent) null else Icons.Default.Email,
+        showClose = false,
+        dismissible = !isSending,
+        actions = if (sent) null else {
+            { CancelAction(enabled = !isSending) }
+        },
+    ) {
+        val dialog = this
+        AnimatedContent(targetState = sent, transitionSpec = { fadeThrough(motion) }, label = "mailSent") { done ->
+            if (done) {
+                AdminSuccess(
+                    title = successMsg,
+                    detail = recipientEmail,
+                    onFinished = { dialog.close { onSent() } },
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (!staffSafeMode) {
-                    OutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    emailService.sendManually(
-                                    profile = profile,
-                                    settingsManager = settingsManager,
-                                    recipientEmail = recipientEmail,
-                                    recipientName = recipientName,
-                                    qrPayload = qrPayload,
-                                    template = template,
-                                    codes = codes,
-                                    portalAccount = portalAccount,
-                                    portalAccountLabels = portalAccountLabels,
-                                )
-                            }
-                            if (ok) {
-                                onSent()
-                            } else {
-                                showPlatformToast(platformContext, manualFailedMsg)
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isSending
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
-                        Spacer(Modifier.height(4.dp))
-                        Text(stringResource(Res.string.email_send_manual), style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            stringResource(Res.string.email_send_manual_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
+                        AdminChoiceTile(
+                            icon = Icons.AutoMirrored.Filled.Send,
+                            title = stringResource(Res.string.email_send_manual),
+                            description = stringResource(Res.string.email_send_manual_description),
+                            tone = AdminTone.Neutral,
+                            enabled = !isSending,
+                            modifier = Modifier.adminEntrance(1),
+                            onClick = {
+                                scope.launch {
+                                    val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        emailService.sendManually(
+                                            profile = profile,
+                                            settingsManager = settingsManager,
+                                            recipientEmail = recipientEmail,
+                                            recipientName = recipientName,
+                                            qrPayload = qrPayload,
+                                            template = template,
+                                            codes = codes,
+                                            portalAccount = portalAccount,
+                                            portalAccountLabels = portalAccountLabels,
+                                        )
+                                    }
+                                    if (ok) {
+                                        dialog.close { onSent() }
+                                    } else {
+                                        showPlatformToast(platformContext, manualFailedMsg)
+                                    }
+                                }
+                            },
                         )
                     }
-                }
-                }
 
-                if (siteAvailable) {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                isSending = true
-                                val result = emailService.sendViaSite(
-                                    profile = profile,
-                                    settingsManager = settingsManager,
-                                    recipientEmail = recipientEmail,
-                                    recipientName = recipientName,
-                                    qrPayload = qrPayload,
-                                    template = template,
-                                    codes = codes,
-                                    portalAccount = portalAccount,
-                                    portalAccountLabels = portalAccountLabels,
-                                )
-                                isSending = false
-                                when (result) {
-                                    SiteMailResult.Sent -> {
-                                        showPlatformToast(platformContext, successMsg)
-                                        onSent()
+                    if (siteAvailable) {
+                        AdminChoiceTile(
+                            icon = Icons.Default.CloudUpload,
+                            title = if (isSending) stringResource(Res.string.email_sending) else stringResource(Res.string.email_send_site),
+                            description = stringResource(Res.string.email_send_site_description),
+                            enabled = !isSending,
+                            modifier = Modifier.adminEntrance(2),
+                            onClick = {
+                                scope.launch {
+                                    isSending = true
+                                    val result = emailService.sendViaSite(
+                                        profile = profile,
+                                        settingsManager = settingsManager,
+                                        recipientEmail = recipientEmail,
+                                        recipientName = recipientName,
+                                        qrPayload = qrPayload,
+                                        template = template,
+                                        codes = codes,
+                                        portalAccount = portalAccount,
+                                        portalAccountLabels = portalAccountLabels,
+                                    )
+                                    isSending = false
+                                    when (result) {
+                                        SiteMailResult.Sent -> sent = true
+                                        SiteMailResult.TooLarge -> showPlatformToast(platformContext, siteTooLargeMsg)
+                                        SiteMailResult.Rejected -> showPlatformToast(platformContext, siteRejectedMsg)
+                                        SiteMailResult.NoAnswer,
+                                        SiteMailResult.Unavailable -> showPlatformToast(platformContext, siteNoAnswerMsg)
                                     }
-                                    SiteMailResult.TooLarge -> showPlatformToast(platformContext, siteTooLargeMsg)
-                                    SiteMailResult.Rejected -> showPlatformToast(platformContext, siteRejectedMsg)
-                                    SiteMailResult.NoAnswer,
-                                    SiteMailResult.Unavailable -> showPlatformToast(platformContext, siteNoAnswerMsg)
                                 }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !isSending
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
-                            if (isSending) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Default.CloudUpload, contentDescription = null)
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                if (isSending) stringResource(Res.string.email_sending)
-                                else stringResource(Res.string.email_send_site),
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Text(
-                                stringResource(Res.string.email_send_site_description),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                                textAlign = TextAlign.Center
-                            )
+                            },
+                        )
+                        AnimatedVisibility(visible = isSending, enter = barEnter(motion), exit = barExit(motion)) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(2.dp)))
                         }
-                    }
-                } else {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Default.Info, contentDescription = null)
-                            Spacer(Modifier.height(4.dp))
+                    } else {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(AdminShapes.row)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 siteUnavailableMsg,
                                 style = MaterialTheme.typography.bodySmall,
-                                textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
-    )
+        }
+    }
 }

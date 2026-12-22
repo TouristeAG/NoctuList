@@ -36,6 +36,12 @@ import com.eventmanager.app.resources.inactive_volunteers_count
 import com.eventmanager.app.resources.inactive_volunteers_label
 import com.eventmanager.app.resources.volunteer_activity_status
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.material.icons.outlined.Delete
 
 @Composable
 fun ActiveVolunteersDialog(
@@ -54,38 +60,71 @@ fun ActiveVolunteersDialog(
         volunteers.filter { !VolunteerActivityManager.isVolunteerActive(it, jobsByVolunteer[it.id]) }
     }
 
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.volunteer_activity_status)) },
-        text = {
-            Column {
-                Text(
-                    text = stringResource(Res.string.active_volunteers_count, activeVolunteers.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color(0xFF4CAF50),
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(Res.string.inactive_volunteers_count, inactiveVolunteers.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color(0xFF9E9E9E),
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(16.dp))
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 300.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    items(activeVolunteers, key = { it.id }) { volunteer ->
+        title = stringResource(Res.string.volunteer_activity_status),
+        scrollable = false,
+        actions = {
+            Action(text = stringResource(Res.string.close), onClick = { close { onDismiss() } }, kind = AdminButtonKind.Primary)
+        },
+    ) {
+        Column {
+            Text(
+                text = stringResource(Res.string.active_volunteers_count, activeVolunteers.size),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color(0xFF4CAF50),
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.inactive_volunteers_count, inactiveVolunteers.size),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color(0xFF9E9E9E),
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(16.dp))
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 300.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(activeVolunteers, key = { it.id }) { volunteer ->
+                    val volunteerJobs = jobsByVolunteer[volunteer.id]
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = Color(0xFF4CAF50),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(volunteer.name, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                VolunteerActivityManager.getActivityStatusText(volunteer, volunteerJobs),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                if (inactiveVolunteers.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(Res.string.inactive_volunteers_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    items(inactiveVolunteers, key = { "inactive-${it.id}" }) { volunteer ->
                         val volunteerJobs = jobsByVolunteer[volunteer.id]
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                Icons.Default.CheckCircle,
+                                Icons.Default.Cancel,
                                 contentDescription = null,
-                                tint = Color(0xFF4CAF50),
+                                tint = Color(0xFF9E9E9E),
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(Modifier.width(8.dp))
@@ -99,43 +138,8 @@ fun ActiveVolunteersDialog(
                             }
                         }
                     }
-                    if (inactiveVolunteers.isNotEmpty()) {
-                        item {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                stringResource(Res.string.inactive_volunteers_label),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        items(inactiveVolunteers, key = { "inactive-${it.id}" }) { volunteer ->
-                            val volunteerJobs = jobsByVolunteer[volunteer.id]
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Default.Cancel,
-                                    contentDescription = null,
-                                    tint = Color(0xFF9E9E9E),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Column {
-                                    Text(volunteer.name, style = MaterialTheme.typography.bodyMedium)
-                                    Text(
-                                        VolunteerActivityManager.getActivityStatusText(volunteer, volunteerJobs),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) {
-                Text(stringResource(Res.string.close))
-            }
-        },
-    )
+        }
+    }
 }

@@ -132,6 +132,13 @@ import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.material.icons.outlined.Delete
+import com.eventmanager.app.ui.components.admin.AdminConfirmDialog
 
 /**
  * The volunteer profile, the same on every device. Platform code keeps only what differs:
@@ -325,11 +332,12 @@ fun VolunteerProfile(
         )
     }
     if (removeCard) {
-        AlertDialog(
-            onDismissRequest = { removeCard = false },
-            text = { Text(stringResource(Res.string.profile_card_remove_confirm)) },
-            confirmButton = { TextButton(onClick = { onAssignNfcUid(volunteer, ""); removeCard = false }) { Text(stringResource(Res.string.remove)) } },
-            dismissButton = { TextButton(onClick = { removeCard = false }) { Text(stringResource(Res.string.cancel)) } },
+        AdminConfirmDialog(
+            title = stringResource(Res.string.profile_card_remove_confirm),
+            confirmLabel = stringResource(Res.string.remove),
+            onConfirm = { onAssignNfcUid(volunteer, ""); removeCard = false },
+            onDismiss = { removeCard = false },
+            danger = true,
         )
     }
     if (certificate && viewModel != null) {

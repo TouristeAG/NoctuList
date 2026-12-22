@@ -43,6 +43,12 @@ import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import com.eventmanager.app.utils.QRCodeUtils
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.material.icons.outlined.Delete
 
 private const val DIALOG_POLL_MS = 3_000L
 private const val AUTO_CLOSE_AFTER_APPLIED_MS = 1_600L
@@ -131,93 +137,90 @@ private fun ProfilePhotoRequestDialog(
         if (url.isBlank()) null else QRCodeUtils.generateQrImageBitmap(url, 420)
     }
 
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.profile_photo_request_title)) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                when {
-                    createFailed -> Text(
-                        stringResource(Res.string.profile_photo_request_failed),
-                        color = MaterialTheme.colorScheme.error,
+        title = stringResource(Res.string.profile_photo_request_title),
+        actions = {
+            Action(text = stringResource(Res.string.close), onClick = { close { onDismiss() } }, kind = AdminButtonKind.Primary)
+        },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when {
+                createFailed -> Text(
+                    stringResource(Res.string.profile_photo_request_failed),
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                )
+                request == null -> {
+                    CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                    Text(
+                        stringResource(Res.string.profile_photo_request_creating),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                state == ProfilePhotoRequestState.Applied -> {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(56.dp),
+                    )
+                    Text(
+                        stringResource(Res.string.profile_photo_request_received),
+                        style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
                     )
-                    request == null -> {
-                        CircularProgressIndicator(modifier = Modifier.size(32.dp))
-                        Text(
-                            stringResource(Res.string.profile_photo_request_creating),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    state == ProfilePhotoRequestState.Applied -> {
-                        Icon(
-                            Icons.Default.CheckCircle,
+                }
+                state == ProfilePhotoRequestState.Expired -> Text(
+                    stringResource(Res.string.profile_photo_request_expired),
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                )
+                else -> {
+                    Text(
+                        stringResource(Res.string.profile_photo_request_body, displayName),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    qr?.let {
+                        Image(
+                            bitmap = it,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(56.dp),
+                            modifier = Modifier.size(200.dp),
                         )
+                    }
+                    if (url.isNotBlank()) {
+                        CopyableUrlBox(url = url)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Text(
-                            stringResource(Res.string.profile_photo_request_received),
-                            style = MaterialTheme.typography.bodyLarge,
+                            stringResource(Res.string.profile_photo_request_waiting),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    (state as? ProfilePhotoRequestState.Failed)?.let {
+                        Text(
+                            it.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
                         )
                     }
-                    state == ProfilePhotoRequestState.Expired -> Text(
-                        stringResource(Res.string.profile_photo_request_expired),
-                        color = MaterialTheme.colorScheme.error,
+                    Text(
+                        stringResource(Res.string.profile_photo_request_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
-                    else -> {
-                        Text(
-                            stringResource(Res.string.profile_photo_request_body, displayName),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        qr?.let {
-                            Image(
-                                bitmap = it,
-                                contentDescription = null,
-                                modifier = Modifier.size(200.dp),
-                            )
-                        }
-                        if (url.isNotBlank()) {
-                            CopyableUrlBox(url = url)
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Text(
-                                stringResource(Res.string.profile_photo_request_waiting),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        (state as? ProfilePhotoRequestState.Failed)?.let {
-                            Text(
-                                it.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                        Text(
-                            stringResource(Res.string.profile_photo_request_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.close))
-            }
-        },
-    )
+        }
+    }
 }
