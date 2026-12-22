@@ -31,6 +31,21 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import com.eventmanager.app.data.sync.BiometricAdminProfileLink
 import com.eventmanager.app.data.sync.BiometricAdminProfileType
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminDialogButton
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminToneIcon
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.AdminEasing
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
 
 fun ScannerMatch.toBiometricAdminProfileLink(): BiometricAdminProfileLink = when (this) {
     is ScannerMatch.VolunteerMatch -> BiometricAdminProfileLink(
@@ -64,22 +79,19 @@ fun BiometricAdminVerificationDialog(
     if (embedded) {
         body()
     } else {
-        Dialog(
+        AdminDialog(
             onDismissRequest = onDismiss,
-            properties = phoneFractionDialogProperties(),
+            showClose = false,
+            maxWidth = 420.dp,
         ) {
-            DialogFractionSizer(profile = FractionalDialogProfile.Card) { maxDialogWidth, maxDialogHeight ->
-                Card(
-                    modifier = Modifier
-                        .widthIn(max = maxDialogWidth)
-                        .heightIn(max = maxDialogHeight)
-                        .padding(16.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                ) {
-                    body()
-                }
-            }
+            BiometricAdminVerificationBody(
+                platformContext = platformContext,
+                viewModel = viewModel,
+                onVerified = onVerified,
+                onDismiss = { close() },
+                targetOrgId = targetOrgId,
+                padded = false,
+            )
         }
     }
 }
@@ -91,6 +103,8 @@ private fun BiometricAdminVerificationBody(
     onVerified: (ScannerMatch) -> Unit,
     onDismiss: () -> Unit,
     targetOrgId: String? = null,
+    /** False inside an admin dialog, which already pads its content. */
+    padded: Boolean = true,
 ) {
     val verifyScope = rememberCoroutineScope()
     val guests by viewModel.guests.collectAsState()
@@ -158,19 +172,22 @@ private fun BiometricAdminVerificationBody(
         onUidRead = ::resolveUidMatch
     )
 
+    val motion = adminMotionOn()
+    val pulse = rememberInfiniteTransition(label = "nfcPulse")
+    val nfcScale by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = if (motion) 1.12f else 1f,
+        animationSpec = infiniteRepeatable(tween(900, easing = AdminEasing), RepeatMode.Reverse),
+        label = "nfcScale",
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(24.dp),
+            .padding(if (padded) 24.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-                Icon(
-                    Icons.Default.Fingerprint,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+                AdminToneIcon(Icons.Default.Fingerprint, AdminTone.Primary, size = 56.dp)
 
                 Text(
                     text = stringResource(Res.string.biometric_enrollment_verify_title),
@@ -186,12 +203,12 @@ private fun BiometricAdminVerificationBody(
                     textAlign = TextAlign.Center
                 )
 
-                HorizontalDivider()
+                HorizontalDivider(color = adminBorderColor())
 
                 Icon(
                     Icons.Default.Nfc,
                     contentDescription = null,
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(40.dp).graphicsLayer { scaleX = nfcScale; scaleY = nfcScale },
                     tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
                 )
 
@@ -211,19 +228,19 @@ private fun BiometricAdminVerificationBody(
                     )
                 }
 
-                OutlinedButton(
+                AdminDialogButton(
+                    text = stringResource(Res.string.admin_auth_scan_qr),
                     onClick = { showQRScanner = true },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.admin_auth_scan_qr), fontWeight = FontWeight.SemiBold)
-                }
+                    kind = AdminButtonKind.Secondary,
+                    icon = Icons.Default.QrCodeScanner,
+                )
 
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(Res.string.biometric_warning_cancel))
-                }
+                AdminDialogButton(
+                    text = stringResource(Res.string.biometric_warning_cancel),
+                    onClick = onDismiss,
+                    kind = AdminButtonKind.Text,
+                )
     }
 
     if (showQRScanner) {

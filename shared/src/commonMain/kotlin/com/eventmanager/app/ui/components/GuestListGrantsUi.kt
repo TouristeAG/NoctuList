@@ -59,6 +59,14 @@ import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import com.eventmanager.app.ui.components.admin.AdminChoiceTile
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.material.icons.outlined.Delete
 
 private fun day(millis: Long): String =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
@@ -92,49 +100,51 @@ fun GuestListGrantsDialog(viewModel: EventManagerViewModel, holder: PortalHolder
     var adding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.ListAlt, contentDescription = null) },
-        title = { Text(stringResource(Res.string.guest_list_access_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.guest_list_access_current), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                if (current.isEmpty() && shiftCurrent.isEmpty()) {
-                    Text(stringResource(Res.string.guest_list_access_none), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                current.forEach { grant ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        GrantText(grant, Modifier.weight(1f))
-                        TextButton(onClick = { scope.launch { viewModel.revokeGuestListAccess(holder, grant.id) } }) {
-                            Text(stringResource(Res.string.guest_list_access_revoke), color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-                shiftCurrent.forEach { (grant, typeName) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        GrantText(grant, Modifier.weight(1f), shiftTypeName = typeName)
-                        TextButton(
-                            onClick = {
-                                scope.launch { viewModel.revokeShiftGuestListAccess(holder, grant.jobNanoId, grant.eventDateMillis) }
-                            },
-                        ) {
-                            Text(stringResource(Res.string.guest_list_access_revoke), color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-                Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.guest_list_access_add)) }
-                if (history.isNotEmpty() || shiftHistory.isNotEmpty()) {
-                    HorizontalDivider()
-                    Text(stringResource(Res.string.guest_list_access_history), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    history.forEach { grant -> GrantText(grant, Modifier.fillMaxWidth(), past = true) }
-                    shiftHistory.forEach { (grant, typeName) ->
-                        GrantText(grant, Modifier.fillMaxWidth(), past = true, shiftTypeName = typeName)
+        title = stringResource(Res.string.guest_list_access_title),
+        icon = Icons.Default.ListAlt,
+        scrollable = false,
+        actions = {
+            Action(text = stringResource(Res.string.close), onClick = { close { onDismiss() } }, kind = AdminButtonKind.Primary)
+        },
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(Res.string.guest_list_access_current), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            if (current.isEmpty() && shiftCurrent.isEmpty()) {
+                Text(stringResource(Res.string.guest_list_access_none), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            current.forEach { grant ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GrantText(grant, Modifier.weight(1f))
+                    TextButton(onClick = { scope.launch { viewModel.revokeGuestListAccess(holder, grant.id) } }) {
+                        Text(stringResource(Res.string.guest_list_access_revoke), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
-    )
+            shiftCurrent.forEach { (grant, typeName) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GrantText(grant, Modifier.weight(1f), shiftTypeName = typeName)
+                    TextButton(
+                        onClick = {
+                            scope.launch { viewModel.revokeShiftGuestListAccess(holder, grant.jobNanoId, grant.eventDateMillis) }
+                        },
+                    ) {
+                        Text(stringResource(Res.string.guest_list_access_revoke), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.guest_list_access_add)) }
+            if (history.isNotEmpty() || shiftHistory.isNotEmpty()) {
+                HorizontalDivider()
+                Text(stringResource(Res.string.guest_list_access_history), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                history.forEach { grant -> GrantText(grant, Modifier.fillMaxWidth(), past = true) }
+                shiftHistory.forEach { (grant, typeName) ->
+                    GrantText(grant, Modifier.fillMaxWidth(), past = true, shiftTypeName = typeName)
+                }
+            }
+        }
+    }
 
     if (adding) {
         AddGrantDialog(
@@ -208,61 +218,60 @@ private fun AddGrantDialog(viewModel: EventManagerViewModel, onDismiss: () -> Un
     val venues by viewModel.venues.collectAsState()
     val endBeforeStart = kind == GrantKind.PERIOD && from != null && until != null && until!! < from!!
     val canAdd = kind == GrantKind.UNLIMITED || (from != null && (kind != GrantKind.PERIOD || (until != null && !endBeforeStart)))
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.guest_list_access_add)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(
-                    GrantKind.DATE to Res.string.guest_list_access_kind_date,
-                    GrantKind.PERIOD to Res.string.guest_list_access_kind_period,
-                    GrantKind.UNLIMITED to Res.string.guest_list_access_kind_unlimited,
-                ).forEach { (k, label) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = kind == k, onClick = { kind = k })
-                        Text(stringResource(label))
-                    }
-                }
-                if (kind == GrantKind.PERIOD) {
-                    EventDatePickerField(
-                        selectedDateMillis = from,
-                        onDateSelected = { from = it },
-                        label = stringResource(Res.string.guest_list_access_from),
-                    )
-                    EventDatePickerField(
-                        selectedDateMillis = until,
-                        onDateSelected = { until = it },
-                        label = stringResource(Res.string.guest_list_access_until),
-                    )
-                } else if (kind == GrantKind.DATE) {
-                    EventDatePickerField(selectedDateMillis = from, onDateSelected = { from = it })
-                }
-                Text(stringResource(Res.string.portal_invites_venue), style = MaterialTheme.typography.labelMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = venue.isBlank(), onClick = { venue = "" })
-                    Text(stringResource(Res.string.guest_list_access_all_venues))
-                }
-                venues.filter { it.isActive }.forEach { v ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = venue == v.name, onClick = { venue = v.name })
-                        Text(v.name)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val start = addGrantStart(kind == GrantKind.UNLIMITED, from, System.currentTimeMillis()) ?: return@Button
+        title = stringResource(Res.string.guest_list_access_add),
+        scrollable = false,
+        actions = {
+            CancelAction(text = stringResource(Res.string.cancel))
+            Action(text = stringResource(Res.string.guest_list_access_add), onClick = {
+                close {
+                    val start = addGrantStart(kind == GrantKind.UNLIMITED, from, System.currentTimeMillis()) ?: return@close
                     when (kind) {
                         GrantKind.DATE -> onAdd(start, null, false, venue)
                         GrantKind.PERIOD -> until?.let { onAdd(start, it, false, venue) }
                         GrantKind.UNLIMITED -> onAdd(start, null, true, venue)
                     }
-                },
-                enabled = canAdd,
-            ) { Text(stringResource(Res.string.guest_list_access_add)) }
+                }
+            }, kind = AdminButtonKind.Primary, enabled = canAdd)
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(
+                GrantKind.DATE to Res.string.guest_list_access_kind_date,
+                GrantKind.PERIOD to Res.string.guest_list_access_kind_period,
+                GrantKind.UNLIMITED to Res.string.guest_list_access_kind_unlimited,
+            ).forEach { (k, label) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = kind == k, onClick = { kind = k })
+                    Text(stringResource(label))
+                }
+            }
+            if (kind == GrantKind.PERIOD) {
+                EventDatePickerField(
+                    selectedDateMillis = from,
+                    onDateSelected = { from = it },
+                    label = stringResource(Res.string.guest_list_access_from),
+                )
+                EventDatePickerField(
+                    selectedDateMillis = until,
+                    onDateSelected = { until = it },
+                    label = stringResource(Res.string.guest_list_access_until),
+                )
+            } else if (kind == GrantKind.DATE) {
+                EventDatePickerField(selectedDateMillis = from, onDateSelected = { from = it })
+            }
+            Text(stringResource(Res.string.portal_invites_venue), style = MaterialTheme.typography.labelMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = venue.isBlank(), onClick = { venue = "" })
+                Text(stringResource(Res.string.guest_list_access_all_venues))
+            }
+            venues.filter { it.isActive }.forEach { v ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = venue == v.name, onClick = { venue = v.name })
+                    Text(v.name)
+                }
+            }
+        }
+    }
 }

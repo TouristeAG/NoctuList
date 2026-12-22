@@ -80,6 +80,15 @@ import com.eventmanager.app.utils.ProfilePhotoImageCache
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import com.eventmanager.app.ui.components.admin.AdminChoiceTile
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.material.icons.outlined.Delete
+import com.eventmanager.app.ui.components.admin.adminBorderColor
 
 /** Follows the org-wide profile-photo flag so upload UI appears on every device after an admin enables it. */
 @Composable
@@ -417,25 +426,24 @@ fun ProfilePhotoFullscreen(
         }
     }
     if (confirmDelete && onDelete != null) {
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(Res.string.remove_profile_photo)) },
-            text = { Text(stringResource(Res.string.remove_profile_photo_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    onDelete()
-                    onDismiss()
-                }) {
-                    Text(stringResource(Res.string.remove_profile_photo))
-                }
+            title = stringResource(Res.string.remove_profile_photo),
+            icon = Icons.Outlined.Delete,
+            iconTone = AdminTone.Danger,
+            actions = {
+                CancelAction(text = stringResource(Res.string.cancel))
+                Action(text = stringResource(Res.string.remove_profile_photo), onClick = {
+                    close {
+                        confirmDelete = false
+                        onDelete()
+                        onDismiss()
+                    }
+                }, kind = AdminButtonKind.Danger)
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            },
-        )
+        ) {
+            Text(stringResource(Res.string.remove_profile_photo_confirm))
+        }
     }
 }
 
@@ -517,24 +525,23 @@ fun ProfilePhotoActionButtons(
         }
     }
     if (confirmDelete) {
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(Res.string.remove_profile_photo)) },
-            text = { Text(stringResource(Res.string.remove_profile_photo_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    onRemove()
-                }) {
-                    Text(stringResource(Res.string.remove_profile_photo))
-                }
+            title = stringResource(Res.string.remove_profile_photo),
+            icon = Icons.Outlined.Delete,
+            iconTone = AdminTone.Danger,
+            actions = {
+                CancelAction(text = stringResource(Res.string.cancel))
+                Action(text = stringResource(Res.string.remove_profile_photo), onClick = {
+                    close {
+                        confirmDelete = false
+                        onRemove()
+                    }
+                }, kind = AdminButtonKind.Danger)
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            },
-        )
+        ) {
+            Text(stringResource(Res.string.remove_profile_photo_confirm))
+        }
     }
 }
 
@@ -585,8 +592,9 @@ fun ProfilePhotoFormPicker(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .clip(AdminFieldShape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f))
+            .border(1.dp, adminBorderColor(), AdminFieldShape)
             .padding(16.dp),
         horizontalAlignment = if (useStackedLayout) Alignment.CenterHorizontally else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(12.dp),

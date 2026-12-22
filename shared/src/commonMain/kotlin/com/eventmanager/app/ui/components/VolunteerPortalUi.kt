@@ -188,6 +188,7 @@ import com.eventmanager.app.ui.components.admin.adminTextFieldColors
 import com.eventmanager.app.ui.components.admin.AdminChoiceTile
 import com.eventmanager.app.ui.components.admin.AdminTone
 import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.material.icons.outlined.Delete
 
 private const val SIGNUP_POLL_MS = 4_000L
 
@@ -257,36 +258,6 @@ fun AddVolunteerChoiceDialog(
             tone = AdminTone.Neutral,
             modifier = Modifier.adminEntrance(2),
         )
-    }
-}
-
-@Composable
-private fun ChoiceRow(icon: ImageVector, title: String, body: String, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 
@@ -943,6 +914,8 @@ private fun PortalAccessCard(
         AdminDialog(
             onDismissRequest = { confirmRevoke = false },
             title = stringResource(Res.string.portal_access_revoke_confirm_title),
+            icon = Icons.Outlined.Delete,
+            iconTone = AdminTone.Danger,
             actions = {
                 CancelAction(text = stringResource(Res.string.cancel))
                 Action(text = stringResource(Res.string.portal_access_revoke), onClick = {
@@ -954,7 +927,7 @@ private fun PortalAccessCard(
                             busy = false
                         }
                     }
-                }, kind = AdminButtonKind.Primary)
+                }, kind = AdminButtonKind.Danger)
             },
         ) {
             Text(stringResource(Res.string.portal_access_revoke_confirm_body, actions.name))
@@ -1046,6 +1019,8 @@ internal fun PortalGoogleAccountRow(viewModel: EventManagerViewModel, actions: P
         AdminDialog(
             onDismissRequest = { confirmRemove = false },
             title = stringResource(Res.string.portal_access_google_remove_title),
+            icon = Icons.Outlined.Delete,
+            iconTone = AdminTone.Danger,
             actions = {
                 CancelAction(text = stringResource(Res.string.cancel))
                 Action(text = stringResource(Res.string.remove), onClick = {
@@ -1057,7 +1032,7 @@ internal fun PortalGoogleAccountRow(viewModel: EventManagerViewModel, actions: P
                             busy = false
                         }
                     }
-                }, kind = AdminButtonKind.Primary)
+                }, kind = AdminButtonKind.Danger)
             },
         ) {
             Text(stringResource(Res.string.portal_access_google_remove_body, actions.name, holder.portalGoogleEmail))

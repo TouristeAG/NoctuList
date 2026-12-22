@@ -61,6 +61,14 @@ import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import com.eventmanager.app.ui.components.admin.AdminChoiceTile
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.material.icons.outlined.Delete
 
 /** Limits the admin sets for the invites of one event (spec 2026-11-21 §8.2). */
 private data class InviteDraft(
@@ -196,65 +204,73 @@ private fun InviteLimitsDialog(
     // An existing list may have no venue (lists added by the admin); only a new event needs one.
     val valid = draft.eventDateMillis != null && (fixedEvent || draft.venueName.isNotBlank()) && (draft.maxGuests.toIntOrNull() ?: 0) > 0
 
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.GroupAdd, contentDescription = null) },
-        title = { Text(if (fixedEvent) start.artistName.ifBlank { start.venueName } else stringResource(Res.string.portal_invites_other_event)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!fixedEvent) {
-                    EventDatePickerField(selectedDateMillis = draft.eventDateMillis, onDateSelected = { draft = draft.copy(eventDateMillis = it) })
-                    Text(stringResource(Res.string.portal_invites_venue), style = MaterialTheme.typography.labelMedium)
-                    venues.filter { it.isActive }.forEach { venue ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.RadioButton(
-                                selected = draft.venueName == venue.name,
-                                onClick = { draft = draft.copy(venueName = venue.name, accessMax = emptyMap()) },
-                            )
-                            Text(venue.name)
-                        }
+        title = if (fixedEvent) start.artistName.ifBlank { start.venueName } else stringResource(Res.string.portal_invites_other_event),
+        icon = Icons.Default.GroupAdd,
+        scrollable = false,
+        actions = {
+            CancelAction(text = stringResource(Res.string.cancel))
+            Action(text = stringResource(Res.string.save), onClick = { close { onSave(draft) } }, kind = AdminButtonKind.Primary, enabled = valid)
+        },
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!fixedEvent) {
+                EventDatePickerField(selectedDateMillis = draft.eventDateMillis, onDateSelected = { draft = draft.copy(eventDateMillis = it) })
+                Text(stringResource(Res.string.portal_invites_venue), style = MaterialTheme.typography.labelMedium)
+                venues.filter { it.isActive }.forEach { venue ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(
+                            selected = draft.venueName == venue.name,
+                            onClick = { draft = draft.copy(venueName = venue.name, accessMax = emptyMap()) },
+                        )
+                        Text(venue.name)
                     }
-                    OutlinedTextField(
-                        value = draft.artistName,
-                        onValueChange = { draft = draft.copy(artistName = it.take(80)) },
-                        label = { Text(stringResource(Res.string.portal_invites_list_name)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
                 OutlinedTextField(
-                    value = draft.maxGuests,
-                    onValueChange = { v -> draft = draft.copy(maxGuests = v.filter { it.isDigit() }.take(3)) },
-                    label = { Text(stringResource(Res.string.portal_invites_max_guests)) },
+                    value = draft.artistName,
+                    onValueChange = { draft = draft.copy(artistName = it.take(80)) },
+                    label = { Text(stringResource(Res.string.portal_invites_list_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors(),
                 )
-                accesses.forEach { access ->
-                    val offered = access.id in draft.accessMax
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = offered,
-                            onCheckedChange = { on ->
-                                draft = draft.copy(accessMax = if (on) draft.accessMax + (access.id to "") else draft.accessMax - access.id)
-                            },
+            }
+            OutlinedTextField(
+                value = draft.maxGuests,
+                onValueChange = { v -> draft = draft.copy(maxGuests = v.filter { it.isDigit() }.take(3)) },
+                label = { Text(stringResource(Res.string.portal_invites_max_guests)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = AdminFieldShape,
+                colors = adminTextFieldColors(),
+            )
+            accesses.forEach { access ->
+                val offered = access.id in draft.accessMax
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = offered,
+                        onCheckedChange = { on ->
+                            draft = draft.copy(accessMax = if (on) draft.accessMax + (access.id to "") else draft.accessMax - access.id)
+                        },
+                    )
+                    Text(access.name, modifier = Modifier.weight(1f))
+                    if (offered) {
+                        OutlinedTextField(
+                            value = draft.accessMax[access.id].orEmpty(),
+                            onValueChange = { v -> draft = draft.copy(accessMax = draft.accessMax + (access.id to v.filter { it.isDigit() }.take(3))) },
+                            label = { Text(stringResource(Res.string.portal_invites_access_max)) },
+                            singleLine = true,
+                            modifier = Modifier.width(110.dp).padding(start = 8.dp),
+                            shape = AdminFieldShape,
+                            colors = adminTextFieldColors(),
                         )
-                        Text(access.name, modifier = Modifier.weight(1f))
-                        if (offered) {
-                            OutlinedTextField(
-                                value = draft.accessMax[access.id].orEmpty(),
-                                onValueChange = { v -> draft = draft.copy(accessMax = draft.accessMax + (access.id to v.filter { it.isDigit() }.take(3))) },
-                                label = { Text(stringResource(Res.string.portal_invites_access_max)) },
-                                singleLine = true,
-                                modifier = Modifier.width(110.dp).padding(start = 8.dp),
-                            )
-                        }
                     }
                 }
             }
-        },
-        confirmButton = { Button(onClick = { onSave(draft) }, enabled = valid) { Text(stringResource(Res.string.save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+        }
+    }
 }
 
 /** "Manage guests" from a volunteer's or permanent guest's access card. */
@@ -265,17 +281,19 @@ fun PortalInvitesDialog(
     portalUid: String,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.GroupAdd, contentDescription = null) },
-        title = { Text(stringResource(Res.string.portal_invites_manage)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                PortalInvitesPanel(viewModel, address, portalUid)
-            }
+        title = stringResource(Res.string.portal_invites_manage),
+        icon = Icons.Default.GroupAdd,
+        scrollable = false,
+        actions = {
+            Action(text = stringResource(Res.string.close), onClick = { close { onDismiss() } }, kind = AdminButtonKind.Primary)
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
-    )
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            PortalInvitesPanel(viewModel, address, portalUid)
+        }
+    }
 }
 
 /** Portal invites are guest forms: they exist only while guest forms are on. */

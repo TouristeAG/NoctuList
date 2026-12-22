@@ -123,6 +123,7 @@ import com.eventmanager.app.ui.components.admin.adminTextFieldColors
 import com.eventmanager.app.ui.components.admin.AdminChoiceTile
 import com.eventmanager.app.ui.components.admin.AdminTone
 import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.material.icons.outlined.Delete
 
 /** Amber used for spent temporary-guest entries and pending form reviews. */
 val GuestFormPendingAmber = Color(0xFF8D6E00)
@@ -1203,6 +1204,8 @@ internal fun CopyableUrlBox(
                 )
             }
         },
+        shape = AdminFieldShape,
+        colors = adminTextFieldColors(),
     )
 }
 

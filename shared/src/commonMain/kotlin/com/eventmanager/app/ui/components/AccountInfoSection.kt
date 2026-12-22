@@ -25,6 +25,21 @@ import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import com.eventmanager.app.ui.components.admin.AdminQuickChips
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.barEnter
+import com.eventmanager.app.ui.components.admin.barExit
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.animatedCount
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 
 private val QuickAdjustAmounts = listOf(5, 10, 20, 50)
 
@@ -221,186 +236,108 @@ internal fun ManualAccountAdjustDialog(
         stringResource(Res.string.account_remove_money)
     }
 
-    Dialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        properties = phoneFractionDialogProperties(),
+        title = title,
+        subtitle = formatMoney(balance, currencyCode),
+        icon = if (isCredit) Icons.Default.Add else Icons.Default.Remove,
+        iconTone = if (isCredit) AdminTone.Primary else AdminTone.Danger,
+        maxWidth = 420.dp,
+        actions = {
+            CancelAction()
+            Action(
+                text = stringResource(Res.string.continue_label),
+                onClick = {
+                    val amount = signedAmount
+                    if (amount == null) shake() else close { onContinue(amount, noteText.ifBlank { defaultNote }) }
+                },
+                kind = if (isCredit) AdminButtonKind.Primary else AdminButtonKind.Danger,
+                enabled = parsedAmount != null,
+            )
+        },
     ) {
-        DialogFractionSizer(profile = FractionalDialogProfile.Card) { maxDialogWidth, _ ->
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                tonalElevation = 6.dp,
+        OutlinedTextField(
+            value = amountText,
+            onValueChange = { value ->
+                selectedQuickAmount = null
+                amountText = value.filter { it.isDigit() || it == '.' || it == ',' }
+            },
+            prefix = {
+                Text(
+                    text = currencyPrefix(currencyCode),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            placeholder = {
+                Text(
+                    text = "0.00",
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            textStyle = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.End,
+            ),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth(),
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors(),
+        )
+        AdminQuickChips(
+            options = QuickAdjustAmounts,
+            selected = selectedQuickAmount,
+            label = { formatMoney(it.toDouble(), currencyCode).substringBefore('.').substringBefore(',') },
+            onPick = { quickAmount ->
+                selectedQuickAmount = quickAmount
+                amountText = quickAmount.toString()
+            },
+        )
+        AnimatedVisibility(
+            visible = parsedAmount != null && newBalance != null,
+            enter = barEnter(adminMotionOn()),
+            exit = barExit(adminMotionOn()),
+        ) {
+            val shown = animatedCount(newBalance ?: balance, durationMillis = 420)
+            Row(
                 modifier = Modifier
-                    .widthIn(max = maxDialogWidth.coerceAtMost(400.dp))
-                    .padding(16.dp),
+                    .fillMaxWidth()
+                    .clip(AdminShapes.row)
+                    .background(accentColor.copy(alpha = 0.08f))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(accentColor.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (isCredit) Icons.Default.Add else Icons.Default.Remove,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            text = formatMoney(balance, currencyCode),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        QuickAdjustAmounts.forEach { quickAmount ->
-                            val selected = selectedQuickAmount == quickAmount
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    selectedQuickAmount = quickAmount
-                                    amountText = quickAmount.toString()
-                                },
-                                label = {
-                                    Text(
-                                        text = quickAmount.toString(),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = accentColor.copy(alpha = 0.14f),
-                                    selectedLabelColor = accentColor,
-                                ),
-                            )
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = amountText,
-                        onValueChange = { value ->
-                            selectedQuickAmount = null
-                            amountText = value.filter { it.isDigit() || it == '.' || it == ',' }
-                        },
-                        prefix = {
-                            Text(
-                                text = currencyPrefix(currencyCode),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        placeholder = {
-                            Text(
-                                text = "0.00",
-                                style = MaterialTheme.typography.headlineSmall,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        },
-                        textStyle = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.End,
-                        ),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                    )
-
-                    if (parsedAmount != null && newBalance != null) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = formatMoney(balance, currencyCode),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = "  →  ",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = formatMoney(newBalance, currencyCode),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = accentColor,
-                                )
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = noteText,
-                        onValueChange = { noteText = it },
-                        label = { Text(stringResource(Res.string.notes_optional)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                        ) {
-                            Text(stringResource(Res.string.cancel))
-                        }
-                        Button(
-                            onClick = {
-                                val amount = signedAmount ?: return@Button
-                                onContinue(amount, noteText.ifBlank { defaultNote })
-                            },
-                            enabled = parsedAmount != null,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = accentColor,
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            ),
-                        ) {
-                            Text(stringResource(Res.string.continue_label))
-                        }
-                    }
-                }
+                Text(
+                    text = formatMoney(balance, currencyCode),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.padding(horizontal = 10.dp).size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = formatMoney(shown, currencyCode),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                )
             }
         }
+        OutlinedTextField(
+            value = noteText,
+            onValueChange = { noteText = it },
+            label = { Text(stringResource(Res.string.notes_optional)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors(),
+        )
     }
 }
