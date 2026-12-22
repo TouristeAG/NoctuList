@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.AlertDialog
@@ -286,7 +285,6 @@ fun VolunteerProfile(
         actions = { compact ->
             if (compact) {
                 if (viewModel != null) ProfileQuickAction(Icons.Default.Add, stringResource(Res.string.profile_quick_shift), { addShift = true }, Modifier.weight(1f))
-                ProfileQuickAction(Icons.Default.AccountBalanceWallet, stringResource(Res.string.volunteers_col_credits), { tab = "account" }, Modifier.weight(1f))
                 ProfileQuickAction(Icons.Default.Edit, stringResource(Res.string.edit), { onEdit(volunteer) }, Modifier.weight(1f))
             } else {
                 OutlinedButton(onClick = { onEdit(volunteer) }, colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = adminFieldColor())) {
