@@ -201,7 +201,7 @@
     <string name="manual_rewards_details">Manual Rewards Details</string>
     <string name="days_n">%1$d days</string>
     <string name="free_drinks_n">%1$d free drinks</string>
-    <string name="bar_discount_n">%1$d%% bar discount</string>
+    <string name="bar_discount_n">%1$d%% discount</string>
     <string name="invites_n">%1$d invites</string>
     <string name="no_rewards_configured">No rewards configured</string>
     <!-- Shift Type Dialog -->
@@ -223,7 +223,7 @@
     <string name="requires_shift_time_label">Required can/can\'t enjoy evening setting</string>
     <string name="duration_days_label">Duration (days)</string>
     <string name="free_drinks_label">Free Drinks</string>
-    <string name="bar_discount_percent_label">Bar Discount (%)</string>
+    <string name="bar_discount_percent_label">Discount (%)</string>
     <string name="free_entry_label">Free Entry</string>
     <string name="number_of_invites_label">Number of Invites</string>
     <string name="duration_invites_label">Accompanying guests during the duration</string>
@@ -253,32 +253,32 @@
     <string name="benefits_help_section_nova_title">Nova perks (shift job)</string>
     <string name="benefits_help_nova_profité_title">Default shift - profité</string>
     <string name="benefits_help_nova_profité_rationale">That event night only.</string>
-    <string name="benefits_help_nova_profité_perks">Free entry + 1 guest - event night\n50\u0025 bar - event night\n2 free drinks (~10 CHF) - event night</string>
+    <string name="benefits_help_nova_profité_perks">Free entry + 1 guest - event night\n50\u0025 discount - event night\n2 free drinks (~10 CHF) - event night</string>
     <string name="benefits_help_nova_non_profité_title">Default shift - non-profité</string>
     <string name="benefits_help_nova_non_profité_rationale">Night package + seasonal comp (+1 guest).</string>
     <string name="benefits_help_nova_non_profité_perks">Same event-night package as profité\nPlus 1 seasonal free entry + 1 guest (in app)</string>
     <string name="benefits_help_nova_photo_title">Photographer / videographer</string>
     <string name="benefits_help_nova_photo_rationale">Same ballpark as non-profité default.</string>
-    <string name="benefits_help_nova_photo_perks">Free entry + 1 guest - covered night\n50\u0025 bar - covered night\n2 free drinks (~10 CHF) - covered night\n1 seasonal free entry + 1 guest</string>
+    <string name="benefits_help_nova_photo_perks">Free entry + 1 guest - covered night\n50\u0025 discount - covered night\n2 free drinks (~10 CHF) - covered night\n1 seasonal free entry + 1 guest</string>
     <string name="benefits_help_nova_meeting_title">Meeting</string>
     <string name="benefits_help_nova_meeting_rationale">3 meetings in a month still pump Galaxie - except Orion (meetings don\'t count).</string>
     <string name="benefits_help_nova_meeting_perks">1 seasonal free entry + 1 guest\n1 free drink (~5 CHF)</string>
     <string name="benefits_help_nova_gd_event_title">Graphic designer - one event</string>
     <string name="benefits_help_nova_gd_event_rationale">Same vibe as photo/video that night.</string>
-    <string name="benefits_help_nova_gd_event_perks">Free entry + 1 guest - event night\n50\u0025 bar - event night\n2 free drinks (~10 CHF) - event night\n1 seasonal free entry + 1 guest</string>
+    <string name="benefits_help_nova_gd_event_perks">Free entry + 1 guest - event night\n50\u0025 discount - event night\n2 free drinks (~10 CHF) - event night\n1 seasonal free entry + 1 guest</string>
     <string name="benefits_help_nova_gd_asso_title">Graphic designer - association-wide</string>
-    <string name="benefits_help_nova_gd_asso_rationale">Not tied to one party → more drinks, no bar \u0025.</string>
+    <string name="benefits_help_nova_gd_asso_rationale">Not tied to one party → more drinks, no discount.</string>
     <string name="benefits_help_nova_gd_asso_perks">2 seasonal free entries + 1 guest each\n4 free drinks (~20 CHF)</string>
     <string name="benefits_help_section_galaxie_title">Galaxie</string>
-    <string name="benefits_help_section_galaxie_body">3 contributions in the same calendar month (shifts + meetings)\nOrion: meetings don\'t count toward the 3\nThat month: free entry everywhere + 50\u0025 bar + 1 extra drink\nStacks with normal shift perks</string>
+    <string name="benefits_help_section_galaxie_body">3 contributions in the same calendar month (shifts + meetings)\nOrion: meetings don\'t count toward the 3\nThat month: free entry everywhere + 50\u0025 discount + 1 extra drink\nStacks with normal shift perks</string>
     <string name="benefits_help_section_orion_title">Orion</string>
-    <string name="benefits_help_section_orion_body">Tag the job type as Orion\n1 year from mandate start: free entry + 50\u0025 bar + 1 guest\n270 CHF wallet (shirt pot + drink budget)</string>
+    <string name="benefits_help_section_orion_body">Tag the job type as Orion\n1 year from mandate start: free entry + 50\u0025 discount + 1 guest\n270 CHF wallet (shirt pot + drink budget)</string>
     <string name="benefits_help_section_veteran_title">Veteran</string>
-    <string name="benefits_help_section_veteran_body">Year after Orion\nStill: free entry + 50\u0025 bar\nWallet stops when the mandate ends</string>
+    <string name="benefits_help_section_veteran_body">Year after Orion\nStill: free entry + 50\u0025 discount\nWallet stops when the mandate ends</string>
     <string name="benefits_help_section_timing_title">When the app turns perks on</string>
     <string name="benefits_help_section_timing_body">Night-of perks = that venue\'s event day (Settings → day-change time)\nFuture entries unlock from the same moment\nOrion / Galaxie / Veteran use longer windows</string>
     <string name="benefits_help_footer_title">Heads-up</string>
-    <string name="benefits_help_footer_bullets">Profité / non-profité - whether shift hours let you enjoy the night or not (not about entry)\nThe 50\u0025 bar rate tracks Lightspeed prices\nGalaxie stacks with shift perks</string>
+    <string name="benefits_help_footer_bullets">Profité / non-profité - whether shift hours let you enjoy the night or not (not about entry)\nThe 50\u0025 discount tracks Lightspeed prices\nGalaxie stacks with shift perks</string>
     <string name="nova_job_type_label">Nova Benefits Type</string>
     <string name="nova_type_default_shift">Default shift</string>
     <string name="nova_type_meeting">Meeting</string>
@@ -683,7 +683,7 @@
     <string name="benefits_overview_info_button">Guide</string>
     <string name="benefits_overview_totals_section">Totals</string>
     <string name="benefits_overview_ranks_section">By rank</string>
-    <string name="benefits_overview_line_50_bar">50%% bar: %d</string>
+    <string name="benefits_overview_line_50_bar">50%% discount: %d</string>
     <string name="benefits_overview_line_free_entry">Free entry: %1$d · %2$d inv.</string>
     <string name="benefits_overview_line_extraordinary">Extra: %d</string>
     <string name="benefits_overview_line_future_tickets">Tickets: %1$d · %2$d inv.</string>
@@ -695,7 +695,7 @@
     <string name="companions_many">+%1$d companions</string>
     <string name="friend_invitation">👥 Friend Invitation</string>
     <string name="drink_tokens">🍺 %d Drink Tokens</string>
-    <string name="bar_discount">💰 %d%% Bar Discount</string>
+    <string name="bar_discount">💰 %d%% discount</string>
     <string name="extraordinary_benefits">💎 Extraordinary Benefits</string>
     
     <!-- Shifts Screen -->

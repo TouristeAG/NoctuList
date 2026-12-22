@@ -201,7 +201,7 @@
     <string name="manual_rewards_details">Manual Praemia Details</string>
     <string name="days_n">%1$d dies</string>
     <string name="free_drinks_n">%1$d boissonususs gratuites</string>
-    <string name="bar_discount_n">%1$d%% discountio ad bar</string>
+    <string name="bar_discount_n">%1$d%% remissionis</string>
     <string name="invites_n">%1$d invitations</string>
     <string name="no_rewards_configured">Nulla felis pretium</string>
     <!-- Shift Type Dialog -->
@@ -223,7 +223,7 @@
     <string name="requires_shift_time_label">Requiritur parameter: potest / frui non potest ad vesperam</string>
     <string name="duration_days_label">Duratio (dies)</string>
     <string name="free_drinks_label">Boissonususs gratuites</string>
-    <string name="bar_discount_percent_label">Bar reductionem (%)</string>
+    <string name="bar_discount_percent_label">Remissio (%)</string>
     <string name="free_entry_label">Introitus gratuite</string>
     <string name="number_of_invites_label">Nomenenbre d\'invitations</string>
     <string name="duration_invites_label">Hospites comites per durationem</string>
@@ -253,32 +253,32 @@
     <string name="benefits_help_section_nova_title">Avantages per typus Nova (shift job)</string>
     <string name="benefits_help_nova_profité_title">Shift vesperum - circumveniamur</string>
     <string name="benefits_help_nova_profité_rationale">Tantum ad vesperam of *\'res agitur.</string>
-    <string name="benefits_help_nova_profité_perks">Introitus gratuite + 1 amie - vespera l\'eventus\n50\u0025 ad bar - vespera l\'eventus\n2 boissonususs offertes (~10 CHF) - vespera l\'eventus</string>
+    <string name="benefits_help_nova_profité_perks">Introitus gratuite + 1 amie - vespera l\'eventus\n50\u0025 remissionis - vespera l\'eventus\n2 boissonususs offertes (~10 CHF) - vespera l\'eventus</string>
     <string name="benefits_help_nova_non_profité_title">Vespera subcinctus - non circumveniamur</string>
     <string name="benefits_help_nova_non_profité_rationale">Eadem beneficia per noctem\'eventus, plus gratis temporis ingressum (+ amicus).</string>
     <string name="benefits_help_nova_non_profité_perks">Eadem sarcina ac beneficium pro nocte\'eventus\n+ 1 temporis viscus + 1 amicus (followed in the)\'application)</string>
     <string name="benefits_help_nova_photo_title">Author/videographer (vesper)</string>
     <string name="benefits_help_nova_photo_rationale">Idem principium cum defalta trabea lucri non-.</string>
-    <string name="benefits_help_nova_photo_perks">Free ingressum + I friend - operto noctis\n50\u0025 apud bar - subobscurum noctis\nII free drinks (~ X CHF) - nox operta\n1 temporis viscus + 1 amicus</string>
+    <string name="benefits_help_nova_photo_perks">Free ingressum + I friend - operto noctis\n50\u0025 remissionis - subobscurum noctis\nII free drinks (~ X CHF) - nox operta\n1 temporis viscus + 1 amicus</string>
     <string name="benefits_help_nova_meeting_title">Conventus</string>
     <string name="benefits_help_nova_meeting_rationale">Tres conventus eodem mense computant pro Galaxia, excepto Orione: conventus in tota sua computantur.</string>
     <string name="benefits_help_nova_meeting_perks">1 temporis viscus + 1 amicus\nI free drink (~5 CHF)</string>
     <string name="benefits_help_nova_gd_event_title">Graphic excogitatoris - pro certo eventu</string>
     <string name="benefits_help_nova_gd_event_rationale">Eadem ratione ac photo vel video huic vesperi.</string>
-    <string name="benefits_help_nova_gd_event_perks">Free viscus + 1 amicus - pars vesperi\'eventus\n50\u0025 apud bar - vesperum\'eventus\n2 potiones honorificas (~ 10 CHF) - convivium\'eventus\n1 temporis viscus + 1 amicus</string>
+    <string name="benefits_help_nova_gd_event_perks">Free viscus + 1 amicus - pars vesperi\'eventus\n50\u0025 remissionis - vesperum\'eventus\n2 potiones honorificas (~ 10 CHF) - convivium\'eventus\n1 temporis viscus + 1 amicus</string>
     <string name="benefits_help_nova_gd_asso_title">Graphiste - pro l\'association (hors seule vespera)</string>
-    <string name="benefits_help_nova_gd_asso_rationale">Travail non limitatum ad vespera: dcommodum boissonususs offertes, sine 50\u0025 ad bar.</string>
+    <string name="benefits_help_nova_gd_asso_rationale">Travail non limitatum ad vespera: dcommodum boissonususs offertes, sine remissione.</string>
     <string name="benefits_help_nova_gd_asso_perks">2 temporis entries + 1 amicus uterque\n4 free drinks (~20 CHF)</string>
     <string name="benefits_help_section_galaxie_title">Galaxie</string>
-    <string name="benefits_help_section_galaxie_body">Tres contributiones in eodem mense calendario (accessiones et conventus)\nOrion enim conventus in his tribus contributionibus non numeratur\nMensis ille: liber introitus ad omnes eventus, 50\u0025 ad fora, addito potu\nHaec commoda\'adde illis cuiusque subcinctus</string>
+    <string name="benefits_help_section_galaxie_body">Tres contributiones in eodem mense calendario (accessiones et conventus)\nOrion enim conventus in his tribus contributionibus non numeratur\nMensis ille: liber introitus ad omnes eventus, 50\u0025 remissionis, addito potu\nHaec commoda\'adde illis cuiusque subcinctus</string>
     <string name="benefits_help_section_orion_title">Orion</string>
-    <string name="benefits_help_section_orion_body">Genus officium Orionis situm esse indicat\nPro uno anno ab initio mandati: libero ingressu, 50\u0025 apud bar, I guest\n270 CHF in pera interna (subucula et budget bibit)</string>
+    <string name="benefits_help_section_orion_body">Genus officium Orionis situm esse indicat\nPro uno anno ab initio mandati: libero ingressu, 50\u0025 remissionis, I guest\n270 CHF in pera interna (subucula et budget bibit)</string>
     <string name="benefits_help_section_veteran_title">Veteran</string>
-    <string name="benefits_help_section_veteran_body">L\'annus sequens Orion\nIntroitus gratuite et 50\u0025 ad bar sonusust maintenus\nLe porte-monnaie internum prend fin cum mandat</string>
+    <string name="benefits_help_section_veteran_body">L\'annus sequens Orion\nIntroitus gratuite et 50\u0025 remissionis sonusust maintenus\nLe porte-monnaie internum prend fin cum mandat</string>
     <string name="benefits_help_section_timing_title">Quand commoda s\'activent in l\'application</string>
     <string name="benefits_help_section_timing_body">Quod "nox d" beneficia\'eventus "post vesperam diei locus ("diei mutatio" modulus in occasus)\nViscus futuri eodem momento utibile facti sunt\nOrion, Galaxy et Veteran longiora tempora sequuntur</string>
     <string name="benefits_help_footer_title">Notae utiles</string>
-    <string name="benefits_help_footer_bullets">Profité / non-profité — utrum horae muneris permiserint frui vespera necne (non de introitu)\n50\u0025 ad bar sequitur pretia Lightspeed\nGalaxie cum commodis per munus componitur</string>
+    <string name="benefits_help_footer_bullets">Profité / non-profité — utrum horae muneris permiserint frui vespera necne (non de introitu)\n50\u0025 remissionis sequitur pretia Lightspeed\nGalaxie cum commodis per munus componitur</string>
     <string name="nova_job_type_label">Type d\'commoda Nova</string>
     <string name="nova_type_default_shift">Munus ex consuetudine</string>
     <string name="nova_type_meeting">Conventus</string>
@@ -683,7 +683,7 @@
     <string name="benefits_overview_info_button">Aide</string>
     <string name="benefits_overview_totals_section">Totaux</string>
     <string name="benefits_overview_ranks_section">Par gradus</string>
-    <string name="benefits_overview_line_50_bar">Bar 50%%: %d</string>
+    <string name="benefits_overview_line_50_bar">50%% remissionis: %d</string>
     <string name="benefits_overview_line_free_entry">Introitus: %1$d %2$d inv.</string>
     <string name="benefits_overview_line_extraordinary">Extra: %d</string>
     <string name="benefits_overview_line_future_tickets">Billets: %1$d %2$d inv.</string>
@@ -695,7 +695,7 @@
     <string name="companions_many">+%1$d comites</string>
     <string name="friend_invitation">👥 Invitatio d\'une amie</string>
     <string name="drink_tokens">🍺 %d jetons boissonusus</string>
-    <string name="bar_discount">💰 %d%% discountio ad bar</string>
+    <string name="bar_discount">💰 %d%% remissionis</string>
     <string name="extraordinary_benefits">💎 Avantages extraordinaires</string>
     
     <!-- Shifts Screen -->

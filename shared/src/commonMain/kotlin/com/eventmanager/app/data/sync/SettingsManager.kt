@@ -110,6 +110,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_POS_SELECTED_CATEGORY = "pos_selected_category"
         private const val KEY_POS_SELECTED_VENUE = "pos_selected_venue"
         private const val KEY_PAGE_ANIMATIONS = "page_animations"
+        private const val KEY_GUEST_LIST_SORT = "guest_list_sort"
         private const val KEY_KEEP_SCREEN_ON_POS = "keep_screen_on_pos"
         private const val KEY_CLOAKROOM_VENUE_ORG = "cloakroom_venue_org"
         private const val KEY_CLOAKROOM_VENUE_NAME = "cloakroom_venue_name"
@@ -2383,6 +2384,11 @@ class SettingsManager(private val storage: AppStorage) {
     fun setPageAnimationsEnabled(enabled: Boolean) {
         storage.putBoolean(KEY_PAGE_ANIMATIONS, enabled)
     }
+
+    /** The order chosen on the admin Guest-List of this device. Empty until one is picked. */
+    fun getGuestListSort(): String = storage.getString(KEY_GUEST_LIST_SORT, "")
+
+    fun setGuestListSort(sort: String) = storage.putString(KEY_GUEST_LIST_SORT, sort)
 
     /** Keeps the display awake (no sleep, no auto lock) while the POS space is open. Off by default. */
     fun isKeepScreenOnPosEnabled(): Boolean = storage.getBoolean(KEY_KEEP_SCREEN_ON_POS, false)
