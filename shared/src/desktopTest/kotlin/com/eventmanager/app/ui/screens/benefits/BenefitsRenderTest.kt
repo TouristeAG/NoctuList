@@ -1,14 +1,12 @@
 package com.eventmanager.app.ui.screens.benefits
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
@@ -17,11 +15,16 @@ import com.eventmanager.app.data.models.VolunteerRank
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformContext
+import com.eventmanager.app.ui.components.AppBackgroundAnimation
+import com.eventmanager.app.ui.components.BackgroundAnimationStyle
 import com.eventmanager.app.ui.theme.EventManagerTheme
 import com.eventmanager.app.ui.theme.ThemeMode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import java.nio.file.Files
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -80,27 +83,26 @@ class BenefitsRenderTest {
         assertEquals(overview.rows.size, overview.groups.sumOf { it.totals.volunteers })
     }
 
-    private fun render(name: String, width: Int, height: Int, density: Float, dark: Boolean = false, content: @Composable () -> Unit) {
+    private fun render(name: String, width: Int, height: Int, density: Float, dark: Boolean = false, background: String = BackgroundAnimationStyle.TOPOGRAPHIC, content: @Composable () -> Unit) = runBlocking {
         val context = PlatformContext(Files.createTempDirectory("benefits-render").toFile())
-        val image = ImageComposeScene(width = width, height = height, density = Density(density)) {
+        // Effects and their delays stay on this thread: resumed from another one, they can deadlock with render().
+        val sameThread = coroutineContext[ContinuationInterceptor]!!
+        val image = ImageComposeScene(width = width, height = height, density = Density(density), coroutineContext = sameThread) {
             CompositionLocalProvider(LocalPlatformContext provides context) {
                 EventManagerTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
-                    // Stands in for the admin area's background, which the page lets show through.
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.surface,
-                                    MaterialTheme.colorScheme.primaryContainer,
-                                    MaterialTheme.colorScheme.surface,
-                                ),
-                            ),
-                        ),
-                    ) { content() }
+                    // The admin area's own background, which the page lets show through.
+                    val settings = remember { SettingsManager(context) }
+                    Box(Modifier.fillMaxSize()) {
+                        AppBackgroundAnimation(background, BackgroundAnimationStyle.defaultOpacity(background), settings, isDesktop = density == 1f)
+                        content()
+                    }
                 }
             }
         }.use { scene ->
-            (0..25).forEach { scene.render(it * 100_000_000L) }
+            (0..25).forEach {
+                scene.render(it * 100_000_000L)
+                delay(20)
+            }
             scene.render(3_000_000_000L)
         }
         val bytes = image.encodeToData(EncodedImageFormat.PNG)!!.bytes
@@ -112,12 +114,14 @@ class BenefitsRenderTest {
     fun wideScreens() {
         render("wide", 1440, 1500, 1f) { WideLayout(overview, env, 1440.dp, SettingsManager.FULL_SCROLL) }
         render("wide-dark", 1440, 1500, 1f, dark = true) { WideLayout(overview, env, 1440.dp, SettingsManager.STICKY_FILTERS) }
+        render("wide-dark-arches", 1440, 1500, 1f, dark = true, background = BackgroundAnimationStyle.ARCHES) { WideLayout(overview, env, 1440.dp, SettingsManager.FULL_SCROLL) }
         render("tablet", 1600, 2400, 2f) { WideLayout(overview, env, 800.dp, SettingsManager.FULL_SCROLL) }
     }
 
     @Test
     fun phoneScreens() {
         render("phone-overview", 780, 1688, 2f) { PhoneLayout(overview, env) }
+        render("phone-list-dark", 780, 1688, 2f, dark = true) { PhoneLayout(overview, env, PhoneScreen.LIST) }
         render("phone-list", 780, 1688, 2f) { PhoneLayout(overview, env, PhoneScreen.LIST) }
     }
 }

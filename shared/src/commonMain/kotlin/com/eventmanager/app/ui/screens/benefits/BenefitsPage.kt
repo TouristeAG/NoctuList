@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,6 +69,7 @@ import org.jetbrains.compose.resources.stringResource
 import java.text.Collator
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToLong
 
 /** Narrower than this, the page works as two phone screens: overview, then the volunteer list. */
 private val PhoneLayoutMaxWidth = 700.dp
@@ -175,9 +177,18 @@ private fun filteredRows(data: BenefitsOverview, filter: BenefitsFilter, query: 
 
 // ---------- Wide layout (desktop and tablet) ----------
 
+@Composable
+internal fun WideLayout(data: BenefitsOverview, env: PageEnv, width: Dp, scrollBehavior: String) =
+    OnPageBackground { WideContent(data, env, width, scrollBehavior) }
+
+/** Text sits straight on the admin background, with no Surface to give it a colour that suits the theme. */
+@Composable
+private fun OnPageBackground(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun WideLayout(data: BenefitsOverview, env: PageEnv, width: Dp, scrollBehavior: String) {
+private fun WideContent(data: BenefitsOverview, env: PageEnv, width: Dp, scrollBehavior: String) {
     var filter by rememberSaveable { mutableStateOf(BenefitsFilter.ACTIVE) }
     var query by rememberSaveable { mutableStateOf("") }
     val rows = remember(data, filter, query) { filteredRows(data, filter, query) }
@@ -379,7 +390,7 @@ private fun RankTableRow(group: RankGroup, env: PageEnv, muted: Boolean = false,
         }
         NumberCell(groupedNumber(t.volunteers.toLong()), t.volunteers == 0, Modifier.weight(RankWeights[1]), bold = total)
         CountPlus(t.entries, t.companions, Modifier.weight(RankWeights[2]), fontWeight = if (total) FontWeight.SemiBold else FontWeight.Medium)
-        NumberCell(groupedNumber(kotlin.math.round(t.credit).toLong()), t.credit < 0.5, Modifier.weight(RankWeights[3]), bold = total)
+        NumberCell(groupedNumber(t.credit.roundToLong()), t.credit < 0.5, Modifier.weight(RankWeights[3]), bold = total)
         NumberCell(groupedNumber(t.discounted.toLong()), t.discounted == 0, Modifier.weight(RankWeights[4]), bold = total)
         CountPlus(t.futureEntries, t.futureCompanions, Modifier.weight(RankWeights[5]), fontWeight = if (total) FontWeight.SemiBold else FontWeight.Medium)
     }
@@ -481,7 +492,11 @@ private fun VolunteerTableRow(row: VolunteerBenefitsRow, env: PageEnv, last: Boo
 // ---------- Phone layout ----------
 
 @Composable
-internal fun PhoneLayout(data: BenefitsOverview, env: PageEnv, initial: PhoneScreen = PhoneScreen.OVERVIEW) {
+internal fun PhoneLayout(data: BenefitsOverview, env: PageEnv, initial: PhoneScreen = PhoneScreen.OVERVIEW) =
+    OnPageBackground { PhoneContent(data, env, initial) }
+
+@Composable
+private fun PhoneContent(data: BenefitsOverview, env: PageEnv, initial: PhoneScreen) {
     var screen by rememberSaveable { mutableStateOf(initial) }
     var filter by rememberSaveable { mutableStateOf(BenefitsFilter.ACTIVE) }
     var query by rememberSaveable { mutableStateOf("") }
