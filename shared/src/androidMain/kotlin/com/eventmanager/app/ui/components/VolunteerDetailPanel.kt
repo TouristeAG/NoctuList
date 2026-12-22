@@ -130,16 +130,6 @@ actual fun VolunteerDetailPanel(
     }
     val (easterNameColor, easterSubtitleColor) = leonardoEasterEggProfileNameColors()
     val easterHeaderIconTint = leonardoEasterEggHeaderIconTint()
-    val glowTransition = rememberInfiniteTransition(label = "volunteer-glow")
-    val glow by glowTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(1100),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
-        ),
-        label = "volunteer-glow-alpha"
-    )
     var showQrDialog by remember { mutableStateOf(false) }
     
     // Calculate age from date of birth

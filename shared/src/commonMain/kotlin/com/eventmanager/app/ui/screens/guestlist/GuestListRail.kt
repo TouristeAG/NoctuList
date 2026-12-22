@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.ui.components.admin.animatedProgress
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -103,7 +104,7 @@ private fun DaySummaryCard(data: GuestListData, state: GuestListState) {
                 )
                 Text(stringResource(Res.string.gl_rail_entered_value, entered, temps.size), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.popOn(entered))
             }
-            val progress by animateFloatAsState(entered.toFloat() / temps.size, adminSpring(stiffness = 120f), label = "entered")
+            val progress = animatedProgress(entered.toFloat() / temps.size)
             LinearProgressIndicator(
                 progress = { progress },
                 color = positiveColor(),

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.benefits
 
+import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.adminScrollRow
 
 import androidx.compose.animation.AnimatedContent
@@ -425,7 +426,7 @@ private fun VolunteerTableHead(modifier: Modifier, tablet: Boolean) {
     val weights = volunteerWeights(tablet)
     Box(modifier) {
         Surface(
-            color = scheme.surface.copy(alpha = AdminSurfaceAlpha),
+            color = adminCardColor(),
             shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -457,7 +458,7 @@ private fun VolunteerTableRow(row: VolunteerBenefitsRow, env: PageEnv, last: Boo
     val weights = volunteerWeights(tablet)
     val shape = if (last) RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp) else RoundedCornerShape(0.dp)
     Box(modifier) {
-        Surface(color = scheme.surface.copy(alpha = AdminSurfaceAlpha), shape = shape, modifier = Modifier.fillMaxWidth()) {
+        Surface(color = adminCardColor(), shape = shape, modifier = Modifier.fillMaxWidth()) {
             Column {
                 Row(
                     Modifier

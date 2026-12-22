@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.animatedProgress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -247,9 +249,10 @@ internal fun GalaxieCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = if (onBackground) AdminShapes.row else AdminShapes.tile,
-        color = if (onBackground) MaterialTheme.colorScheme.surface.copy(alpha = AdminSurfaceAlpha) else MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (onBackground) adminCardColor() else MaterialTheme.colorScheme.surfaceContainerLow,
         border = if (onBackground) androidx.compose.foundation.BorderStroke(1.dp, adminBorderColor()) else null,
     ) {
+        val galaxieFill = animatedProgress(if (required > 0) shown / required.toFloat() else 0f)
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(rankStringResource(Res.string.stats_rank_galaxie), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
@@ -260,7 +263,7 @@ internal fun GalaxieCard(
                 )
             }
             LinearProgressIndicator(
-                progress = { shown / required.toFloat() },
+                progress = { galaxieFill },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
                 color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,

@@ -86,7 +86,7 @@ internal fun GuestListPhoneLayout(
                     item(key = "pending") { PendingCard(extras.pending, actions, Modifier.fillMaxWidth()) }
                 }
                 if (state.query.isNotBlank() && groups.all { it.rows.isEmpty() }) {
-                    item(key = "nobody") { AdminEmptyState(stringResource(Res.string.gl_empty_search)) }
+                    item(key = "nobody") { AdminEmptyState(stringResource(Res.string.gl_empty_search), Modifier.adminEntrance(0)) }
                 }
                 groups.forEach { group ->
                     item(key = "h-${group.filter}") {
@@ -99,7 +99,7 @@ internal fun GuestListPhoneLayout(
                     }
                     if (group.rows.isEmpty()) {
                         if (state.query.isBlank()) item(key = "e-${group.filter}") {
-                            AdminEmptyState(stringResource(Res.string.gl_none_this_day), Modifier.then(if (motion) Modifier.animateItem() else Modifier))
+                            AdminEmptyState(stringResource(Res.string.gl_none_this_day), Modifier.then(if (motion) Modifier.animateItem() else Modifier).adminEntrance(0))
                         }
                         return@forEach
                     }

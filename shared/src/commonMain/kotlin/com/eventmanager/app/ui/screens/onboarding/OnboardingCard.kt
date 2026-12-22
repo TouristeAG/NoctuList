@@ -84,6 +84,8 @@ import com.eventmanager.app.resources.onboarding_move_to
 import com.eventmanager.app.resources.onboarding_no_name
 import com.eventmanager.app.resources.onboarding_select
 import com.eventmanager.app.resources.settings_more_options_cd
+import com.eventmanager.app.ui.components.admin.AdminRowPressScale
+import com.eventmanager.app.ui.components.admin.adminPress
 import com.eventmanager.app.ui.components.settings.PillTone
 import com.eventmanager.app.ui.components.settings.pillColors
 import org.jetbrains.compose.resources.stringResource
@@ -131,9 +133,12 @@ fun OnboardingCard(
     val shown = name.ifBlank { stringResource(Res.string.onboarding_no_name) }
     val unseen = !person.seen
     val outline by animateColorAsState(if (selecting && selected) scheme.primary else Color.Transparent, com.eventmanager.app.ui.components.admin.adminTween(180))
+    val press = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // The admin pages' row press: the card gives a little under the finger.
+            .adminPress(press, AdminRowPressScale)
             .then(if (dark) Modifier else Modifier.shadow(1.dp, CardShape))
             .clip(CardShape)
             .background(if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest)
@@ -152,7 +157,7 @@ fun OnboardingCard(
                     )
                 }
             }
-            .clickable(onClick = onOpen)
+            .clickable(interactionSource = press, indication = ripple(), onClick = onOpen)
             // Inside the click handler and around the chips and the menu: the chips and the menu
             // see a press first, then the drag, then the click.
             .then(dragModifier)
@@ -405,6 +410,7 @@ private fun CheckChip(label: String, on: Boolean, enabled: Boolean, dimmed: Bool
     ) {
         Row(
             modifier = Modifier
+                .adminPress(interaction)
                 .alpha(if (dimmed) DISABLED_CHIP_ALPHA else 1f)
                 .clip(ChipShape)
                 .then(

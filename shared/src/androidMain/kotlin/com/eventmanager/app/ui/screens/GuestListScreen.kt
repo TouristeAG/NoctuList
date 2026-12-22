@@ -928,8 +928,21 @@ actual fun GuestListScreen(
         )
     }
     
-    // Volunteer Benefits Panel
-    if (showVolunteerBenefits != null) {
+    // The admin list opens the same profile as the volunteers page; the Billetterie keeps its view-only panel.
+    if (!readOnly) {
+        com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+            shown = showVolunteerBenefits,
+            onShow = { showVolunteerBenefits = it },
+            jobs = jobs,
+            venues = venues,
+            jobTypeConfigs = jobTypeConfigs,
+            currencyCode = currencyCode,
+            onUpdateVolunteer = onUpdateVolunteer,
+            onDeleteVolunteer = { volunteer, deleteShifts -> viewModel?.deleteVolunteer(volunteer, deleteShifts) },
+            onConfirmFutureEntry = onConfirmEntry,
+            viewModel = viewModel,
+        )
+    } else if (showVolunteerBenefits != null) {
         val volunteer = showVolunteerBenefits!!
         
         // Scalar version key that changes whenever any job entry counter or timestamp is modified.

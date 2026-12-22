@@ -1,11 +1,6 @@
 package com.eventmanager.app.ui.screens.onboarding
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import com.eventmanager.app.resources.onboarding_send_mail_bad_address
 import com.eventmanager.app.resources.onboarding_send_link_closed
@@ -145,6 +140,9 @@ import com.eventmanager.app.resources.signup_mail_greeting_named
 import com.eventmanager.app.resources.signup_mail_subject
 import com.eventmanager.app.resources.signup_mail_validity
 import com.eventmanager.app.ui.components.CopyableUrlBox
+import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.barEnter
+import com.eventmanager.app.ui.components.admin.barExit
 import com.eventmanager.app.ui.components.DialogWindowFollowsScreenSize
 import com.eventmanager.app.ui.components.settings.PillTone
 import com.eventmanager.app.ui.components.settings.pillColors
@@ -643,8 +641,8 @@ private fun ChoiceBody(
         }
         AnimatedVisibility(
             visible = state.prefillOn,
-            enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(220, delayMillis = 60)),
-            exit = fadeOut(animationSpec = tween(120)) + shrinkVertically(animationSpec = tween(200)),
+            enter = barEnter(LocalAdminMotion.current),
+            exit = barExit(LocalAdminMotion.current),
         ) {
             Column {
                 state.rows.forEach { row ->

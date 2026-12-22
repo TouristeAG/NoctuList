@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
@@ -28,6 +31,9 @@ import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.ui.components.admin.LocalAdminBottomInset
 import com.eventmanager.app.ui.components.profile.EntryCard
 import com.eventmanager.app.ui.components.profile.GuestProfile
+import com.eventmanager.app.ui.components.profile.ProfileLayout
+import com.eventmanager.app.ui.components.profile.ProfileMenuItem
+import com.eventmanager.app.ui.components.profile.ProfileTab
 import com.eventmanager.app.ui.components.profile.VolunteerProfile
 import com.eventmanager.app.ui.screens.shifts.ShiftsData
 import com.eventmanager.app.ui.theme.EventManagerTheme
@@ -155,6 +161,24 @@ class VolunteersRenderTest {
             render("profile-desktop-$tab", 1440, 900, 1f) { Box(Modifier.padding(24.dp)) { volunteerProfile(tab) } }
             render("profile-phone-$tab", 800, 1640, 2f) { volunteerProfile(tab) }
         }
+    }
+
+    /** With a real view model a volunteer has two buttons next to four tabs: the close cross must still be there. */
+    @Composable
+    private fun fullTopBar() = ProfileLayout(
+        name = "Tom Rochat", avatar = {}, badges = {}, facts = emptyList(),
+        tabs = listOf("Aperçu", "Shifts", "Compte", "Accès").map { label -> ProfileTab(label, label) {} },
+        selectedTab = "Aperçu", onSelectTab = {}, onClose = {},
+        actions = {
+            OutlinedButton(onClick = {}) { Text("Modifier") }
+            Button(onClick = {}) { Text("Ajouter un shift") }
+        },
+        menu = listOf(ProfileMenuItem("Supprimer", destructive = true) {}),
+    )
+
+    @Test
+    fun topBarKeepsItsCloseButton() {
+        listOf(1440, 1200, 1100, 1000, 800).forEach { w -> render("topbar-$w", w, 500, 1f) { fullTopBar() } }
     }
 
     private val guest = Guest(name = "Camille Rey", invitations = 2, venueName = "Groove", email = "camille@mail.ch", phoneNumber = "+41 78 555 12 34", notes = "Amie du label, passe souvent le vendredi.")

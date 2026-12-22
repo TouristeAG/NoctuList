@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.ui.components.admin.popOn
 import com.eventmanager.app.ui.components.admin.adminScrollRow
 import androidx.compose.material.icons.filled.QrCodeScanner
 
@@ -394,7 +395,7 @@ private fun PhoneVolunteerList(data: ShiftsData, filter: VolunteerFilter, onOpen
     ) {
         itemsIndexed(list, key = { _, v -> v.id }) { index, v ->
             val jobs = data.jobsOf(v.id)
-            AdminRowCard(Modifier.adminEntrance(index, filter.rank, entrance), onClick = { onOpenVolunteer(v.id) }) {
+            AdminRowCard((if (adminMotionOn()) Modifier.animateItem() else Modifier).adminEntrance(index, filter.rank, entrance), onClick = { onOpenVolunteer(v.id) }) {
                 ProfilePhotoAvatar(name = v.name, photoUrl = v.profilePhotoUrl, photoPath = v.profilePhotoPath, size = 40.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -548,7 +549,10 @@ private fun PhoneNight(
             }
         }
 
+        val dockMotion = adminMotionOn()
         DockedBar {
+            // The quick add and the selection bar trade places like any other view switch.
+            AnimatedContent(targetState = selecting, transitionSpec = { fadeThrough(dockMotion) }, label = "dockedBar") { selecting ->
             if (selecting) {
                 val picked = jobs.filter { it.id in selection }
                 Row(
@@ -558,7 +562,7 @@ private fun PhoneNight(
                     IconButton(onClick = { selection = emptySet() }) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.shifts_bulk_clear))
                     }
-                    Text(countText(picked.size, Res.string.shifts_selected_one, Res.string.shifts_selected_other), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(countText(picked.size, Res.string.shifts_selected_one, Res.string.shifts_selected_other), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).popOn(picked.size))
                     TextButton(onClick = { picked.filter { data.profitRelevant(it) }.forEach { actions.update(it.withProfit(true)) }; selection = emptySet() }) {
                         Text(stringResource(Res.string.shift_time_evening_profited))
                     }
@@ -571,6 +575,7 @@ private fun PhoneNight(
                 }
             } else {
                 PhoneQuickAdd(data, day, night, jobs, actions)
+            }
             }
         }
     }

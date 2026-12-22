@@ -1,5 +1,9 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.ui.components.admin.popOn
+import com.eventmanager.app.ui.components.admin.AdminDialogMotion
+import com.eventmanager.app.ui.components.admin.panelExit
+import com.eventmanager.app.ui.components.admin.panelEnter
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -305,8 +309,8 @@ internal fun ShiftsWideLayout(
 
             AnimatedVisibility(
                 visible = selectedJob != null && panelInline,
-                enter = if (motion) slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f)) { it / 3 } + fadeIn(tween(220)) else EnterTransition.None,
-                exit = if (motion) slideOutHorizontally(tween(200)) { it / 3 } + fadeOut(tween(160)) else ExitTransition.None,
+                enter = panelEnter(motion),
+                exit = panelExit(motion),
             ) {
                 // Keeps the last shift on screen while the panel slides away.
                 var lastJob by remember { mutableStateOf(selectedJob) }
@@ -334,17 +338,19 @@ internal fun ShiftsWideLayout(
 
     if (selectedJob != null && !panelInline) {
         Dialog(onDismissRequest = { selectedJobId = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            AdminDialogMotion(onDismissed = { selectedJobId = null }) { close ->
             Card(Modifier.width(420.dp).heightIn(max = 760.dp), shape = RoundedCornerShape(16.dp)) {
                 ShiftDetailPanel(
                     job = selectedJob,
                     data = data,
                     view = view,
                     onUpdate = actions.update,
-                    onClose = { selectedJobId = null },
+                    onClose = close,
                     onOpenVolunteer = { pickedVolunteer = selectedJob.volunteerId; view = ShiftsView.Volunteers; selectedJobId = null },
                     onOpenNight = { pickedDay = data.nightOf(selectedJob); view = ShiftsView.Nights; selectedJobId = null },
                     onDelete = { pendingDelete = listOf(selectedJob) },
                 )
+            }
             }
         }
     }
@@ -583,6 +589,7 @@ internal fun BulkBar(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 softWrap = false,
+                modifier = Modifier.popOn(count),
             )
             Spacer(Modifier.width(12.dp))
             Row(

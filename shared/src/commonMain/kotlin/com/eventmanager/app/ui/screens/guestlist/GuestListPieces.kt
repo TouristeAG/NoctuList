@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.ui.components.admin.AdminHoverScale
+import com.eventmanager.app.ui.components.admin.adminPress
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -132,16 +134,8 @@ internal fun DayCard(
     val bg by animateColorAsState(if (selected) scheme.primary else adminFieldColor(), adminTween(220), label = "dayBg")
     val fg by animateColorAsState(if (selected) scheme.onPrimary else scheme.onSurface, adminTween(220), label = "dayFg")
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        when {
-            pressed && motion -> 0.95f
-            selected && motion -> 1.02f
-            else -> 1f
-        },
-        if (motion) spring(dampingRatio = 0.5f, stiffness = 600f) else adminSpring(),
-        label = "dayScale",
-    )
+    // The chosen day stands a touch taller; pressing uses the shared press feedback.
+    val scale by animateFloatAsState(if (selected && motion) 1.02f else 1f, adminSpring(stiffness = 600f), label = "dayScale")
     val isToday = day == today
     val spoken = weekDayShort(day) + " " + day.dayOfMonth +
         if (temporaries > 0) ", " + countText(temporaries, Res.string.gl_day_temporaries_one, Res.string.gl_day_temporaries_other) else ""
@@ -154,6 +148,7 @@ internal fun DayCard(
         shadowElevation = if (selected) 3.dp else 0.dp,
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .adminPress(interaction, hoverScale = AdminHoverScale)
             .clip(shape)
             .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
             .semantics { role = Role.Tab; this.selected = selected; contentDescription = spoken },

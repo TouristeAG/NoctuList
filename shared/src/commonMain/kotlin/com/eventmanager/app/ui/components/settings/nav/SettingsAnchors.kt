@@ -14,6 +14,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.eventmanager.app.ui.components.admin.AdminEasing
 
 /**
  * Where the anchored blocks of the page on screen sit inside its scrolling column, so a click on a
@@ -58,7 +59,7 @@ class SettingsAnchorRegistry {
             frames++
         }
         if (animated) {
-            scrollState.animateScrollTo(target, tween(SETTINGS_SCROLL_MS))
+            scrollState.animateScrollTo(target, tween(SETTINGS_SCROLL_MS, easing = AdminEasing))
         } else {
             scrollState.scrollTo(target)
         }

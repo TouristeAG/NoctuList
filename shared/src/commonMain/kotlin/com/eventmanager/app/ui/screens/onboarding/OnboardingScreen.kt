@@ -1,10 +1,13 @@
 package com.eventmanager.app.ui.screens.onboarding
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.spring
+import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.barEnter
+import com.eventmanager.app.ui.components.admin.barExit
+import com.eventmanager.app.ui.components.admin.fadeThrough
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -268,25 +271,35 @@ fun OnboardingScreen(
     val noService = rememberOnboardingNoService(viewModel, waiting = service == null)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = isPhone || maxWidth < 600.dp
-        val current = service
-        if (current == null) {
-            when (noService) {
-                OnboardingNoService.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-                OnboardingNoService.UNAVAILABLE -> UnavailableContent(compact)
-                OnboardingNoService.RULES_OUTDATED -> {
-                    // Neither wording before the role is known: the same wait as while loading.
-                    val isOrgAdmin = rememberIsOrgAdmin()
-                    if (isOrgAdmin == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    } else {
-                        RulesOutdatedContent(compact, onboardingRulesOutdatedText(isOrgAdmin))
+        val motion = LocalAdminMotion.current
+        // The wait, the notices and the board replace each other with the admin pages' fade through.
+        val phase: Any = service ?: noService
+        AnimatedContent(
+            targetState = phase,
+            modifier = Modifier.fillMaxSize(),
+            contentKey = { if (it is OnboardingService) OnboardingService::class else it },
+            transitionSpec = { fadeThrough(motion) },
+            label = "onboardingPhase",
+        ) { shown ->
+            if (shown is OnboardingService) {
+                OnboardingServiceContent(viewModel, shown, compact, readOnly, onOpenFormSettings)
+            } else {
+                when (shown as OnboardingNoService) {
+                    OnboardingNoService.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                    OnboardingNoService.UNAVAILABLE -> UnavailableContent(compact)
+                    OnboardingNoService.RULES_OUTDATED -> {
+                        // Neither wording before the role is known: the same wait as while loading.
+                        val isOrgAdmin = rememberIsOrgAdmin()
+                        if (isOrgAdmin == null) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        } else {
+                            RulesOutdatedContent(compact, onboardingRulesOutdatedText(isOrgAdmin))
+                        }
                     }
                 }
             }
-        } else {
-            OnboardingServiceContent(viewModel, current, compact, readOnly, onOpenFormSettings)
         }
     }
 }
@@ -311,26 +324,39 @@ private fun OnboardingServiceContent(
         readOnly != null -> OnboardingAccess.READ_ONLY
         else -> OnboardingAccess.EDIT
     }
-    when (access) {
-        OnboardingAccess.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-        OnboardingAccess.UNAVAILABLE -> UnavailableContent(compact)
-        OnboardingAccess.READ_ONLY, OnboardingAccess.EDIT -> if (shownBoard != null) {
-            BoardContent(
-                viewModel = viewModel,
-                service = service,
-                board = shownBoard,
-                people = people,
-                fields = fields,
-                compact = compact,
-                editable = access == OnboardingAccess.EDIT,
-                readOnlyReason = if (access == OnboardingAccess.EDIT) null else readOnly,
-                onOpenFormSettings = onOpenFormSettings,
-            )
+    val motion = LocalAdminMotion.current
+    // Read-only and editable share one key: the board stays and keeps its state between the two.
+    AnimatedContent(
+        targetState = access,
+        modifier = Modifier.fillMaxSize(),
+        contentKey = { if (it == OnboardingAccess.READ_ONLY || it == OnboardingAccess.EDIT) OnboardingAccess.EDIT else it },
+        transitionSpec = { fadeThrough(motion) },
+        label = "onboardingAccess",
+    ) { shownAccess ->
+        when (shownAccess) {
+            OnboardingAccess.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            OnboardingAccess.UNAVAILABLE -> UnavailableContent(compact)
+            OnboardingAccess.READ_ONLY, OnboardingAccess.EDIT -> if (shownBoard != null) {
+                BoardContent(
+                    viewModel = viewModel,
+                    service = service,
+                    board = shownBoard,
+                    people = people,
+                    fields = fields,
+                    compact = compact,
+                    editable = shownAccess == OnboardingAccess.EDIT,
+                    readOnlyReason = if (shownAccess == OnboardingAccess.EDIT) null else readOnly,
+                    onOpenFormSettings = onOpenFormSettings,
+                )
+            }
         }
     }
 }
+
+/** The line shown above the board when it has no one to show. */
+private enum class BoardEmptyLine { LINK, EMPTY, NO_MATCH }
 
 /** A dialog the board can show. */
 private sealed interface ColumnDialog {
@@ -360,6 +386,7 @@ private fun BoardContent(
     readOnlyReason: OnboardingReadOnlyReason?,
     onOpenFormSettings: (() -> Unit)?,
 ) {
+    val motion = LocalAdminMotion.current
     val scope = rememberCoroutineScope()
     val source by service.source.collectAsState()
     val intake by service.intake.collectAsState()
@@ -494,6 +521,7 @@ private fun BoardContent(
         nameOf = { names[it.id].orEmpty() },
         accountOf = { accounts[it.id] ?: AccountDisplay.NONE },
         selection = selection,
+        entranceKey = query.trim(),
     )
 
     val drag = remember(service) { OnboardingDragState() }
@@ -546,8 +574,8 @@ private fun BoardContent(
             if (readOnlyReason != null) ReadOnlyLine(readOnlyReason, compact)
             AnimatedVisibility(
                 visible = selection.active && editable,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
+                enter = barEnter(motion),
+                exit = barExit(motion),
             ) {
                 OnboardingSelectionBar(
                     compact = compact,
@@ -571,11 +599,26 @@ private fun BoardContent(
                     modifier = Modifier.padding(horizontal = if (compact) 16.dp else 24.dp).padding(bottom = 12.dp),
                 )
             }
-            when {
-                activeCount == 0 && source == null && onOpenFormSettings != null && isOrgAdmin ->
-                    EmptyLinkLine(compact, onLink = onOpenFormSettings)
-                activeCount == 0 -> EmptyLine(stringResource(Res.string.onboarding_empty), compact)
-                shownCount == 0 && query.isNotBlank() -> EmptyLine(stringResource(Res.string.onboarding_search_empty), compact)
+            val emptyLine = when {
+                activeCount == 0 && source == null && onOpenFormSettings != null && isOrgAdmin -> BoardEmptyLine.LINK
+                activeCount == 0 -> BoardEmptyLine.EMPTY
+                shownCount == 0 && query.isNotBlank() -> BoardEmptyLine.NO_MATCH
+                else -> null
+            }
+            // The line above the board comes, goes and changes with the admin pages' fade through.
+            AnimatedContent(
+                targetState = emptyLine,
+                transitionSpec = {
+                    fadeThrough(motion) using if (motion) SizeTransform { _, _ -> spring(dampingRatio = 0.9f, stiffness = 500f) } else null
+                },
+                label = "onboardingEmptyLine",
+            ) { line ->
+                when (line) {
+                    BoardEmptyLine.LINK -> if (onOpenFormSettings != null) EmptyLinkLine(compact, onLink = onOpenFormSettings)
+                    BoardEmptyLine.EMPTY -> EmptyLine(stringResource(Res.string.onboarding_empty), compact)
+                    BoardEmptyLine.NO_MATCH -> EmptyLine(stringResource(Res.string.onboarding_search_empty), compact)
+                    null -> Unit
+                }
             }
             // The board's container: every drag position is in its pixels.
             Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { drag.container = it }) {
