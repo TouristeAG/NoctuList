@@ -232,7 +232,7 @@ fun WelcomeHome(
         when (form) {
             WelcomeForm.Desktop -> DesktopHome(ui, compactHeight = maxHeight < 720.dp, narrow = maxWidth < 1000.dp)
             WelcomeForm.Tablet -> if (maxWidth > maxHeight) TabletLandscapeHome(ui) else TabletPortraitHome(ui)
-            WelcomeForm.Phone -> if (maxWidth > maxHeight) PhoneLandscapeHome(ui) else PhonePortraitHome(ui)
+            WelcomeForm.Phone -> if (maxWidth > maxHeight) PhoneLandscapeHome(ui) else PhonePortraitHome(ui, short = maxHeight < 720.dp)
         }
     }
 }
@@ -371,7 +371,7 @@ private fun TabletPortraitHome(ui: WelcomeUi) {
 }
 
 @Composable
-private fun PhonePortraitHome(ui: WelcomeUi) {
+private fun PhonePortraitHome(ui: WelcomeUi, short: Boolean) {
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 20.dp)) {
         TopRow(ui)
         Column(
@@ -379,9 +379,10 @@ private fun PhonePortraitHome(ui: WelcomeUi) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(Modifier.adminEntrance(0)) { WideWelcomeBrand(ui.appName, ui.font, fontSizeSp = 46) }
+            Box(Modifier.adminEntrance(0)) { WideWelcomeBrand(ui.appName, ui.font, fontSizeSp = if (short) 30 else 46) }
         }
-        if (ui.spaces.isNotEmpty()) {
+        // On a short phone the line gives way so Admin always fits; the hints keep one line.
+        if (ui.spaces.isNotEmpty() && !short) {
             Tagline(ui.font, 14.sp, 1.2.sp, Modifier.fillMaxWidth().adminEntrance(1))
             Spacer(Modifier.height(12.dp))
         }
@@ -393,8 +394,8 @@ private fun PhonePortraitHome(ui: WelcomeUi) {
                     }
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ui.spaces.forEachIndexed { index, entry -> SpaceRow(ui, entry, index, Modifier.fillMaxWidth()) }
+                Column(verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 10.dp)) {
+                    ui.spaces.forEachIndexed { index, entry -> SpaceRow(ui, entry, index, Modifier.fillMaxWidth(), oneLineHint = short) }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -681,7 +682,7 @@ private fun SpaceCard(
 
 /** Phone list row: icon, name with "last used", line, chevron. */
 @Composable
-private fun SpaceRow(ui: WelcomeUi, entry: WelcomeSpaceEntry, index: Int, modifier: Modifier) {
+private fun SpaceRow(ui: WelcomeUi, entry: WelcomeSpaceEntry, index: Int, modifier: Modifier, oneLineHint: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier
@@ -714,6 +715,8 @@ private fun SpaceRow(ui: WelcomeUi, entry: WelcomeSpaceEntry, index: Int, modifi
                 lineHeight = 18.sp,
                 fontWeight = FontWeight.Medium,
                 color = mutedText(),
+                maxLines = if (oneLineHint) 1 else 3,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Icon(

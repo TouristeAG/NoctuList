@@ -278,6 +278,8 @@ actual fun AppRootContent(
 
     // Update check state - only show dialog if update is available
     var showUpdateDialog by remember { mutableStateOf(false) }
+    // Set only when the user closes an optional update: the home then shows a reminder.
+    var optionalUpdateDeferred by remember { mutableStateOf(false) }
     
     if (showSetupWizard) {
         val wizardAuthScope = rememberCoroutineScope()
@@ -551,12 +553,12 @@ actual fun AppRootContent(
                         showAdminAccessSyncIndicator = !adminPrecheckComplete,
                         viewModel = viewModel,
                         update = (updateCheckResult as? UpdateCheckResult.UpdateAvailable)
-                            ?.takeIf { !it.isRequired && !showUpdateDialog }
+                            ?.takeIf { !it.isRequired && optionalUpdateDeferred && !showUpdateDialog }
                             ?.let { available ->
                                 com.eventmanager.app.ui.screens.WelcomeUpdateOffer(
                                     versionName = available.manifest.latestVersionName,
                                     installedVersionName = com.eventmanager.app.platform.AppBuildInfo.VERSION_NAME,
-                                    onInstall = { showUpdateDialog = true },
+                                    onInstall = { optionalUpdateDeferred = false; showUpdateDialog = true },
                                 )
                             },
                     )
@@ -1991,7 +1993,7 @@ if (pageAnimationsEnabled) {
                     }
                     is DownloadState.Downloaded -> {
                         AlertDialog(
-                            onDismissRequest = if (isRequired) { {} } else { { showUpdateDialog = false } },
+                            onDismissRequest = if (isRequired) { {} } else { { showUpdateDialog = false; optionalUpdateDeferred = true } },
                             properties = if (isRequired) {
                                 DialogProperties(
                                     dismissOnBackPress = false,
@@ -2016,7 +2018,7 @@ if (pageAnimationsEnabled) {
                             },
                             dismissButton = if (!isRequired) {
                                 {
-                                    TextButton(onClick = { showUpdateDialog = false }) {
+                                    TextButton(onClick = { showUpdateDialog = false; optionalUpdateDeferred = true }) {
                                         Text(appContext.getString(R.string.later))
                                     }
                                 }
@@ -2025,7 +2027,7 @@ if (pageAnimationsEnabled) {
                     }
                     is DownloadState.Error -> {
                         AlertDialog(
-                            onDismissRequest = if (isRequired) { {} } else { { showUpdateDialog = false } },
+                            onDismissRequest = if (isRequired) { {} } else { { showUpdateDialog = false; optionalUpdateDeferred = true } },
                             title = {
                                 Text(text = appContext.getString(R.string.download_error_title))
                             },
@@ -2035,6 +2037,7 @@ if (pageAnimationsEnabled) {
                             confirmButton = {
                                 TextButton(onClick = {
                                     showUpdateDialog = false
+                                    optionalUpdateDeferred = true
                                     viewModel.resetUpdateDownload()
                                 }) {
                                     Text(appContext.getString(R.string.ok))
@@ -2058,7 +2061,7 @@ if (pageAnimationsEnabled) {
                                     showUpdateDialog = false
                                 }
                             },
-                            onLater = { showUpdateDialog = false },
+                            onLater = { showUpdateDialog = false; optionalUpdateDeferred = true },
                         )
                     }
                 }

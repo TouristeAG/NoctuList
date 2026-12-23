@@ -96,5 +96,6 @@ class WelcomeHomeRenderTest {
     @Test fun phone() = paint("phone", 390, 844, WelcomeForm.Phone, dark = true)
     @Test fun phoneTwoSpacesUpdate() = paint("phone-two-update", 390, 844, WelcomeForm.Phone, spaceCount = 2, update = true)
     @Test fun phoneSyncing() = paint("phone-syncing", 390, 844, WelcomeForm.Phone, sync = WelcomeSyncState.Syncing, adminSyncing = true)
+    @Test fun smallPhoneUpdate() = paint("phone-small-update", 360, 640, WelcomeForm.Phone, update = true)
     @Test fun phoneLandscape() = paint("phone-landscape", 844, 390, WelcomeForm.Phone)
 }

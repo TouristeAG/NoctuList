@@ -340,6 +340,8 @@ actual fun AppRootContent(
         val updateCheckResult by viewModel.updateCheckState.collectAsState()
         val updateDownloadState by viewModel.updateDownloadState.collectAsState()
         var showUpdateDialog by remember { mutableStateOf(false) }
+        // Set only when the user closes an optional update: the home then shows a reminder.
+        var optionalUpdateDeferred by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { viewModel.startUpdateChecks() }
         LaunchedEffect(updateCheckResult) {
             if (updateCheckResult is UpdateCheckResult.UpdateAvailable) showUpdateDialog = true
@@ -442,12 +444,12 @@ actual fun AppRootContent(
                             showAdminAccessSyncIndicator = !adminPrecheckComplete,
                             settingsManager = settingsManager,
                             update = (updateCheckResult as? UpdateCheckResult.UpdateAvailable)
-                                ?.takeIf { !it.isRequired && !showUpdateDialog }
+                                ?.takeIf { !it.isRequired && optionalUpdateDeferred && !showUpdateDialog }
                                 ?.let { available ->
                                     WelcomeUpdateOffer(
                                         versionName = available.manifest.latestVersionName,
                                         installedVersionName = com.eventmanager.app.platform.AppBuildInfo.VERSION_NAME,
-                                        onInstall = { showUpdateDialog = true },
+                                        onInstall = { optionalUpdateDeferred = false; showUpdateDialog = true },
                                     )
                                 },
                         )
@@ -1127,6 +1129,7 @@ actual fun AppRootContent(
             fallbackStoreUrl = settingsManager.getUpdateStoreUrl(),
             onDismiss = {
                 showUpdateDialog = false
+                optionalUpdateDeferred = !updateRequired
                 viewModel.resetUpdateDownload()
             },
             onDownload = { url -> viewModel.downloadUpdate(url) },
