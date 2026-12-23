@@ -61,7 +61,6 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.*
 import com.eventmanager.app.ui.components.QRScannerDialog
 import com.eventmanager.app.ui.components.ScannerMatch
-import com.eventmanager.app.ui.components.VolunteerBenefitsPanel
 import com.eventmanager.app.ui.components.GuestDetailPanel
 import com.eventmanager.app.ui.components.PeopleCounter
 import com.eventmanager.app.ui.components.GuestListPdfEntryCard
@@ -1803,56 +1802,19 @@ if (pageAnimationsEnabled) {
             )
         }
         
-        // Volunteer Benefits Panel
-        showVolunteerBenefits?.let { volunteer ->
-            // Memoize to prevent unnecessary recompositions
-            val benefitSettingsManager = remember { settingsManagerFor(appContext) }
-            val offsetHours = remember { benefitSettingsManager.getDateChangeOffsetHours() }
-            val memoizedBenefitStatus = remember(volunteer.id, jobs, jobTypeConfigs, offsetHours) {
-                com.eventmanager.app.data.models.BenefitCalculator.calculateVolunteerBenefitStatus(
-                    volunteer = volunteer,
-                    jobs = jobs,
-                    jobTypeConfigs = jobTypeConfigs,
-                    offsetHours = offsetHours
-                )
-            }
-            val memoizedVolunteerJobs = remember(volunteer.id, jobs) {
-                jobs.filter { it.volunteerId == volunteer.id }
-            }
-
-            androidx.compose.ui.window.Dialog(
-                onDismissRequest = { showVolunteerBenefits = null },
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                DialogWindowFollowsScreenSize()
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(getProfileDialogScreenEdgeInset())
-                ) {
-                    VolunteerBenefitsPanel(
-                        modifier = Modifier.fillMaxSize(),
-                        volunteer = volunteer,
-                        volunteerBenefitStatus = memoizedBenefitStatus,
-                        volunteerJobs = memoizedVolunteerJobs,
-                        venues = venues,
-                        jobTypeConfigs = jobTypeConfigs,
-                        onClose = { showVolunteerBenefits = null },
-                        onConfirmEntry = { job, selectedInvites -> viewModel.markBenefitAsUsed(job, selectedInvites) },
-                        onAssignNfcUid = { updatedVolunteer, uid ->
-                            viewModel.updateVolunteer(
-                                updatedVolunteer.copy(
-                                    nfcCardUid = uid,
-                                    lastModified = System.currentTimeMillis()
-                                )
-                            )
-                            showVolunteerBenefits = updatedVolunteer.copy(nfcCardUid = uid)
-                        },
-                        viewModel = viewModel
-                    )
-                }
-            }
-        }
+        // Same profile window as the volunteers page.
+        com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+            shown = showVolunteerBenefits,
+            onShow = { showVolunteerBenefits = it },
+            jobs = jobs,
+            venues = venues,
+            jobTypeConfigs = jobTypeConfigs,
+            currencyCode = remember { settingsManagerFor(appContext).getCurrencyCode() },
+            onUpdateVolunteer = { viewModel.updateVolunteer(it) },
+            onDeleteVolunteer = { volunteer, deleteShifts -> viewModel.deleteVolunteer(volunteer, deleteShifts) },
+            onConfirmFutureEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
+            viewModel = viewModel,
+        )
 
         showScannedGuestDetail?.let { guest ->
             androidx.compose.ui.window.Dialog(
