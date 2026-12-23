@@ -21,8 +21,8 @@ object AppAppearanceState {
     /** Blur behind the admin pages (0 to 1). Changes apply at once, without a refresh. */
     var backgroundBlur by mutableFloatStateOf(SettingsManager.DEFAULT_BACKGROUND_BLUR)
     /** Opacity of the admin cards, pills and fields (MIN_UI_OPACITY to 1). */
-    var uiOpacity by mutableFloatStateOf(1f)
-    /** The "Animations" setting. Read by every animated piece of the admin pages, so a change applies at once. */
+    var uiOpacity by mutableFloatStateOf(SettingsManager.DEFAULT_UI_OPACITY)
+    /** The "Animations" setting. Read by every animated piece of the app, so a change applies at once. */
     var animations by mutableStateOf(true)
 
     /** Reads the background blur and UI opacity once at start, before the pages draw. */
