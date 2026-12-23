@@ -51,6 +51,7 @@ fun EntryConfirmControl(
     enabled: Boolean = true,
     isConfirmed: Boolean = false,
     onDark: Boolean = false,
+    swipeText: String? = null,
 ) {
     if (LocalPlatformContext.current.isDesktop) {
         DesktopEntryConfirmButton(
@@ -62,7 +63,7 @@ fun EntryConfirmControl(
         )
     } else {
         SlideToConfirmButton(
-            text = stringResource(Res.string.slide_to_confirm),
+            text = swipeText ?: stringResource(Res.string.slide_to_confirm),
             doneText = stringResource(Res.string.desktop_entry_confirmed),
             onConfirm = onConfirm,
             enabled = enabled,

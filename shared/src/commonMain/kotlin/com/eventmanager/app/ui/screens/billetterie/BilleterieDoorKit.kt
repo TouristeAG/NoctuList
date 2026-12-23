@@ -1,0 +1,241 @@
+package com.eventmanager.app.ui.screens.billetterie
+
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.PriorityHigh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.eventmanager.app.data.models.Benefit
+import com.eventmanager.app.data.models.Job
+import com.eventmanager.app.data.models.RankNames
+import com.eventmanager.app.data.models.VolunteerRank
+import com.eventmanager.app.data.utils.FutureEntryGroup
+import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.*
+import com.eventmanager.app.ui.components.EntryConfirmControl
+import com.eventmanager.app.ui.components.admin.RollingNumber
+import com.eventmanager.app.ui.components.admin.adminPress
+import org.jetbrains.compose.resources.stringResource
+
+/*
+ * Pieces shared by the verdicts and the profile fiche of the door, drawn as on the mockup:
+ * advantages in plain words, the single-entry picker, and the state banner of a fiche.
+ */
+
+/** "Toutes les salles" for a guest allowed everywhere, else the venue name. */
+@Composable
+fun billeterieVenueLabel(raw: String): String =
+    if (raw.isBlank() || raw.equals("BOTH", ignoreCase = true) || raw.equals("ALL", ignoreCase = true)) {
+        stringResource(Res.string.billetterie_all_rooms)
+    } else {
+        raw
+    }
+
+/** Display name of a rank, honouring the association's own names. */
+@Composable
+fun billeterieRankName(rank: VolunteerRank?): String? = when (rank) {
+    VolunteerRank.NOVA -> RankNames.display(rank, "Nova")
+    VolunteerRank.ETOILE -> "Étoile"
+    VolunteerRank.GALAXIE -> RankNames.display(rank, "Galaxie")
+    VolunteerRank.ORION -> RankNames.display(rank, "Orion")
+    VolunteerRank.VETERAN -> RankNames.display(rank, "Vétéran")
+    VolunteerRank.SPECIAL -> RankNames.display(rank, "Special")
+    null -> null
+}?.takeIf { it.isNotBlank() }
+
+/** What a volunteer gets tonight besides the entry, in plain words: "2 boissons offertes", "20 % au bar". */
+@Composable
+fun billeteriePerkLines(benefit: Benefit, includeFreeEntry: Boolean = false): List<String> = buildList {
+    if (includeFreeEntry && benefit.freeEntry) add(stringResource(Res.string.billetterie_perk_free_entry))
+    when {
+        benefit.drinkTokens == 1 -> add(stringResource(Res.string.billetterie_perk_drink_one))
+        benefit.drinkTokens > 1 -> add(stringResource(Res.string.billetterie_perk_drinks, benefit.drinkTokens))
+    }
+    if (benefit.barDiscount > 0) add(stringResource(Res.string.billetterie_perk_bar, benefit.barDiscount))
+    if (benefit.extraordinaryBenefits) {
+        add(stringResource(Res.string.extraordinary_benefits).replace("💎", "").trim())
+    }
+}
+
+/** "+1 invitation", "+2 invitations"; null without invitations. */
+@Composable
+fun billeterieInviteChip(count: Int): String? = when {
+    count <= 0 -> null
+    count == 1 -> stringResource(Res.string.billetterie_chip_invite_one)
+    else -> stringResource(Res.string.billetterie_chip_invites, count)
+}
+
+/** "1 entrée unique", "3 entrées uniques"; null when none is left. */
+@Composable
+fun billeterieUniqueChip(count: Int): String? = when {
+    count <= 0 -> null
+    count == 1 -> stringResource(Res.string.billetterie_chip_unique_one)
+    else -> stringResource(Res.string.billetterie_chip_uniques, count)
+}
+
+/** First name for the questions of the door ("Zoé comprise ?"). */
+fun billeterieFirstName(name: String): String = name.trim().substringBefore(' ').ifBlank { name }
+
+/**
+ * The single-entry picker of the mockup: how many people come in, a −/+ stepper over the sizes the
+ * volunteer's entries allow, what it uses and what will be left, then swipe (button on desktop).
+ * [onDark] is the look on a verdict colour; otherwise it sits on a fiche card.
+ */
+@Composable
+fun BilleterieUniqueEntryBox(
+    groups: List<FutureEntryGroup>,
+    question: String,
+    onConfirm: (job: Job, invites: Int, people: Int) -> Unit,
+    modifier: Modifier = Modifier,
+    onDark: Boolean = true,
+) {
+    val usable = remember(groups) { groups.filter { it.totalRemaining > 0 && it.jobs.isNotEmpty() }.sortedBy { it.invites } }
+    if (usable.isEmpty()) return
+    var index by remember(usable) { mutableIntStateOf(0) }
+    val group = usable[index.coerceIn(0, usable.lastIndex)]
+    val people = group.invites + 1
+    val leftAfter = usable.sumOf { it.totalRemaining } - 1
+    val text = if (onDark) Color.White else MaterialTheme.colorScheme.onSurface
+    val muted = if (onDark) Color.White.copy(alpha = 0.82f) else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(if (onDark) Color.Black.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(question, fontSize = 15.sp, color = text)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StepperButton("−", enabled = index > 0, onDark = onDark) { index-- }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    RollingNumber(people, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold, color = text)
+                }
+                StepperButton("+", enabled = index < usable.lastIndex, onDark = onDark) { index++ }
+            }
+            Text(
+                if (group.invites > 0) stringResource(Res.string.billetterie_unique_uses_plus, group.invites, leftAfter)
+                else stringResource(Res.string.billetterie_unique_uses, leftAfter),
+                fontSize = 14.sp,
+                color = muted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        EntryConfirmControl(
+            onConfirm = { onConfirm(group.jobs.first(), group.invites, people) },
+            onDark = onDark,
+            swipeText = stringResource(Res.string.billetterie_swipe_validate),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun StepperButton(label: String, enabled: Boolean, onDark: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val bg = if (onDark) Color.White.copy(alpha = if (enabled) 0.16f else 0.06f) else MaterialTheme.colorScheme.surface
+    val fg = (if (onDark) Color.White else MaterialTheme.colorScheme.onSurface).copy(alpha = if (enabled) 1f else 0.35f)
+    Box(
+        Modifier
+            .size(56.dp)
+            .adminPress(interaction, pressedScale = 0.92f)
+            .clip(RoundedCornerShape(18.dp))
+            .background(bg)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 28.sp, fontWeight = FontWeight.Medium, color = fg)
+    }
+}
+
+/** The state of a person on a fiche, as on the Guest List boards. */
+enum class FicheState { Pending, Granted, JustValidated, Used, Refused, Unique }
+
+/**
+ * The banner at the top of a fiche: neutral with a door while the entry is still to validate,
+ * green once in or on the list, amber when already used, red when there is no entry.
+ */
+@Composable
+fun BilleterieFicheBanner(state: FicheState, title: String, subtitle: String?, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.surface.luminanceIsDark()
+    val ok = if (dark) Color(0xFF7BD89F) else Color(0xFF1F7A45)
+    val okContainer = if (dark) Color(0xFF1E4A31) else Color(0xFFD7F3E1)
+    val onOkContainer = if (dark) Color(0xFFB8F5CF) else Color(0xFF0B3D20)
+    data class Look(val bg: Color, val fg: Color, val line: Color, val iconBg: Color, val iconFg: Color)
+    val look = when (state) {
+        FicheState.Pending, FicheState.Unique -> Look(
+            scheme.surfaceVariant.copy(alpha = 0.55f), scheme.onSurface, scheme.outlineVariant,
+            scheme.primaryContainer, scheme.onPrimaryContainer,
+        )
+        FicheState.Granted, FicheState.JustValidated -> Look(okContainer, onOkContainer, ok, ok, okContainer)
+        FicheState.Used -> if (dark) Look(Color(0xFF4A3A00), Color(0xFFFFE08A), Color(0xFFC9A227), Color(0xFFF2CC5B), Color(0xFF3A2C00))
+        else Look(Color(0xFFFFF1C7), Color(0xFF4A3A00), Color(0xFFC9A227), Color(0xFFC9A227), Color.White)
+        FicheState.Refused -> if (dark) Look(Color(0xFF5C1A16), Color(0xFFFFDAD6), Color(0xFFFFB4AB), Color(0xFFFFB4AB), Color(0xFF5C1A16))
+        else Look(Color(0xFFFFE4E0), Color(0xFF5C1A16), Color(0xFFBA1A1A), Color(0xFFBA1A1A), Color.White)
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(look.bg)
+            .border(2.dp, look.line, RoundedCornerShape(18.dp))
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(46.dp).clip(CircleShape).background(look.iconBg), contentAlignment = Alignment.Center) {
+            Icon(
+                when (state) {
+                    FicheState.Pending -> Icons.AutoMirrored.Filled.Login
+                    FicheState.Unique -> Icons.Default.ConfirmationNumber
+                    FicheState.Granted, FicheState.JustValidated -> Icons.Default.Check
+                    FicheState.Used -> Icons.Default.PriorityHigh
+                    FicheState.Refused -> Icons.Default.Close
+                },
+                contentDescription = null,
+                tint = look.iconFg,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = look.fg)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 14.sp, color = look.fg.copy(alpha = 0.9f))
+        }
+    }
+}
+
+private fun Color.luminanceIsDark(): Boolean = (0.299f * red + 0.587f * green + 0.114f * blue) < 0.5f

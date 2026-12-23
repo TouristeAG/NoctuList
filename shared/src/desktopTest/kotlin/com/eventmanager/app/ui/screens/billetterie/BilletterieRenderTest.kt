@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.use
 import com.eventmanager.app.data.models.Benefit
 import com.eventmanager.app.data.models.Guest
@@ -34,7 +36,7 @@ class BilletterieRenderTest {
         val image = ImageComposeScene(width = width, height = height, density = Density(1f)) {
             CompositionLocalProvider(LocalPlatformContext provides context) {
                 EventManagerTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
-                    Box(Modifier.fillMaxSize()) { content() }
+                    androidx.compose.material3.Surface(Modifier.fillMaxSize()) { content() }
                 }
             }
         }.use { scene ->
@@ -46,7 +48,7 @@ class BilletterieRenderTest {
         assertTrue(bytes.size > 8_000, "$name looks empty")
     }
 
-    private val volunteer = Volunteer(name = "Léa Martin", lastNameAbbreviation = "M", email = "", phoneNumber = "", currentRank = VolunteerRank.GALAXIE)
+    private val volunteer = Volunteer(name = "Léa", lastNameAbbreviation = "Martin", email = "", phoneNumber = "", currentRank = VolunteerRank.GALAXIE)
     private val status = VolunteerBenefitStatus(
         volunteerId = volunteer.id,
         rank = VolunteerRank.GALAXIE,
@@ -87,7 +89,9 @@ class BilletterieRenderTest {
         render("temp-validated-phone", 400, 860) { Verdict(BilleterieScanResult.TemporaryGuestFound(temp, accesses, alreadyValidated = false), validated = true) }
         render("temp-used-phone", 400, 860) { Verdict(BilleterieScanResult.TemporaryGuestFound(temp, accesses, alreadyValidated = true)) }
         render("refused-phone", 400, 860) { Verdict(BilleterieScanResult.NoEntry(volunteer, status.copy(rank = null))) }
-        render("guest-phone", 400, 860) { Verdict(BilleterieScanResult.GuestFound(Guest(name = "Inès Rossi", invitations = 2, venueName = "Groove"))) }
+        render("guest-phone", 400, 860) { Verdict(BilleterieScanResult.GuestFound(Guest(name = "Inès Rossi", invitations = 2, venueName = "BOTH", barDiscountPercent = 50))) }
+        render("error-phone", 400, 860) { Verdict(BilleterieScanResult.ScanError("Aucun·e bénévole ou invité·e permanent·e ne correspond à cette carte.")) }
+        render("granted-tablet", 1194, 834) { Verdict(BilleterieScanResult.FreeEntry(volunteer, status)) }
     }
 
     @Test
@@ -95,17 +99,43 @@ class BilletterieRenderTest {
         val guests = listOf(
             Guest(name = "Inès Rossi", invitations = 2, venueName = "Groove"),
             Guest(name = "Iris Blanc", invitations = 0, venueName = "Le Terreau"),
+            Guest(name = "Léa", lastNameAbbreviation = "Dubois", invitations = 1, venueName = "Groove"),
             temp.copy(temporaryEventDate = System.currentTimeMillis()),
         )
-        render("door-list", 900, 700, dark = false) {
-            BilleterieDoorGuestList(guests = guests, volunteers = listOf(volunteer), viewModel = null, onOpenPerson = {})
+        val tonightTemp = guests.last()
+        render("door-list-desktop", 1440, 900) {
+            BilleteriePendingFiche.match = com.eventmanager.app.ui.components.ScannerMatch.GuestMatch(tonightTemp)
+            BilleterieDoorGuestList(guests = guests, volunteers = listOf(volunteer), viewModel = null, onOpenScanner = {})
+        }
+        render("door-list-desktop-light", 1440, 900, dark = false) {
+            BilleteriePendingFiche.match = com.eventmanager.app.ui.components.ScannerMatch.GuestMatch(guests.first())
+            BilleterieDoorGuestList(guests = guests, volunteers = listOf(volunteer), viewModel = null, onOpenScanner = {})
+        }
+        render("door-list-phone", 400, 860) {
+            BilleterieDoorGuestList(guests = guests, volunteers = listOf(volunteer), viewModel = null, onOpenScanner = {})
+        }
+        render("home-parts-desktop", 900, 860) {
+            val ctx = LocalPlatformContext.current
+            val settings = androidx.compose.runtime.remember { com.eventmanager.app.data.sync.settingsManagerFor(ctx) }
+            androidx.compose.foundation.layout.Column(
+                Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(32.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp),
+            ) {
+                BilleterieClock(settings, HomeSize.Desktop)
+                BilleterieScannerCard({}, HomeSize.Desktop)
+                BilleterieEveningCard(BilleterieTonight(permanent = 34, temporaryTotal = 22, temporaryEntered = 9, volunteersOnList = 61), HomeSize.Desktop)
+                androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                    BilleterieDestinationCard("Guest List", "Tout le monde attendu ce soir", billeterieGuestListIcon(), true, {}, HomeSize.Desktop, Modifier.weight(1f), corner = "117 sur la liste")
+                    BilleterieDestinationCard("Caisse", "Ventes", billeteriePosIcon(), false, {}, HomeSize.Desktop, Modifier.weight(1f))
+                }
+            }
         }
         render("search-results", 600, 400, dark = true) {
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(VerdictColors.Scanner)) {
-                BilleterieSearchField("i", {}, "Pas de code ? Chercher un nom", dark = true)
+                BilleterieSearchField("léa", {}, "Pas de code ? Chercher un nom", dark = true)
                 BilleterieSearchResults(
-                    billeterieSearchHits("i", listOf(volunteer), guests, true, java.time.ZoneId.systemDefault(), java.time.LocalDate.now()),
-                    "i",
+                    billeterieSearchHits("léa", listOf(volunteer), guests, true, java.time.ZoneId.systemDefault(), java.time.LocalDate.now()),
+                    "léa",
                     "Personne ne correspond.",
                     {},
                     dark = true,

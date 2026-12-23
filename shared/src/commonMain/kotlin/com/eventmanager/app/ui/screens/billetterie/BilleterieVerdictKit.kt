@@ -129,7 +129,7 @@ fun VerdictStage(
 /**
  * The big sign of a verdict, played once per [playKey]:
  * - Granted: the disc pops with a little overshoot, the check draws itself, two rings spread out
- *   and confetti bursts (the "c'est bon" moment).
+ *   (the "c'est bon" moment).
  * - Used: the clock sign swings like a small bell.
  * - Refused: the cross draws itself and the disc shakes sideways.
  * A phone buzzes once for granted and twice for refused.
@@ -140,7 +140,6 @@ fun VerdictEmblem(
     playKey: Any?,
     modifier: Modifier = Modifier,
     size: Dp = 112.dp,
-    confetti: Boolean = true,
 ) {
     val motion = LocalAdminMotion.current
     val haptic = LocalHapticFeedback.current
@@ -148,7 +147,6 @@ fun VerdictEmblem(
     val draw = remember(playKey) { Animatable(if (motion) 0f else 1f) }
     val ring = remember(playKey) { Animatable(if (motion) 0f else 1f) }
     val shake = remember(playKey) { Animatable(0f) }
-    val burst = remember(playKey) { Animatable(if (motion) 0f else 1f) }
 
     LaunchedEffect(playKey, tone, motion) {
         when (tone) {
@@ -173,12 +171,6 @@ fun VerdictEmblem(
                 kotlinx.coroutines.delay(180)
                 ring.animateTo(1f, tween(900, easing = AdminEasing))
             }
-            if (tone == VerdictTone.Granted && confetti) {
-                launch {
-                    kotlinx.coroutines.delay(220)
-                    burst.animateTo(1f, tween(1500, easing = LinearEasing))
-                }
-            }
             when (tone) {
                 VerdictTone.Refused -> launch {
                     kotlinx.coroutines.delay(300)
@@ -193,34 +185,7 @@ fun VerdictEmblem(
         }
     }
 
-    val particles = remember(playKey) { confettiParticles(Random(playKey.hashCode())) }
-
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        // Confetti may fly well outside the emblem: drawn unclipped around it.
-        if (tone == VerdictTone.Granted && confetti && motion && burst.value in 0.001f..0.999f) {
-            Canvas(Modifier.size(size)) {
-                val p = burst.value
-                val c = Offset(this.size.width / 2f, this.size.height / 2f)
-                val reach = this.size.minDimension * 3.2f
-                particles.forEach { part ->
-                    val travel = reach * part.speed * (1f - (1f - p) * (1f - p) * (1f - p))
-                    val fall = p * p * this.size.minDimension * 2.2f
-                    val pos = c + Offset(cos(part.angle) * travel, sin(part.angle) * travel * 0.8f + fall)
-                    val alpha = (1f - p * p).coerceIn(0f, 1f)
-                    rotate(part.spin * p * 720f, pivot = pos) {
-                        if (part.round) {
-                            drawCircle(part.color.copy(alpha = alpha), radius = part.size * 0.55f, center = pos)
-                        } else {
-                            drawRect(
-                                part.color.copy(alpha = alpha),
-                                topLeft = pos - Offset(part.size, part.size * 0.35f),
-                                size = Size(part.size * 2f, part.size * 0.7f),
-                            )
-                        }
-                    }
-                }
-            }
-        }
         // Spreading rings.
         if (motion && ring.value < 1f) {
             Canvas(Modifier.size(size)) {
@@ -289,35 +254,4 @@ private fun trimmed(path: Path, fraction: Float): Path {
     val out = Path()
     measure.getSegment(0f, measure.length * fraction.coerceIn(0f, 1f), out, true)
     return out
-}
-
-private class ConfettiParticle(
-    val angle: Float,
-    val speed: Float,
-    val size: Float,
-    val color: Color,
-    val spin: Float,
-    val round: Boolean,
-)
-
-private val ConfettiPalette = listOf(
-    Color.White,
-    Color(0xFF7BD89F),
-    Color(0xFFFFE08A),
-    Color(0xFFD0BCFF),
-    Color(0xFFB8F5CF),
-    Color(0xFFFFB4D9),
-)
-
-private fun confettiParticles(r: Random): List<ConfettiParticle> = List(56) { i ->
-    // Mostly upward and sideways: it rises, then falls with gravity.
-    val angle = (-Math.PI / 2 + (r.nextFloat() - 0.5f) * Math.PI * 1.5).toFloat()
-    ConfettiParticle(
-        angle = angle,
-        speed = 0.25f + r.nextFloat() * 0.75f,
-        size = 4f + r.nextFloat() * 5f,
-        color = ConfettiPalette[i % ConfettiPalette.size],
-        spin = r.nextFloat() * 2f - 1f,
-        round = r.nextFloat() < 0.3f,
-    )
 }

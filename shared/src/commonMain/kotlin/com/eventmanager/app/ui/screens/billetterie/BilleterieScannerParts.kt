@@ -45,62 +45,90 @@ import com.eventmanager.app.ui.components.admin.LocalAdminMotion
 import com.eventmanager.app.ui.components.admin.RollingNumber
 
 /**
- * The camera frame of the scanner: rounded, with four corner marks and, while the camera runs,
- * a soft light that sweeps up and down so the screen feels alive. A tap pauses or starts the
- * camera (the camera is never on by surprise).
+ * The camera frame of the scanner boards: white corner marks on a centred square and, while the
+ * camera runs, a lilac line that sweeps up and down with its glow. A chip says a tap pauses the
+ * camera (it is never on by surprise); [bottomHint] sits at the bottom on large screens.
  */
 @Composable
 fun ScannerViewfinder(
     cameraOn: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    pauseHint: String? = null,
+    bottomHint: String? = null,
+    markSize: androidx.compose.ui.unit.Dp = 250.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val motion = LocalAdminMotion.current
     val sweep = rememberInfiniteTransition(label = "viewfinderSweep")
     val y by sweep.animateFloat(
-        initialValue = 0.08f,
-        targetValue = 0.92f,
+        initialValue = 0.1f,
+        targetValue = 0.9f,
         animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Reverse),
         label = "viewfinderY",
     )
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(28.dp)
     Box(
         modifier
             .clip(shape)
-            .background(VerdictColors.ScannerCard)
-            .border(1.dp, VerdictColors.ScannerLine, shape)
+            .background(Brush.radialGradient(listOf(Color(0xFF3A3540), Color(0xFF1A181E))))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onToggle),
     ) {
         content()
         Canvas(Modifier.fillMaxSize()) {
-            val inset = 22.dp.toPx()
-            val len = minOf(size.width, size.height) * 0.12f
-            val w = 4.dp.toPx()
-            val c = Color(0xFFD0BCFF)
-            val l = inset; val t = inset; val r = size.width - inset; val b = size.height - inset
+            val side = minOf(markSize.toPx(), size.width - 48.dp.toPx(), size.height - 48.dp.toPx())
+            val l = (size.width - side) / 2f
+            val t = (size.height - side) / 2f
+            val r = l + side
+            val b = t + side
+            val len = side * 0.18f
+            val w = 5.dp.toPx()
+            val white = Color.White
             listOf(
                 Triple(Offset(l, t), Offset(l + len, t), Offset(l, t + len)),
                 Triple(Offset(r, t), Offset(r - len, t), Offset(r, t + len)),
                 Triple(Offset(l, b), Offset(l + len, b), Offset(l, b - len)),
                 Triple(Offset(r, b), Offset(r - len, b), Offset(r, b - len)),
             ).forEach { (corner, h, v) ->
-                drawLine(c, corner, h, w, StrokeCap.Round)
-                drawLine(c, corner, v, w, StrokeCap.Round)
+                drawLine(white, corner, h, w, StrokeCap.Round)
+                drawLine(white, corner, v, w, StrokeCap.Round)
             }
-            if (cameraOn && motion) {
-                val ly = size.height * y
+            if (cameraOn) {
+                val lilac = Color(0xFFD0BCFF)
+                val ly = if (motion) t + side * y else t + side * 0.48f
+                val x0 = l + side * 0.08f
+                val x1 = r - side * 0.08f
                 drawRect(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, c.copy(alpha = 0.22f), Color.Transparent),
-                        startY = ly - 60.dp.toPx(),
-                        endY = ly + 60.dp.toPx(),
-                    ),
-                    topLeft = Offset(inset, ly - 60.dp.toPx()),
-                    size = androidx.compose.ui.geometry.Size(size.width - inset * 2, 120.dp.toPx()),
+                    Brush.verticalGradient(listOf(Color.Transparent, lilac.copy(alpha = 0.35f), Color.Transparent), startY = ly - 18.dp.toPx(), endY = ly + 18.dp.toPx()),
+                    topLeft = Offset(x0, ly - 18.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(x1 - x0, 36.dp.toPx()),
                 )
-                drawLine(c.copy(alpha = 0.85f), Offset(inset + 8.dp.toPx(), ly), Offset(size.width - inset - 8.dp.toPx(), ly), 2.dp.toPx(), StrokeCap.Round)
+                drawLine(lilac, Offset(x0, ly), Offset(x1, ly), 2.dp.toPx(), StrokeCap.Round)
             }
+        }
+        if (pauseHint != null && cameraOn) {
+            Text(
+                pauseHint,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(20.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.5f))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+        if (bottomHint != null) {
+            Text(
+                bottomHint,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White.copy(alpha = 0.88f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp),
+            )
         }
     }
 }

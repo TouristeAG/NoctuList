@@ -109,68 +109,42 @@ fun BilleterieHomeScreen(
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(dashboardScrollState)
-                .padding(if (isPhone) 16.dp else 24.dp),
-            verticalArrangement = Arrangement.spacedBy(
-                when {
-                    isPeopleCounterVisible && isPhone -> 8.dp
-                    isPeopleCounterVisible -> 10.dp
-                    isPhone -> 12.dp
-                    else -> 16.dp
-                }
-            )
-        ) {
-            if (isClockVisible) {
-                DashboardClockCard(
-                    settingsManager = settingsManager,
-                    isPhone = isPhone,
-                    trailingContent = if (isPhone) {
-                        {
-                            FirebaseOrgSwitcher(
-                                viewModel = viewModel,
-                                placement = FirebaseOrgSwitcherPlacement.DashboardClockRow,
-                                allowAllOrgsOption = true,
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                )
-            } else if (isPhone) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(dashboardScrollState)
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 FirebaseOrgSwitcher(
                     viewModel = viewModel,
                     placement = FirebaseOrgSwitcherPlacement.BilleterieContent,
                 )
-            }
-
-            val tonight = remember(guests, guestListEffectiveToday) {
-                com.eventmanager.app.ui.screens.billetterie.billeterieTonight(guests, guestListZone, guestListEffectiveToday)
-            }
-            com.eventmanager.app.ui.screens.billetterie.BilleteriePhoneHomeBody(
-                tonight = tonight,
-                volunteers = viewModel.volunteers.collectAsState().value,
-                guests = guests,
-                includeTemporary = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel).enabled,
-                showPos = spaces.pos,
-                onOpenScanner = onOpenScanner,
-                onOpenGuestList = onOpenGuestList,
-                onOpenPos = onOpenPos,
-            )
-
-            if (isPeopleCounterVisible) {
-                PeopleCounter(isPhone = isPhone, viewModel = viewModel)
-            }
-
-            if (announcementsSendEnabled) {
-                SendAnnouncementButton(
-                    isPhone = isPhone,
-                    onClick = { viewModel.openSendAnnouncementDialog() },
+                if (isClockVisible) {
+                    com.eventmanager.app.ui.screens.billetterie.BilleterieClock(
+                        settingsManager,
+                        com.eventmanager.app.ui.screens.billetterie.HomeSize.Phone,
+                    )
+                }
+                val tonight = remember(guests, guestListEffectiveToday) {
+                    com.eventmanager.app.ui.screens.billetterie.billeterieTonight(guests, guestListZone, guestListEffectiveToday)
+                }
+                com.eventmanager.app.ui.screens.billetterie.BilleteriePhoneHomeBody(
+                    tonight = tonight,
+                    viewModel = viewModel,
+                    volunteers = viewModel.volunteers.collectAsState().value,
+                    guests = guests,
+                    includeTemporary = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel).enabled,
+                    showPos = spaces.pos,
+                    showCounter = isPeopleCounterVisible,
+                    onAnnounce = if (announcementsSendEnabled) ({ viewModel.openSendAnnouncementDialog() }) else null,
+                    onOpenGuestList = onOpenGuestList,
+                    onOpenPos = onOpenPos,
                 )
             }
+            com.eventmanager.app.ui.screens.billetterie.BilleteriePhoneScannerBar(onOpenScanner)
         }
     }
 }

@@ -88,6 +88,7 @@ fun DesktopBilleterieScanningScreen(
     }
     val tonight = remember(guests, today) { billeterieTonight(guests, zone, today) }
     val pick: (com.eventmanager.app.ui.components.ScannerMatch) -> Unit = { query = ""; onPickName(it) }
+    val announceEnabled = viewModel?.announcementsBilleterieSendEnabled?.collectAsState()?.value == true
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
 
@@ -123,8 +124,15 @@ fun DesktopBilleterieScanningScreen(
             Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                ScannerViewfinder(cameraOn = cameraEnabled, onToggle = onToggleCamera, modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Column(Modifier.weight(1.45f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                ScannerViewfinder(
+                    cameraOn = cameraEnabled,
+                    onToggle = onToggleCamera,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    pauseHint = stringResource(Res.string.billetterie_click_to_pause),
+                    bottomHint = if (cameraEnabled) stringResource(Res.string.billetterie_present_code) else null,
+                    markSize = 380.dp,
+                ) {
                     if (cameraEnabled) {
                         cameraPreview()
                     } else {
@@ -140,24 +148,24 @@ fun DesktopBilleterieScanningScreen(
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ScannerStatusChip(
-                        label = stringResource(if (cameraEnabled) Res.string.desktop_billeterie_camera_stop else Res.string.desktop_qr_start_webcam),
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DesktopScannerStatusCard(
+                        title = stringResource(Res.string.billetterie_camera),
+                        detail = stringResource(if (cameraEnabled) Res.string.desktop_billeterie_camera_stop else Res.string.desktop_qr_start_webcam),
                         ok = cameraEnabled,
-                        icon = if (cameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onToggleCamera),
+                        onClick = onToggleCamera,
+                        modifier = Modifier.weight(1f),
                     )
-                    ScannerStatusChip(
-                        label = when {
+                    DesktopScannerStatusCard(
+                        title = nfcReaderLabel.ifBlank { stringResource(Res.string.billetterie_card_reader) },
+                        detail = when {
                             nfcReaderBusy -> stringResource(Res.string.desktop_billeterie_nfc_reading)
-                            nfcConnected && nfcReaderLabel.isNotBlank() -> nfcReaderLabel
                             nfcConnected -> stringResource(Res.string.desktop_billeterie_nfc_connected)
                             else -> stringResource(Res.string.desktop_billeterie_nfc_disconnected)
                         },
                         ok = nfcConnected,
-                        busy = nfcReaderBusy,
-                        icon = Icons.Default.Contactless,
-                        modifier = Modifier.weight(1f, fill = false),
+                        onClick = null,
+                        modifier = Modifier.weight(1.4f),
                     )
                 }
                 errorMessage?.let { ScannerErrorLine(it) }
@@ -178,14 +186,43 @@ fun DesktopBilleterieScanningScreen(
                     onPick = pick,
                     dark = true,
                 )
+                Text(
+                    stringResource(Res.string.billetterie_pick_name_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFC9C3CF),
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
                 Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (tonight.temporaryTotal > 0) {
-                        ScannerFigure(tonight.temporaryEntered, tonight.temporaryTotal, stringResource(Res.string.billetterie_stat_temp_entered), Modifier.weight(1f), accent = true)
-                    }
-                    ScannerFigure(tonight.onList, null, stringResource(Res.string.billetterie_stat_on_list), Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ScannerFigure(tonight.temporaryEntered, tonight.temporaryTotal, stringResource(Res.string.billetterie_temps_entered_lower), Modifier.weight(1f), accent = true)
+                    ScannerFigure(tonight.onList, null, stringResource(Res.string.billetterie_on_list_tonight), Modifier.weight(1f))
+                }
+                if (announceEnabled && viewModel != null) {
+                    ScannerAnnounceButton { viewModel.openSendAnnouncementDialog() }
                 }
             }
+        }
+    }
+}
+
+/** One status card under the desktop camera: a dot, the device, and its state. */
+@Composable
+private fun DesktopScannerStatusCard(title: String, detail: String, ok: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .height(56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(VerdictColors.ScannerCard)
+            .border(1.dp, VerdictColors.ScannerLine, RoundedCornerShape(16.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(if (ok) VerdictColors.Mint else Color(0xFF8A8590)))
+        Column {
+            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+            Text(detail, style = MaterialTheme.typography.labelSmall, color = Color(0xFFC9C3CF), maxLines = 1)
         }
     }
 }

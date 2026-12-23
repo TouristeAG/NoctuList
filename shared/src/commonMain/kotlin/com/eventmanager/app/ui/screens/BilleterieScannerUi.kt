@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.eventmanager.app.ui.components.FirebaseOrgSwitcher
 import com.eventmanager.app.ui.components.FirebaseOrgSwitcherPlacement
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -128,6 +130,7 @@ fun BilleterieScannerScanningScreen(
     }
     val tonight = remember(guests, today) { billeterieTonight(guests, zone, today) }
     val pick: (ScannerMatch) -> Unit = { query = ""; onPickName(it) }
+    val announceEnabled = viewModel?.announcementsBilleterieSendEnabled?.collectAsState()?.value == true
 
     Box(
         modifier = modifier
@@ -142,12 +145,20 @@ fun BilleterieScannerScanningScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    IconButton(onClick = onBack) {
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(VerdictColors.ScannerCard)
+                            .border(1.dp, VerdictColors.ScannerLine, CircleShape)
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back), tint = Color.White)
                     }
                     Text(
                         stringResource(Res.string.billeterie_button_scanner),
-                        style = MaterialTheme.typography.titleLarge,
+                        fontSize = if (wide) 26.sp else 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         modifier = Modifier.weight(1f),
@@ -155,23 +166,18 @@ fun BilleterieScannerScanningScreen(
                     if (viewModel != null) {
                         FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.ScannerDarkTopEnd)
                     }
-                    if (!wide && tonight.temporaryTotal > 0) {
-                        Text(
-                            stringResource(Res.string.billetterie_temp_entered_short, tonight.temporaryEntered, tonight.temporaryTotal),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = VerdictColors.Mint,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(VerdictColors.ScannerCard)
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                        )
-                    }
                     KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie, contentColor = Color.White)
                 }
 
                 val viewfinder: @Composable (Modifier) -> Unit = { m ->
-                    ScannerViewfinder(cameraOn = cameraEnabled && hasCameraPermission && cameraAvailable, onToggle = onToggleCamera, modifier = m) {
+                    ScannerViewfinder(
+                        cameraOn = cameraEnabled && hasCameraPermission && cameraAvailable,
+                        onToggle = onToggleCamera,
+                        modifier = m,
+                        pauseHint = stringResource(Res.string.billetterie_tap_to_pause),
+                        bottomHint = if (wide) stringResource(Res.string.billetterie_present_code) else null,
+                        markSize = if (wide) 340.dp else 250.dp,
+                    ) {
                         when {
                             cameraEnabled && hasCameraPermission && cameraAvailable -> cameraPreview()
                             !cameraEnabled -> ScannerViewfinderIdle(Icons.Default.QrCodeScanner, stringResource(Res.string.billeterie_scanner_tap_to_activate))
@@ -193,13 +199,19 @@ fun BilleterieScannerScanningScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Default.Nfc, contentDescription = null, tint = Color(0xFFD0BCFF), modifier = Modifier.size(22.dp))
-                                Text(
-                                    stringResource(Res.string.scan_nfc_card_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    modifier = Modifier.weight(1f),
-                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        stringResource(Res.string.billetterie_nfc_active),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                    )
+                                    Text(
+                                        stringResource(Res.string.billetterie_nfc_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFFC9C3CF),
+                                    )
+                                }
                                 if (externalReaderBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFFD0BCFF))
                             }
                             nfcStatusFooter?.invoke()
@@ -239,12 +251,19 @@ fun BilleterieScannerScanningScreen(
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             search()
                             results()
+                            Text(
+                                stringResource(Res.string.billetterie_pick_name_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFC9C3CF),
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                            )
                             Spacer(Modifier.weight(1f))
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                if (tonight.temporaryTotal > 0) {
-                                    ScannerFigure(tonight.temporaryEntered, tonight.temporaryTotal, stringResource(Res.string.billetterie_stat_temp_entered), Modifier.weight(1f), accent = true)
-                                }
-                                ScannerFigure(tonight.onList, null, stringResource(Res.string.billetterie_stat_on_list), Modifier.weight(1f))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ScannerFigure(tonight.temporaryEntered, tonight.temporaryTotal, stringResource(Res.string.billetterie_temps_entered_lower), Modifier.weight(1f), accent = true)
+                                ScannerFigure(tonight.onList, null, stringResource(Res.string.billetterie_on_list_tonight), Modifier.weight(1f))
+                            }
+                            if (announceEnabled && viewModel != null) {
+                                ScannerAnnounceButton { viewModel.openSendAnnouncementDialog() }
                             }
                         }
                     }
@@ -254,7 +273,7 @@ fun BilleterieScannerScanningScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (query.isBlank()) {
-                            viewfinder(Modifier.fillMaxWidth().weight(1f, fill = false).aspectRatio(1f))
+                            viewfinder(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 400.dp).aspectRatio(0.9f, matchHeightConstraintsFirst = false))
                             nfc()
                             errorMessage?.let { ScannerErrorLine(it) }
                             Spacer(Modifier.weight(1f))
@@ -268,6 +287,25 @@ fun BilleterieScannerScanningScreen(
                 }
             }
         }
+    }
+}
+
+/** "Faire une annonce" on the dark scanner. */
+@Composable
+fun ScannerAnnounceButton(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(VerdictColors.ScannerCard)
+            .border(1.dp, VerdictColors.ScannerLine, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+    ) {
+        Icon(Icons.Default.Campaign, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Text(stringResource(Res.string.announcement_button_label), fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
 

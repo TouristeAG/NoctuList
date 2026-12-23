@@ -1528,24 +1528,11 @@ private fun DesktopBilleterieFlow(
                             guests = doorGuests,
                             volunteers = doorVolunteers,
                             viewModel = viewModel,
-                            onOpenPerson = { match ->
-                                com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.match = match
+                            onOpenScanner = {
                                 scannerReturnSection = BilleterieSection.GuestList.name
                                 section = BilleterieSection.Scanner.name
                             },
                         )
-                        FloatingActionButton(
-                            onClick = {
-                                scannerReturnSection = BilleterieSection.GuestList.name
-                                section = BilleterieSection.Scanner.name
-                            },
-                            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.QrCodeScanner,
-                                contentDescription = stringResource(Res.string.billeterie_button_scanner)
-                            )
-                        }
                     }
                 }
             }

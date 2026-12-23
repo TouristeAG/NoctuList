@@ -76,6 +76,17 @@ object BilleteriePendingMatch {
 /** One name in the search results. */
 data class BilleterieSearchHit(val key: String, val name: String, val match: ScannerMatch)
 
+/** First name and last name, without repeating a last name already typed in the first-name field. */
+fun billeterieFullName(name: String, lastName: String): String {
+    val first = name.trim()
+    val last = lastName.trim()
+    if (last.isEmpty() || first.endsWith(last, ignoreCase = true)) return first
+    return "$first $last"
+}
+
+val Volunteer.billeterieName: String get() = billeterieFullName(name, lastNameAbbreviation)
+val Guest.billeterieName: String get() = billeterieFullName(name, lastNameAbbreviation)
+
 private fun fold(text: String): String =
     Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
 
@@ -104,16 +115,16 @@ fun billeterieSearchHits(
     if (q.isEmpty()) return emptyList()
     val hits = ArrayList<Pair<Int, BilleterieSearchHit>>()
     volunteers.forEach { v ->
-        val name = fold(v.name)
-        val at = name.indexOf(q)
-        if (at >= 0) hits += (if (at == 0) 0 else 1) to BilleterieSearchHit("v:${v.id}", v.name, ScannerMatch.VolunteerMatch(v))
+        val full = v.billeterieName
+        val at = fold(full).indexOf(q)
+        if (at >= 0) hits += (if (at == 0) 0 else 1) to BilleterieSearchHit("v:${v.id}", full, ScannerMatch.VolunteerMatch(v))
     }
     guests.forEach { g ->
         if (g.isVolunteerBenefit) return@forEach
         if (g.isTemporaryGuest && (!includeTemporary || !g.isTonightTemporary(zone, today))) return@forEach
-        val name = fold(g.name)
-        val at = name.indexOf(q)
-        if (at >= 0) hits += (if (at == 0) 0 else 1) to BilleterieSearchHit("g:${g.id}", g.name, ScannerMatch.GuestMatch(g))
+        val full = g.billeterieName
+        val at = fold(full).indexOf(q)
+        if (at >= 0) hits += (if (at == 0) 0 else 1) to BilleterieSearchHit("g:${g.nanoId}:${g.id}", full, ScannerMatch.GuestMatch(g))
     }
     return hits.sortedWith(compareBy({ it.first }, { fold(it.second.name) })).take(limit).map { it.second }
 }

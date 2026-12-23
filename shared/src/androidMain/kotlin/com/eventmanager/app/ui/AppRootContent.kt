@@ -965,29 +965,11 @@ actual fun AppRootContent(
                                     guests = doorGuests,
                                     volunteers = doorVolunteers,
                                     viewModel = viewModel,
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                        start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp,
-                                    ),
-                                    onOpenPerson = { match ->
-                                        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.match = match
+                                    onOpenScanner = {
                                         billeterieScannerReturnSection = "guests"
                                         billeterieSection = "scanner"
                                     },
                                 )
-                                FloatingActionButton(
-                                    onClick = {
-                                        billeterieScannerReturnSection = "guests"
-                                        billeterieSection = "scanner"
-                                    },
-                                    modifier = Modifier
-                                        .align(Alignment.BottomStart)
-                                        .padding(16.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.QrCodeScanner,
-                                        contentDescription = billeterieListContext.getString(R.string.billeterie_button_scanner)
-                                    )
-                                }
                                 if (dockSyncPillToCorner) {
                                     SyncStatusPill(
                                         viewModel = viewModel,
