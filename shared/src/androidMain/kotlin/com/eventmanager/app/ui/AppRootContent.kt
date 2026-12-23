@@ -1537,7 +1537,7 @@ if (pageAnimationsEnabled) {
                             screenState == "tab:1" -> key("guest_list") { GuestListScreenWithViewModel(viewModel) }
                             screenState == "tab:2" -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                             screenState == "tab:3" -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
-                            screenState == "tab:4" -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerBenefits = it } }
+                            screenState == "tab:4" -> key("benefits") { BenefitsScreenWithViewModel(viewModel) }
                             screenState == "tab:6" -> key("onboarding") {
                                 OnboardingScreen(
                                 viewModel,
@@ -1669,7 +1669,7 @@ if (pageAnimationsEnabled) {
                         selectedTab == 1 -> key("guest_list") { GuestListScreenWithViewModel(viewModel) }
                         selectedTab == 2 -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                         selectedTab == 3 -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
-                        selectedTab == 4 -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerBenefits = it } }
+                        selectedTab == 4 -> key("benefits") { BenefitsScreenWithViewModel(viewModel) }
                         selectedTab == AdminTab.Onboarding.index && AdminTab.Onboarding in adminTabs -> key("onboarding") {
                             OnboardingScreen(
                                 viewModel,
@@ -2929,7 +2929,7 @@ fun JobTrackingScreenWithViewModel(viewModel: EventManagerViewModel) {
 }
 
 @Composable
-fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel, onOpenVolunteer: ((Volunteer) -> Unit)? = null) {
+fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel) {
     val accountBalances by viewModel.accountBalances.collectAsState()
     val volunteers by viewModel.volunteers.collectAsState()
     val jobs by viewModel.jobs.collectAsState()
@@ -2937,6 +2937,9 @@ fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel, onOpenVoluntee
     val context = LocalContext.current
     val settingsManager = remember { settingsManagerFor(context) }
     val scrollBehavior = remember { settingsManager.getScrollBehavior() }
+    val venues by viewModel.venues.collectAsState()
+    val currencyCode = remember { settingsManager.getCurrencyCode() }
+    var profile by remember { mutableStateOf<Volunteer?>(null) }
     
     // OPTIMIZATION: Sync is handled by the centralized LaunchedEffect(selectedTab) in EventManagerApp
     // Removing duplicate sync trigger improves navigation smoothness
@@ -2947,7 +2950,20 @@ fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel, onOpenVoluntee
         jobTypeConfigs = jobTypeConfigs,
         scrollBehavior = scrollBehavior,
         accountBalances = accountBalances,
-        onOpenVolunteer = onOpenVolunteer,
+        onOpenVolunteer = { profile = it },
+    )
+    // Same profile window as the volunteers page.
+    com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+        shown = profile,
+        onShow = { profile = it },
+        jobs = jobs,
+        venues = venues,
+        jobTypeConfigs = jobTypeConfigs,
+        currencyCode = currencyCode,
+        onUpdateVolunteer = { viewModel.updateVolunteer(it) },
+        onDeleteVolunteer = { volunteer, deleteShifts -> viewModel.deleteVolunteer(volunteer, deleteShifts) },
+        onConfirmFutureEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
+        viewModel = viewModel,
     )
 }
 

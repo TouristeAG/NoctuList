@@ -863,13 +863,28 @@ actual fun AppRootContent(
                                     )
                                     AdminTab.Benefits -> {
                                         val accountBalances by viewModel.accountBalances.collectAsState()
+                                        var profile by remember { mutableStateOf<Volunteer?>(null) }
+                                        val currencyCode = remember { settingsManager.getCurrencyCode() }
                                         BenefitsScreen(
                                             volunteers = volunteers,
                                             jobs = jobs,
                                             jobTypeConfigs = jobTypeConfigs,
                                             scrollBehavior = settingsManager.getScrollBehavior(),
                                             accountBalances = accountBalances,
-                                            onOpenVolunteer = { showVolunteerBenefits = it },
+                                            onOpenVolunteer = { profile = it },
+                                        )
+                                        // Same profile window as the volunteers page.
+                                        com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+                                            shown = profile,
+                                            onShow = { profile = it },
+                                            jobs = jobs,
+                                            venues = venues,
+                                            jobTypeConfigs = jobTypeConfigs,
+                                            currencyCode = currencyCode,
+                                            onUpdateVolunteer = { viewModel.updateVolunteer(it) },
+                                            onDeleteVolunteer = { volunteer, deleteShifts -> viewModel.deleteVolunteer(volunteer, deleteShifts) },
+                                            onConfirmFutureEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
+                                            viewModel = viewModel,
                                         )
                                     }
                                     AdminTab.Onboarding -> OnboardingScreen(
