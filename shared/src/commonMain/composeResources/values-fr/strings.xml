@@ -4350,4 +4350,11 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="dashboard_category_products_info">Répartition des articles achetés dans cette catégorie</string>
     <string name="dashboard_highest_purchase">Plus gros achat payé uniquement en crédits</string>
     <string name="dashboard_highest_purchase_empty">Aucun achat payé uniquement en crédits sur cette période</string>
+    <string name="welcome_last_used">Dernier utilisé</string>
+    <string name="welcome_synced">Synchronisé</string>
+    <string name="welcome_syncing">Synchro…</string>
+    <string name="welcome_admin_syncing">Admin, synchro de l'accès</string>
+    <string name="welcome_update_available">Version %1$s disponible</string>
+    <string name="welcome_update_installed">Installée : %1$s</string>
+    <string name="welcome_update_install">Installer</string>
 </resources>

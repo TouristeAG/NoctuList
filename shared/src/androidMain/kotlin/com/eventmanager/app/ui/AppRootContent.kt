@@ -147,8 +147,6 @@ import com.eventmanager.app.ui.screens.PosFlow
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomFlow
 import com.eventmanager.app.ui.screens.photobooth.PhotoBoothSpace
 import com.eventmanager.app.ui.screens.WideBilleterieHomeScreen
-import com.eventmanager.app.ui.screens.CompactWelcomeContent
-import com.eventmanager.app.ui.screens.WideWelcomeContent
 import com.eventmanager.app.ui.screens.performPosFlowExit
 import com.eventmanager.app.ui.screens.SalesSheetItemManagementScreen
 import com.eventmanager.app.ui.screens.VenueManagementScreen
@@ -552,6 +550,15 @@ actual fun AppRootContent(
                         } else null,
                         showAdminAccessSyncIndicator = !adminPrecheckComplete,
                         viewModel = viewModel,
+                        update = (updateCheckResult as? UpdateCheckResult.UpdateAvailable)
+                            ?.takeIf { !it.isRequired && !showUpdateDialog }
+                            ?.let { available ->
+                                com.eventmanager.app.ui.screens.WelcomeUpdateOffer(
+                                    versionName = available.manifest.latestVersionName,
+                                    installedVersionName = com.eventmanager.app.platform.AppBuildInfo.VERSION_NAME,
+                                    onInstall = { showUpdateDialog = true },
+                                )
+                            },
                     )
                 }
                 }
@@ -2939,6 +2946,7 @@ fun WelcomeScreen(
     viewModel: EventManagerViewModel? = null,
     onCloakroomSelected: (() -> Unit)? = null,
     onPhotoBoothSelected: (() -> Unit)? = null,
+    update: com.eventmanager.app.ui.screens.WelcomeUpdateOffer? = null,
 ) {
     val context = LocalContext.current
     val settingsManager = remember { settingsManagerFor(context) }
@@ -2946,106 +2954,32 @@ fun WelcomeScreen(
     val backgroundAnimationStyle = uiRefreshNonce.let { settingsManager.getBackgroundAnimationStyle() }
     val backgroundAnimationOpacity = uiRefreshNonce.let { settingsManager.getBackgroundAnimationOpacity() }
     val colorScheme = MaterialTheme.colorScheme
-    val useWideWelcome = isLargeTablet()
 
     BackHandler {
         (context as? Activity)?.finish()
     }
-    
-    // Haptic feedback for start button
+
+    // Haptic feedback when a space or Admin is chosen
     val vibrator = remember { ContextCompat.getSystemService(context, Vibrator::class.java) }
-    
+    fun withHaptic(action: (() -> Unit)?): (() -> Unit)? = action?.let { select -> { performStrongHaptic(vibrator); select() } }
+
     // Check if it's Pride Day to customize the UI
     val calendar = Calendar.getInstance()
     val month = calendar.get(Calendar.MONTH)
     val day = calendar.get(Calendar.DAY_OF_MONTH)
     val isPrideDay = month == Calendar.JUNE && day == 28 && settingsManager.isSeasonalFunEnabled()
 
-    if (useWideWelcome) {
-        Scaffold { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .background(if (isPrideDay) Color.White else colorScheme.surface),
-            ) {
-                AppBackgroundAnimation(
-                    style = backgroundAnimationStyle,
-                    opacity = backgroundAnimationOpacity,
-                    settingsManager = settingsManager,
-                )
-                if (isPrideDay) {
-                    PrideAnimation(enabled = true)
-                }
+    val syncing = viewModel?.isSyncing?.collectAsState()?.value ?: false
+    val lastSyncTime = viewModel?.lastSyncTime?.collectAsState()?.value ?: 0L
+    val lastSpace = remember { com.eventmanager.app.ui.screens.WelcomeSpace.fromStorage(settingsManager.getLastWelcomeSpace()) }
 
-                WideWelcomeContent(
-                    appName = context.getString(R.string.app_name),
-                    onAdminSelected = {
-                        performStrongHaptic(vibrator)
-                        onAdminSelected()
-                    },
-                    onTicketCheckSelected = onTicketCheckSelected?.let { select ->
-                        {
-                            performStrongHaptic(vibrator)
-                            select()
-                        }
-                    },
-                    onPosSelected = onPosSelected?.let { select ->
-                        {
-                            performStrongHaptic(vibrator)
-                            select()
-                        }
-                    },
-                    onCloakroomSelected = onCloakroomSelected?.let { select ->
-                        {
-                            performStrongHaptic(vibrator)
-                            select()
-                        }
-                    },
-                    onPhotoBoothSelected = onPhotoBoothSelected?.let { select ->
-                        {
-                            performStrongHaptic(vibrator)
-                            select()
-                        }
-                    },
-                    hoverEnabled = false,
-                    syncSlot = {
-                        if (showAdminAccessSyncIndicator) {
-                            Column(
-                                modifier = Modifier
-                                    .widthIn(max = 560.dp)
-                                    .fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Spacer(Modifier.height(24.dp))
-                                AdminStartupSyncBanner(modifier = Modifier.fillMaxWidth())
-                            }
-                        }
-                    },
-                )
-
-                if (viewModel != null) {
-                    FirebaseOrgSwitcher(
-                        viewModel = viewModel,
-                        placement = FirebaseOrgSwitcherPlacement.WelcomeTopEnd,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(20.dp),
-                    )
-                }
-            }
-        }
-        return
-    }
-    
     Scaffold { innerPadding ->
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .background(if (isPrideDay) Color.White else colorScheme.surface),
         ) {
-            val isLandscape = maxWidth > maxHeight
             AppBackgroundAnimation(
                 style = backgroundAnimationStyle,
                 opacity = backgroundAnimationOpacity,
@@ -3055,56 +2989,34 @@ fun WelcomeScreen(
                 PrideAnimation(enabled = true)
             }
 
-            CompactWelcomeContent(
-                appName = context.getString(R.string.app_name),
-                isLandscape = isLandscape,
-                onAdminSelected = {
-                    performStrongHaptic(vibrator)
-                    onAdminSelected()
-                },
-                onTicketCheckSelected = onTicketCheckSelected?.let { select ->
-                    {
+            com.eventmanager.app.ui.components.admin.ProvideAdminMotion(settingsManager) {
+                com.eventmanager.app.ui.screens.WelcomeHome(
+                    appName = context.getString(R.string.app_name),
+                    form = if (isLargeTablet()) com.eventmanager.app.ui.screens.WelcomeForm.Tablet else com.eventmanager.app.ui.screens.WelcomeForm.Phone,
+                    spaces = com.eventmanager.app.ui.screens.welcomeSpaces(
+                        onTicketing = withHaptic(onTicketCheckSelected),
+                        onPos = withHaptic(onPosSelected),
+                        onCloakroom = withHaptic(onCloakroomSelected),
+                        onPhotoBooth = withHaptic(onPhotoBoothSelected),
+                    ),
+                    onAdminSelected = {
                         performStrongHaptic(vibrator)
-                        select()
-                    }
-                },
-                onPosSelected = onPosSelected?.let { select ->
-                    {
-                        performStrongHaptic(vibrator)
-                        select()
-                    }
-                },
-                onCloakroomSelected = onCloakroomSelected?.let { select ->
-                    {
-                        performStrongHaptic(vibrator)
-                        select()
-                    }
-                },
-                onPhotoBoothSelected = onPhotoBoothSelected?.let { select ->
-                    {
-                        performStrongHaptic(vibrator)
-                        select()
-                    }
-                },
-                syncSlot = {
-                    if (showAdminAccessSyncIndicator) {
-                        Spacer(Modifier.height(16.dp))
-                        AdminStartupSyncBanner(
-                            modifier = Modifier
-                                .widthIn(max = 520.dp)
-                                .fillMaxWidth(),
-                        )
-                    }
-                },
-            )
-
-            if (viewModel != null) {
-                FirebaseOrgSwitcher(
-                    viewModel = viewModel,
-                    placement = FirebaseOrgSwitcherPlacement.WelcomeTopEnd,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp),
+                        onAdminSelected()
+                    },
+                    lastSpace = lastSpace,
+                    onSpaceOpened = { settingsManager.setLastWelcomeSpace(it.storageKey) },
+                    syncState = com.eventmanager.app.ui.screens.rememberWelcomeSyncState(
+                        adminSyncing = showAdminAccessSyncIndicator,
+                        syncing = syncing,
+                        everSynced = lastSyncTime > 0L,
+                    ),
+                    adminSyncing = showAdminAccessSyncIndicator,
+                    update = update,
+                    orgSwitcher = {
+                        if (viewModel != null) {
+                            FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.Welcome)
+                        }
+                    },
                 )
             }
         }

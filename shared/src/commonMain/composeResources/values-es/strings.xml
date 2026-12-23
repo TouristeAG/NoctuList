@@ -4327,4 +4327,11 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="dashboard_category_products_info">Artículos comprados en esta categoría</string>
     <string name="dashboard_highest_purchase">Mayor compra pagada solo con créditos</string>
     <string name="dashboard_highest_purchase_empty">Ninguna compra pagada solo con créditos en este periodo</string>
+    <string name="welcome_last_used">Último usado</string>
+    <string name="welcome_synced">Sincronizado</string>
+    <string name="welcome_syncing">Sincronizando…</string>
+    <string name="welcome_admin_syncing">Admin, sincronizando el acceso</string>
+    <string name="welcome_update_available">Versión %1$s disponible</string>
+    <string name="welcome_update_installed">Instalada: %1$s</string>
+    <string name="welcome_update_install">Instalar</string>
 </resources>

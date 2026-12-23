@@ -4332,4 +4332,11 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="dashboard_category_products_info">Res in hac categoria emptae</string>
     <string name="dashboard_highest_purchase">Maxima emptio solis creditis soluta</string>
     <string name="dashboard_highest_purchase_empty">Nulla emptio solis creditis soluta in hoc tempore</string>
+    <string name="welcome_last_used">Ultimo adhibitum</string>
+    <string name="welcome_synced">Synchronizatum</string>
+    <string name="welcome_syncing">Synchronizatur…</string>
+    <string name="welcome_admin_syncing">Admin, accessus synchronizatur</string>
+    <string name="welcome_update_available">Versio %1$s praesto est</string>
+    <string name="welcome_update_installed">Installata: %1$s</string>
+    <string name="welcome_update_install">Installa</string>
 </resources>

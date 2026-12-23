@@ -57,6 +57,11 @@ import androidx.compose.ui.unit.sp
 import com.eventmanager.app.data.remote.BackendType
 import com.eventmanager.app.data.remote.FirebaseConfiguredOrg
 import com.eventmanager.app.data.remote.FirebaseOrgAbbreviation
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.adminChevronRotation
+import com.eventmanager.app.ui.components.admin.adminPress
+import androidx.compose.ui.graphics.graphicsLayer
 import com.eventmanager.app.data.remote.FIREBASE_ORG_ALL_SENTINEL
 import com.eventmanager.app.data.remote.isFirebaseOrgAllSentinel
 import com.eventmanager.app.resources.Res
@@ -75,7 +80,8 @@ enum class FirebaseOrgSwitcherPlacement {
     AdminSideNavHorizontal,
     PosVenueStyle,
     ScannerDarkTopEnd,
-    WelcomeTopEnd,
+    /** Home screen, top start. */
+    Welcome,
     BilleterieContent,
 }
 
@@ -85,7 +91,7 @@ fun isFirebaseOrgSwitcherVisible(viewModel: EventManagerViewModel): Boolean =
         viewModel.getFirebaseConfiguredOrgs().size > 1
 
 private fun FirebaseOrgSwitcherPlacement.allowsAllOrgsOptionByDefault(): Boolean = when (this) {
-    FirebaseOrgSwitcherPlacement.WelcomeTopEnd,
+    FirebaseOrgSwitcherPlacement.Welcome,
     FirebaseOrgSwitcherPlacement.TopBarBeforeSync,
     FirebaseOrgSwitcherPlacement.TopBarTitleEnd,
     FirebaseOrgSwitcherPlacement.PosVenueStyle,
@@ -158,14 +164,13 @@ fun FirebaseOrgSwitcher(
             onEnterAllOrgs = onEnterAllOrgs,
             modifier = modifier,
         )
-        FirebaseOrgSwitcherPlacement.WelcomeTopEnd -> CompactOrgSwitcherChip(
+        FirebaseOrgSwitcherPlacement.Welcome -> WelcomeOrgSwitcherChip(
             configuredOrgs = configuredOrgs,
             activeOrgId = activeOrgId,
             switching = switching,
             showAllOption = showAllOption,
             onOrgSelected = onSelectSingleOrg,
             onEnterAllOrgs = onEnterAllOrgs,
-            compact = true,
             modifier = modifier,
         )
         FirebaseOrgSwitcherPlacement.ScannerDarkTopEnd -> ScannerDarkOrgSwitcher(
@@ -368,6 +373,101 @@ private fun ScannerDarkOrgSwitcher(
                     contentDescription = stringResource(Res.string.firebase_org_switcher_cd),
                     modifier = Modifier.size(18.dp),
                     tint = Color.White.copy(alpha = 0.85f),
+                )
+            }
+        }
+        OrgDropdownMenu(
+            expanded = menuExpanded,
+            onDismiss = { menuExpanded = false },
+            configuredOrgs = configuredOrgs,
+            activeOrgId = activeOrgId,
+            showAllOption = showAllOption,
+            onOrgSelected = {
+                menuExpanded = false
+                onOrgSelected(it)
+            },
+            onEnterAllOrgs = {
+                menuExpanded = false
+                onEnterAllOrgs()
+            },
+        )
+    }
+}
+
+/** Home screen chip: round badge in the org colour, its name, and an arrow that turns while the menu is open. */
+@Composable
+private fun WelcomeOrgSwitcherChip(
+    configuredOrgs: List<FirebaseConfiguredOrg>,
+    activeOrgId: String,
+    switching: Boolean,
+    showAllOption: Boolean,
+    onOrgSelected: (String) -> Unit,
+    onEnterAllOrgs: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val isAllActive = isFirebaseOrgAllSentinel(activeOrgId)
+    val active = configuredOrgs.firstOrNull { it.orgId == activeOrgId } ?: configuredOrgs.first()
+    val scheme = MaterialTheme.colorScheme
+    val badgeColor = if (isAllActive) scheme.outline else Color(active.colorArgb)
+    val label = if (isAllActive) stringResource(Res.string.firebase_org_all) else active.label
+    val abbrev = remember(active.label, isAllActive) { if (isAllActive) "" else FirebaseOrgAbbreviation.abbreviate(active.label, maxLength = 2) }
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val rotation = adminChevronRotation(menuExpanded)
+
+    Box(modifier) {
+        Row(
+            Modifier
+                .height(48.dp)
+                .widthIn(max = 320.dp)
+                .adminPress(interaction, hoverScale = 1.03f)
+                .clip(CircleShape)
+                .background(adminCardColor())
+                .border(1.dp, if (hovered) scheme.primary else adminBorderColor(), CircleShape)
+                .hoverable(interaction)
+                .clickable(interactionSource = interaction, indication = null, enabled = !switching) { menuExpanded = true }
+                .padding(start = 6.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(badgeColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isAllActive) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        configuredOrgs.take(3).forEach { org ->
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(Color(org.colorArgb)))
+                        }
+                    }
+                } else {
+                    Text(
+                        abbrev,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Black,
+                        color = if (badgeColor.luminance() > 0.5f) Color(0xFF1C1B1F) else Color.White,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (switching) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text(stringResource(Res.string.firebase_org_switching), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                Text(
+                    label,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(
+                    Icons.Default.ArrowDropDown,
+                    contentDescription = stringResource(Res.string.firebase_org_switcher_cd),
+                    modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation },
                 )
             }
         }
