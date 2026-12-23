@@ -1319,7 +1319,7 @@
     <string name="stats_category_volunteer_profile">Voluntarii — imago</string>
     <string name="stats_category_pos_sales">POS — Venditiones</string>
     <string name="stats_category_pos_credits">POS — Credita</string>
-    <string name="stats_category_pos_customers">POS — Clientes et saldi</string>
+    <string name="stats_category_pos_customers">POS — Rationes et saldi</string>
     <string name="stats_category_toc_activity">Actio</string>
     <string name="stats_category_toc_shifts">Vices</string>
     <string name="stats_category_toc_ranks">Ordines</string>
@@ -1328,7 +1328,7 @@
     <string name="stats_category_toc_sales">Venditiones</string>
     <string name="stats_category_toc_credits">Credita</string>
     <string name="stats_category_toc_mix">Mix</string>
-    <string name="stats_category_toc_customers">Clientes</string>
+    <string name="stats_category_toc_customers">Rationes</string>
     <string name="stats_graph_chapters">Capita</string>
     <string name="stats_graphs_loading">Graphica onerantur…</string>
     <string name="pos_stats_sales_count">Numerus venditionum</string>
@@ -1403,15 +1403,12 @@
     <string name="pos_stats_credits_reversal_chf">Reversiones</string>
     <string name="pos_stats_bar_discount_savings">Lucrum remissionis</string>
     <string name="pos_stats_bar_discount_savings_description">Pecunia servata remissione POS</string>
-    <string name="pos_stats_repeat_customers">Emptores repetentes</string>
-    <string name="pos_stats_repeat_customers_description">Quotiens eadem ratio apud POS emit</string>
+    <string name="pos_stats_repeat_customers">Emptiones per rationem</string>
+    <string name="pos_stats_repeat_customers_description">Voluntarii et hospites secundum numerum emptionum</string>
     <string name="pos_stats_repeat_1">1 emptio</string>
     <string name="pos_stats_repeat_2_5">2–5</string>
     <string name="pos_stats_repeat_6_9">6–9</string>
     <string name="pos_stats_repeat_10_plus">10+</string>
-    <string name="pos_stats_repeat_return_rate">Emptores revertentes</string>
-    <string name="pos_stats_repeat_return_subtitle">Rationes saltem duabus emptionibus</string>
-    <string name="pos_stats_repeat_return_empty">Nullae emptiones POS in hoc tempore</string>
     <string name="pos_stats_balances_volunteers">Saldos voluntariorum</string>
     <string name="pos_stats_balances_volunteers_description">Saldos praesentes rationum voluntariorum</string>
     <string name="pos_stats_balances_guests">Saldos hospitum</string>

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -200,7 +201,7 @@ actual fun GuestListScreen(
             if (!matchesFilter) continue
 
             val sortKey = if (guest.isVolunteerBenefit && guest.volunteerId != null) {
-                volunteersMap[guest.volunteerId]?.name ?: guest.name
+                volunteersMap[guest.volunteerId]?.fullName ?: guest.fullName
             } else {
                 guest.name
             }

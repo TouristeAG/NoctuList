@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.volunteers
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.adminScrollRow
 
 import androidx.compose.foundation.BorderStroke
@@ -281,7 +282,7 @@ private fun VolunteerTable(rows: List<VolunteerRow>, model: VolunteersModel, cur
                     Row(Modifier.weight(Col.Name), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Avatar(row.volunteer, 38.dp)
                         Column(Modifier.weight(1f)) {
-                            Text(row.volunteer.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(row.volunteer.fullName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (row.volunteer.email.isNotBlank()) {
                                 Text(row.volunteer.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -392,7 +393,7 @@ private fun VolunteerCards(rows: List<VolunteerRow>, model: VolunteersModel, cur
 private fun RowScope.RowContent(row: VolunteerRow, model: VolunteersModel, currencyCode: String, avatar: Dp) {
     Avatar(row.volunteer, avatar)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(row.volunteer.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(row.volunteer.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             RankChip(row.rank)
             Text(lastShift(row, model), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

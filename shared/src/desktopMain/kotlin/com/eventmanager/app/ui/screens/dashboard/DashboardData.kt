@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.dashboard
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.data.models.AccountHolderKey
 import com.eventmanager.app.data.models.AccountHolderType
 import com.eventmanager.app.data.models.AccountTransfer
@@ -50,7 +51,7 @@ internal fun todayData(
     val temporary = guests.filter { it.isTemporaryGuest && it.temporaryEventDate != null }
         .groupBy { GuestListOccupancy.eventLocalDate(it.temporaryEventDate!!) }
     val nights = jobs.groupBy { ShiftNights.nightOf(it.date, offsetHours) }
-    val names = volunteers.associate { it.id to it.name }
+    val names = volunteers.associate { it.id to it.fullName }
     val byVolunteer = VolunteerActivityManager.groupJobsByVolunteerId(jobs)
     return TodayData(
         today = today,

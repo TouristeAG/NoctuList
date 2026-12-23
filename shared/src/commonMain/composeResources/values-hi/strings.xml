@@ -1319,7 +1319,7 @@
     <string name="stats_category_volunteer_profile">स्वयंसेवक — प्रोफ़ाइल</string>
     <string name="stats_category_pos_sales">POS — बिक्री</string>
     <string name="stats_category_pos_credits">POS — क्रेडिट</string>
-    <string name="stats_category_pos_customers">POS — ग्राहक और शेष</string>
+    <string name="stats_category_pos_customers">POS — खाते और शेष</string>
     <string name="stats_category_toc_activity">गतिविधि</string>
     <string name="stats_category_toc_shifts">शिफ्ट</string>
     <string name="stats_category_toc_ranks">रैंक</string>
@@ -1328,7 +1328,7 @@
     <string name="stats_category_toc_sales">बिक्री</string>
     <string name="stats_category_toc_credits">क्रेडिट</string>
     <string name="stats_category_toc_mix">मिश्रण</string>
-    <string name="stats_category_toc_customers">ग्राहक</string>
+    <string name="stats_category_toc_customers">खाते</string>
     <string name="stats_graph_chapters">अध्याय</string>
     <string name="stats_graphs_loading">ग्राफ़ लोड हो रहे हैं…</string>
     <string name="pos_stats_sales_count">बिक्री की संख्या</string>
@@ -1403,15 +1403,12 @@
     <string name="pos_stats_credits_reversal_chf">रिवर्सल</string>
     <string name="pos_stats_bar_discount_savings">छूट से बचत</string>
     <string name="pos_stats_bar_discount_savings_description">POS छूट से बचाई गई नकदी</string>
-    <string name="pos_stats_repeat_customers">दोहराए जाने वाले ग्राहक</string>
-    <string name="pos_stats_repeat_customers_description">एक ही खाते ने POS पर कितनी बार खरीदा</string>
+    <string name="pos_stats_repeat_customers">प्रति खाता खरीदारी</string>
+    <string name="pos_stats_repeat_customers_description">स्वयंसेवक और मेहमान, खरीदारी की संख्या के अनुसार</string>
     <string name="pos_stats_repeat_1">1 खरीदारी</string>
     <string name="pos_stats_repeat_2_5">2–5</string>
     <string name="pos_stats_repeat_6_9">6–9</string>
     <string name="pos_stats_repeat_10_plus">10+</string>
-    <string name="pos_stats_repeat_return_rate">वापस आने वाले ग्राहक</string>
-    <string name="pos_stats_repeat_return_subtitle">कम से कम दो खरीदारी वाले खाते</string>
-    <string name="pos_stats_repeat_return_empty">इस अवधि में कोई POS खरीदारी नहीं</string>
     <string name="pos_stats_balances_volunteers">स्वयंसेवक शेष</string>
     <string name="pos_stats_balances_volunteers_description">स्वयंसेवकों के वर्तमान खाता शेष</string>
     <string name="pos_stats_balances_guests">अतिथि शेष</string>

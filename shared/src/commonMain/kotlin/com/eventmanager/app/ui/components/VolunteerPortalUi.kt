@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Info
@@ -529,7 +530,7 @@ class PortalAccessActions(
 
 fun EventManagerViewModel.portalAccessActions(volunteer: Volunteer) = PortalAccessActions(
     holder = volunteer.asPortalHolder(),
-    name = volunteer.name,
+    name = volunteer.fullName,
     grant = { grantVolunteerPortalAccess(volunteer) },
     sendReset = { sendVolunteerPortalPasswordReset(volunteer, portalMailLanguage(this)) },
     revoke = { revokeVolunteerPortalAccess(volunteer) },
@@ -684,7 +685,7 @@ fun PortalGrantResultDialog(
 ) {
     PortalGrantResultDialog(
         viewModel = viewModel,
-        name = volunteer.name,
+        name = volunteer.fullName,
         email = volunteer.email,
         result = result,
         sendReset = viewModel?.let { vm -> { vm.sendVolunteerPortalPasswordReset(volunteer, portalMailLanguage(vm)) } },

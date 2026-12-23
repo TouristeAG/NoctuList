@@ -2,6 +2,7 @@ package com.eventmanager.app.ui.screens
 
 import com.eventmanager.app.ui.components.admin.noContentTransform
 import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -51,7 +52,7 @@ private data class CreatedAdminProfile(
     val guest: Guest? = null,
     val volunteer: Volunteer? = null,
 ) {
-    val displayName: String get() = guest?.name ?: volunteer?.name.orEmpty()
+    val displayName: String get() = guest?.fullName ?: volunteer?.fullName.orEmpty()
     val entityId: String get() = when (type) {
         AdminType.GUEST -> guest?.nanoId.orEmpty()
         AdminType.VOLUNTEER -> volunteer?.id.orEmpty()

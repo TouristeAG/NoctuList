@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.popOn
 import com.eventmanager.app.ui.components.admin.adminScrollRow
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -399,7 +400,7 @@ private fun PhoneVolunteerList(data: ShiftsData, filter: VolunteerFilter, onOpen
                 ProfilePhotoAvatar(name = v.name, photoUrl = v.profilePhotoUrl, photoPath = v.profilePhotoPath, size = 40.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(v.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(v.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         RankChip(data.rankOf(v.id))
                     }
                     Text(
@@ -512,7 +513,7 @@ private fun PhoneNight(
             ) {
                 itemsIndexed(shown, key = { _, job -> job.id }) { index, job ->
                     val volunteer = data.volunteersById[job.volunteerId]
-                    val name = volunteer?.name ?: stringResource(Res.string.unknown_volunteer)
+                    val name = volunteer?.fullName ?: stringResource(Res.string.unknown_volunteer)
                     val isSelected = job.id in selection
                     AdminRowCard(
                         modifier = (if (motion) Modifier.animateItem() else Modifier).adminEntrance(index, listKey, entrance),
@@ -683,7 +684,7 @@ private fun PhonePerson(
     HideAdminFloatingButtons()
     Column(Modifier.fillMaxSize()) {
         AdminPhoneHeader(
-            title = volunteer.name,
+            title = volunteer.fullName,
             onBack = onBack,
             backDescription = stringResource(Res.string.shifts_back),
             titleTrailing = { RankChip(rank) },
@@ -764,7 +765,7 @@ private fun PhonePerson(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.shifts_quick_add_for, volunteer.name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(Res.string.shifts_quick_add_for, volunteer.fullName), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -793,7 +794,7 @@ private fun PhoneShiftSheet(
     onDelete: () -> Unit,
 ) {
     val volunteer = data.volunteersById[job.volunteerId]
-    val name = volunteer?.name ?: stringResource(Res.string.unknown_volunteer)
+    val name = volunteer?.fullName ?: stringResource(Res.string.unknown_volunteer)
     val rank = data.rankOf(job.volunteerId)
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),

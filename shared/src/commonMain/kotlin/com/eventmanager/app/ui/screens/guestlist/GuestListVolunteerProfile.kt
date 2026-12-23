@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -73,7 +74,7 @@ internal fun GuestListVolunteerProfile(
                 currencyCode = currencyCode,
                 recentTransfers = accountTransfers.filter { it.holderType == AccountHolderType.VOLUNTEER && it.holderId == volunteer.id },
                 onManualAccountAdjust = if (viewModel != null) { amount, note ->
-                    viewModel.applyManualAccountAdjustment(AccountHolderType.VOLUNTEER, volunteer.id, volunteer.name, amount, note)
+                    viewModel.applyManualAccountAdjustment(AccountHolderType.VOLUNTEER, volunteer.id, volunteer.fullName, amount, note)
                 } else null,
                 viewModel = viewModel,
             )

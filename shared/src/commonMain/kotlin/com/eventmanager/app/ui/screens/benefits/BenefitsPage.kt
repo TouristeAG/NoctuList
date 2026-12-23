@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.benefits
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.adminScrollRow
 
@@ -195,11 +196,10 @@ private fun filteredRows(data: BenefitsOverview, filter: BenefitsFilter, query: 
             }
         }
         .filter {
-            q.isEmpty() || it.volunteer.name.lowercase().contains(q) ||
-                it.volunteer.email.lowercase().contains(q) ||
-                it.volunteer.lastNameAbbreviation.lowercase().contains(q)
+            q.isEmpty() || it.volunteer.fullName.lowercase().contains(q) ||
+                it.volunteer.email.lowercase().contains(q)
         }
-        .sortedWith(compareBy(collator) { it.volunteer.name.trim() })
+        .sortedWith(compareBy(collator) { it.volunteer.fullName })
 }
 
 // ---------- Wide layout (desktop and tablet) ----------
@@ -469,7 +469,7 @@ private fun VolunteerTableRow(row: VolunteerBenefitsRow, env: PageEnv, last: Boo
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        row.volunteer.name.ifBlank { row.volunteer.email },
+                        row.volunteer.fullName.ifBlank { row.volunteer.email },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = if (env.onOpenVolunteer != null) scheme.primary else scheme.onSurface,
@@ -701,7 +701,7 @@ private fun PhoneVolunteerRow(row: VolunteerBenefitsRow, env: PageEnv, modifier:
         RankDot(row.rank, 10.dp)
         Column(Modifier.weight(1f)) {
             Text(
-                row.volunteer.name.ifBlank { row.volunteer.email },
+                row.volunteer.fullName.ifBlank { row.volunteer.email },
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
