@@ -1,11 +1,42 @@
 package com.eventmanager.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
+import com.eventmanager.app.data.guestlist.GuestListEntryKind
+import com.eventmanager.app.data.guestlist.GuestListExternalPerson
+import com.eventmanager.app.data.guestlist.GuestListExternalType
+import com.eventmanager.app.resources.*
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminFilterPill
+import com.eventmanager.app.ui.components.admin.AdminPhoneHeader
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.GlassCard
+import com.eventmanager.app.ui.components.admin.MainSwitch
+import com.eventmanager.app.ui.components.admin.PillPicker
+import com.eventmanager.app.ui.components.admin.adminFieldColor
+import com.eventmanager.app.ui.components.admin.adminMutedColor
+import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfAddPersonDialog
+import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfPageThumbnail
+import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfPreview
+import com.eventmanager.app.ui.components.reportpage.ReportCard
+import com.eventmanager.app.ui.components.reportpage.ReportChoiceRow
+import com.eventmanager.app.ui.components.reportpage.ReportFieldButton
+import com.eventmanager.app.ui.components.reportpage.ReportPageScaffold
+import com.eventmanager.app.ui.components.reportpage.ReportSwitchRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -117,7 +148,6 @@ import com.eventmanager.app.ui.components.GuestListPdfReadyDialog
 import com.eventmanager.app.ui.components.PosReportExportBridge
 import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfLogoSection
 import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfPeopleSection
-import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfPreviewLayout
 import com.eventmanager.app.ui.components.guestlistpdf.GuestListPdfThemeSection
 import com.eventmanager.app.ui.components.guestlistpdf.rememberGuestListPdfLabels
 import com.eventmanager.app.ui.platform.LocalAppLocale
@@ -239,6 +269,25 @@ fun GuestListPdfScreen(
         GuestListPdfBuilder.totals(entries.filter { it.id !in excludedIds })
     }
 
+    // How many people each type would add, also while it is switched off.
+    val countSelection = remember(prefs, startDay, endDay) {
+        GuestListPdfSetup.selection(
+            prefs.copy(includeTemporary = true, includePermanent = true, includeVolunteers = true),
+            startDay, endDay, emptySet(),
+        )
+    }
+    var typeCounts by remember { mutableStateOf<Map<GuestListEntryKind, Int>>(emptyMap()) }
+    LaunchedEffect(guests, volunteers, jobs, jobTypeConfigs, venueAccesses, countSelection) {
+        typeCounts = withContext(Dispatchers.Default) {
+            val job = coroutineContext.job
+            GuestListPdfBuilder.build(
+                guests, volunteers, jobs, jobTypeConfigs, venueAccesses, countSelection,
+                nowMillis = System.currentTimeMillis(), offsetHours = offsetHours, applyExclusions = false,
+                checkCancelled = { job.ensureActive() },
+            ).groupingBy { it.kind }.eachCount()
+        }
+    }
+
     val localizedLabels = rememberGuestListPdfLabels()
     val appLocale = Locale.forLanguageTag(LocalAppLocale.current)
     val allVenuesText = stringResource(Res.string.guest_list_pdf_all_venues)
@@ -331,248 +380,374 @@ fun GuestListPdfScreen(
         )
     }
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(pdfTitle) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        GuestListPdfPreviewLayout(
-            pages = previewPages,
-            isComputing = isPreviewComputing,
-            failed = previewFailed,
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) { openPreview ->
-            SectionCard(stringResource(Res.string.guest_list_pdf_section_evening)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(stringResource(Res.string.guest_list_pdf_event_title)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                VenueSelector(
-                    venueName = prefs.venueName,
-                    activeVenues = activeVenues,
-                    allVenuesText = allVenuesText,
-                    onSelected = { name -> updatePrefs { it.copy(venueName = name) } },
-                )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = !prefs.periodMode,
-                        onClick = { updatePrefs { it.copy(periodMode = false) } },
-                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    ) { Text(stringResource(Res.string.guest_list_pdf_mode_evening)) }
-                    SegmentedButton(
-                        selected = prefs.periodMode,
-                        onClick = { updatePrefs { it.copy(periodMode = true) } },
-                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    ) { Text(stringResource(Res.string.guest_list_pdf_mode_period)) }
-                }
-                if (prefs.periodMode) {
-                    DayPicker(stringResource(Res.string.guest_list_pdf_start_date), startDay) { startDay = it }
-                    DayPicker(stringResource(Res.string.guest_list_pdf_end_date), endDay) { endDay = it }
-                } else {
-                    DayPicker(stringResource(Res.string.guest_list_pdf_date), startDay) { startDay = it }
-                }
-            }
+    var showPeople by remember { mutableStateOf(false) }
+    var showAddPerson by remember { mutableStateOf(false) }
+    var showPhonePreview by remember { mutableStateOf(false) }
+    val customTypeSuggestions = remember(prefs.externals) { GuestListPdfSetup.customTypeSuggestions(prefs.externals) }
+    val unticked = excludedIds.size + prefs.externals.count { !it.included }
 
-            SectionCard(stringResource(Res.string.guest_list_pdf_section_who)) {
-                SwitchRow(stringResource(Res.string.guest_list_pdf_temporary), prefs.includeTemporary) { v ->
-                    updatePrefs { it.copy(includeTemporary = v) }
+    val peopleText = if (totals.people == 1) stringResource(Res.string.guest_list_pdf_label_people_one)
+    else stringResource(Res.string.guest_list_pdf_label_people).replace("%d", totals.people.toString())
+    val pagesText = when (previewPages.size) {
+        0 -> null
+        1 -> stringResource(Res.string.guest_list_pdf_pages_one)
+        else -> stringResource(Res.string.guest_list_pdf_pages_many, previewPages.size)
+    }
+    val headerSummary = listOfNotNull(peopleText, pagesText).joinToString(" · ")
+    val volunteersText = if (totals.volunteers == 1) stringResource(Res.string.guest_list_pdf_label_volunteers_one)
+    else stringResource(Res.string.guest_list_pdf_label_volunteers).replace("%d", totals.volunteers.toString())
+    val guestsText = if (totals.guests == 1) stringResource(Res.string.guest_list_pdf_label_guests_one)
+    else stringResource(Res.string.guest_list_pdf_label_guests).replace("%d", totals.guests.toString())
+    val breakdownText = "$volunteersText, $guestsText"
+
+    val eveningCard: @Composable () -> Unit = {
+        ReportCard(stringResource(Res.string.guest_list_pdf_section_evening)) {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text(stringResource(Res.string.guest_list_pdf_event_title)) },
+                singleLine = true,
+                shape = AdminShapes.tile,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(2.dp))
+            MainSwitch(
+                options = listOf(
+                    false to stringResource(Res.string.guest_list_pdf_mode_evening),
+                    true to stringResource(Res.string.guest_list_pdf_mode_period),
+                ),
+                selected = prefs.periodMode,
+                onSelect = { v -> updatePrefs { it.copy(periodMode = v) } },
+                segmentWidth = null,
+                height = 40.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (prefs.periodMode) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DayField(stringResource(Res.string.guest_list_pdf_start_date), startDay, showLabel = true, modifier = Modifier.weight(1f)) { startDay = it }
+                    DayField(stringResource(Res.string.guest_list_pdf_end_date), endDay, showLabel = true, modifier = Modifier.weight(1f)) { endDay = it }
                 }
-                SwitchRow(stringResource(Res.string.guest_list_pdf_permanent), prefs.includePermanent) { v ->
-                    updatePrefs { it.copy(includePermanent = v) }
-                }
-                SwitchRow(stringResource(Res.string.guest_list_pdf_volunteers), prefs.includeVolunteers) { v ->
-                    updatePrefs { it.copy(includeVolunteers = v) }
-                }
-                if (prefs.includeVolunteers) {
+            } else {
+                DayField(stringResource(Res.string.guest_list_pdf_date), startDay, showLabel = false, modifier = Modifier.fillMaxWidth()) { startDay = it }
+            }
+            PillPicker(
+                label = stringResource(Res.string.guest_list_pdf_venue),
+                value = prefs.venueName.ifBlank { allVenuesText },
+                options = listOf("") + activeVenues.map { it.name },
+                optionLabel = { it.ifBlank { allVenuesText } },
+                onPick = { name -> updatePrefs { it.copy(venueName = name) } },
+                height = 44.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    val whoCard: @Composable () -> Unit = {
+        ReportCard(stringResource(Res.string.guest_list_pdf_section_who)) {
+            ReportSwitchRow(
+                stringResource(Res.string.guest_list_pdf_volunteers), prefs.includeVolunteers,
+                { v -> updatePrefs { it.copy(includeVolunteers = v) } },
+                count = typeCounts[GuestListEntryKind.VOLUNTEER] ?: 0,
+            )
+            AnimatedVisibility(prefs.includeVolunteers) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     RankChips(prefs) { rankName, selected ->
                         updatePrefs { it.copy(ranks = if (selected) it.ranks + rankName else it.ranks - rankName) }
                     }
-                    SwitchRow(stringResource(Res.string.guest_list_pdf_unique_entries), prefs.includeUniqueEntries) { v ->
+                    ReportSwitchRow(stringResource(Res.string.guest_list_pdf_unique_entries), prefs.includeUniqueEntries, { v ->
                         updatePrefs { it.copy(includeUniqueEntries = v) }
-                    }
+                    })
                     if (prefs.includeUniqueEntries) {
-                        SwitchRow(stringResource(Res.string.guest_list_pdf_show_unique_count), prefs.showUniqueCount) { v ->
+                        ReportSwitchRow(stringResource(Res.string.guest_list_pdf_show_unique_count), prefs.showUniqueCount, { v ->
                             updatePrefs { it.copy(showUniqueCount = v) }
-                        }
+                        })
                     }
                 }
-                SwitchRow(stringResource(Res.string.guest_list_pdf_partial), prefs.includePartial) { v ->
+            }
+            ReportSwitchRow(
+                stringResource(Res.string.guest_list_pdf_permanent), prefs.includePermanent,
+                { v -> updatePrefs { it.copy(includePermanent = v) } },
+                count = typeCounts[GuestListEntryKind.PERMANENT_GUEST] ?: 0,
+            )
+            ReportSwitchRow(
+                stringResource(Res.string.guest_list_pdf_temporary), prefs.includeTemporary,
+                { v -> updatePrefs { it.copy(includeTemporary = v) } },
+                count = typeCounts[GuestListEntryKind.TEMPORARY_GUEST] ?: 0,
+            )
+            // Partial access only exists over several days: one evening never has it.
+            if (prefs.periodMode) {
+                ReportSwitchRow(stringResource(Res.string.guest_list_pdf_partial), prefs.includePartial, { v ->
                     updatePrefs { it.copy(includePartial = v) }
-                }
-            }
-
-            SectionCard(stringResource(Res.string.guest_list_pdf_section_people)) {
-                GuestListPdfPeopleSection(
-                    entries = entries,
-                    isComputing = isComputing,
-                    externals = prefs.externals,
-                    excludedIds = excludedIds,
-                    onEntryIncludedChange = { id, included ->
-                        excludedIds = if (included) excludedIds - id else excludedIds + id
-                    },
-                    onExternalIncludedChange = { id, included ->
-                        updatePrefs { p -> p.copy(externals = p.externals.map { if (it.id == id) it.copy(included = included) else it }) }
-                    },
-                    onDeleteExternal = { id ->
-                        updatePrefs { p -> p.copy(externals = p.externals.filter { it.id != id }) }
-                    },
-                    onAddExternal = { person -> updatePrefs { it.copy(externals = it.externals + person) } },
-                    customTypeSuggestions = remember(prefs.externals) {
-                        GuestListPdfSetup.customTypeSuggestions(prefs.externals)
-                    },
-                )
-            }
-
-            SectionCard(stringResource(Res.string.guest_list_pdf_section_layout)) {
-                ChoiceRow(
-                    label = stringResource(Res.string.guest_list_pdf_columns),
-                    choices = COLUMN_CHOICES.map { it to it.toString() },
-                    selected = prefs.columns,
-                    onSelected = { n -> updatePrefs { it.copy(columns = n) } },
-                )
-                SwitchRow(stringResource(Res.string.guest_list_pdf_show_type), prefs.showType) { v ->
-                    updatePrefs { it.copy(showType = v) }
-                }
-                // Grouping by type would show the type through the section titles: A-Z only when it is hidden.
-                if (GuestListPdfSetup.showsGrouping(prefs)) {
-                    ChoiceRow(
-                        label = stringResource(Res.string.guest_list_pdf_grouping),
-                        choices = listOf(
-                            GuestListGrouping.ALPHABETICAL.name to stringResource(Res.string.guest_list_pdf_grouping_alpha),
-                            GuestListGrouping.BY_TYPE.name to stringResource(Res.string.guest_list_pdf_grouping_type),
-                        ),
-                        selected = GuestListPdfSetup.grouping(prefs).name,
-                        onSelected = { g -> updatePrefs { it.copy(grouping = g) } },
-                    )
-                }
-                // Row heights are fixed in 2 and 3 columns: density only for 1 column, the saved value is kept.
-                if (GuestListPdfSetup.showsDensity(prefs)) {
-                    ChoiceRow(
-                        label = stringResource(Res.string.guest_list_pdf_density),
-                        choices = listOf(
-                            false to stringResource(Res.string.guest_list_pdf_density_comfortable),
-                            true to stringResource(Res.string.guest_list_pdf_density_compact),
-                        ),
-                        selected = prefs.compact,
-                        onSelected = { c -> updatePrefs { it.copy(compact = c) } },
-                    )
-                }
-                ChoiceRow(
-                    label = stringResource(Res.string.guest_list_pdf_blank_lines),
-                    choices = BLANK_LINE_CHOICES.map { it to it.toString() },
-                    selected = prefs.blankLines,
-                    onSelected = { n -> updatePrefs { it.copy(blankLines = n) } },
-                )
-                SwitchRow(stringResource(Res.string.guest_list_pdf_checkboxes), prefs.checkboxes) { v ->
-                    updatePrefs { it.copy(checkboxes = v) }
-                }
-                SwitchRow(stringResource(Res.string.guest_list_pdf_topography), prefs.topography) { v ->
-                    updatePrefs { it.copy(topography = v) }
-                }
-                GuestListPdfLogoSection(
-                    hasAssociationLogo = associationLogo != null,
-                    showLogo = prefs.showLogo,
-                    onShowLogoChange = { v -> updatePrefs { it.copy(showLogo = v) } },
-                    showPartnerLogo = prefs.showPartnerLogo,
-                    onShowPartnerLogoChange = { v -> updatePrefs { it.copy(showPartnerLogo = v) } },
-                    partnerLogoPng = partnerLogo?.png,
-                    onPartnerLogoChange = { png -> partnerLogo = GuestListPdfSetup.readableLogo(png, ::readPdfImageSize) },
-                )
-            }
-
-            SectionCard(stringResource(Res.string.guest_list_pdf_section_colours)) {
-                GuestListPdfThemeSection(
-                    selected = GuestListPdfSetup.selectedTheme(prefs),
-                    customThemes = prefs.customThemes,
-                    onSelect = { id -> updatePrefs { it.copy(themeId = id) } },
-                    onNewTheme = { name -> updatePrefs { GuestListPdfSetup.addTheme(it, UUID.randomUUID().toString(), name) } },
-                    onThemeChange = { theme -> updatePrefs { GuestListPdfSetup.updateTheme(it, theme) } },
-                    onDeleteTheme = { id -> updatePrefs { GuestListPdfSetup.deleteTheme(it, id) } },
-                )
-            }
-
-            SummaryCard(totals = totals, showType = prefs.showType, isComputing = isComputing)
-
-            if (openPreview != null) {
-                OutlinedButton(onClick = openPreview, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Icon(Icons.Default.Visibility, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.guest_list_pdf_preview))
-                }
-            }
-
-            OutlinedButton(
-                onClick = { generate() },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                enabled = !isGenerating,
-            ) {
-                if (isGenerating) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(Res.string.guest_list_pdf_generating))
-                } else {
-                    Icon(Icons.Default.PictureAsPdf, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.guest_list_pdf_generate))
-                }
-            }
-            if (generationFailed) {
-                Text(
-                    stringResource(Res.string.guest_list_pdf_error),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                })
             }
         }
     }
-}
 
-@Composable
-private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            content()
+    val peopleCard: @Composable () -> Unit = {
+        ReportCard(stringResource(Res.string.guest_list_pdf_section_people)) {
+            val line = buildString {
+                append(stringResource(Res.string.guest_list_pdf_on_list_count, totals.people))
+                if (unticked > 0) append(" · ").append(stringResource(Res.string.guest_list_pdf_people_unticked, unticked))
+            }
+            Text(line, style = MaterialTheme.typography.bodyMedium, color = adminMutedColor())
+            prefs.externals.forEach { person ->
+                ExternalRow(
+                    person = person,
+                    onIncludedChange = { included ->
+                        updatePrefs { p -> p.copy(externals = p.externals.map { if (it.id == person.id) it.copy(included = included) else it }) }
+                    },
+                    onDelete = { updatePrefs { p -> p.copy(externals = p.externals.filter { it.id != person.id }) } },
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
+                OutlinedButton(onClick = { showPeople = true }, shape = AdminShapes.pill, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(Res.string.guest_list_pdf_people_choose), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                OutlinedButton(onClick = { showAddPerson = true }, shape = AdminShapes.pill) {
+                    Icon(Icons.Default.PersonAdd, contentDescription = stringResource(Res.string.guest_list_pdf_add_person), modifier = Modifier.size(18.dp))
+                }
+            }
         }
+    }
+
+    val layoutCard: @Composable () -> Unit = {
+        ReportCard(stringResource(Res.string.guest_list_pdf_section_layout)) {
+            ReportChoiceRow(
+                stringResource(Res.string.guest_list_pdf_columns),
+                COLUMN_CHOICES.map { it to it.toString() }, prefs.columns,
+                { n -> updatePrefs { it.copy(columns = n) } },
+            )
+            ReportSwitchRow(stringResource(Res.string.guest_list_pdf_show_type), prefs.showType, { v ->
+                updatePrefs { it.copy(showType = v) }
+            })
+            // Grouping by type would show the type through the section titles: A-Z only when it is hidden.
+            if (GuestListPdfSetup.showsGrouping(prefs)) {
+                ReportChoiceRow(
+                    stringResource(Res.string.guest_list_pdf_grouping),
+                    listOf(
+                        GuestListGrouping.ALPHABETICAL.name to stringResource(Res.string.guest_list_pdf_grouping_alpha),
+                        GuestListGrouping.BY_TYPE.name to stringResource(Res.string.guest_list_pdf_grouping_type),
+                    ),
+                    GuestListPdfSetup.grouping(prefs).name,
+                    { g -> updatePrefs { it.copy(grouping = g) } },
+                )
+            }
+            // Row heights are fixed in 2 and 3 columns: density only for 1 column, the saved value is kept.
+            if (GuestListPdfSetup.showsDensity(prefs)) {
+                ReportChoiceRow(
+                    stringResource(Res.string.guest_list_pdf_density),
+                    listOf(
+                        false to stringResource(Res.string.guest_list_pdf_density_comfortable),
+                        true to stringResource(Res.string.guest_list_pdf_density_compact),
+                    ),
+                    prefs.compact,
+                    { c -> updatePrefs { it.copy(compact = c) } },
+                )
+            }
+            ReportChoiceRow(
+                stringResource(Res.string.guest_list_pdf_blank_lines),
+                BLANK_LINE_CHOICES.map { it to it.toString() }, prefs.blankLines,
+                { n -> updatePrefs { it.copy(blankLines = n) } },
+            )
+            ReportSwitchRow(stringResource(Res.string.guest_list_pdf_checkboxes), prefs.checkboxes, { v ->
+                updatePrefs { it.copy(checkboxes = v) }
+            })
+            ReportSwitchRow(stringResource(Res.string.guest_list_pdf_topography), prefs.topography, { v ->
+                updatePrefs { it.copy(topography = v) }
+            })
+        }
+    }
+
+    val logosCard: @Composable () -> Unit = {
+        ReportCard(stringResource(Res.string.guest_list_pdf_logos)) {
+            GuestListPdfLogoSection(
+                hasAssociationLogo = associationLogo != null,
+                showLogo = prefs.showLogo,
+                onShowLogoChange = { v -> updatePrefs { it.copy(showLogo = v) } },
+                showPartnerLogo = prefs.showPartnerLogo,
+                onShowPartnerLogoChange = { v -> updatePrefs { it.copy(showPartnerLogo = v) } },
+                partnerLogoPng = partnerLogo?.png,
+                onPartnerLogoChange = { png -> partnerLogo = GuestListPdfSetup.readableLogo(png, ::readPdfImageSize) },
+            )
+        }
+    }
+
+    val coloursCard: @Composable () -> Unit = {
+        ReportCard(stringResource(Res.string.guest_list_pdf_section_colours)) {
+            GuestListPdfThemeSection(
+                selected = GuestListPdfSetup.selectedTheme(prefs),
+                customThemes = prefs.customThemes,
+                onSelect = { id -> updatePrefs { it.copy(themeId = id) } },
+                onNewTheme = { name -> updatePrefs { GuestListPdfSetup.addTheme(it, UUID.randomUUID().toString(), name) } },
+                onThemeChange = { theme -> updatePrefs { GuestListPdfSetup.updateTheme(it, theme) } },
+                onDeleteTheme = { id -> updatePrefs { GuestListPdfSetup.deleteTheme(it, id) } },
+            )
+        }
+    }
+
+    ReportPageScaffold(
+        title = pdfTitle,
+        onBack = onBack,
+        summary = headerSummary,
+        error = if (generationFailed) stringResource(Res.string.guest_list_pdf_error) else null,
+        generateText = stringResource(Res.string.guest_list_pdf_generate),
+        generatingText = stringResource(Res.string.guest_list_pdf_generating),
+        isGenerating = isGenerating,
+        onGenerate = { generate() },
+        settingsA = { eveningCard(); whoCard(); peopleCard() },
+        settingsB = { layoutCard(); logosCard(); coloursCard() },
+        side = { sideModifier ->
+            GlassCard(sideModifier, shape = AdminShapes.panel) {
+                Box(Modifier.fillMaxSize().background(adminFieldColor()).padding(12.dp)) {
+                    GuestListPdfPreview(
+                        pages = previewPages,
+                        isComputing = isPreviewComputing,
+                        failed = previewFailed,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        },
+        phoneContent = {
+            PhoneSummaryCard(
+                firstPage = previewPages.firstOrNull(),
+                peopleText = peopleText,
+                detail = listOfNotNull(
+                    if (prefs.showType) breakdownText else null,
+                    pagesText,
+                ).joinToString(" · "),
+                onOpen = { showPhonePreview = true },
+            )
+            eveningCard(); whoCard(); peopleCard(); layoutCard(); logosCard(); coloursCard()
+        },
+        modifier = modifier,
+    )
+
+    if (showPeople) {
+        AdminDialog(
+            onDismissRequest = { showPeople = false },
+            title = stringResource(Res.string.guest_list_pdf_section_people),
+            maxWidth = 560.dp,
+        ) {
+            GuestListPdfPeopleSection(
+                entries = entries,
+                isComputing = isComputing,
+                externals = prefs.externals,
+                excludedIds = excludedIds,
+                onEntryIncludedChange = { id, included ->
+                    excludedIds = if (included) excludedIds - id else excludedIds + id
+                },
+                onExternalIncludedChange = { id, included ->
+                    updatePrefs { p -> p.copy(externals = p.externals.map { if (it.id == id) it.copy(included = included) else it }) }
+                },
+                onDeleteExternal = { id ->
+                    updatePrefs { p -> p.copy(externals = p.externals.filter { it.id != id }) }
+                },
+                onAddExternal = { person -> updatePrefs { it.copy(externals = it.externals + person) } },
+                customTypeSuggestions = customTypeSuggestions,
+            )
+        }
+    }
+    if (showAddPerson) {
+        GuestListPdfAddPersonDialog(
+            customTypeSuggestions = customTypeSuggestions,
+            onDismiss = { showAddPerson = false },
+            onAdd = { person ->
+                updatePrefs { it.copy(externals = it.externals + person) }
+                showAddPerson = false
+            },
+        )
+    }
+    if (showPhonePreview) {
+        PhonePreviewWindow(
+            pages = previewPages,
+            isComputing = isPreviewComputing,
+            failed = previewFailed,
+            onClose = { showPhonePreview = false },
+        )
     }
 }
 
+/** Phone: the first page in small, the count and a way into the full preview. */
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
+private fun PhoneSummaryCard(firstPage: PdfPage?, peopleText: String, detail: String, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onOpen,
+        shape = AdminShapes.row,
+        color = scheme.secondaryContainer,
+        contentColor = scheme.onSecondaryContainer,
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.width(62.dp).height(88.dp), contentAlignment = Alignment.Center) {
+                if (firstPage != null) GuestListPdfPageThumbnail(firstPage, Modifier.fillMaxSize())
+                else CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(peopleText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(Res.string.guest_list_pdf_open_preview),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.primary,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = scheme.primary)
+        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Phone: the preview over the whole screen, with a back arrow. */
 @Composable
-private fun <T> ChoiceRow(label: String, choices: List<Pair<T, String>>, selected: T, onSelected: (T) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            choices.forEachIndexed { index, (value, text) ->
-                SegmentedButton(
-                    selected = value == selected,
-                    onClick = { onSelected(value) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = choices.size),
-                ) { Text(text, maxLines = 1) }
+private fun PhonePreviewWindow(pages: List<PdfPage>, isComputing: Boolean, failed: Boolean, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxSize()) {
+                AdminPhoneHeader(
+                    title = stringResource(Res.string.guest_list_pdf_preview),
+                    onBack = onClose,
+                    backDescription = stringResource(Res.string.close),
+                )
+                Box(Modifier.weight(1f).fillMaxWidth().background(adminFieldColor()).padding(8.dp)) {
+                    GuestListPdfPreview(pages = pages, isComputing = isComputing, failed = failed, modifier = Modifier.fillMaxSize())
+                }
             }
+        }
+    }
+}
+
+/** A person added by hand: tick to keep on the list, type, delete. */
+@Composable
+private fun ExternalRow(person: GuestListExternalPerson, onIncludedChange: (Boolean) -> Unit, onDelete: () -> Unit) {
+    val type = when (person.type) {
+        GuestListExternalType.GUEST -> stringResource(Res.string.guest_list_pdf_type_guest)
+        GuestListExternalType.VOLUNTEER -> stringResource(Res.string.guest_list_pdf_type_volunteer)
+        GuestListExternalType.CUSTOM -> person.customType.trim()
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Checkbox(checked = person.included, onCheckedChange = onIncludedChange)
+        Text(
+            buildString {
+                append(person.name)
+                if (person.plusOnes > 0) append(" (+").append(person.plusOnes).append(')')
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = if (person.included) MaterialTheme.colorScheme.onSurface else adminMutedColor(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (type.isNotBlank()) Text(type, style = MaterialTheme.typography.bodySmall, color = adminMutedColor(), maxLines = 1)
+        IconButton(onClick = onDelete) {
+            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.delete), modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -580,111 +755,39 @@ private fun <T> ChoiceRow(label: String, choices: List<Pair<T, String>>, selecte
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RankChips(prefs: GuestListPdfPrefs, onToggle: (rankName: String, selected: Boolean) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            stringResource(Res.string.guest_list_pdf_ranks),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        val selected = GuestListPdfSetup.selectedRanks(prefs)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // ETOILE is never offered (see GuestListPdfSetup.offeredRanks).
-            GuestListPdfSetup.offeredRanks.forEach { rank ->
-                val isSelected = rank in selected
-                FilterChip(
-                    selected = isSelected,
-                    onClick = { onToggle(rank.name, !isSelected) },
-                    label = { Text(getRankDisplayName(rank)) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SummaryCard(totals: GuestListTotals, showType: Boolean, isComputing: Boolean) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        ),
+    val selected = GuestListPdfSetup.selectedRanks(prefs)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(vertical = 4.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                guestListPdfSummary(totals, showType),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
+        // ETOILE is never offered (see GuestListPdfSetup.offeredRanks).
+        GuestListPdfSetup.offeredRanks.forEach { rank ->
+            val isSelected = rank in selected
+            AdminFilterPill(
+                label = getRankDisplayName(rank),
+                selected = isSelected,
+                onClick = { onToggle(rank.name, !isSelected) },
+                height = 34.dp,
             )
-            if (isComputing) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            }
         }
     }
 }
 
+/** A day picked in a calendar; days are Zurich calendar days. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VenueSelector(
-    venueName: String,
-    activeVenues: List<VenueEntity>,
-    allVenuesText: String,
-    onSelected: (String) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(Res.string.guest_list_pdf_venue), style = MaterialTheme.typography.bodyLarge)
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            OutlinedTextField(
-                value = venueName.ifBlank { allVenuesText },
-                onValueChange = {},
-                readOnly = true,
-                modifier = Modifier.menuAnchor().fillMaxWidth(),
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-                singleLine = true,
-            )
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                DropdownMenuItem(
-                    text = { Text(allVenuesText) },
-                    onClick = {
-                        onSelected("")
-                        expanded = false
-                    },
-                )
-                activeVenues.forEach { venue ->
-                    DropdownMenuItem(
-                        text = { Text(venue.name) },
-                        onClick = {
-                            onSelected(venue.name)
-                            expanded = false
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Same date dialog as the POS report; days are Zurich calendar days. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DayPicker(label: String, day: LocalDate, onSelected: (LocalDate) -> Unit) {
+private fun DayField(label: String, day: LocalDate, showLabel: Boolean, modifier: Modifier = Modifier, onSelected: (LocalDate) -> Unit) {
     var showPicker by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(DateTimeUtils.formatGenevaDateOnly(day.atTime(12, 0).atZone(ZURICH).toInstant().toEpochMilli()))
-        }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (showLabel) Text(label, style = MaterialTheme.typography.labelMedium, color = adminMutedColor())
+        ReportFieldButton(
+            icon = Icons.Default.CalendarToday,
+            text = DateTimeUtils.formatGenevaDateOnly(day.atTime(12, 0).atZone(ZURICH).toInstant().toEpochMilli()),
+            onClick = { showPicker = true },
+            description = label,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
     if (showPicker) {
         // DatePicker works in UTC midnight millis.
