@@ -25,6 +25,8 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -97,6 +99,11 @@ internal class GuestListExtras(
     /** The order remembered from the last visit, and how to remember a new one. */
     val initialSort: GuestSort = GuestSort.Type,
     val onSort: (GuestSort) -> Unit = {},
+    /** A guest's credit balance, or null when the association does not use credits. */
+    val balanceOf: ((Guest) -> Double)? = null,
+    val currencyCode: String = "CHF",
+    /** The guest portal is on: the table shows who has it. */
+    val portalFeature: Boolean = false,
 )
 
 /** The list state shared by the wide and phone layouts. */
@@ -556,6 +563,8 @@ private fun ViewChoice(text: String, chosen: Boolean, onClick: () -> Unit) {
 
 private val ColInv = 104.dp
 private val ColDiscount = 80.dp
+private val ColCredits = 110.dp
+private val ColAccess = 190.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -565,6 +574,7 @@ internal fun GuestTable(data: GuestListData, actions: GuestListActions, extras: 
     val replay = Triple(state.day, state.filter, state.venue)
     val entrance = rememberAdminEntrance(replay)
     val listState = rememberLazyListState()
+    val detailed = actions.mode == GuestListMode.Invites
     // A new order starts from its first name.
     LaunchedEffect(state.sort) { listState.scrollToItem(0) }
     // A click on a title sorts by it, one more click (two for the name: A to Z, Z to A) goes back to the groups.
@@ -576,9 +586,14 @@ internal fun GuestTable(data: GuestListData, actions: GuestListActions, extras: 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HeaderCell(stringResource(Res.string.gl_col_name), Modifier.weight(0.6f), up = arrow(GuestSort.NameAsc) ?: arrow(GuestSort.NameDesc, up = true), onClick = next(GuestSort.NameAsc, GuestSort.NameDesc))
-            HeaderCell(stringResource(Res.string.gl_col_access), Modifier.weight(0.4f))
+            HeaderCell(stringResource(Res.string.gl_col_places), Modifier.weight(0.4f))
             HeaderCell(stringResource(Res.string.gl_col_invitations), Modifier.width(ColInv), end = true, up = arrow(GuestSort.Invitations), onClick = next(GuestSort.Invitations))
-            HeaderCell(stringResource(Res.string.gl_col_discount), Modifier.width(ColDiscount), end = true)
+            // The result page says who enters; rabais, credits, card and portal are managed on Guests.
+            if (detailed) {
+                HeaderCell(stringResource(Res.string.gl_col_discount), Modifier.width(ColDiscount), end = true)
+                if (extras.balanceOf != null) HeaderCell(stringResource(Res.string.volunteers_col_credits), Modifier.width(ColCredits), end = true)
+                HeaderCell(stringResource(Res.string.gl_col_access), Modifier.width(ColAccess).padding(start = 12.dp))
+            }
         }
         if (groups.all { it.rows.isEmpty() } && state.query.isNotBlank()) {
             TableEmpty(stringResource(Res.string.gl_empty_search))
@@ -595,7 +610,7 @@ internal fun GuestTable(data: GuestListData, actions: GuestListActions, extras: 
                 items(group.rows, key = { rowKey(it) }) { guest ->
                     val i = index++
                     GuestRow(
-                        guest, data, actions, state,
+                        guest, data, actions, extras, state,
                         Modifier.then(if (motion) Modifier.animateItem() else Modifier).adminEntrance(i, replay, entrance),
                     )
                 }
@@ -663,7 +678,7 @@ internal fun timeOf(millis: Long, data: GuestListData): String =
     DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(ShiftsLocale.current).format(Instant.ofEpochMilli(millis).atZone(data.zone))
 
 @Composable
-private fun GuestRow(guest: Guest, data: GuestListData, actions: GuestListActions, state: GuestListState, modifier: Modifier) {
+private fun GuestRow(guest: Guest, data: GuestListData, actions: GuestListActions, extras: GuestListExtras, state: GuestListState, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val key = guestKey(guest)
     val checked = key in state.checked
@@ -679,7 +694,7 @@ private fun GuestRow(guest: Guest, data: GuestListData, actions: GuestListAction
                 GuestNameLines(guest, data, state, Modifier.weight(1f))
             }
             Text(
-                accessLabels(guest, data).joinToString(", "),
+                placeLabel(guest, data, extras),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
                 maxLines = 2,
@@ -687,7 +702,13 @@ private fun GuestRow(guest: Guest, data: GuestListData, actions: GuestListAction
                 modifier = Modifier.weight(0.4f).padding(horizontal = 8.dp),
             )
             NumCell(if (guest.invitations > 0) "+${guest.invitations}" else "", Modifier.width(ColInv))
-            NumCell(if (guest.barDiscountPercent > 0) "${guest.barDiscountPercent} %" else "", Modifier.width(ColDiscount))
+            if (actions.mode == GuestListMode.Invites) {
+                NumCell(if (guest.barDiscountPercent > 0) "${guest.barDiscountPercent} %" else "", Modifier.width(ColDiscount))
+                extras.balanceOf?.let { balance -> CreditsText(balance(guest), extras.currencyCode, Modifier.width(ColCredits).padding(horizontal = 8.dp)) }
+                Row(Modifier.width(ColAccess).padding(start = 20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GuestAccessPills(guest, extras)
+                }
+            }
         }
         HorizontalDivider(Modifier.padding(start = 72.dp, end = 16.dp), color = scheme.outlineVariant.copy(alpha = 0.3f))
     }
@@ -717,10 +738,74 @@ internal fun GuestNameLines(guest: Guest, data: GuestListData, state: GuestListS
     }
 }
 
+/**
+ * Where a guest may go, in full: the venue (every venue named when the guest has all of them),
+ * then the access zones of a temporary guest, such as "Le Hangar · Backstage, Salle".
+ */
 @Composable
-internal fun accessLabels(guest: Guest, data: GuestListData): List<String> = when {
-    guest.isTemporaryGuest -> data.accessNames(guest).ifEmpty { listOf(venueLabel(guest.temporaryVenueName.ifBlank { guest.venueName })) }
-    else -> listOf(venueLabel(guest.venueName))
+internal fun placeLabel(guest: Guest, data: GuestListData, extras: GuestListExtras): String {
+    val venues = venuesLabel(guest, extras)
+    val zones = data.accessNames(guest)
+    return if (zones.isEmpty()) venues else venues + " · " + zones.joinToString(", ")
+}
+
+/** The venue part alone: one venue, or the list of every venue for "all venues". */
+@Composable
+internal fun venuesLabel(guest: Guest, extras: GuestListExtras): String {
+    val venue = (if (guest.isTemporaryGuest) guest.temporaryVenueName.ifBlank { guest.venueName } else guest.venueName).trim()
+    val everywhere = venue.isEmpty() || venue.equals("BOTH", ignoreCase = true)
+    return when {
+        !everywhere -> venue
+        extras.venueOptions.isNotEmpty() -> extras.venueOptions.joinToString(", ")
+        else -> stringResource(Res.string.shifts_all_venues)
+    }
+}
+
+/** A credit balance: red below zero, quiet at zero. */
+@Composable
+internal fun CreditsText(balance: Double, currencyCode: String, modifier: Modifier = Modifier, end: Boolean = true) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        com.eventmanager.app.data.utils.formatMoney(balance, currencyCode),
+        modifier = modifier,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Medium,
+        textAlign = if (end) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start,
+        maxLines = 1,
+        color = when {
+            balance < 0 -> scheme.error
+            balance == 0.0 -> scheme.onSurfaceVariant
+            else -> scheme.onSurface
+        },
+    )
+}
+
+/** NFC card and portal, filled when the guest has it, outlined when not. */
+@Composable
+internal fun GuestAccessPills(guest: Guest, extras: GuestListExtras) {
+    AccessPill(Icons.Default.CreditCard, stringResource(Res.string.volunteers_access_card), guest.nfcCardUid.isNotBlank())
+    if (extras.portalFeature && !guest.isTemporaryGuest && !guest.isVolunteerBenefit) {
+        AccessPill(Icons.Default.Person, stringResource(Res.string.volunteers_access_portal), guest.portalEnabled && !guest.portalRevoked && guest.portalUid.isNotBlank())
+    }
+}
+
+@Composable
+private fun AccessPill(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val fg = if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+    Row(
+        Modifier
+            .then(
+                if (on) Modifier.background(scheme.primaryContainer, AdminShapes.pill)
+                else Modifier.border(androidx.compose.foundation.BorderStroke(1.dp, scheme.outline.copy(alpha = 0.6f)), AdminShapes.pill),
+            )
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = fg)
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = fg, maxLines = 1)
+    }
 }
 
 @Composable

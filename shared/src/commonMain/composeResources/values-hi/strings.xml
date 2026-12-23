@@ -4335,4 +4335,5 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="gl_pdf">PDF</string>
     <string name="gi_contact">संपर्क: %1$s</string>
     <string name="gi_no_permanent">अभी कोई स्थायी अतिथि नहीं।</string>
+    <string name="gl_col_places">स्थान और प्रवेश</string>
 </resources>

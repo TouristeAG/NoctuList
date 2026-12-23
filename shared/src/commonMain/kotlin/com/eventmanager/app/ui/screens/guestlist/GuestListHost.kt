@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.eventmanager.app.data.models.AccountHolderKey
+import com.eventmanager.app.data.models.AccountHolderType
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.GuestForm
 import com.eventmanager.app.data.models.GuestFormRequestKind
@@ -76,12 +78,21 @@ internal fun GuestListHost(
     val venueNames = remember(venues, allOrgsMode) {
         if (allOrgsMode) MultiOrgMerge.mergedVenueFilterNames(venues) else venues.filter { it.isActive }.map { it.name }
     }
+    val balances by (viewModel?.accountBalances?.collectAsState() ?: remember { mutableStateOf(emptyMap()) })
+    val guestSpaceOn = viewModel?.guestPortalEnabled?.collectAsState()?.value == true
     val extras = GuestListExtras(
         pending = pending,
         venueOptions = venueNames,
         matchesVenue = { guest, venue -> MultiOrgMerge.matchesGuestVenueSelection(guest, venue, venues, allOrgsMode) },
         initialSort = remember(settings) { GuestSort.of(settings.getGuestListSort()) },
         onSort = { settings.setGuestListSort(it.id) },
+        balanceOf = if (features.creditsEnabled && !readOnly) ({ guest ->
+            val key = if (guest.isVolunteerBenefit && guest.volunteerId != null) AccountHolderKey(AccountHolderType.VOLUNTEER, guest.volunteerId)
+            else AccountHolderKey(AccountHolderType.GUEST, guest.nanoId)
+            balances[key] ?: 0.0
+        }) else null,
+        currencyCode = remember(settings) { settings.getCurrencyCode() },
+        portalFeature = guestSpaceOn,
     )
     val actions = GuestListActions(
         openGuest = onOpenGuest,

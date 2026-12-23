@@ -4330,4 +4330,5 @@
     <string name="gl_pdf">PDF</string>
     <string name="gi_contact">联系人：%1$s</string>
     <string name="gi_no_permanent">暂无常驻嘉宾。</string>
+    <string name="gl_col_places">场地与通行</string>
 </resources>

@@ -42,17 +42,17 @@ class GuestListRenderTest {
     )
 
     private val guests = listOf(
-        Guest(name = "Sarah Lenoir", email = "sarah@mail.ch", invitations = 3, venueName = "BOTH", barDiscountPercent = 50),
+        Guest(name = "Sarah Lenoir", email = "sarah@mail.ch", invitations = 3, venueName = "BOTH", barDiscountPercent = 50, nfcCardUid = "04AB", portalEnabled = true, portalUid = "u1"),
         Guest(name = "Camille Roux", email = "camille@mail.ch", invitations = 2, venueName = "BOTH", barDiscountPercent = 20),
         Guest(name = "Tom Keller", email = "tom@mail.ch", invitations = 2, venueName = "Le Hangar"),
         Guest(name = "Léa Martin", invitations = 1, venueName = "BOTH", isVolunteerBenefit = true, volunteerId = "v1", barDiscountPercent = 50),
         Guest(name = "Noah Perret", invitations = 2, venueName = "BOTH", isVolunteerBenefit = true, volunteerId = "v2", barDiscountPercent = 50),
         temp("DJ Sela", "DJ Sela", 21, "a1,a2", entered = at(21, 22, 14)),
         temp("Marco V.", "DJ Sela", 21, "a1,a2"),
-        temp("Nina R.", "DJ Sela", 21, "a2", email = ""),
+        temp("Nina R.", "DJ Sela", 21, "a2", email = "").copy(invitations = 1),
         temp("Nova Lux", "Nova Lux", 26, "a1,a2"),
         temp("Rita K.", "Nova Lux", 26, "a2"),
-        temp("Rita K.", "Kollektiv", 26, "a2"),
+        temp("Rita K.", "Kollektiv", 26, "a2").copy(temporaryVenueName = "", venueName = "BOTH"),
     )
 
     private val data = GuestListData(guests, volunteers, emptyList(), emptyList(), accesses, today, offsetHours = 6)
@@ -68,6 +68,8 @@ class GuestListRenderTest {
         ),
         venueOptions = listOf("Le Hangar", "La Cave"),
         matchesVenue = { _, _ -> true },
+        balanceOf = { g -> when (g.name) { "Sarah Lenoir" -> 42.5; "Tom Keller" -> -8.0; "DJ Sela" -> 15.0; else -> 0.0 } },
+        portalFeature = true,
     )
 
     @Test

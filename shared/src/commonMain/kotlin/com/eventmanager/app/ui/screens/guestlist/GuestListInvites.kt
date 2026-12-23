@@ -59,7 +59,6 @@ import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
 import com.eventmanager.app.ui.components.admin.rowHighlight
 import com.eventmanager.app.ui.screens.shifts.ShiftsLocale
 import com.eventmanager.app.ui.screens.shifts.countText
-import com.eventmanager.app.ui.screens.shifts.venueLabel
 import org.jetbrains.compose.resources.stringResource
 
 /*
@@ -166,7 +165,7 @@ private fun TemporaryTabWide(data: GuestListData, actions: GuestListActions, ext
         var index = 0
         items(lists, key = { "${it.day}-${it.key}" }) { list ->
             val i = index++
-            TemporaryListCard(list, data, actions, showDay = searching, modifier = Modifier.adminEntrance(i, state.day to searching, entrance))
+            TemporaryListCard(list, data, actions, extras, showDay = searching, modifier = Modifier.adminEntrance(i, state.day to searching, entrance))
         }
     }
 }
@@ -262,16 +261,22 @@ private fun ToReviewCard(pending: List<PendingItem>, actions: GuestListActions, 
     }
 }
 
-/** One artist's or one portal holder's list for one day: who to reach, which accesses, who is on it. */
+/**
+ * One artist's or one portal holder's list for one day: who to reach, the venue, then each person
+ * with their zones, companions, rabais and credits.
+ */
 @Composable
-private fun TemporaryListCard(list: TemporaryList, data: GuestListData, actions: GuestListActions, showDay: Boolean, modifier: Modifier = Modifier) {
+private fun TemporaryListCard(list: TemporaryList, data: GuestListData, actions: GuestListActions, extras: GuestListExtras, showDay: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val first = list.guests.firstOrNull()
     val contact = listOfNotNull(
         first?.temporaryContactEmail?.takeIf { it.isNotBlank() },
         first?.temporaryContactPhone?.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
-    val accesses = list.guests.flatMap { data.accessNames(it) }.distinct().ifEmpty { listOf(venueLabel(list.venueName)) }.filter { it.isNotBlank() }
+    val venues = first?.let { venuesLabel(it, extras) }.orEmpty()
+    // One rabais for the whole list reads once on top; different ones go on each person.
+    val discounts = list.guests.map { it.barDiscountPercent }.distinct()
+    val listDiscount = discounts.singleOrNull()?.takeIf { it > 0 }
     val isToday = list.day == data.today
     GlassCard(modifier.fillMaxWidth(), shape = AdminShapes.row) {
         Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -292,30 +297,38 @@ private fun TemporaryListCard(list: TemporaryList, data: GuestListData, actions:
                     modifier = Modifier.popOn(list.entered),
                 )
             }
-            if (accesses.isNotEmpty()) Row(Modifier.adminScrollRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                accesses.forEach { SmallChip(it, scheme.secondaryContainer, scheme.onSecondaryContainer) }
+            Row(Modifier.adminScrollRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (venues.isNotBlank()) SmallChip(venues, scheme.secondaryContainer, scheme.onSecondaryContainer)
+                if (listDiscount != null) SmallChip(stringResource(Res.string.gl_col_discount) + " $listDiscount %", scheme.surfaceContainerHigh, scheme.onSurface)
             }
             Column {
-                list.guests.forEach { guest -> TemporaryPersonRow(guest, data, actions, isToday) }
+                list.guests.forEach { guest -> TemporaryPersonRow(guest, data, actions, extras, isToday, showDiscount = listDiscount == null && discounts.size > 1) }
             }
         }
     }
 }
 
 @Composable
-private fun TemporaryPersonRow(guest: Guest, data: GuestListData, actions: GuestListActions, isToday: Boolean) {
+private fun TemporaryPersonRow(guest: Guest, data: GuestListData, actions: GuestListActions, extras: GuestListExtras, isToday: Boolean, showDiscount: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val duplicate = data.isDuplicate(guest, data.dayOf(guest.temporaryEventDate ?: 0L))
+    val details = listOfNotNull(
+        data.accessNames(guest).takeIf { it.isNotEmpty() }?.joinToString(", "),
+        "+${guest.invitations}".takeIf { guest.invitations > 0 },
+        (stringResource(Res.string.gl_col_discount) + " ${guest.barDiscountPercent} %").takeIf { showDiscount && guest.barDiscountPercent > 0 },
+    ).joinToString(" · ")
     HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.3f))
     Row(
-        Modifier.fillMaxWidth().rowHighlight(false) { actions.openGuest(guest) }.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().rowHighlight(false) { actions.openGuest(guest) }.padding(start = 4.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(guest.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (duplicate) Text(stringResource(Res.string.gl_duplicate), style = MaterialTheme.typography.labelSmall, color = scheme.error, fontWeight = FontWeight.SemiBold)
         }
+        extras.balanceOf?.let { balance -> CreditsText(balance(guest), extras.currencyCode) }
         // Entries exist only for today's temporaries.
         if (isToday) Text(
             if (guest.temporaryEntryValidated) timeOf(guest.temporaryEntryValidatedAt, data) else stringResource(Res.string.gl_not_entered),
@@ -384,7 +397,7 @@ internal fun InvitesPhoneLayout(
                     var index = 0
                     items(rows, key = { rowKey(it) }) { guest ->
                         val i = index++
-                        PhoneGuestCard(guest, data, actions, state, Modifier.then(if (motion) Modifier.animateItem() else Modifier).adminEntrance(i, replay, entrance))
+                        PhoneGuestCard(guest, data, actions, state, Modifier.then(if (motion) Modifier.animateItem() else Modifier).adminEntrance(i, replay, entrance), extras)
                     }
                 } else {
                     if (extras.pending.isNotEmpty()) item(key = "review") { ToReviewCard(extras.pending, actions) }
@@ -395,7 +408,7 @@ internal fun InvitesPhoneLayout(
                     var index = 0
                     items(lists, key = { "${it.day}-${it.key}" }) { list ->
                         val i = index++
-                        TemporaryListCard(list, data, actions, showDay = state.query.isNotBlank(), modifier = Modifier.then(if (motion) Modifier.animateItem() else Modifier).adminEntrance(i, replay, entrance))
+                        TemporaryListCard(list, data, actions, extras, showDay = state.query.isNotBlank(), modifier = Modifier.then(if (motion) Modifier.animateItem() else Modifier).adminEntrance(i, replay, entrance))
                     }
                 }
             }

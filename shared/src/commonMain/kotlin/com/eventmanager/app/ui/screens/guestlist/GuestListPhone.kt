@@ -118,7 +118,7 @@ internal fun GuestListPhoneLayout(
 }
 
 @Composable
-internal fun PhoneGuestCard(guest: Guest, data: GuestListData, actions: GuestListActions, state: GuestListState, modifier: Modifier) {
+internal fun PhoneGuestCard(guest: Guest, data: GuestListData, actions: GuestListActions, state: GuestListState, modifier: Modifier, extras: GuestListExtras? = null) {
     val scheme = MaterialTheme.colorScheme
     val key = guestKey(guest)
     val checked = key in state.checked
@@ -132,10 +132,15 @@ internal fun PhoneGuestCard(guest: Guest, data: GuestListData, actions: GuestLis
     ) {
         GuestAvatar(name, data.volunteerOf(guest), size = 40.dp, checked = checked)
         GuestNameLines(guest, data, state, Modifier.weight(1f))
-        if (guest.invitations > 0 || guest.barDiscountPercent > 0) {
-            Column(horizontalAlignment = Alignment.End) {
+        // The result page shows who enters with whom; rabais and credits belong to Guests.
+        val detailed = actions.mode == GuestListMode.Invites
+        val balance = if (detailed) extras?.balanceOf?.invoke(guest) else null
+        val discount = detailed && guest.barDiscountPercent > 0
+        if (guest.invitations > 0 || discount || balance != null) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (balance != null) CreditsText(balance, extras!!.currencyCode)
                 if (guest.invitations > 0) Text("+${guest.invitations}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                if (guest.barDiscountPercent > 0) Text("${guest.barDiscountPercent} %", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                if (discount) Text(stringResource(Res.string.gl_col_discount) + " ${guest.barDiscountPercent} %", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
         }
     }
