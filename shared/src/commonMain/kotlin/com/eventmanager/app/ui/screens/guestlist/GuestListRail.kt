@@ -34,9 +34,9 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The quiet column next to the Guest-List table: the day's temporary lists. */
 @Composable
-internal fun SideRail(data: GuestListData, state: GuestListState, actions: GuestListActions, modifier: Modifier = Modifier) {
+internal fun SideRail(data: GuestListData, state: GuestListState, actions: GuestListActions, extras: GuestListExtras, modifier: Modifier = Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DayListsCard(data, state, onManage = actions.onOpenInvites)
+        DayListsCard(data, state, extras, onManage = actions.onOpenInvites)
         // Room to scroll the last card above the shell's floating buttons.
         Spacer(Modifier.height(adminBottomPadding(0.dp)))
     }
@@ -66,9 +66,9 @@ private fun RailTitle(text: String) {
 }
 
 @Composable
-private fun DayListsCard(data: GuestListData, state: GuestListState, onManage: (() -> Unit)?) {
+private fun DayListsCard(data: GuestListData, state: GuestListState, extras: GuestListExtras, onManage: (() -> Unit)?) {
     val scheme = MaterialTheme.colorScheme
-    val lists = data.listsOn(state.day)
+    val lists = data.listsOn(state.day).filter { list -> list.guests.firstOrNull()?.let { extras.matchesVenue(it, state.venue) } ?: false }
     val isToday = state.day == data.today
     RailCard {
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -126,7 +126,7 @@ internal fun DaySummaryBand(data: GuestListData, state: GuestListState, extras: 
 @Composable
 internal fun ResultShortcuts(data: GuestListData, state: GuestListState, extras: GuestListExtras, actions: GuestListActions, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val duplicates = data.temporariesOn(state.day).count { data.isDuplicate(it, state.day) }
+    val duplicates = data.temporariesOn(state.day).count { extras.matchesVenue(it, state.venue) && data.isDuplicate(it, state.day) }
     val requests = extras.pending.size
     val onOpenInvites = actions.onOpenInvites
     if ((requests == 0 || onOpenInvites == null) && duplicates == 0 && !state.onlyDuplicates) return

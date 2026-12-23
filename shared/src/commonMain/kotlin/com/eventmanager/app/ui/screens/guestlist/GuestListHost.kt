@@ -83,7 +83,11 @@ internal fun GuestListHost(
     val extras = GuestListExtras(
         pending = pending,
         venueOptions = venueNames,
-        matchesVenue = { guest, venue -> MultiOrgMerge.matchesGuestVenueSelection(guest, venue, venues, allOrgsMode) },
+        // A temporary goes where its list goes; a list without venue is valid in every venue.
+        matchesVenue = { guest, venue ->
+            val target = if (guest.isTemporaryGuest) guest.copy(venueName = guest.temporaryVenueName.trim().ifBlank { "BOTH" }) else guest
+            MultiOrgMerge.matchesGuestVenueSelection(target, venue, venues, allOrgsMode)
+        },
         initialSort = remember(settings) { GuestSort.of(settings.getGuestListSort()) },
         onSort = { settings.setGuestListSort(it.id) },
         balanceOf = if (features.creditsEnabled && !readOnly) ({ guest ->

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.ui.graphics.graphicsLayer
@@ -287,7 +288,8 @@ internal fun GuestListWideLayout(
             val rail = maxWidth >= 1040.dp
             Row(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    TopBar(state, actions, searchFocusTick)
+                    TopBar(state, actions, extras, searchFocusTick)
+                    VenueFilter(state, extras)
                     WeekStrip(data, state, compact = false)
                     DaySummaryBand(data, state, extras, compact = false)
                     ResultShortcuts(data, state, extras, actions)
@@ -297,14 +299,14 @@ internal fun GuestListWideLayout(
                     }
                     BulkBarAnimated(actions, state, groups)
                 }
-                if (rail) SideRail(data, state, actions, Modifier.width(280.dp).fillMaxHeight())
+                if (rail) SideRail(data, state, actions, extras, Modifier.width(280.dp).fillMaxHeight())
             }
         }
     }
 }
 
 @Composable
-private fun TopBar(state: GuestListState, actions: GuestListActions, searchFocusTick: Int) {
+private fun TopBar(state: GuestListState, actions: GuestListActions, extras: GuestListExtras, searchFocusTick: Int) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(searchFocusTick) { if (searchFocusTick > 0) runCatching { focus.requestFocus() } }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -514,8 +516,8 @@ internal fun ViewButton(state: GuestListState, extras: GuestListExtras, compact:
     val scheme = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
     val label = stringResource(Res.string.gl_sort)
-    val value = listOfNotNull(sortLabel(state.sort), state.venue?.let { venueLabel(it) }).joinToString(" · ")
-    val changed = state.sort != GuestSort.Type || state.venue != null
+    val value = sortLabel(state.sort)
+    val changed = state.sort != GuestSort.Type
     Box(modifier) {
         if (compact) {
             AdminHeaderAction(Icons.AutoMirrored.Filled.Sort, "$label: $value", onClick = { open = true }, active = changed)
@@ -539,13 +541,30 @@ internal fun ViewButton(state: GuestListState, extras: GuestListExtras, compact:
             GuestSort.entries.forEach { sort ->
                 ViewChoice(sortLabel(sort), sort == state.sort) { state.sortBy(sort, extras); open = false }
             }
-            if (extras.venueOptions.size > 1) {
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                ViewChoice(stringResource(Res.string.gl_all_venues), state.venue == null) { state.venue = null; open = false }
-                extras.venueOptions.forEach { venue ->
-                    ViewChoice(venueLabel(venue), venue == state.venue) { state.venue = venue; open = false }
-                }
-            }
+        }
+    }
+}
+
+/**
+ * The venue, always in sight: every venue, or one of them. Hidden with a single venue, where
+ * there is nothing to choose.
+ */
+@Composable
+internal fun VenueFilter(state: GuestListState, extras: GuestListExtras, modifier: Modifier = Modifier) {
+    if (extras.venueOptions.size < 2) return
+    Row(modifier.adminScrollRow(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        AdminFilterPill(
+            label = stringResource(Res.string.gl_all_venues),
+            selected = state.venue == null,
+            onClick = { state.venue = null; state.checked = emptySet() },
+            leading = { Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(16.dp)) },
+        )
+        extras.venueOptions.forEach { venue ->
+            AdminFilterPill(
+                label = venueLabel(venue),
+                selected = state.venue == venue,
+                onClick = { state.venue = venue; state.checked = emptySet() },
+            )
         }
     }
 }

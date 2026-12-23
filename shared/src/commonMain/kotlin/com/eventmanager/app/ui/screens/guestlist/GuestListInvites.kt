@@ -81,10 +81,11 @@ private fun GuestListActions.forTab(tab: InvitesTab): GuestListActions =
     )
 
 /** The lists the Temporaires tab shows: the chosen day's, or every day's while searching. */
-private fun shownLists(data: GuestListData, state: GuestListState): List<TemporaryList> {
+private fun shownLists(data: GuestListData, state: GuestListState, extras: GuestListExtras): List<TemporaryList> {
     val q = state.query.trim()
-    if (q.isEmpty()) return data.listsOn(state.day)
-    return data.temporariesByDay.keys.sorted().flatMap { data.listsOn(it) }.filter { list ->
+    val inVenue = { list: TemporaryList -> list.guests.firstOrNull()?.let { extras.matchesVenue(it, state.venue) } ?: false }
+    if (q.isEmpty()) return data.listsOn(state.day).filter(inVenue)
+    return data.temporariesByDay.keys.sorted().flatMap { data.listsOn(it) }.filter(inVenue).filter { list ->
         list.name.contains(q, true) || list.guests.any { guest ->
             guest.name.contains(q, true) || guest.email.contains(q, true) || guest.temporaryContactEmail.contains(q, true)
         }
@@ -122,6 +123,7 @@ internal fun InvitesWideLayout(
                 if (state.tab == InvitesTab.Temporary) HistoryButton(actions)
                 if (!tabActions.readOnly) AddButton(tabActions)
             }
+            VenueFilter(state, extras)
             AnimatedContent(targetState = state.tab, transitionSpec = { fadeThrough(motion) }, modifier = Modifier.weight(1f), label = "invitesTab") { tab ->
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (tab == InvitesTab.Permanent) {
@@ -142,7 +144,7 @@ internal fun InvitesWideLayout(
 
 @Composable
 private fun TemporaryTabWide(data: GuestListData, actions: GuestListActions, extras: GuestListExtras, state: GuestListState) {
-    val lists = shownLists(data, state)
+    val lists = shownLists(data, state, extras)
     val searching = state.query.isNotBlank()
     val entrance = rememberAdminEntrance(state.day to searching)
     if (!searching) WeekStrip(data, state, compact = false)
@@ -360,7 +362,7 @@ internal fun InvitesPhoneLayout(
     val tabActions = actions.forTab(state.tab)
     val permanentTab = state.tab == InvitesTab.Permanent
     val groups = if (permanentTab) guestGroups(data, state, extras) else emptyList()
-    val lists = if (permanentTab) emptyList() else shownLists(data, state)
+    val lists = if (permanentTab) emptyList() else shownLists(data, state, extras)
     val replay = Triple(state.day, state.tab, state.query.isBlank())
     val entrance = rememberAdminEntrance(replay)
     val focus = remember { FocusRequester() }
@@ -381,6 +383,7 @@ internal fun InvitesPhoneLayout(
                         PillSearchField(state.query, { state.query = it }, stringResource(Res.string.gl_search_short), Modifier.weight(1f).focusRequester(focus), height = AdminPhoneControlHeight)
                         if (permanentTab) ViewButton(state, extras, compact = true)
                     }
+                    VenueFilter(state, extras)
                     if (!permanentTab && state.query.isBlank()) WeekStrip(data, state, compact = true)
                 },
             )

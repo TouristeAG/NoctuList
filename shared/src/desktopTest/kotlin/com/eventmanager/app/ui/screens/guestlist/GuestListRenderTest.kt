@@ -67,7 +67,10 @@ class GuestListRenderTest {
             PendingItem("2", "Retrait pour Eva Schmid", "Sarah Lenoir", {}, QuickAnswer("Retirer", "Garder", {}, {})),
         ),
         venueOptions = listOf("Le Hangar", "La Cave"),
-        matchesVenue = { _, _ -> true },
+        matchesVenue = { g, venue ->
+            val v = if (g.isTemporaryGuest) g.temporaryVenueName.ifBlank { "BOTH" } else g.venueName
+            venue == null || v == "BOTH" || v == venue
+        },
         balanceOf = { g -> when (g.name) { "Sarah Lenoir" -> 42.5; "Tom Keller" -> -8.0; "DJ Sela" -> 15.0; else -> 0.0 } },
         portalFeature = true,
     )
@@ -135,6 +138,10 @@ class GuestListRenderTest {
         render("invites-phone-permanent", 780, 1688, 2f, inset = 64) { GuestListPage(data, invitesActions, extras, phone = true) }
         render("invites-phone-temporary", 780, 1688, 2f, inset = 64) {
             InvitesPhoneLayout(data, invitesActions, extras, androidx.compose.runtime.remember { GuestListState(today, GuestFilter.Temporary).apply { tab = InvitesTab.Temporary } })
+        }
+        // One venue chosen: La Cave keeps the lists without venue and the guests of every venue.
+        render("invites-temporary-cave", 1440, 940, 1f) {
+            InvitesWideLayout(data, invitesActions, extras, androidx.compose.runtime.remember { GuestListState(LocalDate.of(2026, 12, 26), GuestFilter.Temporary).apply { tab = InvitesTab.Temporary; venue = "La Cave" } })
         }
         render("phone-selection", 780, 1688, 2f, inset = 64) {
             val state = androidx.compose.runtime.remember { GuestListState(today, GuestFilter.All).apply { checked = setOf(guestKey(guests[0]), guestKey(guests[5])) } }

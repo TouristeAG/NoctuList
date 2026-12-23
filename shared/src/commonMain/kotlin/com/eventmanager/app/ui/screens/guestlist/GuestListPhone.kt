@@ -70,6 +70,7 @@ internal fun GuestListPhoneLayout(
                         )
                         ViewButton(state, extras, compact = true)
                     }
+                    VenueFilter(state, extras)
                     WeekStrip(data, state, compact = true)
                     GuestFilters(data, state, extras, withCounts = false)
                 },
