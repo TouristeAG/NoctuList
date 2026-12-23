@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Opacity
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,6 +61,10 @@ import com.eventmanager.app.resources.background_animation_arches
 import com.eventmanager.app.resources.background_animation_low_performance_warning
 import com.eventmanager.app.resources.background_animation_none
 import com.eventmanager.app.resources.background_animation_opacity_apply
+import com.eventmanager.app.resources.background_blur_description
+import com.eventmanager.app.resources.background_blur_title
+import com.eventmanager.app.resources.ui_opacity_description
+import com.eventmanager.app.resources.ui_opacity_title
 import com.eventmanager.app.resources.background_animation_opacity_description
 import com.eventmanager.app.resources.background_animation_opacity_title
 import com.eventmanager.app.resources.background_animation_preview_unavailable
@@ -258,6 +264,74 @@ fun BackgroundAnimationSettingsSection(
                 Text(stringResource(Res.string.background_animation_opacity_apply))
             }
         }
+
+        if (target == BackgroundAnimationSettingsTarget.Admin) {
+            // Both apply live while dragging; the value is saved when the finger lifts.
+            if (backgroundBlurSupported) {
+                Spacer(Modifier.height(20.dp))
+                LiveAppearanceSlider(
+                    title = stringResource(Res.string.background_blur_title),
+                    description = stringResource(Res.string.background_blur_description),
+                    icon = Icons.Default.BlurOn,
+                    value = AppAppearanceState.backgroundBlur,
+                    range = 0f..1f,
+                    enabled = animationEnabled,
+                    onChange = { AppAppearanceState.backgroundBlur = it },
+                    onDone = { settingsManager.setBackgroundBlur(AppAppearanceState.backgroundBlur) },
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            LiveAppearanceSlider(
+                title = stringResource(Res.string.ui_opacity_title),
+                description = stringResource(Res.string.ui_opacity_description),
+                icon = Icons.Default.Layers,
+                value = AppAppearanceState.uiOpacity,
+                range = SettingsManager.MIN_UI_OPACITY..1f,
+                enabled = true,
+                onChange = { AppAppearanceState.uiOpacity = it },
+                onDone = { settingsManager.setUiOpacity(AppAppearanceState.uiOpacity) },
+            )
+        }
+    }
+}
+
+/** A setting slider in the style of the background intensity one, applied while dragging. */
+@Composable
+private fun LiveAppearanceSlider(
+    title: String,
+    description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    enabled: Boolean,
+    onChange: (Float) -> Unit,
+    onDone: () -> Unit,
+) {
+    val accent = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+    Text(text = title, style = MaterialTheme.typography.titleMedium)
+    Text(text = description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(8.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            onValueChangeFinished = onDone,
+            enabled = enabled,
+            valueRange = range,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "${(value * 100f).roundToInt()}%",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = accent,
+            modifier = Modifier.width(44.dp),
+        )
     }
 }
 

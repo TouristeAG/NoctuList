@@ -62,7 +62,6 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.*
 import com.eventmanager.app.ui.components.QRScannerDialog
 import com.eventmanager.app.ui.components.ScannerMatch
-import com.eventmanager.app.ui.components.VolunteerBenefitsPanel
 import com.eventmanager.app.ui.components.GuestDetailPanel
 import com.eventmanager.app.ui.components.PeopleCounter
 import com.eventmanager.app.ui.components.GuestListPdfEntryCard
@@ -227,6 +226,8 @@ actual fun AppRootContent(
     val openWelcomeAfterSetup = remember { settingsManager.consumeOpenWelcomeAfterSetup() }
     val uiRefreshNonce by com.eventmanager.app.ui.platform.AppAppearanceState::refreshNonce
     val backgroundAnimationStyle = uiRefreshNonce.let { settingsManager.getBackgroundAnimationStyle() }
+    // Blur and UI opacity are read once here, before any page draws; the settings page updates them live.
+    remember(settingsManager) { com.eventmanager.app.ui.platform.AppAppearanceState.loadAdminLook(settingsManager) }
     val backgroundAnimationOpacity = uiRefreshNonce.let { settingsManager.getBackgroundAnimationOpacity() }
     val billeterieBackgroundAnimationStyle = uiRefreshNonce.let { settingsManager.getBilleterieBackgroundAnimationStyle() }
     val billeterieBackgroundAnimationOpacity = uiRefreshNonce.let { settingsManager.getBilleterieBackgroundAnimationOpacity() }
@@ -1306,6 +1307,7 @@ actual fun AppRootContent(
                     AppBackgroundAnimation(
                         style = backgroundAnimationStyle,
                         opacity = backgroundAnimationOpacity,
+                        blur = com.eventmanager.app.ui.platform.AppAppearanceState.backgroundBlur,
                         settingsManager = settingsManager,
                     )
                     
@@ -1540,7 +1542,7 @@ if (pageAnimationsEnabled) {
                             screenState == "tab:7" -> key("invites") { GuestListScreenWithViewModel(viewModel, invitesPage = true) }
                             screenState == "tab:2" -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                             screenState == "tab:3" -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
-                            screenState == "tab:4" -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerBenefits = it } }
+                            screenState == "tab:4" -> key("benefits") { BenefitsScreenWithViewModel(viewModel) }
                             screenState == "tab:6" -> key("onboarding") {
                                 OnboardingScreen(
                                 viewModel,
@@ -1675,7 +1677,7 @@ if (pageAnimationsEnabled) {
                         selectedTab == AdminTab.Invites.index -> key("invites") { GuestListScreenWithViewModel(viewModel, invitesPage = true) }
                         selectedTab == 2 -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                         selectedTab == 3 -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
-                        selectedTab == 4 -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerBenefits = it } }
+                        selectedTab == 4 -> key("benefits") { BenefitsScreenWithViewModel(viewModel) }
                         selectedTab == AdminTab.Onboarding.index && AdminTab.Onboarding in adminTabs -> key("onboarding") {
                             OnboardingScreen(
                                 viewModel,
@@ -1809,56 +1811,19 @@ if (pageAnimationsEnabled) {
             )
         }
         
-        // Volunteer Benefits Panel
-        showVolunteerBenefits?.let { volunteer ->
-            // Memoize to prevent unnecessary recompositions
-            val benefitSettingsManager = remember { settingsManagerFor(appContext) }
-            val offsetHours = remember { benefitSettingsManager.getDateChangeOffsetHours() }
-            val memoizedBenefitStatus = remember(volunteer.id, jobs, jobTypeConfigs, offsetHours) {
-                com.eventmanager.app.data.models.BenefitCalculator.calculateVolunteerBenefitStatus(
-                    volunteer = volunteer,
-                    jobs = jobs,
-                    jobTypeConfigs = jobTypeConfigs,
-                    offsetHours = offsetHours
-                )
-            }
-            val memoizedVolunteerJobs = remember(volunteer.id, jobs) {
-                jobs.filter { it.volunteerId == volunteer.id }
-            }
-
-            androidx.compose.ui.window.Dialog(
-                onDismissRequest = { showVolunteerBenefits = null },
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                DialogWindowFollowsScreenSize()
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(getProfileDialogScreenEdgeInset())
-                ) {
-                    VolunteerBenefitsPanel(
-                        modifier = Modifier.fillMaxSize(),
-                        volunteer = volunteer,
-                        volunteerBenefitStatus = memoizedBenefitStatus,
-                        volunteerJobs = memoizedVolunteerJobs,
-                        venues = venues,
-                        jobTypeConfigs = jobTypeConfigs,
-                        onClose = { showVolunteerBenefits = null },
-                        onConfirmEntry = { job, selectedInvites -> viewModel.markBenefitAsUsed(job, selectedInvites) },
-                        onAssignNfcUid = { updatedVolunteer, uid ->
-                            viewModel.updateVolunteer(
-                                updatedVolunteer.copy(
-                                    nfcCardUid = uid,
-                                    lastModified = System.currentTimeMillis()
-                                )
-                            )
-                            showVolunteerBenefits = updatedVolunteer.copy(nfcCardUid = uid)
-                        },
-                        viewModel = viewModel
-                    )
-                }
-            }
-        }
+        // Same profile window as the volunteers page.
+        com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+            shown = showVolunteerBenefits,
+            onShow = { showVolunteerBenefits = it },
+            jobs = jobs,
+            venues = venues,
+            jobTypeConfigs = jobTypeConfigs,
+            currencyCode = remember { settingsManagerFor(appContext).getCurrencyCode() },
+            onUpdateVolunteer = { viewModel.updateVolunteer(it) },
+            onDeleteVolunteer = { volunteer, deleteShifts -> viewModel.deleteVolunteer(volunteer, deleteShifts) },
+            onConfirmFutureEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
+            viewModel = viewModel,
+        )
 
         showScannedGuestDetail?.let { guest ->
             androidx.compose.ui.window.Dialog(
@@ -2941,7 +2906,7 @@ fun JobTrackingScreenWithViewModel(viewModel: EventManagerViewModel) {
 }
 
 @Composable
-fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel, onOpenVolunteer: ((Volunteer) -> Unit)? = null) {
+fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel) {
     val accountBalances by viewModel.accountBalances.collectAsState()
     val volunteers by viewModel.volunteers.collectAsState()
     val jobs by viewModel.jobs.collectAsState()
@@ -2949,6 +2914,9 @@ fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel, onOpenVoluntee
     val context = LocalContext.current
     val settingsManager = remember { settingsManagerFor(context) }
     val scrollBehavior = remember { settingsManager.getScrollBehavior() }
+    val venues by viewModel.venues.collectAsState()
+    val currencyCode = remember { settingsManager.getCurrencyCode() }
+    var profile by remember { mutableStateOf<Volunteer?>(null) }
     
     // OPTIMIZATION: Sync is handled by the centralized LaunchedEffect(selectedTab) in EventManagerApp
     // Removing duplicate sync trigger improves navigation smoothness
@@ -2959,7 +2927,20 @@ fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel, onOpenVoluntee
         jobTypeConfigs = jobTypeConfigs,
         scrollBehavior = scrollBehavior,
         accountBalances = accountBalances,
-        onOpenVolunteer = onOpenVolunteer,
+        onOpenVolunteer = { profile = it },
+    )
+    // Same profile window as the volunteers page.
+    com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+        shown = profile,
+        onShow = { profile = it },
+        jobs = jobs,
+        venues = venues,
+        jobTypeConfigs = jobTypeConfigs,
+        currencyCode = currencyCode,
+        onUpdateVolunteer = { viewModel.updateVolunteer(it) },
+        onDeleteVolunteer = { volunteer, deleteShifts -> viewModel.deleteVolunteer(volunteer, deleteShifts) },
+        onConfirmFutureEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
+        viewModel = viewModel,
     )
 }
 

@@ -93,6 +93,10 @@
     <string name="background_animation_opacity_title">Intensidad del fondo</string>
     <string name="background_animation_opacity_description">Reduce la opacidad para unas líneas animadas más sutiles</string>
     <string name="background_animation_opacity_apply">Aplicar intensidad</string>
+    <string name="background_blur_title">Desenfoque del fondo</string>
+    <string name="background_blur_description">Suaviza la animación detrás de las páginas</string>
+    <string name="ui_opacity_title">Opacidad de la interfaz</string>
+    <string name="ui_opacity_description">Con más desenfoque, las tarjetas pueden ser más transparentes</string>
     <string name="background_animation_preview_unavailable">Vista previa no disponible en este dispositivo</string>
     <string name="background_animation_low_performance_warning">No se recomienda activar un fondo animado en este dispositivo: la aplicación puede congelarse o cerrarse.</string>
     <string name="billeterie_background_animation_title">Fondo de billetterie</string>

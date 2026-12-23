@@ -72,6 +72,14 @@ import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import com.eventmanager.app.ui.components.admin.AdminChoiceTile
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.material.icons.outlined.Delete
 
 /** Wording of the account block in the group mail, in the app language. */
 @Composable
@@ -207,12 +215,13 @@ fun TemporaryGroupPortalSection(
         GuestListGrantsDialog(viewModel, guest.asPortalHolder(), onDismiss = { manageGuestList = false })
     }
     if (confirmClose) {
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = { confirmClose = false },
-            title = { Text(stringResource(Res.string.temp_group_portal_close_confirm)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
+            title = stringResource(Res.string.temp_group_portal_close_confirm),
+            actions = {
+                CancelAction(text = stringResource(Res.string.cancel))
+                Action(text = stringResource(Res.string.temp_group_portal_close), onClick = {
+                    close {
                         confirmClose = false
                         busy = true
                         closeFailed = false
@@ -220,11 +229,9 @@ fun TemporaryGroupPortalSection(
                             closeFailed = !viewModel.closeTemporaryGroupPortal(guest)
                             busy = false
                         }
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(Res.string.temp_group_portal_close)) }
+                    }
+                }, kind = AdminButtonKind.Danger)
             },
-            dismissButton = { TextButton(onClick = { confirmClose = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -261,45 +268,45 @@ fun TemporaryGroupPortalDialog(
         else -> null
     }
 
-    AlertDialog(
-        // A password on screen is shown once: only the Close button dismisses it.
+    // A password on screen is shown once: only the Close button dismisses it.
+    AdminDialog(
         onDismissRequest = { if (password == null && !working) onDismiss() },
-        icon = { Icon(Icons.Default.Groups, contentDescription = null) },
-        title = { Text(stringResource(Res.string.temp_group_portal_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val current = result
-                when {
-                    working -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Text(stringResource(Res.string.portal_working), style = MaterialTheme.typography.bodySmall)
-                    }
-                    current == null && openedFor != null -> {
-                        Text(stringResource(Res.string.temp_group_portal_opened_for, openedFor))
-                        Button(
-                            onClick = {
-                                working = true
-                                scope.launch {
-                                    result = if (viewModel.closeTemporaryGroupPortal(guest)) {
-                                        viewModel.openTemporaryGroupPortal(guest)
-                                    } else {
-                                        TemporaryGroupAccessResult.Failed("CLOSE_FAILED")
-                                    }
-                                    working = false
-                                }
-                            },
-                            enabled = contact.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(Res.string.temp_group_portal_reopen, contact)) }
-                    }
-                    current != null -> GroupAccessOutcome(viewModel, guest, contact, current, onSendGroupMail)
+        dismissible = password == null && !working,
+        title = stringResource(Res.string.temp_group_portal_title),
+        icon = Icons.Default.Groups,
+        actions = {
+            Action(text = stringResource(Res.string.close), onClick = { close { onDismiss() } }, kind = AdminButtonKind.Primary, enabled = !working)
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val current = result
+            when {
+                working -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(stringResource(Res.string.portal_working), style = MaterialTheme.typography.bodySmall)
                 }
+                current == null && openedFor != null -> {
+                    Text(stringResource(Res.string.temp_group_portal_opened_for, openedFor))
+                    Button(
+                        onClick = {
+                            working = true
+                            scope.launch {
+                                result = if (viewModel.closeTemporaryGroupPortal(guest)) {
+                                    viewModel.openTemporaryGroupPortal(guest)
+                                } else {
+                                    TemporaryGroupAccessResult.Failed("CLOSE_FAILED")
+                                }
+                                working = false
+                            }
+                        },
+                        enabled = contact.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(Res.string.temp_group_portal_reopen, contact)) }
+                }
+                current != null -> GroupAccessOutcome(viewModel, guest, contact, current, onSendGroupMail)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss, enabled = !working) { Text(stringResource(Res.string.close)) }
-        },
-    )
+        }
+    }
 }
 
 @Composable

@@ -93,6 +93,10 @@
     <string name="background_animation_opacity_title">背景强度</string>
     <string name="background_animation_opacity_description">降低不透明度，使动画线条更加柔和</string>
     <string name="background_animation_opacity_apply">应用强度</string>
+    <string name="background_blur_title">背景模糊</string>
+    <string name="background_blur_description">柔化页面后方的动画</string>
+    <string name="ui_opacity_title">界面不透明度</string>
+    <string name="ui_opacity_description">背景越模糊，卡片可以越透明</string>
     <string name="background_animation_preview_unavailable">此设备上无法预览</string>
     <string name="background_animation_low_performance_warning">不建议在此设备上启用动态背景——应用可能会卡顿或崩溃。</string>
     <string name="billeterie_background_animation_title">票务背景</string>

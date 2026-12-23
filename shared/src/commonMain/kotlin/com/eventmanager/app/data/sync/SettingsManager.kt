@@ -103,6 +103,11 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_ANIMATED_BACKGROUND = "animated_background"
         private const val KEY_BACKGROUND_ANIMATION_STYLE = "background_animation_style"
         private const val KEY_BACKGROUND_ANIMATION_OPACITY = "background_animation_opacity"
+        private const val KEY_BACKGROUND_BLUR = "background_blur"
+        const val DEFAULT_BACKGROUND_BLUR = 0f
+        const val DEFAULT_UI_OPACITY = 0.95f
+        const val MIN_UI_OPACITY = 0.4f
+        private const val KEY_UI_OPACITY = "ui_opacity"
         private const val KEY_BILLETTERIE_BACKGROUND_ANIMATION_STYLE = "billeterie_background_animation_style"
         private const val KEY_BILLETTERIE_BACKGROUND_ANIMATION_OPACITY = "billeterie_background_animation_opacity"
         private const val KEY_POS_BACKGROUND_ANIMATION_STYLE = "pos_background_animation_style"
@@ -2208,6 +2213,20 @@ class SettingsManager(private val storage: AppStorage) {
             KEY_BACKGROUND_ANIMATION_OPACITY,
             opacity.coerceIn(0.05f, 1.0f),
         )
+    }
+
+    /** Blur behind the admin pages, 0 (sharp lines) to 1 (strongest blur). */
+    fun getBackgroundBlur(): Float = storage.getFloat(KEY_BACKGROUND_BLUR, DEFAULT_BACKGROUND_BLUR).coerceIn(0f, 1f)
+
+    fun setBackgroundBlur(blur: Float) {
+        storage.putFloat(KEY_BACKGROUND_BLUR, blur.coerceIn(0f, 1f))
+    }
+
+    /** Opacity of the admin cards, pills and fields over the background. */
+    fun getUiOpacity(): Float = storage.getFloat(KEY_UI_OPACITY, DEFAULT_UI_OPACITY).coerceIn(MIN_UI_OPACITY, 1f)
+
+    fun setUiOpacity(opacity: Float) {
+        storage.putFloat(KEY_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
     }
 
     fun getBilleterieBackgroundAnimationStyle(): String {

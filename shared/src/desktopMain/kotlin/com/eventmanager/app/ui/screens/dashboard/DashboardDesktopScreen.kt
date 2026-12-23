@@ -62,6 +62,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminMenu
+import com.eventmanager.app.ui.components.admin.AdminMenuItem
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.PointOfSale
 
 /**
  * The admin dashboard of the desktop app: what is happening today, and every statistic. It draws no
@@ -249,9 +253,9 @@ private fun PdfButton(showPos: Boolean, onGuestList: () -> Unit, onPos: () -> Un
         PillButton(stringResource(Res.string.dashboard_create_pdf), Icons.Default.PictureAsPdf, primary = false, modifier = Modifier.height(44.dp)) {
             if (showPos) open = true else onGuestList()
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(Res.string.dashboard_guest_list)) }, onClick = { open = false; onGuestList() })
-            DropdownMenuItem(text = { Text(stringResource(Res.string.pos_report_title)) }, onClick = { open = false; onPos() })
+        AdminMenu(expanded = open, onDismissRequest = { open = false }) {
+            AdminMenuItem(text = stringResource(Res.string.dashboard_guest_list), onClick = { open = false; onGuestList() }, icon = Icons.Outlined.Groups)
+            AdminMenuItem(text = stringResource(Res.string.pos_report_title), onClick = { open = false; onPos() }, icon = Icons.Outlined.PointOfSale)
         }
     }
 }

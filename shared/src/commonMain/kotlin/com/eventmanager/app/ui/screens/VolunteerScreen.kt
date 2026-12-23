@@ -57,6 +57,10 @@ import com.eventmanager.app.ui.utils.*
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.data.utils.formatMoney
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -236,191 +240,128 @@ fun AddVolunteerDialog(
     val scrollState = rememberScrollState()
     val isTabletDevice = isTablet()
 
-    Dialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false
-        )
+        title = if (isCompact) stringResource(Res.string.add_volunteer) else stringResource(Res.string.add_new_volunteer),
+        maxWidth = 560.dp,
+        actions = {
+            CancelAction(text = stringResource(Res.string.cancel))
+            Action(text = stringResource(Res.string.add_volunteer), onClick = {
+                close {
+
+                    val storageDate = ValidationUtils.convertDateToStorageFormat(dateOfBirth) ?: dateOfBirth
+                    onConfirm(name, abbreviation, email, phone, storageDate, selectedGender, pendingPhotoBytes, portalAccessAvailable && (portalAccessAlways || createPortalAccess))
+                }
+            }, kind = AdminButtonKind.Primary, enabled = name.isNotBlank() && abbreviation.isNotBlank() && email.isNotBlank() && phone.isNotBlank() && dateOfBirth.isNotBlank() && emailError == null && dateError == null)
+        },
     ) {
-        DialogWindowFollowsScreenSize()
-        Box(
-            modifier = Modifier
-                .then(
-                    if (isTabletDevice) {
-                        Modifier
-                            .fillMaxSize()
-                            .padding(getTabletDialogScreenEdgeInset())
-                    } else {
-                        Modifier
-                            .fillMaxWidth(0.92f)
-                            .fillMaxHeight(0.9f)
-                            .padding(16.dp)
-                    }
-                )
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text(stringResource(Res.string.full_name)) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors()
+        )
+
+        OutlinedTextField(
+            value = abbreviation,
+            onValueChange = { abbreviation = it.uppercase() },
+            label = { Text(stringResource(Res.string.last_name_abbreviation)) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(stringResource(Res.string.last_name_abbreviation_placeholder)) },
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors()
+        )
+
+        OutlinedTextField(
+            value = email,
+            onValueChange = { 
+                email = it
+                emailError = ValidationUtils.getEmailErrorMessage(it)
+            },
+            label = { Text(stringResource(Res.string.email)) },
+            placeholder = { Text(stringResource(Res.string.email_placeholder)) },
+            isError = emailError != null,
+            supportingText = emailError?.let { { Text(it) } },
+            modifier = Modifier.fillMaxWidth(),
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors()
+        )
+
+        OutlinedTextField(
+            value = phone,
+            onValueChange = { phone = it },
+            label = { Text(stringResource(Res.string.phone_number)) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors()
+        )
+
+        BirthdayDatePicker(
+            dateString = dateOfBirth,
+            onDateSelected = { 
+                dateOfBirth = it
+                dateError = ValidationUtils.getDateErrorMessage(it)
+            },
+            label = { Text(stringResource(Res.string.date_of_birth)) },
+            placeholder = { Text(stringResource(Res.string.date_of_birth_placeholder)) },
+            isError = dateError != null,
+            supportingText = dateError?.let { { Text(it) } }
+        )
+
+        // Gender Dropdown
+        @OptIn(ExperimentalMaterial3Api::class)
+        ExposedDropdownMenuBox(
+            expanded = expandedGender,
+            onExpandedChange = { expandedGender = !expandedGender },
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Card(
-                modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(16.dp)
+            OutlinedTextField(
+                value = selectedGender?.let { genderDisplayLabel(it) } ?: "",
+                onValueChange = { },
+                readOnly = true,
+                label = { Text(stringResource(Res.string.gender)) },
+                placeholder = { Text(stringResource(Res.string.select_gender)) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGender) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor(),
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors()
+            )
+
+            ExposedDropdownMenu(
+                expanded = expandedGender,
+                onDismissRequest = { expandedGender = false }
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    // Header
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isCompact) stringResource(Res.string.add_volunteer) else stringResource(Res.string.add_new_volunteer),
-                            style = if (isTabletDevice) getTabletConstrainedTitleTypography() else getResponsiveTypography(),
-                            fontWeight = FontWeight.Bold
-                        )
-                        
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
+                Gender.values().forEach { gender ->
+                    DropdownMenuItem(
+                        text = { Text(genderDisplayLabel(gender)) },
+                        onClick = {
+                            selectedGender = gender
+                            expandedGender = false
                         }
-                    }
-                    
-                    // Scrollable Content
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(scrollState)
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it },
-                            label = { Text(stringResource(Res.string.full_name)) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        OutlinedTextField(
-                            value = abbreviation,
-                            onValueChange = { abbreviation = it.uppercase() },
-                            label = { Text(stringResource(Res.string.last_name_abbreviation)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text(stringResource(Res.string.last_name_abbreviation_placeholder)) }
-                        )
-
-                        OutlinedTextField(
-                            value = email,
-                            onValueChange = { 
-                                email = it
-                                emailError = ValidationUtils.getEmailErrorMessage(it)
-                            },
-                            label = { Text(stringResource(Res.string.email)) },
-                            placeholder = { Text(stringResource(Res.string.email_placeholder)) },
-                            isError = emailError != null,
-                            supportingText = emailError?.let { { Text(it) } },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        OutlinedTextField(
-                            value = phone,
-                            onValueChange = { phone = it },
-                            label = { Text(stringResource(Res.string.phone_number)) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        BirthdayDatePicker(
-                            dateString = dateOfBirth,
-                            onDateSelected = { 
-                                dateOfBirth = it
-                                dateError = ValidationUtils.getDateErrorMessage(it)
-                            },
-                            label = { Text(stringResource(Res.string.date_of_birth)) },
-                            placeholder = { Text(stringResource(Res.string.date_of_birth_placeholder)) },
-                            isError = dateError != null,
-                            supportingText = dateError?.let { { Text(it) } }
-                        )
-
-                        // Gender Dropdown
-                        @OptIn(ExperimentalMaterial3Api::class)
-                        ExposedDropdownMenuBox(
-                            expanded = expandedGender,
-                            onExpandedChange = { expandedGender = !expandedGender },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = selectedGender?.let { genderDisplayLabel(it) } ?: "",
-                                onValueChange = { },
-                                readOnly = true,
-                                label = { Text(stringResource(Res.string.gender)) },
-                                placeholder = { Text(stringResource(Res.string.select_gender)) },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGender) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .menuAnchor()
-                            )
-                            
-                            ExposedDropdownMenu(
-                                expanded = expandedGender,
-                                onDismissRequest = { expandedGender = false }
-                            ) {
-                                Gender.values().forEach { gender ->
-                                    DropdownMenuItem(
-                                        text = { Text(genderDisplayLabel(gender)) },
-                                        onClick = {
-                                            selectedGender = gender
-                                            expandedGender = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        ProfilePhotoFormPicker(
-                            enabled = profilePhotosEnabled,
-                            currentUrl = "",
-                            name = name,
-                            pendingBytes = pendingPhotoBytes,
-                            onPicked = { pendingPhotoBytes = it },
-                            onClearPending = { pendingPhotoBytes = null },
-                        )
-
-                        if (portalAccessAvailable && !portalAccessAlways) {
-                            PortalAccessToggleRow(
-                                checked = createPortalAccess,
-                                onCheckedChange = { createPortalAccess = it },
-                                enabled = true,
-                            )
-                        }
-                    }
-                    
-                    // Action Buttons
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(stringResource(Res.string.cancel))
-                        }
-                        
-                        Button(
-                            onClick = { 
-                                val storageDate = ValidationUtils.convertDateToStorageFormat(dateOfBirth) ?: dateOfBirth
-                                onConfirm(name, abbreviation, email, phone, storageDate, selectedGender, pendingPhotoBytes, portalAccessAvailable && (portalAccessAlways || createPortalAccess)) 
-                            },
-                            enabled = name.isNotBlank() && abbreviation.isNotBlank() && 
-                                     email.isNotBlank() && phone.isNotBlank() && dateOfBirth.isNotBlank() &&
-                                     emailError == null && dateError == null,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(stringResource(Res.string.add_volunteer))
-                        }
-                    }
+                    )
                 }
             }
+        }
+
+        ProfilePhotoFormPicker(
+            enabled = profilePhotosEnabled,
+            currentUrl = "",
+            name = name,
+            pendingBytes = pendingPhotoBytes,
+            onPicked = { pendingPhotoBytes = it },
+            onClearPending = { pendingPhotoBytes = null },
+        )
+
+        if (portalAccessAvailable && !portalAccessAlways) {
+            PortalAccessToggleRow(
+                checked = createPortalAccess,
+                onCheckedChange = { createPortalAccess = it },
+                enabled = true,
+            )
         }
     }
 }
@@ -450,195 +391,132 @@ fun EditVolunteerDialog(
     val scrollState = rememberScrollState()
     val isTabletDevice = isTablet()
 
-    Dialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false
-        )
+        title = if (isCompact) stringResource(Res.string.edit_volunteer) else stringResource(Res.string.edit_volunteer_details),
+        maxWidth = 560.dp,
+        actions = {
+            CancelAction(text = stringResource(Res.string.cancel))
+            Action(text = stringResource(Res.string.update_volunteer), onClick = {
+                close {
+
+                    val storageDate = ValidationUtils.convertDateToStorageFormat(dateOfBirth) ?: dateOfBirth
+                    val updatedVolunteer = volunteer.copy(
+                        name = name,
+                        lastNameAbbreviation = abbreviation,
+                        email = email,
+                        phoneNumber = phone,
+                        dateOfBirth = storageDate,
+                        gender = selectedGender
+                    )
+                    onConfirm(updatedVolunteer)
+                    pendingPhotoBytes?.let { viewModel?.uploadProfilePhotoForVolunteer(updatedVolunteer, it) }
+                }
+            }, kind = AdminButtonKind.Primary, enabled = name.isNotBlank() && abbreviation.isNotBlank() && email.isNotBlank() && phone.isNotBlank() && dateOfBirth.isNotBlank() && emailError == null && dateError == null)
+        },
     ) {
-        DialogWindowFollowsScreenSize()
-        Box(
-            modifier = Modifier
-                .then(
-                    if (isTabletDevice) {
-                        Modifier
-                            .fillMaxSize()
-                            .padding(getTabletDialogScreenEdgeInset())
-                    } else {
-                        Modifier
-                            .fillMaxWidth(0.92f)
-                            .fillMaxHeight(0.9f)
-                            .padding(16.dp)
-                    }
-                )
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text(stringResource(Res.string.full_name)) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors()
+        )
+
+        OutlinedTextField(
+            value = abbreviation,
+            onValueChange = { abbreviation = it.uppercase() },
+            label = { Text(stringResource(Res.string.last_name_abbreviation)) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(stringResource(Res.string.last_name_abbreviation_placeholder)) },
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors()
+        )
+
+        OutlinedTextField(
+            value = email,
+            onValueChange = { 
+                email = it
+                emailError = ValidationUtils.getEmailErrorMessage(it)
+            },
+            label = { Text(stringResource(Res.string.email)) },
+            placeholder = { Text(stringResource(Res.string.email_placeholder)) },
+            isError = emailError != null,
+            supportingText = emailError?.let { { Text(it) } },
+            modifier = Modifier.fillMaxWidth(),
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors()
+        )
+
+        OutlinedTextField(
+            value = phone,
+            onValueChange = { phone = it },
+            label = { Text(stringResource(Res.string.phone_number)) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors()
+        )
+
+        BirthdayDatePicker(
+            dateString = dateOfBirth,
+            onDateSelected = { 
+                dateOfBirth = it
+                dateError = ValidationUtils.getDateErrorMessage(it)
+            },
+            label = { Text(stringResource(Res.string.date_of_birth)) },
+            placeholder = { Text(stringResource(Res.string.date_of_birth_placeholder)) },
+            isError = dateError != null,
+            supportingText = dateError?.let { { Text(it) } }
+        )
+
+        // Gender Dropdown
+        @OptIn(ExperimentalMaterial3Api::class)
+        ExposedDropdownMenuBox(
+            expanded = expandedGender,
+            onExpandedChange = { expandedGender = !expandedGender },
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Card(
-                modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(16.dp)
+            OutlinedTextField(
+                value = selectedGender?.let { genderDisplayLabel(it) } ?: "",
+                onValueChange = { },
+                readOnly = true,
+                label = { Text(stringResource(Res.string.gender)) },
+                placeholder = { Text(stringResource(Res.string.select_gender)) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGender) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor(),
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors()
+            )
+
+            ExposedDropdownMenu(
+                expanded = expandedGender,
+                onDismissRequest = { expandedGender = false }
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    // Header
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isCompact) stringResource(Res.string.edit_volunteer) else stringResource(Res.string.edit_volunteer_details),
-                        style = if (isTabletDevice) getTabletConstrainedTitleTypography() else getResponsiveTypography(),
-                        fontWeight = FontWeight.Bold
-                    )
-                    
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
-                    }
-                }
-                
-                // Scrollable Content
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)
-                ) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text(stringResource(Res.string.full_name)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = abbreviation,
-                        onValueChange = { abbreviation = it.uppercase() },
-                        label = { Text(stringResource(Res.string.last_name_abbreviation)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(stringResource(Res.string.last_name_abbreviation_placeholder)) }
-                    )
-
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { 
-                            email = it
-                            emailError = ValidationUtils.getEmailErrorMessage(it)
-                        },
-                        label = { Text(stringResource(Res.string.email)) },
-                        placeholder = { Text(stringResource(Res.string.email_placeholder)) },
-                        isError = emailError != null,
-                        supportingText = emailError?.let { { Text(it) } },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text(stringResource(Res.string.phone_number)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    BirthdayDatePicker(
-                        dateString = dateOfBirth,
-                        onDateSelected = { 
-                            dateOfBirth = it
-                            dateError = ValidationUtils.getDateErrorMessage(it)
-                        },
-                        label = { Text(stringResource(Res.string.date_of_birth)) },
-                        placeholder = { Text(stringResource(Res.string.date_of_birth_placeholder)) },
-                        isError = dateError != null,
-                        supportingText = dateError?.let { { Text(it) } }
-                    )
-
-                    // Gender Dropdown
-                    @OptIn(ExperimentalMaterial3Api::class)
-                    ExposedDropdownMenuBox(
-                        expanded = expandedGender,
-                        onExpandedChange = { expandedGender = !expandedGender },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        OutlinedTextField(
-                            value = selectedGender?.let { genderDisplayLabel(it) } ?: "",
-                            onValueChange = { },
-                            readOnly = true,
-                            label = { Text(stringResource(Res.string.gender)) },
-                            placeholder = { Text(stringResource(Res.string.select_gender)) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGender) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor()
-                        )
-                        
-                        ExposedDropdownMenu(
-                            expanded = expandedGender,
-                            onDismissRequest = { expandedGender = false }
-                        ) {
-                            Gender.values().forEach { gender ->
-                                DropdownMenuItem(
-                                    text = { Text(genderDisplayLabel(gender)) },
-                                    onClick = {
-                                        selectedGender = gender
-                                        expandedGender = false
-                                    }
-                                )
-                            }
+                Gender.values().forEach { gender ->
+                    DropdownMenuItem(
+                        text = { Text(genderDisplayLabel(gender)) },
+                        onClick = {
+                            selectedGender = gender
+                            expandedGender = false
                         }
-                    }
-
-                    ProfilePhotoFormPicker(
-                            enabled = rememberProfilePhotosUploadEnabled(viewModel),
-                            currentUrl = volunteer.profilePhotoUrl,
-                            currentPath = volunteer.resolvedProfilePhotoPath(),
-                            name = name,
-                            pendingBytes = pendingPhotoBytes,
-                            onPicked = { pendingPhotoBytes = it },
-                            onClearPending = { pendingPhotoBytes = null },
-                            onRemoveExisting = { viewModel?.removeProfilePhotoForVolunteer(volunteer) },
                     )
-                }
-                    
-                // Action Buttons
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(stringResource(Res.string.cancel))
-                    }
-                    
-                    Button(
-                        onClick = { 
-                            val storageDate = ValidationUtils.convertDateToStorageFormat(dateOfBirth) ?: dateOfBirth
-                            val updatedVolunteer = volunteer.copy(
-                                name = name,
-                                lastNameAbbreviation = abbreviation,
-                                email = email,
-                                phoneNumber = phone,
-                                dateOfBirth = storageDate,
-                                gender = selectedGender
-                            )
-                            onConfirm(updatedVolunteer)
-                            pendingPhotoBytes?.let { viewModel?.uploadProfilePhotoForVolunteer(updatedVolunteer, it) }
-                        },
-                        enabled = name.isNotBlank() && abbreviation.isNotBlank() && 
-                                 email.isNotBlank() && phone.isNotBlank() && dateOfBirth.isNotBlank() &&
-                                 emailError == null && dateError == null,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(stringResource(Res.string.update_volunteer))
-                    }
-                }
                 }
             }
         }
+
+        ProfilePhotoFormPicker(
+                enabled = rememberProfilePhotosUploadEnabled(viewModel),
+                currentUrl = volunteer.profilePhotoUrl,
+                currentPath = volunteer.resolvedProfilePhotoPath(),
+                name = name,
+                pendingBytes = pendingPhotoBytes,
+                onPicked = { pendingPhotoBytes = it },
+                onClearPending = { pendingPhotoBytes = null },
+                onRemoveExisting = { viewModel?.removeProfilePhotoForVolunteer(volunteer) },
+        )
     }
 }
 

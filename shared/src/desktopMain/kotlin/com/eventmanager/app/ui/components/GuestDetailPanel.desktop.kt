@@ -31,6 +31,12 @@ import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.utils.getVenueDisplayString
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.material.icons.outlined.Delete
 
 @Composable
 actual fun GuestDetailPanel(
@@ -227,14 +233,15 @@ actual fun GuestDetailPanel(
     }
 
     if (showNoEmailStaff) {
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = { showNoEmailStaff = false },
-            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text(stringResource(Res.string.email_no_email_title), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(Res.string.email_no_email_guest_staff_message)) },
-            confirmButton = {
-                TextButton(onClick = { showNoEmailStaff = false }) { Text(stringResource(Res.string.ok)) }
-            }
-        )
+            title = stringResource(Res.string.email_no_email_title),
+            icon = Icons.Default.Warning,
+            actions = {
+                Action(text = stringResource(Res.string.ok), onClick = { close { showNoEmailStaff = false } }, kind = AdminButtonKind.Primary)
+            },
+        ) {
+            Text(stringResource(Res.string.email_no_email_guest_staff_message))
+        }
     }
 }

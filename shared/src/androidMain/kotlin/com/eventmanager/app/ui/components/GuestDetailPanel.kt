@@ -68,6 +68,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import androidx.compose.material.icons.outlined.Delete
+import com.eventmanager.app.ui.components.admin.AdminChoiceTile
 
 @Composable
 private fun getStringResource(@StringRes stringRes: Int, vararg args: Any): String {
@@ -373,44 +380,14 @@ actual fun GuestDetailPanel(
 
     // Email Input Dialog (for guests without email)
     if (showEmailInputDialog) {
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = { showEmailInputDialog = false },
-            icon = {
-                Icon(
-                    Icons.Default.Email,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = {
-                Text(
-                    text = getStringResource(R.string.guest_email_input_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        text = getStringResource(R.string.guest_email_input_message),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    
-                    OutlinedTextField(
-                        value = emailInputValue,
-                        onValueChange = { emailInputValue = it },
-                        label = { Text(getStringResource(R.string.guest_email)) },
-                        placeholder = { Text("example@email.com") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
+            title = getStringResource(R.string.guest_email_input_title),
+            icon = Icons.Default.Email,
+            actions = {
+                CancelAction(text = getStringResource(R.string.cancel))
+                Action(text = getStringResource(R.string.continue_button), onClick = {
+                    close {
                         if (emailInputValue.isNotBlank() && emailInputValue.contains("@")) {
                             showEmailInputDialog = false
                             // Only the artist address is worth keeping; a one-off recipient is not.
@@ -419,18 +396,30 @@ actual fun GuestDetailPanel(
                             }
                             showEmailConfirmDialog = true
                         }
-                    },
-                    enabled = emailInputValue.isNotBlank() && emailInputValue.contains("@")
-                ) {
-                    Text(getStringResource(R.string.continue_button))
-                }
+                    }
+                }, kind = AdminButtonKind.Primary, enabled = emailInputValue.isNotBlank() && emailInputValue.contains("@"))
             },
-            dismissButton = {
-                TextButton(onClick = { showEmailInputDialog = false }) {
-                    Text(getStringResource(R.string.cancel))
-                }
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = getStringResource(R.string.guest_email_input_message),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                OutlinedTextField(
+                    value = emailInputValue,
+                    onValueChange = { emailInputValue = it },
+                    label = { Text(getStringResource(R.string.guest_email)) },
+                    placeholder = { Text("example@email.com") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors()
+                )
             }
-        )
+        }
     }
     
     // Email Confirmation Dialog
@@ -902,176 +891,109 @@ actual fun GuestDetailPanel(
             }
         }
         
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = { showEmailConfirmDialog = false },
-            icon = {
-                Icon(
-                    Icons.Default.Email,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
+            title = getStringResource(R.string.email_confirm_send_title),
+            icon = Icons.Default.Email,
+            actions = {
+                CancelAction(text = getStringResource(R.string.cancel))
+
             },
-            title = {
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 Text(
-                    text = getStringResource(R.string.email_confirm_send_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    text = getStringResource(R.string.email_confirm_send_message, targetEmail),
+                    style = MaterialTheme.typography.bodyMedium
                 )
-            },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        text = getStringResource(R.string.email_confirm_send_message, targetEmail),
-                        style = MaterialTheme.typography.bodyMedium
+
+                HorizontalDivider()
+
+                // Manual send — admin only (Billeterie: Gmail API only)
+                if (!readOnly) {
+                    AdminChoiceTile(
+                        icon = Icons.AutoMirrored.Filled.Send,
+                        title = getStringResource(R.string.email_send_manual),
+                        description = getStringResource(R.string.email_send_manual_description),
+                        onClick = {
+                            showEmailConfirmDialog = false
+                            sendGuestEmailManually(emailContext, settingsManager, guest, targetEmail)
+                        },
+                        tone = AdminTone.Neutral,
                     )
-                    
-                    HorizontalDivider()
-                    
-                    // Manual send — admin only (Billeterie: Gmail API only)
-                    if (!readOnly) {
-                        OutlinedButton(
-                            onClick = {
-                                showEmailConfirmDialog = false
-                                sendGuestEmailManually(emailContext, settingsManager, guest, targetEmail)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(8.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = getStringResource(R.string.email_send_manual),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Text(
-                                    text = getStringResource(R.string.email_send_manual_description),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                    
-                    // API Send Option (only if authenticated)
-                    if (isGmailAuthenticated || siteAvailable) {
-                        Button(
-                            onClick = {
-                                isSendingEmail = true
-                                coroutineScope.launch {
-                                    sendGuestEmailViaApi(
-                                        emailContext,
-                                        settingsManager,
-                                        gmailAuthService,
-                                        gmailSendService,
-                                        guest,
-                                        targetEmail,
-                                        onSuccess = {
-                                            isSendingEmail = false
-                                            showEmailConfirmDialog = false
-                                        }
-                                    )
-                                    isSendingEmail = false
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !isSendingEmail
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(8.dp)
-                            ) {
-                                if (isSendingEmail) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp),
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        strokeWidth = 2.dp
-                                    )
-                                } else {
-                                    Icon(Icons.Default.CloudUpload, contentDescription = null)
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = if (isSendingEmail) getStringResource(R.string.email_sending) else if (isGmailAuthenticated) getStringResource(R.string.email_send_api) else getStringResource(R.string.email_send_site),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Text(
-                                    text = if (isGmailAuthenticated) getStringResource(R.string.email_send_api_description) else getStringResource(R.string.email_send_site_description),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
-                                )
-                            }
-                        }
-                    } else {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    Icons.Default.Info,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = getStringResource(R.string.email_api_not_authenticated),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
                 }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showEmailConfirmDialog = false }) {
-                    Text(getStringResource(R.string.cancel))
+
+                // API Send Option (only if authenticated)
+                if (isGmailAuthenticated || siteAvailable) {
+                    AdminChoiceTile(
+                        icon = Icons.Default.CloudUpload,
+                        title = if (isSendingEmail) getStringResource(R.string.email_sending) else if (isGmailAuthenticated) getStringResource(R.string.email_send_api) else getStringResource(R.string.email_send_site),
+                        description = if (isGmailAuthenticated) getStringResource(R.string.email_send_api_description) else getStringResource(R.string.email_send_site_description),
+                        onClick = {
+                            isSendingEmail = true
+                            coroutineScope.launch {
+                                sendGuestEmailViaApi(
+                                    emailContext,
+                                    settingsManager,
+                                    gmailAuthService,
+                                    gmailSendService,
+                                    guest,
+                                    targetEmail,
+                                    onSuccess = {
+                                        isSendingEmail = false
+                                        showEmailConfirmDialog = false
+                                    }
+                                )
+                                isSendingEmail = false
+                            }
+                        },
+                        enabled = !isSendingEmail,
+                    )
+                } else {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                Icons.Default.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = getStringResource(R.string.email_api_not_authenticated),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 
     if (showGuestNoEmailStaffDialog) {
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = { showGuestNoEmailStaffDialog = false },
-            icon = {
-                Icon(
-                    Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
+            title = getStringResource(R.string.email_no_email_title),
+            icon = Icons.Default.Warning,
+            actions = {
+                Action(text = getStringResource(R.string.ok), onClick = { close { showGuestNoEmailStaffDialog = false } }, kind = AdminButtonKind.Primary)
             },
-            title = {
-                Text(
-                    text = getStringResource(R.string.email_no_email_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = getStringResource(R.string.email_no_email_guest_staff_message),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showGuestNoEmailStaffDialog = false }) {
-                    Text(getStringResource(R.string.ok))
-                }
-            }
-        )
+        ) {
+            Text(
+                text = getStringResource(R.string.email_no_email_guest_staff_message),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }
 

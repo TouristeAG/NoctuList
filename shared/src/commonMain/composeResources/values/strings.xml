@@ -94,6 +94,10 @@
     <string name="background_animation_opacity_title">Background intensity</string>
     <string name="background_animation_opacity_description">Lower the opacity to make animated lines more subtle</string>
     <string name="background_animation_opacity_apply">Apply intensity</string>
+    <string name="background_blur_title">Background blur</string>
+    <string name="background_blur_description">Softens the animation behind the pages</string>
+    <string name="ui_opacity_title">Interface opacity</string>
+    <string name="ui_opacity_description">With more blur, cards can be more see-through</string>
     <string name="background_animation_preview_unavailable">Preview unavailable on this device</string>
     <string name="background_animation_low_performance_warning">Enabling an animated background is not recommended on this device — it may freeze or crash the app.</string>
     <string name="billeterie_background_animation_title">Billeterie background</string>

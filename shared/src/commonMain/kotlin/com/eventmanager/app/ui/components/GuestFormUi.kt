@@ -116,6 +116,14 @@ import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import com.eventmanager.app.utils.QRCodeUtils
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import com.eventmanager.app.ui.components.admin.AdminDialog
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminFieldShape
+import com.eventmanager.app.ui.components.admin.adminTextFieldColors
+import com.eventmanager.app.ui.components.admin.AdminChoiceTile
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import androidx.compose.material.icons.outlined.Delete
 
 /** Amber used for spent temporary-guest entries and pending form reviews. */
 val GuestFormPendingAmber = Color(0xFF8D6E00)
@@ -405,210 +413,18 @@ fun GuestFormCreatorDialog(
         return
     }
 
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    if (editing != null) Res.string.guest_form_edit_title
-                    else Res.string.guest_form_create_title,
-                ),
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                EventDatePickerField(
-                    selectedDateMillis = eventDateMillis,
-                    onDateSelected = { eventDateMillis = it },
-                )
-                OutlinedTextField(
-                    value = eventName,
-                    onValueChange = { eventName = it },
-                    label = { Text(stringResource(Res.string.guest_form_event_name)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = artistName,
-                    onValueChange = { artistName = it },
-                    label = { Text(stringResource(Res.string.guest_form_artist)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                TemporaryGuestVenueDropdown(
-                    venues = venues,
-                    selectedVenueName = venueName,
-                    onVenueSelected = { picked ->
-                        venueName = picked
-                        offeredIds = VenueAccessCatalog.forVenue(venueAccesses, picked.orEmpty())
-                            .map { it.id }
-                            .toSet()
-                        accessMaxRequests = emptyMap()
-                    },
-                )
-                Text(
-                    stringResource(Res.string.guest_form_offered_access),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                when {
-                    venueName.isNullOrBlank() -> {
-                        Text(
-                            stringResource(Res.string.guest_form_offered_access_pick_venue),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    venueAccessesForVenue.isEmpty() -> {
-                        Text(
-                            stringResource(Res.string.guest_form_offered_access_empty),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    else -> {
-                        GuestFormOfferedAccessQuotaEditor(
-                            venueAccesses = venueAccessesForVenue,
-                            offeredIds = offeredIds,
-                            accessMaxRequests = accessMaxRequests,
-                            maxGuests = parsedMaxGuests,
-                            onToggleAccess = { id ->
-                                offeredIds = if (offeredIds.contains(id)) {
-                                    offeredIds - id
-                                } else {
-                                    offeredIds + id
-                                }
-                            },
-                            onMaxRequestsChange = { id, raw ->
-                                accessMaxRequests = accessMaxRequests + (id to raw)
-                            },
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = maxGuests,
-                    onValueChange = { maxGuests = it.filter(Char::isDigit).take(3) },
-                    label = { Text(stringResource(Res.string.guest_form_max_guests)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            stringResource(Res.string.guest_form_allow_multiple),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            stringResource(Res.string.guest_form_allow_multiple_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = allowMultipleResponses,
-                        onCheckedChange = { allowMultipleResponses = it },
-                        enabled = editing == null,
-                    )
-                }
-                Text(
-                    stringResource(Res.string.guest_form_expiry_label),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                GuestFormExpiryPicker(
-                    selected = expiryMode,
-                    onSelected = { expiryMode = it },
-                )
-                if (expiryMode == GuestFormExpiry.MANUAL) {
-                    EventDatePickerField(
-                        selectedDateMillis = manualExpiry,
-                        onDateSelected = { manualExpiry = it },
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(Res.string.guest_form_ask_email),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = askEmail,
-                        onCheckedChange = { askEmail = it },
-                    )
-                }
-                if (askEmail) {
-                    OutlinedTextField(
-                        value = prefillEmail,
-                        onValueChange = { prefillEmail = it },
-                        label = { Text(stringResource(Res.string.guest_form_prefill_email)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(Res.string.guest_form_ask_phone),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = askPhone,
-                        onCheckedChange = { askPhone = it },
-                    )
-                }
-                if (askPhone) {
-                    OutlinedTextField(
-                        value = prefillPhone,
-                        onValueChange = { prefillPhone = it },
-                        label = { Text(stringResource(Res.string.guest_form_prefill_phone)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                }
-                GuestFormInstitutionLogoSection(
-                    logoBase64 = institutionLogo,
-                    included = showInstitutionLogo && hasInstitutionLogo,
-                    onIncludedChange = { showInstitutionLogo = it },
-                    shape = institutionLogoShape,
-                    onShapeChange = { institutionLogoShape = it },
-                    invert = institutionLogoInvert,
-                    onInvertChange = { institutionLogoInvert = it },
-                )
-                GuestFormGuestLogoSection(
-                    currentUri = guestLogoUri,
-                    onPicked = { guestLogoUri = it },
-                    onClear = { guestLogoUri = "" },
-                    shape = guestLogoShape,
-                    onShapeChange = { guestLogoShape = it },
-                    invert = guestLogoInvert,
-                    onInvertChange = { guestLogoInvert = it },
-                )
-                GuestFormFieldLabelsSection(
-                    labels = fieldLabels,
-                    onLabelChange = { key, value ->
-                        fieldLabels = fieldLabels + (key to value)
-                    },
-                )
-            }
-        },
-        confirmButton = {
-            Button(
+        title = stringResource(if (editing != null) Res.string.guest_form_edit_title else Res.string.guest_form_create_title),
+        scrollable = false,
+        actions = {
+            CancelAction(text = stringResource(Res.string.cancel))
+            Action(
+                text = stringResource(if (editing != null) Res.string.guest_form_save_action else Res.string.guest_form_create_action),
                 onClick = {
-                    val date = eventDateMillis ?: return@Button
+                    val date = eventDateMillis ?: return@Action
                     val artist = artistName.trim()
-                    if (artist.isEmpty()) return@Button
+                    if (artist.isEmpty()) return@Action
                     val accessCaps = offeredIds.associateWith { id ->
                         accessMaxRequests[id]?.toIntOrNull() ?: 0
                     }
@@ -666,21 +482,206 @@ fun GuestFormCreatorDialog(
                     }
                 },
                 enabled = !artistName.isBlank() && eventDateMillis != null,
+            )
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            EventDatePickerField(
+                selectedDateMillis = eventDateMillis,
+                onDateSelected = { eventDateMillis = it },
+            )
+            OutlinedTextField(
+                value = eventName,
+                onValueChange = { eventName = it },
+                label = { Text(stringResource(Res.string.guest_form_event_name)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = AdminFieldShape,
+                colors = adminTextFieldColors(),
+            )
+            OutlinedTextField(
+                value = artistName,
+                onValueChange = { artistName = it },
+                label = { Text(stringResource(Res.string.guest_form_artist)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = AdminFieldShape,
+                colors = adminTextFieldColors(),
+            )
+            TemporaryGuestVenueDropdown(
+                venues = venues,
+                selectedVenueName = venueName,
+                onVenueSelected = { picked ->
+                    venueName = picked
+                    offeredIds = VenueAccessCatalog.forVenue(venueAccesses, picked.orEmpty())
+                        .map { it.id }
+                        .toSet()
+                    accessMaxRequests = emptyMap()
+                },
+            )
+            Text(
+                stringResource(Res.string.guest_form_offered_access),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            when {
+                venueName.isNullOrBlank() -> {
+                    Text(
+                        stringResource(Res.string.guest_form_offered_access_pick_venue),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                venueAccessesForVenue.isEmpty() -> {
+                    Text(
+                        stringResource(Res.string.guest_form_offered_access_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                else -> {
+                    GuestFormOfferedAccessQuotaEditor(
+                        venueAccesses = venueAccessesForVenue,
+                        offeredIds = offeredIds,
+                        accessMaxRequests = accessMaxRequests,
+                        maxGuests = parsedMaxGuests,
+                        onToggleAccess = { id ->
+                            offeredIds = if (offeredIds.contains(id)) {
+                                offeredIds - id
+                            } else {
+                                offeredIds + id
+                            }
+                        },
+                        onMaxRequestsChange = { id, raw ->
+                            accessMaxRequests = accessMaxRequests + (id to raw)
+                        },
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = maxGuests,
+                onValueChange = { maxGuests = it.filter(Char::isDigit).take(3) },
+                label = { Text(stringResource(Res.string.guest_form_max_guests)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = AdminFieldShape,
+                colors = adminTextFieldColors(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    stringResource(
-                        if (editing != null) Res.string.guest_form_save_action
-                        else Res.string.guest_form_create_action,
-                    ),
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(Res.string.guest_form_allow_multiple),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        stringResource(Res.string.guest_form_allow_multiple_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = allowMultipleResponses,
+                    onCheckedChange = { allowMultipleResponses = it },
+                    enabled = editing == null,
                 )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
+            Text(
+                stringResource(Res.string.guest_form_expiry_label),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            GuestFormExpiryPicker(
+                selected = expiryMode,
+                onSelected = { expiryMode = it },
+            )
+            if (expiryMode == GuestFormExpiry.MANUAL) {
+                EventDatePickerField(
+                    selectedDateMillis = manualExpiry,
+                    onDateSelected = { manualExpiry = it },
+                )
             }
-        },
-    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(Res.string.guest_form_ask_email),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = askEmail,
+                    onCheckedChange = { askEmail = it },
+                )
+            }
+            if (askEmail) {
+                OutlinedTextField(
+                    value = prefillEmail,
+                    onValueChange = { prefillEmail = it },
+                    label = { Text(stringResource(Res.string.guest_form_prefill_email)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors(),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(Res.string.guest_form_ask_phone),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = askPhone,
+                    onCheckedChange = { askPhone = it },
+                )
+            }
+            if (askPhone) {
+                OutlinedTextField(
+                    value = prefillPhone,
+                    onValueChange = { prefillPhone = it },
+                    label = { Text(stringResource(Res.string.guest_form_prefill_phone)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors(),
+                )
+            }
+            GuestFormInstitutionLogoSection(
+                logoBase64 = institutionLogo,
+                included = showInstitutionLogo && hasInstitutionLogo,
+                onIncludedChange = { showInstitutionLogo = it },
+                shape = institutionLogoShape,
+                onShapeChange = { institutionLogoShape = it },
+                invert = institutionLogoInvert,
+                onInvertChange = { institutionLogoInvert = it },
+            )
+            GuestFormGuestLogoSection(
+                currentUri = guestLogoUri,
+                onPicked = { guestLogoUri = it },
+                onClear = { guestLogoUri = "" },
+                shape = guestLogoShape,
+                onShapeChange = { guestLogoShape = it },
+                invert = guestLogoInvert,
+                onInvertChange = { guestLogoInvert = it },
+            )
+            GuestFormFieldLabelsSection(
+                labels = fieldLabels,
+                onLabelChange = { key, value ->
+                    fieldLabels = fieldLabels + (key to value)
+                },
+            )
+        }
+    }
 }
 
 @Composable
@@ -791,6 +792,8 @@ private fun GuestFormFieldLabelField(
         modifier = Modifier.fillMaxWidth(),
         singleLine = singleLine,
         minLines = minLines,
+        shape = AdminFieldShape,
+        colors = adminTextFieldColors(),
     )
 }
 
@@ -833,6 +836,8 @@ private fun GuestFormOfferedAccessQuotaEditor(
                     },
                     modifier = fieldModifier,
                     singleLine = true,
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors(),
                 )
         }
         Column(
@@ -1136,44 +1141,41 @@ fun GuestFormLinkDialog(
     val qr: ImageBitmap? = remember(url) {
         if (url.isBlank()) null else QRCodeUtils.generateQrImageBitmap(url, 420)
     }
-    AlertDialog(
+    AdminDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.guest_form_link_title)) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    stringResource(
-                        if (allowMultipleResponses) {
-                            Res.string.guest_form_link_body_multi
-                        } else {
-                            Res.string.guest_form_link_body
-                        },
-                        artistName,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
+        title = stringResource(Res.string.guest_form_link_title),
+        actions = {
+            Action(text = stringResource(Res.string.close), onClick = { close { onDismiss() } }, kind = AdminButtonKind.Primary)
+        },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                stringResource(
+                    if (allowMultipleResponses) {
+                        Res.string.guest_form_link_body_multi
+                    } else {
+                        Res.string.guest_form_link_body
+                    },
+                    artistName,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            qr?.let {
+                Image(
+                    bitmap = it,
+                    contentDescription = null,
+                    modifier = Modifier.size(200.dp),
                 )
-                qr?.let {
-                    Image(
-                        bitmap = it,
-                        contentDescription = null,
-                        modifier = Modifier.size(200.dp),
-                    )
-                }
-                if (url.isNotBlank()) {
-                    CopyableUrlBox(url = url)
-                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.close))
+            if (url.isNotBlank()) {
+                CopyableUrlBox(url = url)
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1202,6 +1204,8 @@ internal fun CopyableUrlBox(
                 )
             }
         },
+        shape = AdminFieldShape,
+        colors = adminTextFieldColors(),
     )
 }
 
@@ -1335,43 +1339,10 @@ fun GuestFormReviewDialog(
     var overLimit by remember(form) { mutableStateOf(false) }
 
     if (removal) {
-        AlertDialog(
+        AdminDialog(
             onDismissRequest = onDismiss,
-            title = { Text(stringResource(Res.string.portal_invites_review_remove, form.artistName)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(Res.string.portal_invites_from_portal, template?.prefillEmail.orEmpty()),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (template == null) {
-                        Text(stringResource(Res.string.portal_invites_list_gone), color = MaterialTheme.colorScheme.error)
-                    } else if (targets.first.isEmpty() && targets.second.isEmpty()) {
-                        Text(stringResource(Res.string.guest_form_review_empty))
-                    }
-                    targets.first.forEach { g ->
-                        Text("${g.name} ${g.lastNameAbbreviation}".trim(), style = MaterialTheme.typography.bodyMedium)
-                    }
-                    targets.second.forEach { g ->
-                        Text(
-                            stringResource(Res.string.portal_invites_entry_used_stays, "${g.name} ${g.lastNameAbbreviation}".trim()),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.acceptGuestFormRemoval(form)
-                        onDismiss()
-                    },
-                    enabled = template != null && targets.first.isNotEmpty(),
-                ) { Text(stringResource(Res.string.guest_form_review_accept)) }
-            },
-            dismissButton = {
+            title = stringResource(Res.string.portal_invites_review_remove, form.artistName),
+            actions = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(
                         onClick = {
@@ -1382,128 +1353,149 @@ fun GuestFormReviewDialog(
                     ) { Text(stringResource(Res.string.guest_form_review_reject)) }
                     TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
                 }
+                Action(text = stringResource(Res.string.guest_form_review_accept), onClick = {
+                    close {
+                        viewModel.acceptGuestFormRemoval(form)
+                        onDismiss()
+                    }
+                }, kind = AdminButtonKind.Primary, enabled = template != null && targets.first.isNotEmpty())
             },
-        )
-        return
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.guest_form_review_title, form.artistName)) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (template != null) {
-                    Text(
-                        stringResource(Res.string.portal_invites_from_portal, template.prefillEmail),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (overLimit) {
-                    Text(
-                        stringResource(Res.string.portal_invites_over_limit),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (form.isResponseChild && template == null) {
-                    Text(
-                        stringResource(Res.string.guest_form_review_response_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (!form.eventName.isBlank()) {
-                    Text(form.eventName, style = MaterialTheme.typography.titleSmall)
-                }
-                if (!form.venueName.isBlank()) {
-                    Text(form.venueName, style = MaterialTheme.typography.bodySmall)
-                }
-                if (form.askEmail) {
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text(stringResource(Res.string.temp_guest_contact_email_label)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                }
-                if (form.askPhone) {
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text(stringResource(Res.string.temp_guest_contact_phone_label)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                }
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text(stringResource(Res.string.notes)) },
-                    modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(Res.string.portal_invites_from_portal, template?.prefillEmail.orEmpty()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (people.isEmpty()) {
+                if (template == null) {
+                    Text(stringResource(Res.string.portal_invites_list_gone), color = MaterialTheme.colorScheme.error)
+                } else if (targets.first.isEmpty() && targets.second.isEmpty()) {
                     Text(stringResource(Res.string.guest_form_review_empty))
                 }
-                people.forEachIndexed { index, person ->
-                    GuestFormReviewPersonCard(
-                        index = index,
-                        person = person,
-                        offered = offered,
-                        onChange = { updated ->
-                            people = people.toMutableList().also { it[index] = updated }
-                        },
-                        onRemove = {
-                            people = people.toMutableList().also { it.removeAt(index) }
-                        },
+                targets.first.forEach { g ->
+                    Text("${g.name} ${g.lastNameAbbreviation}".trim(), style = MaterialTheme.typography.bodyMedium)
+                }
+                targets.second.forEach { g ->
+                    Text(
+                        stringResource(Res.string.portal_invites_entry_used_stays, "${g.name} ${g.lastNameAbbreviation}".trim()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-        },
-        confirmButton = {
-            Button(
+        }
+        return
+    }
+
+    AdminDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.guest_form_review_title, form.artistName),
+        scrollable = false,
+        actions = {
+            Action(
+                text = stringResource(Res.string.guest_form_review_reject),
+                onClick = { close { viewModel.rejectGuestForm(form); onDismiss() } },
+                kind = AdminButtonKind.Danger,
+                icon = Icons.Default.Close,
+            )
+            CancelAction()
+            Action(
+                text = stringResource(Res.string.guest_form_review_accept),
                 onClick = {
                     val entries = people
                         .map { ManualTemporaryGuestEntry(it.name.trim(), it.requestedAccessIds) }
                         .filter { it.name.isNotEmpty() }
-                    if (entries.isEmpty()) return@Button
-                    if (viewModel.acceptGuestForm(form, entries, email, phone, notes)) onDismiss()
-                    else overLimit = template != null
+                    if (entries.isNotEmpty()) {
+                        if (viewModel.acceptGuestForm(form, entries, email, phone, notes)) close { onDismiss() }
+                        else { overLimit = template != null; shake() }
+                    }
                 },
                 enabled = people.any { it.name.isNotBlank() },
-            ) {
-                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(Res.string.guest_form_review_accept))
-            }
+                icon = Icons.Default.Check,
+            )
         },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(
-                    onClick = {
-                        viewModel.rejectGuestForm(form)
-                        onDismiss()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (template != null) {
+                Text(
+                    stringResource(Res.string.portal_invites_from_portal, template.prefillEmail),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (overLimit) {
+                Text(
+                    stringResource(Res.string.portal_invites_over_limit),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (form.isResponseChild && template == null) {
+                Text(
+                    stringResource(Res.string.guest_form_review_response_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (!form.eventName.isBlank()) {
+                Text(form.eventName, style = MaterialTheme.typography.titleSmall)
+            }
+            if (!form.venueName.isBlank()) {
+                Text(form.venueName, style = MaterialTheme.typography.bodySmall)
+            }
+            if (form.askEmail) {
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text(stringResource(Res.string.temp_guest_contact_email_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors(),
+                )
+            }
+            if (form.askPhone) {
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = { phone = it },
+                    label = { Text(stringResource(Res.string.temp_guest_contact_phone_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors(),
+                )
+            }
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text(stringResource(Res.string.notes)) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = AdminFieldShape,
+                colors = adminTextFieldColors(),
+            )
+            if (people.isEmpty()) {
+                Text(stringResource(Res.string.guest_form_review_empty))
+            }
+            people.forEachIndexed { index, person ->
+                GuestFormReviewPersonCard(
+                    index = index,
+                    person = person,
+                    offered = offered,
+                    onChange = { updated ->
+                        people = people.toMutableList().also { it[index] = updated }
                     },
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(Res.string.guest_form_review_reject))
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(Res.string.cancel))
-                }
+                    onRemove = {
+                        people = people.toMutableList().also { it.removeAt(index) }
+                    },
+                )
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1531,6 +1523,8 @@ private fun GuestFormReviewPersonCard(
                     label = { Text(stringResource(Res.string.guest_form_person_n, index + 1)) },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
+                    shape = AdminFieldShape,
+                    colors = adminTextFieldColors(),
                 )
                 IconButton(onClick = onRemove) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.delete))
