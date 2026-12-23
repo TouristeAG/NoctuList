@@ -393,7 +393,6 @@ actual fun AppRootContent(
                         AppBackgroundAnimation(
                             style = backgroundAnimationStyle,
                             opacity = backgroundAnimationOpacity,
-                            blur = com.eventmanager.app.ui.platform.AppAppearanceState.backgroundBlur,
                             settingsManager = settingsManager,
                             isDesktop = true,
                         )
