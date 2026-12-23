@@ -1309,6 +1309,10 @@ actual fun SettingsScreen(
                         settingsManager.setBilleterieClockVisible(it)
                     }
                 )
+                com.eventmanager.app.ui.screens.billetterie.BilleterieAutoReturnSetting(
+                    settingsManager = settingsManager,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
             }
 
             if (variant == SettingsScreenVariant.Full) {

@@ -18,7 +18,18 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import com.eventmanager.app.ui.components.admin.adminPress
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.popOn
+import com.eventmanager.app.ui.components.admin.positiveColor
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -30,7 +41,8 @@ import com.eventmanager.app.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Entry validation control: slide-to-confirm on touch devices, explicit button on desktop.
+ * Entry validation control: swipe to validate on touch devices, a button on desktop. Both end on
+ * a green check. [onDark] is the look on a coloured verdict screen.
  */
 @Composable
 fun EntryConfirmControl(
@@ -38,6 +50,7 @@ fun EntryConfirmControl(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isConfirmed: Boolean = false,
+    onDark: Boolean = false,
 ) {
     if (LocalPlatformContext.current.isDesktop) {
         DesktopEntryConfirmButton(
@@ -45,13 +58,16 @@ fun EntryConfirmControl(
             modifier = modifier,
             enabled = enabled,
             isConfirmed = isConfirmed,
+            onDark = onDark,
         )
     } else {
         SlideToConfirmButton(
             text = stringResource(Res.string.slide_to_confirm),
+            doneText = stringResource(Res.string.desktop_entry_confirmed),
             onConfirm = onConfirm,
             enabled = enabled,
             isConfirmed = isConfirmed,
+            onDark = onDark,
             modifier = modifier,
         )
     }
@@ -63,27 +79,48 @@ private fun DesktopEntryConfirmButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isConfirmed: Boolean = false,
+    onDark: Boolean = false,
 ) {
+    var clicked by remember { mutableStateOf(false) }
+    // Callers that confirm several entries in a row clear isConfirmed to rearm the button.
+    androidx.compose.runtime.LaunchedEffect(isConfirmed) { if (!isConfirmed) clicked = false }
+    val done = isConfirmed || clicked
+    val interaction = remember { MutableInteractionSource() }
+    val green = if (onDark) Color(0xFF2E9E5B) else positiveColor()
+    val container by animateColorAsState(
+        when {
+            done -> green
+            onDark -> Color.White
+            else -> MaterialTheme.colorScheme.primary
+        },
+        adminTween(240),
+        label = "confirmButton",
+    )
+    val content = when {
+        done -> Color.White
+        onDark -> Color(0xFF1C1B1F)
+        else -> MaterialTheme.colorScheme.onPrimary
+    }
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
         Button(
-            onClick = onConfirm,
-            enabled = enabled && !isConfirmed,
+            onClick = { if (!done) { clicked = true; onConfirm() } },
+            enabled = enabled,
+            interactionSource = interaction,
             modifier = Modifier
+                .adminPress(interaction, pressedScale = 0.96f, hoverScale = 1.02f)
+                .popOn(done)
                 .widthIn(min = 280.dp, max = 420.dp)
                 .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(14.dp),
+                .height(60.dp),
+            shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(
-                disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-            ),
-            elevation = ButtonDefaults.buttonElevation(
-                defaultElevation = 2.dp,
-                pressedElevation = 6.dp,
-                disabledElevation = 0.dp,
+                containerColor = container,
+                contentColor = content,
+                disabledContainerColor = container.copy(alpha = 0.55f),
+                disabledContentColor = content.copy(alpha = 0.85f),
             ),
         ) {
             Row(
@@ -91,18 +128,18 @@ private fun DesktopEntryConfirmButton(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = if (isConfirmed) Icons.Default.Check else Icons.Default.ConfirmationNumber,
+                    imageVector = if (done) Icons.Default.Check else Icons.Default.ConfirmationNumber,
                     contentDescription = null,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(24.dp),
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = stringResource(
-                        if (isConfirmed) Res.string.desktop_entry_confirmed
+                        if (done) Res.string.desktop_entry_confirmed
                         else Res.string.desktop_confirm_entry_button,
                     ),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }

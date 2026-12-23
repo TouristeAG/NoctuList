@@ -75,31 +75,6 @@ fun BilleterieHomeScreen(
         }
     }
 
-    val (permanentGuestCount, temporaryGuestCount) = remember(guests, guestListEffectiveToday) {
-        var permanent = 0
-        var temporary = 0
-        guests.forEach { guest ->
-            when {
-                guest.isTemporaryGuest -> {
-                    val ts = guest.temporaryEventDate ?: return@forEach
-                    val eventDate = java.time.Instant.ofEpochMilli(ts)
-                        .atZone(guestListZone)
-                        .toLocalDate()
-                    if (eventDate == guestListEffectiveToday) temporary++
-                }
-                guest.isVolunteerBenefit -> { }
-                else -> permanent++
-            }
-        }
-        permanent to temporary
-    }
-
-    val volunteersOnList = remember(guests) {
-        guests.count { it.isVolunteerBenefit }
-    }
-
-    val totalWithoutInvites = permanentGuestCount + temporaryGuestCount + volunteersOnList
-
     val billeterieBackgroundStyle = rememberBilleterieBackgroundAnimationStyle(settingsManager)
     val billeterieBackgroundEnabled = BackgroundAnimationStyle.isEnabled(billeterieBackgroundStyle)
 
@@ -172,92 +147,19 @@ fun BilleterieHomeScreen(
                 )
             }
 
-            val compactStats = isPeopleCounterVisible
-            val statSpacing = if (compactStats) {
-                if (isPhone) 8.dp else 10.dp
-            } else {
-                if (isPhone) 12.dp else 16.dp
+            val tonight = remember(guests, guestListEffectiveToday) {
+                com.eventmanager.app.ui.screens.billetterie.billeterieTonight(guests, guestListZone, guestListEffectiveToday)
             }
-
-            Column(verticalArrangement = Arrangement.spacedBy(statSpacing)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(statSpacing)
-                ) {
-                    StatCardV2(
-                        title = stringResource(Res.string.billeterie_stat_permanent_guests),
-                        value = permanentGuestCount.toString(),
-                        icon = Icons.Default.Person,
-                        modifier = Modifier.weight(1f),
-                        isPhone = isPhone,
-                        compact = compactStats,
-                    )
-                    StatCardV2(
-                        title = stringResource(Res.string.billeterie_stat_temporary_guests_today),
-                        value = temporaryGuestCount.toString(),
-                        icon = Icons.Default.Event,
-                        modifier = Modifier.weight(1f),
-                        isPhone = isPhone,
-                        compact = compactStats,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(statSpacing)
-                ) {
-                    StatCardV2(
-                        title = stringResource(Res.string.billeterie_stat_volunteers_on_list),
-                        value = volunteersOnList.toString(),
-                        icon = Icons.Default.Group,
-                        modifier = Modifier.weight(1f),
-                        isPhone = isPhone,
-                        compact = compactStats,
-                    )
-                    StatCardV2(
-                        title = stringResource(Res.string.billeterie_stat_total_without_invites),
-                        value = totalWithoutInvites.toString(),
-                        icon = Icons.Default.Star,
-                        modifier = Modifier.weight(1f),
-                        isPhone = isPhone,
-                        compact = compactStats,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(if (compactStats) 4.dp else 8.dp))
-
-            Button(
-                onClick = onOpenGuestList,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 16.dp)
-            ) {
-                Icon(Icons.Default.List, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.billeterie_button_guest_list), fontWeight = FontWeight.SemiBold)
-            }
-
-            OutlinedButton(
-                onClick = onOpenScanner,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 16.dp)
-            ) {
-                Icon(Icons.Default.QrCodeScanner, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.billeterie_button_scanner), fontWeight = FontWeight.SemiBold)
-            }
-
-            if (spaces.pos) {
-                OutlinedButton(
-                    onClick = onOpenPos,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 16.dp)
-                ) {
-                    Icon(Icons.Default.PointOfSale, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.pos_welcome_button), fontWeight = FontWeight.SemiBold)
-                }
-            }
+            com.eventmanager.app.ui.screens.billetterie.BilleteriePhoneHomeBody(
+                tonight = tonight,
+                volunteers = viewModel.volunteers.collectAsState().value,
+                guests = guests,
+                includeTemporary = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel).enabled,
+                showPos = spaces.pos,
+                onOpenScanner = onOpenScanner,
+                onOpenGuestList = onOpenGuestList,
+                onOpenPos = onOpenPos,
+            )
 
             if (isPeopleCounterVisible) {
                 PeopleCounter(isPhone = isPhone, viewModel = viewModel)

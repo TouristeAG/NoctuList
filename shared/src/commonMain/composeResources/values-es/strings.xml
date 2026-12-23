@@ -4327,4 +4327,18 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="dashboard_category_products_info">Artículos comprados en esta categoría</string>
     <string name="dashboard_highest_purchase">Mayor compra pagada solo con créditos</string>
     <string name="dashboard_highest_purchase_empty">Ninguna compra pagada solo con créditos en este periodo</string>
+    <string name="billetterie_chip_temporary">Invitado/a temporal</string>
+    <string name="billetterie_entry_tonight">Entrada esta noche</string>
+    <string name="billetterie_already_entered">Ya entró</string>
+    <string name="billetterie_scan_next_in">Escanear siguiente · %1$d s</string>
+    <string name="billetterie_search_placeholder">¿Sin código? Buscar un nombre</string>
+    <string name="billetterie_search_empty">Nadie coincide.</string>
+    <string name="billetterie_temp_entered_short">%1$d / %2$d temp.</string>
+    <string name="billetterie_stat_temp_entered">Temporales dentro</string>
+    <string name="billetterie_stat_on_list">En la lista</string>
+    <string name="billetterie_auto_return_title">Volver al escáner automáticamente</string>
+    <string name="billetterie_auto_return_description">Tras un veredicto, vuelve solo al escáner. Tocar la pantalla lo detiene.</string>
+    <string name="billetterie_auto_return_never">Nunca</string>
+    <string name="billetterie_auto_return_seconds">%1$d s</string>
+    <string name="billetterie_search_name">Buscar un nombre</string>
 </resources>

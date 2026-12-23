@@ -3216,6 +3216,9 @@ actual fun SettingsScreen(
                                 }
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        com.eventmanager.app.ui.screens.billetterie.BilleterieAutoReturnSetting(settingsManager = settingsManager)
                     }
                     
                     Spacer(modifier = Modifier.height(16.dp))

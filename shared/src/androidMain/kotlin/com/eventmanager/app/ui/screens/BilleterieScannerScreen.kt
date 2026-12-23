@@ -172,6 +172,11 @@ actual fun BilleterieScannerScreen(
         errorMessage = null
     }
 
+    // A name chosen on the home screen opens here as if scanned.
+    LaunchedEffect(Unit) {
+        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.take()?.let { processMatch(it) }
+    }
+
     val resolveUidMatch: (String) -> Unit = { rawUid ->
         if (scanResult == null) {
             val uid = rawUid.billeterieNormalizeUid()
@@ -458,6 +463,10 @@ actual fun BilleterieScannerScreen(
         BilleterieScannerScanningScreen(
             onBack = onBack,
             viewModel = viewModel,
+            volunteers = volunteers,
+            guests = guests,
+            includeTemporaryGuests = temporaryFeatures.enabled,
+            onPickName = { match -> processMatch(match) },
             cameraEnabled = cameraEnabled,
             onToggleCamera = { cameraEnabled = !cameraEnabled },
             hasCameraPermission = hasPermission,

@@ -959,7 +959,21 @@ actual fun AppRootContent(
                                     .fillMaxSize()
                                     .padding(innerPadding)
                             ) {
-                                GuestListScreenWithViewModel(viewModel, readOnly = true)
+                                val doorGuests by viewModel.guests.collectAsState()
+                                val doorVolunteers by viewModel.volunteers.collectAsState()
+                                com.eventmanager.app.ui.screens.billetterie.BilleterieDoorGuestList(
+                                    guests = doorGuests,
+                                    volunteers = doorVolunteers,
+                                    viewModel = viewModel,
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                        start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp,
+                                    ),
+                                    onOpenPerson = { match ->
+                                        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.match = match
+                                        billeterieScannerReturnSection = "guests"
+                                        billeterieSection = "scanner"
+                                    },
+                                )
                                 FloatingActionButton(
                                     onClick = {
                                         billeterieScannerReturnSection = "guests"

@@ -4332,4 +4332,18 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="dashboard_category_products_info">इस श्रेणी में खरीदी गई वस्तुएँ</string>
     <string name="dashboard_highest_purchase">केवल क्रेडिट से की गई सबसे बड़ी खरीदारी</string>
     <string name="dashboard_highest_purchase_empty">इस अवधि में केवल क्रेडिट से कोई खरीदारी नहीं</string>
+    <string name="billetterie_chip_temporary">अस्थायी अतिथि</string>
+    <string name="billetterie_entry_tonight">आज रात प्रवेश</string>
+    <string name="billetterie_already_entered">पहले ही प्रवेश कर चुके</string>
+    <string name="billetterie_scan_next_in">अगला स्कैन · %1$d से</string>
+    <string name="billetterie_search_placeholder">कोड नहीं? नाम खोजें</string>
+    <string name="billetterie_search_empty">कोई मेल नहीं खाता।</string>
+    <string name="billetterie_temp_entered_short">%1$d / %2$d अस्थायी</string>
+    <string name="billetterie_stat_temp_entered">अंदर आए अस्थायी अतिथि</string>
+    <string name="billetterie_stat_on_list">सूची में</string>
+    <string name="billetterie_auto_return_title">स्कैनर पर अपने आप लौटें</string>
+    <string name="billetterie_auto_return_description">फ़ैसले के बाद अपने आप स्कैनर पर लौटता है। स्क्रीन छूने पर रुक जाता है।</string>
+    <string name="billetterie_auto_return_never">कभी नहीं</string>
+    <string name="billetterie_auto_return_seconds">%1$d से</string>
+    <string name="billetterie_search_name">नाम खोजें</string>
 </resources>

@@ -100,6 +100,19 @@ import com.eventmanager.app.ui.components.FirebaseOrgSwitcherPlacement
 import com.eventmanager.app.ui.components.PeopleCounter
 import com.eventmanager.app.ui.components.SendAnnouncementButton
 import com.eventmanager.app.ui.components.SyncStatusPill
+import com.eventmanager.app.ui.components.admin.AdminFilterPill
+import com.eventmanager.app.ui.components.admin.AdminSectionLabel
+import com.eventmanager.app.ui.components.admin.GlassCard
+import com.eventmanager.app.ui.components.admin.ProvideAdminMotion
+import com.eventmanager.app.ui.components.admin.RollingNumber
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.adminPress
+import androidx.compose.animation.core.animateFloat
+import com.eventmanager.app.ui.components.admin.animatedProgress
+import com.eventmanager.app.ui.components.admin.positiveColor
+import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
+import androidx.compose.material.icons.filled.Campaign
 import com.eventmanager.app.ui.utils.GuestListDefaultZoneId
 import com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -146,213 +159,229 @@ fun WideBilleterieHomeScreen(
         }
     }
 
-    val (permanentGuestCount, temporaryGuestCount) = remember(guests, guestListEffectiveToday) {
-        var permanent = 0
-        var temporary = 0
-        guests.forEach { guest ->
-            when {
-                guest.isTemporaryGuest -> {
-                    val ts = guest.temporaryEventDate ?: return@forEach
-                    val eventDate = java.time.Instant.ofEpochMilli(ts)
-                        .atZone(guestListZone)
-                        .toLocalDate()
-                    if (eventDate == guestListEffectiveToday) temporary++
-                }
-                guest.isVolunteerBenefit -> Unit
-                else -> permanent++
-            }
-        }
-        permanent to temporary
+    val tonight = remember(guests, guestListEffectiveToday) {
+        com.eventmanager.app.ui.screens.billetterie.billeterieTonight(guests, guestListZone, guestListEffectiveToday)
     }
-    val volunteersOnList = remember(guests) { guests.count { it.isVolunteerBenefit } }
-    val totalWithoutInvites = permanentGuestCount + temporaryGuestCount + volunteersOnList
+    val volunteers by viewModel.volunteers.collectAsState()
+    val temporaryFeatures = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel)
+    val entrance = rememberAdminEntrance(Unit)
 
-    Column(modifier = modifier.fillMaxSize()) {
-        WideBilleterieTopBar(
-            viewModel = viewModel,
-            onBack = onBack,
-            onOpenSettings = onOpenSettings,
-        )
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 48.dp, vertical = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                if (isPeopleCounterVisible) {
-                    WideBilleterieHeaderBanner(
-                        settingsManager = settingsManager,
-                        showClock = isClockVisible,
-                        permanentGuestCount = permanentGuestCount,
-                        temporaryGuestCount = temporaryGuestCount,
-                        volunteersOnList = volunteersOnList,
-                        totalWithoutInvites = totalWithoutInvites,
-                    )
-
-                    WideBilleterieScannerHero(
-                        title = stringResource(Res.string.billeterie_button_scanner),
-                        subtitle = stringResource(Res.string.billeterie_desktop_scanner_hint),
-                        onClick = onOpenScanner,
+    ProvideAdminMotion(settingsManager) {
+        Column(modifier = modifier.fillMaxSize()) {
+            WideBilleterieTopBar(
+                viewModel = viewModel,
+                onBack = onBack,
+                onOpenSettings = onOpenSettings,
+                onAnnounce = if (announcementsSendEnabled) ({ viewModel.openSendAnnouncementDialog() }) else null,
+            )
+            val clock: @Composable (Modifier) -> Unit = { m ->
+                WideBilleterieHeaderBanner(settingsManager = settingsManager, showClock = isClockVisible, modifier = m)
+            }
+            val scanner: @Composable (Modifier) -> Unit = { m ->
+                WideBilleterieScannerHero(
+                    title = stringResource(Res.string.billeterie_button_scanner),
+                    subtitle = stringResource(Res.string.billeterie_desktop_scanner_hint),
+                    onClick = onOpenScanner,
+                    hoverEnabled = hoverEnabled,
+                    modifier = m,
+                )
+            }
+            val search: @Composable (Modifier) -> Unit = { m ->
+                WideBilleterieHomeSearch(
+                    volunteers = volunteers,
+                    guests = guests,
+                    includeTemporary = temporaryFeatures.enabled,
+                    onPick = { match ->
+                        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.match = match
+                        onOpenScanner()
+                    },
+                    modifier = m,
+                )
+            }
+            val actions: @Composable (Modifier) -> Unit = { m ->
+                Row(m.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    WideBilleterieSecondaryAction(
+                        title = stringResource(Res.string.billeterie_button_guest_list),
+                        subtitle = stringResource(Res.string.billeterie_desktop_guest_list_hint),
+                        icon = Icons.Default.List,
+                        onClick = onOpenGuestList,
                         hoverEnabled = hoverEnabled,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
-
-                    if (stackCounterBelowActions) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            WideBilleterieSecondaryAction(
-                                title = stringResource(Res.string.billeterie_button_guest_list),
-                                subtitle = stringResource(Res.string.billeterie_desktop_guest_list_hint),
-                                icon = Icons.Default.List,
-                                onClick = onOpenGuestList,
-                                prominent = true,
-                                hoverEnabled = hoverEnabled,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            )
-                            if (spaces.pos) {
-                                WideBilleterieSecondaryAction(
-                                    title = stringResource(Res.string.pos_welcome_button),
-                                    subtitle = stringResource(Res.string.welcome_pos_hint),
-                                    icon = Icons.Default.PointOfSale,
-                                    onClick = onOpenPos,
-                                    prominent = true,
-                                    hoverEnabled = hoverEnabled,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight(),
-                                )
-                            }
-                        }
-                        PeopleCounter(
-                            isPhone = false,
-                            useDesktopLayout = true,
-                            viewModel = viewModel,
-                            // The desktop counter fills its height (its count area uses weight),
-                            // so inside this scrolling column it needs a bounded height: use the
-                            // landscape height (two action cards + spacing) or the count collapses.
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(WideBilleterieActionCardHeight * 2 + 16.dp),
-                        )
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(0.34f)
-                                    .fillMaxHeight()
-                                    .widthIn(min = 300.dp, max = 420.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                WideBilleterieSecondaryAction(
-                                    title = stringResource(Res.string.billeterie_button_guest_list),
-                                    subtitle = stringResource(Res.string.billeterie_desktop_guest_list_hint),
-                                    icon = Icons.Default.List,
-                                    onClick = onOpenGuestList,
-                                    prominent = true,
-                                    hoverEnabled = hoverEnabled,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (spaces.pos) {
-                                    WideBilleterieSecondaryAction(
-                                        title = stringResource(Res.string.pos_welcome_button),
-                                        subtitle = stringResource(Res.string.welcome_pos_hint),
-                                        icon = Icons.Default.PointOfSale,
-                                        onClick = onOpenPos,
-                                        prominent = true,
-                                        hoverEnabled = hoverEnabled,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
-                            PeopleCounter(
-                                isPhone = false,
-                                useDesktopLayout = true,
-                                viewModel = viewModel,
-                                modifier = Modifier
-                                    .weight(0.66f)
-                                    .fillMaxHeight(),
-                            )
-                        }
-                    }
-                } else {
-                    WideBilleterieHeaderBanner(
-                        settingsManager = settingsManager,
-                        showClock = isClockVisible,
-                    )
-
-                    WideBilleterieScannerHero(
-                        title = stringResource(Res.string.billeterie_button_scanner),
-                        subtitle = stringResource(Res.string.billeterie_desktop_scanner_hint),
-                        onClick = onOpenScanner,
-                        hoverEnabled = hoverEnabled,
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
+                    if (spaces.pos) {
                         WideBilleterieSecondaryAction(
-                            title = stringResource(Res.string.billeterie_button_guest_list),
-                            subtitle = stringResource(Res.string.billeterie_desktop_guest_list_hint),
-                            icon = Icons.Default.List,
-                            onClick = onOpenGuestList,
+                            title = stringResource(Res.string.pos_welcome_button),
+                            subtitle = stringResource(Res.string.welcome_pos_hint),
+                            icon = Icons.Default.PointOfSale,
+                            onClick = onOpenPos,
                             hoverEnabled = hoverEnabled,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (spaces.pos) {
-                            WideBilleterieSecondaryAction(
-                                title = stringResource(Res.string.pos_welcome_button),
-                                subtitle = stringResource(Res.string.welcome_pos_hint),
-                                icon = Icons.Default.PointOfSale,
-                                onClick = onOpenPos,
-                                hoverEnabled = hoverEnabled,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = stringResource(Res.string.billeterie_desktop_overview_label),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            letterSpacing = 0.5.sp,
-                        )
-                        WideBilleterieStatsPanel(
-                            permanentGuestCount = permanentGuestCount,
-                            temporaryGuestCount = temporaryGuestCount,
-                            volunteersOnList = volunteersOnList,
-                            totalWithoutInvites = totalWithoutInvites,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
                 }
-
-                if (announcementsSendEnabled) {
-                    SendAnnouncementButton(
+            }
+            val overview: @Composable (Modifier) -> Unit = { m ->
+                WideBilleterieOverviewCard(tonight = tonight, modifier = m)
+            }
+            val counter: @Composable (Modifier) -> Unit = { m ->
+                if (isPeopleCounterVisible) {
+                    PeopleCounter(
                         isPhone = false,
-                        onClick = { viewModel.openSendAnnouncementDialog() },
+                        useDesktopLayout = true,
+                        viewModel = viewModel,
+                        modifier = m.height(300.dp),
                     )
                 }
             }
+
+            if (stackCounterBelowActions) {
+                // Tablet portrait: one column, the evening figures under the actions.
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 28.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    clock(Modifier.fillMaxWidth().adminEntrance(0, entrance = entrance))
+                    scanner(Modifier.fillMaxWidth().adminEntrance(1, entrance = entrance))
+                    search(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
+                    actions(Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
+                    overview(Modifier.fillMaxWidth().adminEntrance(4, entrance = entrance))
+                    counter(Modifier.fillMaxWidth().adminEntrance(5, entrance = entrance))
+                }
+            } else {
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 40.dp, vertical = 28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    Column(
+                        Modifier.weight(1.25f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        clock(Modifier.fillMaxWidth().adminEntrance(0, entrance = entrance))
+                        scanner(Modifier.fillMaxWidth().adminEntrance(1, entrance = entrance))
+                        search(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
+                        actions(Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
+                    }
+                    Column(
+                        Modifier.weight(1f).widthIn(max = 520.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        overview(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
+                        counter(Modifier.fillMaxWidth().adminEntrance(4, entrance = entrance))
+                    }
+                }
+            }
         }
+    }
+}
+
+/** The home search: names only, choosing one opens the scanner on that person. */
+@Composable
+private fun WideBilleterieHomeSearch(
+    volunteers: List<com.eventmanager.app.data.models.Volunteer>,
+    guests: List<Guest>,
+    includeTemporary: Boolean,
+    onPick: (com.eventmanager.app.ui.components.ScannerMatch) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val platformContext = LocalPlatformContext.current
+    val offsetHours = remember(platformContext) { settingsManagerFor(platformContext).getDateChangeOffsetHours() }
+    val today = rememberGuestListEffectiveToday(zone = GuestListDefaultZoneId, offsetHours = offsetHours)
+    var query by remember { mutableStateOf("") }
+    val hits = remember(query, volunteers, guests, includeTemporary, today) {
+        com.eventmanager.app.ui.screens.billetterie.billeterieSearchHits(query, volunteers, guests, includeTemporary, GuestListDefaultZoneId, today)
+    }
+    val pick: (com.eventmanager.app.ui.components.ScannerMatch) -> Unit = { query = ""; onPick(it) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.eventmanager.app.ui.screens.billetterie.BilleterieSearchField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = stringResource(Res.string.billetterie_search_placeholder),
+            onDone = { hits.firstOrNull()?.let { pick(it.match) } },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        com.eventmanager.app.ui.screens.billetterie.BilleterieSearchResults(
+            hits = hits,
+            query = query,
+            emptyText = stringResource(Res.string.billetterie_search_empty),
+            onPick = pick,
+        )
+    }
+}
+
+/** "Vue du soir": a ring for temporary guests in, then who is on the list tonight. */
+@Composable
+private fun WideBilleterieOverviewCard(
+    tonight: com.eventmanager.app.ui.screens.billetterie.BilleterieTonight,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    GlassCard(modifier) {
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            AdminSectionLabel(stringResource(Res.string.billeterie_desktop_overview_label))
+            if (tonight.temporaryTotal > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    val progress = animatedProgress(tonight.temporaryEntered.toFloat() / tonight.temporaryTotal)
+                    val track = scheme.outlineVariant.copy(alpha = 0.35f)
+                    val fill = positiveColor()
+                    Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                            val stroke = 12.dp.toPx()
+                            val inset = stroke / 2
+                            val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+                            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+                            drawArc(track, -90f, 360f, false, topLeft, arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                            drawArc(fill, -90f, 360f * progress, false, topLeft, arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                        }
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            RollingNumber(tonight.temporaryEntered, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = scheme.onSurface)
+                            Text("/${tonight.temporaryTotal}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(Res.string.billetterie_stat_temp_entered), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                        Text(
+                            stringResource(Res.string.billetterie_temp_entered_short, tonight.temporaryEntered, tonight.temporaryTotal),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = positiveColor(),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                HorizontalDivider(color = adminBorderColor())
+            }
+            WideBilleterieOverviewLine(stringResource(Res.string.billeterie_stat_permanent_guests), tonight.permanent)
+            WideBilleterieOverviewLine(stringResource(Res.string.billeterie_stat_temporary_guests_today), tonight.temporaryTotal)
+            WideBilleterieOverviewLine(stringResource(Res.string.billeterie_stat_volunteers_on_list), tonight.volunteersOnList)
+            HorizontalDivider(color = adminBorderColor())
+            WideBilleterieOverviewLine(stringResource(Res.string.billeterie_stat_total_without_invites), tonight.onList, strong = true)
+        }
+    }
+}
+
+@Composable
+private fun WideBilleterieOverviewLine(label: String, value: Int, strong: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+            fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (strong) scheme.onSurface else scheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        RollingNumber(
+            value,
+            style = if (strong) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onSurface,
+        )
     }
 }
 
@@ -361,6 +390,7 @@ private fun WideBilleterieTopBar(
     viewModel: EventManagerViewModel,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
+    onAnnounce: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -397,6 +427,15 @@ private fun WideBilleterieTopBar(
                 )
                 KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
                 SyncStatusPill(viewModel = viewModel)
+                if (onAnnounce != null) {
+                    Spacer(Modifier.width(8.dp))
+                    AdminFilterPill(
+                        label = stringResource(Res.string.announcement_button_label),
+                        selected = false,
+                        onClick = onAnnounce,
+                        leading = { Icon(Icons.Default.Campaign, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    )
+                }
                 IconButton(onClick = onOpenSettings) {
                     Icon(
                         Icons.Default.Settings,
@@ -416,6 +455,7 @@ private fun WideBilleterieTopBar(
 private fun WideBilleterieHeaderBanner(
     settingsManager: SettingsManager,
     showClock: Boolean,
+    modifier: Modifier = Modifier,
     permanentGuestCount: Int? = null,
     temporaryGuestCount: Int? = null,
     volunteersOnList: Int? = null,
@@ -430,7 +470,7 @@ private fun WideBilleterieHeaderBanner(
         totalWithoutInvites != null
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = shape,
         color = colorScheme.surface.copy(alpha = 0.92f),
         border = androidx.compose.foundation.BorderStroke(
@@ -488,15 +528,6 @@ private fun WideBilleterieHeaderBanner(
                 }
             }
 
-            if (showInlineStats) {
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.28f))
-                WideBilleterieInlineStatsRow(
-                    permanentGuestCount = permanentGuestCount!!,
-                    temporaryGuestCount = temporaryGuestCount!!,
-                    volunteersOnList = volunteersOnList!!,
-                    totalWithoutInvites = totalWithoutInvites!!,
-                )
-            }
         }
     }
 }
@@ -667,85 +698,75 @@ private fun WideBilleterieActionCardContent(
     }
 }
 
+/** The big Scanner button: the one thing the door does most, always in the primary colour. */
 @Composable
 private fun WideBilleterieScannerHero(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
     hoverEnabled: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
-    val isHoveredRaw by interactionSource.collectIsHoveredAsState()
-    val isHovered = hoverEnabled && isHoveredRaw
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = when {
-            isPressed -> 0.985f
-            isHovered -> 1.008f
-            else -> 1f
-        },
-        animationSpec = tween(150),
-        label = "scannerHeroScale",
-    )
+    val isHovered = hoverEnabled && interactionSource.collectIsHoveredAsState().value
     val shape = RoundedCornerShape(WideBilleterieActionCardCorner)
-
-    val bg = if (isHovered) colorScheme.primary else colorScheme.primaryContainer
-    val fg = if (isHovered) colorScheme.onPrimary else colorScheme.onPrimaryContainer
-    val muted = if (isHovered) colorScheme.onPrimary.copy(alpha = 0.86f) else colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-    val iconWell = if (isHovered) colorScheme.onPrimary.copy(alpha = 0.16f) else colorScheme.primary.copy(alpha = 0.14f)
-
+    val motion = com.eventmanager.app.ui.components.admin.adminMotionOn()
+    val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "scannerPulse")
+    val ring by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(tween(2400, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "scannerRing",
+    )
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(WideBilleterieActionCardHeight)
-            .graphicsLayer {
-                if (scale != 1f) {
-                    scaleX = scale
-                    scaleY = scale
-                }
-            }
+            .height(132.dp)
+            .adminPress(interactionSource, pressedScale = 0.985f, hoverScale = 1.01f)
             .then(
-                if (isHovered) {
-                    Modifier.shadow(
-                        elevation = 12.dp,
-                        shape = shape,
-                        clip = false,
-                        ambientColor = colorScheme.primary.copy(alpha = 0.14f),
-                        spotColor = colorScheme.primary.copy(alpha = 0.2f),
-                    )
-                } else {
-                    Modifier
-                },
+                if (isHovered) Modifier.shadow(14.dp, shape, clip = false, ambientColor = colorScheme.primary.copy(alpha = 0.2f), spotColor = colorScheme.primary.copy(alpha = 0.3f))
+                else Modifier,
             )
             .clip(shape)
-            .background(bg)
-            .border(1.dp, colorScheme.primary.copy(alpha = if (isHovered) 0f else 0.2f), shape)
+            .background(colorScheme.primary)
             .then(if (hoverEnabled) Modifier.hoverable(interactionSource) else Modifier)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .clickable(interactionSource = interactionSource, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
             .padding(horizontal = WideBilleterieActionHorizontalPadding),
         contentAlignment = Alignment.CenterStart,
     ) {
-        WideBilleterieActionCardContent(
-            title = title,
-            subtitle = subtitle,
-            icon = Icons.Default.QrCodeScanner,
-            titleColor = fg,
-            subtitleColor = muted,
-            iconTint = if (isHovered) fg else colorScheme.primary,
-            iconWellBackground = iconWell,
-            trailingContent = {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = fg.copy(alpha = 0.75f),
-                    modifier = Modifier.size(24.dp),
-                )
-            },
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                if (motion) {
+                    Box(
+                        Modifier
+                            .size(72.dp)
+                            .graphicsLayer {
+                                val k = 0.8f + ring * 0.45f
+                                scaleX = k; scaleY = k; alpha = (1f - ring) * 0.5f
+                            }
+                            .clip(CircleShape)
+                            .background(colorScheme.onPrimary.copy(alpha = 0.35f)),
+                    )
+                }
+                Box(
+                    Modifier.size(64.dp).clip(CircleShape).background(colorScheme.onPrimary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = colorScheme.onPrimary, modifier = Modifier.size(34.dp))
+                }
+            }
+            Spacer(Modifier.width(WideBilleterieActionItemSpacing))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = colorScheme.onPrimary)
+                Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = colorScheme.onPrimary.copy(alpha = 0.82f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = colorScheme.onPrimary, modifier = Modifier.size(26.dp))
+        }
     }
 }
 
+/** Guest List and Caisse: admin cards, an icon well, title and one line. */
 @Composable
 private fun WideBilleterieSecondaryAction(
     title: String,
@@ -753,266 +774,35 @@ private fun WideBilleterieSecondaryAction(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    prominent: Boolean = false,
     hoverEnabled: Boolean = false,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
-    val isHoveredRaw by interactionSource.collectIsHoveredAsState()
-    val isHovered = hoverEnabled && isHoveredRaw
-
-    if (prominent) {
-        val shape = RoundedCornerShape(WideBilleterieActionCardCorner)
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .defaultMinSize(minHeight = WideBilleterieActionCardHeight)
-                .clip(shape)
-                .background(
-                    if (isHovered) colorScheme.surfaceContainerHigh else colorScheme.surface.copy(alpha = 0.94f),
-                )
-                .border(
-                    1.dp,
-                    if (isHovered) colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    else colorScheme.outlineVariant.copy(alpha = 0.38f),
-                    shape,
-                )
-                .then(if (hoverEnabled) Modifier.hoverable(interactionSource) else Modifier)
-                .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-                .padding(horizontal = WideBilleterieActionHorizontalPadding),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            WideBilleterieActionCardContent(
-                title = title,
-                subtitle = subtitle,
-                icon = icon,
-                titleColor = colorScheme.onSurface,
-                subtitleColor = colorScheme.onSurfaceVariant,
-                iconTint = colorScheme.primary,
-                iconWellBackground = colorScheme.primary.copy(alpha = 0.14f),
-            )
-        }
-        return
-    }
-
-    val shape = RoundedCornerShape(if (compact) 18.dp else 20.dp)
-    val cardHeight = if (compact) 84.dp else 92.dp
-    val iconWellSize = if (compact) 38.dp else 42.dp
-    val iconSize = if (compact) 20.dp else 22.dp
-    val horizontalPadding = if (compact) 16.dp else 20.dp
-    val itemSpacing = if (compact) 12.dp else 14.dp
-
-    Surface(
+    val isHovered = hoverEnabled && interactionSource.collectIsHoveredAsState().value
+    val shape = RoundedCornerShape(22.dp)
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(cardHeight)
+            .defaultMinSize(minHeight = 92.dp)
+            .adminPress(interactionSource, pressedScale = 0.98f, hoverScale = 1.015f)
+            .clip(shape)
+            .background(if (isHovered) colorScheme.surfaceContainerHigh else com.eventmanager.app.ui.components.admin.adminCardColor())
+            .border(1.dp, if (isHovered) colorScheme.primary.copy(alpha = 0.35f) else adminBorderColor(), shape)
             .then(if (hoverEnabled) Modifier.hoverable(interactionSource) else Modifier)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
-        shape = shape,
-        color = if (isHovered) colorScheme.surfaceContainerHigh else colorScheme.surface.copy(alpha = 0.94f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (isHovered) colorScheme.primary.copy(alpha = 0.28f) else colorScheme.outlineVariant.copy(alpha = 0.4f),
-        ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = horizontalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(iconWellSize)
-                    .clip(CircleShape)
-                    .background(colorScheme.primary.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(iconSize))
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!compact) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 16.sp,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WideBilleterieInlineStatsRow(
-    permanentGuestCount: Int,
-    temporaryGuestCount: Int,
-    volunteersOnList: Int,
-    totalWithoutInvites: Int,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .clickable(interactionSource = interactionSource, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        WideBilleterieStatCell(
-            value = permanentGuestCount.toString(),
-            label = stringResource(Res.string.billeterie_stat_permanent_guests),
-            icon = Icons.Default.Person,
-            compact = true,
-            modifier = Modifier.weight(1f),
-        )
-        VerticalDivider(Modifier.height(44.dp), color = colorScheme.outlineVariant.copy(alpha = 0.3f))
-        WideBilleterieStatCell(
-            value = temporaryGuestCount.toString(),
-            label = stringResource(Res.string.billeterie_stat_temporary_guests_today),
-            icon = Icons.Default.Event,
-            compact = true,
-            modifier = Modifier.weight(1f),
-        )
-        VerticalDivider(Modifier.height(44.dp), color = colorScheme.outlineVariant.copy(alpha = 0.3f))
-        WideBilleterieStatCell(
-            value = volunteersOnList.toString(),
-            label = stringResource(Res.string.billeterie_stat_volunteers_on_list),
-            icon = Icons.Default.Group,
-            compact = true,
-            modifier = Modifier.weight(1f),
-        )
-        VerticalDivider(Modifier.height(44.dp), color = colorScheme.outlineVariant.copy(alpha = 0.3f))
-        WideBilleterieStatCell(
-            value = totalWithoutInvites.toString(),
-            label = stringResource(Res.string.billeterie_stat_total_without_invites),
-            icon = Icons.Default.Star,
-            emphasized = true,
-            compact = true,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun WideBilleterieStatsPanel(
-    permanentGuestCount: Int,
-    temporaryGuestCount: Int,
-    volunteersOnList: Int,
-    totalWithoutInvites: Int,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = shape,
-        color = colorScheme.surface.copy(alpha = 0.94f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.38f)),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Box(
+            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(colorScheme.primary.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
         ) {
-            WideBilleterieStatCell(
-                value = permanentGuestCount.toString(),
-                label = stringResource(Res.string.billeterie_stat_permanent_guests),
-                icon = Icons.Default.Person,
-                modifier = Modifier.weight(1f),
-            )
-            VerticalDivider(Modifier.height(60.dp), color = colorScheme.outlineVariant.copy(alpha = 0.3f))
-            WideBilleterieStatCell(
-                value = temporaryGuestCount.toString(),
-                label = stringResource(Res.string.billeterie_stat_temporary_guests_today),
-                icon = Icons.Default.Event,
-                modifier = Modifier.weight(1f),
-            )
-            VerticalDivider(Modifier.height(60.dp), color = colorScheme.outlineVariant.copy(alpha = 0.3f))
-            WideBilleterieStatCell(
-                value = volunteersOnList.toString(),
-                label = stringResource(Res.string.billeterie_stat_volunteers_on_list),
-                icon = Icons.Default.Group,
-                modifier = Modifier.weight(1f),
-            )
-            VerticalDivider(Modifier.height(60.dp), color = colorScheme.outlineVariant.copy(alpha = 0.3f))
-            WideBilleterieStatCell(
-                value = totalWithoutInvites.toString(),
-                label = stringResource(Res.string.billeterie_stat_total_without_invites),
-                icon = Icons.Default.Star,
-                emphasized = true,
-                modifier = Modifier.weight(1f),
-            )
+            Icon(icon, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(24.dp))
         }
-    }
-}
-
-@Composable
-private fun WideBilleterieStatCell(
-    value: String,
-    label: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    emphasized: Boolean = false,
-    compact: Boolean = false,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val horizontalPadding = if (compact) 8.dp else 18.dp
-    val verticalPadding = if (compact) 12.dp else 20.dp
-    val iconSize = if (compact) 18.dp else 22.dp
-    val valueStyle = when {
-        compact && emphasized -> MaterialTheme.typography.titleLarge
-        compact -> MaterialTheme.typography.titleMedium
-        emphasized -> MaterialTheme.typography.headlineMedium
-        else -> MaterialTheme.typography.headlineSmall
-    }
-    val labelStyle = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall
-    val labelLineHeight = if (compact) 14.sp else 18.sp
-
-    Column(
-        modifier = modifier.padding(horizontal = horizontalPadding, vertical = verticalPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = colorScheme.primary.copy(alpha = if (emphasized) 1f else 0.75f),
-                modifier = Modifier.size(iconSize),
-            )
-            Text(
-                text = value,
-                style = valueStyle,
-                fontWeight = FontWeight.Bold,
-                color = if (emphasized) colorScheme.primary else colorScheme.onSurface,
-            )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Text(
-            text = label,
-            style = labelStyle,
-            color = colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = if (compact) 2 else 2,
-            overflow = TextOverflow.Ellipsis,
-            lineHeight = labelLineHeight,
-            fontWeight = FontWeight.Medium,
-        )
     }
 }

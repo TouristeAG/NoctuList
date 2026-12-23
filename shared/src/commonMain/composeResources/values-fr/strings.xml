@@ -1772,17 +1772,17 @@
     <!-- Billetterie Scanner -->
     <string name="billeterie_scanner_tap_to_activate">Appuyer pour activer la caméra</string>
     <string name="billeterie_scanner_tap_to_pause">Appuyer pour suspendre</string>
-    <string name="billeterie_scanner_entry_approved">Entrée Approuvée</string>
-    <string name="billeterie_scanner_entry_validated">Entrée Validée !</string>
+    <string name="billeterie_scanner_entry_approved">Entrée approuvée</string>
+    <string name="billeterie_scanner_entry_validated">Entrée validée !</string>
     <string name="billeterie_scanner_friend_entry_button">Entrée unique pour un·e +1</string>
     <string name="billeterie_scanner_friend_entry_description_one">Utilise une entrée unique de ce bénévole pour faire entrer une personne en plus.</string>
     <string name="billeterie_scanner_friend_entry_description_many">Utilise une entrée unique de ce bénévole pour faire entrer %1$d personnes en plus.</string>
     <string name="billeterie_scanner_friend_entry_validated">Entrée unique validée pour un·e +1</string>
-    <string name="billeterie_scanner_scan_next">Scanner Suivant</string>
-    <string name="billeterie_scanner_no_entry">Pas d'Entrée</string>
+    <string name="billeterie_scanner_scan_next">Scanner suivant</string>
+    <string name="billeterie_scanner_no_entry">Pas d'entrée</string>
     <string name="billeterie_scanner_no_benefits">Cette personne n'a pas d'avantages d'entrée</string>
     <string name="billeterie_scanner_guest_found">Invité Trouvé</string>
-    <string name="billeterie_scanner_validate_ticket">Valider le Ticket</string>
+    <string name="billeterie_scanner_validate_ticket">Valider le ticket</string>
     <string name="billeterie_scanner_ready">Prêt à scanner…</string>
     <string name="billeterie_scanner_with_invites">+%1$d invitation(s)</string>
     <string name="billeterie_scanner_error">Erreur</string>
@@ -4350,4 +4350,18 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="dashboard_category_products_info">Répartition des articles achetés dans cette catégorie</string>
     <string name="dashboard_highest_purchase">Plus gros achat payé uniquement en crédits</string>
     <string name="dashboard_highest_purchase_empty">Aucun achat payé uniquement en crédits sur cette période</string>
+    <string name="billetterie_chip_temporary">Invité·e temporaire</string>
+    <string name="billetterie_entry_tonight">Entrée ce soir</string>
+    <string name="billetterie_already_entered">Déjà entré·e</string>
+    <string name="billetterie_scan_next_in">Scanner suivant · %1$d s</string>
+    <string name="billetterie_search_placeholder">Pas de code ? Chercher un nom</string>
+    <string name="billetterie_search_empty">Personne ne correspond.</string>
+    <string name="billetterie_temp_entered_short">%1$d / %2$d temp.</string>
+    <string name="billetterie_stat_temp_entered">Temporaires entré·e·s</string>
+    <string name="billetterie_stat_on_list">Sur la liste</string>
+    <string name="billetterie_auto_return_title">Retour automatique au scanner</string>
+    <string name="billetterie_auto_return_description">Après un verdict, revient seul au scanner. Toucher l\'écran l\'arrête.</string>
+    <string name="billetterie_auto_return_never">Jamais</string>
+    <string name="billetterie_auto_return_seconds">%1$d s</string>
+    <string name="billetterie_search_name">Chercher un nom</string>
 </resources>

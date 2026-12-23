@@ -151,6 +151,9 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_APP_ICON_AUTO_ADAPT = "app_icon_auto_adapt"
         private const val KEY_PEOPLE_COUNTER_VISIBLE = "people_counter_visible"
         private const val KEY_BILLETERIE_CLOCK_VISIBLE = "billeterie_clock_visible"
+        private const val KEY_BILLETERIE_AUTO_RETURN_SECONDS = "billeterie_auto_return_seconds"
+        /** Choices of "Retour automatique au scanner"; 0 = never. */
+        val BILLETERIE_AUTO_RETURN_CHOICES = listOf(0, 3, 4, 6)
         private const val KEY_APP_DEVICE_NANOID = "app_device_nano_id"
         private const val KEY_PEOPLE_COUNTER_SELECTED_VENUE_ID = "people_counter_selected_venue_id"
         /** @deprecated Migrated into [KEY_PEOPLE_COUNTER_PRIORITY_VENUE_IDS]. */
@@ -2619,6 +2622,17 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun setBilleterieClockVisible(visible: Boolean) {
         storage.putBoolean(KEY_BILLETERIE_CLOCK_VISIBLE, visible)
+    }
+
+    /**
+     * Seconds before a final verdict (nothing left to do) goes back to the scanner by itself.
+     * 0 keeps the verdict until "Scanner suivant" is pressed.
+     */
+    fun getBilleterieAutoReturnSeconds(): Int =
+        storage.getInt(KEY_BILLETERIE_AUTO_RETURN_SECONDS, 0).takeIf { it in BILLETERIE_AUTO_RETURN_CHOICES } ?: 0
+
+    fun setBilleterieAutoReturnSeconds(seconds: Int) {
+        storage.putInt(KEY_BILLETERIE_AUTO_RETURN_SECONDS, seconds)
     }
 
     /** Stable per-installation ID used for people-counter writer arbitration on Google Sheets. */

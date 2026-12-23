@@ -1522,7 +1522,18 @@ private fun DesktopBilleterieFlow(
                     }
                 ) { padding ->
                     Box(Modifier.padding(padding).fillMaxSize()) {
-                        DesktopGuestListWithViewModel(viewModel, readOnly = true)
+                        val doorGuests by viewModel.guests.collectAsState()
+                        val doorVolunteers by viewModel.volunteers.collectAsState()
+                        com.eventmanager.app.ui.screens.billetterie.BilleterieDoorGuestList(
+                            guests = doorGuests,
+                            volunteers = doorVolunteers,
+                            viewModel = viewModel,
+                            onOpenPerson = { match ->
+                                com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.match = match
+                                scannerReturnSection = BilleterieSection.GuestList.name
+                                section = BilleterieSection.Scanner.name
+                            },
+                        )
                         FloatingActionButton(
                             onClick = {
                                 scannerReturnSection = BilleterieSection.GuestList.name

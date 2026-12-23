@@ -133,6 +133,11 @@ actual fun BilleterieScannerScreen(
         }
     }
 
+    // A name chosen on the home screen or in the Guest List opens here as if scanned.
+    LaunchedEffect(Unit) {
+        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.take()?.let { resolveScanMatch(it) }
+    }
+
     fun handlePayload(raw: String) {
         if (scanResult != null) return
         val (match, duplicates) = resolveDesktopScannerPayload(
@@ -222,6 +227,10 @@ actual fun BilleterieScannerScreen(
         DesktopBilleterieScanningScreen(
             onBack = onBack,
             viewModel = viewModel,
+            volunteers = volunteers,
+            guests = guests,
+            includeTemporaryGuests = temporaryFeatures.enabled,
+            onPickName = { match -> resolveScanMatch(match) },
             cameraEnabled = cameraEnabled,
             onToggleCamera = { cameraEnabled = !cameraEnabled },
             errorMessage = errorMessage,
