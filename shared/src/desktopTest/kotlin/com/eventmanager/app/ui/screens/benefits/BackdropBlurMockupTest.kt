@@ -11,6 +11,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -30,7 +31,8 @@ import com.eventmanager.app.data.models.VolunteerRank
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformContext
-import com.eventmanager.app.ui.components.AppBackgroundAnimation
+import com.eventmanager.app.ui.components.AnimatedBackground
+import com.eventmanager.app.ui.components.TopographicBackground
 import com.eventmanager.app.ui.components.BackgroundAnimationStyle
 import com.eventmanager.app.ui.theme.EventManagerTheme
 import com.eventmanager.app.ui.theme.ThemeMode
@@ -43,6 +45,81 @@ import kotlin.coroutines.ContinuationInterceptor
 import kotlin.random.Random
 import kotlin.test.Test
 
+/** One way to treat the background layer. Mockups only. */
+internal class BlurLook(
+    val id: String,
+    val label: String,
+    val blur: Dp = 0.dp,
+    val saturation: Float = 1f,
+    /** Light theme veil and dark theme veil, drawn over the blurred background. */
+    val veilLight: Color = Color.Transparent,
+    val veilDark: Color = Color.Transparent,
+    val grain: Boolean = false,
+    /** Tints the veil with the theme's primary colour instead of white / black. */
+    val tinted: Boolean = false,
+)
+
+internal val blurLooks = listOf(
+    BlurLook("0-actuel", "0 · Actuel"),
+    BlurLook("1-flou-leger", "1 · Flou léger", blur = 8.dp),
+    BlurLook("2-flou-fort", "2 · Flou fort", blur = 24.dp),
+    BlurLook("3-apple", "3 · Apple", blur = 32.dp, saturation = 1.8f, veilLight = Color.White.copy(alpha = 0.28f), veilDark = Color.Black.copy(alpha = 0.30f)),
+    BlurLook("4-givre", "4 · Givré", blur = 20.dp, saturation = 0.9f, veilLight = Color.White.copy(alpha = 0.18f), veilDark = Color.Black.copy(alpha = 0.18f), grain = true),
+    BlurLook("5-attenue", "5 · Atténué", blur = 16.dp, veilLight = Color.White.copy(alpha = 0.45f), veilDark = Color.Black.copy(alpha = 0.50f)),
+    BlurLook("6-teinte", "6 · Teinté", blur = 28.dp, saturation = 0.4f, tinted = true),
+)
+
+/**
+ * Blur spreads the 2 px lines over the blur radius, so they fade to nearly nothing. The line
+ * layer is drawn on its own and its alpha is multiplied back up in proportion to the blur, so
+ * the background stays visible as soft light instead of disappearing.
+ */
+private fun gainFor(look: BlurLook, density: Float): Float = if (look.blur <= 0.dp) 1f else 1f + look.blur.value * density / 3f
+
+/** Draws the background lines with the look applied: blur, colour, veil and grain. */
+@Composable
+internal fun BlurTreatment(look: BlurLook, dark: Boolean, lines: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        val gain = gainFor(look, androidx.compose.ui.platform.LocalDensity.current.density)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(if (look.blur > 0.dp) Modifier.blur(look.blur, BlurredEdgeTreatment.Rectangle) else Modifier)
+                .then(
+                    if (look.saturation == 1f && gain == 1f) Modifier
+                    else Modifier.drawWithContent {
+                        val matrix = ColorMatrix().apply {
+                            setToSaturation(look.saturation)
+                            this[3, 3] = gain
+                        }
+                        val paint = Paint().apply { colorFilter = ColorFilter.colorMatrix(matrix) }
+                        drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), paint) }
+                        drawContent()
+                        drawIntoCanvas { it.restore() }
+                    },
+                ),
+        ) { lines() }
+        val veil = when {
+            look.tinted -> MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.16f else 0.10f)
+            dark -> look.veilDark
+            else -> look.veilLight
+        }
+        if (veil.alpha > 0f) Box(Modifier.fillMaxSize().background(veil))
+        if (look.grain) {
+            val dots = remember {
+                val r = Random(7)
+                List(9000) { Triple(r.nextFloat(), r.nextFloat(), r.nextFloat()) }
+            }
+            Canvas(Modifier.fillMaxSize()) {
+                dots.forEach { (x, y, a) ->
+                    val c = if (a > 0.5f) Color.White else Color.Black
+                    drawCircle(c.copy(alpha = 0.06f + a * 0.05f), radius = 1.1f, center = Offset(x * size.width, y * size.height))
+                }
+            }
+        }
+    }
+}
+
 /**
  * Mockups only: the same admin page over the animated background, treated several ways (blur,
  * Apple-like material, frosted, dimmed, tinted). Writes PNGs to BLUR_MOCKUP_DIR; does nothing
@@ -50,64 +127,14 @@ import kotlin.test.Test
  */
 class BackdropBlurMockupTest {
 
-    /** One way to treat the background layer. */
-    private class Look(
-        val id: String,
-        val blur: Dp = 0.dp,
-        val saturation: Float = 1f,
-        /** Light theme veil and dark theme veil, drawn over the blurred background. */
-        val veilLight: Color = Color.Transparent,
-        val veilDark: Color = Color.Transparent,
-        val grain: Boolean = false,
-        /** Tints the veil with the theme's primary colour instead of white / black. */
-        val tinted: Boolean = false,
-    )
-
-    private val looks = listOf(
-        Look("0-actuel"),
-        Look("1-flou-leger", blur = 8.dp),
-        Look("2-flou-fort", blur = 24.dp),
-        Look("3-apple", blur = 32.dp, saturation = 1.8f, veilLight = Color.White.copy(alpha = 0.28f), veilDark = Color.Black.copy(alpha = 0.30f)),
-        Look("4-givre", blur = 20.dp, saturation = 0.9f, veilLight = Color.White.copy(alpha = 0.18f), veilDark = Color.Black.copy(alpha = 0.18f), grain = true),
-        Look("5-attenue", blur = 16.dp, veilLight = Color.White.copy(alpha = 0.45f), veilDark = Color.Black.copy(alpha = 0.50f)),
-        Look("6-teinte", blur = 28.dp, saturation = 0.4f, tinted = true),
-    )
-
     @Composable
-    private fun TreatedBackground(look: Look, style: String, settings: SettingsManager, dark: Boolean) {
+    private fun TreatedBackground(look: BlurLook, style: String, settings: SettingsManager, dark: Boolean) {
         Box(Modifier.fillMaxSize()) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .then(if (look.blur > 0.dp) Modifier.blur(look.blur, BlurredEdgeTreatment.Rectangle) else Modifier)
-                    .then(
-                        if (look.saturation == 1f) Modifier
-                        else Modifier.drawWithContent {
-                            val paint = Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(look.saturation) }) }
-                            drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), paint) }
-                            drawContent()
-                            drawIntoCanvas { it.restore() }
-                        },
-                    ),
-            ) {
-                AppBackgroundAnimation(style, BackgroundAnimationStyle.defaultOpacity(style), settings, isDesktop = false)
-            }
-            val veil = when {
-                look.tinted -> MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.16f else 0.10f)
-                dark -> look.veilDark
-                else -> look.veilLight
-            }
-            if (veil.alpha > 0f) Box(Modifier.fillMaxSize().background(veil))
-            if (look.grain) {
-                val dots = remember {
-                    val r = Random(7)
-                    List(9000) { Triple(r.nextFloat(), r.nextFloat(), r.nextFloat()) }
-                }
-                Canvas(Modifier.fillMaxSize()) {
-                    dots.forEach { (x, y, a) ->
-                        val c = if (a > 0.5f) Color.White else Color.Black
-                        drawCircle(c.copy(alpha = 0.06f + a * 0.05f), radius = 1.1f, center = Offset(x * size.width, y * size.height))
-                    }
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
+            BlurTreatment(look, dark) {
+                Box(Modifier.fillMaxSize().alpha(BackgroundAnimationStyle.defaultOpacity(style))) {
+                    if (style == BackgroundAnimationStyle.ARCHES) AnimatedBackground(settings, isDesktop = false)
+                    else TopographicBackground(settings, isDesktop = false)
                 }
             }
         }
@@ -147,7 +174,7 @@ class BackdropBlurMockupTest {
     private val env = PageEnv(currency = "CHF", dateText = "Dimanche 21 décembre", onOpenVolunteer = {}, onOpenHelp = {})
 
     @OptIn(ExperimentalComposeUiApi::class)
-    private fun render(dir: File, name: String, look: Look, dark: Boolean, style: String, content: @Composable () -> Unit) = runBlocking {
+    private fun render(dir: File, name: String, look: BlurLook, dark: Boolean, style: String, content: @Composable () -> Unit) = runBlocking {
         val context = PlatformContext(Files.createTempDirectory("blur-mockup").toFile())
         val sameThread = coroutineContext[ContinuationInterceptor]!!
         val image = ImageComposeScene(width = 780, height = 1688, density = Density(2f), coroutineContext = sameThread) {
@@ -173,11 +200,15 @@ class BackdropBlurMockupTest {
     @Test
     fun mockups() {
         val dir = System.getenv("BLUR_MOCKUP_DIR")?.let { File(it).apply { mkdirs() } } ?: return
-        looks.forEach { look ->
-            render(dir, "apercu-clair", look, dark = false, style = BackgroundAnimationStyle.TOPOGRAPHIC) { PhoneLayout(overview, env) }
-            render(dir, "apercu-sombre", look, dark = true, style = BackgroundAnimationStyle.TOPOGRAPHIC) { PhoneLayout(overview, env) }
-            render(dir, "liste-clair", look, dark = false, style = BackgroundAnimationStyle.TOPOGRAPHIC) { PhoneLayout(overview, env, PhoneScreen.LIST) }
-            render(dir, "liste-sombre-arches", look, dark = true, style = BackgroundAnimationStyle.ARCHES) { PhoneLayout(overview, env, PhoneScreen.LIST) }
+        val only = System.getenv("BLUR_MOCKUP_ONLY")?.split(',')
+        fun go(name: String, look: BlurLook, dark: Boolean, style: String, content: @Composable () -> Unit) {
+            if (only == null || only.any { name.startsWith(it) || look.id.startsWith(it) }) render(dir, name, look, dark, style, content)
+        }
+        blurLooks.forEach { look ->
+            go("apercu-clair", look, dark = false, style = BackgroundAnimationStyle.TOPOGRAPHIC) { PhoneLayout(overview, env) }
+            go("apercu-sombre", look, dark = true, style = BackgroundAnimationStyle.TOPOGRAPHIC) { PhoneLayout(overview, env) }
+            go("liste-clair", look, dark = false, style = BackgroundAnimationStyle.TOPOGRAPHIC) { PhoneLayout(overview, env, PhoneScreen.LIST) }
+            go("liste-sombre-arches", look, dark = true, style = BackgroundAnimationStyle.ARCHES) { PhoneLayout(overview, env, PhoneScreen.LIST) }
         }
     }
 }

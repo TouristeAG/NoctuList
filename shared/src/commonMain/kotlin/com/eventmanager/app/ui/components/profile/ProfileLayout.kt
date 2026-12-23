@@ -144,7 +144,7 @@ fun ProfileLayout(
       AdminDialogMotion(onDismissed = onClose) { close ->
         Surface(modifier.fillMaxSize(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Box(Modifier.fillMaxSize()) {
-                AppBackgroundAnimation(style = style, opacity = opacity, settingsManager = settings, isDesktop = platformContext.isDesktop)
+                AppBackgroundAnimation(style = style, opacity = opacity, settingsManager = settings, isDesktop = platformContext.isDesktop, blur = com.eventmanager.app.ui.platform.AppAppearanceState.backgroundBlur)
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         val p = Parts(name, avatar, badges, facts, tabs, selectedTab, onSelectTab, close, idText, onShowQr, onSendQr, actions, menu, banner)

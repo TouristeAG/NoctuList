@@ -126,6 +126,8 @@ actual fun AppRootContent(
         val openWelcomeAfterSetup = remember { settingsManager.consumeOpenWelcomeAfterSetup() }
         val uiRefreshNonce by AppAppearanceState::refreshNonce
         val backgroundAnimationStyle = uiRefreshNonce.let { settingsManager.getBackgroundAnimationStyle() }
+        // Blur and UI opacity are read once here, before any page draws; the settings page updates them live.
+        remember(settingsManager) { com.eventmanager.app.ui.platform.AppAppearanceState.loadAdminLook(settingsManager) }
         val backgroundAnimationOpacity = uiRefreshNonce.let { settingsManager.getBackgroundAnimationOpacity() }
         val billeterieBackgroundAnimationStyle = uiRefreshNonce.let { settingsManager.getBilleterieBackgroundAnimationStyle() }
         val billeterieBackgroundAnimationOpacity = uiRefreshNonce.let { settingsManager.getBilleterieBackgroundAnimationOpacity() }
@@ -391,6 +393,7 @@ actual fun AppRootContent(
                         AppBackgroundAnimation(
                             style = backgroundAnimationStyle,
                             opacity = backgroundAnimationOpacity,
+                            blur = com.eventmanager.app.ui.platform.AppAppearanceState.backgroundBlur,
                             settingsManager = settingsManager,
                             isDesktop = true,
                         )
@@ -751,6 +754,7 @@ actual fun AppRootContent(
                             AppBackgroundAnimation(
                                 style = backgroundAnimationStyle,
                                 opacity = backgroundAnimationOpacity,
+                                blur = com.eventmanager.app.ui.platform.AppAppearanceState.backgroundBlur,
                                 settingsManager = settingsManager,
                                 isDesktop = true,
                             )

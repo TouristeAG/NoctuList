@@ -94,6 +94,10 @@
     <string name="background_animation_opacity_title">Intensionem'background</string>
     <string name="background_animation_opacity_description">Redigendum the'opacitas discre- animata lineas</string>
     <string name="background_animation_opacity_apply">Applicare'intensio</string>
+    <string name="background_blur_title">Obscuratio fundi</string>
+    <string name="background_blur_description">Animationem post paginas mollit</string>
+    <string name="ui_opacity_title">Opacitas interfaciei</string>
+    <string name="ui_opacity_description">Plus obscurationis, chartae magis perlucidae esse possunt</string>
     <string name="background_animation_preview_unavailable">Praevisio in hoc dispositivo non praesto</string>
     <string name="background_animation_low_performance_warning">Animatum background in hoc dispositivo non commendatur — applicatio congelari vel frangi potest.</string>
     <string name="billeterie_background_animation_title">Fons billetariae</string>

@@ -208,6 +208,10 @@
     <string name="background_animation_opacity_title">Intensité de l'arrière-plan</string>
     <string name="background_animation_opacity_description">Réduisez l'opacité pour des lignes animées plus discrètes</string>
     <string name="background_animation_opacity_apply">Appliquer l'intensité</string>
+    <string name="background_blur_title">Flou de l'arrière-plan</string>
+    <string name="background_blur_description">Adoucit l'animation derrière les pages</string>
+    <string name="ui_opacity_title">Opacité de l'interface</string>
+    <string name="ui_opacity_description">Plus le fond est flou, plus les cartes peuvent être transparentes</string>
     <string name="background_animation_preview_unavailable">Aperçu indisponible sur cet appareil</string>
     <string name="background_animation_low_performance_warning">Activer un arrière-plan animé est déconseillé sur ce périphérique - l'application risque de ralentir ou de planter.</string>
     <string name="billeterie_background_animation_title">Arrière-plan billetterie</string>
