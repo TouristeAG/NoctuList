@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformFileManager
 import com.eventmanager.app.platform.isDesktop
@@ -151,10 +152,11 @@ internal fun GraphLoadingPlaceholder(
 ) {
     // The enlarged view shows one statistic, so the others must not leave a card while they load.
     if (LocalStatsLook.current?.focus != null) return
+    val motion = adminMotionOn()
     val pulse = rememberInfiniteTransition(label = "graphLoadingPulse")
     val alpha by pulse.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 0.9f,
+        initialValue = if (motion) 0.4f else 0.65f,
+        targetValue = if (motion) 0.9f else 0.65f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,

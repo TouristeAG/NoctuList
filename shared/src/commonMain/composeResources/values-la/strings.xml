@@ -102,8 +102,8 @@
     <string name="background_animation_low_performance_warning">Animatum background in hoc dispositivo non commendatur — applicatio congelari vel frangi potest.</string>
     <string name="billeterie_background_animation_title">Fons billetariae</string>
     <string name="billeterie_background_animation_description">Elige animatum background ad ticketing tegumenta tantum</string>
-    <string name="page_animations_title">Animations paginas</string>
-    <string name="page_animations_description">Admitte ungunt animationes cum commutatione paginas et tabs</string>
+    <string name="page_animations_title">Animationes</string>
+    <string name="page_animations_description">Mutationes paginarum, indices, fenestrae et parvi effectus in tota applicatione</string>
     <string name="keep_screen_on_title">Scrinium accensum tene</string>
     <string name="keep_screen_on_pos_description">Scrinium dormire aut claudi vetat dum POS apertum est</string>
     <string name="keep_screen_on_billeterie_description">Scrinium dormire aut claudi vetat in tesseraria, indice hospitum et lectore</string>

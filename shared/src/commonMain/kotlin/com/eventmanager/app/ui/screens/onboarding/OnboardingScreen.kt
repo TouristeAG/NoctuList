@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.spring
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.barEnter
 import com.eventmanager.app.ui.components.admin.barExit
 import com.eventmanager.app.ui.components.admin.fadeThrough
@@ -271,7 +272,7 @@ fun OnboardingScreen(
     val noService = rememberOnboardingNoService(viewModel, waiting = service == null)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = isPhone || maxWidth < 600.dp
-        val motion = LocalAdminMotion.current
+        val motion = adminMotionOn()
         // The wait, the notices and the board replace each other with the admin pages' fade through.
         val phase: Any = service ?: noService
         AnimatedContent(
@@ -324,7 +325,7 @@ private fun OnboardingServiceContent(
         readOnly != null -> OnboardingAccess.READ_ONLY
         else -> OnboardingAccess.EDIT
     }
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     // Read-only and editable share one key: the board stays and keeps its state between the two.
     AnimatedContent(
         targetState = access,
@@ -386,7 +387,7 @@ private fun BoardContent(
     readOnlyReason: OnboardingReadOnlyReason?,
     onOpenFormSettings: (() -> Unit)?,
 ) {
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     val scope = rememberCoroutineScope()
     val source by service.source.collectAsState()
     val intake by service.intake.collectAsState()

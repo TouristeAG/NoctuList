@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.admin.noContentTransform
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
@@ -569,10 +571,11 @@ private fun AdminSideNavOrgSwitcher(
         modifier = modifier.padding(horizontal = if (expanded) 8.dp else 4.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val motion = adminMotionOn()
         AnimatedContent(
             targetState = expanded,
             transitionSpec = {
-                (fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180)))
+                if (!motion) noContentTransform() else (fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180)))
                     .using(SizeTransform(clip = false))
             },
             label = "adminOrgSwitcher",

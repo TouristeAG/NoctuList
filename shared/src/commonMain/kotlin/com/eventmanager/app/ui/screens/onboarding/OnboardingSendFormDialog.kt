@@ -141,6 +141,7 @@ import com.eventmanager.app.resources.signup_mail_subject
 import com.eventmanager.app.resources.signup_mail_validity
 import com.eventmanager.app.ui.components.CopyableUrlBox
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.barEnter
 import com.eventmanager.app.ui.components.admin.barExit
 import com.eventmanager.app.ui.components.DialogWindowFollowsScreenSize
@@ -641,8 +642,8 @@ private fun ChoiceBody(
         }
         AnimatedVisibility(
             visible = state.prefillOn,
-            enter = barEnter(LocalAdminMotion.current),
-            exit = barExit(LocalAdminMotion.current),
+            enter = barEnter(adminMotionOn()),
+            exit = barExit(adminMotionOn()),
         ) {
             Column {
                 state.rows.forEach { row ->

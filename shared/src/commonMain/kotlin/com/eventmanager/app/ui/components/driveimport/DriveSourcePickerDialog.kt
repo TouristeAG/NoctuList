@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components.driveimport
 
+import com.eventmanager.app.ui.components.admin.noContentTransform
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -337,10 +339,11 @@ private fun RecentDocumentsPane(
 
 @Composable
 private fun RecentDocumentsLoading(modifier: Modifier = Modifier) {
+    val motion = adminMotionOn()
     val pulse = rememberInfiniteTransition(label = "recentLoad")
     val scale by pulse.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.06f,
+        initialValue = if (motion) 0.92f else 1f,
+        targetValue = if (motion) 1.06f else 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -348,8 +351,8 @@ private fun RecentDocumentsLoading(modifier: Modifier = Modifier) {
         label = "loadScale",
     )
     val halo by pulse.animateFloat(
-        initialValue = 0.2f,
-        targetValue = 0.55f,
+        initialValue = if (motion) 0.2f else 0.4f,
+        targetValue = if (motion) 0.55f else 0.4f,
         animationSpec = infiniteRepeatable(
             animation = tween(1100, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -514,10 +517,11 @@ private fun DriveImportAnalyzingPanel(
             step = (step + 1) % steps.size
         }
     }
+    val motion = adminMotionOn()
     val infinite = rememberInfiniteTransition(label = "driveImportLoad")
     val scale by infinite.animateFloat(
-        initialValue = 0.9f,
-        targetValue = 1.08f,
+        initialValue = if (motion) 0.9f else 1f,
+        targetValue = if (motion) 1.08f else 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(1000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -525,8 +529,8 @@ private fun DriveImportAnalyzingPanel(
         label = "loadScale",
     )
     val halo by infinite.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.7f,
+        initialValue = if (motion) 0.25f else 0.45f,
+        targetValue = if (motion) 0.7f else 0.45f,
         animationSpec = infiniteRepeatable(
             animation = tween(1200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -587,7 +591,7 @@ private fun DriveImportAnalyzingPanel(
         Spacer(Modifier.height(20.dp))
         AnimatedContent(
             targetState = step,
-            transitionSpec = { fadeIn(tween(280)) togetherWith fadeOut(tween(280)) },
+            transitionSpec = { if (motion) fadeIn(tween(280)) togetherWith fadeOut(tween(280)) else noContentTransform() },
             label = "analyzeStep",
         ) { index ->
             Text(

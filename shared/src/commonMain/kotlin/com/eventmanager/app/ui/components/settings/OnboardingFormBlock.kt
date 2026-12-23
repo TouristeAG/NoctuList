@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.components.settings
 
+import com.eventmanager.app.ui.components.admin.defaultExit
+import com.eventmanager.app.ui.components.admin.defaultEnter
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -651,7 +654,7 @@ private fun HookSection(
                 OutlinedButton(onClick = onNewLink, enabled = canRenew) { Text(stringResource(Res.string.onboarding_form_hook_new)) }
             }
         }
-        AnimatedVisibility(visible = help) {
+        AnimatedVisibility(visible = help, enter = defaultEnter(adminMotionOn()), exit = defaultExit(adminMotionOn())) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(start = 8.dp)) {
                 listOf(
                     Res.string.onboarding_form_hook_help_tools,

@@ -91,6 +91,7 @@ import com.eventmanager.app.resources.onboarding_restore
 import com.eventmanager.app.resources.onboarding_search_empty
 import com.eventmanager.app.ui.components.DialogWindowFollowsScreenSize
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.adminEntrance
 import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
 import org.jetbrains.compose.resources.stringResource
@@ -354,7 +355,7 @@ fun OnboardingArchivesDialog(
                                 )
                             }
                         } else {
-                            val motion = LocalAdminMotion.current
+                            val motion = adminMotionOn()
                             val entrance = rememberAdminEntrance(query.trim())
                             LazyColumn(
                                 modifier = Modifier.fillMaxWidth().weight(1f),

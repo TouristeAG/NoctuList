@@ -131,7 +131,7 @@ actual fun AppRootContent(
         val backgroundAnimationOpacity = uiRefreshNonce.let { settingsManager.getBackgroundAnimationOpacity() }
         val billeterieBackgroundAnimationStyle = uiRefreshNonce.let { settingsManager.getBilleterieBackgroundAnimationStyle() }
         val billeterieBackgroundAnimationOpacity = uiRefreshNonce.let { settingsManager.getBilleterieBackgroundAnimationOpacity() }
-        val pageAnimationsEnabled = settingsManager.isPageAnimationsEnabled()
+        val pageAnimationsEnabled = com.eventmanager.app.ui.platform.AppAppearanceState.animations
 
         var adminNavLayout by remember {
             mutableStateOf(AdminNavLayout.fromString(settingsManager.getDesktopAdminNavLayout()))

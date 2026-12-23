@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.setup
 
+import com.eventmanager.app.ui.components.admin.adminContentSize
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +81,7 @@ fun StepCard(
     val done = state == StepState.Done
     var reopened by remember(done) { mutableStateOf(false) }
     Card(
-        modifier = modifier.fillMaxWidth().animateContentSize(),
+        modifier = modifier.fillMaxWidth().adminContentSize(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (done) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)

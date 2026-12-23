@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.components
 
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -254,11 +257,11 @@ internal fun AttentionToastPopup(
         Box(Modifier.clipToBounds()) {
             AnimatedVisibility(
                 visible = visible,
-                enter = slideInHorizontally(
+                enter = if (!adminMotionOn()) EnterTransition.None else slideInHorizontally(
                     animationSpec = tween(320),
                     initialOffsetX = { full -> full + slideClearancePx },
                 ) + fadeIn(animationSpec = tween(280)),
-                exit = slideOutHorizontally(
+                exit = if (!adminMotionOn()) ExitTransition.None else slideOutHorizontally(
                     animationSpec = tween(300),
                     targetOffsetX = { full -> full + slideClearancePx },
                 ) + fadeOut(animationSpec = tween(240)),
@@ -713,8 +716,8 @@ private fun GuestFormFieldLabelsSection(
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(),
-            exit = shrinkVertically(),
+            enter = if (adminMotionOn()) expandVertically() else EnterTransition.None,
+            exit = if (adminMotionOn()) shrinkVertically() else ExitTransition.None,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

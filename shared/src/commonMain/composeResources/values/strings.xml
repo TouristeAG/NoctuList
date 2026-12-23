@@ -102,8 +102,8 @@
     <string name="background_animation_low_performance_warning">Enabling an animated background is not recommended on this device — it may freeze or crash the app.</string>
     <string name="billeterie_background_animation_title">Billeterie background</string>
     <string name="billeterie_background_animation_description">Choose a background animation for the ticket check screens only</string>
-    <string name="page_animations_title">Page Animations</string>
-    <string name="page_animations_description">Enable slide animations when switching pages and tabs</string>
+    <string name="page_animations_title">Animations</string>
+    <string name="page_animations_description">Page changes, lists, windows and small effects throughout the app</string>
     <string name="keep_screen_on_title">Keep screen on</string>
     <string name="keep_screen_on_pos_description">Prevents the screen from sleeping or locking while the POS is open</string>
     <string name="keep_screen_on_billeterie_description">Prevents the screen from sleeping or locking in Ticketing, the guest list and the scanner</string>

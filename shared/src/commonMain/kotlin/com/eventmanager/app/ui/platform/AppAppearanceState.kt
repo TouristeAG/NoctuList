@@ -22,11 +22,19 @@ object AppAppearanceState {
     var backgroundBlur by mutableFloatStateOf(SettingsManager.DEFAULT_BACKGROUND_BLUR)
     /** Opacity of the admin cards, pills and fields (MIN_UI_OPACITY to 1). */
     var uiOpacity by mutableFloatStateOf(SettingsManager.DEFAULT_UI_OPACITY)
+    /** The "Animations" setting. Read by every animated piece of the app, so a change applies at once. */
+    var animations by mutableStateOf(true)
 
     /** Reads the background blur and UI opacity once at start, before the pages draw. */
     fun loadAdminLook(settings: SettingsManager) {
         backgroundBlur = settings.getBackgroundBlur()
         uiOpacity = settings.getUiOpacity()
+        animations = settings.isPageAnimationsEnabled()
+    }
+
+    fun setAnimations(settings: SettingsManager, enabled: Boolean) {
+        settings.setPageAnimationsEnabled(enabled)
+        animations = enabled
     }
 
     fun notifyLocaleChanged(languageCode: String) {

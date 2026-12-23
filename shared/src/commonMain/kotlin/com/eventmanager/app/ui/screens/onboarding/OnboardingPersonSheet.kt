@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import com.eventmanager.app.ui.components.admin.AdminDialogMotion
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.adminTween
 import com.eventmanager.app.ui.components.admin.panelEnter
 import com.eventmanager.app.ui.components.admin.panelExit
@@ -310,7 +311,7 @@ internal fun OnboardingPersonSheetHost(
 @Composable
 private fun SidePanel(open: Boolean, onClose: () -> Unit, sheet: @Composable (Boolean, () -> Unit, () -> Unit) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     val focus = remember { FocusRequester() }
     val refocus = { runCatching { focus.requestFocus() }; Unit }
     PlatformBackHandler(enabled = open, onBack = onClose)

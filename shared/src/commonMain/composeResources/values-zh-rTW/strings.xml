@@ -101,8 +101,8 @@
     <string name="background_animation_low_performance_warning">不建議在此裝置啟用動態背景——應用程式可能會卡頓或當機。</string>
     <string name="billeterie_background_animation_title">票務背景</string>
     <string name="billeterie_background_animation_description">僅為票務介面選擇背景動畫</string>
-    <string name="page_animations_title">頁面動畫</string>
-    <string name="page_animations_description">切換頁面和分頁時啟用滑動動畫</string>
+    <string name="page_animations_title">動畫</string>
+    <string name="page_animations_description">整個應用中的頁面切換、列表、視窗和小效果</string>
     <string name="keep_screen_on_title">保持螢幕常亮</string>
     <string name="keep_screen_on_pos_description">POS 開啟期間防止螢幕休眠或鎖定</string>
     <string name="keep_screen_on_billeterie_description">在售票、賓客名單和掃描器中防止螢幕休眠或鎖定</string>
