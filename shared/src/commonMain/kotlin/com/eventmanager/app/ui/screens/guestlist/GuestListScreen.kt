@@ -106,6 +106,8 @@ internal class GuestListExtras(
     val currencyCode: String = "CHF",
     /** The guest portal is on: the table shows who has it. */
     val portalFeature: Boolean = false,
+    /** Each venue's live people counter, or null when the counter is hidden in the settings. */
+    val liveCounts: List<Pair<String, Int>>? = null,
 )
 
 /** The list state shared by the wide and phone layouts. */

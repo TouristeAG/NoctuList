@@ -4268,6 +4268,10 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="gl_all_in">Omnes ingressi sunt</string>
     <string name="gl_rail_lists">Indices diei</string>
     <string name="gl_rail_no_list">Nullus index hoc die.</string>
+    <string name="gl_rail_live">Nunc</string>
+    <string name="gl_rail_nights">Hospites per noctem</string>
+    <string name="gl_rail_nights_empty">Nulla nox praeterita cum hospitibus temporariis.</string>
+    <string name="gl_rail_nights_average">Medio %1$d in indice, %2$d venerunt</string>
     <string name="gl_sort">Ordina indicem</string>
     <string name="gl_sort_type">Per genus</string>
     <string name="gl_sort_name_asc">Nomen A ad Z</string>

@@ -4263,6 +4263,10 @@
     <string name="gl_all_in">全部已入场</string>
     <string name="gl_rail_lists">当天名单</string>
     <string name="gl_rail_no_list">当天没有名单。</string>
+    <string name="gl_rail_live">此刻</string>
+    <string name="gl_rail_nights">每晚嘉宾</string>
+    <string name="gl_rail_nights_empty">还没有包含临时嘉宾的过往晚场。</string>
+    <string name="gl_rail_nights_average">平均名单 %1$d 人，到场 %2$d 人</string>
     <string name="gl_sort">排序列表</string>
     <string name="gl_sort_type">按类型</string>
     <string name="gl_sort_name_asc">姓名 A 到 Z</string>

@@ -97,6 +97,9 @@ internal fun GuestListHost(
         }) else null,
         currencyCode = remember(settings) { settings.getCurrencyCode() },
         portalFeature = guestSpaceOn,
+        liveCounts = if (remember(settings) { settings.isPeopleCounterVisible() }) {
+            venues.filter { it.isActive }.distinctBy { it.name.trim().lowercase() }.map { it.name to it.peopleCounterCount.coerceAtLeast(0) }
+        } else null,
     )
     val actions = GuestListActions(
         openGuest = onOpenGuest,

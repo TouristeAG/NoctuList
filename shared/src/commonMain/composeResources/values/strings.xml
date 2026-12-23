@@ -4289,6 +4289,10 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="gl_all_in">Everyone is in</string>
     <string name="gl_rail_lists">Lists of the day</string>
     <string name="gl_rail_no_list">No list this day.</string>
+    <string name="gl_rail_live">Right now</string>
+    <string name="gl_rail_nights">Guests per night</string>
+    <string name="gl_rail_nights_empty">No past night with temporary guests yet.</string>
+    <string name="gl_rail_nights_average">On average %1$d on the list, %2$d came</string>
     <string name="gl_sort">Sort the list</string>
     <string name="gl_sort_type">By type</string>
     <string name="gl_sort_name_asc">Name A to Z</string>

@@ -4268,6 +4268,10 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="gl_all_in">सभी अंदर आ गए</string>
     <string name="gl_rail_lists">आज की सूचियाँ</string>
     <string name="gl_rail_no_list">इस दिन कोई सूची नहीं।</string>
+    <string name="gl_rail_live">अभी</string>
+    <string name="gl_rail_nights">प्रति रात मेहमान</string>
+    <string name="gl_rail_nights_empty">अभी तक अस्थायी मेहमानों वाली कोई पिछली रात नहीं।</string>
+    <string name="gl_rail_nights_average">औसतन सूची में %1$d, आए %2$d</string>
     <string name="gl_sort">सूची क्रमबद्ध करें</string>
     <string name="gl_sort_type">प्रकार से</string>
     <string name="gl_sort_name_asc">नाम A से Z</string>

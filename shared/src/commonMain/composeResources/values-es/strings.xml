@@ -4263,6 +4263,10 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="gl_all_in">Todos han entrado</string>
     <string name="gl_rail_lists">Listas del día</string>
     <string name="gl_rail_no_list">Ninguna lista este día.</string>
+    <string name="gl_rail_live">Ahora mismo</string>
+    <string name="gl_rail_nights">Invitados por noche</string>
+    <string name="gl_rail_nights_empty">Todavía no hay noches pasadas con invitados temporales.</string>
+    <string name="gl_rail_nights_average">De media %1$d en la lista, %2$d vinieron</string>
     <string name="gl_sort">Ordenar la lista</string>
     <string name="gl_sort_type">Por tipo</string>
     <string name="gl_sort_name_asc">Nombre A a Z</string>

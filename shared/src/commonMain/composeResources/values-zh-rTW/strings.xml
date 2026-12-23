@@ -4263,6 +4263,10 @@
     <string name="gl_all_in">全部已入場</string>
     <string name="gl_rail_lists">當天名單</string>
     <string name="gl_rail_no_list">當天沒有名單。</string>
+    <string name="gl_rail_live">此刻</string>
+    <string name="gl_rail_nights">每晚嘉賓</string>
+    <string name="gl_rail_nights_empty">還沒有包含臨時嘉賓的過往晚場。</string>
+    <string name="gl_rail_nights_average">平均名單 %1$d 人，到場 %2$d 人</string>
     <string name="gl_sort">排序列表</string>
     <string name="gl_sort_type">依類型</string>
     <string name="gl_sort_name_asc">姓名 A 到 Z</string>

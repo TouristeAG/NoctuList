@@ -48,8 +48,14 @@ class GuestListRenderTest {
         Guest(name = "Léa Martin", invitations = 1, venueName = "BOTH", isVolunteerBenefit = true, volunteerId = "v1", barDiscountPercent = 50),
         Guest(name = "Noah Perret", invitations = 2, venueName = "BOTH", isVolunteerBenefit = true, volunteerId = "v2", barDiscountPercent = 50),
         temp("DJ Sela", "DJ Sela", 21, "a1,a2", entered = at(21, 22, 14)),
-        temp("Marco V.", "DJ Sela", 21, "a1,a2"),
+        temp("Marco V.", "DJ Sela", 21, "a1,a2", entered = at(21, 23, 40)),
         temp("Nina R.", "DJ Sela", 21, "a2", email = "").copy(invitations = 1),
+        temp("Ana P.", "Kali", 19, "a2", entered = at(19, 23)),
+        temp("Ben S.", "Kali", 19, "a2", entered = at(19, 23)),
+        temp("Kali", "Kali", 19, "a1,a2", entered = at(19, 22)),
+        temp("Léo G.", "Kali", 19, "a2"),
+        temp("Mia T.", "Orbit", 12, "a2", entered = at(12, 23)),
+        temp("Orbit", "Orbit", 12, "a1,a2"),
         temp("Nova Lux", "Nova Lux", 26, "a1,a2"),
         temp("Rita K.", "Nova Lux", 26, "a2"),
         temp("Rita K.", "Kollektiv", 26, "a2").copy(temporaryVenueName = "", venueName = "BOTH"),
@@ -73,6 +79,7 @@ class GuestListRenderTest {
         },
         balanceOf = { g -> when (g.name) { "Sarah Lenoir" -> 42.5; "Tom Keller" -> -8.0; "DJ Sela" -> 15.0; else -> 0.0 } },
         portalFeature = true,
+        liveCounts = listOf("Le Hangar" to 148, "La Cave" to 0),
     )
 
     @Test
