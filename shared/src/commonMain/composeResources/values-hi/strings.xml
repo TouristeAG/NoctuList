@@ -4332,4 +4332,15 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="dashboard_category_products_info">इस श्रेणी में खरीदी गई वस्तुएँ</string>
     <string name="dashboard_highest_purchase">केवल क्रेडिट से की गई सबसे बड़ी खरीदारी</string>
     <string name="dashboard_highest_purchase_empty">इस अवधि में केवल क्रेडिट से कोई खरीदारी नहीं</string>
+    <string name="pos_cash_rest_title">बाकी राशि लें</string>
+    <string name="pos_cart_total_label">कार्ट का कुल</string>
+    <string name="pos_paid_with_credit">क्रेडिट से भुगतान</string>
+    <string name="pos_discount_on_rest">बाकी पर %1$d\u0025 छूट</string>
+    <string name="pos_cash_collected_confirm">राशि ली, पुष्टि करें</string>
+    <string name="pos_cash_collected_label">ली गई नकद राशि</string>
+    <string name="pos_cart_remove_one">एक हटाएँ</string>
+    <string name="pos_cart_add_one">एक जोड़ें</string>
+    <string name="pos_cart_remove_line">हटाएँ</string>
+    <string name="pos_manual_label_field">नाम</string>
+    <string name="pos_unit_price">%1$s प्रति</string>
 </resources>

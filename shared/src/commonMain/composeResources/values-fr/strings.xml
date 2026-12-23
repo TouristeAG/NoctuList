@@ -4350,4 +4350,15 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="dashboard_category_products_info">Répartition des articles achetés dans cette catégorie</string>
     <string name="dashboard_highest_purchase">Plus gros achat payé uniquement en crédits</string>
     <string name="dashboard_highest_purchase_empty">Aucun achat payé uniquement en crédits sur cette période</string>
+    <string name="pos_cash_rest_title">Encaisser le reste</string>
+    <string name="pos_cart_total_label">Total du panier</string>
+    <string name="pos_paid_with_credit">Payé avec le crédit</string>
+    <string name="pos_discount_on_rest">Rabais %1$d\u0025 sur le reste</string>
+    <string name="pos_cash_collected_confirm">Encaissé, valider</string>
+    <string name="pos_cash_collected_label">Espèces encaissées</string>
+    <string name="pos_cart_remove_one">Retirer un</string>
+    <string name="pos_cart_add_one">Ajouter un</string>
+    <string name="pos_cart_remove_line">Supprimer</string>
+    <string name="pos_manual_label_field">Libellé</string>
+    <string name="pos_unit_price">%1$s pièce</string>
 </resources>

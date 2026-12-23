@@ -4327,4 +4327,15 @@
     <string name="dashboard_category_products_info">此類別中已購商品</string>
     <string name="dashboard_highest_purchase">最高純點數消費</string>
     <string name="dashboard_highest_purchase_empty">此時段沒有純點數消費</string>
+    <string name="pos_cash_rest_title">收取差額</string>
+    <string name="pos_cart_total_label">購物車合計</string>
+    <string name="pos_paid_with_credit">已用額度支付</string>
+    <string name="pos_discount_on_rest">差額優惠 %1$d\u0025</string>
+    <string name="pos_cash_collected_confirm">已收款，確認</string>
+    <string name="pos_cash_collected_label">已收現金</string>
+    <string name="pos_cart_remove_one">減少一個</string>
+    <string name="pos_cart_add_one">增加一個</string>
+    <string name="pos_cart_remove_line">刪除</string>
+    <string name="pos_manual_label_field">名稱</string>
+    <string name="pos_unit_price">單價 %1$s</string>
 </resources>

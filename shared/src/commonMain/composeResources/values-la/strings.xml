@@ -4332,4 +4332,15 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="dashboard_category_products_info">Res in hac categoria emptae</string>
     <string name="dashboard_highest_purchase">Maxima emptio solis creditis soluta</string>
     <string name="dashboard_highest_purchase_empty">Nulla emptio solis creditis soluta in hoc tempore</string>
+    <string name="pos_cash_rest_title">Reliquum exige</string>
+    <string name="pos_cart_total_label">Summa canistri</string>
+    <string name="pos_paid_with_credit">Credito solutum</string>
+    <string name="pos_discount_on_rest">Deductio %1$d\u0025 in reliquo</string>
+    <string name="pos_cash_collected_confirm">Acceptum, confirma</string>
+    <string name="pos_cash_collected_label">Pecunia accepta</string>
+    <string name="pos_cart_remove_one">Unum deme</string>
+    <string name="pos_cart_add_one">Unum adde</string>
+    <string name="pos_cart_remove_line">Remove</string>
+    <string name="pos_manual_label_field">Titulus</string>
+    <string name="pos_unit_price">%1$s singula</string>
 </resources>

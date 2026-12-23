@@ -15,6 +15,7 @@ import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformBackHandler
 import com.eventmanager.app.platform.isDesktop
 import com.eventmanager.app.ui.components.AppBackgroundAnimation
+import com.eventmanager.app.ui.components.admin.ProvideAdminMotion
 import com.eventmanager.app.ui.platform.AppAppearanceState
 import com.eventmanager.app.ui.transitions.DeferredUntilSpaceEntranceSettled
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -88,15 +89,17 @@ fun PosFlow(
                 onFactoryResetComplete = onFactoryResetComplete,
             )
         } else {
-            PosScreen(
-                viewModel = viewModel,
-                salesItems = salesItems,
-                volunteers = volunteers,
-                guests = guests,
-                venues = venues,
-                onBack = leavePos,
-                onOpenSettings = { showSettings = true }
-            )
+            ProvideAdminMotion(settingsManager) {
+                PosScreen(
+                    viewModel = viewModel,
+                    salesItems = salesItems,
+                    volunteers = volunteers,
+                    guests = guests,
+                    venues = venues,
+                    onBack = leavePos,
+                    onOpenSettings = { showSettings = true }
+                )
+            }
         }
     }
 }

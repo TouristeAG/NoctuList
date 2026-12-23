@@ -4353,4 +4353,15 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="dashboard_category_products_info">Items bought in this category</string>
     <string name="dashboard_highest_purchase">Highest purchase paid only with credits</string>
     <string name="dashboard_highest_purchase_empty">No purchase paid only with credits in this period</string>
+    <string name="pos_cash_rest_title">Collect the rest</string>
+    <string name="pos_cart_total_label">Cart total</string>
+    <string name="pos_paid_with_credit">Paid with credit</string>
+    <string name="pos_discount_on_rest">%1$d\u0025 discount on the rest</string>
+    <string name="pos_cash_collected_confirm">Collected, validate</string>
+    <string name="pos_cash_collected_label">Cash collected</string>
+    <string name="pos_cart_remove_one">Remove one</string>
+    <string name="pos_cart_add_one">Add one</string>
+    <string name="pos_cart_remove_line">Remove</string>
+    <string name="pos_manual_label_field">Label</string>
+    <string name="pos_unit_price">%1$s each</string>
 </resources>

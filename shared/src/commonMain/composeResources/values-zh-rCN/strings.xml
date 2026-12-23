@@ -4327,4 +4327,15 @@
     <string name="dashboard_category_products_info">该类别中已购商品</string>
     <string name="dashboard_highest_purchase">最高纯积分消费</string>
     <string name="dashboard_highest_purchase_empty">该时段没有纯积分消费</string>
+    <string name="pos_cash_rest_title">收取差额</string>
+    <string name="pos_cart_total_label">购物车合计</string>
+    <string name="pos_paid_with_credit">已用额度支付</string>
+    <string name="pos_discount_on_rest">差额优惠 %1$d\u0025</string>
+    <string name="pos_cash_collected_confirm">已收款，确认</string>
+    <string name="pos_cash_collected_label">已收现金</string>
+    <string name="pos_cart_remove_one">减少一个</string>
+    <string name="pos_cart_add_one">增加一个</string>
+    <string name="pos_cart_remove_line">删除</string>
+    <string name="pos_manual_label_field">名称</string>
+    <string name="pos_unit_price">单价 %1$s</string>
 </resources>

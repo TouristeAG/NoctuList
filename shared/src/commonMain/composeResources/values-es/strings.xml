@@ -4327,4 +4327,15 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="dashboard_category_products_info">Artículos comprados en esta categoría</string>
     <string name="dashboard_highest_purchase">Mayor compra pagada solo con créditos</string>
     <string name="dashboard_highest_purchase_empty">Ninguna compra pagada solo con créditos en este periodo</string>
+    <string name="pos_cash_rest_title">Cobrar el resto</string>
+    <string name="pos_cart_total_label">Total del carrito</string>
+    <string name="pos_paid_with_credit">Pagado con crédito</string>
+    <string name="pos_discount_on_rest">Descuento del %1$d\u0025 sobre el resto</string>
+    <string name="pos_cash_collected_confirm">Cobrado, validar</string>
+    <string name="pos_cash_collected_label">Efectivo cobrado</string>
+    <string name="pos_cart_remove_one">Quitar uno</string>
+    <string name="pos_cart_add_one">Añadir uno</string>
+    <string name="pos_cart_remove_line">Eliminar</string>
+    <string name="pos_manual_label_field">Concepto</string>
+    <string name="pos_unit_price">%1$s c/u</string>
 </resources>
