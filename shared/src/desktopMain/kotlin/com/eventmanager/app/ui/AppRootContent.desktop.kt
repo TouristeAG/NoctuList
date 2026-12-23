@@ -996,30 +996,19 @@ actual fun AppRootContent(
                     )
                 }
 
-                showVolunteerBenefits?.let { volunteer ->
-                    val offsetHours = remember { settingsManager.getDateChangeOffsetHours() }
-                    val benefitStatus = remember(volunteer.id, jobs, jobTypeConfigs, offsetHours) {
-                        BenefitCalculator.calculateVolunteerBenefitStatus(volunteer, jobs, jobTypeConfigs, offsetHours = offsetHours)
-                    }
-                    val volunteerJobs = remember(volunteer.id, jobs) { jobs.filter { it.volunteerId == volunteer.id } }
-                    Dialog(onDismissRequest = { showVolunteerBenefits = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                        VolunteerBenefitsPanel(
-                            modifier = Modifier.fillMaxWidth(0.9f).heightIn(max = 720.dp),
-                            volunteer = volunteer,
-                            volunteerBenefitStatus = benefitStatus,
-                            volunteerJobs = volunteerJobs,
-                            venues = venues,
-                            jobTypeConfigs = jobTypeConfigs,
-                            onClose = { showVolunteerBenefits = null },
-                            onConfirmEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
-                            onAssignNfcUid = { updated, uid ->
-                                viewModel.updateVolunteer(updated.copy(nfcCardUid = uid, lastModified = System.currentTimeMillis()))
-                                showVolunteerBenefits = updated.copy(nfcCardUid = uid)
-                            },
-                            viewModel = viewModel
-                        )
-                    }
-                }
+                // Same profile window as the volunteers page.
+                com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+                    shown = showVolunteerBenefits,
+                    onShow = { showVolunteerBenefits = it },
+                    jobs = jobs,
+                    venues = venues,
+                    jobTypeConfigs = jobTypeConfigs,
+                    currencyCode = remember { settingsManager.getCurrencyCode() },
+                    onUpdateVolunteer = { viewModel.updateVolunteer(it) },
+                    onDeleteVolunteer = { volunteer, deleteShifts -> viewModel.deleteVolunteer(volunteer, deleteShifts) },
+                    onConfirmFutureEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
+                    viewModel = viewModel,
+                )
 
                 showScannedGuestDetail?.let { guest ->
                     Dialog(onDismissRequest = { showScannedGuestDetail = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
