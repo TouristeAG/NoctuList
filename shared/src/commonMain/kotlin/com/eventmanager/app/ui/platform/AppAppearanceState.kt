@@ -1,9 +1,11 @@
 package com.eventmanager.app.ui.platform
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.eventmanager.app.data.sync.SettingsManager
 import java.util.Locale
 
 /**
@@ -16,6 +18,16 @@ object AppAppearanceState {
     var refreshNonce by mutableIntStateOf(0)
     /** Theme / color palette changes — refreshes MaterialTheme only. */
     var themeRefreshNonce by mutableIntStateOf(0)
+    /** Blur behind the admin pages (0 to 1). Changes apply at once, without a refresh. */
+    var backgroundBlur by mutableFloatStateOf(SettingsManager.DEFAULT_BACKGROUND_BLUR)
+    /** Opacity of the admin cards, pills and fields (MIN_UI_OPACITY to 1). */
+    var uiOpacity by mutableFloatStateOf(1f)
+
+    /** Reads the background blur and UI opacity once at start, before the pages draw. */
+    fun loadAdminLook(settings: SettingsManager) {
+        backgroundBlur = settings.getBackgroundBlur()
+        uiOpacity = settings.getUiOpacity()
+    }
 
     fun notifyLocaleChanged(languageCode: String) {
         localeCode = languageCode

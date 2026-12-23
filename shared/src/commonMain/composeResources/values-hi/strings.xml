@@ -94,6 +94,10 @@
     <string name="background_animation_opacity_title">पृष्ठभूमि की तीव्रता</string>
     <string name="background_animation_opacity_description">एनिमेटेड पंक्तियों को अधिक सूक्ष्म बनाने के लिए अपारदर्शिता कम करें</string>
     <string name="background_animation_opacity_apply">तीव्रता लागू करें</string>
+    <string name="background_blur_title">पृष्ठभूमि धुंधलापन</string>
+    <string name="background_blur_description">पृष्ठों के पीछे एनिमेशन को नरम करता है</string>
+    <string name="ui_opacity_title">इंटरफ़ेस अपारदर्शिता</string>
+    <string name="ui_opacity_description">अधिक धुंधलेपन के साथ कार्ड अधिक पारदर्शी हो सकते हैं</string>
     <string name="background_animation_preview_unavailable">इस डिवाइस पर पूर्वावलोकन उपलब्ध नहीं है</string>
     <string name="background_animation_low_performance_warning">इस डिवाइस पर एनिमेटेड बैकग्राउंड चालू करना अनुशंसित नहीं है — ऐप जम सकता है या क्रैश हो सकता है।</string>
     <string name="billeterie_background_animation_title">बिलेटरी पृष्ठभूमि</string>

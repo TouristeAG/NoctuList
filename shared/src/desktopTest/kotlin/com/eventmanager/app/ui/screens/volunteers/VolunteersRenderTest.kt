@@ -150,6 +150,55 @@ class VolunteersRenderTest {
         )
     }
 
+
+    /**
+     * The background blur and UI opacity settings on the profile, desktop and phone, light and
+     * dark. Writes to BLUR_RENDER_DIR; does nothing without it.
+     */
+    @Test
+    fun profileBlurAndOpacity() {
+        val dir = System.getenv("BLUR_RENDER_DIR")?.let { File(it).apply { mkdirs() } } ?: return
+        val looks = listOf(0f to 1f, 0.2f to 1f, 0.2f to 0.8f, 0.5f to 0.7f, 0.5f to 0.5f, 1f to 0.6f)
+        val scenes = listOf(
+            listOf("bureau-clair", false, 1440, 900, 1f),
+            listOf("bureau-sombre", true, 1440, 900, 1f),
+            listOf("tel-clair", false, 1080, 2340, 2.625f),
+            listOf("tel-sombre", true, 1080, 2340, 2.625f),
+        )
+        val only = System.getenv("BLUR_RENDER_ONLY")?.split(',')
+        try {
+            scenes.filter { only == null || it[0] in only }.forEach { (name, dark, width, height, density) ->
+                looks.forEach { (blur, opacity) ->
+                    com.eventmanager.app.ui.platform.AppAppearanceState.backgroundBlur = blur
+                    com.eventmanager.app.ui.platform.AppAppearanceState.uiOpacity = opacity
+                    runBlocking {
+                        val context = PlatformContext(Files.createTempDirectory("profile-blur").toFile())
+                        com.eventmanager.app.data.sync.SettingsManager(context).apply {
+                            setBackgroundAnimationStyle(com.eventmanager.app.ui.components.BackgroundAnimationStyle.TOPOGRAPHIC)
+                            setBackgroundAnimationOpacity(1f)
+                        }
+                        val sameThread = coroutineContext[ContinuationInterceptor]!!
+                        val image = ImageComposeScene(width = width as Int, height = height as Int, density = Density(density as Float), coroutineContext = sameThread) {
+                            CompositionLocalProvider(LocalPlatformContext provides context) {
+                                EventManagerTheme(themeMode = if (dark as Boolean) ThemeMode.DARK else ThemeMode.LIGHT) { volunteerProfile() }
+                            }
+                        }.use { scene ->
+                            (0..25).forEach {
+                                scene.render(it * 100_000_000L)
+                                delay(20)
+                            }
+                            scene.render(3_000_000_000L)
+                        }
+                        File(dir, "$name-flou${(blur * 100).toInt()}-ui${(opacity * 100).toInt()}.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                    }
+                }
+            }
+        } finally {
+            com.eventmanager.app.ui.platform.AppAppearanceState.backgroundBlur = com.eventmanager.app.data.sync.SettingsManager.DEFAULT_BACKGROUND_BLUR
+            com.eventmanager.app.ui.platform.AppAppearanceState.uiOpacity = 1f
+        }
+    }
+
     @Test
     fun volunteerProfiles() {
         render("profile-desktop", 1440, 900, 1f) { Box(Modifier.padding(24.dp)) { volunteerProfile() } }

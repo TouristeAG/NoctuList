@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components.admin
 
+import com.eventmanager.app.ui.platform.AppAppearanceState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
@@ -83,19 +84,31 @@ fun adminBorderColor(): Color {
 @Composable
 fun adminCardColor(): Color {
     val scheme = MaterialTheme.colorScheme
-    return if (isDarkScheme()) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest
+    val color = if (isDarkScheme()) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest
+    return color.copy(alpha = adminUiOpacity())
 }
 
 /** Fill of pills, search fields and pickers: a step above the cards so they also stand out inside one. */
 @Composable
 fun adminFieldColor(): Color {
     val scheme = MaterialTheme.colorScheme
-    return if (isDarkScheme()) scheme.surfaceContainerHighest else scheme.surfaceContainerLowest
+    val color = if (isDarkScheme()) scheme.surfaceContainerHighest else scheme.surfaceContainerLowest
+    return color.copy(alpha = adminUiOpacity())
 }
 
-/** Soft shadow that lifts cards and controls off the background in light themes (dark themes rely on tone). */
+/**
+ * The "UI opacity" setting: 1 keeps cards and fields solid; lower values let the (blurred)
+ * background show through them.
+ */
 @Composable
-fun adminLift(): Dp = if (isDarkScheme()) 0.dp else 2.dp
+fun adminUiOpacity(): Float = AppAppearanceState.uiOpacity
+
+/**
+ * Soft shadow that lifts cards and controls off the background in light themes (dark themes rely
+ * on tone). None once cards are see-through: the shadow would show through them as a grey patch.
+ */
+@Composable
+fun adminLift(): Dp = if (isDarkScheme() || adminUiOpacity() < 0.98f) 0.dp else 2.dp
 
 /**
  * A panel over the animated background. The background shows a little around it; text sits on
@@ -112,7 +125,7 @@ fun GlassCard(
     Surface(
         modifier = modifier,
         shape = shape,
-        color = adminCardColor().copy(alpha = alpha),
+        color = adminCardColor().let { it.copy(alpha = it.alpha * alpha) },
         contentColor = scheme.onSurface,
         border = BorderStroke(1.dp, adminBorderColor()),
         shadowElevation = adminLift(),
