@@ -176,6 +176,7 @@ actual fun AppRootContent(
         }
         var showVolunteerBenefits by remember { mutableStateOf<Volunteer?>(null) }
         var showScannedGuestDetail by remember { mutableStateOf<Guest?>(null) }
+        var scannedGuestToEdit by remember { mutableStateOf<Guest?>(null) }
         var searchFocusTick by remember { mutableIntStateOf(0) }
         LaunchedEffect(openWelcomeAfterSetup) {
             if (openWelcomeAfterSetup) {
@@ -1011,28 +1012,63 @@ actual fun AppRootContent(
                 )
 
                 showScannedGuestDetail?.let { guest ->
-                    Dialog(onDismissRequest = { showScannedGuestDetail = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                        GuestDetailPanel(
-                            modifier = Modifier.fillMaxWidth(0.9f).heightIn(max = 720.dp),
-                            guest = guest,
-                            venues = venues,
-                            onEdit = { updated ->
-                                viewModel.updateGuest(updated)
-                                showScannedGuestDetail = updated
-                            },
-                            onAssignNfcUid = { updatedGuest, uid ->
-                                val withUid = updatedGuest.copy(nfcCardUid = uid, lastModified = System.currentTimeMillis())
-                                viewModel.updateGuest(withUid)
-                                showScannedGuestDetail = withUid
-                            },
-                            onDelete = { toDelete ->
-                                viewModel.deleteGuest(toDelete)
-                                showScannedGuestDetail = null
-                            },
-                            onClose = { showScannedGuestDetail = null },
-                            viewModel = viewModel
-                        )
+                    val transfers by viewModel.accountTransfers.collectAsState()
+                    val guestCurrency = remember { settingsManager.getCurrencyCode() }
+                    // Same full-size window and actions as the guest list's guest profile.
+                    Dialog(onDismissRequest = { showScannedGuestDetail = null }, properties = com.eventmanager.app.ui.components.fullScreenDialogProperties()) {
+                        DialogWindowFollowsScreenSize()
+                        Box(Modifier.fillMaxSize().padding(com.eventmanager.app.ui.utils.getProfileDialogScreenEdgeInset())) {
+                            GuestDetailPanel(
+                                modifier = Modifier.fillMaxSize(),
+                                guest = guest,
+                                venues = venues,
+                                onEdit = {
+                                    showScannedGuestDetail = null
+                                    scannedGuestToEdit = it
+                                },
+                                onAssignNfcUid = { updatedGuest, uid ->
+                                    val withUid = updatedGuest.copy(nfcCardUid = uid, lastModified = System.currentTimeMillis())
+                                    viewModel.updateGuest(withUid)
+                                    showScannedGuestDetail = withUid
+                                },
+                                // The profile already asked for confirmation.
+                                onDelete = { toDelete ->
+                                    viewModel.deleteGuest(toDelete)
+                                    showScannedGuestDetail = null
+                                },
+                                onClose = { showScannedGuestDetail = null },
+                                accountBalance = viewModel.getGuestAccountBalance(guest.nanoId),
+                                currencyCode = guestCurrency,
+                                recentTransfers = transfers.filter {
+                                    it.holderType == com.eventmanager.app.data.models.AccountHolderType.GUEST && it.holderId == guest.nanoId
+                                },
+                                onManualAccountAdjust = { amount, note ->
+                                    viewModel.applyManualAccountAdjustment(
+                                        com.eventmanager.app.data.models.AccountHolderType.GUEST, guest.nanoId, guest.name, amount, note,
+                                    )
+                                },
+                                viewModel = viewModel,
+                            )
+                        }
                     }
+                }
+
+                scannedGuestToEdit?.let { guest ->
+                    val temporaryGuestFeatures = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel)
+                    com.eventmanager.app.ui.screens.DesktopEditGuestDialog(
+                        guest = guest,
+                        venues = venues,
+                        profilePhotosEnabled = com.eventmanager.app.ui.components.rememberProfilePhotosUploadEnabled(viewModel),
+                        barDiscountEnabled = com.eventmanager.app.ui.components.rememberGuestBarDiscountEnabled(viewModel),
+                        temporaryFeaturesEnabled = temporaryGuestFeatures.enabled,
+                        venueAccesses = temporaryGuestFeatures.venueAccesses,
+                        viewModel = viewModel,
+                        onDismiss = { scannedGuestToEdit = null },
+                        onConfirm = { updated ->
+                            viewModel.updateGuest(updated)
+                            scannedGuestToEdit = null
+                        },
+                    )
                 }
 
                 SyncErrorDialog(

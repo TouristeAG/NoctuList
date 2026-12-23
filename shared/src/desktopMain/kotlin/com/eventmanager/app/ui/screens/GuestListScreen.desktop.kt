@@ -1358,7 +1358,7 @@ private fun DesktopAddGuestDialog(
 }
 
 @Composable
-private fun DesktopEditGuestDialog(
+internal fun DesktopEditGuestDialog(
     guest: Guest,
     venues: List<VenueEntity>,
     profilePhotosEnabled: Boolean = false,
