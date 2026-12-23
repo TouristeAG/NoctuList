@@ -81,7 +81,7 @@ internal fun GuestListPhoneLayout(
                 verticalArrangement = Arrangement.spacedBy(AdminRowSpacing),
             ) {
                 if (state.query.isBlank()) {
-                    item(key = "summary") { DaySummaryBand(data, state, extras, compact = true) }
+                    item(key = "summary") { DaySummaryBand(data, state, extras, compact = true, modifier = Modifier.adminEntrance(0, state.day)) }
                     item(key = "shortcuts") { ResultShortcuts(data, state, extras, actions) }
                 }
                 if (state.query.isNotBlank() && groups.all { it.rows.isEmpty() }) {

@@ -68,6 +68,7 @@ import com.eventmanager.app.ui.components.admin.LocalAdminBottomInset
 import com.eventmanager.app.ui.components.admin.PillSearchField
 import com.eventmanager.app.ui.components.admin.adminBorderColor
 import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.adminMutedColor
 import com.eventmanager.app.ui.components.admin.adminFieldColor
 import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.adminSpring
@@ -289,12 +290,11 @@ internal fun GuestListWideLayout(
             Row(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     TopBar(state, actions, extras, searchFocusTick)
-                    VenueFilter(state, extras)
                     WeekStrip(data, state, compact = false)
-                    DaySummaryBand(data, state, extras, compact = false)
+                    DaySummaryBand(data, state, extras, compact = false, modifier = Modifier.adminEntrance(0, state.day))
                     ResultShortcuts(data, state, extras, actions)
                     FilterRow(data, state, extras)
-                    GlassCard(Modifier.weight(1f).fillMaxWidth()) {
+                    GlassCard(Modifier.weight(1f).fillMaxWidth().adminEntrance(1)) {
                         GuestTable(data, actions, extras, state, groups)
                     }
                     BulkBarAnimated(actions, state, groups)
@@ -485,9 +485,23 @@ internal fun GuestFilters(data: GuestListData, state: GuestListState, extras: Gu
 
 @Composable
 internal fun FilterRow(data: GuestListData, state: GuestListState, extras: GuestListExtras) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        GuestFilters(data, state, extras, withCounts = true, modifier = Modifier.weight(1f))
-        ViewButton(state, extras, compact = false)
+    // The venues join the type filters when the row has room, otherwise they take a row of their own.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val inline = maxWidth >= 1000.dp || extras.venueOptions.size < 2
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!inline) VenueFilter(state, extras)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (inline && extras.venueOptions.size > 1) {
+                    GuestFilters(data, state, extras, withCounts = true)
+                    Box(Modifier.width(1.dp).height(24.dp).background(adminBorderColor()))
+                    // Takes the rest of the row and scrolls when there are many venues.
+                    VenueFilter(state, extras, Modifier.weight(1f))
+                } else {
+                    GuestFilters(data, state, extras, withCounts = true, modifier = Modifier.weight(1f))
+                }
+                ViewButton(state, extras, compact = false)
+            }
+        }
     }
 }
 
@@ -793,7 +807,7 @@ internal fun CreditsText(balance: Double, currencyCode: String, modifier: Modifi
         maxLines = 1,
         color = when {
             balance < 0 -> scheme.error
-            balance == 0.0 -> scheme.onSurfaceVariant
+            balance == 0.0 -> adminMutedColor()
             else -> scheme.onSurface
         },
     )

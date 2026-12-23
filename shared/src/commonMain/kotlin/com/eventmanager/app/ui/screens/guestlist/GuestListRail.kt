@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.ui.components.admin.AdminCardTitle
+import com.eventmanager.app.ui.components.admin.adminEntrance
 import com.eventmanager.app.ui.components.admin.animatedProgress
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -56,13 +58,7 @@ private fun RailCard(modifier: Modifier = Modifier, content: @Composable ColumnS
 
 @Composable
 private fun RailTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.semantics { heading() },
-    )
+    AdminCardTitle(text, Modifier.semantics { heading() })
 }
 
 @Composable
@@ -70,7 +66,7 @@ private fun DayListsCard(data: GuestListData, state: GuestListState, extras: Gue
     val scheme = MaterialTheme.colorScheme
     val lists = data.listsOn(state.day).filter { list -> list.guests.firstOrNull()?.let { extras.matchesVenue(it, state.venue) } ?: false }
     val isToday = state.day == data.today
-    RailCard {
+    RailCard(Modifier.adminEntrance(0)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { RailTitle(stringResource(Res.string.gl_rail_lists)) }
             if (onManage != null) TextButton(onClick = onManage, contentPadding = PaddingValues(horizontal = 8.dp)) {

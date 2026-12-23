@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.temporaryEntryValidated
 import com.eventmanager.app.resources.*
+import com.eventmanager.app.ui.components.admin.AdminCardTitle
 import com.eventmanager.app.ui.components.admin.AdminEmptyState
 import com.eventmanager.app.ui.components.admin.AdminPageTitle
 import com.eventmanager.app.ui.components.admin.AdminPhoneControlHeight
@@ -41,6 +42,7 @@ import com.eventmanager.app.ui.components.admin.AdminSectionLabel
 import com.eventmanager.app.ui.components.admin.AdminShapes
 import com.eventmanager.app.ui.components.admin.GlassCard
 import com.eventmanager.app.ui.components.admin.HideAdminFloatingButtons
+import com.eventmanager.app.ui.components.admin.MainSwitch
 import com.eventmanager.app.ui.components.admin.PillSearchField
 import com.eventmanager.app.ui.components.admin.adminBorderColor
 import com.eventmanager.app.ui.components.admin.adminBottomPadding
@@ -109,26 +111,32 @@ internal fun InvitesWideLayout(
     LaunchedEffect(searchFocusTick) { if (searchFocusTick > 0) runCatching { focus.requestFocus() } }
     CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AdminPageTitle(stringResource(Res.string.nav_invites), Modifier.semantics { heading() })
-                InvitesTabs(data, extras, state)
-                Spacer(Modifier.weight(1f))
-                PillSearchField(
-                    value = state.query,
-                    onValueChange = { state.query = it },
-                    placeholder = stringResource(Res.string.gl_search),
-                    modifier = Modifier.width(280.dp).focusRequester(focus),
-                )
-                if (state.tab == InvitesTab.Permanent) ViewButton(state, extras, compact = false)
-                if (state.tab == InvitesTab.Temporary) HistoryButton(actions)
-                if (!tabActions.readOnly) AddButton(tabActions)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // The venues sit in the header when it has room, otherwise on the row below it.
+                val venuesInline = maxWidth >= 1280.dp
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AdminPageTitle(stringResource(Res.string.nav_invites), Modifier.semantics { heading() })
+                        InvitesSwitch(data, state, segmentWidth = 150.dp)
+                        if (venuesInline) VenueFilter(state, extras, Modifier.weight(1f).padding(start = 4.dp)) else Spacer(Modifier.weight(1f))
+                        PillSearchField(
+                            value = state.query,
+                            onValueChange = { state.query = it },
+                            placeholder = stringResource(Res.string.gl_search),
+                            modifier = Modifier.widthIn(min = 160.dp, max = 280.dp).weight(1f, fill = false).focusRequester(focus),
+                        )
+                        if (state.tab == InvitesTab.Permanent) ViewButton(state, extras, compact = false)
+                        if (state.tab == InvitesTab.Temporary) HistoryButton(actions)
+                        if (!tabActions.readOnly) AddButton(tabActions)
+                    }
+                    if (!venuesInline) VenueFilter(state, extras)
+                }
             }
-            VenueFilter(state, extras)
             AnimatedContent(targetState = state.tab, transitionSpec = { fadeThrough(motion) }, modifier = Modifier.weight(1f), label = "invitesTab") { tab ->
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (tab == InvitesTab.Permanent) {
                         val groups = guestGroups(data, state, extras)
-                        GlassCard(Modifier.weight(1f).fillMaxWidth()) {
+                        GlassCard(Modifier.weight(1f).fillMaxWidth().adminEntrance(0)) {
                             if (data.permanents.isEmpty()) AdminEmptyState(stringResource(Res.string.gi_no_permanent), Modifier.padding(24.dp))
                             else GuestTable(data, actions, extras, state, groups)
                         }
@@ -156,7 +164,7 @@ private fun TemporaryTabWide(data: GuestListData, actions: GuestListActions, ext
         contentPadding = PaddingValues(bottom = adminBottomPadding(0.dp)),
     ) {
         if (extras.pending.isNotEmpty()) {
-            item(key = "review", span = { GridItemSpan(maxLineSpan) }) { ToReviewCard(extras.pending, actions) }
+            item(key = "review", span = { GridItemSpan(maxLineSpan) }) { ToReviewCard(extras.pending, actions, Modifier.adminEntrance(0, state.day to searching, entrance)) }
         }
         item(key = "dayTitle", span = { GridItemSpan(maxLineSpan) }) { DayTitle(data, state, lists, searching) }
         if (lists.isEmpty()) {
@@ -167,7 +175,7 @@ private fun TemporaryTabWide(data: GuestListData, actions: GuestListActions, ext
         var index = 0
         items(lists, key = { "${it.day}-${it.key}" }) { list ->
             val i = index++
-            TemporaryListCard(list, data, actions, extras, showDay = searching, modifier = Modifier.adminEntrance(i, state.day to searching, entrance))
+            TemporaryListCard(list, data, actions, extras, showDay = searching, modifier = Modifier.adminEntrance(i + 1, state.day to searching, entrance))
         }
     }
 }
@@ -185,58 +193,20 @@ private fun DayTitle(data: GuestListData, state: GuestListState, lists: List<Tem
 
 // ---------------------------------------------------------------- tabs
 
-/** Permanent·e·s | Temporaires, with the number of people and, on Temporaires, the open requests. */
+/** Permanents | Temporaires: the page's main switch, the one Avantages and Shifts use, with the number of people. */
 @Composable
-private fun InvitesTabs(data: GuestListData, extras: GuestListExtras, state: GuestListState, modifier: Modifier = Modifier, height: Dp = 44.dp, stretch: Boolean = false) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier.height(height)
-            .background(scheme.onSurface.copy(alpha = 0.07f), AdminShapes.pill)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        InvitesTabButton(
-            label = stringResource(Res.string.gl_filter_permanent),
-            selected = state.tab == InvitesTab.Permanent,
-            trailing = data.permanents.size.toString(),
-            onClick = { state.tab = InvitesTab.Permanent; state.checked = emptySet() },
-            modifier = Modifier.weight(1f, fill = stretch),
-        )
-        InvitesTabButton(
-            label = stringResource(Res.string.gl_filter_temporary),
-            selected = state.tab == InvitesTab.Temporary,
-            badge = extras.pending.size.takeIf { it > 0 },
-            onClick = { state.tab = InvitesTab.Temporary; state.checked = emptySet() },
-            modifier = Modifier.weight(1f, fill = stretch),
-        )
-    }
-}
-
-@Composable
-private fun InvitesTabButton(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: String? = null, badge: Int? = null) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = AdminShapes.pill,
-        color = if (selected) scheme.surface else androidx.compose.ui.graphics.Color.Transparent,
-        contentColor = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
-        border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, adminBorderColor()) else null,
-        shadowElevation = if (selected) 3.dp else 0.dp,
-        modifier = modifier.fillMaxHeight().semantics { role = Role.Tab; this.selected = selected },
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
-            if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1)
-            if (badge != null) Text(
-                badge.toString(),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onTertiary,
-                modifier = Modifier.popOn(badge).background(scheme.tertiary, AdminShapes.pill).padding(horizontal = 7.dp, vertical = 1.dp),
-            )
-        }
-    }
+private fun InvitesSwitch(data: GuestListData, state: GuestListState, modifier: Modifier = Modifier, segmentWidth: Dp? = 150.dp, height: Dp = 44.dp) {
+    val permanent = stringResource(Res.string.gl_filter_permanent)
+    val temporary = stringResource(Res.string.gl_filter_temporary)
+    val upcoming = data.temporariesByDay.filterKeys { !it.isBefore(data.today) }.values.sumOf { it.size }
+    MainSwitch(
+        options = listOf(InvitesTab.Permanent to "$permanent ${data.permanents.size}", InvitesTab.Temporary to "$temporary $upcoming"),
+        selected = state.tab,
+        onSelect = { state.tab = it; state.checked = emptySet() },
+        modifier = modifier,
+        segmentWidth = segmentWidth,
+        height = height,
+    )
 }
 
 // ---------------------------------------------------------------- requests and lists
@@ -249,7 +219,7 @@ private fun ToReviewCard(pending: List<PendingItem>, actions: GuestListActions, 
     GlassCard(modifier.fillMaxWidth(), shape = AdminShapes.row) {
         Column(if (motion) Modifier.animateContentSize(adminSpring()) else Modifier) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(Res.string.gi_to_review), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                AdminCardTitle(stringResource(Res.string.gi_to_review), Modifier.semantics { heading() })
                 Text(
                     pending.size.toString(),
                     style = MaterialTheme.typography.labelLarge,
@@ -284,7 +254,7 @@ private fun TemporaryListCard(list: TemporaryList, data: GuestListData, actions:
         Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(list.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    AdminCardTitle(list.name)
                     val sub = listOfNotNull(
                         if (showDay) shortDate(list.day, data.today) else null,
                         contact.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.gi_contact, it) },
@@ -378,7 +348,7 @@ internal fun InvitesPhoneLayout(
                     if (!tabActions.readOnly) AddButton(tabActions, compact = true)
                 },
                 below = {
-                    InvitesTabs(data, extras, state, Modifier.fillMaxWidth(), height = AdminPhoneControlHeight, stretch = true)
+                    InvitesSwitch(data, state, Modifier.fillMaxWidth(), segmentWidth = null, height = AdminPhoneControlHeight)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         PillSearchField(state.query, { state.query = it }, stringResource(Res.string.gl_search_short), Modifier.weight(1f).focusRequester(focus), height = AdminPhoneControlHeight)
                         if (permanentTab) ViewButton(state, extras, compact = true)
@@ -403,7 +373,7 @@ internal fun InvitesPhoneLayout(
                         PhoneGuestCard(guest, data, actions, state, Modifier.then(if (motion) Modifier.animateItem() else Modifier).adminEntrance(i, replay, entrance), extras)
                     }
                 } else {
-                    if (extras.pending.isNotEmpty()) item(key = "review") { ToReviewCard(extras.pending, actions) }
+                    if (extras.pending.isNotEmpty()) item(key = "review") { ToReviewCard(extras.pending, actions, Modifier.adminEntrance(0, replay, entrance)) }
                     if (state.query.isBlank()) item(key = "dayTitle") { DayTitle(data, state, lists, searching = false) }
                     if (lists.isEmpty()) item(key = "none") {
                         AdminEmptyState(stringResource(if (state.query.isBlank()) Res.string.gl_rail_no_list else Res.string.gl_empty_search), Modifier.adminEntrance(0))

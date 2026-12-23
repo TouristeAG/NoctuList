@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +21,11 @@ import com.eventmanager.app.ui.components.admin.adminScrollRow
 import com.eventmanager.app.ui.components.admin.animatedProgress
 import com.eventmanager.app.ui.components.admin.popOn
 import com.eventmanager.app.ui.components.admin.positiveColor
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.pillEnter
+import com.eventmanager.app.ui.components.admin.pillExit
+import com.eventmanager.app.ui.screens.benefits.Figure
+import com.eventmanager.app.ui.screens.benefits.ShareBar
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -38,82 +44,54 @@ internal fun DaySummaryBand(data: GuestListData, state: GuestListState, extras: 
     val showEntries = state.day == data.today && temps.isNotEmpty()
 
     @Composable
-    fun Figure(value: String, label: String, muted: Boolean = false, popKey: Int = 0, figureModifier: Modifier = Modifier) {
-        Column(figureModifier) {
-            Text(
-                value,
-                style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = if (muted) scheme.onSurfaceVariant else scheme.onSurface,
-                maxLines = 1,
-                modifier = Modifier.popOn(popKey),
-            )
-            Text(label, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
-        }
-    }
-
-    @Composable
     fun Entries(entriesModifier: Modifier) {
         val allIn = entered == temps.size
-        Column(entriesModifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(entriesModifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(if (allIn) Res.string.gl_all_in else Res.string.gl_rail_entered),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = if (allIn) positiveColor() else scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     stringResource(Res.string.gl_rail_entered_value, entered, temps.size),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.popOn(entered),
                 )
             }
-            val progress = animatedProgress(entered.toFloat() / temps.size)
-            LinearProgressIndicator(
-                progress = { progress },
-                color = positiveColor(),
-                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)),
-                trackColor = scheme.onSurface.copy(alpha = 0.08f),
-                drawStopIndicator = {},
-            )
+            // The same slim bar as the Avantages overview, filling when the page opens.
+            ShareBar(entered, temps.size, Modifier.fillMaxWidth())
         }
     }
 
-    GlassCard(modifier.fillMaxWidth(), shape = AdminShapes.row) {
+    // The figures of the Avantages overview: they count up when the page opens, the companions as "+n".
+    GlassCard(modifier.fillMaxWidth()) {
         if (compact) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(total.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.popOn(total))
-                    Text(stringResource(Res.string.gl_rail_can_enter), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Figure(vols.toString(), stringResource(Res.string.gl_filter_volunteers), popKey = vols, figureModifier = Modifier.weight(1f))
-                    Figure(perms.toString(), stringResource(Res.string.gl_filter_permanent), popKey = perms, figureModifier = Modifier.weight(1f))
-                    Figure(temps.size.toString(), stringResource(Res.string.gl_filter_temporary), popKey = temps.size, figureModifier = Modifier.weight(1f))
-                    Figure("+$invitations", stringResource(Res.string.gl_col_invitations), muted = true, popKey = invitations, figureModifier = Modifier.weight(1f))
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Figure(total.toDouble(), stringResource(Res.string.gl_rail_can_enter), plus = invitations, big = false)
+                Row {
+                    Figure(vols.toDouble(), stringResource(Res.string.gl_filter_volunteers), Modifier.weight(1f), big = false)
+                    Figure(perms.toDouble(), stringResource(Res.string.gl_filter_permanent), Modifier.weight(1f), big = false)
+                    Figure(temps.size.toDouble(), stringResource(Res.string.gl_filter_temporary), Modifier.weight(1f), big = false)
                 }
                 if (showEntries) Entries(Modifier.fillMaxWidth())
             }
         } else {
             Row(
-                Modifier.padding(horizontal = 22.dp, vertical = 16.dp).height(IntrinsicSize.Min),
+                Modifier.padding(22.dp).height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
             ) {
-                Column {
-                    Text(total.toString(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, modifier = Modifier.popOn(total))
-                    Text(stringResource(Res.string.gl_rail_can_enter), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                }
+                Figure(total.toDouble(), stringResource(Res.string.gl_rail_can_enter), plus = invitations)
                 Box(Modifier.width(1.dp).fillMaxHeight().background(adminBorderColor()))
-                Figure(vols.toString(), stringResource(Res.string.gl_filter_volunteers), popKey = vols)
-                Figure(perms.toString(), stringResource(Res.string.gl_filter_permanent), popKey = perms)
-                Figure(temps.size.toString(), stringResource(Res.string.gl_filter_temporary), popKey = temps.size)
-                Figure("+$invitations", stringResource(Res.string.gl_col_invitations), muted = true, popKey = invitations)
+                Figure(vols.toDouble(), stringResource(Res.string.gl_filter_volunteers), big = false)
+                Figure(perms.toDouble(), stringResource(Res.string.gl_filter_permanent), big = false)
+                Figure(temps.size.toDouble(), stringResource(Res.string.gl_filter_temporary), big = false)
                 Spacer(Modifier.weight(1f))
-                if (showEntries) Entries(Modifier.widthIn(min = 180.dp, max = 260.dp))
+                if (showEntries) Entries(Modifier.widthIn(min = 200.dp, max = 280.dp))
             }
         }
     }
@@ -129,13 +107,14 @@ internal fun ResultShortcuts(data: GuestListData, state: GuestListState, extras:
     val duplicates = data.temporariesOn(state.day).count { extras.matchesVenue(it, state.venue) && data.isDuplicate(it, state.day) }
     val requests = extras.pending.size
     val onOpenInvites = actions.onOpenInvites
+    val motion = adminMotionOn()
     if ((requests == 0 || onOpenInvites == null) && duplicates == 0 && !state.onlyDuplicates) return
     Row(modifier.adminScrollRow(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (requests > 0 && onOpenInvites != null) {
+        AnimatedVisibility(visible = requests > 0 && onOpenInvites != null, enter = pillEnter(motion), exit = pillExit(motion)) {
             AdminFilterPill(
                 label = stringResource(Res.string.gl_rail_requests),
                 selected = false,
-                onClick = onOpenInvites,
+                onClick = { onOpenInvites?.invoke() },
                 leading = {
                     Text(
                         requests.toString(),
@@ -147,7 +126,7 @@ internal fun ResultShortcuts(data: GuestListData, state: GuestListState, extras:
                 },
             )
         }
-        if (duplicates > 0 || state.onlyDuplicates) {
+        AnimatedVisibility(visible = duplicates > 0 || state.onlyDuplicates, enter = pillEnter(motion), exit = pillExit(motion)) {
             AdminFilterPill(
                 label = stringResource(Res.string.gl_duplicate),
                 selected = state.onlyDuplicates,
