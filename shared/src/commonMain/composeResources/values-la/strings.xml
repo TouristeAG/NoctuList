@@ -456,6 +456,7 @@
     <string name="emoji_picker_choose">Choisir</string>
     <string name="emoji_picker_search">Quaere, ex. bière</string>
     <string name="emoji_picker_no_results">Nullum emoji inventum</string>
+    <string name="emoji_category_noctulist">Fasciculus NoctuList</string>
     <string name="emoji_category_suggestions">Selectio</string>
     <string name="emoji_category_smileys">Smileys et affectus</string>
     <string name="emoji_category_people">Homines et corpus</string>

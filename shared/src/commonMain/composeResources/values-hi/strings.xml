@@ -456,6 +456,7 @@
     <string name="emoji_picker_choose">चुनें</string>
     <string name="emoji_picker_search">खोजें, जैसे बीयर</string>
     <string name="emoji_picker_no_results">कोई इमोजी नहीं मिला</string>
+    <string name="emoji_category_noctulist">NoctuList पैक</string>
     <string name="emoji_category_suggestions">चयन</string>
     <string name="emoji_category_smileys">स्माइली और भावनाएँ</string>
     <string name="emoji_category_people">लोग और शरीर</string>

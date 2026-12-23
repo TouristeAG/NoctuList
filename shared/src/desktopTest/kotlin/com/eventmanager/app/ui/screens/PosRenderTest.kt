@@ -45,9 +45,10 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalComposeUiApi::class)
 class PosRenderTest {
     private val items = listOf(
-        SalesSheetItem(id = 1, name = "Bière 33cl", price = 4.0, emoji = "🍺"),
-        SalesSheetItem(id = 2, name = "Pression 50cl", price = 6.0, emoji = "🍺"),
-        SalesSheetItem(id = 3, name = "Mate", price = 4.5, emoji = "🧉"),
+        SalesSheetItem(id = 1, name = "Blonde 25cl", price = 5.0, emoji = "nl:blonde25"),
+        SalesSheetItem(id = 2, name = "Pression 50cl", price = 8.0, emoji = "nl:blonde50"),
+        SalesSheetItem(id = 3, name = "Mate", price = 4.5, emoji = "nl:mate"),
+        SalesSheetItem(id = 11, name = "Spritz", price = 10.0, emoji = "nl:spritz"),
         SalesSheetItem(id = 4, name = "Coca", price = 3.5, emoji = "🥤"),
         SalesSheetItem(id = 5, name = "Eau", price = 2.0, emoji = "💧"),
         SalesSheetItem(id = 6, name = "Gin tonic", price = 10.0, emoji = "🍸"),
@@ -59,8 +60,8 @@ class PosRenderTest {
     )
     private val subcategories = listOf("Bières", "Softs", "Alcools", "Consignes").map { PosSubcategory(SalesCategory.BAR, it) }
     private val cart = listOf(
-        PosCartEntry(PosCartLine(1, "Bière 33cl", 4.0, 2, "🍺"), "a"),
-        PosCartEntry(PosCartLine(3, "Mate", 4.5, 1, "🧉"), "b"),
+        PosCartEntry(PosCartLine(1, "Blonde 25cl", 4.0, 2, "nl:blonde25"), "a"),
+        PosCartEntry(PosCartLine(3, "Mate", 4.5, 1, "nl:mate"), "b"),
         PosCartEntry(PosCartLine(8, "Gobelet", 2.0, 2, "🥤"), "c"),
     )
     private val quantities = mapOf(1L to 2, 3L to 1, 8L to 2)
@@ -149,6 +150,13 @@ class PosRenderTest {
         paint("tablet-entering", 1194, 700, tenths = 2) { Till(compact = false) }
         paint("phone", 390, 700) { Till(compact = true) }
         paint("phone-cart-open", 390, 700) { Till(compact = true, cartOpen = true) }
+    }
+
+    @Test
+    fun emojiPickerShowsTheNoctuListPackFirst() {
+        paint("emoji-picker", 520, 560) {
+            Box(Modifier.padding(16.dp)) { com.eventmanager.app.ui.components.EmojiPickerContent(onEmojiPicked = {}) }
+        }
     }
 
     @Test

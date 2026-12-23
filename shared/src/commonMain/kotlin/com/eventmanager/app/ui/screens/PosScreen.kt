@@ -2841,9 +2841,14 @@ private fun PosItemTile(
 
 @Composable
 private fun PosEmojiCircle(emoji: String, size: Dp, style: androidx.compose.ui.text.TextStyle) {
+    // NoctuList pack drawings carry their own shape and shadow: shown larger, without the circle.
+    if (noctuDrinkOf(emoji) != null) {
+        ItemEmoji(emoji, size * 1.3f, style)
+        return
+    }
     Surface(shape = CircleShape, color = adminFieldColor(), modifier = Modifier.size(size)) {
         Box(contentAlignment = Alignment.Center) {
-            Text(emoji.ifBlank { "🛒" }, style = style)
+            ItemEmoji(emoji, size, style)
         }
     }
 }
@@ -3059,12 +3064,9 @@ private fun PosCartLineRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                line.emoji.ifBlank { "🛒" },
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(26.dp),
-            )
+            Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+                ItemEmoji(line.emoji, 34.dp, MaterialTheme.typography.titleMedium)
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     line.name,

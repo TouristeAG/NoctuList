@@ -1927,6 +1927,7 @@
     <string name="emoji_picker_title">選擇表情符號</string>
     <string name="emoji_picker_search">搜尋，例如 啤酒</string>
     <string name="emoji_picker_no_results">找不到表情符號</string>
+    <string name="emoji_category_noctulist">NoctuList 飲品包</string>
     <string name="emoji_category_suggestions">精選</string>
     <string name="emoji_category_smileys">笑臉與情感</string>
     <string name="emoji_category_people">人物與身體</string>

@@ -101,6 +101,7 @@
     <string name="emoji_picker_choose">Choisir</string>
     <string name="emoji_picker_search">Rechercher, ex. bière</string>
     <string name="emoji_picker_no_results">Aucun emoji trouvé</string>
+    <string name="emoji_category_noctulist">Pack NoctuList</string>
     <string name="emoji_category_suggestions">Sélection</string>
     <string name="emoji_category_smileys">Smileys et émotions</string>
     <string name="emoji_category_people">Personnes et corps</string>

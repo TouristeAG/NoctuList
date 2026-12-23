@@ -35,6 +35,7 @@ import com.eventmanager.app.data.models.SalesSheetItem
 import com.eventmanager.app.data.models.VenueEntity
 import com.eventmanager.app.data.models.VolunteerRank
 import com.eventmanager.app.ui.components.EmojiPickerField
+import com.eventmanager.app.ui.components.ItemEmoji
 import com.eventmanager.app.ui.components.SearchBar
 import com.eventmanager.app.data.utils.SalesItemFilter
 import com.eventmanager.app.data.utils.SalesItemFlagFilter
@@ -454,7 +455,7 @@ private fun SalesSheetItemRow(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (item.emoji.isNotBlank()) {
-                        Text(item.emoji, style = MaterialTheme.typography.titleMedium)
+                        ItemEmoji(item.emoji, 26.dp, MaterialTheme.typography.titleMedium)
                     }
                     Text(item.name, fontWeight = FontWeight.SemiBold)
                     if (item.isDeposit) {

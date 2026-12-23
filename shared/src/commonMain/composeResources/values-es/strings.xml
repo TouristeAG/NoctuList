@@ -1927,6 +1927,7 @@ Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y 
     <string name="emoji_picker_title">Elegir un emoji</string>
     <string name="emoji_picker_search">Buscar, p. ej. cerveza</string>
     <string name="emoji_picker_no_results">No se encontró ningún emoji</string>
+    <string name="emoji_category_noctulist">Pack NoctuList</string>
     <string name="emoji_category_suggestions">Selección</string>
     <string name="emoji_category_smileys">Caras y emociones</string>
     <string name="emoji_category_people">Personas y cuerpo</string>
