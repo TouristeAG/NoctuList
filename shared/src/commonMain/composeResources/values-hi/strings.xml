@@ -4365,4 +4365,11 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="pos_report_no_purchases">इस अवधि में कोई खरीद नहीं</string>
     <string name="pos_report_more_products">%1$d और उत्पाद</string>
     <string name="pos_report_purchase_total">कुल खरीद</string>
+    <string name="welcome_last_used">पिछली बार इस्तेमाल</string>
+    <string name="welcome_synced">सिंक हो गया</string>
+    <string name="welcome_syncing">सिंक हो रहा है…</string>
+    <string name="welcome_admin_syncing">एडमिन, एक्सेस सिंक हो रहा है</string>
+    <string name="welcome_update_available">संस्करण %1$s उपलब्ध</string>
+    <string name="welcome_update_installed">इंस्टॉल: %1$s</string>
+    <string name="welcome_update_install">इंस्टॉल करें</string>
 </resources>

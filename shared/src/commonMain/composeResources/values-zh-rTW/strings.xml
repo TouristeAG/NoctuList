@@ -4360,4 +4360,11 @@
     <string name="pos_report_no_purchases">此期間沒有購買</string>
     <string name="pos_report_more_products">另有 %1$d 種商品</string>
     <string name="pos_report_purchase_total">購買總額</string>
+    <string name="welcome_last_used">上次使用</string>
+    <string name="welcome_synced">已同步</string>
+    <string name="welcome_syncing">同步中…</string>
+    <string name="welcome_admin_syncing">管理員，正在同步存取權限</string>
+    <string name="welcome_update_available">版本 %1$s 可用</string>
+    <string name="welcome_update_installed">已安裝：%1$s</string>
+    <string name="welcome_update_install">安裝</string>
 </resources>

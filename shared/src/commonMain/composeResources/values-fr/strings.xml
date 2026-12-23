@@ -4383,4 +4383,11 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="pos_report_no_purchases">Aucun achat sur cette période</string>
     <string name="pos_report_more_products">%1$d autres produits</string>
     <string name="pos_report_purchase_total">Total des achats</string>
+    <string name="welcome_last_used">Dernier utilisé</string>
+    <string name="welcome_synced">Synchronisé</string>
+    <string name="welcome_syncing">Synchro…</string>
+    <string name="welcome_admin_syncing">Admin, synchro de l'accès</string>
+    <string name="welcome_update_available">Version %1$s disponible</string>
+    <string name="welcome_update_installed">Installée : %1$s</string>
+    <string name="welcome_update_install">Installer</string>
 </resources>
