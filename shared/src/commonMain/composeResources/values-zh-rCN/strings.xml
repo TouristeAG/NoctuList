@@ -1162,7 +1162,7 @@
     <string name="stats_category_volunteer_profile">志愿者 — 资料</string>
     <string name="stats_category_pos_sales">POS — 销售</string>
     <string name="stats_category_pos_credits">POS — 积分</string>
-    <string name="stats_category_pos_customers">POS — 客户与余额</string>
+    <string name="stats_category_pos_customers">POS — 账户与余额</string>
     <string name="stats_category_toc_activity">活动</string>
     <string name="stats_category_toc_shifts">班次</string>
     <string name="stats_category_toc_ranks">等级</string>
@@ -1171,7 +1171,7 @@
     <string name="stats_category_toc_sales">销售</string>
     <string name="stats_category_toc_credits">积分</string>
     <string name="stats_category_toc_mix">构成</string>
-    <string name="stats_category_toc_customers">客户</string>
+    <string name="stats_category_toc_customers">账户</string>
     <string name="stats_graph_chapters">章节</string>
     <string name="stats_graphs_loading">正在加载图表…</string>
     <string name="pos_stats_sales_count">销售笔数</string>
@@ -1246,15 +1246,12 @@
     <string name="pos_stats_credits_reversal_chf">冲销</string>
     <string name="pos_stats_bar_discount_savings">折扣节省</string>
     <string name="pos_stats_bar_discount_savings_description">POS 折扣节省的现金</string>
-    <string name="pos_stats_repeat_customers">回头客</string>
-    <string name="pos_stats_repeat_customers_description">同一账户在 POS 的购买次数</string>
+    <string name="pos_stats_repeat_customers">每个账户的购买次数</string>
+    <string name="pos_stats_repeat_customers_description">按购买次数分组的志愿者和嘉宾</string>
     <string name="pos_stats_repeat_1">1 次购买</string>
     <string name="pos_stats_repeat_2_5">2–5</string>
     <string name="pos_stats_repeat_6_9">6–9</string>
     <string name="pos_stats_repeat_10_plus">10+</string>
-    <string name="pos_stats_repeat_return_rate">回头客比例</string>
-    <string name="pos_stats_repeat_return_subtitle">至少购买两次的账户</string>
-    <string name="pos_stats_repeat_return_empty">该时段没有 POS 购买</string>
     <string name="pos_stats_balances_volunteers">志愿者余额</string>
     <string name="pos_stats_balances_volunteers_description">志愿者账户的当前余额</string>
     <string name="pos_stats_balances_guests">嘉宾余额</string>

@@ -1162,7 +1162,7 @@
     <string name="stats_category_volunteer_profile">Voluntarios — perfil</string>
     <string name="stats_category_pos_sales">POS — Ventas</string>
     <string name="stats_category_pos_credits">POS — Créditos</string>
-    <string name="stats_category_pos_customers">POS — Clientes y saldos</string>
+    <string name="stats_category_pos_customers">POS — Cuentas y saldos</string>
     <string name="stats_category_toc_activity">Actividad</string>
     <string name="stats_category_toc_shifts">Turnos</string>
     <string name="stats_category_toc_ranks">Rangos</string>
@@ -1171,7 +1171,7 @@
     <string name="stats_category_toc_sales">Ventas</string>
     <string name="stats_category_toc_credits">Créditos</string>
     <string name="stats_category_toc_mix">Mix</string>
-    <string name="stats_category_toc_customers">Clientes</string>
+    <string name="stats_category_toc_customers">Cuentas</string>
     <string name="stats_graph_chapters">Capítulos</string>
     <string name="stats_graphs_loading">Cargando gráficos…</string>
     <string name="pos_stats_sales_count">Número de ventas</string>
@@ -1246,15 +1246,12 @@
     <string name="pos_stats_credits_reversal_chf">Reversiones</string>
     <string name="pos_stats_bar_discount_savings">Ahorro por descuento</string>
     <string name="pos_stats_bar_discount_savings_description">Dinero ahorrado con el descuento del POS</string>
-    <string name="pos_stats_repeat_customers">Clientes recurrentes</string>
-    <string name="pos_stats_repeat_customers_description">Cuántas veces compró cada cuenta en el POS</string>
+    <string name="pos_stats_repeat_customers">Compras por cuenta</string>
+    <string name="pos_stats_repeat_customers_description">Voluntarios e invitados según cuántas veces compraron</string>
     <string name="pos_stats_repeat_1">1 compra</string>
     <string name="pos_stats_repeat_2_5">2–5</string>
     <string name="pos_stats_repeat_6_9">6–9</string>
     <string name="pos_stats_repeat_10_plus">10+</string>
-    <string name="pos_stats_repeat_return_rate">Clientes que vuelven</string>
-    <string name="pos_stats_repeat_return_subtitle">Cuentas con al menos dos compras</string>
-    <string name="pos_stats_repeat_return_empty">No hay compras POS en este periodo</string>
     <string name="pos_stats_balances_volunteers">Saldos de voluntarios</string>
     <string name="pos_stats_balances_volunteers_description">Saldos actuales de las cuentas de voluntarios</string>
     <string name="pos_stats_balances_guests">Saldos de invitados</string>
