@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.utils.companionsText
 import com.eventmanager.app.ui.utils.entryPerkText
 import androidx.compose.foundation.layout.*
@@ -199,7 +200,7 @@ actual fun VolunteerBenefitsPanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     ProfilePhotoHeaderAvatar(
-                        name = volunteer.name,
+                        name = volunteer.fullName,
                         photoUrl = volunteer.profilePhotoUrl,
                         photoPath = volunteer.resolvedProfilePhotoPath(),
                         size = 48.dp,
@@ -211,13 +212,13 @@ actual fun VolunteerBenefitsPanel(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            volunteer.name,
+                            volunteer.fullName,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            "${volunteer.lastNameAbbreviation} • ${volunteer.email}",
+                            volunteer.email,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         AssistChip(
@@ -310,7 +311,7 @@ actual fun VolunteerBenefitsPanel(
     if (showQrDialog) {
         DesktopQrCodeDialog(
             title = stringResource(Res.string.volunteer_qr_code),
-            displayName = volunteer.name,
+            displayName = volunteer.fullName,
             qrPayload = volunteer.id,
             onDismiss = { showQrDialog = false },
             onRequestSendEmail = { requestSendEmail() },
@@ -322,7 +323,7 @@ actual fun VolunteerBenefitsPanel(
         DesktopEmailConfirmDialog(
             profile = DesktopQrEmailProfile.Volunteer,
             recipientEmail = volunteer.email,
-            recipientName = volunteer.name,
+            recipientName = volunteer.fullName,
             qrPayload = volunteer.id,
             settingsManager = settingsManager,
             platformContext = platformContext,

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.animatedProgress
 import androidx.compose.foundation.background
@@ -147,7 +148,7 @@ internal fun nightVenues(night: ShiftNight): String = night.venueNames.map { ven
 
 internal fun volunteersAlphabetical(volunteers: List<Volunteer>): List<Volunteer> {
     val collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
-    return volunteers.sortedWith(compareBy(collator) { it.name.trim() })
+    return volunteers.sortedWith(compareBy(collator) { it.fullName })
 }
 
 // ---------- Ranks ----------
@@ -480,7 +481,7 @@ internal fun VolunteerSearchField(
     if (selected != null) {
         val clearLabel = stringResource(Res.string.shifts_clear_volunteer)
         PillSearchField(
-            value = selected.name,
+            value = selected.fullName,
             onValueChange = {},
             placeholder = placeholder,
             readOnly = true,
@@ -515,7 +516,7 @@ internal fun VolunteerSearchField(
             properties = androidx.compose.ui.window.PopupProperties(focusable = false),
         ) {
             matches.forEach { v ->
-                AdminMenuItem(text = v.name, onClick = { pick(v) })
+                AdminMenuItem(text = v.fullName, onClick = { pick(v) })
             }
         }
     }
@@ -529,7 +530,7 @@ internal fun Volunteer.matchesSearch(query: String): Boolean {
     val q = query.trim().lowercase()
     if (q.isEmpty()) return true
     val fields = listOf(
-        name, lastNameAbbreviation, "$name $lastNameAbbreviation", email, portalGoogleEmail,
+        name, lastNameAbbreviation, fullName, email, portalGoogleEmail,
         phoneNumber, dateOfBirth, nfcCardUid,
     )
     if (fields.any { it.isNotBlank() && it.lowercase().contains(q) }) return true

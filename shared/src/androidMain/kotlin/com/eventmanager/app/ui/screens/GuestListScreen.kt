@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.resources.add_guest
 import com.eventmanager.app.resources.gi_new_list
 import com.eventmanager.app.resources.guest_form_create
@@ -245,7 +246,7 @@ actual fun GuestListScreen(
             if (!matchesFilter) continue
 
             val sortKey = if (guest.isVolunteerBenefit && guest.volunteerId != null) {
-                volunteersMap[guest.volunteerId]?.name ?: guest.name
+                volunteersMap[guest.volunteerId]?.fullName ?: guest.fullName
             } else {
                 guest.name
             }
@@ -1633,7 +1634,7 @@ private fun TemporaryGuestsTimelineDialog(
                     entries.add(
                         VolunteerAccessEntry(
                             volunteerId = volunteer.id,
-                            volunteerName = volunteer.name,
+                            volunteerName = volunteer.fullName,
                             volunteerNameLower = volunteer.name.lowercase(),
                             volunteerNfcUidLower = volunteer.nfcCardUid.lowercase(),
                             accessStartDate = currentStart,
@@ -1648,7 +1649,7 @@ private fun TemporaryGuestsTimelineDialog(
             entries.add(
                 VolunteerAccessEntry(
                     volunteerId = volunteer.id,
-                    volunteerName = volunteer.name,
+                    volunteerName = volunteer.fullName,
                     volunteerNameLower = volunteer.name.lowercase(),
                     volunteerNfcUidLower = volunteer.nfcCardUid.lowercase(),
                     accessStartDate = currentStart,

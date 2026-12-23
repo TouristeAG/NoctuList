@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.utils.entryPerkText
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
@@ -584,7 +585,7 @@ private fun BilleterieFreeEntryContent(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 ScannerIdentityCard(
-                    name = volunteer.name,
+                    name = volunteer.fullName,
                     photoUrl = volunteer.profilePhotoUrl,
                     photoPath = volunteer.resolvedProfilePhotoPath(),
                     orgLabel = {
@@ -725,7 +726,7 @@ private fun BilleterieTicketValidationContent(
             )
             Spacer(modifier = Modifier.height(16.dp))
             ScannerIdentityCard(
-                name = volunteer.name,
+                name = volunteer.fullName,
                 photoUrl = volunteer.profilePhotoUrl,
                 photoPath = volunteer.resolvedProfilePhotoPath(),
                 orgLabel = {
@@ -753,7 +754,7 @@ private fun BilleterieTicketValidationContent(
             Spacer(modifier = Modifier.height(32.dp))
 
             ScannerIdentityCard(
-                name = volunteer.name,
+                name = volunteer.fullName,
                 photoUrl = volunteer.profilePhotoUrl,
                 photoPath = volunteer.resolvedProfilePhotoPath(),
                 orgLabel = {
@@ -863,7 +864,7 @@ private fun BilleterieNoEntryContent(
         Spacer(modifier = Modifier.height(16.dp))
 
         ScannerIdentityCard(
-            name = volunteer.name,
+            name = volunteer.fullName,
             photoUrl = volunteer.profilePhotoUrl,
             photoPath = volunteer.resolvedProfilePhotoPath(),
             orgLabel = {

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.ConfettiBurst
 import com.eventmanager.app.ui.components.admin.adminChevronRotation
 import com.eventmanager.app.ui.components.admin.adminScrollRow
@@ -243,7 +244,7 @@ internal fun GuestListPage(
         AdminConfirmDialog(
             title = countText(victims.size, Res.string.gl_remove_title_one, Res.string.gl_remove_title_other),
             message = stringResource(Res.string.gl_remove_text),
-            items = victims.map { it.name },
+            items = victims.map { it.fullName },
             confirmLabel = stringResource(Res.string.gl_bulk_remove),
             danger = true,
             onConfirm = {

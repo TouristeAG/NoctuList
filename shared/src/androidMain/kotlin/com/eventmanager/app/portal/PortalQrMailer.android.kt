@@ -1,5 +1,6 @@
 package com.eventmanager.app.portal
 
+import com.eventmanager.app.data.models.fullName
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.eventmanager.app.data.models.Guest
@@ -42,7 +43,7 @@ actual object PortalQrMailer {
             context = context,
             settings = settings,
             to = to,
-            holderName = volunteer.name,
+            holderName = volunteer.fullName,
             qrPayload = volunteer.id,
             subject = settings.getEmailSubject().ifEmpty { getString(Res.string.email_subject_default) },
             contentBefore = settings.getEmailContentBefore().ifEmpty { getString(Res.string.email_content_before_default) },

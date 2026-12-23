@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.popOn
 import com.eventmanager.app.ui.components.admin.AdminDialogMotion
 import com.eventmanager.app.ui.components.admin.panelExit
@@ -476,7 +477,7 @@ private fun VolunteerHeader(data: ShiftsData, volunteer: Volunteer) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             ProfilePhotoAvatar(name = volunteer.name, photoUrl = volunteer.profilePhotoUrl, photoPath = volunteer.profilePhotoPath, size = 56.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(volunteer.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(volunteer.fullName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 RankChip(rank)
             }
         }
@@ -724,7 +725,7 @@ private fun ShiftRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val volunteer = data.volunteersById[job.volunteerId]
-    val name = volunteer?.name ?: stringResource(Res.string.unknown_volunteer)
+    val name = volunteer?.fullName ?: stringResource(Res.string.unknown_volunteer)
     Row(
         Modifier
             .fillMaxWidth()
@@ -1219,7 +1220,7 @@ private fun VolunteersSidebar(data: ShiftsData, selected: String?, onPick: (Stri
                 SidebarItem(
                     selected = v.id == selected,
                     onClick = { onPick(v.id) },
-                    title = v.name,
+                    title = v.fullName,
                     subtitle = last?.let { stringResource(Res.string.shifts_last_shift, nightShort(data.nightOf(it), data.today)) }
                         ?: stringResource(Res.string.shifts_no_shift),
                     badge = jobs.size.toString(),
@@ -1246,7 +1247,7 @@ internal fun ShiftDetailPanel(
     onDelete: () -> Unit,
 ) {
     val volunteer = data.volunteersById[job.volunteerId]
-    val name = volunteer?.name ?: stringResource(Res.string.unknown_volunteer)
+    val name = volunteer?.fullName ?: stringResource(Res.string.unknown_volunteer)
     val rank = data.rankOf(job.volunteerId)
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
