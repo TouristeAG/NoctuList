@@ -1162,7 +1162,7 @@
     <string name="stats_category_volunteer_profile">志工 — 資料</string>
     <string name="stats_category_pos_sales">POS — 銷售</string>
     <string name="stats_category_pos_credits">POS — 點數</string>
-    <string name="stats_category_pos_customers">POS — 客戶與餘額</string>
+    <string name="stats_category_pos_customers">POS — 帳戶與餘額</string>
     <string name="stats_category_toc_activity">活動</string>
     <string name="stats_category_toc_shifts">班次</string>
     <string name="stats_category_toc_ranks">等級</string>
@@ -1171,7 +1171,7 @@
     <string name="stats_category_toc_sales">銷售</string>
     <string name="stats_category_toc_credits">點數</string>
     <string name="stats_category_toc_mix">構成</string>
-    <string name="stats_category_toc_customers">客戶</string>
+    <string name="stats_category_toc_customers">帳戶</string>
     <string name="stats_graph_chapters">章節</string>
     <string name="stats_graphs_loading">正在載入圖表…</string>
     <string name="pos_stats_sales_count">銷售筆數</string>
@@ -1246,15 +1246,12 @@
     <string name="pos_stats_credits_reversal_chf">沖銷</string>
     <string name="pos_stats_bar_discount_savings">折扣節省</string>
     <string name="pos_stats_bar_discount_savings_description">POS 折扣節省的現金</string>
-    <string name="pos_stats_repeat_customers">回頭客</string>
-    <string name="pos_stats_repeat_customers_description">同一帳戶在 POS 的購買次數</string>
+    <string name="pos_stats_repeat_customers">每個帳戶的購買次數</string>
+    <string name="pos_stats_repeat_customers_description">依購買次數分組的志工與來賓</string>
     <string name="pos_stats_repeat_1">1 次購買</string>
     <string name="pos_stats_repeat_2_5">2–5</string>
     <string name="pos_stats_repeat_6_9">6–9</string>
     <string name="pos_stats_repeat_10_plus">10+</string>
-    <string name="pos_stats_repeat_return_rate">回頭客比例</string>
-    <string name="pos_stats_repeat_return_subtitle">至少購買兩次的帳戶</string>
-    <string name="pos_stats_repeat_return_empty">此時段沒有 POS 購買</string>
     <string name="pos_stats_balances_volunteers">志工餘額</string>
     <string name="pos_stats_balances_volunteers_description">志工帳戶的目前餘額</string>
     <string name="pos_stats_balances_guests">嘉賓餘額</string>
