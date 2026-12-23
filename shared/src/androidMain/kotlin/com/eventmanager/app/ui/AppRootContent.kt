@@ -258,7 +258,7 @@ actual fun AppRootContent(
     }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var previousTab by rememberSaveable { mutableStateOf(0) }
-    val pageAnimationsEnabled = settingsManager.isPageAnimationsEnabled()
+    val pageAnimationsEnabled = com.eventmanager.app.ui.platform.AppAppearanceState.animations
     var showJobTypeManagement by rememberSaveable { mutableStateOf(false) }
     var showVenueManagement by rememberSaveable { mutableStateOf(false) }
     var showCloakroomManagement by rememberSaveable { mutableStateOf(false) }

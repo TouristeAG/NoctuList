@@ -70,6 +70,7 @@ import com.eventmanager.app.ui.components.StatsFocus
 import com.eventmanager.app.ui.components.StatsLook
 import com.eventmanager.app.ui.components.admin.AdminEasing
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -89,7 +90,7 @@ private val AroundPlot = 130.dp
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun StatZoom(stat: OpenedStat, periodPicker: @Composable (Dp) -> Unit, onClosed: () -> Unit, chart: @Composable () -> Unit) {
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     val density = LocalDensity.current
     val grown = remember { Animatable(if (motion) 0f else 1f) }
     var closing by remember { mutableStateOf(false) }

@@ -28,6 +28,7 @@ import com.eventmanager.app.ui.components.admin.AdminEasing
 import com.eventmanager.app.ui.components.admin.AdminHoverScale
 import com.eventmanager.app.ui.components.admin.AdminPressScale
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.RollingNumber
 import com.eventmanager.app.ui.components.admin.adminEntrance
 import com.eventmanager.app.ui.components.admin.adminPress
@@ -50,7 +51,7 @@ internal fun Modifier.springy(interaction: InteractionSource, hoverScale: Float 
  */
 @Composable
 internal fun rememberFill(target: Float): () -> Float {
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     val fill = remember { Animatable(if (motion) 0f else target) }
     LaunchedEffect(target, motion) {
         if (motion) fill.animateTo(target, tween(AdminDrawMillis, easing = AdminEasing)) else fill.snapTo(target)
@@ -73,7 +74,7 @@ internal fun CountUp(value: Double, style: TextStyle, modifier: Modifier = Modif
  */
 @Composable
 internal fun RollingText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified, up: Boolean = true) {
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     val tabular = style.copy(fontFeatureSettings = "tnum")
     val number = text.toIntOrNull()
     if (number != null) {

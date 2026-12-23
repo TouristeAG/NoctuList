@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.animation.core.snap
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -200,7 +202,7 @@ private fun ColumnScope.SendingContent(state: BoothScreen.Sharing, photos: List<
     val preparing = state.total == 0
     val linking = !preparing && state.done >= state.total
     val target = if (preparing) 0f else state.done.toFloat() / state.total
-    val progress by animateFloatAsState(target, tween(400, easing = FastOutSlowInEasing), label = "share_progress")
+    val progress by animateFloatAsState(target, if (adminMotionOn()) tween(400, easing = FastOutSlowInEasing) else snap(), label = "share_progress")
 
     if (photos.isEmpty()) {
         StateBadge(Icons.Outlined.CloudUpload, colors.primaryContainer, colors.onPrimaryContainer)
@@ -557,8 +559,9 @@ internal fun QrPrint(url: String, modifier: Modifier) {
     val bitmap by produceState<ImageBitmap?>(null, url) {
         value = withContext(Dispatchers.Default) { QRCodeUtils.generateQrImageBitmap(url, QR_SIZE_PX) }
     }
-    val settle = remember(url) { Animatable(0f) }
-    LaunchedEffect(url) { settle.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
+    val motion = adminMotionOn()
+    val settle = remember(url) { Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(url) { if (motion) settle.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) else settle.snapTo(1f) }
     val shape = RoundedCornerShape(20.dp)
     val qrDescription = stringResource(Res.string.photobooth_shared_qr)
     BoxWithConstraints(modifier) {

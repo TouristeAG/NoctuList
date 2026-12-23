@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.admin.noContentTransform
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -252,9 +254,10 @@ fun AdminAuthScreen(
         ) {
             Spacer(modifier = Modifier.weight(1f))
 
+            val motion = adminMotionOn()
             AnimatedContent(
                 targetState = authState,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                transitionSpec = { if (motion) fadeIn() togetherWith fadeOut() else noContentTransform() },
                 label = "adminAuthState",
                 modifier = Modifier.fillMaxWidth()
             ) { state ->
@@ -477,10 +480,11 @@ private fun AdminAuthSyncingPanel(modifier: Modifier = Modifier) {
         }
     }
 
+    val motion = adminMotionOn()
     val pulseTransition = rememberInfiniteTransition(label = "adminSyncPulse")
     val pulseScale by pulseTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.08f,
+        targetValue = if (motion) 1.08f else 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse

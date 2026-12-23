@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.admin.defaultExit
+import com.eventmanager.app.ui.components.admin.defaultEnter
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -161,8 +164,8 @@ fun BleReaderPickerSheet(
                             item(key = "other_visibility") {
                                 AnimatedVisibility(
                                     visible = showOtherReaders,
-                                    enter = expandVertically(),
-                                    exit = shrinkVertically(),
+                                    enter = defaultEnter(adminMotionOn()),
+                                    exit = defaultExit(adminMotionOn()),
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedTextField(

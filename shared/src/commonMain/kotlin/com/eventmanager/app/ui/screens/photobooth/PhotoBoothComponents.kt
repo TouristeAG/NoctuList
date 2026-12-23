@@ -1,5 +1,9 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.components.admin.defaultExit
+import com.eventmanager.app.ui.components.admin.defaultEnter
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -139,8 +143,8 @@ internal fun PhotoBoothChrome(
         Column(Modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = bannerSecondsLeft != null,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
+                enter = defaultEnter(adminMotionOn()),
+                exit = defaultExit(adminMotionOn()),
             ) {
                 // Keeps the last value while the banner folds away.
                 SessionEndsBanner(rememberLastNonNull(bannerSecondsLeft) ?: 0)
@@ -150,8 +154,8 @@ internal fun PhotoBoothChrome(
                 // Under the top bar, whatever the banner above does.
                 androidx.compose.animation.AnimatedVisibility(
                     visible = error != null,
-                    enter = slideInVertically { -it } + fadeIn(),
-                    exit = slideOutVertically { -it } + fadeOut(),
+                    enter = if (adminMotionOn()) slideInVertically { -it } + fadeIn() else androidx.compose.animation.EnterTransition.None,
+                    exit = if (adminMotionOn()) slideOutVertically { -it } + fadeOut() else androidx.compose.animation.ExitTransition.None,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 76.dp, start = 16.dp, end = 16.dp),
                 ) {
                     rememberLastNonNull(error)?.let { BoothErrorCard(it, onDismissError) }
@@ -279,7 +283,7 @@ internal fun BoothButton(
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, tween(120), label = "booth_button_scale")
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, adminTween(120), label = "booth_button_scale")
     val shape = RoundedCornerShape(20.dp)
     val content = contentColor ?: if (primary) colors.onPrimary else colors.onSurface
     Surface(

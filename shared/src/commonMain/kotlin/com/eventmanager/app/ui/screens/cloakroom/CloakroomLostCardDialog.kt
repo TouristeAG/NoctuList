@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.cloakroom
 
+import com.eventmanager.app.ui.components.admin.adminTween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -279,6 +280,7 @@ private fun CloakroomPickerTile(card: CloakroomCard, selected: Boolean, modifier
             state == CloakroomCardState.LOST -> colorScheme.errorContainer
             else -> colorScheme.surface
         },
+        adminTween(180),
     )
     val content = when {
         selected -> colorScheme.onPrimary

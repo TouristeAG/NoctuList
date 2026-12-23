@@ -1,5 +1,9 @@
 package com.eventmanager.app.ui.components.settings
 
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -405,8 +409,8 @@ fun SettingsSwitchRow(
         if (expanded != null) {
             AnimatedVisibility(
                 visible = checked,
-                enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(220, delayMillis = 60)),
-                exit = fadeOut(animationSpec = tween(120)) + shrinkVertically(animationSpec = tween(200)),
+                enter = if (adminMotionOn()) expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(220, delayMillis = 60)) else EnterTransition.None,
+                exit = if (adminMotionOn()) fadeOut(animationSpec = tween(120)) + shrinkVertically(animationSpec = tween(200)) else ExitTransition.None,
             ) {
                 Column(
                     modifier = Modifier
@@ -523,11 +527,11 @@ private fun ChoiceCard(
     val scheme = MaterialTheme.colorScheme
     val borderColor by animateColorAsState(
         if (selected) scheme.primary else scheme.outlineVariant,
-        animationSpec = tween(180),
+        animationSpec = adminTween(180),
     )
     val containerColor by animateColorAsState(
         if (selected) scheme.primary.copy(alpha = 0.06f) else Color.Transparent,
-        animationSpec = tween(180),
+        animationSpec = adminTween(180),
     )
     val borderWidth = if (selected) 2.dp else 1.dp
     Surface(
@@ -643,8 +647,8 @@ fun DomainChips(
         }
         AnimatedVisibility(
             visible = enabled && adding,
-            enter = expandVertically(animationSpec = tween(200)) + fadeIn(animationSpec = tween(200)),
-            exit = fadeOut(animationSpec = tween(120)) + shrinkVertically(animationSpec = tween(180)),
+            enter = if (adminMotionOn()) expandVertically(animationSpec = tween(200)) + fadeIn(animationSpec = tween(200)) else EnterTransition.None,
+            exit = if (adminMotionOn()) fadeOut(animationSpec = tween(120)) + shrinkVertically(animationSpec = tween(180)) else ExitTransition.None,
         ) {
             LaunchedEffect(Unit) {
                 // The field may not be attached yet on the first frame; never let focus crash the page.

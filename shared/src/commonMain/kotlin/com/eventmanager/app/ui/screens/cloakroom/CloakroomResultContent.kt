@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.cloakroom
 
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -90,8 +91,9 @@ fun CloakroomResultContent(
     onReactivate: ((CloakroomCard) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val entrance = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { entrance.animateTo(1f, tween(durationMillis = 180)) }
+    val motion = adminMotionOn()
+    val entrance = remember { Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(Unit) { if (motion) entrance.animateTo(1f, tween(durationMillis = 180)) }
 
     BoxWithConstraints(
         modifier = modifier
@@ -180,8 +182,10 @@ fun CloakroomResultContent(
 
 @Composable
 private fun BouncingCheck(size: Dp) {
-    val checkScale = remember { Animatable(0f) }
+    val motion = adminMotionOn()
+    val checkScale = remember { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(Unit) {
+        if (!motion) return@LaunchedEffect
         delay(80)
         checkScale.animateTo(
             1f,

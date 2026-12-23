@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.admin.adminTween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -178,19 +179,19 @@ internal fun KeepScreenAwakeToggleButton(
     // On: the sync pill's own surface with a primary icon, so the two read as one group.
     val background by animateColorAsState(
         targetValue = if (enabled) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-        animationSpec = tween(180),
+        animationSpec = adminTween(180),
         label = "keep_awake_bg",
     )
     val iconColor by animateColorAsState(
         targetValue = if (enabled) MaterialTheme.colorScheme.primary else idleColor.copy(alpha = 0.6f),
-        animationSpec = tween(180),
+        animationSpec = adminTween(180),
         label = "keep_awake_icon",
     )
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = tween(100),
+        animationSpec = adminTween(100),
         label = "keep_awake_scale",
     )
     val description = stringResource(Res.string.keep_screen_on_title)

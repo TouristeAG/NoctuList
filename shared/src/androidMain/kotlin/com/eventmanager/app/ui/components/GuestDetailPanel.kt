@@ -113,7 +113,7 @@ actual fun GuestDetailPanel(
     }
     val glowTransition = rememberInfiniteTransition(label = "guest-glow")
     val glow by glowTransition.animateFloat(
-        initialValue = 0.88f,
+        initialValue = if (com.eventmanager.app.ui.components.admin.adminMotionOn()) 0.88f else 1f,
         targetValue = 1f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
             animation = androidx.compose.animation.core.tween(1150),

@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eventmanager.app.ui.components.admin.AdminEasing
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.adminEntrance
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -70,7 +71,7 @@ val LocalSettingsNavAnimated = compositionLocalOf { true }
  */
 @Composable
 fun Modifier.settingsPageEnter(key: Any?, animated: Boolean): Modifier {
-    val on = animated && LocalAdminMotion.current
+    val on = animated && adminMotionOn()
     val fade = remember(key) { Animatable(if (on) 0f else 1f) }
     val zoom = remember(key) { Animatable(if (on) 0f else 1f) }
     LaunchedEffect(key) {
