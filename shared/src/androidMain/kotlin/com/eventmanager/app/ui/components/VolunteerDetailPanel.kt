@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -251,7 +252,7 @@ actual fun VolunteerDetailPanel(
                             )
                             Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 12.dp))
                             Text(
-                                text = volunteer.name,
+                                text = volunteer.fullName,
                                 style = if (isPhone) getPhonePortraitBodyTypography() else getTabletConstrainedBodyTypography(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -270,7 +271,7 @@ actual fun VolunteerDetailPanel(
                                                     image = bitmap,
                                                     fileName = "qr_code_${volunteer.id}.png",
                                                     chooserTitle = qrContext.getString(R.string.share_qr_code),
-                                                    subject = qrContext.getString(R.string.qr_code_subject, volunteer.name),
+                                                    subject = qrContext.getString(R.string.qr_code_subject, volunteer.fullName),
                                                 )
                                             }
                                         }
@@ -404,14 +405,14 @@ actual fun VolunteerDetailPanel(
                     DigitalWalletPassGenerator.createPassFile(
                         context = emailContext,
                         serialNumber = "${volunteer.id}-${System.currentTimeMillis()}",
-                        holderName = volunteer.name,
+                        holderName = volunteer.fullName,
                         qrPayload = volunteer.id,
                         logoUriString = logoUriString,
                         associationName = associationName
                     ) ?: DigitalWalletPassGenerator.createPassFile(
                         context = emailContext,
                         serialNumber = "${volunteer.id}-${System.currentTimeMillis()}",
-                        holderName = volunteer.name,
+                        holderName = volunteer.fullName,
                         qrPayload = volunteer.id,
                         logoUriString = null,
                         associationName = associationName
@@ -441,7 +442,7 @@ actual fun VolunteerDetailPanel(
                 
                 // Build HTML email with Content-ID references
                 val htmlEmail = buildProfessionalEmailHtml(
-                    volunteerName = volunteer.name,
+                    volunteerName = volunteer.fullName,
                     contentBefore = contentBefore,
                     contentAfter = contentAfter,
                     signature = signature,
@@ -595,7 +596,7 @@ actual fun VolunteerDetailPanel(
                 
                 // Build simple HTML email (without Content-ID, just plain HTML)
                 val htmlEmail = buildProfessionalEmailHtml(
-                    volunteerName = volunteer.name,
+                    volunteerName = volunteer.fullName,
                     contentBefore = contentBefore,
                     contentAfter = contentAfter,
                     signature = signature,
@@ -649,14 +650,14 @@ actual fun VolunteerDetailPanel(
                     val walletPassFile = DigitalWalletPassGenerator.createPassFile(
                         context = emailContext,
                         serialNumber = "${volunteer.id}-${System.currentTimeMillis()}",
-                        holderName = volunteer.name,
+                        holderName = volunteer.fullName,
                         qrPayload = volunteer.id,
                         logoUriString = logoUriString,
                         associationName = associationName
                     ) ?: DigitalWalletPassGenerator.createPassFile(
                         context = emailContext,
                         serialNumber = "${volunteer.id}-${System.currentTimeMillis()}",
-                        holderName = volunteer.name,
+                        holderName = volunteer.fullName,
                         qrPayload = volunteer.id,
                         logoUriString = null,
                         associationName = associationName

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,7 +64,7 @@ fun rememberGuestPhotoRequestLauncher(viewModel: EventManagerViewModel?, guest: 
     return rememberProfilePhotoRequestLauncher(
         viewModel = viewModel,
         key = "guest:${guest.nanoId}",
-        displayName = guest.name,
+        displayName = guest.fullName,
         create = { viewModel.createProfilePhotoRequestForGuest(guest) },
     )
 }
@@ -75,7 +76,7 @@ fun rememberVolunteerPhotoRequestLauncher(viewModel: EventManagerViewModel?, vol
     return rememberProfilePhotoRequestLauncher(
         viewModel = viewModel,
         key = "volunteer:${volunteer.id}",
-        displayName = volunteer.name,
+        displayName = volunteer.fullName,
         create = { viewModel.createProfilePhotoRequestForVolunteer(volunteer) },
     )
 }

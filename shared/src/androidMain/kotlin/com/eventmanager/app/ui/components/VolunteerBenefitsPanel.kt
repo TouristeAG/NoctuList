@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -538,7 +539,7 @@ actual fun VolunteerBenefitsPanel(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 ProfilePhotoHeaderAvatar(
-                                    name = volunteer.name,
+                                    name = volunteer.fullName,
                                     photoUrl = volunteer.profilePhotoUrl,
                                     photoPath = volunteer.resolvedProfilePhotoPath(),
                                     size = if (isPhone) 48.dp else 52.dp,
@@ -554,14 +555,14 @@ actual fun VolunteerBenefitsPanel(
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text(
-                                        text = volunteer.name,
+                                        text = volunteer.fullName,
                                         style = if (isPhone) getPhonePortraitTypography() else getResponsiveTypography(),
                                         fontWeight = FontWeight.Bold,
                                         color = if (leonardoEasterEggEnabled) easterNameColor else MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     
                                     Text(
-                                        text = "${volunteer.lastNameAbbreviation} • ${volunteer.email}",
+                                        text = volunteer.email,
                                         style = if (isPhone) getPhonePortraitBodyTypography() else getResponsiveBodyTypography(),
                                         color = if (leonardoEasterEggEnabled) easterSubtitleColor else MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -951,7 +952,7 @@ actual fun VolunteerBenefitsPanel(
                             )
                             Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 12.dp))
                             Text(
-                                text = volunteer.name,
+                                text = volunteer.fullName,
                                 style = if (isPhone) getPhonePortraitBodyTypography() else getTabletConstrainedBodyTypography(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -969,7 +970,7 @@ actual fun VolunteerBenefitsPanel(
                                                     image = bitmap,
                                                     fileName = "qr_code_${volunteer.id}.png",
                                                     chooserTitle = qrContext.getString(R.string.share_qr_code),
-                                                    subject = qrContext.getString(R.string.qr_code_subject, volunteer.name),
+                                                    subject = qrContext.getString(R.string.qr_code_subject, volunteer.fullName),
                                                 )
                                             }
                                         }
@@ -1114,14 +1115,14 @@ actual fun VolunteerBenefitsPanel(
                     DigitalWalletPassGenerator.createPassFile(
                         context = emailContext,
                         serialNumber = "${volunteer.id}-${System.currentTimeMillis()}",
-                        holderName = volunteer.name,
+                        holderName = volunteer.fullName,
                         qrPayload = volunteer.id,
                         logoUriString = logoUriString,
                         associationName = associationName
                     ) ?: DigitalWalletPassGenerator.createPassFile(
                         context = emailContext,
                         serialNumber = "${volunteer.id}-${System.currentTimeMillis()}",
-                        holderName = volunteer.name,
+                        holderName = volunteer.fullName,
                         qrPayload = volunteer.id,
                         logoUriString = null,
                         associationName = associationName
@@ -1151,7 +1152,7 @@ actual fun VolunteerBenefitsPanel(
                 
                 // Build HTML email with Content-ID references
                 val htmlEmail = buildProfessionalEmailHtml(
-                    volunteerName = volunteer.name,
+                    volunteerName = volunteer.fullName,
                     contentBefore = contentBefore,
                     contentAfter = contentAfter,
                     signature = signature,
@@ -1307,7 +1308,7 @@ actual fun VolunteerBenefitsPanel(
                 
                 // Build simple HTML email (without Content-ID, just plain HTML)
                 val htmlEmail = buildProfessionalEmailHtml(
-                    volunteerName = volunteer.name,
+                    volunteerName = volunteer.fullName,
                     contentBefore = contentBefore,
                     contentAfter = contentAfter,
                     signature = signature,
@@ -1361,14 +1362,14 @@ actual fun VolunteerBenefitsPanel(
                     val walletPassFile = DigitalWalletPassGenerator.createPassFile(
                         context = emailContext,
                         serialNumber = "${volunteer.id}-${System.currentTimeMillis()}",
-                        holderName = volunteer.name,
+                        holderName = volunteer.fullName,
                         qrPayload = volunteer.id,
                         logoUriString = logoUriString,
                         associationName = associationName
                     ) ?: DigitalWalletPassGenerator.createPassFile(
                         context = emailContext,
                         serialNumber = "${volunteer.id}-${System.currentTimeMillis()}",
-                        holderName = volunteer.name,
+                        holderName = volunteer.fullName,
                         qrPayload = volunteer.id,
                         logoUriString = null,
                         associationName = associationName

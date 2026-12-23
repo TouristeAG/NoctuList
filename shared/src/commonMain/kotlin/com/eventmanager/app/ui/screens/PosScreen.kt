@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
 import androidx.compose.animation.AnimatedContent
@@ -610,7 +611,7 @@ fun PosScreen(
         viewModel.submitPosSale(
             holderType = if (vol != null) AccountHolderType.VOLUNTEER else AccountHolderType.GUEST,
             holderId = vol?.id ?: gst!!.nanoId,
-            holderName = vol?.name ?: gst!!.name,
+            holderName = vol?.fullName ?: gst!!.fullName,
             cart = cartSnapshot,
             barDiscountPercent = discountSnapshot,
             posVenueName = venueSnapshot,
@@ -899,10 +900,10 @@ fun PosScreen(
                 showQr = false
                 when (match) {
                     is ScannerMatch.VolunteerMatch ->
-                        handleProfileFound(match.volunteer, null, match.volunteer.name)
+                        handleProfileFound(match.volunteer, null, match.volunteer.fullName)
                     is ScannerMatch.GuestMatch -> {
                         if (permanentGuests.any { it.nanoId == match.guest.nanoId }) {
-                            handleProfileFound(null, match.guest, match.guest.name)
+                            handleProfileFound(null, match.guest, match.guest.fullName)
                         }
                     }
                 }

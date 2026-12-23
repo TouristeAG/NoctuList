@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.fullName
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -184,8 +185,8 @@ actual fun BilleterieScannerScreen(
                     volunteerMatches.forEach { v ->
                         add(NfcUidMatchOption(
                             match = ScannerMatch.VolunteerMatch(v),
-                            title = v.name,
-                            subtitle = v.lastNameAbbreviation,
+                            title = v.fullName,
+                            subtitle = v.id,
                             typeLabel = context.getString(R.string.volunteer)
                         ))
                     }

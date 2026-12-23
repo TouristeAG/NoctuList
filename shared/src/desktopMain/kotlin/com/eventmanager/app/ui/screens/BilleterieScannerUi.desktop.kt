@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
 import androidx.compose.animation.AnimatedVisibility
@@ -833,7 +834,7 @@ private fun DesktopBilleterieTicketValidationContent(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         ScannerIdentityCard(
-            name = result.volunteer.name,
+            name = result.volunteer.fullName,
             photoUrl = result.volunteer.profilePhotoUrl,
             photoPath = result.volunteer.resolvedProfilePhotoPath(),
             orgLabel = {
@@ -1024,9 +1025,9 @@ private fun desktopBilleterieStatusTitle(
     }
 
 private fun desktopBilleteriePersonName(result: BilleterieScanResult): String? = when (result) {
-    is BilleterieScanResult.FreeEntry -> result.volunteer.name
-    is BilleterieScanResult.TicketsAvailable -> result.volunteer.name
-    is BilleterieScanResult.NoEntry -> result.volunteer.name
+    is BilleterieScanResult.FreeEntry -> result.volunteer.fullName
+    is BilleterieScanResult.TicketsAvailable -> result.volunteer.fullName
+    is BilleterieScanResult.NoEntry -> result.volunteer.fullName
     is BilleterieScanResult.GuestFound -> result.guest.name
     is BilleterieScanResult.TemporaryGuestFound -> result.guest.name
     is BilleterieScanResult.ScanError -> null

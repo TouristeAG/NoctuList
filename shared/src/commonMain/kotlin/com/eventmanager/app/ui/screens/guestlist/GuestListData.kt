@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobTypeConfig
@@ -87,7 +88,7 @@ internal class GuestListData(
 
     fun volunteerOf(guest: Guest): Volunteer? = guest.volunteerId?.let { volunteersById[it] }
 
-    fun displayName(guest: Guest): String = volunteerOf(guest)?.name ?: guest.name
+    fun displayName(guest: Guest): String = volunteerOf(guest)?.fullName ?: guest.fullName
 
     fun rankOf(guest: Guest): VolunteerRank? {
         val id = guest.volunteerId ?: return null

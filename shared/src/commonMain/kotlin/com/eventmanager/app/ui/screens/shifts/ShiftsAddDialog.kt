@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.PillPicker
 import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.adminSpring
@@ -396,7 +397,7 @@ private fun AddLine(
                 AddCol.Volunteer -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ProfilePhotoAvatar(name = v.name, photoUrl = v.profilePhotoUrl, photoPath = v.profilePhotoPath, size = 36.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(v.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(v.fullName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         RankChip(data.rankOf(v.id))
                     }
                 }
@@ -429,7 +430,7 @@ private fun AddLine(
                 AddCol.Remove -> IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
                     Icon(
                         Icons.Default.Close,
-                        contentDescription = stringResource(Res.string.shifts_add_remove_line, v.name),
+                        contentDescription = stringResource(Res.string.shifts_add_remove_line, v.fullName),
                         tint = scheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
@@ -448,7 +449,7 @@ private fun AddLine(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    rankStringResource(Res.string.shifts_add_mandate_question).replace("%1\$s", v.name),
+                    rankStringResource(Res.string.shifts_add_mandate_question).replace("%1\$s", v.fullName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurface,
                     modifier = Modifier.weight(1f),
