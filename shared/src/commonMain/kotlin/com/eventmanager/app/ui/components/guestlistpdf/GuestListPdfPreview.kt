@@ -133,6 +133,20 @@ fun GuestListPdfPreview(pages: List<PdfPage>, isComputing: Boolean, failed: Bool
     }
 }
 
+/** One page drawn small, for the phone's summary card. */
+@Composable
+fun GuestListPdfPageThumbnail(page: PdfPage, modifier: Modifier = Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        PreviewPage(
+            page = page,
+            modifier = Modifier
+                .aspectRatio(PAGE_RATIO)
+                .shadow(elevation = 2.dp, shape = RectangleShape)
+                .background(Color.White),
+        )
+    }
+}
+
 @Composable
 private fun PreviewPage(page: PdfPage, modifier: Modifier) {
     val fontFamily = rememberPdfFontFamily()
