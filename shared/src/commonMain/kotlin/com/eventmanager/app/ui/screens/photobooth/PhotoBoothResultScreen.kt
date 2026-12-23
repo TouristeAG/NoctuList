@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -100,8 +101,9 @@ internal fun PhotoBoothResultScreen(
 @Composable
 internal fun PhotoPrint(photo: SessionPhoto, modifier: Modifier, tilt: Float = -2f, animate: Boolean = true) {
     val bitmap = rememberSessionPhotoBitmap(photo, thumbnail = false)
-    val settle = remember(photo.id) { Animatable(if (animate) 0f else 1f) }
-    LaunchedEffect(photo.id) { settle.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
+    val play = animate && adminMotionOn()
+    val settle = remember(photo.id) { Animatable(if (play) 0f else 1f) }
+    LaunchedEffect(photo.id) { if (play) settle.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) else settle.snapTo(1f) }
     val shape = RoundedCornerShape(4.dp)
     Box(modifier.padding(16.dp), contentAlignment = Alignment.Center) {
         Box(

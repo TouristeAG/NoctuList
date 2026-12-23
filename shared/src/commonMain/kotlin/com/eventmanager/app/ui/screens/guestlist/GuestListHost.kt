@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.eventmanager.app.data.models.AccountHolderKey
+import com.eventmanager.app.data.models.AccountHolderType
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.GuestForm
 import com.eventmanager.app.data.models.GuestFormRequestKind
@@ -50,6 +52,11 @@ internal fun GuestListHost(
     onUpdateGuest: (Guest) -> Unit,
     onDeleteGuest: (Guest) -> Unit,
     phone: Boolean? = null,
+    invitesPage: Boolean = false,
+    onOpenInvites: (() -> Unit)? = null,
+    onOpenPdf: (() -> Unit)? = null,
+    temporaryAddMenu: List<AddMenuEntry> = emptyList(),
+    onAddTemporary: (() -> Unit)? = null,
 ) {
     val offsetHours = remember(settings) { settings.getDateChangeOffsetHours() }
     val today = rememberGuestListEffectiveToday(zone = GuestListDefaultZoneId, offsetHours = offsetHours)
@@ -71,12 +78,28 @@ internal fun GuestListHost(
     val venueNames = remember(venues, allOrgsMode) {
         if (allOrgsMode) MultiOrgMerge.mergedVenueFilterNames(venues) else venues.filter { it.isActive }.map { it.name }
     }
+    val balances by (viewModel?.accountBalances?.collectAsState() ?: remember { mutableStateOf(emptyMap()) })
+    val guestSpaceOn = viewModel?.guestPortalEnabled?.collectAsState()?.value == true
     val extras = GuestListExtras(
         pending = pending,
         venueOptions = venueNames,
-        matchesVenue = { guest, venue -> MultiOrgMerge.matchesGuestVenueSelection(guest, venue, venues, allOrgsMode) },
+        // A temporary goes where its list goes; a list without venue is valid in every venue.
+        matchesVenue = { guest, venue ->
+            val target = if (guest.isTemporaryGuest) guest.copy(venueName = guest.temporaryVenueName.trim().ifBlank { "BOTH" }) else guest
+            MultiOrgMerge.matchesGuestVenueSelection(target, venue, venues, allOrgsMode)
+        },
         initialSort = remember(settings) { GuestSort.of(settings.getGuestListSort()) },
         onSort = { settings.setGuestListSort(it.id) },
+        balanceOf = if (features.creditsEnabled && !readOnly) ({ guest ->
+            val key = if (guest.isVolunteerBenefit && guest.volunteerId != null) AccountHolderKey(AccountHolderType.VOLUNTEER, guest.volunteerId)
+            else AccountHolderKey(AccountHolderType.GUEST, guest.nanoId)
+            balances[key] ?: 0.0
+        }) else null,
+        currencyCode = remember(settings) { settings.getCurrencyCode() },
+        portalFeature = guestSpaceOn,
+        liveCounts = if (remember(settings) { settings.isPeopleCounterVisible() }) {
+            venues.filter { it.isActive }.distinctBy { it.name.trim().lowercase() }.map { it.name to it.peopleCounterCount.coerceAtLeast(0) }
+        } else null,
     )
     val actions = GuestListActions(
         openGuest = onOpenGuest,
@@ -86,6 +109,11 @@ internal fun GuestListHost(
         onAdd = onAdd,
         readOnly = readOnly,
         onHistory = onHistory,
+        mode = if (invitesPage) GuestListMode.Invites else GuestListMode.Result,
+        onAddTemporary = onAddTemporary,
+        temporaryAddMenu = temporaryAddMenu,
+        onOpenInvites = onOpenInvites,
+        onOpenPdf = onOpenPdf,
     )
 
     ProvideAdminMotion(settings) {

@@ -42,28 +42,44 @@ class GuestListRenderTest {
     )
 
     private val guests = listOf(
-        Guest(name = "Sarah Lenoir", email = "sarah@mail.ch", invitations = 3, venueName = "BOTH", barDiscountPercent = 50),
+        Guest(name = "Sarah Lenoir", email = "sarah@mail.ch", invitations = 3, venueName = "BOTH", barDiscountPercent = 50, nfcCardUid = "04AB", portalEnabled = true, portalUid = "u1"),
         Guest(name = "Camille Roux", email = "camille@mail.ch", invitations = 2, venueName = "BOTH", barDiscountPercent = 20),
         Guest(name = "Tom Keller", email = "tom@mail.ch", invitations = 2, venueName = "Le Hangar"),
         Guest(name = "Léa Martin", invitations = 1, venueName = "BOTH", isVolunteerBenefit = true, volunteerId = "v1", barDiscountPercent = 50),
         Guest(name = "Noah Perret", invitations = 2, venueName = "BOTH", isVolunteerBenefit = true, volunteerId = "v2", barDiscountPercent = 50),
         temp("DJ Sela", "DJ Sela", 21, "a1,a2", entered = at(21, 22, 14)),
-        temp("Marco V.", "DJ Sela", 21, "a1,a2"),
-        temp("Nina R.", "DJ Sela", 21, "a2", email = ""),
+        temp("Marco V.", "DJ Sela", 21, "a1,a2", entered = at(21, 23, 40)),
+        temp("Nina R.", "DJ Sela", 21, "a2", email = "").copy(invitations = 1),
+        temp("Ana P.", "Kali", 19, "a2", entered = at(19, 23)),
+        temp("Ben S.", "Kali", 19, "a2", entered = at(19, 23)),
+        temp("Kali", "Kali", 19, "a1,a2", entered = at(19, 22)),
+        temp("Léo G.", "Kali", 19, "a2"),
+        temp("Mia T.", "Orbit", 12, "a2", entered = at(12, 23)),
+        temp("Orbit", "Orbit", 12, "a1,a2"),
         temp("Nova Lux", "Nova Lux", 26, "a1,a2"),
         temp("Rita K.", "Nova Lux", 26, "a2"),
-        temp("Rita K.", "Kollektiv", 26, "a2"),
+        temp("Rita K.", "Kollektiv", 26, "a2").copy(temporaryVenueName = "", venueName = "BOTH"),
     )
 
     private val data = GuestListData(guests, volunteers, emptyList(), emptyList(), accesses, today, offsetHours = 6)
-    private val actions = GuestListActions({}, {}, {}, listOf(AddMenuEntry("Invité·e") {}), {}, readOnly = false, onHistory = {})
+    private val actions = GuestListActions({}, {}, {}, listOf(AddMenuEntry("Invité·e") {}), {}, readOnly = false, onHistory = {}, onOpenInvites = {}, onOpenPdf = {})
+    private val invitesActions = GuestListActions(
+        {}, {}, {}, listOf(AddMenuEntry("Ajouter un·e invité·e") {}), {}, readOnly = false, onHistory = {},
+        mode = GuestListMode.Invites, onAddTemporary = {}, temporaryAddMenu = listOf(AddMenuEntry("Nouvelle liste") {}, AddMenuEntry("Créer un formulaire") {}),
+    )
     private val extras = GuestListExtras(
         pending = listOf(
             PendingItem("1", "Liste Nova Lux", "Ven. 26 déc. · 5 personnes", {}),
             PendingItem("2", "Retrait pour Eva Schmid", "Sarah Lenoir", {}, QuickAnswer("Retirer", "Garder", {}, {})),
         ),
         venueOptions = listOf("Le Hangar", "La Cave"),
-        matchesVenue = { _, _ -> true },
+        matchesVenue = { g, venue ->
+            val v = if (g.isTemporaryGuest) g.temporaryVenueName.ifBlank { "BOTH" } else g.venueName
+            venue == null || v == "BOTH" || v == venue
+        },
+        balanceOf = { g -> when (g.name) { "Sarah Lenoir" -> 42.5; "Tom Keller" -> -8.0; "DJ Sela" -> 15.0; else -> 0.0 } },
+        portalFeature = true,
+        liveCounts = listOf("Le Hangar" to 148, "La Cave" to 0),
     )
 
     @Test
@@ -118,9 +134,25 @@ class GuestListRenderTest {
         render("phone-temporary-empty", 780, 1688, 2f, inset = 64) {
             GuestListPhoneLayout(data, actions, extras, androidx.compose.runtime.remember { GuestListState(today.plusDays(1), GuestFilter.Temporary) })
         }
+        // The Invité·e·s page, one picture per tab, wide and phone.
+        render("invites-permanent", 1440, 940, 1f) { GuestListPage(data, invitesActions, extras, phone = false) }
+        render("invites-temporary", 1440, 940, 1f) {
+            InvitesWideLayout(data, invitesActions, extras, androidx.compose.runtime.remember { GuestListState(today, GuestFilter.Temporary).apply { tab = InvitesTab.Temporary } })
+        }
+        render("invites-temporary-dark", 1440, 940, 1f, dark = true) {
+            InvitesWideLayout(data, invitesActions, extras, androidx.compose.runtime.remember { GuestListState(LocalDate.of(2026, 12, 26), GuestFilter.Temporary).apply { tab = InvitesTab.Temporary } })
+        }
+        render("invites-phone-permanent", 780, 1688, 2f, inset = 64) { GuestListPage(data, invitesActions, extras, phone = true) }
+        render("invites-phone-temporary", 780, 1688, 2f, inset = 64) {
+            InvitesPhoneLayout(data, invitesActions, extras, androidx.compose.runtime.remember { GuestListState(today, GuestFilter.Temporary).apply { tab = InvitesTab.Temporary } })
+        }
+        // One venue chosen: La Cave keeps the lists without venue and the guests of every venue.
+        render("invites-temporary-cave", 1440, 940, 1f) {
+            InvitesWideLayout(data, invitesActions, extras, androidx.compose.runtime.remember { GuestListState(LocalDate.of(2026, 12, 26), GuestFilter.Temporary).apply { tab = InvitesTab.Temporary; venue = "La Cave" } })
+        }
         render("phone-selection", 780, 1688, 2f, inset = 64) {
             val state = androidx.compose.runtime.remember { GuestListState(today, GuestFilter.All).apply { checked = setOf(guestKey(guests[0]), guestKey(guests[5])) } }
-            GuestListPhoneLayout(data, actions, extras, state)
+            GuestListPhoneLayout(data, invitesActions, extras, state)
         }
     }
 }

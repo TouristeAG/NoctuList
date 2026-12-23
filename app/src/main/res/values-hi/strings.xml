@@ -1463,4 +1463,5 @@
     <string name="cloakroom_management_title">क्लोकरूम</string>
     <string name="cloakroom_management_description">हर स्थान के NFC कार्ड</string>
     <string name="manage_cloakroom">कार्ड प्रबंधित करें</string>
+    <string name="nav_invites">मेहमान</string>
 </resources>

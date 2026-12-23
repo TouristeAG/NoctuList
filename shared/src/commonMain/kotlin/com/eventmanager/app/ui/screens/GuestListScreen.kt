@@ -26,5 +26,11 @@ expect fun GuestListScreen(
     scrollBehavior: String = SettingsManager.FULL_SCROLL,
     readOnly: Boolean = false,
     searchFocusTick: Int = 0,
-    viewModel: EventManagerViewModel? = null
+    viewModel: EventManagerViewModel? = null,
+    /** True for the Invité·e·s page (permanent and temporary guests), false for the Guest-List result. */
+    invitesPage: Boolean = false,
+    /** Opens the Invité·e·s page, from the Guest-List shortcuts. */
+    onOpenInvites: (() -> Unit)? = null,
+    /** Opens the guest list PDF creator. */
+    onOpenPdf: (() -> Unit)? = null,
 )

@@ -1458,4 +1458,5 @@
     <string name="cloakroom_management_title">Guardarropa</string>
     <string name="cloakroom_management_description">Tarjetas NFC de cada lugar</string>
     <string name="manage_cloakroom">Gestionar tarjetas</string>
+    <string name="nav_invites">Invitados</string>
 </resources>

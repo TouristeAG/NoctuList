@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.volunteers
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.models.VolunteerRank
 import com.eventmanager.app.data.utils.VolunteerActivityManager
@@ -25,7 +26,7 @@ internal data class VolunteerRow(
         val q = query.trim().lowercase()
         if (q.isEmpty()) return true
         val v = volunteer
-        if (v.name.lowercase().contains(q) || v.email.lowercase().contains(q)) return true
+        if (v.fullName.lowercase().contains(q) || v.email.lowercase().contains(q)) return true
         if (v.nfcCardUid.isNotBlank() && v.nfcCardUid.lowercase().contains(q)) return true
         val digits = q.filter { it.isDigit() }
         return digits.length >= 3 && v.phoneNumber.filter { it.isDigit() }.contains(digits)
@@ -71,7 +72,7 @@ internal class VolunteersModel(
     val today: LocalDate = data.today
 
     val rows: List<VolunteerRow> = data.volunteers
-        .sortedBy { it.name.lowercase() }
+        .sortedBy { it.fullName.lowercase() }
         .map { v ->
             val jobs = data.jobsOf(v.id)
             val nights = jobs.map { data.nightOf(it) }

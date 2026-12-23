@@ -66,7 +66,7 @@ fun Modifier.adminPress(
     pressedScale: Float = AdminPressScale,
     hoverScale: Float = 1f,
 ): Modifier {
-    if (!LocalAdminMotion.current) return this
+    if (!adminMotionOn()) return this
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
     val scale by animateFloatAsState(
@@ -99,7 +99,7 @@ const val AdminDrawMillis = 900
  */
 @Composable
 fun animatedProgress(target: Float): Float {
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     val value = remember { Animatable(if (motion) 0f else target) }
     LaunchedEffect(target, motion) {
         if (motion) value.animateTo(target, tween(AdminDrawMillis, easing = AdminEasing)) else value.snapTo(target)
@@ -138,7 +138,7 @@ fun AdminDialogMotion(
     modifier: Modifier = Modifier,
     content: @Composable (close: () -> Unit) -> Unit,
 ) {
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     val state = remember { MutableTransitionState(!motion).apply { targetState = true } }
     val close: () -> Unit = remember(motion) {
         { if (motion) state.targetState = false else onDismissed() }
@@ -156,7 +156,7 @@ fun AdminDialogMotion(
 /** A check that pops in with a little overshoot while a ring spreads out and fades behind it. */
 @Composable
 fun SuccessCheck(animate: Boolean, diameter: Dp = 52.dp, tint: Color = positiveColor()) {
-    val play = animate && LocalAdminMotion.current
+    val play = animate && adminMotionOn()
     val scale = remember { Animatable(if (play) 0f else 1f) }
     val ring = remember { Animatable(if (play) 0f else 1f) }
     LaunchedEffect(play) {
@@ -196,7 +196,7 @@ private class Particle(val angle: Float, val speed: Float, val size: Float, val 
  */
 @Composable
 fun ConfettiBurst(burst: Int, modifier: Modifier = Modifier) {
-    if (!LocalAdminMotion.current || burst == 0) return
+    if (!adminMotionOn() || burst == 0) return
     val scheme = MaterialTheme.colorScheme
     val palette = listOf(scheme.primary, scheme.tertiary, scheme.secondary, scheme.primaryContainer, scheme.tertiaryContainer)
     val particles = remember(burst) {

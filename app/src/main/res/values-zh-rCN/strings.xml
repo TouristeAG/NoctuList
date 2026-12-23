@@ -1458,4 +1458,5 @@
     <string name="cloakroom_management_title">寄存处</string>
     <string name="cloakroom_management_description">各场地的 NFC 卡片</string>
     <string name="manage_cloakroom">管理卡片</string>
+    <string name="nav_invites">嘉宾</string>
 </resources>

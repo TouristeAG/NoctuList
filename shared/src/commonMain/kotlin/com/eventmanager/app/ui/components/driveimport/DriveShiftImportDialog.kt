@@ -1,5 +1,9 @@
 package com.eventmanager.app.ui.components.driveimport
 
+import com.eventmanager.app.ui.components.admin.defaultExit
+import com.eventmanager.app.ui.components.admin.defaultEnter
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.tween
@@ -120,7 +124,7 @@ fun DriveShiftImportDialog(
                 LaunchedEffect(initialRows) { contentVisible = true }
                 AnimatedVisibility(
                     visible = contentVisible,
-                    enter = fadeIn(tween(280)),
+                    enter = fadeIn(adminTween(280)),
                     modifier = Modifier.weight(1f),
                 ) {
                     Column(
@@ -335,7 +339,7 @@ internal fun SharedImportSettingsCard(
                         )
                     }
 
-                    AnimatedVisibility(visible = useSharedDateTime) {
+                    AnimatedVisibility(visible = useSharedDateTime, enter = defaultEnter(adminMotionOn()), exit = defaultExit(adminMotionOn())) {
                         DateTimePicker(
                             selectedTimestamp = sharedDateTime,
                             onTimestampChanged = onSharedDateTimeChanged,

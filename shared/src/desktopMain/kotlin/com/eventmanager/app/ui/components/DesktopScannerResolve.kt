@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.nfc.NfcUid
@@ -41,8 +42,8 @@ internal fun resolveNfcUidMatches(
             add(
                 NfcUidMatchOption(
                     match = ScannerMatch.VolunteerMatch(volunteer),
-                    title = volunteer.name,
-                    subtitle = "${volunteer.lastNameAbbreviation} • ${volunteer.id}",
+                    title = volunteer.fullName,
+                    subtitle = volunteer.id,
                     typeLabel = "volunteer"
                 )
             )

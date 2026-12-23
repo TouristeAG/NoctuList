@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.components.admin.noContentTransform
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -232,10 +234,11 @@ private fun CountdownRing(secondsLeft: Int, stepKey: Int, diameter: Dp, modifier
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
             )
         }
+        val motion = adminMotionOn()
         AnimatedContent(
             targetState = secondsLeft,
             transitionSpec = {
-                (fadeIn(tween(220)) + scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 1.45f)) togetherWith
+                if (!motion) noContentTransform() else (fadeIn(tween(220)) + scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 1.45f)) togetherWith
                     (fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 0.6f))
             },
             label = "countdown_numeral",

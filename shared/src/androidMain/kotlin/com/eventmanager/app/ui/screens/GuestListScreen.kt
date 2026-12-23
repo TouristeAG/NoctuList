@@ -1,6 +1,8 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.resources.add_guest
+import com.eventmanager.app.resources.gi_new_list
 import com.eventmanager.app.resources.guest_form_create
 import com.eventmanager.app.resources.gl_menu_signup_link
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -144,7 +146,10 @@ actual fun GuestListScreen(
     /** Billeterie: view-only list and detail panels (no add/edit/delete/NFC/QR); history/future timeline and future-entry validate allowed. */
     readOnly: Boolean,
     @Suppress("UNUSED_PARAMETER") searchFocusTick: Int,
-    viewModel: EventManagerViewModel?
+    viewModel: EventManagerViewModel?,
+    invitesPage: Boolean,
+    onOpenInvites: (() -> Unit)?,
+    onOpenPdf: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -154,6 +159,8 @@ actual fun GuestListScreen(
         ?: remember { mutableStateOf(emptyList()) }
     var selectedVenueName by remember { mutableStateOf<String?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
+    // The add dialog opens on its temporary tab when asked from the Temporaires tab.
+    var addTemporaryTab by remember { mutableStateOf(false) }
     var showVolunteerBenefits by remember { mutableStateOf<Volunteer?>(null) }
     // The admin page opens the Bénévoles profile; the Billetterie keeps the benefits panel.
     var showVolunteerProfile by remember { mutableStateOf<Volunteer?>(null) }
@@ -239,7 +246,7 @@ actual fun GuestListScreen(
             if (!matchesFilter) continue
 
             val sortKey = if (guest.isVolunteerBenefit && guest.volunteerId != null) {
-                volunteersMap[guest.volunteerId]?.name ?: guest.name
+                volunteersMap[guest.volunteerId]?.fullName ?: guest.fullName
             } else {
                 guest.name
             }
@@ -297,14 +304,19 @@ actual fun GuestListScreen(
             searchFocusTick = searchFocusTick,
             addMenu = buildList {
                 add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(org.jetbrains.compose.resources.stringResource(com.eventmanager.app.resources.Res.string.add_guest)) { showAddDialog = true })
-                if (guestFormsEnabled && viewModel != null) {
-                    add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(org.jetbrains.compose.resources.stringResource(com.eventmanager.app.resources.Res.string.guest_form_create)) { showGuestFormCreator = true })
-                }
                 if (guestSignupAvailable) {
                     add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(org.jetbrains.compose.resources.stringResource(com.eventmanager.app.resources.Res.string.gl_menu_signup_link)) { showGuestSignupLink = true })
                 }
             },
-            onAdd = { showAddDialog = true },
+            invitesPage = invitesPage,
+            onOpenInvites = onOpenInvites,
+            onOpenPdf = onOpenPdf,
+            temporaryAddMenu = buildList {
+                if (temporaryGuestFeatures.enabled) add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(org.jetbrains.compose.resources.stringResource(com.eventmanager.app.resources.Res.string.gi_new_list)) { addTemporaryTab = true; showAddDialog = true })
+                if (guestFormsEnabled && viewModel != null) add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(org.jetbrains.compose.resources.stringResource(com.eventmanager.app.resources.Res.string.guest_form_create)) { showGuestFormCreator = true })
+            },
+            onAddTemporary = if (temporaryGuestFeatures.enabled) ({ addTemporaryTab = true; showAddDialog = true }) else null,
+            onAdd = { addTemporaryTab = false; showAddDialog = true },
             onHistory = {
                 refreshTemporaryGuestsLatest()
                 showTemporaryGuestsTimeline = true
@@ -865,6 +877,7 @@ actual fun GuestListScreen(
     if (!readOnly && showAddDialog) {
         AddGuestDialog(
             venues = venues,
+            initialTab = if (addTemporaryTab && temporaryGuestFeatures.enabled) 1 else 0,
             onDismiss = { showAddDialog = false },
             profilePhotosEnabled = rememberProfilePhotosUploadEnabled(viewModel),
             barDiscountEnabled = rememberGuestBarDiscountEnabled(viewModel),
@@ -1621,7 +1634,7 @@ private fun TemporaryGuestsTimelineDialog(
                     entries.add(
                         VolunteerAccessEntry(
                             volunteerId = volunteer.id,
-                            volunteerName = volunteer.name,
+                            volunteerName = volunteer.fullName,
                             volunteerNameLower = volunteer.name.lowercase(),
                             volunteerNfcUidLower = volunteer.nfcCardUid.lowercase(),
                             accessStartDate = currentStart,
@@ -1636,7 +1649,7 @@ private fun TemporaryGuestsTimelineDialog(
             entries.add(
                 VolunteerAccessEntry(
                     volunteerId = volunteer.id,
-                    volunteerName = volunteer.name,
+                    volunteerName = volunteer.fullName,
                     volunteerNameLower = volunteer.name.lowercase(),
                     volunteerNfcUidLower = volunteer.nfcCardUid.lowercase(),
                     accessStartDate = currentStart,
@@ -2111,10 +2124,12 @@ fun AddGuestDialog(
     onSendSignupForm: (() -> Unit)? = null,
     /** Shows the "create portal access" switch (needs an e-mail). */
     portalAccessToggle: Boolean = false,
+    /** 1 opens on the temporary list tab. */
+    initialTab: Int = 0,
 ) {
     val context = LocalContext.current
     var createPortalAccess by remember { mutableStateOf(true) }
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by remember { mutableStateOf(initialTab) }
 
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }

@@ -127,6 +127,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_PHOTOBOOTH_CAMERA_ID = "photobooth_camera_id"
         private const val KEY_PHOTOBOOTH_EXIT_LOCK = "photobooth_exit_lock"
         private const val KEY_PHOTOBOOTH_LOCKED_IN = "photobooth_locked_in"
+        private const val KEY_LAST_WELCOME_SPACE = "last_welcome_space"
         private const val KEY_PHOTOBOOTH_SHARE_READY = "photobooth_share_ready"
         private const val KEY_ONBOARDING_RULES_READY = "onboarding_rules_ready"
         private const val KEY_SIGNUP_REVIEW_READY = "signup_review_ready"
@@ -2342,6 +2343,10 @@ class SettingsManager(private val storage: AppStorage) {
     /** Device-local: the booth was on screen with the exit lock on, so a relaunch reopens it. */
     fun isPhotoBoothLockedIn(): Boolean = storage.getBoolean(KEY_PHOTOBOOTH_LOCKED_IN, false)
     fun setPhotoBoothLockedIn(value: Boolean) = storage.putBoolean(KEY_PHOTOBOOTH_LOCKED_IN, value)
+
+    /** Device-local: the space last opened from the home screen, marked "last used" there. Blank when none. */
+    fun getLastWelcomeSpace(): String = storage.getString(KEY_LAST_WELCOME_SPACE, "").orEmpty()
+    fun setLastWelcomeSpace(value: String) = storage.putString(KEY_LAST_WELCOME_SPACE, value)
 
     /**
      * Rules version for which photo sharing was last confirmed in service, for [orgId] only (device-local,

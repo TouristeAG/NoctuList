@@ -55,6 +55,7 @@ import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.*
 import com.eventmanager.app.ui.screens.shifts.GlassCard
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.screens.shifts.MainSwitch
 import com.eventmanager.app.ui.screens.shifts.PillPicker
 import com.eventmanager.app.ui.screens.shifts.fadeThrough
@@ -106,7 +107,7 @@ private class Chapter(val title: StringResource, val charts: @Composable () -> U
 /** Every statistic of the app, by section, with one period for all of them. */
 @Composable
 internal fun StatisticsPage(input: StatsInput, showPos: Boolean, settings: SettingsManager, padding: Dp, initialSection: StatsSection = StatsSection.Volunteers) {
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     var period by remember {
         mutableStateOf(TimePeriod.entries.firstOrNull { it.name == settings.getSelectedGraphTimePeriod() } ?: TimePeriod.ONE_MONTH)
     }
@@ -237,7 +238,7 @@ private fun chapters(section: StatsSection, input: StatsInput, stats: StatsResul
 private fun Chapters(chapters: List<Chapter>, padding: Dp, onOpen: (Int, OpenedStat) -> Unit) {
     val scroll = remember { ScrollState(0) }
     val scope = rememberCoroutineScope()
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     val tops = remember { mutableStateMapOf<Int, Int>() }
     Column(Modifier.fillMaxSize()) {
         if (chapters.size > 1) {

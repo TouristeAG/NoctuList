@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components.profile
 
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -198,7 +199,7 @@ fun VolunteerProfile(
     val portalOn = rememberVolunteerPortalEnabled(viewModel)
     val portal = remember(viewModel, volunteer, portalOn) { if (portalOn) viewModel?.portalAccessActions(volunteer) else null }
     val admin = if (viewModel != null && shouldShowLocalAdminRightsSection(viewModel.getActiveBackendType(), readOnly = false, guest = null, volunteer = volunteer)) {
-        AdminTarget(volunteer.isAdmin, volunteer.name, LocalAdminTargetKind.VOLUNTEER, volunteer.id)
+        AdminTarget(volunteer.isAdmin, volunteer.fullName, LocalAdminTargetKind.VOLUNTEER, volunteer.id)
     } else null
     val grants = rememberGuestListGrants(viewModel, portal?.holder)
 
@@ -262,7 +263,7 @@ fun VolunteerProfile(
     )
 
     ProfileLayout(
-        name = volunteer.name,
+        name = volunteer.fullName,
         avatar = { size ->
             ProfilePhotoHeaderAvatar(
                 name = volunteer.name,

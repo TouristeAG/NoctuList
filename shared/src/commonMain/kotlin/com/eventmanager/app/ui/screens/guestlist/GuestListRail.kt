@@ -1,6 +1,14 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.ui.components.admin.AdminCardTitle
+import com.eventmanager.app.ui.components.admin.adminEntrance
 import com.eventmanager.app.ui.components.admin.animatedProgress
+import com.eventmanager.app.ui.screens.benefits.ShareBar
+import androidx.compose.ui.graphics.Color
+import kotlin.math.roundToInt
+import com.eventmanager.app.ui.components.admin.RollingNumber
+import com.eventmanager.app.ui.components.admin.adminMutedColor
+import androidx.compose.foundation.background
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -32,13 +40,21 @@ import com.eventmanager.app.ui.screens.shifts.ShiftsLocale
 import com.eventmanager.app.ui.screens.shifts.countText
 import org.jetbrains.compose.resources.stringResource
 
-/** The quiet column next to the table: the day in numbers, the requests and the day's lists. */
+/**
+ * The column next to the Guest-List table: the venues' live counters, the day's temporary lists
+ * and how many temporary guests came on the last nights.
+ */
 @Composable
-internal fun SideRail(data: GuestListData, state: GuestListState, extras: GuestListExtras, actions: GuestListActions, modifier: Modifier = Modifier) {
+internal fun SideRail(data: GuestListData, state: GuestListState, actions: GuestListActions, extras: GuestListExtras, modifier: Modifier = Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DaySummaryCard(data, state)
-        if (extras.pending.isNotEmpty()) PendingCard(extras.pending, actions, Modifier.fillMaxWidth())
-        DayListsCard(data, state)
+        var index = 0
+        val live = extras.liveCounts?.let { counts ->
+            val chosen = state.venue
+            if (chosen == null) counts else counts.filter { it.first.equals(chosen, ignoreCase = true) }.ifEmpty { counts }
+        }
+        if (!live.isNullOrEmpty()) LiveCard(live, Modifier.adminEntrance(index++))
+        DayListsCard(data, state, extras, onManage = actions.onOpenInvites, modifier = Modifier.adminEntrance(index++, state.day))
+        NightsCard(data, state, extras, Modifier.adminEntrance(index))
         // Room to scroll the last card above the shell's floating buttons.
         Spacer(Modifier.height(adminBottomPadding(0.dp)))
     }
@@ -58,71 +74,21 @@ private fun RailCard(modifier: Modifier = Modifier, content: @Composable ColumnS
 
 @Composable
 private fun RailTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.semantics { heading() },
-    )
+    AdminCardTitle(text, Modifier.semantics { heading() })
 }
 
 @Composable
-private fun DaySummaryCard(data: GuestListData, state: GuestListState) {
+private fun DayListsCard(data: GuestListData, state: GuestListState, extras: GuestListExtras, onManage: (() -> Unit)?, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val temps = data.temporariesOn(state.day)
-    val entered = temps.count { it.temporaryEntryValidated }
+    val lists = data.listsOn(state.day).filter { list -> list.guests.firstOrNull()?.let { extras.matchesVenue(it, state.venue) } ?: false }
     val isToday = state.day == data.today
-    val invitations = data.invitationsOn(state.day)
-    RailCard {
-        RailTitle(shortDate(state.day, data.today).replaceFirstChar { it.titlecase(ShiftsLocale.current) })
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(data.countOn(state.day).toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.popOn(data.countOn(state.day)))
-                    if (invitations > 0) {
-                        Spacer(Modifier.width(6.dp))
-                        Text("+$invitations", style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
-                    }
-                }
-                Text(stringResource(Res.string.gl_rail_can_enter), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(temps.size.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.popOn(temps.size))
-                Text(stringResource(Res.string.gl_rail_temporaries), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+    RailCard(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { RailTitle(stringResource(Res.string.gl_rail_lists)) }
+            if (onManage != null) TextButton(onClick = onManage, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(stringResource(Res.string.gl_manage), style = MaterialTheme.typography.labelLarge)
             }
         }
-        // Entries only mean something for today's temporaries.
-        if (isToday && temps.isNotEmpty()) {
-            val allIn = entered == temps.size
-            Row {
-                Text(
-                    stringResource(if (allIn) Res.string.gl_all_in else Res.string.gl_rail_entered),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (allIn) positiveColor() else scheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(stringResource(Res.string.gl_rail_entered_value, entered, temps.size), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.popOn(entered))
-            }
-            val progress = animatedProgress(entered.toFloat() / temps.size)
-            LinearProgressIndicator(
-                progress = { progress },
-                color = positiveColor(),
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
-                trackColor = scheme.onSurface.copy(alpha = 0.08f),
-                drawStopIndicator = {},
-            )
-        }
-    }
-}
-
-@Composable
-private fun DayListsCard(data: GuestListData, state: GuestListState) {
-    val scheme = MaterialTheme.colorScheme
-    val lists = data.listsOn(state.day)
-    val isToday = state.day == data.today
-    RailCard {
-        RailTitle(stringResource(Res.string.gl_rail_lists))
         if (lists.isEmpty()) Text(stringResource(Res.string.gl_rail_no_list), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         lists.forEach { list ->
             // A click shows only this list's people.
@@ -140,3 +106,80 @@ private fun DayListsCard(data: GuestListData, state: GuestListState) {
         }
     }
 }
+
+/** How many people each venue's counter shows now. */
+@Composable
+private fun LiveCard(counts: List<Pair<String, Int>>, modifier: Modifier = Modifier) {
+    RailCard(modifier) {
+        RailTitle(stringResource(Res.string.gl_rail_live))
+        counts.forEach { (venue, count) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(venue, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                RollingNumber(
+                    count,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (count == 0) adminMutedColor() else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The last nights with temporary guests: how many were on the lists and how many came in. Only
+ * temporaries are scanned at the door, so permanents and volunteers are not counted. A click
+ * opens that night.
+ */
+@Composable
+private fun NightsCard(data: GuestListData, state: GuestListState, extras: GuestListExtras, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val nights = data.temporariesByDay
+        .filterKeys { !it.isAfter(data.today) }
+        .mapValues { (_, people) -> people.filter { extras.matchesVenue(it, state.venue) } }
+        .filterValues { it.isNotEmpty() }
+        .toSortedMap(compareByDescending { it })
+    val past = nights.filterKeys { it.isBefore(data.today) }.values
+    RailCard(modifier) {
+        RailTitle(stringResource(Res.string.gl_rail_nights))
+        if (nights.isEmpty()) {
+            Text(stringResource(Res.string.gl_rail_nights_empty), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            return@RailCard
+        }
+        if (past.isNotEmpty()) {
+            val listed = (past.sumOf { it.size }.toDouble() / past.size).roundToInt()
+            val came = (past.sumOf { night -> night.count { it.temporaryEntryValidated } }.toDouble() / past.size).roundToInt()
+            Text(stringResource(Res.string.gl_rail_nights_average, listed, came), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
+        nights.entries.take(NightsShown).forEach { (day, people) ->
+            val selected = day == state.day
+            val came = people.count { it.temporaryEntryValidated }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                    .clickable { state.day = day }
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        shortDate(day, data.today),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) scheme.primary else scheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                    )
+                    Text(
+                        stringResource(Res.string.gl_rail_entered_value, came, people.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (came == 0) adminMutedColor() else scheme.onSurface,
+                    )
+                }
+                ShareBar(came, people.size, Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+private const val NightsShown = 6

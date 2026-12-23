@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.components.settings
 
+import com.eventmanager.app.ui.components.admin.defaultExit
+import com.eventmanager.app.ui.components.admin.defaultEnter
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -374,7 +377,7 @@ private fun WhoCanJoinBlock(b: SyncSettingsBindings) {
                     }
                 },
             )
-            AnimatedVisibility(visible = selected == 1) {
+            AnimatedVisibility(visible = selected == 1, enter = defaultEnter(adminMotionOn()), exit = defaultExit(adminMotionOn())) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (domains.isEmpty()) {
                         Text(

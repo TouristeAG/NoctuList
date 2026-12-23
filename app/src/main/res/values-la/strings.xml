@@ -1463,4 +1463,5 @@
     <string name="cloakroom_management_title">Vestiarium</string>
     <string name="cloakroom_management_description">Chartae NFC cuiusque loci</string>
     <string name="manage_cloakroom">Chartas administrare</string>
+    <string name="nav_invites">Hospites</string>
 </resources>

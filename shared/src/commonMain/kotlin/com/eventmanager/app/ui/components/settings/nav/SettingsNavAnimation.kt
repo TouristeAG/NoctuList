@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.eventmanager.app.ui.components.admin.AdminEasing
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 
 /** Same timings as the admin pages' kit (AdminMotion): the settings move like every other page. */
 const val SETTINGS_SCROLL_MS = 220
@@ -29,7 +30,7 @@ const val SETTINGS_SCROLL_MS = 220
  * when the admin shell around it has the animations off.
  */
 @Composable
-fun settingsNavAnimated(enabled: Boolean): Boolean = enabled && LocalAdminMotion.current
+fun settingsNavAnimated(enabled: Boolean): Boolean = enabled && adminMotionOn()
 
 /**
  * Gives [enabled] to the settings menus and to the admin kit below, so the settings' own
@@ -56,7 +57,7 @@ fun SettingsExpand(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val on = animated && LocalAdminMotion.current
+    val on = animated && adminMotionOn()
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
@@ -83,7 +84,7 @@ fun SettingsExpand(
 fun settingsChevronRotation(expanded: Boolean, animated: Boolean, openDegrees: Float = 90f): Float {
     val rotation by animateFloatAsState(
         targetValue = if (expanded) openDegrees else 0f,
-        animationSpec = if (animated && LocalAdminMotion.current) tween(200, easing = AdminEasing) else snap(),
+        animationSpec = if (animated && adminMotionOn()) tween(200, easing = AdminEasing) else snap(),
         label = "settingsChevron",
     )
     return rotation

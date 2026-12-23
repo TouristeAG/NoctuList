@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -114,7 +115,10 @@ actual fun GuestListScreen(
     scrollBehavior: String,
     readOnly: Boolean,
     searchFocusTick: Int,
-    viewModel: EventManagerViewModel?
+    viewModel: EventManagerViewModel?,
+    invitesPage: Boolean,
+    onOpenInvites: (() -> Unit)?,
+    onOpenPdf: (() -> Unit)?,
 ) {
     val platformContext = LocalPlatformContext.current
     val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
@@ -130,6 +134,8 @@ actual fun GuestListScreen(
     var selectedVenueName by remember { mutableStateOf<String?>(null) }
     var selectedFilter by remember { mutableStateOf<String?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
+    // The add dialog opens on its temporary tab when asked from the Temporaires tab.
+    var addTemporaryTab by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf<Guest?>(null) }
     var guestToDelete by remember { mutableStateOf<Guest?>(null) }
     var showGuestDetail by remember { mutableStateOf<Guest?>(null) }
@@ -200,7 +206,7 @@ actual fun GuestListScreen(
             if (!matchesFilter) continue
 
             val sortKey = if (guest.isVolunteerBenefit && guest.volunteerId != null) {
-                volunteersMap[guest.volunteerId]?.name ?: guest.name
+                volunteersMap[guest.volunteerId]?.fullName ?: guest.fullName
             } else {
                 guest.name
             }
@@ -240,14 +246,19 @@ actual fun GuestListScreen(
             searchFocusTick = searchFocusTick,
             addMenu = buildList {
                 add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(stringResource(Res.string.add_guest)) { showAddDialog = true })
-                if (guestFormsEnabled && viewModel != null) {
-                    add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(stringResource(Res.string.guest_form_create)) { showGuestFormCreator = true })
-                }
                 if (guestSignupAvailable) {
                     add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(stringResource(Res.string.gl_menu_signup_link)) { showGuestSignupLink = true })
                 }
             },
-            onAdd = { showAddDialog = true },
+            invitesPage = invitesPage,
+            onOpenInvites = onOpenInvites,
+            onOpenPdf = onOpenPdf,
+            temporaryAddMenu = buildList {
+                if (temporaryGuestFeatures.enabled) add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(stringResource(Res.string.gi_new_list)) { addTemporaryTab = true; showAddDialog = true })
+                if (guestFormsEnabled && viewModel != null) add(com.eventmanager.app.ui.screens.guestlist.AddMenuEntry(stringResource(Res.string.guest_form_create)) { showGuestFormCreator = true })
+            },
+            onAddTemporary = if (temporaryGuestFeatures.enabled) ({ addTemporaryTab = true; showAddDialog = true }) else null,
+            onAdd = { addTemporaryTab = false; showAddDialog = true },
             onHistory = {
                 onRefreshTemporaryGuests()
                 showTemporaryGuestsTimeline = true
@@ -474,6 +485,7 @@ actual fun GuestListScreen(
                     showGuestSignupLink = true
                 }
             } else null,
+            initialTab = if (addTemporaryTab && temporaryGuestFeatures.enabled) 1 else 0,
             onDismiss = { showAddDialog = false },
             portalAccessToggle = guestPortalAccessToggle,
             onConfirmPermanent = { guest, photo, createPortalAccess ->
@@ -1102,9 +1114,11 @@ private fun DesktopAddGuestDialog(
     onDismiss: () -> Unit,
     /** The last value asks for the portal access to be opened right after saving. */
     onConfirmPermanent: (Guest, ByteArray?, Boolean) -> Unit,
-    onConfirmTemporary: (ManualTemporaryGuestBatch) -> Unit
+    onConfirmTemporary: (ManualTemporaryGuestBatch) -> Unit,
+    /** 1 opens on the temporary list tab. */
+    initialTab: Int = 0,
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(initialTab) }
     val activeVenues = remember(venues) { venues.filter { it.isActive } }
 
     var name by remember { mutableStateOf("") }

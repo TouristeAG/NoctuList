@@ -1,5 +1,12 @@
 package com.eventmanager.app.ui
 
+import com.eventmanager.app.ui.screens.WelcomeHome
+import com.eventmanager.app.ui.screens.WelcomeForm
+import com.eventmanager.app.ui.screens.WelcomeSpace
+import com.eventmanager.app.ui.screens.WelcomeUpdateOffer
+import com.eventmanager.app.ui.screens.welcomeSpaces
+import com.eventmanager.app.ui.screens.rememberWelcomeSyncState
+import com.eventmanager.app.ui.components.admin.ProvideAdminMotion
 import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
@@ -131,7 +138,7 @@ actual fun AppRootContent(
         val backgroundAnimationOpacity = uiRefreshNonce.let { settingsManager.getBackgroundAnimationOpacity() }
         val billeterieBackgroundAnimationStyle = uiRefreshNonce.let { settingsManager.getBilleterieBackgroundAnimationStyle() }
         val billeterieBackgroundAnimationOpacity = uiRefreshNonce.let { settingsManager.getBilleterieBackgroundAnimationOpacity() }
-        val pageAnimationsEnabled = settingsManager.isPageAnimationsEnabled()
+        val pageAnimationsEnabled = com.eventmanager.app.ui.platform.AppAppearanceState.animations
 
         var adminNavLayout by remember {
             mutableStateOf(AdminNavLayout.fromString(settingsManager.getDesktopAdminNavLayout()))
@@ -333,6 +340,8 @@ actual fun AppRootContent(
         val updateCheckResult by viewModel.updateCheckState.collectAsState()
         val updateDownloadState by viewModel.updateDownloadState.collectAsState()
         var showUpdateDialog by remember { mutableStateOf(false) }
+        // Set only when the user closes an optional update: the home then shows a reminder.
+        var optionalUpdateDeferred by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { viewModel.startUpdateChecks() }
         LaunchedEffect(updateCheckResult) {
             if (updateCheckResult is UpdateCheckResult.UpdateAvailable) showUpdateDialog = true
@@ -432,7 +441,17 @@ actual fun AppRootContent(
                                     showPhotoBooth = true
                                 }
                             } else null,
-                            showAdminAccessSyncIndicator = !adminPrecheckComplete
+                            showAdminAccessSyncIndicator = !adminPrecheckComplete,
+                            settingsManager = settingsManager,
+                            update = (updateCheckResult as? UpdateCheckResult.UpdateAvailable)
+                                ?.takeIf { !it.isRequired && optionalUpdateDeferred && !showUpdateDialog }
+                                ?.let { available ->
+                                    WelcomeUpdateOffer(
+                                        versionName = available.manifest.latestVersionName,
+                                        installedVersionName = com.eventmanager.app.platform.AppBuildInfo.VERSION_NAME,
+                                        onInstall = { optionalUpdateDeferred = false; showUpdateDialog = true },
+                                    )
+                                },
                         )
                     }
                 }
@@ -530,7 +549,7 @@ actual fun AppRootContent(
                     DesktopNavigationHooks.openSettingsTab = if (inAdmin) {
                         { selectedTab = AdminTab.Settings.index }
                     } else null
-                    DesktopNavigationHooks.focusListSearch = if (inAdmin && selectedTab in listOf(AdminTab.Guests.index, AdminTab.Volunteers.index)) {
+                    DesktopNavigationHooks.focusListSearch = if (inAdmin && selectedTab in listOf(AdminTab.Guests.index, AdminTab.Invites.index, AdminTab.Volunteers.index)) {
                         { searchFocusTick++ }
                     } else null
                     DesktopNavigationHooks.dismissOverlay = {
@@ -697,7 +716,7 @@ actual fun AppRootContent(
                         delay(250)
                         when (visibleAdminTab(selectedTab, adminTabs)) {
                             AdminTab.Dashboard -> viewModel.syncGuestsWithTargetedUpdates()
-                            AdminTab.Guests -> viewModel.syncGuestsWithTargetedUpdates()
+                            AdminTab.Guests, AdminTab.Invites -> viewModel.syncGuestsWithTargetedUpdates()
                             AdminTab.Volunteers -> viewModel.syncVolunteersWithTargetedUpdates()
                             AdminTab.Shifts -> viewModel.syncJobsWithTargetedUpdates()
                             AdminTab.Benefits -> {
@@ -831,7 +850,12 @@ actual fun AppRootContent(
                                         onOpenPosReport = { showPosAccountingReport = true },
                                         onOpenGuestListPdf = { showGuestListPdf = true },
                                     )
-                                    AdminTab.Guests -> DesktopGuestListWithViewModel(viewModel, searchFocusTick)
+                                    AdminTab.Guests -> DesktopGuestListWithViewModel(
+                                        viewModel, searchFocusTick,
+                                        onOpenInvites = { selectedTab = AdminTab.Invites.index },
+                                        onOpenPdf = { showGuestListPdf = true },
+                                    )
+                                    AdminTab.Invites -> DesktopGuestListWithViewModel(viewModel, searchFocusTick, invitesPage = true)
                                     AdminTab.Volunteers -> VolunteerScreen(
                                         volunteers = volunteers,
                                         volunteerJobs = jobs,
@@ -1110,6 +1134,7 @@ actual fun AppRootContent(
             fallbackStoreUrl = settingsManager.getUpdateStoreUrl(),
             onDismiss = {
                 showUpdateDialog = false
+                optionalUpdateDeferred = !updateRequired
                 viewModel.resetUpdateDownload()
             },
             onDownload = { url -> viewModel.downloadUpdate(url) },
@@ -1156,233 +1181,33 @@ private fun DesktopWelcomeScreen(
     onPosSelected: (() -> Unit)?,
     onCloakroomSelected: (() -> Unit)?,
     onPhotoBoothSelected: (() -> Unit)?,
-    showAdminAccessSyncIndicator: Boolean
+    showAdminAccessSyncIndicator: Boolean,
+    settingsManager: SettingsManager,
+    update: WelcomeUpdateOffer?,
 ) {
-    val appName = stringResource(Res.string.app_name)
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        FirebaseOrgSwitcher(
-            viewModel = viewModel,
-            placement = FirebaseOrgSwitcherPlacement.WelcomeTopEnd,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(20.dp),
-        )
-
-        WideWelcomeContent(
-            appName = appName,
+    val syncing by viewModel.isSyncing.collectAsState()
+    val lastSyncTime by viewModel.lastSyncTime.collectAsState()
+    val lastSpace = remember { WelcomeSpace.fromStorage(settingsManager.getLastWelcomeSpace()) }
+    ProvideAdminMotion(settingsManager) {
+        WelcomeHome(
+            appName = stringResource(Res.string.app_name),
+            form = WelcomeForm.Desktop,
+            spaces = welcomeSpaces(onTicketCheckSelected, onPosSelected, onCloakroomSelected, onPhotoBoothSelected),
             onAdminSelected = onAdminSelected,
-            onTicketCheckSelected = onTicketCheckSelected,
-            onPosSelected = onPosSelected,
-            onCloakroomSelected = onCloakroomSelected,
-            onPhotoBoothSelected = onPhotoBoothSelected,
-            hoverEnabled = true,
-            syncSlot = {
-                DesktopWelcomeAdminSyncSlot(
-                    syncing = showAdminAccessSyncIndicator,
-                    modifier = Modifier
-                        .widthIn(max = 560.dp)
-                        .fillMaxWidth(),
-                )
+            lastSpace = lastSpace,
+            onSpaceOpened = { settingsManager.setLastWelcomeSpace(it.storageKey) },
+            syncState = rememberWelcomeSyncState(
+                adminSyncing = showAdminAccessSyncIndicator,
+                syncing = syncing,
+                everSynced = lastSyncTime > 0L,
+            ),
+            adminSyncing = showAdminAccessSyncIndicator,
+            update = update,
+            versionName = com.eventmanager.app.platform.AppBuildInfo.VERSION_NAME,
+            orgSwitcher = {
+                FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.Welcome)
             },
         )
-    }
-}
-
-@Composable
-private fun DesktopWelcomeAdminSyncSlot(
-    syncing: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    var bannerVisible by remember { mutableStateOf(syncing) }
-    var showSuccess by remember { mutableStateOf(false) }
-
-    LaunchedEffect(syncing) {
-        if (syncing) {
-            showSuccess = false
-            bannerVisible = true
-        } else if (bannerVisible) {
-            showSuccess = true
-            delay(900)
-            bannerVisible = false
-            delay(420)
-            showSuccess = false
-        }
-    }
-
-    AnimatedVisibility(
-        visible = bannerVisible,
-        enter = fadeIn(animationSpec = tween(280)) +
-            expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-                expandFrom = Alignment.Top,
-            ) +
-            scaleIn(
-                initialScale = 0.88f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            ),
-        exit = fadeOut(animationSpec = tween(280)) +
-            shrinkVertically(
-                animationSpec = spring(
-                    dampingRatio = 0.82f,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-                shrinkTowards = Alignment.Top,
-            ) +
-            scaleOut(
-                targetScale = 0.82f,
-                animationSpec = tween(320),
-            ) +
-            slideOutVertically(
-                animationSpec = tween(320),
-                targetOffsetY = { -it / 3 },
-            ),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(24.dp))
-            DesktopWelcomeAdminSyncBanner(
-                showSuccess = showSuccess,
-                modifier = modifier,
-            )
-        }
-    }
-}
-
-@Composable
-private fun DesktopWelcomeAdminSyncBanner(
-    showSuccess: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(18.dp)
-
-    val wobble = rememberInfiniteTransition(label = "welcomeSyncWobble")
-    val successScale by animateFloatAsState(
-        targetValue = if (showSuccess) 1f else 0.7f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "welcomeSyncSuccessScale",
-    )
-
-    Box(
-        modifier = modifier
-            .shadow(
-                elevation = 2.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = colorScheme.primary.copy(alpha = 0.08f),
-                spotColor = colorScheme.primary.copy(alpha = 0.12f),
-            )
-            .clip(shape)
-            .background(
-                if (showSuccess) {
-                    colorScheme.tertiaryContainer.copy(alpha = 0.92f)
-                } else {
-                    colorScheme.surfaceContainerLow
-                },
-            )
-            .border(
-                width = 1.dp,
-                color = if (showSuccess) {
-                    colorScheme.tertiary.copy(alpha = 0.35f)
-                } else {
-                    colorScheme.outlineVariant.copy(alpha = 0.4f)
-                },
-                shape = shape,
-            ),
-    ) {
-        AnimatedContent(
-            targetState = showSuccess,
-            transitionSpec = {
-                (
-                    fadeIn(tween(220)) +
-                        scaleIn(
-                            initialScale = 0.86f,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        ) +
-                        slideInVertically { it / 4 }
-                    ) togetherWith (
-                    fadeOut(tween(160)) +
-                        scaleOut(targetScale = 0.92f) +
-                        slideOutVertically { -it / 5 }
-                    ) using SizeTransform(clip = false)
-            },
-            label = "welcomeSyncBannerContent",
-        ) { success ->
-            Row(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                if (success) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .scale(successScale)
-                            .clip(CircleShape)
-                            .background(colorScheme.tertiary.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = colorScheme.tertiary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Text(
-                        text = stringResource(Res.string.welcome_admin_sync_ready),
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.6.sp,
-                        ),
-                        color = colorScheme.onTertiaryContainer,
-                    )
-                } else {
-                    val pulseScale by wobble.animateFloat(
-                        initialValue = 0.92f,
-                        targetValue = 1.08f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(700),
-                            repeatMode = RepeatMode.Reverse,
-                        ),
-                        label = "welcomeSyncPulseScale",
-                    )
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .scale(pulseScale),
-                        strokeWidth = 2.5.dp,
-                        color = colorScheme.primary,
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = stringResource(Res.string.admin_auth_syncing_title),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.4.sp,
-                            ),
-                        )
-                        Text(
-                            text = stringResource(Res.string.admin_precheck_sync_loading),
-                            style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.2.sp),
-                            color = colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -1549,7 +1374,10 @@ private fun DesktopBilleterieFlow(
 private fun DesktopGuestListWithViewModel(
     viewModel: EventManagerViewModel,
     searchFocusTick: Int = 0,
-    readOnly: Boolean = false
+    readOnly: Boolean = false,
+    invitesPage: Boolean = false,
+    onOpenInvites: (() -> Unit)? = null,
+    onOpenPdf: (() -> Unit)? = null,
 ) {
     val guests by viewModel.guests.collectAsState()
     val volunteers by viewModel.volunteers.collectAsState()
@@ -1578,7 +1406,10 @@ private fun DesktopGuestListWithViewModel(
         onRefreshTemporaryGuests = { viewModel.refreshTemporaryGuests() },
         onConfirmEntry = { job, invites -> scope.launch { viewModel.markBenefitAsUsed(job, invites) } },
         searchFocusTick = searchFocusTick,
-        viewModel = viewModel
+        viewModel = viewModel,
+        invitesPage = invitesPage,
+        onOpenInvites = onOpenInvites,
+        onOpenPdf = onOpenPdf,
     )
 }
 

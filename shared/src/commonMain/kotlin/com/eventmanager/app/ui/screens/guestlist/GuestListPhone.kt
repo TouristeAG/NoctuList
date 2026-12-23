@@ -58,10 +58,7 @@ internal fun GuestListPhoneLayout(
         Column(Modifier.fillMaxSize()) {
             AdminPhoneHeader(
                 title = stringResource(Res.string.gl_title),
-                actions = {
-                    HistoryButton(actions, compact = true)
-                    if (!actions.readOnly) AddButton(actions, compact = true)
-                },
+                actions = { PdfButton(actions, compact = true) },
                 below = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         PillSearchField(
@@ -73,6 +70,7 @@ internal fun GuestListPhoneLayout(
                         )
                         ViewButton(state, extras, compact = true)
                     }
+                    VenueFilter(state, extras)
                     WeekStrip(data, state, compact = true)
                     GuestFilters(data, state, extras, withCounts = false)
                 },
@@ -82,8 +80,9 @@ internal fun GuestListPhoneLayout(
                 contentPadding = adminListPadding(horizontal = 14.dp, top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(AdminRowSpacing),
             ) {
-                if (extras.pending.isNotEmpty()) {
-                    item(key = "pending") { PendingCard(extras.pending, actions, Modifier.fillMaxWidth()) }
+                if (state.query.isBlank()) {
+                    item(key = "summary") { DaySummaryBand(data, state, extras, compact = true, modifier = Modifier.adminEntrance(0, state.day)) }
+                    item(key = "shortcuts") { ResultShortcuts(data, state, extras, actions) }
                 }
                 if (state.query.isNotBlank() && groups.all { it.rows.isEmpty() }) {
                     item(key = "nobody") { AdminEmptyState(stringResource(Res.string.gl_empty_search), Modifier.adminEntrance(0)) }
@@ -120,7 +119,7 @@ internal fun GuestListPhoneLayout(
 }
 
 @Composable
-private fun PhoneGuestCard(guest: Guest, data: GuestListData, actions: GuestListActions, state: GuestListState, modifier: Modifier) {
+internal fun PhoneGuestCard(guest: Guest, data: GuestListData, actions: GuestListActions, state: GuestListState, modifier: Modifier, extras: GuestListExtras? = null) {
     val scheme = MaterialTheme.colorScheme
     val key = guestKey(guest)
     val checked = key in state.checked
@@ -129,15 +128,20 @@ private fun PhoneGuestCard(guest: Guest, data: GuestListData, actions: GuestList
     AdminRowCard(
         modifier = modifier,
         selected = checked,
-        onClick = { if (selecting && !actions.readOnly) state.toggle(key) else actions.openGuest(guest) },
-        onLongClick = { if (!actions.readOnly) state.toggle(key) },
+        onClick = { if (selecting && actions.canSelect) state.toggle(key) else actions.openGuest(guest) },
+        onLongClick = if (actions.canSelect) ({ state.toggle(key) }) else null,
     ) {
         GuestAvatar(name, data.volunteerOf(guest), size = 40.dp, checked = checked)
         GuestNameLines(guest, data, state, Modifier.weight(1f))
-        if (guest.invitations > 0 || guest.barDiscountPercent > 0) {
-            Column(horizontalAlignment = Alignment.End) {
+        // The result page shows who enters with whom; rabais and credits belong to Guests.
+        val detailed = actions.mode == GuestListMode.Invites
+        val balance = if (detailed) extras?.balanceOf?.invoke(guest) else null
+        val discount = detailed && guest.barDiscountPercent > 0
+        if (guest.invitations > 0 || discount || balance != null) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (balance != null) CreditsText(balance, extras!!.currencyCode)
                 if (guest.invitations > 0) Text("+${guest.invitations}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                if (guest.barDiscountPercent > 0) Text("${guest.barDiscountPercent} %", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                if (discount) Text(stringResource(Res.string.gl_col_discount) + " ${guest.barDiscountPercent} %", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -100,7 +101,7 @@ fun ActiveVolunteersDialog(
                         )
                         Spacer(Modifier.width(8.dp))
                         Column {
-                            Text(volunteer.name, style = MaterialTheme.typography.bodyMedium)
+                            Text(volunteer.fullName, style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 VolunteerActivityManager.getActivityStatusText(volunteer, volunteerJobs),
                                 style = MaterialTheme.typography.bodySmall,
@@ -129,7 +130,7 @@ fun ActiveVolunteersDialog(
                             )
                             Spacer(Modifier.width(8.dp))
                             Column {
-                                Text(volunteer.name, style = MaterialTheme.typography.bodyMedium)
+                                Text(volunteer.fullName, style = MaterialTheme.typography.bodyMedium)
                                 Text(
                                     VolunteerActivityManager.getActivityStatusText(volunteer, volunteerJobs),
                                     style = MaterialTheme.typography.bodySmall,

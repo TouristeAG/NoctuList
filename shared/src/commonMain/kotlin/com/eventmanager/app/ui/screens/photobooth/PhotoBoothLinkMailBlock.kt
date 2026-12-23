@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -123,8 +126,8 @@ internal fun LinkMailSection(
     AnimatedVisibility(
         visible = available,
         modifier = modifier,
-        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+        enter = if (adminMotionOn()) expandVertically(expandFrom = Alignment.Top) + fadeIn() else EnterTransition.None,
+        exit = if (adminMotionOn()) shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut() else ExitTransition.None,
     ) {
         LinkMailBlock(
             address = address,
