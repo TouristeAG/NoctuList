@@ -441,7 +441,7 @@ internal fun EntryCard(guest: Guest, onValidate: () -> Unit) {
             targetState = validated,
             transitionSpec = {
                 // Same pop as every success moment: the new state grows in like a window opening.
-                if (!motion) EnterTransition.None togetherWith ExitTransition.None
+                if (!motion) com.eventmanager.app.ui.components.admin.noContentTransform()
                 else dialogEnter(true) togetherWith fadeOut(tween(140, easing = com.eventmanager.app.ui.components.admin.AdminEasing))
             },
             label = "entryState",

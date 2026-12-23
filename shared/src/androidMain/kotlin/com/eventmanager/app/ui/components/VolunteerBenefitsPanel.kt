@@ -458,7 +458,7 @@ actual fun VolunteerBenefitsPanel(
     val easterHeaderIconTint = leonardoEasterEggHeaderIconTint()
     val glowTransition = rememberInfiniteTransition(label = "benefits-glow")
     val glow by glowTransition.animateFloat(
-        initialValue = 0.86f,
+        initialValue = if (com.eventmanager.app.ui.components.admin.adminMotionOn()) 0.86f else 1f,
         targetValue = 1f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
             animation = androidx.compose.animation.core.tween(1000),

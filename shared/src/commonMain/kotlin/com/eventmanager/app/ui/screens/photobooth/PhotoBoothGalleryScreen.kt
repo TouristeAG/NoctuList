@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.components.admin.adminTween
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -149,7 +150,7 @@ internal fun PhotoBoothGalleryScreen(
             }
             GalleryBottomBar(selectedIds.size, onTakeMore, onFinish, onRecover, shareReadiness, wideBar = wideBar, compact = compact)
         }
-        AnimatedVisibility(visible = opened != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
+        AnimatedVisibility(visible = opened != null, enter = fadeIn(adminTween(180)), exit = fadeOut(adminTween(180))) {
             rememberLastNonNull(opened)?.let { photo ->
                 PhotoViewer(
                     photo = photo,
@@ -178,9 +179,9 @@ private fun GalleryTile(
 ) {
     val colors = MaterialTheme.colorScheme
     val bitmap = rememberSessionPhotoBitmap(photo, thumbnail = true, cache = cache)
-    val scale by animateFloatAsState(if (selected) 0.96f else 1f, tween(160), label = "tile_scale")
+    val scale by animateFloatAsState(if (selected) 0.96f else 1f, adminTween(160), label = "tile_scale")
     val container by animateColorAsState(
-        if (selected) colors.primaryContainer else colors.surface, tween(160), label = "tile_bg",
+        if (selected) colors.primaryContainer else colors.surface, adminTween(160), label = "tile_bg",
     )
     val cardShape = RoundedCornerShape(22.dp)
     Box(

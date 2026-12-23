@@ -86,7 +86,7 @@ internal fun DashboardDesktopScreen(
     onOpenGuestListPdf: () -> Unit,
 ) {
     val refresh = AppAppearanceState.refreshNonce
-    val motion = remember(settings, refresh) { settings.isPageAnimationsEnabled() }
+    val motion = AppAppearanceState.animations
     val showCounter = remember(settings, refresh) { settings.isPeopleCounterVisible() }
     val showStats = remember(settings, refresh) { settings.isStatisticsVisible() }
     val offsetHours = remember(settings, refresh) { settings.getDateChangeOffsetHours() }
@@ -211,7 +211,7 @@ internal fun DashboardFrame(
     today: @Composable () -> Unit,
     statistics: @Composable () -> Unit,
 ) {
-    val motion = LocalShiftsMotion.current
+    val motion = com.eventmanager.app.ui.components.admin.adminMotionOn()
     var stats by remember { mutableStateOf(startOnStats) }
     val onStats = stats && showStats
     Column(Modifier.fillMaxSize()) {

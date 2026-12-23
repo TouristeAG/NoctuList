@@ -58,6 +58,7 @@ import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.PeopleCounterUiHint
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.peopleCounterHintMessage
 import com.eventmanager.app.ui.screens.shifts.PillPicker
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -248,7 +249,7 @@ private fun HoldToReset(enabled: Boolean, onReset: () -> Unit) {
     // Shows the hold going on, so it stays linear; instant when page animations are off.
     val fill by animateFloatAsState(
         if (holding) 1f else 0f,
-        if (LocalAdminMotion.current) tween(if (holding) 600 else 180, easing = LinearEasing) else snap(),
+        if (adminMotionOn()) tween(if (holding) 600 else 180, easing = LinearEasing) else snap(),
         label = "resetFill",
     )
     LaunchedEffect(holding) {

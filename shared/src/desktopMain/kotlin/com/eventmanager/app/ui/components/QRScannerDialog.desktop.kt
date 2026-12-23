@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.admin.adminContentSize
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -197,7 +198,7 @@ actual fun QRScannerDialog(
             modifier = Modifier.widthIn(min = 360.dp, max = 520.dp)
         ) {
             Column(
-                Modifier.padding(24.dp).animateContentSize(),
+                Modifier.padding(24.dp).adminContentSize(),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 QrDialogHeader(

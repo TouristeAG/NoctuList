@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.adminSpring
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -376,12 +378,12 @@ fun AnnouncementPopup(
     }
     val slideOffset by animateFloatAsState(
         targetValue = if (entered) 0f else -24f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = adminSpring(),
         label = "announcementSlide",
     )
     val alpha by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(220),
+        animationSpec = adminTween(220),
         label = "announcementFade",
     )
 

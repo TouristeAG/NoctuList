@@ -2053,7 +2053,7 @@ actual fun SettingsScreen(
     }
     val navPages = navGroups.flatMap { it.pages }
     // The one "page animations" setting, and off whenever the admin shell has the animations off.
-    val navAnimated = settingsNavAnimated(settingsManager.isPageAnimationsEnabled())
+    val navAnimated = settingsNavAnimated(com.eventmanager.app.ui.platform.AppAppearanceState.animations)
     // A sub-page (a Sync tab) is a page of its own; an anchor is a place in its page.
     val openSubPage = openTarget?.child?.takeIf { it.kind == SettingsChildKind.SubPage }
     // Saved: picking a theme or a language recreates the activity, and the page must stay where it was.
@@ -2328,7 +2328,7 @@ actual fun SettingsScreen(
                     checked = pageAnimationsEnabled,
                     onCheckedChange = {
                         pageAnimationsEnabled = it
-                        settingsManager.setPageAnimationsEnabled(it)
+                        com.eventmanager.app.ui.platform.AppAppearanceState.setAnimations(settingsManager, it)
                     }
                 )
             }
@@ -2367,7 +2367,7 @@ actual fun SettingsScreen(
                     checked = pageAnimationsEnabled,
                     onCheckedChange = {
                         pageAnimationsEnabled = it
-                        settingsManager.setPageAnimationsEnabled(it)
+                        com.eventmanager.app.ui.platform.AppAppearanceState.setAnimations(settingsManager, it)
                     }
                 )
             }
@@ -3693,7 +3693,7 @@ actual fun SettingsScreen(
                     checked = pageAnimationsEnabled,
                     onCheckedChange = {
                         pageAnimationsEnabled = it
-                        settingsManager.setPageAnimationsEnabled(it)
+                        com.eventmanager.app.ui.platform.AppAppearanceState.setAnimations(settingsManager, it)
                     }
                 )
             }

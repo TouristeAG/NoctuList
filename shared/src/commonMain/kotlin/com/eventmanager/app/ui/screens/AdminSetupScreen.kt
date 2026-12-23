@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.admin.noContentTransform
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.data.models.fullName
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -152,11 +154,12 @@ fun AdminSetupFlow(
         }
     }
 
+    val motion = adminMotionOn()
     Column(modifier.fillMaxWidth().fillMaxHeight()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AnimatedContent(
                 targetState = step,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                transitionSpec = { if (motion) fadeIn() togetherWith fadeOut() else noContentTransform() },
                 label = "adminSetupStep",
                 modifier = Modifier.fillMaxWidth(),
             ) { currentStep ->

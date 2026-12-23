@@ -656,7 +656,7 @@ fun AdminDialogButton(
             AnimatedContent(
                 targetState = state,
                 transitionSpec = {
-                    if (!motion) EnterTransition.None togetherWith ExitTransition.None
+                    if (!motion) noContentTransform()
                     else (fadeIn(tween(180)) + scaleIn(spring(dampingRatio = 0.55f, stiffness = 520f), initialScale = 0.6f)) togetherWith fadeOut(tween(100))
                 },
                 label = "buttonState",

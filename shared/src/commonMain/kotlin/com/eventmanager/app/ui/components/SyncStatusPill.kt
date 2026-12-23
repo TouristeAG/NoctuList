@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.admin.adminTween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -263,7 +264,7 @@ private fun SyncStatusPillCard(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed && !isSyncing) 0.95f else 1f,
-        animationSpec = tween(100),
+        animationSpec = adminTween(100),
         label = "sync_pill_scale",
     )
 

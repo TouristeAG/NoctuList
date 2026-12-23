@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.onboarding.CheckAgeSentence
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.onboarding.CheckLine
 import com.eventmanager.app.onboarding.CheckLineKind
 import com.eventmanager.app.onboarding.checkAge
@@ -253,7 +254,7 @@ private fun StatusLine(line: CheckLine, maxLines: Int, local: Boolean) {
 /** The round « Vérifier » icon button; its arrows turn while a check runs (they stay still with the page animations off). */
 @Composable
 private fun CheckNowButton(running: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val rotation = if (running && LocalAdminMotion.current) {
+    val rotation = if (running && adminMotionOn()) {
         val transition = rememberInfiniteTransition(label = "onboarding_check")
         transition.animateFloat(
             initialValue = 0f,
