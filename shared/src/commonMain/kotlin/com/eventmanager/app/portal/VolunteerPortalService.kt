@@ -1731,12 +1731,13 @@ class VolunteerPortalService(
         runCatching { gateway.deleteDocument(orgId, MAIL_COLLECTION, MAIL_DOC) }
         runCatching { gateway.deleteDocument(orgId, MAIL_COLLECTION, GUEST_MAIL_DOC) }
         runCatching { gateway.deleteDocument(orgId, MAIL_COLLECTION, CERTIFICATE_DOC) }
+        runCatching { gateway.deleteDocument(orgId, INFO_COLLECTION, BENEFITS_DOC) }
         // Failed QR deletes stay so the next publish retries them.
         host.savePublishedHashes(
             host.loadPublishedHashes().filterKeys {
                 (!it.startsWith("$orgId/") || it.endsWith(QR_SUFFIX) || it.endsWith(GuestPortalPublisher.GUEST_QR_SUFFIX) ||
                     it.endsWith(GuestPortalPublisher.TEMP_QR_SUFFIX)) && it != brandingKey && it != mailKey &&
-                    it != guestMailKey && it != certificateKey
+                    it != guestMailKey && it != certificateKey && it != benefitsKey
             },
         )
     }
@@ -1793,6 +1794,7 @@ class VolunteerPortalService(
         publishBranding(hashes)
         publishMailTemplate(hashes)
         publishCertificate(hashes, snapshot.configs)
+        publishBenefitsInfo(hashes)
         val googleLinkAllowed = googleLoginOn()
         val certificateOn = certificateActive()
         val linked = snapshot.volunteers.filter {
@@ -1949,6 +1951,8 @@ class VolunteerPortalService(
             "logoDataUri" to logo,
             // Shows "Sign in with Google"; the domains themselves are never published.
             "googleLogin" to googleLoginOn(),
+            // Shows the "Volunteer benefits" link; the text itself is read by signed-in volunteers only.
+            "benefitsInfo" to benefitsInfoActive(),
         )
         val hash = PortalProjectionBuilder.sha256(data.toString())
         if (hashes[brandingKey] == hash) return
@@ -2002,6 +2006,44 @@ class VolunteerPortalService(
     }
 
     private val certificateKey get() = "$orgId#certificate"
+    private val benefitsKey get() = "$orgId#benefits"
+
+    /** The benefits text the portal shows, or null when the option is off or the text is empty. */
+    private fun activeBenefitsInfo(): com.eventmanager.app.portal.info.InfoDoc? =
+        host.benefitsInfo()?.cleaned()?.takeIf { host.benefitsInfoEnabled() && !it.isEmpty() }
+
+    private fun benefitsInfoActive(): Boolean = activeBenefitsInfo() != null
+
+    /**
+     * The benefits text for signed-in volunteers, as one JSON string (Firestore refuses arrays of
+     * arrays, which tables are). Removed once when the option is off or the text is empty.
+     */
+    private suspend fun publishBenefitsInfo(hashes: MutableMap<String, String>) {
+        val doc = activeBenefitsInfo()
+        if (doc == null) {
+            if (hashes[benefitsKey] == null) return
+            try {
+                gateway.deleteDocument(orgId, INFO_COLLECTION, BENEFITS_DOC)
+                hashes.remove(benefitsKey)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                println("Portal: benefits text delete failed: ${e.message}")
+            }
+            return
+        }
+        val json = doc.toJson()
+        val hash = PortalProjectionBuilder.sha256(json)
+        if (hashes[benefitsKey] == hash) return
+        try {
+            gateway.setPlainDocument(orgId, INFO_COLLECTION, BENEFITS_DOC, mapOf("json" to json, "updatedAt" to clock()), merge = false)
+            hashes[benefitsKey] = hash
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("Portal: benefits text publish failed: ${e.message}")
+        }
+    }
 
     /**
      * The certificate is offered only when the option is on and a template was saved: without one the
@@ -2428,6 +2470,8 @@ class VolunteerPortalService(
         const val GUEST_MAIL_DOC = "guest"
         const val CERTIFICATE_DOC = "certificate"
         const val CERTIFICATE_APPROVALS = "certificateApprovals"
+        const val INFO_COLLECTION = "portalInfo"
+        const val BENEFITS_DOC = "benefits"
         /** Template limit (the logo is the bulk of it). */
         private const val MAX_CERTIFICATE_LOGO_CHARS = 400_000
         private const val QR_SUFFIX = "#qr"
