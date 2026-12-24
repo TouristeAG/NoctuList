@@ -178,4 +178,11 @@ class RichPasteTest {
         assertEquals("#d33d1b", RichColors.normalize("rgba(211, 61, 27, 1.0)"))
         assertEquals("#ff0000", RichColors.normalize("red"))
     }
+
+    @Test
+    fun longPlainLinesStayParagraphs() {
+        val line = "Chaque bénévole qui fait un shift reçoit une entrée gratuite pour la soirée de son choix, valable toute la saison, et un rabais sur les boissons au bar."
+        val text = listOf(line, line.replace("Chaque", "Tout"), line.replace("Chaque", "Un")).joinToString("\n")
+        assertEquals(3, RichPaste.fromPlainText(text).size)
+    }
 }

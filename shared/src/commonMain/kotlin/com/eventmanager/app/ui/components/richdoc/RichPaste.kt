@@ -45,13 +45,15 @@ object RichPaste {
     /**
      * Plain text, most often copied from a PDF: lines of one paragraph are joined again (a line
      * shorter than 60 % of the longest one ends its paragraph), a blank line or a bullet or "1."
-     * starts a new block. Text whose lines are all short (under 50 characters) keeps its lines.
+     * starts a new block. Text whose lines are all short (under 50 characters) or longer than a
+     * page line (over 130) keeps its lines.
      */
     fun fromPlainText(text: String): List<InfoBlock> {
         val lines = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
             .map { it.replace('\u00A0', ' ').replace('\t', ' ').trim() }
         val longest = lines.maxOfOrNull { it.length } ?: 0
-        val reflow = longest >= 50
+        // PDF lines are bounded by the page width; much longer lines are paragraphs already.
+        val reflow = longest in 50..130
         val shortLimit = longest * 0.6
         val out = ArrayList<InfoBlock>()
         var buf: StringBuilder? = null

@@ -5,13 +5,22 @@ import com.eventmanager.app.portal.info.InfoAlign
 import com.eventmanager.app.portal.info.InfoBlock
 import com.eventmanager.app.portal.info.InfoList
 
-/** What the system clipboard holds, in the richest forms the platform gives. */
-data class ClipContent(val html: String? = null, val rtf: String? = null, val text: String? = null) {
+/**
+ * What the system clipboard holds, in the richest forms the platform gives. [blocks] is set when
+ * the clipboard still holds this app's own copy.
+ */
+data class ClipContent(
+    val html: String? = null,
+    val rtf: String? = null,
+    val text: String? = null,
+    val blocks: List<InfoBlock>? = null,
+) {
     /**
-     * HTML first, then RTF, then plain text. RTF that carries no formatting at all (a PDF viewer's
+     * The app's own copy first, then HTML, then RTF, then plain text. RTF that carries no formatting at all (a PDF viewer's
      * copy, one paragraph per line) is read as plain text instead, so its lines are joined again.
      */
     fun toBlocks(rtfReader: ((String) -> List<InfoBlock>)?): List<InfoBlock> {
+        if (!blocks.isNullOrEmpty()) return blocks
         if (!html.isNullOrBlank()) {
             val blocks = RichPaste.fromHtml(html)
             if (blocks.isNotEmpty() || text.isNullOrBlank()) return blocks
