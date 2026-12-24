@@ -4328,7 +4328,7 @@
     <string name="dashboard_highest_purchase">最高纯积分消费</string>
     <string name="dashboard_highest_purchase_empty">该时段没有纯积分消费</string>
     <string name="billetterie_chip_temporary">临时嘉宾</string>
-    <string name="billetterie_entry_tonight">今晚入场</string>
+    <string name="billetterie_entry_tonight">允许入场</string>
     <string name="billetterie_already_entered">已入场</string>
     <string name="billetterie_scan_next_in">扫描下一位 · %1$d 秒</string>
     <string name="billetterie_search_placeholder">没有二维码？搜索姓名</string>
@@ -4344,9 +4344,9 @@
     <string name="billetterie_perk_free_entry">免费入场</string>
     <string name="billetterie_perk_drink_one">1 杯免费饮品</string>
     <string name="billetterie_perk_drinks">%1$d 杯免费饮品</string>
-    <string name="billetterie_perk_bar">吧台 %1$d % 折扣</string>
-    <string name="billetterie_chip_invite_one">+1 位邀请</string>
-    <string name="billetterie_chip_invites">+%1$d 位邀请</string>
+    <string name="billetterie_perk_bar">%1$d % 折扣</string>
+    <string name="billetterie_chip_invite_one">+1 位同伴</string>
+    <string name="billetterie_chip_invites">+%1$d 位同伴</string>
     <string name="billetterie_chip_permanent">常驻嘉宾</string>
     <string name="billetterie_word_approved">允许\n入场</string>
     <string name="billetterie_word_validated">入场已确认</string>
@@ -4356,7 +4356,7 @@
     <string name="billetterie_word_unique">单次入场</string>
     <string name="billetterie_entry_tonight_venue">场地：%1$s</string>
     <string name="billetterie_validated_at">%1$s 已确认</string>
-    <string name="billetterie_already_used_text">今晚的入场已使用。</string>
+    <string name="billetterie_already_used_text">其入场已使用。</string>
     <string name="billetterie_keeps">保留：%1$s</string>
     <string name="billetterie_no_entry_benefit">此人没有入场权益</string>
     <string name="billetterie_scan_next">扫描下一位</string>
@@ -4364,15 +4364,15 @@
     <string name="billetterie_banner_validate_below">在下方确认入场</string>
     <string name="billetterie_banner_entered_at">已于 %1$s 入场</string>
     <string name="billetterie_banner_validated_at">已于 %1$s 确认入场</string>
-    <string name="billetterie_banner_on_list">今晚在名单上</string>
+    <string name="billetterie_banner_on_list">允许入场</string>
     <string name="billetterie_banner_unique">需使用单次入场</string>
-    <string name="billetterie_banner_no_entry">今晚不可入场</string>
+    <string name="billetterie_banner_no_entry">无入场</string>
     <string name="billetterie_fact_invitations">邀请</string>
     <string name="billetterie_fact_none">无</string>
     <string name="billetterie_fact_discount">折扣</string>
     <string name="billetterie_fact_list">名单</string>
     <string name="billetterie_fact_rank">等级</string>
-    <string name="billetterie_fact_benefits">今晚权益</string>
+    <string name="billetterie_fact_benefits">福利</string>
     <string name="billetterie_list_of">%1$s 名单</string>
     <string name="billetterie_filter_everyone">所有人</string>
     <string name="billetterie_filter_volunteers">志愿者</string>
@@ -4395,7 +4395,7 @@
     <string name="billetterie_without_plus_one">不含 +1</string>
     <string name="billetterie_evening_until">%1$d 日晚场，至 %2$d 点</string>
     <string name="billetterie_on_list_count">名单上 %1$d 人</string>
-    <string name="billetterie_search_tonight">在今晚名单中搜索姓名</string>
+    <string name="billetterie_search_tonight">搜索姓名</string>
     <string name="billetterie_pos_subtitle">收银</string>
     <string name="billetterie_click_to_pause">点击暂停</string>
     <string name="billetterie_tap_to_pause">轻触暂停</string>
@@ -4425,13 +4425,16 @@
     <string name="billetterie_synced">已同步</string>
     <string name="billetterie_scanner_subtitle">二维码、卡片或姓名</string>
     <string name="billetterie_guestlist_subtitle">今晚所有预计到场的人</string>
-    <string name="billetterie_tonight_count">今晚 %1$d</string>
+    <string name="billetterie_tonight_count">名单上 %1$d 人</string>
     <string name="billetterie_temp_entered_lower">临时已入场</string>
     <string name="billetterie_on_list_lower">名单上</string>
     <string name="billetterie_volunteers_lower">志愿者</string>
     <string name="billetterie_permanent_lower">常驻</string>
     <string name="billetterie_temp_short_label">临时已入场</string>
-    <string name="billetterie_on_list_tonight">今晚名单上</string>
+    <string name="billetterie_on_list_tonight">在名单上</string>
     <string name="billetterie_temps_entered_lower">临时嘉宾已入场</string>
     <string name="billetterie_unique_how_many_extra">有几人与 %1$s 一起入场？</string>
+    <string name="billetterie_unique_uses_n">使用 %1$d 次入场 · 剩余 %2$d</string>
+    <string name="billetterie_fact_companions">同伴</string>
+    <string name="billetterie_companions_none">无</string>
 </resources>

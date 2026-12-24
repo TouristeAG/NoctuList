@@ -254,8 +254,7 @@ fun BilleterieDoorGuestList(
             if (wide) {
                 Column(Modifier.fillMaxSize().padding(contentPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(Res.string.billetterie_tonight), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (venueOptions.size > 2) {
+                        if (venueOptions.size > 1) {
                             VenueSegments(venueOptions.map { it.displayName to (if (it.isAllOption) null else it.venueName) }, venue) { venue = it }
                         }
                         Spacer(Modifier.weight(1f))
@@ -323,7 +322,7 @@ fun BilleterieDoorGuestList(
                                 height = 46.dp,
                                 modifier = Modifier.weight(1f),
                             )
-                            if (venueOptions.size > 2) {
+                            if (venueOptions.size > 1) {
                                 VenueDropdown(venueOptions.map { it.displayName to (if (it.isAllOption) null else it.venueName) }, venue) { venue = it }
                             }
                         }

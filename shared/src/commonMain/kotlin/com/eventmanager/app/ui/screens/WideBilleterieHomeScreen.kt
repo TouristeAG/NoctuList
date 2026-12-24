@@ -129,12 +129,11 @@ fun WideBilleterieHomeScreen(
                     val guestList: @Composable (Modifier) -> Unit = { cm ->
                         BilleterieDestinationCard(
                             title = stringResource(Res.string.billeterie_button_guest_list),
-                            subtitle = stringResource(Res.string.billetterie_guestlist_subtitle),
+                            subtitle = stringResource(Res.string.billetterie_on_list_count, tonight.onList),
                             icon = billeterieGuestListIcon(),
                             accent = true,
                             onClick = onOpenGuestList,
                             size = size,
-                            corner = stringResource(Res.string.billetterie_on_list_count, tonight.onList),
                             modifier = cm,
                         )
                     }

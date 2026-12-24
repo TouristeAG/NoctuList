@@ -4328,7 +4328,7 @@
     <string name="dashboard_highest_purchase">最高純點數消費</string>
     <string name="dashboard_highest_purchase_empty">此時段沒有純點數消費</string>
     <string name="billetterie_chip_temporary">臨時嘉賓</string>
-    <string name="billetterie_entry_tonight">今晚入場</string>
+    <string name="billetterie_entry_tonight">允許入場</string>
     <string name="billetterie_already_entered">已入場</string>
     <string name="billetterie_scan_next_in">掃描下一位 · %1$d 秒</string>
     <string name="billetterie_search_placeholder">沒有 QR 碼？搜尋姓名</string>
@@ -4344,9 +4344,9 @@
     <string name="billetterie_perk_free_entry">免費入場</string>
     <string name="billetterie_perk_drink_one">1 杯免費飲品</string>
     <string name="billetterie_perk_drinks">%1$d 杯免費飲品</string>
-    <string name="billetterie_perk_bar">吧台 %1$d % 折扣</string>
-    <string name="billetterie_chip_invite_one">+1 位邀請</string>
-    <string name="billetterie_chip_invites">+%1$d 位邀請</string>
+    <string name="billetterie_perk_bar">%1$d % 折扣</string>
+    <string name="billetterie_chip_invite_one">+1 位同伴</string>
+    <string name="billetterie_chip_invites">+%1$d 位同伴</string>
     <string name="billetterie_chip_permanent">常駐嘉賓</string>
     <string name="billetterie_word_approved">允許\n入場</string>
     <string name="billetterie_word_validated">入場已確認</string>
@@ -4356,7 +4356,7 @@
     <string name="billetterie_word_unique">單次入場</string>
     <string name="billetterie_entry_tonight_venue">場地：%1$s</string>
     <string name="billetterie_validated_at">%1$s 已確認</string>
-    <string name="billetterie_already_used_text">今晚的入場已使用。</string>
+    <string name="billetterie_already_used_text">其入場已使用。</string>
     <string name="billetterie_keeps">保留：%1$s</string>
     <string name="billetterie_no_entry_benefit">此人沒有入場權益</string>
     <string name="billetterie_scan_next">掃描下一位</string>
@@ -4364,15 +4364,15 @@
     <string name="billetterie_banner_validate_below">在下方確認入場</string>
     <string name="billetterie_banner_entered_at">已於 %1$s 入場</string>
     <string name="billetterie_banner_validated_at">已於 %1$s 確認入場</string>
-    <string name="billetterie_banner_on_list">今晚在名單上</string>
+    <string name="billetterie_banner_on_list">允許入場</string>
     <string name="billetterie_banner_unique">需使用單次入場</string>
-    <string name="billetterie_banner_no_entry">今晚不可入場</string>
+    <string name="billetterie_banner_no_entry">無入場</string>
     <string name="billetterie_fact_invitations">邀請</string>
     <string name="billetterie_fact_none">無</string>
     <string name="billetterie_fact_discount">折扣</string>
     <string name="billetterie_fact_list">名單</string>
     <string name="billetterie_fact_rank">等級</string>
-    <string name="billetterie_fact_benefits">今晚權益</string>
+    <string name="billetterie_fact_benefits">福利</string>
     <string name="billetterie_list_of">%1$s 名單</string>
     <string name="billetterie_filter_everyone">所有人</string>
     <string name="billetterie_filter_volunteers">志工</string>
@@ -4395,7 +4395,7 @@
     <string name="billetterie_without_plus_one">不含 +1</string>
     <string name="billetterie_evening_until">%1$d 日晚場，至 %2$d 點</string>
     <string name="billetterie_on_list_count">名單上 %1$d 人</string>
-    <string name="billetterie_search_tonight">在今晚名單中搜尋姓名</string>
+    <string name="billetterie_search_tonight">搜尋姓名</string>
     <string name="billetterie_pos_subtitle">收銀</string>
     <string name="billetterie_click_to_pause">點擊暫停</string>
     <string name="billetterie_tap_to_pause">輕觸暫停</string>
@@ -4425,13 +4425,16 @@
     <string name="billetterie_synced">已同步</string>
     <string name="billetterie_scanner_subtitle">QR 碼、卡片或姓名</string>
     <string name="billetterie_guestlist_subtitle">今晚所有預計到場的人</string>
-    <string name="billetterie_tonight_count">今晚 %1$d</string>
+    <string name="billetterie_tonight_count">名單上 %1$d 人</string>
     <string name="billetterie_temp_entered_lower">臨時已入場</string>
     <string name="billetterie_on_list_lower">名單上</string>
     <string name="billetterie_volunteers_lower">志工</string>
     <string name="billetterie_permanent_lower">常駐</string>
     <string name="billetterie_temp_short_label">臨時已入場</string>
-    <string name="billetterie_on_list_tonight">今晚名單上</string>
+    <string name="billetterie_on_list_tonight">在名單上</string>
     <string name="billetterie_temps_entered_lower">臨時嘉賓已入場</string>
     <string name="billetterie_unique_how_many_extra">有幾人與 %1$s 一起入場？</string>
+    <string name="billetterie_unique_uses_n">使用 %1$d 次入場 · 剩餘 %2$d</string>
+    <string name="billetterie_fact_companions">同伴</string>
+    <string name="billetterie_companions_none">無</string>
 </resources>

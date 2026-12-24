@@ -83,9 +83,6 @@ fun billeteriePerkLines(benefit: Benefit, includeFreeEntry: Boolean = false): Li
         benefit.drinkTokens > 1 -> add(stringResource(Res.string.billetterie_perk_drinks, benefit.drinkTokens))
     }
     if (benefit.barDiscount > 0) add(stringResource(Res.string.billetterie_perk_bar, benefit.barDiscount))
-    if (benefit.extraordinaryBenefits) {
-        add(stringResource(Res.string.extraordinary_benefits).replace("💎", "").trim())
-    }
 }
 
 /** "+1 invitation", "+2 invitations"; null without invitations. */
@@ -119,13 +116,18 @@ fun BilleterieUniqueEntryBox(
     onConfirm: (job: Job, invites: Int, people: Int) -> Unit,
     modifier: Modifier = Modifier,
     onDark: Boolean = true,
+    extraPeople: Boolean = false,
 ) {
     val usable = remember(groups) { groups.filter { it.totalRemaining > 0 && it.jobs.isNotEmpty() }.sortedBy { it.invites } }
     if (usable.isEmpty()) return
-    var index by remember(usable) { mutableIntStateOf(0) }
-    val group = usable[index.coerceIn(0, usable.lastIndex)]
-    val people = group.invites + 1
-    val leftAfter = usable.sumOf { it.totalRemaining } - 1
+    val totalEntries = usable.sumOf { it.totalRemaining }
+    // Extra people (the person is already in): every extra person uses one whole entry, whatever
+    // its +n. Otherwise the entry lets in the person and its +n, so the stepper walks group sizes.
+    var index by remember(usable, extraPeople) { mutableIntStateOf(0) }
+    val maxIndex = if (extraPeople) totalEntries - 1 else usable.lastIndex
+    val group = usable[if (extraPeople) 0 else index.coerceIn(0, usable.lastIndex)]
+    val people = if (extraPeople) index.coerceIn(0, maxIndex) + 1 else group.invites + 1
+    val leftAfter = totalEntries - (if (extraPeople) people else 1)
     val text = if (onDark) Color.White else MaterialTheme.colorScheme.onSurface
     val muted = if (onDark) Color.White.copy(alpha = 0.82f) else MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -143,11 +145,15 @@ fun BilleterieUniqueEntryBox(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     RollingNumber(people, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold, color = text)
                 }
-                StepperButton("+", enabled = index < usable.lastIndex, onDark = onDark) { index++ }
+                StepperButton("+", enabled = index < maxIndex, onDark = onDark) { index++ }
             }
             Text(
-                if (group.invites > 0) stringResource(Res.string.billetterie_unique_uses_plus, group.invites, leftAfter)
-                else stringResource(Res.string.billetterie_unique_uses, leftAfter),
+                when {
+                    extraPeople && people > 1 -> stringResource(Res.string.billetterie_unique_uses_n, people, leftAfter)
+                    extraPeople -> stringResource(Res.string.billetterie_unique_uses, leftAfter)
+                    group.invites > 0 -> stringResource(Res.string.billetterie_unique_uses_plus, group.invites, leftAfter)
+                    else -> stringResource(Res.string.billetterie_unique_uses, leftAfter)
+                },
                 fontSize = 14.sp,
                 color = muted,
                 textAlign = TextAlign.Center,
@@ -155,7 +161,16 @@ fun BilleterieUniqueEntryBox(
             )
         }
         EntryConfirmControl(
-            onConfirm = { onConfirm(group.jobs.first(), group.invites, people) },
+            onConfirm = {
+                if (extraPeople) {
+                    // One entry per extra person, smallest entries first.
+                    usable.flatMap { g -> List(g.totalRemaining) { g } }.take(people).forEach { g ->
+                        onConfirm(g.jobs.first(), g.invites, 1)
+                    }
+                } else {
+                    onConfirm(group.jobs.first(), group.invites, people)
+                }
+            },
             onDark = onDark,
             swipeText = stringResource(Res.string.billetterie_swipe_validate),
             modifier = Modifier.fillMaxWidth(),

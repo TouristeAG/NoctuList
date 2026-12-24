@@ -4333,7 +4333,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="dashboard_highest_purchase">Maxima emptio solis creditis soluta</string>
     <string name="dashboard_highest_purchase_empty">Nulla emptio solis creditis soluta in hoc tempore</string>
     <string name="billetterie_chip_temporary">Hospes temporarius</string>
-    <string name="billetterie_entry_tonight">Introitus hac nocte</string>
+    <string name="billetterie_entry_tonight">Introitus permissus</string>
     <string name="billetterie_already_entered">Iam intravit</string>
     <string name="billetterie_scan_next_in">Proximum lege · %1$d s</string>
     <string name="billetterie_search_placeholder">Sine codice? Nomen quaere</string>
@@ -4349,9 +4349,9 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_perk_free_entry">Introitus gratuitus</string>
     <string name="billetterie_perk_drink_one">1 potio gratuita</string>
     <string name="billetterie_perk_drinks">%1$d potiones gratuitae</string>
-    <string name="billetterie_perk_bar">%1$d % ad tabernam</string>
-    <string name="billetterie_chip_invite_one">+1 invitatio</string>
-    <string name="billetterie_chip_invites">+%1$d invitationes</string>
+    <string name="billetterie_perk_bar">%1$d % deminutio</string>
+    <string name="billetterie_chip_invite_one">+1 comes</string>
+    <string name="billetterie_chip_invites">+%1$d comites</string>
     <string name="billetterie_chip_permanent">Hospes perpetuus</string>
     <string name="billetterie_word_approved">Introitus\nprobatus</string>
     <string name="billetterie_word_validated">Introitus confirmatus</string>
@@ -4361,7 +4361,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_word_unique">Introitus singularis</string>
     <string name="billetterie_entry_tonight_venue">Locus: %1$s</string>
     <string name="billetterie_validated_at">Confirmatus hora %1$s</string>
-    <string name="billetterie_already_used_text">Introitus huius noctis iam adhibitus est.</string>
+    <string name="billetterie_already_used_text">Introitus iam adhibitus est.</string>
     <string name="billetterie_keeps">Servat: %1$s</string>
     <string name="billetterie_no_entry_benefit">Haec persona nullum introitus beneficium habet</string>
     <string name="billetterie_scan_next">Proximum lege</string>
@@ -4369,15 +4369,15 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_banner_validate_below">Introitum infra confirma</string>
     <string name="billetterie_banner_entered_at">Intravit hora %1$s</string>
     <string name="billetterie_banner_validated_at">Introitus confirmatus hora %1$s</string>
-    <string name="billetterie_banner_on_list">In indice hac nocte</string>
+    <string name="billetterie_banner_on_list">Introitus permissus</string>
     <string name="billetterie_banner_unique">Introitus singularis adhibendus</string>
-    <string name="billetterie_banner_no_entry">Nullus introitus hac nocte</string>
+    <string name="billetterie_banner_no_entry">Nullus introitus</string>
     <string name="billetterie_fact_invitations">Invitationes</string>
     <string name="billetterie_fact_none">Nulla</string>
     <string name="billetterie_fact_discount">Remissio</string>
     <string name="billetterie_fact_list">Index</string>
     <string name="billetterie_fact_rank">Gradus</string>
-    <string name="billetterie_fact_benefits">Beneficia hac nocte</string>
+    <string name="billetterie_fact_benefits">Commoda</string>
     <string name="billetterie_list_of">Index %1$s</string>
     <string name="billetterie_filter_everyone">Omnes</string>
     <string name="billetterie_filter_volunteers">Voluntarii</string>
@@ -4400,7 +4400,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_without_plus_one">sine +1</string>
     <string name="billetterie_evening_until">Nox diei %1$d, usque ad horam %2$d</string>
     <string name="billetterie_on_list_count">%1$d in indice</string>
-    <string name="billetterie_search_tonight">Nomen in indice huius noctis quaere</string>
+    <string name="billetterie_search_tonight">Nomen quaere</string>
     <string name="billetterie_pos_subtitle">POS</string>
     <string name="billetterie_click_to_pause">Preme ut sistas</string>
     <string name="billetterie_tap_to_pause">Tange ut sistas</string>
@@ -4430,13 +4430,16 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_synced">Synchronizatum</string>
     <string name="billetterie_scanner_subtitle">Codex QR, charta vel nomen</string>
     <string name="billetterie_guestlist_subtitle">Omnes hac nocte exspectati</string>
-    <string name="billetterie_tonight_count">%1$d hac nocte</string>
+    <string name="billetterie_tonight_count">%1$d in indice</string>
     <string name="billetterie_temp_entered_lower">temp. intus</string>
     <string name="billetterie_on_list_lower">in indice</string>
     <string name="billetterie_volunteers_lower">voluntarii</string>
     <string name="billetterie_permanent_lower">perpetui</string>
     <string name="billetterie_temp_short_label">Temp. intus</string>
-    <string name="billetterie_on_list_tonight">in indice hac nocte</string>
+    <string name="billetterie_on_list_tonight">in indice</string>
     <string name="billetterie_temps_entered_lower">hospites temporarii intus</string>
     <string name="billetterie_unique_how_many_extra">Quot homines cum %1$s intrant?</string>
+    <string name="billetterie_unique_uses_n">%1$d introitus adhibet · %2$d manebunt</string>
+    <string name="billetterie_fact_companions">Comites</string>
+    <string name="billetterie_companions_none">Nulli</string>
 </resources>

@@ -4351,7 +4351,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="dashboard_highest_purchase">Plus gros achat payé uniquement en crédits</string>
     <string name="dashboard_highest_purchase_empty">Aucun achat payé uniquement en crédits sur cette période</string>
     <string name="billetterie_chip_temporary">Invité·e temporaire</string>
-    <string name="billetterie_entry_tonight">Entrée ce soir</string>
+    <string name="billetterie_entry_tonight">Entrée autorisée</string>
     <string name="billetterie_already_entered">Déjà entré·e</string>
     <string name="billetterie_scan_next_in">Scanner suivant · %1$d s</string>
     <string name="billetterie_search_placeholder">Pas de code ? Chercher un nom</string>
@@ -4367,9 +4367,9 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_perk_free_entry">Entrée gratuite</string>
     <string name="billetterie_perk_drink_one">1 boisson offerte</string>
     <string name="billetterie_perk_drinks">%1$d boissons offertes</string>
-    <string name="billetterie_perk_bar">%1$d % au bar</string>
-    <string name="billetterie_chip_invite_one">+1 invitation</string>
-    <string name="billetterie_chip_invites">+%1$d invitations</string>
+    <string name="billetterie_perk_bar">%1$d % de rabais</string>
+    <string name="billetterie_chip_invite_one">+1 personne accompagnante</string>
+    <string name="billetterie_chip_invites">+%1$d personnes accompagnantes</string>
     <string name="billetterie_chip_permanent">Invité·e permanent·e</string>
     <string name="billetterie_word_approved">Entrée\napprouvée</string>
     <string name="billetterie_word_validated">Entrée validée</string>
@@ -4379,7 +4379,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_word_unique">Entrée unique</string>
     <string name="billetterie_entry_tonight_venue">Lieu : %1$s</string>
     <string name="billetterie_validated_at">Validée à %1$s</string>
-    <string name="billetterie_already_used_text">Son entrée de ce soir est déjà utilisée.</string>
+    <string name="billetterie_already_used_text">Son entrée est déjà utilisée.</string>
     <string name="billetterie_keeps">Garde : %1$s</string>
     <string name="billetterie_no_entry_benefit">Cette personne n\'a pas d\'avantage d\'entrée</string>
     <string name="billetterie_scan_next">Scanner suivant</string>
@@ -4387,15 +4387,15 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_banner_validate_below">Valider l\'entrée en bas de la fiche</string>
     <string name="billetterie_banner_entered_at">Déjà entré·e à %1$s</string>
     <string name="billetterie_banner_validated_at">Entrée validée à %1$s</string>
-    <string name="billetterie_banner_on_list">Sur la liste ce soir</string>
+    <string name="billetterie_banner_on_list">Entrée autorisée</string>
     <string name="billetterie_banner_unique">Entrée unique à utiliser</string>
-    <string name="billetterie_banner_no_entry">Pas d\'entrée ce soir</string>
+    <string name="billetterie_banner_no_entry">Pas d\'entrée</string>
     <string name="billetterie_fact_invitations">Invitations</string>
     <string name="billetterie_fact_none">Aucune</string>
     <string name="billetterie_fact_discount">Rabais</string>
     <string name="billetterie_fact_list">Liste</string>
     <string name="billetterie_fact_rank">Rang</string>
-    <string name="billetterie_fact_benefits">Avantages ce soir</string>
+    <string name="billetterie_fact_benefits">Avantages</string>
     <string name="billetterie_list_of">Liste %1$s</string>
     <string name="billetterie_filter_everyone">Tout le monde</string>
     <string name="billetterie_filter_volunteers">Bénévoles</string>
@@ -4418,7 +4418,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_without_plus_one">sans les +1</string>
     <string name="billetterie_evening_until">Soirée du %1$d, jusqu\'à %2$d h</string>
     <string name="billetterie_on_list_count">%1$d sur la liste</string>
-    <string name="billetterie_search_tonight">Chercher un nom sur la liste de ce soir</string>
+    <string name="billetterie_search_tonight">Chercher un nom</string>
     <string name="billetterie_pos_subtitle">POS</string>
     <string name="billetterie_click_to_pause">Cliquer pour suspendre</string>
     <string name="billetterie_tap_to_pause">Appuyer pour suspendre</string>
@@ -4448,13 +4448,16 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_synced">Synchronisé</string>
     <string name="billetterie_scanner_subtitle">QR code, carte ou nom</string>
     <string name="billetterie_guestlist_subtitle">Tout le monde attendu ce soir</string>
-    <string name="billetterie_tonight_count">%1$d ce soir</string>
+    <string name="billetterie_tonight_count">%1$d sur la liste</string>
     <string name="billetterie_temp_entered_lower">temp. entré·e·s</string>
     <string name="billetterie_on_list_lower">sur la liste</string>
     <string name="billetterie_volunteers_lower">bénévoles</string>
     <string name="billetterie_permanent_lower">permanent·e·s</string>
     <string name="billetterie_temp_short_label">Temp. entré·e·s</string>
-    <string name="billetterie_on_list_tonight">sur la liste ce soir</string>
+    <string name="billetterie_on_list_tonight">sur la liste</string>
     <string name="billetterie_temps_entered_lower">temporaires entré·e·s</string>
     <string name="billetterie_unique_how_many_extra">Combien de personnes entrent avec %1$s ?</string>
+    <string name="billetterie_unique_uses_n">Utilise %1$d entrées · il en restera %2$d</string>
+    <string name="billetterie_fact_companions">Personnes accompagnantes</string>
+    <string name="billetterie_companions_none">Aucune</string>
 </resources>
