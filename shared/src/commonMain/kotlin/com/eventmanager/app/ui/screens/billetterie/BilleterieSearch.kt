@@ -135,6 +135,8 @@ data class BilleterieTonight(
     val temporaryTotal: Int,
     val temporaryEntered: Int,
     val volunteersOnList: Int,
+    /** The +n of everyone on the list (temporary guests come without). */
+    val companions: Int = 0,
 ) {
     val onList: Int get() = permanent + temporaryTotal + volunteersOnList
 }
@@ -144,17 +146,18 @@ fun billeterieTonight(guests: List<Guest>, zone: ZoneId, today: LocalDate): Bill
     var temporary = 0
     var entered = 0
     var volunteers = 0
+    var companions = 0
     guests.forEach { g ->
         when {
             g.isTemporaryGuest -> if (g.isTonightTemporary(zone, today)) {
                 temporary++
                 if (g.temporaryEntryValidated) entered++
             }
-            g.isVolunteerBenefit -> volunteers++
-            else -> permanent++
+            g.isVolunteerBenefit -> { volunteers++; companions += g.invitations.coerceAtLeast(0) }
+            else -> { permanent++; companions += g.invitations.coerceAtLeast(0) }
         }
     }
-    return BilleterieTonight(permanent, temporary, entered, volunteers)
+    return BilleterieTonight(permanent, temporary, entered, volunteers, companions)
 }
 
 /** [name] with the typed letters in bold, accents ignored. */

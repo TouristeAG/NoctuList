@@ -52,6 +52,8 @@ fun EntryConfirmControl(
     isConfirmed: Boolean = false,
     onDark: Boolean = false,
     swipeText: String? = null,
+    /** Desktop button text; default "Valider l'entrée". */
+    buttonText: String? = null,
 ) {
     if (LocalPlatformContext.current.isDesktop) {
         DesktopEntryConfirmButton(
@@ -60,6 +62,7 @@ fun EntryConfirmControl(
             enabled = enabled,
             isConfirmed = isConfirmed,
             onDark = onDark,
+            buttonText = buttonText,
         )
     } else {
         SlideToConfirmButton(
@@ -81,6 +84,7 @@ private fun DesktopEntryConfirmButton(
     enabled: Boolean = true,
     isConfirmed: Boolean = false,
     onDark: Boolean = false,
+    buttonText: String? = null,
 ) {
     var clicked by remember { mutableStateOf(false) }
     // Callers that confirm several entries in a row clear isConfirmed to rearm the button.
@@ -135,7 +139,7 @@ private fun DesktopEntryConfirmButton(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = stringResource(
+                    text = if (!done && buttonText != null) buttonText else stringResource(
                         if (done) Res.string.desktop_entry_confirmed
                         else Res.string.desktop_confirm_entry_button,
                     ),

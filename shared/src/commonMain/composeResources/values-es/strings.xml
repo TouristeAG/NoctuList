@@ -4437,4 +4437,25 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_unique_uses_n">Usa %1$d entradas · quedarán %2$d</string>
     <string name="billetterie_fact_companions">Acompañantes</string>
     <string name="billetterie_companions_none">Ninguno</string>
+    <string name="billetterie_companions_possible">+%1$d acompañantes posibles</string>
+    <string name="billetterie_people_count">%1$d personas</string>
+    <string name="billetterie_internal_credits">Créditos internos</string>
+    <string name="billetterie_people_in_room">personas en la sala</string>
+    <string name="billetterie_long_press_ten">Pulsación larga: ±10</string>
+    <string name="billetterie_counter">Contador</string>
+    <string name="billetterie_entered_n">%1$d dentro</string>
+    <string name="billetterie_not_yet_n">%1$d aún no</string>
+    <string name="billetterie_webcam">Cámara web</string>
+    <string name="billetterie_waiting_card">Esperando una tarjeta</string>
+    <string name="billetterie_no_code_hint">¿Sin código? Elegir el nombre abre su ficha</string>
+    <string name="billetterie_pause">Pausa</string>
+    <string name="billetterie_resume">Reanudar</string>
+    <string name="billetterie_extra_person">persona más</string>
+    <string name="billetterie_extra_people">personas más</string>
+    <string name="billetterie_validate_extra">Validar la persona extra</string>
+    <string name="billetterie_validate_extras">Validar las %1$d personas extra</string>
+    <string name="billetterie_how_many_people">¿Cuántas personas, %1$s incluido?</string>
+    <string name="billetterie_unique_left">%1$d entradas únicas restantes</string>
+    <string name="billetterie_venue">Lugar</string>
+    <string name="billetterie_none">Ninguno</string>
 </resources>

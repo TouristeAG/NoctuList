@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -142,8 +143,15 @@ fun BilleterieUniqueEntryBox(
             Text(question, fontSize = 15.sp, color = text)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StepperButton("−", enabled = index > 0, onDark = onDark) { index-- }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     RollingNumber(people, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold, color = text)
+                    if (extraPeople) {
+                        Text(
+                            stringResource(if (people > 1) Res.string.billetterie_extra_people else Res.string.billetterie_extra_person),
+                            fontSize = 14.sp,
+                            color = muted,
+                        )
+                    }
                 }
                 StepperButton("+", enabled = index < maxIndex, onDark = onDark) { index++ }
             }
@@ -173,6 +181,11 @@ fun BilleterieUniqueEntryBox(
             },
             onDark = onDark,
             swipeText = stringResource(Res.string.billetterie_swipe_validate),
+            buttonText = when {
+                !extraPeople -> null
+                people > 1 -> stringResource(Res.string.billetterie_validate_extras, people)
+                else -> stringResource(Res.string.billetterie_validate_extra)
+            },
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -203,8 +216,9 @@ enum class FicheState { Pending, Granted, JustValidated, Used, Refused, Unique }
  * The banner at the top of a fiche: neutral with a door while the entry is still to validate,
  * green once in or on the list, amber when already used, red when there is no entry.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun BilleterieFicheBanner(state: FicheState, title: String, subtitle: String?, modifier: Modifier = Modifier) {
+fun BilleterieFicheBanner(state: FicheState, title: String, subtitle: String?, modifier: Modifier = Modifier, chips: List<String> = emptyList()) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminanceIsDark()
     val ok = if (dark) Color(0xFF7BD89F) else Color(0xFF1F7A45)
@@ -222,13 +236,15 @@ fun BilleterieFicheBanner(state: FicheState, title: String, subtitle: String?, m
         FicheState.Refused -> if (dark) Look(Color(0xFF5C1A16), Color(0xFFFFDAD6), Color(0xFFFFB4AB), Color(0xFFFFB4AB), Color(0xFF5C1A16))
         else Look(Color(0xFFFFE4E0), Color(0xFF5C1A16), Color(0xFFBA1A1A), Color(0xFFBA1A1A), Color.White)
     }
-    Row(
+    Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(look.bg)
-            .border(2.dp, look.line, RoundedCornerShape(18.dp))
-            .padding(16.dp),
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+    Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -247,9 +263,19 @@ fun BilleterieFicheBanner(state: FicheState, title: String, subtitle: String?, m
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = look.fg)
+            Text(title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = look.fg)
             if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 14.sp, color = look.fg.copy(alpha = 0.9f))
         }
+    }
+    if (chips.isNotEmpty()) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            chips.forEach { c ->
+                Box(Modifier.height(32.dp).clip(RoundedCornerShape(50)).background(look.fg.copy(alpha = 0.12f)).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                    Text(c, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = look.fg)
+                }
+            }
+        }
+    }
     }
 }
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +36,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.History
+import androidx.compose.ui.text.withStyle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -155,6 +158,8 @@ fun BilleterieDoorGuestList(
     onOpenScanner: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(start = 32.dp, end = 32.dp, top = 4.dp, bottom = 28.dp),
+    /** The platform's past / future temporary guests window; a pick opens that person's fiche. */
+    historyDialog: (@Composable (onPick: (Guest) -> Unit, onDismiss: () -> Unit) -> Unit)? = null,
 ) {
     val platformContext = LocalPlatformContext.current
     val settings = remember(platformContext) { settingsManagerFor(platformContext) }
@@ -176,6 +181,7 @@ fun BilleterieDoorGuestList(
     var category by remember { mutableStateOf(DoorCategory.All) }
     var selected by remember { mutableStateOf<FicheSubject?>(null) }
     var sheetOpen by remember { mutableStateOf(false) }
+    var historyOpen by remember { mutableStateOf(false) }
     // Entries validated from this screen, to say "Entrée validée à" rather than "Déjà entré·e à".
     val justValidated = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -200,6 +206,8 @@ fun BilleterieDoorGuestList(
     }
     val rows = remember(searched, category) { searched.filter { it.inCategory(category) } }
     val counts = remember(searched) { DoorCategory.entries.associateWith { cat -> searched.count { it.inCategory(cat) } } }
+    val tempTotal = remember(tonight) { tonight.count { it.subject.guest?.isTemporaryGuest == true } }
+    val tempIn = remember(tonight) { tonight.count { it.subject.guest?.let { g -> g.isTemporaryGuest && g.temporaryEntryValidated } == true } }
 
     // Keep the open fiche on the live data (a validation updates the guest).
     val liveSelected = remember(selected, tonight) {
@@ -254,22 +262,24 @@ fun BilleterieDoorGuestList(
             if (wide) {
                 Column(Modifier.fillMaxSize().padding(contentPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Spacer(Modifier.weight(1f))
+                        if (historyDialog != null) HistoryPill { viewModel?.refreshTemporaryGuests(); historyOpen = true }
                         if (venueOptions.size > 1) {
                             VenueSegments(venueOptions.map { it.displayName to (if (it.isAllOption) null else it.venueName) }, venue) { venue = it }
                         }
-                        Spacer(Modifier.weight(1f))
                         ScannerPill(onOpenScanner)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         BilleterieSearchField(
                             value = query,
                             onValueChange = { query = it },
                             placeholder = stringResource(Res.string.billetterie_search_name),
-                            height = 56.dp,
+                            height = 60.dp,
                             modifier = Modifier.weight(1f),
                         )
-                        CategoryPills(counts, category, withToValidate = true) { category = it }
+                        if (tempTotal > 0) TempFigures(tempIn, tempTotal, Modifier.width(380.dp).fillMaxHeight())
                     }
+                    CategoryPills(counts, category, withToValidate = true) { category = it }
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(
                             Modifier
@@ -327,6 +337,12 @@ fun BilleterieDoorGuestList(
                             }
                         }
                         CategoryPills(counts, category, withToValidate = false) { category = it }
+                        if (tempTotal > 0 || historyDialog != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (tempTotal > 0) TempFigures(tempIn, tempTotal, Modifier.weight(1f).height(52.dp))
+                                if (historyDialog != null) HistoryPill { viewModel?.refreshTemporaryGuests(); historyOpen = true }
+                            }
+                        }
                     }
                     Box(Modifier.weight(1f)) {
                         LazyColumn(
@@ -360,6 +376,69 @@ fun BilleterieDoorGuestList(
                     }
                 }
             }
+            if (historyOpen && historyDialog != null) {
+                historyDialog(
+                    { guest ->
+                        historyOpen = false
+                        val volunteer = if (guest.isVolunteerBenefit) guest.volunteerId?.let { volunteersById[it] } else null
+                        selected = FicheSubject(guest, volunteer)
+                        if (!wide) sheetOpen = true
+                    },
+                    { historyOpen = false },
+                )
+            }
+        }
+    }
+}
+
+/** "Historique": past and future temporary guests, as in the admin Guest List. */
+@Composable
+private fun HistoryPill(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        Modifier
+            .height(44.dp)
+            .adminPress(interaction, pressedScale = 0.96f, hoverScale = 1.03f)
+            .clip(RoundedCornerShape(50))
+            .background(adminCardColor())
+            .border(1.dp, adminBorderColor(), RoundedCornerShape(50))
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(stringResource(Res.string.gl_history), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Temporary guests of the shown list: in, not yet, and a bar. */
+@Composable
+private fun TempFigures(entered: Int, total: Int, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val ok = com.eventmanager.app.ui.components.admin.positiveColor()
+    Column(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(adminCardColor())
+            .border(1.dp, adminBorderColor(), RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(Res.string.billetterie_filter_temporary), fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = ok, fontWeight = FontWeight.ExtraBold)) { append(stringResource(Res.string.billetterie_entered_n, entered)) }
+                },
+                fontSize = 14.sp,
+                maxLines = 1,
+            )
+            Text(stringResource(Res.string.billetterie_not_yet_n, (total - entered).coerceAtLeast(0)), fontSize = 14.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+        }
+        val progress = com.eventmanager.app.ui.components.admin.animatedProgress(if (total == 0) 0f else entered.toFloat() / total)
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp)).background(scheme.outlineVariant.copy(alpha = 0.35f))) {
+            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(ok))
         }
     }
 }
@@ -659,47 +738,80 @@ fun ColumnScope.BilleterieFiche(
         FicheState.Refused -> stringResource(Res.string.billetterie_banner_no_entry)
     }
     val bannerSub = when (state) {
-        FicheState.Pending -> stringResource(Res.string.billetterie_banner_validate_below)
-        FicheState.Unique -> billeterieUniqueChip(uniqueLeft)
-        FicheState.Refused -> null
-        else -> venueLabel
+        FicheState.Unique -> if (uniqueLeft > 1) stringResource(Res.string.billetterie_unique_left, uniqueLeft) else null
+        else -> null
     }
-
-    // Header: photo, name +n, who they are.
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        RowAvatar(subject, name, if (sheet) 60.dp else 64.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(name, fontSize = if (sheet) 22.sp else 24.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (plus > 0) Text("+$plus", fontSize = if (sheet) 22.sp else 24.sp, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
-            }
-            Text(viaOf(subject, rank), fontSize = if (sheet) 14.sp else 15.sp, color = scheme.onSurfaceVariant)
+    val chips: List<String> = when {
+        state != FicheState.Granted -> emptyList()
+        isVolunteerish -> buildList {
+            rank?.let { add(it) }
+            billeterieInviteChip(plus)?.let { add(it) }
+            status?.let { addAll(billeteriePerkLines(it.benefits)) }
         }
+        guest != null -> buildList {
+            billeterieInviteChip(guest.invitations)?.let { add(it) }
+            val bar = guest.barDiscountPercent.coerceIn(0, 100)
+            if (bar > 0) add(stringResource(Res.string.billetterie_perk_bar, bar))
+        }
+        else -> emptyList()
     }
-    Spacer(Modifier.height(16.dp))
-    BilleterieFicheBanner(state, bannerTitle, bannerSub, Modifier.adminEntrance(1, key = subject.key to state))
-    Spacer(Modifier.height(16.dp))
+    val via = if (isTemp) {
+        val g = guest!!
+        val sameList = remember(allGuests, g) {
+            allGuests.filter {
+                it.isTemporaryGuest && it.temporaryArtistName == g.temporaryArtistName &&
+                    it.temporaryEventDate == g.temporaryEventDate && it.firebaseOrgId == g.firebaseOrgId
+            }
+        }
+        val base = viaOf(subject, rank)
+        if (sameList.size > 1) "$base · ${stringResource(Res.string.billetterie_fact_entered_of, sameList.count { it.temporaryEntryValidated }, sameList.size)}" else base
+    } else {
+        viaOf(subject, rank)
+    }
 
     Column(
-        (if (sheet) Modifier else Modifier.weight(1f, fill = false)).verticalScroll(rememberScrollState()),
+        (if (sheet) Modifier else Modifier.weight(1f)).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (isTemp) {
-            val accesses = remember(guest, accessesById) { guest!!.temporaryAccessIdSet().mapNotNull { accessesById[it] } }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FicheBox(Modifier.weight(1f)) {
-                    Text(stringResource(Res.string.billetterie_col_venue), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurfaceVariant)
+        // Header: a big photo, the name with its +n, and who they are.
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            RowAvatar(subject, name, if (sheet) 96.dp else 112.dp)
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    append(name)
+                    if (plus > 0) withStyle(androidx.compose.ui.text.SpanStyle(color = scheme.primary)) { append(" +$plus") }
+                },
+                fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(dotOf(subject)))
+                Text(via, fontSize = 14.sp, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+        }
+
+        BilleterieFicheBanner(state, bannerTitle, bannerSub, Modifier.adminEntrance(1, key = subject.key to state), chips = chips)
+
+        // Venue and special accesses, always as two separate things.
+        val accesses = remember(guest, accessesById) { guest?.takeIf { it.isTemporaryGuest }?.temporaryAccessIdSet()?.mapNotNull { accessesById[it] }.orEmpty() }
+        if (guest != null || venueRaw.isNotBlank()) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FicheBox(Modifier.weight(1f).fillMaxHeight()) {
+                    Text(stringResource(Res.string.billetterie_venue), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurfaceVariant)
                     Text(venueLabel, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
-                FicheBox(Modifier.weight(1f)) {
-                    Text(stringResource(Res.string.temp_guest_access_person_label), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurfaceVariant)
+                FicheBox(Modifier.weight(1.4f).fillMaxHeight()) {
+                    Text(stringResource(Res.string.temp_guest_access_person_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurfaceVariant)
                     if (accesses.isEmpty()) {
-                        Text(stringResource(Res.string.temp_guest_no_access), fontSize = 15.sp, color = scheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.billetterie_none), fontSize = 15.sp, color = scheme.onSurfaceVariant)
                     } else {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             accesses.forEach { a ->
-                                Box(Modifier.height(30.dp).clip(RoundedCornerShape(50)).background(scheme.primary).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                                    Text(a.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = scheme.onPrimary)
+                                Box(Modifier.height(30.dp).clip(RoundedCornerShape(50)).background(scheme.primaryContainer).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                    Text(a.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer)
                                 }
                             }
                         }
@@ -708,70 +820,16 @@ fun ColumnScope.BilleterieFiche(
             }
         }
 
-        val facts: List<Pair<String, String>> = when {
-            isTemp -> {
-                val g = guest!!
-                val sameList = remember(allGuests, g) {
-                    allGuests.filter {
-                        it.isTemporaryGuest && it.temporaryArtistName == g.temporaryArtistName &&
-                            it.temporaryEventDate == g.temporaryEventDate && it.firebaseOrgId == g.firebaseOrgId
-                    }
-                }
-                buildList {
-                    g.temporaryArtistName.takeIf { it.isNotBlank() }?.let { add(stringResource(Res.string.billetterie_fact_list) to it) }
-                    g.temporaryEventDate?.let { add(stringResource(Res.string.billetterie_fact_date) to ficheDate(it)) }
-                    if (sameList.size > 1) {
-                        add(
-                            stringResource(Res.string.billetterie_fact_same_list) to
-                                stringResource(Res.string.billetterie_fact_entered_of, sameList.count { it.temporaryEntryValidated }, sameList.size),
-                        )
-                    }
-                }
-            }
-            isVolunteerish -> buildList {
-                rank?.let { add(stringResource(Res.string.billetterie_fact_rank) to it) }
-                add(stringResource(Res.string.billetterie_fact_invitations) to (billeterieInviteChip(plus) ?: stringResource(Res.string.billetterie_fact_none)))
-                val perks = status?.let { billeteriePerkLines(it.benefits) }.orEmpty()
-                add(stringResource(Res.string.billetterie_fact_benefits) to perks.joinToString(", ").ifBlank { stringResource(Res.string.billetterie_fact_none) })
-                if (venueRaw.isNotBlank()) add(stringResource(Res.string.billetterie_col_venue) to venueLabel)
-            }
-            guest != null -> buildList {
-                add(stringResource(Res.string.billetterie_fact_invitations) to (billeterieInviteChip(guest.invitations) ?: stringResource(Res.string.billetterie_fact_none)))
-                val bar = guest.barDiscountPercent.coerceIn(0, 100)
-                add(stringResource(Res.string.billetterie_fact_discount) to (if (bar > 0) "$bar %" else stringResource(Res.string.billetterie_fact_none)))
-                add(stringResource(Res.string.billetterie_col_venue) to venueLabel)
-            }
-            else -> emptyList()
-        }
-        if (facts.isNotEmpty()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(adminFieldColor())
-                    .border(1.dp, adminBorderColor(), RoundedCornerShape(16.dp)),
-            ) {
-                facts.forEachIndexed { i, (k, v) ->
-                    if (i > 0) HorizontalDivider(color = adminBorderColor())
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(k, fontSize = 15.sp, color = scheme.onSurfaceVariant)
-                        Text(v, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-
         if (state == FicheState.Unique) {
             BilleterieUniqueEntryBox(
                 groups = uniqueGroups,
-                question = stringResource(Res.string.billetterie_unique_how_many, billeterieFirstName(name)),
+                question = stringResource(Res.string.billetterie_how_many_people, billeterieFirstName(name)),
                 onConfirm = { job, invites, _ -> onConfirmUnique(job, invites) },
                 onDark = false,
             )
         }
     }
     if (state == FicheState.Pending && guest != null) {
-        if (!sheet) Spacer(Modifier.weight(1f))
         Spacer(Modifier.height(16.dp))
         EntryConfirmControl(
             onConfirm = { onValidateTemporary(guest) },

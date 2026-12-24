@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Icon
@@ -100,7 +101,7 @@ fun BilleterieScanResult.verdictTone(ticketConfirmed: Boolean, temporaryValidate
 private class VerdictSizes(val emblem: Dp, val word: TextUnit, val photo: Dp, val name: TextUnit, val bigTick: Dp)
 
 private val PhoneSizes = VerdictSizes(emblem = 64.dp, word = 36.sp, photo = 132.dp, name = 28.sp, bigTick = 140.dp)
-private val WideSizes = VerdictSizes(emblem = 120.dp, word = 64.sp, photo = 120.dp, name = 32.sp, bigTick = 160.dp)
+private val WideSizes = VerdictSizes(emblem = 96.dp, word = 52.sp, photo = 104.dp, name = 32.sp, bigTick = 160.dp)
 
 /**
  * The answer of the door after a scan or a name picked in the scanner, drawn as the Verdicts and
@@ -126,6 +127,37 @@ fun BilleterieVerdictScreen(
     temporaryValidated: Boolean = false,
     onTemporaryValidated: () -> Unit = {},
     onSearchName: () -> Unit = onScanNext,
+) {
+    val motionContext = com.eventmanager.app.platform.LocalPlatformContext.current
+    val motionSettings = remember(motionContext) { com.eventmanager.app.data.sync.settingsManagerFor(motionContext) }
+    com.eventmanager.app.ui.components.admin.ProvideAdminMotion(motionSettings) {
+        VerdictScreenBody(
+            result, ticketConfirmed, jobTypeConfigs, offsetHours, onConfirmEntry, onValidateTemporaryGuest, onScanNext, onClose,
+            modifier, viewModel, liveJobs, onConfirmFriendEntry, autoReturnSeconds, keyboardHint, temporaryValidated, onTemporaryValidated, onSearchName,
+        )
+    }
+}
+
+/** [BilleterieVerdictScreen] under the "Animations" setting. */
+@Composable
+private fun VerdictScreenBody(
+    result: BilleterieScanResult,
+    ticketConfirmed: Boolean,
+    jobTypeConfigs: List<JobTypeConfig>,
+    offsetHours: Int,
+    onConfirmEntry: (Job, Int) -> Unit,
+    onValidateTemporaryGuest: (Guest) -> Unit,
+    onScanNext: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+    viewModel: EventManagerViewModel?,
+    liveJobs: List<Job>,
+    onConfirmFriendEntry: (Job, Int) -> Unit,
+    autoReturnSeconds: Int,
+    keyboardHint: String?,
+    temporaryValidated: Boolean,
+    onTemporaryValidated: () -> Unit,
+    onSearchName: () -> Unit,
 ) {
     var validatedHere by remember(result) { mutableStateOf(temporaryValidated) }
     var confirmedPeople by remember(result) { mutableIntStateOf(1) }
@@ -174,6 +206,8 @@ fun BilleterieVerdictScreen(
             val wide = maxWidth >= 840.dp
             val sizes = if (wide) WideSizes else PhoneSizes
             val validatedSingle = result is BilleterieScanResult.TicketsAvailable && ticketConfirmed
+            // V3VerdictTemp: the validation sits with the buttons, outside the card.
+            val actionBelow = result is BilleterieScanResult.TemporaryGuestFound && !result.alreadyValidated
 
             val action: @Composable () -> Unit = {
                 VerdictAction(
@@ -223,23 +257,35 @@ fun BilleterieVerdictScreen(
                         buttons = buttons,
                         wide = wide,
                     )
-                    wide -> Row(
-                        Modifier.fillMaxSize().padding(start = 64.dp, end = 64.dp, top = 72.dp, bottom = 48.dp),
-                        horizontalArrangement = Arrangement.spacedBy(56.dp),
+                    // Wide screens (V3Verdict boards): one centred column, the emblem over the
+                    // word, a card with the person and what to know, the actions at the bottom.
+                    wide -> Column(
+                        Modifier.fillMaxSize().padding(top = 40.dp, bottom = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Column(
-                            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
+                            Modifier.width(640.dp).weight(1f).verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
                         ) {
-                            VerdictHero(result, tone, emblemKey, sizes, ticketConfirmed, validatedHere)
-                            VerdictPersonBlock(result, sizes, wide = true)
-                            VerdictFacts(result, tone, bullets = true)
+                            VerdictHero(result, tone, emblemKey, sizes, ticketConfirmed, validatedHere, stacked = true)
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .adminEntrance(1, key = result)
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .background(Color.Black.copy(alpha = 0.18f))
+                                    .padding(28.dp),
+                                verticalArrangement = Arrangement.spacedBy(20.dp),
+                            ) {
+                                VerdictPersonBlock(result, sizes, wide = true)
+                                VerdictFacts(result, tone, bullets = true)
+                                if (!actionBelow) action()
+                            }
                         }
-                        Column(
-                            Modifier.width(440.dp).fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom),
-                        ) {
-                            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { action() }
+                        Spacer(Modifier.height(20.dp))
+                        Column(Modifier.width(640.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (actionBelow) action()
                             buttons()
                         }
                     }
@@ -292,8 +338,19 @@ private fun VerdictHero(
     sizes: VerdictSizes,
     ticketConfirmed: Boolean,
     validatedHere: Boolean,
+    stacked: Boolean = false,
 ) {
     val word = verdictWord(result, ticketConfirmed, validatedHere)
+    if (tone == VerdictTone.Pending && result !is BilleterieScanResult.ScanError && stacked) {
+        // V3VerdictTemp: a door over the word, still waiting for the validation.
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.adminEntrance(0, key = result)) {
+            Box(Modifier.size(sizes.emblem * 0.8f).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, tint = Color.White, modifier = Modifier.size(sizes.emblem * 0.46f))
+            }
+            Text(word.replace('\n', ' '), fontSize = sizes.word * 0.83f, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
+        }
+        return
+    }
     if (tone == VerdictTone.Pending && result !is BilleterieScanResult.ScanError) {
         Text(
             word.replace('\n', ' '),
@@ -302,7 +359,29 @@ private fun VerdictHero(
             color = Color.White,
             lineHeight = sizes.word * 0.9f,
             modifier = Modifier.adminEntrance(0, key = result),
+            textAlign = if (stacked) TextAlign.Center else null,
         )
+        return
+    }
+    if (stacked) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (result is BilleterieScanResult.ScanError) {
+                Box(Modifier.size(sizes.emblem).clip(CircleShape).background(Color(0xFFFFB4AB)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFF5C1A16), modifier = Modifier.size(sizes.emblem * 0.5f))
+                }
+            } else {
+                VerdictEmblem(tone = tone, playKey = emblemKey, size = sizes.emblem)
+            }
+            Text(
+                word.replace('\n', ' '),
+                fontSize = sizes.word,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                lineHeight = sizes.word * 1.05f,
+                letterSpacing = (-1).sp,
+                textAlign = TextAlign.Center,
+            )
+        }
         return
     }
     Row(
@@ -511,7 +590,7 @@ private fun VerdictFacts(result: BilleterieScanResult, tone: VerdictTone, bullet
                     Box(Modifier.size(10.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.85f)))
                     Text(
                         listOfNotNull(line.label, line.value).joinToString(" : "),
-                        fontSize = if (line.big) 28.sp else 24.sp,
+                        fontSize = if (line.big) 24.sp else 20.sp,
                         fontWeight = if (line.strong) FontWeight.ExtraBold else FontWeight.SemiBold,
                         color = Color.White,
                     )

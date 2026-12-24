@@ -32,6 +32,7 @@ actual fun BilleterieScannerScreen(
     onBack: () -> Unit,
     onConfirmEntry: (Job, Int) -> Unit,
     viewModel: com.eventmanager.app.ui.viewmodel.EventManagerViewModel?,
+    onOpenFiche: ((com.eventmanager.app.ui.components.ScannerMatch) -> Unit)?,
 ) {
     val platformContext = LocalPlatformContext.current
     val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
@@ -230,7 +231,7 @@ actual fun BilleterieScannerScreen(
             volunteers = volunteers,
             guests = guests,
             includeTemporaryGuests = temporaryFeatures.enabled,
-            onPickName = { match -> resolveScanMatch(match) },
+            onPickName = { match -> onOpenFiche?.invoke(match) ?: resolveScanMatch(match) },
             cameraEnabled = cameraEnabled,
             onToggleCamera = { cameraEnabled = !cameraEnabled },
             errorMessage = errorMessage,

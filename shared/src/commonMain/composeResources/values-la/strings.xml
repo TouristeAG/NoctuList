@@ -4442,4 +4442,25 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_unique_uses_n">%1$d introitus adhibet · %2$d manebunt</string>
     <string name="billetterie_fact_companions">Comites</string>
     <string name="billetterie_companions_none">Nulli</string>
+    <string name="billetterie_companions_possible">+%1$d comites possibiles</string>
+    <string name="billetterie_people_count">%1$d homines</string>
+    <string name="billetterie_internal_credits">Crédita interna</string>
+    <string name="billetterie_people_in_room">homines in aula</string>
+    <string name="billetterie_long_press_ten">Diu preme: ±10</string>
+    <string name="billetterie_counter">Numerator</string>
+    <string name="billetterie_entered_n">%1$d intus</string>
+    <string name="billetterie_not_yet_n">%1$d nondum</string>
+    <string name="billetterie_webcam">Camera interretialis</string>
+    <string name="billetterie_waiting_card">Chartam exspectans</string>
+    <string name="billetterie_no_code_hint">Nullus codex? Nomen eligere schedam aperit</string>
+    <string name="billetterie_pause">Intermitte</string>
+    <string name="billetterie_resume">Resume</string>
+    <string name="billetterie_extra_person">homo additus</string>
+    <string name="billetterie_extra_people">homines additi</string>
+    <string name="billetterie_validate_extra">Hominem additum proba</string>
+    <string name="billetterie_validate_extras">%1$d homines additos proba</string>
+    <string name="billetterie_how_many_people">Quot homines, %1$s incluso?</string>
+    <string name="billetterie_unique_left">%1$d introitus singuli manent</string>
+    <string name="billetterie_venue">Locus</string>
+    <string name="billetterie_none">Nullum</string>
 </resources>

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -274,6 +277,8 @@ fun BilleterieHomeSearch(
     onPick: (ScannerMatch) -> Unit,
     size: HomeSize,
     modifier: Modifier = Modifier,
+    /** Wide homes: the names open in a panel over the screen, the layout below does not move. */
+    overlay: Boolean = false,
 ) {
     val platformContext = LocalPlatformContext.current
     val offsetHours = remember(platformContext) { settingsManagerFor(platformContext).getDateChangeOffsetHours() }
@@ -283,16 +288,45 @@ fun BilleterieHomeSearch(
         billeterieSearchHits(query, volunteers, guests, includeTemporary, GuestListDefaultZoneId, today)
     }
     val pick: (ScannerMatch) -> Unit = { query = ""; onPick(it) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val field: @Composable () -> Unit = {
         BilleterieSearchField(
             value = query,
             onValueChange = { query = it },
-            placeholder = stringResource(if (size == HomeSize.Phone) Res.string.billetterie_search_name else Res.string.billetterie_search_tonight),
+            placeholder = stringResource(Res.string.billetterie_search_name),
             onDone = { hits.firstOrNull()?.let { pick(it.match) } },
-            height = when (size) { HomeSize.Phone -> 52.dp; else -> 60.dp },
+            height = when (size) { HomeSize.Phone -> 52.dp; else -> 58.dp },
             modifier = Modifier.fillMaxWidth(),
         )
-        BilleterieSearchResults(hits, query, stringResource(Res.string.billetterie_search_empty), pick)
+    }
+    if (!overlay) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            field()
+            BilleterieSearchResults(hits, query, stringResource(Res.string.billetterie_search_empty), pick)
+        }
+        return
+    }
+    var widthPx by remember { mutableStateOf(0) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(modifier.onSizeChanged { widthPx = it.width }) {
+        field()
+        if (query.isNotBlank()) {
+            androidx.compose.ui.window.Popup(
+                alignment = Alignment.TopStart,
+                offset = androidx.compose.ui.unit.IntOffset(0, with(density) { 66.dp.roundToPx() }),
+                onDismissRequest = { query = "" },
+                properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+            ) {
+                Column(
+                    Modifier
+                        .width(with(density) { widthPx.toDp() })
+                        .shadow(18.dp, RoundedCornerShape(20.dp))
+                        .homeCard(RoundedCornerShape(20.dp))
+                        .padding(8.dp),
+                ) {
+                    BilleterieSearchResults(hits, query, stringResource(Res.string.billetterie_search_empty), pick)
+                }
+            }
+        }
     }
 }
 
@@ -371,61 +405,144 @@ fun billeterieGuestListIcon(): ImageVector = Icons.AutoMirrored.Filled.List
 fun billeteriePosIcon(): ImageVector = Icons.Default.PointOfSale
 
 /**
- * "Vue du soir": temporary guests in as a ring, then a 2 × 2 grid of tonight's figures
- * (volunteers, permanent guests, on the list, temporary guests in), all without the +1.
+ * The list figures of the home: the total with a bar split by category (volunteers, permanent,
+ * temporary guests, the row dot colours of the Guest List), one tile per category, then the
+ * temporary guests already in with their progress. [fill] lets the tiles take the free height.
  */
 @Composable
-fun BilleterieEveningCard(tonight: BilleterieTonight, size: HomeSize, modifier: Modifier = Modifier) {
+fun BilleterieListStatsCard(tonight: BilleterieTonight, modifier: Modifier = Modifier, fill: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     val ok = positiveColor()
-    val ring = if (size == HomeSize.Tablet) 88.dp else 96.dp
-    val labelSize = if (size == HomeSize.Tablet) 12.sp else 13.sp
-    Column(modifier.homeCard().padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(Res.string.billetterie_evening_view), fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text(stringResource(Res.string.billetterie_without_plus_one), fontSize = 13.sp, color = scheme.onSurfaceVariant)
+    val total = tonight.onList
+    Column(modifier.homeCard(RoundedCornerShape(24.dp)).padding(horizontal = 26.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            RollingNumber(total, style = TextStyle(fontSize = 60.sp, lineHeight = 60.sp, letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold, color = scheme.onSurface)
+            Text(stringResource(Res.string.billetterie_on_list_tonight), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(bottom = 8.dp))
+            Spacer(Modifier.weight(1f))
+            if (tonight.companions > 0) {
+                Text(stringResource(Res.string.billetterie_companions_possible, tonight.companions), fontSize = 13.sp, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 10.dp))
+            }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            val progress = animatedProgress(if (tonight.temporaryTotal == 0) 0f else tonight.temporaryEntered.toFloat() / tonight.temporaryTotal)
-            val track = scheme.outlineVariant.copy(alpha = 0.35f)
-            Box(Modifier.size(ring), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 10.dp.toPx()
-                    val inset = stroke / 2
-                    val arc = Size(this.size.width - stroke, this.size.height - stroke)
-                    drawArc(track, -90f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
-                    if (progress > 0f) drawArc(ok, -90f, 360f * progress, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
-                }
-                Row(verticalAlignment = Alignment.Bottom) {
-                    RollingNumber(tonight.temporaryEntered, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = scheme.onSurface)
-                    Text("/${tonight.temporaryTotal}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
+        val parts = listOf(tonight.volunteersOnList to BilleterieDotColors.Volunteer, tonight.permanent to BilleterieDotColors.Permanent, tonight.temporaryTotal to BilleterieDotColors.Temporary)
+        Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(8.dp)), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (total == 0) {
+                Box(Modifier.fillMaxSize().background(scheme.outlineVariant.copy(alpha = 0.35f)))
+            } else {
+                parts.filter { it.first > 0 }.forEach { (n, c) ->
+                    val w by androidx.compose.animation.core.animateFloatAsState(n.toFloat(), androidx.compose.animation.core.tween(600), label = "statSeg")
+                    Box(Modifier.weight(w.coerceAtLeast(0.01f)).fillMaxSize().background(c))
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row {
-                    EveningFigure(tonight.volunteersOnList.toString(), stringResource(Res.string.billetterie_stat_volunteers), labelSize, null, Modifier.weight(1f))
-                    EveningFigure(tonight.permanent.toString(), stringResource(Res.string.billetterie_stat_permanent), labelSize, null, Modifier.weight(1f))
-                }
-                Row {
-                    EveningFigure(tonight.onList.toString(), stringResource(Res.string.billetterie_stat_on_list), labelSize, null, Modifier.weight(1f))
-                    EveningFigure(
-                        "${tonight.temporaryEntered} / ${tonight.temporaryTotal}",
-                        stringResource(if (size == HomeSize.Tablet) Res.string.billetterie_temp_short_label else Res.string.billetterie_stat_temp_entered),
-                        labelSize,
-                        ok,
-                        Modifier.weight(1f),
-                    )
-                }
+        }
+        Row(
+            Modifier.fillMaxWidth().then(if (fill) Modifier.weight(1f) else Modifier.height(116.dp)),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            StatTile(tonight.volunteersOnList, stringResource(Res.string.billetterie_stat_volunteers), BilleterieDotColors.Volunteer, Modifier.weight(1f))
+            StatTile(tonight.permanent, stringResource(Res.string.billetterie_stat_permanent), BilleterieDotColors.Permanent, Modifier.weight(1f))
+            StatTile(tonight.temporaryTotal, stringResource(Res.string.billetterie_filter_temporary), BilleterieDotColors.Temporary, Modifier.weight(1f))
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(adminFieldColor()).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(stringResource(Res.string.billetterie_stat_temp_entered), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(bottom = 3.dp))
+                RollingNumber(tonight.temporaryEntered, style = TextStyle(fontSize = 26.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold, color = ok)
+                Text(" / ${tonight.temporaryTotal}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+            }
+            val progress = animatedProgress(if (tonight.temporaryTotal == 0) 0f else tonight.temporaryEntered.toFloat() / tonight.temporaryTotal)
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(scheme.outlineVariant.copy(alpha = 0.35f))) {
+                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(ok))
             }
         }
     }
 }
 
 @Composable
-private fun EveningFigure(value: String, label: String, labelSize: TextUnit, color: Color?, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = color ?: MaterialTheme.colorScheme.onSurface, style = TextStyle(fontFeatureSettings = "tnum"))
-        Text(label, fontSize = labelSize, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun StatTile(value: Int, label: String, dot: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(adminFieldColor()).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+    ) {
+        RollingNumber(value, style = TextStyle(fontSize = 48.sp, lineHeight = 48.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(dot))
+            Text(label, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** The dot colours of the Guest List rows, reused by the home figures. */
+object BilleterieDotColors {
+    val Volunteer = Color(0xFF7FA8FF)
+    val Permanent = Color(0xFFB79CFF)
+    val Temporary = Color(0xFFF2A65A)
+}
+
+/** The clock on one line: a big time, then the date and the evening's end beside it. */
+@Composable
+fun BilleterieInlineClock(settingsManager: SettingsManager, modifier: Modifier = Modifier) {
+    val zone = GuestListDefaultZoneId
+    val offsetHours = remember(settingsManager) { settingsManager.getDateChangeOffsetHours() }
+    val timePattern = settingsManager.getTimeFormat()
+    val today = rememberGuestListEffectiveToday(zone = zone, offsetHours = offsetHours)
+    var now by remember { mutableStateOf(ZonedDateTime.now(zone)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = ZonedDateTime.now(zone)
+            delay(1_000L)
+        }
+    }
+    val locale = Locale.getDefault()
+    val time = remember(now.hour, now.minute, timePattern, locale) {
+        runCatching { now.format(DateTimeFormatter.ofPattern(timePattern, locale)) }.getOrElse { now.format(DateTimeFormatter.ofPattern("HH:mm")) }
+    }
+    val date = remember(today, locale) { today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale)).replaceFirstChar { it.uppercase() } }
+    val scheme = MaterialTheme.colorScheme
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        Text(time, style = TextStyle(fontSize = 58.sp, lineHeight = 58.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum", color = scheme.onSurface))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(date, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (offsetHours > 0) {
+                Text(stringResource(Res.string.billetterie_evening_until, today.dayOfMonth, offsetHours), fontSize = 13.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** One of the three action cards of the wide homes: Scanner (in colour), Guest List, Caisse. */
+@Composable
+fun BilleterieActionCard(title: String, subtitle: String, icon: ImageVector, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, accentTile: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        modifier
+            .adminPress(interaction, pressedScale = 0.98f, hoverScale = 1.015f)
+            .then(if (primary) Modifier.clip(shape).background(scheme.primary) else Modifier.homeCard(shape))
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .padding(horizontal = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        val tileBg = when {
+            primary -> Color.White.copy(alpha = 0.3f)
+            accentTile -> scheme.primaryContainer
+            else -> adminFieldColor()
+        }
+        val tint = when {
+            primary -> scheme.onPrimary
+            accentTile -> scheme.onPrimaryContainer
+            else -> scheme.onSurface
+        }
+        Box(Modifier.size(60.dp).clip(RoundedCornerShape(18.dp)).background(tileBg), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = if (primary) scheme.onPrimary else scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, fontSize = 14.sp, color = if (primary) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -455,7 +572,7 @@ private fun PhoneFigure(value: String, label: String, color: Color? = null) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun BilleterieCounterCard(viewModel: EventManagerViewModel, size: HomeSize, modifier: Modifier = Modifier) {
+fun BilleterieCounterCard(viewModel: EventManagerViewModel, size: HomeSize, modifier: Modifier = Modifier, fill: Boolean = false) {
     val platformContext = LocalPlatformContext.current
     val settings = remember(platformContext) { settingsManagerFor(platformContext) }
     val deviceId = remember(settings) { settings.getOrCreatePersistentDeviceId() }
@@ -566,38 +683,25 @@ fun BilleterieCounterCard(viewModel: EventManagerViewModel, size: HomeSize, modi
             }
             hint?.let { Text(peopleCounterHintMessage(it), fontSize = 12.sp, color = scheme.onSurfaceVariant) }
         }
-        HomeSize.Tablet -> Column(modifier.homeCard().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        HomeSize.Tablet, HomeSize.Desktop -> Column(modifier.homeCard(RoundedCornerShape(24.dp)).padding(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.billetterie_counter_title), fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                resetButton()
+                Text(stringResource(Res.string.billetterie_counter), fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 venuePicker()
+                resetButton()
             }
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                number(80.sp)
-                Text(stringResource(Res.string.billetterie_counter_in_room), fontSize = 14.sp, color = scheme.onSurfaceVariant)
+            Column(
+                (if (fill) Modifier.weight(1f) else Modifier.padding(vertical = 18.dp)).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                number(if (size == HomeSize.Desktop) 96.sp else 88.sp)
+                Text(stringResource(Res.string.billetterie_people_in_room), fontSize = 15.sp, color = scheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CounterButton("−", primary = false, enabled = canEdit, width = null, height = 84.dp, onTap = { adjust(-1) }, onHold = { adjust(-10) }, modifier = Modifier.weight(1f))
-                CounterButton("+", primary = true, enabled = canEdit, width = null, height = 84.dp, onTap = { adjust(1) }, onHold = { adjust(10) }, modifier = Modifier.weight(1f))
+                CounterButton("−", primary = false, enabled = canEdit, width = null, height = 76.dp, onTap = { adjust(-1) }, onHold = { adjust(-10) }, modifier = Modifier.weight(1f))
+                CounterButton("+", primary = true, enabled = canEdit, width = null, height = 76.dp, onTap = { adjust(1) }, onHold = { adjust(10) }, modifier = Modifier.weight(2f))
             }
-            CounterFooter(stringResource(Res.string.billetterie_counter_long_press).replace(" personnes", "").replace(" people", ""), priorityToggle)
-            hint?.let { Text(peopleCounterHintMessage(it), fontSize = 12.sp, color = scheme.onSurfaceVariant) }
-        }
-        HomeSize.Desktop -> Column(modifier.homeCard().padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.billetterie_counter_title), fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                resetButton()
-                venuePicker()
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CounterButton("−", primary = false, enabled = canEdit, width = 76.dp, height = 76.dp, onTap = { adjust(-1) }, onHold = { adjust(-10) })
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    number(72.sp)
-                    Text(stringResource(Res.string.billetterie_counter_in_room), fontSize = 14.sp, color = scheme.onSurfaceVariant)
-                }
-                CounterButton("+", primary = true, enabled = canEdit, width = 76.dp, height = 76.dp, onTap = { adjust(1) }, onHold = { adjust(10) })
-            }
-            CounterFooter(stringResource(Res.string.billetterie_counter_long_press), priorityToggle)
+            CounterFooter(stringResource(Res.string.billetterie_long_press_ten), priorityToggle)
             hint?.let { Text(peopleCounterHintMessage(it), fontSize = 12.sp, color = scheme.onSurfaceVariant) }
         }
     }
@@ -639,7 +743,7 @@ private fun CounterButton(
     ) {
         Text(
             label,
-            fontSize = 32.sp,
+            fontSize = if (height > 70.dp) 40.sp else 32.sp,
             fontWeight = FontWeight.Medium,
             color = (if (primary) scheme.onPrimary else scheme.onSurface).copy(alpha = if (enabled) 1f else 0.45f),
             textAlign = TextAlign.Center,

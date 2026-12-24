@@ -4437,4 +4437,25 @@
     <string name="billetterie_unique_uses_n">使用 %1$d 次入场 · 剩余 %2$d</string>
     <string name="billetterie_fact_companions">同伴</string>
     <string name="billetterie_companions_none">无</string>
+    <string name="billetterie_companions_possible">可带同伴 +%1$d</string>
+    <string name="billetterie_people_count">%1$d 人</string>
+    <string name="billetterie_internal_credits">内部积分</string>
+    <string name="billetterie_people_in_room">场内人数</string>
+    <string name="billetterie_long_press_ten">长按：±10</string>
+    <string name="billetterie_counter">计数器</string>
+    <string name="billetterie_entered_n">已入场 %1$d</string>
+    <string name="billetterie_not_yet_n">未入场 %1$d</string>
+    <string name="billetterie_webcam">摄像头</string>
+    <string name="billetterie_waiting_card">等待刷卡</string>
+    <string name="billetterie_no_code_hint">没有码？选择姓名即可打开其资料</string>
+    <string name="billetterie_pause">暂停</string>
+    <string name="billetterie_resume">继续</string>
+    <string name="billetterie_extra_person">额外人数</string>
+    <string name="billetterie_extra_people">额外人数</string>
+    <string name="billetterie_validate_extra">确认额外人员</string>
+    <string name="billetterie_validate_extras">确认 %1$d 位额外人员</string>
+    <string name="billetterie_how_many_people">包括 %1$s 共几人？</string>
+    <string name="billetterie_unique_left">剩余 %1$d 次单次入场</string>
+    <string name="billetterie_venue">场地</string>
+    <string name="billetterie_none">无</string>
 </resources>

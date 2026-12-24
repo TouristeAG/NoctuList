@@ -10,6 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.ui.use
 import com.eventmanager.app.data.models.Benefit
 import com.eventmanager.app.data.models.Guest
@@ -31,8 +35,25 @@ import kotlin.test.assertTrue
 /** Paints the billetterie verdicts and scanner. Set BILLETTERIE_RENDER_DIR to keep the pictures. */
 class BilletterieRenderTest {
 
+    /**
+     * Each picture on its own thread with a deadline: a delay() resumed by the coroutines timer
+     * thread can deadlock with ImageComposeScene's frame clock, and the run then hung for hours
+     * without a word. Now it fails, naming the picture.
+     */
     private fun render(name: String, width: Int, height: Int, dark: Boolean = true, content: @Composable () -> Unit) {
+        var error: Throwable? = null
+        val worker = Thread({
+            try { renderNow(name, width, height, dark, content) } catch (t: Throwable) { error = t }
+        }, "render-$name").apply { isDaemon = true; start() }
+        worker.join(90_000)
+        check(!worker.isAlive) { "$name: rendering hung (Compose frame clock deadlock)" }
+        error?.let { throw it }
+    }
+
+    private fun renderNow(name: String, width: Int, height: Int, dark: Boolean, content: @Composable () -> Unit) {
         val context = PlatformContext(Files.createTempDirectory("billetterie-render").toFile())
+        // Still pictures: the entrance and check animations raced Compose's frame clock and hung the run.
+        com.eventmanager.app.data.sync.settingsManagerFor(context).setPageAnimationsEnabled(false)
         val image = ImageComposeScene(width = width, height = height, density = Density(1f)) {
             CompositionLocalProvider(LocalPlatformContext provides context) {
                 EventManagerTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
@@ -44,7 +65,10 @@ class BilletterieRenderTest {
             scene.render(3_500_000_000L)
         }
         val bytes = image.encodeToData(EncodedImageFormat.PNG)!!.bytes
-        System.getenv("BILLETTERIE_RENDER_DIR")?.let { File(it, "$name.png").writeBytes(bytes) }
+        // A shared Gradle daemon does not pass a new environment variable to the test JVM, so the
+        // pictures always go to build/billetterie-renders (or BILLETTERIE_RENDER_DIR when it arrives).
+        val dir = File(System.getenv("BILLETTERIE_RENDER_DIR") ?: "build/billetterie-renders").apply { mkdirs() }
+        File(dir, "$name.png").writeBytes(bytes)
         assertTrue(bytes.size > 8_000, "$name looks empty")
     }
 
@@ -121,14 +145,35 @@ class BilletterieRenderTest {
                 Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(32.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp),
             ) {
-                BilleterieClock(settings, HomeSize.Desktop)
-                BilleterieScannerCard({}, HomeSize.Desktop)
-                BilleterieEveningCard(BilleterieTonight(permanent = 34, temporaryTotal = 22, temporaryEntered = 9, volunteersOnList = 61), HomeSize.Desktop)
-                androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-                    BilleterieDestinationCard("Guest List", "Tout le monde attendu ce soir", billeterieGuestListIcon(), true, {}, HomeSize.Desktop, Modifier.weight(1f), corner = "117 sur la liste")
-                    BilleterieDestinationCard("Caisse", "Ventes", billeteriePosIcon(), false, {}, HomeSize.Desktop, Modifier.weight(1f))
+                BilleterieInlineClock(settings)
+                androidx.compose.foundation.layout.Row(Modifier.height(116.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                    BilleterieActionCard("Scanner", "QR code ou carte NFC", Icons.Default.QrCodeScanner, true, {}, Modifier.weight(1.25f).fillMaxSize())
+                    BilleterieActionCard("Guest List", "117 personnes", billeterieGuestListIcon(), false, {}, Modifier.weight(1f).fillMaxSize(), accentTile = true)
+                    BilleterieActionCard("Caisse", "Crédits internes", billeteriePosIcon(), false, {}, Modifier.weight(1f).fillMaxSize())
                 }
+                BilleterieListStatsCard(BilleterieTonight(permanent = 34, temporaryTotal = 22, temporaryEntered = 9, volunteersOnList = 61, companions = 38), Modifier.fillMaxWidth())
             }
+        }
+        render("scanner-desktop", 1440, 900) {
+            com.eventmanager.app.ui.screens.DesktopBilleterieScanningScreen(
+                onBack = {}, cameraEnabled = false, onToggleCamera = {}, errorMessage = null,
+                nfcConnected = true, nfcReaderLabel = "ACS ACR122U", nfcReaderBusy = false,
+                cameraPreview = {}, guests = guests, volunteers = listOf(volunteer), includeTemporaryGuests = true,
+            )
+        }
+        render("scanner-phone", 400, 860) {
+            com.eventmanager.app.ui.screens.BilleterieScannerScanningScreen(
+                onBack = {}, cameraEnabled = false, onToggleCamera = {}, hasCameraPermission = true, cameraAvailable = true,
+                onRequestCameraPermission = {}, errorMessage = null, showNfcStrip = true, cameraPreview = {},
+                guests = guests, volunteers = listOf(volunteer), includeTemporaryGuests = true,
+            )
+        }
+        render("scanner-tablet", 1194, 834) {
+            com.eventmanager.app.ui.screens.BilleterieScannerScanningScreen(
+                onBack = {}, cameraEnabled = false, onToggleCamera = {}, hasCameraPermission = true, cameraAvailable = true,
+                onRequestCameraPermission = {}, errorMessage = null, showNfcStrip = true, cameraPreview = {},
+                guests = guests, volunteers = listOf(volunteer), includeTemporaryGuests = true,
+            )
         }
         render("search-results", 600, 400, dark = true) {
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(VerdictColors.Scanner)) {

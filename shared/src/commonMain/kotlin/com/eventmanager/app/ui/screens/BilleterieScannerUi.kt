@@ -94,9 +94,9 @@ sealed class BilleterieScanResult {
 }
 
 /**
- * The scanner on phones and tablets: always dark, the camera frame, the NFC line, tonight's
- * figure, and a name search for people without their code (choosing a name opens the verdict
- * as if scanned). Tablets put the search and the figures beside the camera.
+ * The scanner on phones and tablets (V3PhoneScanner board), in the app theme: the camera card,
+ * the NFC card and the name search at the bottom. Tablets put the camera and NFC cards side by
+ * side like the desktop. Choosing a name opens that person's fiche in the Guest List.
  */
 @Composable
 fun BilleterieScannerScanningScreen(
@@ -131,160 +131,85 @@ fun BilleterieScannerScanningScreen(
     val tonight = remember(guests, today) { billeterieTonight(guests, zone, today) }
     val pick: (ScannerMatch) -> Unit = { query = ""; onPickName(it) }
     val announceEnabled = viewModel?.announcementsBilleterieSendEnabled?.collectAsState()?.value == true
+    val cameraOn = cameraEnabled && hasCameraPermission && cameraAvailable
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(VerdictColors.Scanner),
-    ) {
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             val wide = maxWidth >= 840.dp
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(
-                        Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(VerdictColors.ScannerCard)
-                            .border(1.dp, VerdictColors.ScannerLine, CircleShape)
-                            .clickable(onClick = onBack),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back), tint = Color.White)
-                    }
-                    Text(
-                        stringResource(Res.string.billeterie_button_scanner),
-                        fontSize = if (wide) 26.sp else 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (viewModel != null) {
-                        FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.ScannerDarkTopEnd)
-                    }
-                    KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie, contentColor = Color.White)
-                }
-
-                val viewfinder: @Composable (Modifier) -> Unit = { m ->
-                    ScannerViewfinder(
-                        cameraOn = cameraEnabled && hasCameraPermission && cameraAvailable,
-                        onToggle = onToggleCamera,
-                        modifier = m,
-                        pauseHint = stringResource(Res.string.billetterie_tap_to_pause),
-                        bottomHint = if (wide) stringResource(Res.string.billetterie_present_code) else null,
-                        markSize = if (wide) 340.dp else 250.dp,
-                    ) {
-                        when {
-                            cameraEnabled && hasCameraPermission && cameraAvailable -> cameraPreview()
-                            !cameraEnabled -> ScannerViewfinderIdle(Icons.Default.QrCodeScanner, stringResource(Res.string.billeterie_scanner_tap_to_activate))
-                            else -> ScannerViewfinderIdle(Icons.Default.CameraAlt, stringResource(Res.string.camera_permission_title)) {
-                                Button(onClick = onRequestCameraPermission) { Text(stringResource(Res.string.grant_permission)) }
-                            }
-                        }
+            val idle: @Composable BoxScope.() -> Unit = {
+                when {
+                    !cameraEnabled -> ScannerCameraIdle(stringResource(Res.string.billeterie_scanner_tap_to_activate))
+                    else -> ScannerCameraIdle(stringResource(Res.string.camera_permission_title)) {
+                        Button(onClick = onRequestCameraPermission) { Text(stringResource(Res.string.grant_permission)) }
                     }
                 }
-                val nfc: @Composable () -> Unit = {
-                    if (showNfcStrip) {
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(VerdictColors.ScannerCard)
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Icon(Icons.Default.Nfc, contentDescription = null, tint = Color(0xFFD0BCFF), modifier = Modifier.size(22.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        stringResource(Res.string.billetterie_nfc_active),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                    )
-                                    Text(
-                                        stringResource(Res.string.billetterie_nfc_hint),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFFC9C3CF),
-                                    )
-                                }
-                                if (externalReaderBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFFD0BCFF))
-                            }
-                            nfcStatusFooter?.invoke()
-                        }
+            }
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = if (wide) 24.dp else 16.dp, vertical = if (wide) 16.dp else 8.dp),
+                verticalArrangement = Arrangement.spacedBy(if (wide) 18.dp else 12.dp),
+            ) {
+                ScannerScreenHeader(onBack = onBack, tempIn = tonight.temporaryEntered, tempTotal = tonight.temporaryTotal, compact = !wide) {
+                    if (announceEnabled && viewModel != null) {
+                        BilleterieHeaderCircle(Icons.Default.Campaign, stringResource(Res.string.announcement_button_label), { viewModel.openSendAnnouncementDialog() })
                     }
+                    if (viewModel != null) FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync)
+                    KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
                 }
-                val search: @Composable () -> Unit = {
-                    BilleterieSearchField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = stringResource(Res.string.billetterie_search_placeholder),
-                        dark = true,
-                        onDone = { hits.firstOrNull()?.let { pick(it.match) } },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                val results: @Composable () -> Unit = {
-                    BilleterieSearchResults(
-                        hits = hits,
-                        query = query,
-                        emptyText = stringResource(Res.string.billetterie_search_empty),
-                        onPick = pick,
-                        dark = true,
-                    )
-                }
-
                 if (wide) {
-                    Row(
-                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    ) {
-                        Column(Modifier.weight(1.2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            viewfinder(Modifier.fillMaxWidth().weight(1f))
-                            nfc()
-                            errorMessage?.let { ScannerErrorLine(it) }
-                        }
-                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            search()
-                            results()
-                            Text(
-                                stringResource(Res.string.billetterie_pick_name_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFC9C3CF),
-                                modifier = Modifier.padding(horizontal = 6.dp),
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        ScannerCameraCard(
+                            title = stringResource(Res.string.billetterie_camera),
+                            cameraOn = cameraOn,
+                            onToggle = onToggleCamera,
+                            modifier = Modifier.weight(1.1f).fillMaxHeight(),
+                            buttonBelow = false,
+                            idle = idle,
+                            preview = { cameraPreview() },
+                        )
+                        if (showNfcStrip) {
+                            ScannerNfcCard(
+                                connected = true,
+                                busy = externalReaderBusy,
+                                readerLabel = "",
+                                modifier = Modifier.weight(0.9f).fillMaxHeight(),
+                                footer = nfcStatusFooter,
                             )
-                            Spacer(Modifier.weight(1f))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                ScannerFigure(tonight.temporaryEntered, tonight.temporaryTotal, stringResource(Res.string.billetterie_temps_entered_lower), Modifier.weight(1f), accent = true)
-                                ScannerFigure(tonight.onList, null, stringResource(Res.string.billetterie_on_list_tonight), Modifier.weight(1f))
-                            }
-                            if (announceEnabled && viewModel != null) {
-                                ScannerAnnounceButton { viewModel.openSendAnnouncementDialog() }
-                            }
                         }
                     }
                 } else {
-                    Column(
-                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (query.isBlank()) {
-                            viewfinder(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 400.dp).aspectRatio(0.9f, matchHeightConstraintsFirst = false))
-                            nfc()
-                            errorMessage?.let { ScannerErrorLine(it) }
-                            Spacer(Modifier.weight(1f))
-                        } else {
-                            Spacer(Modifier.weight(1f))
-                            results()
+                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ScannerCameraCard(
+                            title = stringResource(Res.string.billetterie_camera),
+                            cameraOn = cameraOn,
+                            onToggle = onToggleCamera,
+                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                            previewHeight = 330.dp,
+                            buttonBelow = false,
+                            idle = idle,
+                            preview = { cameraPreview() },
+                        )
+                        if (showNfcStrip) {
+                            ScannerNfcCard(
+                                connected = true,
+                                busy = externalReaderBusy,
+                                readerLabel = "",
+                                compact = true,
+                                compactTitle = stringResource(Res.string.billetterie_nfc_active),
+                                compactHint = stringResource(Res.string.billetterie_nfc_hint),
+                                footer = nfcStatusFooter,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
-                        search()
-                        Spacer(Modifier.height(8.dp))
                     }
                 }
+                errorMessage?.let { ScannerErrorLine(it) }
+                ScannerSearchBar(
+                    query = query,
+                    onQuery = { query = it },
+                    hits = hits,
+                    onPick = pick,
+                    pill = !wide,
+                )
             }
         }
     }

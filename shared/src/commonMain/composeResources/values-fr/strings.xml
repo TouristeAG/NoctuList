@@ -4460,4 +4460,25 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_unique_uses_n">Utilise %1$d entrées · il en restera %2$d</string>
     <string name="billetterie_fact_companions">Personnes accompagnantes</string>
     <string name="billetterie_companions_none">Aucune</string>
+    <string name="billetterie_companions_possible">+%1$d accompagnant·e·s possibles</string>
+    <string name="billetterie_people_count">%1$d personnes</string>
+    <string name="billetterie_internal_credits">Crédits internes</string>
+    <string name="billetterie_people_in_room">personnes dans la salle</string>
+    <string name="billetterie_long_press_ten">Appui long : ±10</string>
+    <string name="billetterie_counter">Compteur</string>
+    <string name="billetterie_entered_n">%1$d entré·e·s</string>
+    <string name="billetterie_not_yet_n">%1$d pas encore</string>
+    <string name="billetterie_webcam">Webcam</string>
+    <string name="billetterie_waiting_card">En attente d’une carte</string>
+    <string name="billetterie_no_code_hint">Pas de code ? Choisir le nom ouvre sa fiche</string>
+    <string name="billetterie_pause">Pause</string>
+    <string name="billetterie_resume">Reprendre</string>
+    <string name="billetterie_extra_person">personne en plus</string>
+    <string name="billetterie_extra_people">personnes en plus</string>
+    <string name="billetterie_validate_extra">Valider la personne en plus</string>
+    <string name="billetterie_validate_extras">Valider les %1$d personnes en plus</string>
+    <string name="billetterie_how_many_people">Combien de personnes, %1$s compris·e ?</string>
+    <string name="billetterie_unique_left">%1$d entrées uniques restantes</string>
+    <string name="billetterie_venue">Lieu</string>
+    <string name="billetterie_none">Aucun</string>
 </resources>

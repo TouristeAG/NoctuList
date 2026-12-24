@@ -1442,7 +1442,7 @@ private data class VolunteerAccessEntry(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TemporaryGuestsTimelineDialog(
+internal fun TemporaryGuestsTimelineDialog(
     guests: List<Guest>,
     volunteers: List<Volunteer>,
     jobs: List<Job>,

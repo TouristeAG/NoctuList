@@ -13,4 +13,6 @@ expect fun BilleterieScannerScreen(
     onBack: () -> Unit,
     onConfirmEntry: (Job, Int) -> Unit,
     viewModel: EventManagerViewModel? = null,
+    /** A name picked in the scanner search: open that person's fiche in the Guest List. */
+    onOpenFiche: ((com.eventmanager.app.ui.components.ScannerMatch) -> Unit)? = null,
 )

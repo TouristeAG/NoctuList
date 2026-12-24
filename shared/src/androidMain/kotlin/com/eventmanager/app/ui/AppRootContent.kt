@@ -896,6 +896,10 @@ actual fun AppRootContent(
                                 viewModel.markBenefitAsUsed(job, selectedInvites)
                             },
                             viewModel = viewModel,
+                            onOpenFiche = { match ->
+                                com.eventmanager.app.ui.screens.billetterie.BilleteriePendingFiche.match = match
+                                billeterieSection = "guests"
+                            },
                         )
                     }
                     else -> {
@@ -968,6 +972,22 @@ actual fun AppRootContent(
                                     onOpenScanner = {
                                         billeterieScannerReturnSection = "guests"
                                         billeterieSection = "scanner"
+                                    },
+                                    historyDialog = { onPick, onDismiss ->
+                                        val historyJobs by viewModel.jobs.collectAsState()
+                                        val historyConfigs by viewModel.jobTypeConfigs.collectAsState()
+                                        com.eventmanager.app.ui.screens.TemporaryGuestsTimelineDialog(
+                                            guests = doorGuests,
+                                            volunteers = doorVolunteers,
+                                            jobs = historyJobs,
+                                            jobTypeConfigs = historyConfigs,
+                                            onGuestClick = onPick,
+                                            onVolunteerEntryClick = { volunteerId ->
+                                                doorGuests.firstOrNull { it.isVolunteerBenefit && it.volunteerId == volunteerId }?.let(onPick) ?: onDismiss()
+                                            },
+                                            onDismiss = onDismiss,
+                                            temporaryFeaturesEnabled = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel).enabled,
+                                        )
                                     },
                                 )
                                 if (dockSyncPillToCorner) {

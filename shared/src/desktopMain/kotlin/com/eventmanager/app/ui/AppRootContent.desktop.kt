@@ -1475,6 +1475,10 @@ private fun DesktopBilleterieFlow(
                     onBack = { section = scannerReturnSection },
                     onConfirmEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
                     viewModel = viewModel,
+                    onOpenFiche = { match ->
+                        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingFiche.match = match
+                        section = BilleterieSection.GuestList.name
+                    },
                 )
             }
             BilleterieSection.Pos.name -> {
@@ -1531,6 +1535,18 @@ private fun DesktopBilleterieFlow(
                             onOpenScanner = {
                                 scannerReturnSection = BilleterieSection.GuestList.name
                                 section = BilleterieSection.Scanner.name
+                            },
+                            historyDialog = { onPick, onDismiss ->
+                                val historyContext = com.eventmanager.app.platform.LocalPlatformContext.current
+                                val historyOffset = remember(historyContext) { com.eventmanager.app.data.sync.settingsManagerFor(historyContext).getDateChangeOffsetHours() }
+                                com.eventmanager.app.ui.screens.DesktopTemporaryGuestsTimelineDialog(
+                                    guests = doorGuests,
+                                    zone = com.eventmanager.app.ui.utils.GuestListDefaultZoneId,
+                                    offsetHours = historyOffset,
+                                    onGuestClick = onPick,
+                                    onDismiss = onDismiss,
+                                    temporaryFeaturesEnabled = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel).enabled,
+                                )
                             },
                         )
                     }
