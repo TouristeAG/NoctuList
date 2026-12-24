@@ -4405,4 +4405,25 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="welcome_update_available">Version %1$s available</string>
     <string name="welcome_update_installed">Installed: %1$s</string>
     <string name="welcome_update_install">Install</string>
+    <string name="benefits_info_enabled">Show volunteer benefits</string>
+    <string name="benefits_info_edit">Edit the text</string>
+    <string name="benefits_info_title">Volunteer benefits</string>
+    <string name="benefits_info_too_large">The text is too long to be saved.</string>
+    <string name="richdoc_undo">Undo</string>
+    <string name="richdoc_redo">Redo</string>
+    <string name="richdoc_style">Style</string>
+    <string name="richdoc_style_title">Title</string>
+    <string name="richdoc_style_subtitle">Subtitle</string>
+    <string name="richdoc_style_body">Text</string>
+    <string name="richdoc_style_small">Small</string>
+    <string name="richdoc_size">Size</string>
+    <string name="richdoc_strike">Strikethrough</string>
+    <string name="richdoc_color">Text colour</string>
+    <string name="richdoc_color_default">Default</string>
+    <string name="richdoc_numbered">Numbered list</string>
+    <string name="richdoc_link">Link</string>
+    <string name="richdoc_link_text">Text</string>
+    <string name="richdoc_link_url">Address</string>
+    <string name="richdoc_link_remove">Remove the link</string>
+    <string name="richdoc_link_invalid">This address cannot be used.</string>
 </resources>

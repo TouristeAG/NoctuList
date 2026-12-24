@@ -4384,4 +4384,25 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="welcome_update_available">Versio %1$s praesto est</string>
     <string name="welcome_update_installed">Installata: %1$s</string>
     <string name="welcome_update_install">Installa</string>
+    <string name="benefits_info_enabled">Commoda voluntariorum ostendere</string>
+    <string name="benefits_info_edit">Textum mutare</string>
+    <string name="benefits_info_title">Commoda voluntariorum</string>
+    <string name="benefits_info_too_large">Textus longior est quam ut servetur.</string>
+    <string name="richdoc_undo">Revocare</string>
+    <string name="richdoc_redo">Restituere</string>
+    <string name="richdoc_style">Forma</string>
+    <string name="richdoc_style_title">Titulus</string>
+    <string name="richdoc_style_subtitle">Subtitulus</string>
+    <string name="richdoc_style_body">Textus</string>
+    <string name="richdoc_style_small">Parvum</string>
+    <string name="richdoc_size">Magnitudo</string>
+    <string name="richdoc_strike">Transfixum</string>
+    <string name="richdoc_color">Color textus</string>
+    <string name="richdoc_color_default">Solitum</string>
+    <string name="richdoc_numbered">Index numeratus</string>
+    <string name="richdoc_link">Nexus</string>
+    <string name="richdoc_link_text">Textus</string>
+    <string name="richdoc_link_url">Inscriptio</string>
+    <string name="richdoc_link_remove">Nexum removere</string>
+    <string name="richdoc_link_invalid">Haec inscriptio adhiberi non potest.</string>
 </resources>

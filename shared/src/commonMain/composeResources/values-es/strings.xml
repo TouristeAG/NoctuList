@@ -4379,4 +4379,25 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="welcome_update_available">Versión %1$s disponible</string>
     <string name="welcome_update_installed">Instalada: %1$s</string>
     <string name="welcome_update_install">Instalar</string>
+    <string name="benefits_info_enabled">Mostrar las ventajas para voluntarios</string>
+    <string name="benefits_info_edit">Editar el texto</string>
+    <string name="benefits_info_title">Ventajas para voluntarios</string>
+    <string name="benefits_info_too_large">El texto es demasiado largo para guardarlo.</string>
+    <string name="richdoc_undo">Deshacer</string>
+    <string name="richdoc_redo">Rehacer</string>
+    <string name="richdoc_style">Estilo</string>
+    <string name="richdoc_style_title">Título</string>
+    <string name="richdoc_style_subtitle">Subtítulo</string>
+    <string name="richdoc_style_body">Texto</string>
+    <string name="richdoc_style_small">Pequeño</string>
+    <string name="richdoc_size">Tamaño</string>
+    <string name="richdoc_strike">Tachado</string>
+    <string name="richdoc_color">Color del texto</string>
+    <string name="richdoc_color_default">Predeterminado</string>
+    <string name="richdoc_numbered">Lista numerada</string>
+    <string name="richdoc_link">Enlace</string>
+    <string name="richdoc_link_text">Texto</string>
+    <string name="richdoc_link_url">Dirección</string>
+    <string name="richdoc_link_remove">Quitar el enlace</string>
+    <string name="richdoc_link_invalid">Esta dirección no se puede usar.</string>
 </resources>

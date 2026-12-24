@@ -4379,4 +4379,25 @@
     <string name="welcome_update_available">版本 %1$s 可用</string>
     <string name="welcome_update_installed">已安装：%1$s</string>
     <string name="welcome_update_install">安装</string>
+    <string name="benefits_info_enabled">显示志愿者福利</string>
+    <string name="benefits_info_edit">编辑文本</string>
+    <string name="benefits_info_title">志愿者福利</string>
+    <string name="benefits_info_too_large">文本太长，无法保存。</string>
+    <string name="richdoc_undo">撤销</string>
+    <string name="richdoc_redo">重做</string>
+    <string name="richdoc_style">样式</string>
+    <string name="richdoc_style_title">标题</string>
+    <string name="richdoc_style_subtitle">副标题</string>
+    <string name="richdoc_style_body">正文</string>
+    <string name="richdoc_style_small">小号</string>
+    <string name="richdoc_size">字号</string>
+    <string name="richdoc_strike">删除线</string>
+    <string name="richdoc_color">文字颜色</string>
+    <string name="richdoc_color_default">默认</string>
+    <string name="richdoc_numbered">编号列表</string>
+    <string name="richdoc_link">链接</string>
+    <string name="richdoc_link_text">文本</string>
+    <string name="richdoc_link_url">地址</string>
+    <string name="richdoc_link_remove">移除链接</string>
+    <string name="richdoc_link_invalid">无法使用此地址。</string>
 </resources>
