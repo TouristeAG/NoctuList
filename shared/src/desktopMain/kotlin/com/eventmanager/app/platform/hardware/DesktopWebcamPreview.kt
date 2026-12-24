@@ -63,6 +63,8 @@ fun DesktopWebcamQrScanView(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     showControls: Boolean = true,
+    /** Fill the whole parent (cropped), as in the Billetterie scanner card, instead of a 4:3 box. */
+    fill: Boolean = false,
 ) {
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -198,10 +200,11 @@ fun DesktopWebcamQrScanView(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 200.dp, max = 360.dp)
-                .aspectRatio(4f / 3f)
-                .clip(RoundedCornerShape(18.dp))
+                .then(
+                    if (fill) Modifier.fillMaxSize()
+                    else Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 360.dp).aspectRatio(4f / 3f)
+                )
+                .clip(RoundedCornerShape(if (fill) 0.dp else 18.dp))
                 .background(Color(0xFF101114)),
             contentAlignment = Alignment.Center
         ) {
@@ -214,7 +217,7 @@ fun DesktopWebcamQrScanView(
                 )
                 QrViewfinder(
                     color = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.fillMaxHeight(0.62f).aspectRatio(1f),
+                    modifier = Modifier.fillMaxHeight(if (fill) 0.5f else 0.62f).aspectRatio(1f),
                 )
             } else {
                 Column(
@@ -230,7 +233,7 @@ fun DesktopWebcamQrScanView(
                 }
             }
         }
-        if (showControls) {
+        if (showControls && !fill) {
             Text(
                 text = status ?: openingMsg,
                 style = MaterialTheme.typography.bodyMedium,

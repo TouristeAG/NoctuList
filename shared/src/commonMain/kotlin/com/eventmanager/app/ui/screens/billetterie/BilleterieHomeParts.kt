@@ -105,7 +105,7 @@ private val Card = RoundedCornerShape(22.dp)
 
 @Composable
 private fun Modifier.homeCard(shape: RoundedCornerShape = Card): Modifier =
-    this.clip(shape).background(adminCardColor()).border(1.dp, adminBorderColor(), shape)
+    this.clip(shape).background(billeterieHomeCardColor()).border(1.dp, adminBorderColor(), shape)
 
 /** A 44 (tablet 48) round button of the header. */
 @Composable

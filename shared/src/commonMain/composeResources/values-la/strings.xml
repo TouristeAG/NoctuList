@@ -4438,7 +4438,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_temp_short_label">Temp. intus</string>
     <string name="billetterie_on_list_tonight">in indice</string>
     <string name="billetterie_temps_entered_lower">hospites temporarii intus</string>
-    <string name="billetterie_unique_how_many_extra">Quot homines cum %1$s intrant?</string>
+    <string name="billetterie_unique_how_many_extra">Quot omnino cum %1$s intrant?</string>
     <string name="billetterie_unique_uses_n">%1$d introitus adhibet · %2$d manebunt</string>
     <string name="billetterie_fact_companions">Comites</string>
     <string name="billetterie_companions_none">Nulli</string>
@@ -4463,4 +4463,15 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_unique_left">%1$d introitus singuli manent</string>
     <string name="billetterie_venue">Locus</string>
     <string name="billetterie_none">Nullum</string>
+    <string name="billetterie_companion_word">comes</string>
+    <string name="billetterie_companions_word">comites</string>
+    <string name="billetterie_covered_by_plus">Ex quibus %1$d per +%1$d, sine introitu</string>
+    <string name="billetterie_click_camera_on">Hic preme ut cameram accendas</string>
+    <string name="billetterie_entered_tag">Iam intus</string>
+    <string name="billetterie_lists_tonight">Indices temporarii huius noctis</string>
+    <string name="billetterie_no_lists_tonight">Nullus index temporarius hac nocte</string>
+    <string name="billetterie_accesses_tonight">Aditus speciales huius noctis</string>
+    <string name="billetterie_no_accesses_tonight">Nemo aditum specialem hac nocte habet</string>
+    <string name="billetterie_person_one">1 persona</string>
+    <string name="billetterie_entered_one">1 intus</string>
 </resources>

@@ -47,6 +47,17 @@ object ProfilePhotoImageCache {
         return revisionFlows.getOrPut(key) { MutableStateFlow(0L) }
     }
 
+    /** The bytes already in memory for this photo, without waiting (null when not loaded yet). */
+    fun peekMemory(url: String, quality: ProfilePhotoDisplayQuality, storagePath: String = ""): ByteArray? {
+        val cacheId = url.trim().ifBlank { storagePath.trim() }
+        if (cacheId.isBlank() || !mutex.tryLock()) return null
+        return try {
+            memory[memoryKey(cacheId, quality)]
+        } finally {
+            mutex.unlock()
+        }
+    }
+
     suspend fun load(
         platformContext: PlatformContext,
         url: String,

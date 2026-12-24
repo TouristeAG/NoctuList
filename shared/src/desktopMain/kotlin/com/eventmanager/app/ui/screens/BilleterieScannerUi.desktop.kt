@@ -106,7 +106,8 @@ fun DesktopBilleterieScanningScreen(
                 cameraOn = cameraEnabled,
                 onToggle = onToggleCamera,
                 modifier = Modifier.weight(1.1f).fillMaxHeight(),
-                idle = { ScannerCameraIdle(stringResource(Res.string.desktop_qr_point_at_code)) },
+                buttonBelow = false,
+                idle = { ScannerCameraIdle(stringResource(Res.string.billetterie_click_camera_on)) },
                 preview = { cameraPreview() },
             )
             ScannerNfcCard(

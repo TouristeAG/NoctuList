@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.ui.use
@@ -135,23 +136,46 @@ class BilletterieRenderTest {
             BilleteriePendingFiche.match = com.eventmanager.app.ui.components.ScannerMatch.GuestMatch(guests.first())
             BilleterieDoorGuestList(guests = guests, volunteers = listOf(volunteer), viewModel = null, onOpenScanner = {})
         }
+        render("door-list-desktop-none", 1440, 900) {
+            BilleterieDoorGuestList(guests = guests, volunteers = listOf(volunteer), viewModel = null, onOpenScanner = {})
+        }
         render("door-list-phone", 400, 860) {
             BilleterieDoorGuestList(guests = guests, volunteers = listOf(volunteer), viewModel = null, onOpenScanner = {})
         }
-        render("home-parts-desktop", 900, 860) {
+        render("home-desktop", 1440, 900) {
             val ctx = LocalPlatformContext.current
             val settings = androidx.compose.runtime.remember { com.eventmanager.app.data.sync.settingsManagerFor(ctx) }
-            androidx.compose.foundation.layout.Column(
-                Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(32.dp),
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp),
-            ) {
-                BilleterieInlineClock(settings)
-                androidx.compose.foundation.layout.Row(Modifier.height(116.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-                    BilleterieActionCard("Scanner", "QR code ou carte NFC", Icons.Default.QrCodeScanner, true, {}, Modifier.weight(1.25f).fillMaxSize())
-                    BilleterieActionCard("Guest List", "117 personnes", billeterieGuestListIcon(), false, {}, Modifier.weight(1f).fillMaxSize(), accentTile = true)
-                    BilleterieActionCard("Caisse", "Crédits internes", billeteriePosIcon(), false, {}, Modifier.weight(1f).fillMaxSize())
+            val backstage = VenueAccess("a1", "Refuge", "Backstage")
+            val loge = VenueAccess("a2", "Refuge", "Loge")
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(start = 32.dp, end = 32.dp, top = 80.dp, bottom = 28.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                    BilleterieClockCard(settings, Modifier.fillMaxHeight())
+                    androidx.compose.foundation.layout.Column(Modifier.weight(1f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp, androidx.compose.ui.Alignment.CenterVertically)) {
+                        BilleterieSearchField("", {}, "Chercher un nom", height = 58.dp, modifier = Modifier.fillMaxWidth())
+                        VenueSegments(listOf("Tous les lieux" to null, "Refuge" to "Refuge", "Le Romandie" to "Romandie"), null) {}
+                    }
                 }
-                BilleterieListStatsCard(BilleterieTonight(permanent = 34, temporaryTotal = 22, temporaryEntered = 9, volunteersOnList = 61, companions = 38), Modifier.fillMaxWidth())
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                    BilleterieActionCard("Scanner", "QR code, carte ou nom", Icons.Default.QrCodeScanner, true, {}, Modifier.weight(1.25f).fillMaxSize())
+                    BilleterieActionCard("Guest List", "117 personnes", billeterieGuestListIcon(), false, {}, Modifier.weight(1f).fillMaxSize(), accentTile = true)
+                    BilleterieActionCard("POS", "Crédits internes", billeteriePosIcon(), false, {}, Modifier.weight(1f).fillMaxSize())
+                }
+                androidx.compose.foundation.layout.Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                    androidx.compose.foundation.layout.Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                        BilleterieCompactStatsCard(BilleterieTonight(permanent = 34, temporaryTotal = 22, temporaryEntered = 9, volunteersOnList = 61, companions = 38), Modifier.fillMaxWidth())
+                        BilleterieTonightListsCard(
+                            listOf(BilleterieTonightList("Nova Lux", 3, 8), BilleterieTonightList("DJ Kalia", 1, 4), BilleterieTonightList("Presse", 5, 5)),
+                            {}, Modifier.fillMaxWidth().weight(1f),
+                        )
+                    }
+                    androidx.compose.foundation.layout.Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                        Box(Modifier.fillMaxWidth().height(330.dp).billeterieHomeCard())
+                        BilleterieTonightAccessesCard(
+                            listOf(BilleterieTonightAccess(backstage, 6, 2), BilleterieTonightAccess(loge, 1, 0)),
+                            Modifier.fillMaxWidth().weight(1f),
+                        )
+                    }
+                }
             }
         }
         render("scanner-desktop", 1440, 900) {

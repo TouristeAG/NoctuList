@@ -4459,7 +4459,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_temp_short_label">Temp. in</string>
     <string name="billetterie_on_list_tonight">on the list</string>
     <string name="billetterie_temps_entered_lower">temporary guests in</string>
-    <string name="billetterie_unique_how_many_extra">How many people come in with %1$s?</string>
+    <string name="billetterie_unique_how_many_extra">How many people come with %1$s in total?</string>
     <string name="billetterie_unique_uses_n">Uses %1$d entries · %2$d left after</string>
     <string name="billetterie_fact_companions">Companions</string>
     <string name="billetterie_companions_none">None</string>
@@ -4484,4 +4484,15 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_unique_left">%1$d single entries left</string>
     <string name="billetterie_venue">Venue</string>
     <string name="billetterie_none">None</string>
+    <string name="billetterie_companion_word">companion</string>
+    <string name="billetterie_companions_word">companions</string>
+    <string name="billetterie_covered_by_plus">%1$d of them with their +%1$d, no entry used</string>
+    <string name="billetterie_click_camera_on">Click here to turn the webcam on</string>
+    <string name="billetterie_entered_tag">Already in</string>
+    <string name="billetterie_lists_tonight">Temporary lists tonight</string>
+    <string name="billetterie_no_lists_tonight">No temporary list tonight</string>
+    <string name="billetterie_accesses_tonight">Special access tonight</string>
+    <string name="billetterie_no_accesses_tonight">Nobody has a special access tonight</string>
+    <string name="billetterie_person_one">1 person</string>
+    <string name="billetterie_entered_one">1 in</string>
 </resources>

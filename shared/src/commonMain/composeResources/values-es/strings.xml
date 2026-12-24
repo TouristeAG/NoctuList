@@ -4433,7 +4433,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_temp_short_label">Temp. dentro</string>
     <string name="billetterie_on_list_tonight">en la lista</string>
     <string name="billetterie_temps_entered_lower">temporales dentro</string>
-    <string name="billetterie_unique_how_many_extra">¿Cuántas personas entran con %1$s?</string>
+    <string name="billetterie_unique_how_many_extra">¿Cuántas personas acompañan a %1$s en total?</string>
     <string name="billetterie_unique_uses_n">Usa %1$d entradas · quedarán %2$d</string>
     <string name="billetterie_fact_companions">Acompañantes</string>
     <string name="billetterie_companions_none">Ninguno</string>
@@ -4458,4 +4458,15 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_unique_left">%1$d entradas únicas restantes</string>
     <string name="billetterie_venue">Lugar</string>
     <string name="billetterie_none">Ninguno</string>
+    <string name="billetterie_companion_word">acompañante</string>
+    <string name="billetterie_companions_word">acompañantes</string>
+    <string name="billetterie_covered_by_plus">%1$d con su +%1$d, sin usar entrada</string>
+    <string name="billetterie_click_camera_on">Haz clic aquí para encender la cámara</string>
+    <string name="billetterie_entered_tag">Ya dentro</string>
+    <string name="billetterie_lists_tonight">Listas temporales de esta noche</string>
+    <string name="billetterie_no_lists_tonight">No hay listas temporales esta noche</string>
+    <string name="billetterie_accesses_tonight">Accesos especiales de esta noche</string>
+    <string name="billetterie_no_accesses_tonight">Nadie tiene acceso especial esta noche</string>
+    <string name="billetterie_person_one">1 persona</string>
+    <string name="billetterie_entered_one">1 dentro</string>
 </resources>

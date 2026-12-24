@@ -4438,7 +4438,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="billetterie_temp_short_label">अस्थायी अंदर</string>
     <string name="billetterie_on_list_tonight">सूची में</string>
     <string name="billetterie_temps_entered_lower">अस्थायी अतिथि अंदर</string>
-    <string name="billetterie_unique_how_many_extra">%1$s के साथ कितने लोग आ रहे हैं?</string>
+    <string name="billetterie_unique_how_many_extra">%1$s के साथ कुल कितने लोग आ रहे हैं?</string>
     <string name="billetterie_unique_uses_n">%1$d प्रवेश उपयोग · %2$d बचेंगे</string>
     <string name="billetterie_fact_companions">साथी</string>
     <string name="billetterie_companions_none">कोई नहीं</string>
@@ -4463,4 +4463,15 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="billetterie_unique_left">%1$d एकल प्रवेश बचे</string>
     <string name="billetterie_venue">स्थान</string>
     <string name="billetterie_none">कोई नहीं</string>
+    <string name="billetterie_companion_word">साथी</string>
+    <string name="billetterie_companions_word">साथी</string>
+    <string name="billetterie_covered_by_plus">इनमें से %1$d उनके +%1$d से, बिना एंट्री</string>
+    <string name="billetterie_click_camera_on">वेबकैम चालू करने के लिए यहाँ क्लिक करें</string>
+    <string name="billetterie_entered_tag">पहले से अंदर</string>
+    <string name="billetterie_lists_tonight">आज रात की अस्थायी सूचियाँ</string>
+    <string name="billetterie_no_lists_tonight">आज रात कोई अस्थायी सूची नहीं</string>
+    <string name="billetterie_accesses_tonight">आज रात की विशेष पहुँच</string>
+    <string name="billetterie_no_accesses_tonight">आज रात किसी के पास विशेष पहुँच नहीं</string>
+    <string name="billetterie_person_one">1 व्यक्ति</string>
+    <string name="billetterie_entered_one">1 अंदर</string>
 </resources>

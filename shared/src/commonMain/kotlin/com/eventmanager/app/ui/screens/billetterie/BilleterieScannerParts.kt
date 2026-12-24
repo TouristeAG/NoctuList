@@ -323,7 +323,8 @@ fun ScannerCameraCard(
     val scheme = MaterialTheme.colorScheme
     Column(modifier.scannerCard().padding(if (buttonBelow) 20.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(if (buttonBelow) 14.dp else 12.dp)) {
         ScannerCardTitle(Icons.Default.Videocam, title) {
-            if (!buttonBelow) {
+            // Off, a click on the picture turns it on; on, a Pause pill stops it.
+            if (!buttonBelow && cameraOn) {
                 Row(
                     Modifier
                         .height(32.dp)
@@ -345,7 +346,9 @@ fun ScannerCameraCard(
                 .then(if (previewHeight != null) Modifier.height(previewHeight) else Modifier.weight(1f))
                 .clip(RoundedCornerShape(16.dp))
                 .background(adminFieldColor())
-                .border(1.dp, adminBorderColor(), RoundedCornerShape(16.dp)),
+                .border(1.dp, adminBorderColor(), RoundedCornerShape(16.dp))
+                // A click on the picture turns the camera on or off, as on the phone.
+                .clickable(onClick = onToggle),
             contentAlignment = Alignment.Center,
         ) {
             if (cameraOn) preview() else idle()
@@ -525,4 +528,9 @@ fun ScannerSearchBar(
             }
         }
     }
+}
+
+/** Whether the webcam was left on, kept while the app runs so the scanner comes back with it. */
+object BilleterieCameraMemory {
+    var on: Boolean = false
 }

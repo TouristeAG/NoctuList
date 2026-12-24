@@ -756,6 +756,7 @@ private fun VerdictAction(
                             question = stringResource(Res.string.billetterie_unique_how_many_extra, billeterieFirstName(result.volunteer.billeterieName)),
                             onConfirm = { job, invites, _ -> onConfirmFriend(job, invites) },
                             extraPeople = true,
+                            included = GuestListOccupancy.friendInvitesFromBenefit(result.benefitStatus.benefits),
                         )
                     }
                 }

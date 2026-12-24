@@ -4433,7 +4433,7 @@
     <string name="billetterie_temp_short_label">臨時已入場</string>
     <string name="billetterie_on_list_tonight">在名單上</string>
     <string name="billetterie_temps_entered_lower">臨時嘉賓已入場</string>
-    <string name="billetterie_unique_how_many_extra">有幾人與 %1$s 一起入場？</string>
+    <string name="billetterie_unique_how_many_extra">%1$s 一共帶幾位同伴？</string>
     <string name="billetterie_unique_uses_n">使用 %1$d 次入場 · 剩餘 %2$d</string>
     <string name="billetterie_fact_companions">同伴</string>
     <string name="billetterie_companions_none">無</string>
@@ -4458,4 +4458,15 @@
     <string name="billetterie_unique_left">剩餘 %1$d 次單次入場</string>
     <string name="billetterie_venue">場地</string>
     <string name="billetterie_none">無</string>
+    <string name="billetterie_companion_word">位同伴</string>
+    <string name="billetterie_companions_word">位同伴</string>
+    <string name="billetterie_covered_by_plus">其中 %1$d 位使用其 +%1$d，不佔入場次數</string>
+    <string name="billetterie_click_camera_on">點擊此處開啟攝影機</string>
+    <string name="billetterie_entered_tag">已入場</string>
+    <string name="billetterie_lists_tonight">今晚的臨時名單</string>
+    <string name="billetterie_no_lists_tonight">今晚沒有臨時名單</string>
+    <string name="billetterie_accesses_tonight">今晚的特殊通行</string>
+    <string name="billetterie_no_accesses_tonight">今晚沒有人有特殊通行</string>
+    <string name="billetterie_person_one">1 人</string>
+    <string name="billetterie_entered_one">1 人已入場</string>
 </resources>

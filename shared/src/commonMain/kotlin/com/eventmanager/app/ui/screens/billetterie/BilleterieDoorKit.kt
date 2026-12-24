@@ -118,6 +118,8 @@ fun BilleterieUniqueEntryBox(
     modifier: Modifier = Modifier,
     onDark: Boolean = true,
     extraPeople: Boolean = false,
+    /** Extra people mode: companions the person's +n already covers; entries count only above it. */
+    included: Int = 0,
 ) {
     val usable = remember(groups) { groups.filter { it.totalRemaining > 0 && it.jobs.isNotEmpty() }.sortedBy { it.invites } }
     if (usable.isEmpty()) return
@@ -127,7 +129,10 @@ fun BilleterieUniqueEntryBox(
     var index by remember(usable, extraPeople) { mutableIntStateOf(0) }
     val maxIndex = if (extraPeople) totalEntries - 1 else usable.lastIndex
     val group = usable[if (extraPeople) 0 else index.coerceIn(0, usable.lastIndex)]
+    // In extra people mode [people] is the number of entries used; the stepper shows every
+    // companion, those the +n covers included, so "2 with Luca" with a +1 uses one entry.
     val people = if (extraPeople) index.coerceIn(0, maxIndex) + 1 else group.invites + 1
+    val covered = if (extraPeople) included.coerceAtLeast(0) else 0
     val leftAfter = totalEntries - (if (extraPeople) people else 1)
     val text = if (onDark) Color.White else MaterialTheme.colorScheme.onSurface
     val muted = if (onDark) Color.White.copy(alpha = 0.82f) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -144,16 +149,30 @@ fun BilleterieUniqueEntryBox(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StepperButton("−", enabled = index > 0, onDark = onDark) { index-- }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    RollingNumber(people, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold, color = text)
+                    RollingNumber(people + covered, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold, color = text)
                     if (extraPeople) {
                         Text(
-                            stringResource(if (people > 1) Res.string.billetterie_extra_people else Res.string.billetterie_extra_person),
+                            when {
+                                covered > 0 -> stringResource(if (people + covered > 1) Res.string.billetterie_companions_word else Res.string.billetterie_companion_word)
+                                people > 1 -> stringResource(Res.string.billetterie_extra_people)
+                                else -> stringResource(Res.string.billetterie_extra_person)
+                            },
                             fontSize = 14.sp,
                             color = muted,
                         )
                     }
                 }
                 StepperButton("+", enabled = index < maxIndex, onDark = onDark) { index++ }
+            }
+            if (covered > 0) {
+                Text(
+                    stringResource(Res.string.billetterie_covered_by_plus, covered),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = text,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             Text(
                 when {
