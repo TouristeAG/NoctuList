@@ -525,23 +525,6 @@ actual fun GuestListScreen(
         )
     }
 
-    showEditDialog?.let { guest ->
-        DesktopEditGuestDialog(
-            guest = guest,
-            venues = venues,
-            profilePhotosEnabled = rememberProfilePhotosUploadEnabled(viewModel),
-            barDiscountEnabled = rememberGuestBarDiscountEnabled(viewModel),
-            temporaryFeaturesEnabled = temporaryGuestFeatures.enabled,
-            venueAccesses = temporaryGuestFeatures.venueAccesses,
-            viewModel = viewModel,
-            onDismiss = { showEditDialog = null },
-            onConfirm = { updated ->
-                onUpdateGuest(updated)
-                showEditDialog = null
-            }
-        )
-    }
-
     guestToDelete?.let { guest ->
         AdminConfirmDialog(
             title = stringResource(Res.string.delete_guest),
@@ -565,7 +548,8 @@ actual fun GuestListScreen(
                 guest = guest,
                 venues = venues,
                 readOnly = readOnly,
-                onEdit = { if (!readOnly) { showGuestDetail = null; showEditDialog = it } },
+                // The edit window opens over the profile, which stays open behind it.
+                onEdit = { if (!readOnly) showEditDialog = it },
                 onAssignNfcUid = { g, uid ->
                     onUpdateGuest(g.copy(nfcCardUid = uid, lastModified = System.currentTimeMillis()))
                     showGuestDetail = g.copy(nfcCardUid = uid)
@@ -591,6 +575,26 @@ actual fun GuestListScreen(
             )
             }
         }
+    }
+
+    // After the profile, so the edit window is drawn on top of it.
+    showEditDialog?.let { guest ->
+        DesktopEditGuestDialog(
+            guest = guest,
+            venues = venues,
+            profilePhotosEnabled = rememberProfilePhotosUploadEnabled(viewModel),
+            barDiscountEnabled = rememberGuestBarDiscountEnabled(viewModel),
+            temporaryFeaturesEnabled = temporaryGuestFeatures.enabled,
+            venueAccesses = temporaryGuestFeatures.venueAccesses,
+            viewModel = viewModel,
+            onDismiss = { showEditDialog = null },
+            onConfirm = { updated ->
+                onUpdateGuest(updated)
+                showEditDialog = null
+                // Back on the profile it was opened from, with what was just saved.
+                showGuestDetail?.let { open -> if (open.id == updated.id && open.nanoId == updated.nanoId) showGuestDetail = updated }
+            }
+        )
     }
 
     // The admin list opens the same profile as the volunteers page; the Billetterie keeps its view-only panel.

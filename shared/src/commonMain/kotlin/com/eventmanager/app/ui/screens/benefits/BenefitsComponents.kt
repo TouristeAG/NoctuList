@@ -210,7 +210,7 @@ internal fun ShareBar(part: Int, total: Int, modifier: Modifier = Modifier) {
 
 // ---------- Benefit wording ----------
 
-/** "Entrée +1 · 50% de rabais · extraordinaire", or null when the volunteer has nothing active. */
+/** "Entrée +1 · 50% de rabais · extraordinaire · 2 entrées futures", or null when the volunteer has nothing. */
 @Composable
 internal fun activePerksText(row: VolunteerBenefitsRow): String? {
     val parts = buildList {
@@ -221,6 +221,12 @@ internal fun activePerksText(row: VolunteerBenefitsRow): String? {
         }
         if (row.discount > 0) add(stringResource(Res.string.benefits_discount_value, row.discount))
         if (row.extraordinary) add(stringResource(Res.string.benefits_extraordinary_one))
+        // Entries earned earlier, for later events.
+        if (row.futureEntries > 0) {
+            val entries = if (row.futureEntries == 1) stringResource(Res.string.benefits_future_entries_one)
+            else stringResource(Res.string.benefits_future_entries_many, row.futureEntries)
+            add(if (row.futureCompanions > 0) "$entries +${row.futureCompanions}" else entries)
+        }
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }

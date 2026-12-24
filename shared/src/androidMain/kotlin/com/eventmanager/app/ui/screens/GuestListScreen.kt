@@ -1053,10 +1053,8 @@ actual fun GuestListScreen(
                         guest = detailGuest,
                         venues = venues,
                         readOnly = readOnly,
-                        onEdit = { guest ->
-                            showGuestDetailPanel = null
-                            showEditGuestDialog = guest
-                        },
+                        // The edit window opens over the profile, which stays open behind it.
+                        onEdit = { guest -> showEditGuestDialog = guest },
                         onAssignNfcUid = { guest, uid ->
                             onUpdateGuest(
                                 guest.copy(
@@ -1106,6 +1104,10 @@ actual fun GuestListScreen(
             onConfirm = { updatedGuest ->
                 onUpdateGuest(updatedGuest)
                 showEditGuestDialog = null
+                // Back on the profile it was opened from, with what was just saved.
+                showGuestDetailPanel?.let { open ->
+                    if (open.id == updatedGuest.id && open.nanoId == updatedGuest.nanoId) showGuestDetailPanel = updatedGuest
+                }
             }
         )
     }

@@ -16,26 +16,37 @@ import com.eventmanager.app.data.utils.ShiftNights
 import com.eventmanager.app.data.utils.VolunteerActivityManager
 import java.time.LocalDate
 
-internal data class TemporaryList(val artist: String, val venue: String, val people: Int, val invites: Int)
+/** How far the dashboard looks: a week back for shifts and credits, a week ahead for lists and plans. */
+internal const val DashboardWindowDays = 7L
+
+internal data class TemporaryList(val day: LocalDate, val artist: String, val venue: String, val people: Int, val invites: Int)
 
 internal data class ShiftTeam(val type: String, val names: List<String>)
 
+/** The shifts of one event day, by type. */
+internal data class ShiftDay(val day: LocalDate, val teams: List<ShiftTeam>) {
+    val count: Int get() = teams.sumOf { it.names.size }
+}
+
 internal data class ComingDay(val day: LocalDate, val artists: List<String>, val temporaryGuests: Int, val shifts: Int)
 
-internal data class SalesToday(val cash: Double, val credit: Double, val count: Int)
+internal data class SalesSummary(val cash: Double, val credit: Double, val count: Int)
 
 /** Everything the "today" page shows, computed once per change of the data. */
 internal data class TodayData(
     val today: LocalDate,
     val occupancy: GuestListOccupancy.Snapshot,
+    /** Temporary lists from today to [DashboardWindowDays] days ahead, by day. */
     val lists: List<TemporaryList>,
-    val teams: List<ShiftTeam>,
+    /** The last [DashboardWindowDays] event days with shifts, today included, most recent first. */
+    val shiftDays: List<ShiftDay>,
+    /** The next [DashboardWindowDays] days with something planned. */
     val coming: List<ComingDay>,
     val volunteers: Int,
     val activeVolunteers: Int,
     val freeDrinks: Int,
 ) {
-    val shiftCount: Int get() = teams.sumOf { it.names.size }
+    val shiftCount: Int get() = shiftDays.sumOf { it.count }
 }
 
 internal fun todayData(
@@ -46,13 +57,14 @@ internal fun todayData(
     jobs: List<Job>,
     configs: List<JobTypeConfig>,
     offsetHours: Int,
-    maxComingDays: Int = 4,
 ): TodayData {
     val temporary = guests.filter { it.isTemporaryGuest && it.temporaryEventDate != null }
         .groupBy { GuestListOccupancy.eventLocalDate(it.temporaryEventDate!!) }
     val nights = jobs.groupBy { ShiftNights.nightOf(it.date, offsetHours) }
     val names = volunteers.associate { it.id to it.fullName }
     val byVolunteer = VolunteerActivityManager.groupJobsByVolunteerId(jobs)
+    val lastAhead = today.plusDays(DashboardWindowDays)
+    val firstBack = today.minusDays(DashboardWindowDays - 1)
     return TodayData(
         today = today,
         occupancy = GuestListOccupancy.snapshot(
@@ -64,15 +76,20 @@ internal fun todayData(
             offsetHours = offsetHours,
             isTemporaryOnList = { it == today },
         ),
-        lists = temporary[today].orEmpty()
-            .groupBy { it.temporaryArtistName.trim() to it.temporaryVenueName.ifBlank { it.venueName }.trim() }
-            .map { (key, list) -> TemporaryList(key.first, key.second, list.size, list.sumOf { it.invitations.coerceAtLeast(0) }) }
-            .sortedByDescending { it.people + it.invites },
-        teams = nights[today].orEmpty()
-            .groupBy { it.jobTypeName }
-            .map { (type, list) -> ShiftTeam(type, list.map { names[it.volunteerId].orEmpty().ifBlank { "?" } }.sorted()) }
-            .sortedWith(compareByDescending<ShiftTeam> { it.names.size }.thenBy { it.type }),
-        coming = (temporary.keys + nights.keys).filter { it > today }.distinct().sorted().take(maxComingDays).map { day ->
+        lists = temporary.filterKeys { !it.isBefore(today) && !it.isAfter(lastAhead) }.toSortedMap().flatMap { (day, people) ->
+            people.groupBy { it.temporaryArtistName.trim() to it.temporaryVenueName.ifBlank { it.venueName }.trim() }
+                .map { (key, list) -> TemporaryList(day, key.first, key.second, list.size, list.sumOf { it.invitations.coerceAtLeast(0) }) }
+                .sortedByDescending { it.people + it.invites }
+        },
+        shiftDays = nights.filterKeys { !it.isBefore(firstBack) && !it.isAfter(today) }.toSortedMap(compareByDescending { it }).map { (day, list) ->
+            ShiftDay(
+                day,
+                list.groupBy { it.jobTypeName }
+                    .map { (type, shifts) -> ShiftTeam(type, shifts.map { names[it.volunteerId].orEmpty().ifBlank { "?" } }.sorted()) }
+                    .sortedWith(compareByDescending<ShiftTeam> { it.names.size }.thenBy { it.type }),
+            )
+        },
+        coming = (temporary.keys + nights.keys).filter { it.isAfter(today) && !it.isAfter(lastAhead) }.distinct().sorted().map { day ->
             val list = temporary[day].orEmpty()
             ComingDay(
                 day = day,
@@ -87,12 +104,17 @@ internal fun todayData(
     )
 }
 
-/** Sales of the current event day: a sale at two in the morning still belongs to the evening before. */
-internal fun salesToday(transfers: List<AccountTransfer>, today: LocalDate, offsetHours: Int): SalesToday {
+/**
+ * POS sales of the last [DashboardWindowDays] event days, today included: a sale at two in the
+ * morning still belongs to the evening before.
+ */
+internal fun recentSales(transfers: List<AccountTransfer>, today: LocalDate, offsetHours: Int): SalesSummary {
+    val firstDay = today.minusDays(DashboardWindowDays - 1)
     val sales = transfers.filter {
-        it.type == AccountTransferType.POS_SALE && it.affectsAccountLedger() && ShiftNights.nightOf(it.createdAt, offsetHours) == today
+        it.type == AccountTransferType.POS_SALE && it.affectsAccountLedger() &&
+            ShiftNights.nightOf(it.createdAt, offsetHours).let { day -> !day.isBefore(firstDay) && !day.isAfter(today) }
     }
-    return SalesToday(sales.sumOf { it.cashAmountPaid ?: 0.0 }, sales.sumOf { it.creditAmountPaid ?: 0.0 }, sales.size)
+    return SalesSummary(sales.sumOf { it.cashAmountPaid ?: 0.0 }, sales.sumOf { it.creditAmountPaid ?: 0.0 }, sales.size)
 }
 
 internal fun volunteerCredits(balances: Map<AccountHolderKey, Double>): Double =

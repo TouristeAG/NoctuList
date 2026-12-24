@@ -327,19 +327,22 @@ internal fun GuestListWideLayout(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // The side cards only come when the table keeps enough room next to them.
             val rail = maxWidth >= 1040.dp
-            Row(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    TopBar(state, actions, extras, searchFocusTick)
-                    WeekStrip(data, state, compact = false)
-                    DaySummaryBand(data, state, extras, compact = false, modifier = Modifier.adminEntrance(0, state.day))
-                    ResultShortcuts(data, state, extras, actions)
-                    FilterRow(data, state, extras)
-                    GlassCard(Modifier.weight(1f).fillMaxWidth().adminEntrance(1)) {
-                        GuestTable(data, actions, extras, state, groups)
+            // Everything above the list takes the whole width; the side cards start level with the list.
+            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                TopBar(state, actions, extras, searchFocusTick)
+                WeekStrip(data, state, compact = false)
+                DaySummaryBand(data, state, extras, compact = false, modifier = Modifier.adminEntrance(0, state.day))
+                ResultShortcuts(data, state, extras, actions)
+                FilterRow(data, state, extras)
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        GlassCard(Modifier.weight(1f).fillMaxWidth().adminEntrance(1)) {
+                            GuestTable(data, actions, extras, state, groups)
+                        }
+                        BulkBarAnimated(actions, state, groups)
                     }
-                    BulkBarAnimated(actions, state, groups)
+                    if (rail) SideRail(data, state, actions, extras, Modifier.width(280.dp).fillMaxHeight())
                 }
-                if (rail) SideRail(data, state, actions, extras, Modifier.width(280.dp).fillMaxHeight())
             }
         }
     }

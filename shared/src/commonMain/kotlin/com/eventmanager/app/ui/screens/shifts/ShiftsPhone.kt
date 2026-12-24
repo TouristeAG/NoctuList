@@ -432,9 +432,10 @@ private fun PhoneNight(
     val night = data.nightsByDay[day]
     var typeFilter by remember(day) { mutableStateOf<String?>(null) }
     var venueFilter by remember { mutableStateOf<String?>(null) }
+    var sort by remember { mutableStateOf(NightSort.Type) }
     var selection by remember(day) { mutableStateOf(setOf<Long>()) }
     var menu by remember { mutableStateOf(false) }
-    val jobs = night?.jobs.orEmpty().sortedWith(compareBy({ it.jobTypeName }, { data.volunteerName(it).lowercase() }))
+    val jobs = night?.jobs.orEmpty().sortedWith(nightOrder(data, sort))
     val shown = jobs.filter {
         (typeFilter == null || it.jobTypeName == typeFilter) &&
             (venueFilter == null || it.venueName == venueFilter || it.venueName == "BOTH")
@@ -473,6 +474,7 @@ private fun PhoneNight(
                 val counts = jobs.groupingBy { it.jobTypeName }.eachCount().toList().sortedByDescending { it.second }
                 if (counts.size > 1 || venues.size > 1) {
                     Row(Modifier.adminScrollRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NightSortPicker(sort, { sort = it }, Modifier.width(180.dp))
                         if (venues.size > 1) {
                             val allVenues = stringResource(Res.string.shifts_all_venues)
                             PillPicker(
@@ -535,7 +537,8 @@ private fun PhoneNight(
                                     else -> stringResource(Res.string.shift_time_evening_non_profited)
                                 }
                                 Text(
-                                    listOfNotNull(job.jobTypeName, evening).joinToString(" · "),
+                                    // Sorted by venue, the venue leads the line so the groups can be told apart.
+                                    listOfNotNull(venueLabel(job.venueName).takeIf { sort == NightSort.Venue && it.isNotBlank() }, job.jobTypeName, evening).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,

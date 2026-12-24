@@ -202,6 +202,7 @@ fun VolunteerProfile(
         AdminTarget(volunteer.isAdmin, volunteer.fullName, LocalAdminTargetKind.VOLUNTEER, volunteer.id)
     } else null
     val grants = rememberGuestListGrants(viewModel, portal?.holder)
+    val invites = rememberInviteOffers(viewModel, portal?.holder)
 
     var tab by rememberSaveable(volunteer.id) { mutableStateOf(initialTab) }
     var addShift by remember { mutableStateOf(false) }
@@ -239,7 +240,7 @@ fun VolunteerProfile(
             AccessSummaryCard(
                 hasCard = volunteer.nfcCardUid.isNotBlank(),
                 portal = portal?.holder,
-                canInvite = portal?.holder?.portalUiState == PortalUiState.ACTIVE && grants.isNotEmpty(),
+                guestListAccess = guestListAccessText(grants, invites).takeIf { portal?.holder?.portalUiState == PortalUiState.ACTIVE },
                 admin = admin,
                 onManage = { tab = "access" },
             )

@@ -747,6 +747,10 @@
     
     <!-- Benefits Screen -->
     <string name="benefits_title">福利</string>
+    <string name="benefits_upcoming_on">%1$s（%2$s）</string>
+    <string name="benefits_upcoming_none">暫無新的福利</string>
+    <string name="benefits_future_entries_one">1 次未來入場</string>
+    <string name="benefits_future_entries_many">%1$d 次未來入場</string>
     <string name="volunteer_benefits_overview">志工福利概覽</string>
     <string name="benefits_description">查看志工福利的工作人員參考</string>
     <string name="search_volunteers_benefits_placeholder">按姓名或電子郵件搜尋志工⋯</string>
@@ -4193,7 +4197,12 @@
     <string name="profile_portal_send_failed">連結傳送失敗</string>
     <string name="profile_guestlist">嘉賓名單</string>
     <string name="profile_can_invite">可邀請</string>
-    <string name="profile_cannot_invite">不可邀請</string>
+    <string name="profile_no_guestlist_access">沒有有效的名單權限</string>
+    <string name="profile_invite_people_one">%1$s 可邀請 1 人</string>
+    <string name="profile_invite_people_other">%2$s 可邀請 %1$d 人</string>
+    <string name="profile_access_whole_day">%1$s 的整份名單</string>
+    <string name="profile_access_whole_period">%1$s 至 %2$s 的整份名單</string>
+    <string name="profile_access_whole_unlimited">整份名單，無期限</string>
     <string name="profile_guestlist_none">無法透過入口網站新增任何人。</string>
     <string name="profile_guestlist_more">另有 %1$d 項</string>
     <string name="profile_guestlist_needs_portal">首次登入入口網站後可用。</string>
@@ -4283,18 +4292,18 @@
     <string name="dashboard_guest_list_today">今日賓客名單</string>
     <string name="dashboard_people">人</string>
     <string name="dashboard_open_guest_list">開啟賓客名單</string>
-    <string name="dashboard_temporary_lists">臨時名單</string>
-    <string name="dashboard_no_temporary_list">今天沒有臨時名單</string>
+    <string name="dashboard_temporary_lists">接下來 7 天的臨時名單</string>
+    <string name="dashboard_no_temporary_list_week">接下來 7 天沒有臨時名單</string>
     <string name="dashboard_list_without_name">未命名</string>
-    <string name="dashboard_shifts_today">今日班次</string>
+    <string name="dashboard_shifts_week">最近 7 天的班次</string>
     <string name="dashboard_open_shifts">開啟班次</string>
-    <string name="dashboard_no_shift_today">今天沒有班次</string>
-    <string name="dashboard_next_days">接下來幾天</string>
+    <string name="dashboard_no_shift_week">最近 7 天沒有班次</string>
+    <string name="dashboard_next_days">接下來 7 天</string>
     <string name="dashboard_nothing_planned">暫無安排</string>
     <string name="dashboard_temporary_one">1 位臨時賓客</string>
     <string name="dashboard_temporary_other">%1$d 位臨時賓客</string>
     <string name="dashboard_counter">計數器</string>
-    <string name="dashboard_credits_today">今日已消費點數</string>
+    <string name="dashboard_credits_week">最近 7 天已消費點數</string>
     <string name="dashboard_cash_card">現金和銀行卡</string>
     <string name="dashboard_credits_used">已消費點數</string>
     <string name="dashboard_purchases">消費筆數</string>

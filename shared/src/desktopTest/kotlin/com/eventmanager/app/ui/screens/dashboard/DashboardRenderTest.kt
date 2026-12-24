@@ -97,7 +97,7 @@ class DashboardRenderTest {
                             DashboardFrame(
                                 showStats = true, showPos = true, onOpenPosReport = {}, onOpenGuestListPdf = {}, onAnnounce = {}, startOnStats = stats != null,
                                 today = {
-                                    TodayPage(data, salesToday(transfers, today, offset), 412.5, "CHF", "23:42", "Prochain jour à 06:00", reviews, TodayActions()) {
+                                    TodayPage(data, recentSales(transfers, today, offset), 412.5, "CHF", "23:42", "Prochain jour à 06:00", reviews, TodayActions()) {
                                         CounterCard(CounterState(venues, venues[0], priority = true, canEdit = true), CounterActions(), it)
                                     }
                                 },
@@ -150,20 +150,25 @@ class DashboardRenderTest {
     @Test
     fun figures() {
         assertEquals(9, data.occupancy.temporaryGuests)
-        assertEquals(listOf("Nova Kestrel", "Lac Noir"), data.lists.map { it.artist })
+        // Today's lists first, then those of the next 7 days; the list in 11 days is too far.
+        assertEquals(listOf("Nova Kestrel", "Lac Noir", "Orage Doux"), data.lists.map { it.artist })
         assertEquals(12, data.volunteers)
-        assertEquals(jobs.count { ShiftNights.nightOf(it.date, offset) == today }, data.shiftCount)
-        assertEquals(listOf(3L, 4L, 11L), data.coming.map { it.day.toEpochDay() - today.toEpochDay() })
+        // Shifts of today and yesterday are in the last 7 days, those a week ago are not.
+        assertEquals(listOf(0L, 1L), data.shiftDays.map { today.toEpochDay() - it.day.toEpochDay() })
+        assertEquals(jobs.count { ShiftNights.nightOf(it.date, offset).let { d -> !d.isAfter(today) && d.isAfter(today.minusDays(7)) } }, data.shiftCount)
+        assertEquals(listOf(3L, 4L), data.coming.map { it.day.toEpochDay() - today.toEpochDay() })
         assertEquals(listOf("Orage Doux"), data.coming[1].artists)
     }
 
     @Test
-    fun aSaleAfterMidnightBelongsToTheEveningBefore() {
+    fun creditsCountTheLastSevenEventDays() {
         fun sale(at: Long, type: AccountTransferType = AccountTransferType.POS_SALE) = transfers[0].copy(createdAt = at, type = type, cashAmountPaid = 10.0, creditAmountPaid = 5.0)
         val night = today.plusDays(1).atTime(2, 0).atZone(AppTimeZone.zoneId).toInstant().toEpochMilli()
         val nextEvening = evening(today.plusDays(1))
         val other = AccountTransferType.entries.first { it != AccountTransferType.POS_SALE }
-        assertEquals(SalesToday(20.0, 10.0, 2), salesToday(listOf(sale(evening(today)), sale(night), sale(nextEvening), sale(night, other)), today, offset))
+        // A sale after midnight belongs to the evening before; six days back is in, seven is out.
+        val sales = listOf(sale(evening(today)), sale(night), sale(nextEvening), sale(night, other), sale(evening(today.minusDays(6))), sale(evening(today.minusDays(7))))
+        assertEquals(SalesSummary(30.0, 15.0, 3), recentSales(sales, today, offset))
     }
 
     @Test

@@ -221,6 +221,7 @@ fun GuestProfile(
             AdminTarget(guest.isAdmin, guest.fullName, LocalAdminTargetKind.GUEST, guest.nanoId)
         } else null
         val grants = rememberGuestListGrants(viewModel, portal?.holder)
+        val invites = rememberInviteOffers(viewModel, portal?.holder)
         val tabs = buildList {
             add(ProfileTab("overview", stringResource(Res.string.profile_tab_overview)) {
                 ProfileStatRow(buildList {
@@ -244,7 +245,7 @@ fun GuestProfile(
                     AccessSummaryCard(
                         hasCard = guest.nfcCardUid.isNotBlank(),
                         portal = portal?.holder,
-                        canInvite = portal?.holder?.portalUiState == PortalUiState.ACTIVE && grants.isNotEmpty(),
+                        guestListAccess = guestListAccessText(grants, invites).takeIf { portal?.holder?.portalUiState == PortalUiState.ACTIVE },
                         admin = admin,
                         onManage = { tab = "access" },
                     )
