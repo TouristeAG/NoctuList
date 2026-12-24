@@ -56,6 +56,7 @@ object GuestFormSiteBundle {
         // Offline QR code in the volunteer space and the service worker that keeps it.
         "portal-qr.js",
         "portal-certificate.js",
+        "portal-richdoc.js",
         "portal-sw.js",
         // Site drop-downs and the NoctuSpace-Temps looks, with their self-hosted typefaces.
         "portal-style-boot.js",

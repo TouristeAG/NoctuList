@@ -40,7 +40,7 @@ import {
   uploadBytes,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 import { EMULATOR_PORTS, isLocalDev, loadConfig, parseOrgPath } from "./firebase-env.js?v=portal-2";
-import { applyStaticI18n, authLang, bindLanguageSelect, currentLang, locale, t } from "./portal-i18n.js?v=nst-4";
+import { applyStaticI18n, authLang, bindLanguageSelect, currentLang, locale, t } from "./portal-i18n.js?v=benefits-1";
 import {
   canSend,
   certificateNotice,
@@ -55,6 +55,7 @@ import {
   typesInPeriod,
 } from "./portal-certificate.js?v=review-1";
 import { armSecret, openStylePicker } from "./portal-styles.js?v=nst-3";
+import { richDocTree } from "./portal-richdoc.js?v=benefits-1";
 import { cachedQrEntries, clearQr, closeQrDialog, isStaleFor, missingIsFinal, openQrDialog, readCachedQr, storeQr } from "./portal-qr.js?v=guest-8";
 import {
   EMAIL_RE,
@@ -1478,7 +1479,48 @@ function benefitsTile(view) {
   if (entries > 0 && freeEntry) card.append(entriesBanner(entries, entryInvites, true));
   const qr = qrButton();
   if (qr) card.append(qr);
+  const info = benefitsInfoLink();
+  if (info) card.append(info);
   return card;
+}
+
+/** The association's benefits text, under the QR code. The branding says whether there is one. */
+function benefitsInfoLink() {
+  if (activeKind !== "volunteer" || branding?.benefitsInfo !== true) return null;
+  return el("div", { class: "benefits-info" },
+    el("button", { type: "button", class: "tile-link", onclick: openBenefitsInfo, text: t("benefitsInfo") }));
+}
+
+/** DOM of a richDocTree node. Styles go through the CSSOM: the CSP refuses style attributes. */
+function richNode(node) {
+  if (typeof node.text === "string") return document.createTextNode(node.text);
+  const out = el(node.tag, node.attrs || {}, (node.children || []).map(richNode));
+  if (node.style) Object.assign(out.style, node.style);
+  return out;
+}
+
+/** Opens the window at once, then reads the text: a slow network shows "Loading…" in it. */
+async function openBenefitsInfo() {
+  const body = el("div", { class: "richdoc" }, el("p", { class: "empty", text: t("loading") }));
+  openSheet(t("benefitsInfo"), body);
+  let text = null;
+  try {
+    const snap = await getDoc(doc(db, "orgs", path.orgId, "portalInfo", "benefits"));
+    text = snap.exists() ? String(snap.data().json || "") : "";
+  } catch (error) {
+    console.warn("benefits text unavailable", error?.code);
+  }
+  let parsed = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
+  const dark = document.documentElement.getAttribute("data-theme") === "dark";
+  const tree = richDocTree(parsed, { dark });
+  clear(body);
+  if (tree.length) body.append(...tree.map(richNode));
+  else body.append(el("p", { class: "empty", text: t(text === null ? "errNetwork" : "noBenefitsInfo") }));
 }
 
 /** Compact one-line wording of a benefit, using the same labels as "Right now". */
