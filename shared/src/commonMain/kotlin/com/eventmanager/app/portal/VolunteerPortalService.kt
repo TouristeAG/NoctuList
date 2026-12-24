@@ -80,6 +80,12 @@ interface VolunteerPortalHost {
     fun certificateEnabled(): Boolean = false
     /** The saved certificate template, or null when none was ever saved. */
     fun certificateTemplate(): com.eventmanager.app.portal.certificate.CertificateTemplate? = null
+
+    /** Volunteers see the benefits text (option on and a text saved). */
+    fun benefitsInfoEnabled(): Boolean = false
+
+    /** The saved benefits text, null when none was ever saved. */
+    fun benefitsInfo(): com.eventmanager.app.portal.info.InfoDoc? = null
     /** Institution logo (PNG, base64) for the certificate letterhead; empty when there is none. */
     fun certificateLogoPng(): String = ""
 

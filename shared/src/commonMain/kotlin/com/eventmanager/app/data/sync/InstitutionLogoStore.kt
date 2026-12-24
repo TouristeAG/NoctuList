@@ -70,6 +70,7 @@ fun installInstitutionLogoBridge(platformContext: PlatformContext, settingsManag
         PlatformFileManager(platformContext).readEmailLogoBytes()
     }
     installCertificateTemplateBridge(platformContext)
+    installBenefitsInfoBridge(platformContext)
     com.eventmanager.app.data.guestlist.installGuestListPartnerLogoBridge(platformContext)
     com.eventmanager.app.data.guestlist.installGuestListPdfPrefsBridge(platformContext)
     // Drop any oversized base64 that an older build may have left in Preferences — reading is

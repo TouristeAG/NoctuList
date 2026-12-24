@@ -118,6 +118,10 @@ class SyncSettingsBindings(
     val onVolunteerPortalCertificateEnabledChange: (Boolean) -> Unit,
     /** Data and actions of the certificate editor, read only while it is open. */
     val certificateEditor: CertificateEditorHost,
+    val volunteerPortalBenefitsInfoEnabled: Boolean,
+    val onVolunteerPortalBenefitsInfoEnabledChange: (Boolean) -> Unit,
+    /** Reads and saves the benefits text, only while its editor is open. */
+    val benefitsInfoEditor: BenefitsInfoEditorHost,
     val volunteerPortalGoogleAnyAccount: Boolean,
     val onVolunteerPortalGoogleAnyAccountChange: (Boolean) -> Unit,
     val volunteerPortalGoogleDomains: List<String>,
@@ -218,6 +222,7 @@ fun rememberSyncSettingsBindings(
     val volunteerPortalShowLogo by viewModel.volunteerPortalShowLogo.collectAsState()
     val volunteerPortalQrEnabled by viewModel.volunteerPortalQrEnabled.collectAsState()
     val volunteerPortalCertificateEnabled by viewModel.volunteerPortalCertificateEnabled.collectAsState()
+    val volunteerPortalBenefitsInfoEnabled by viewModel.volunteerPortalBenefitsInfoEnabled.collectAsState()
     val volunteerPortalGoogleAnyAccount by viewModel.volunteerPortalGoogleAnyAccount.collectAsState()
     val volunteerPortalGoogleDomains by viewModel.volunteerPortalGoogleDomains.collectAsState()
     val guestPortalEnabled by viewModel.guestPortalEnabled.collectAsState()
@@ -431,6 +436,9 @@ fun rememberSyncSettingsBindings(
         volunteerPortalCertificateEnabled = volunteerPortalCertificateEnabled,
         onVolunteerPortalCertificateEnabledChange = { viewModel.setVolunteerPortalCertificateEnabled(it) },
         certificateEditor = remember(viewModel, onOpenLogoSettings) { CertificateEditorHost(viewModel, onOpenLogoSettings) },
+        volunteerPortalBenefitsInfoEnabled = volunteerPortalBenefitsInfoEnabled,
+        onVolunteerPortalBenefitsInfoEnabledChange = { viewModel.setVolunteerPortalBenefitsInfoEnabled(it) },
+        benefitsInfoEditor = remember(viewModel) { BenefitsInfoEditorHost(viewModel) },
         volunteerPortalGoogleAnyAccount = volunteerPortalGoogleAnyAccount,
         onVolunteerPortalGoogleAnyAccountChange = { viewModel.setVolunteerPortalGoogleAnyAccount(it) },
         volunteerPortalGoogleDomains = volunteerPortalGoogleDomains,
@@ -500,6 +508,13 @@ internal fun orgShareNotice(
     FirebaseOrgInvitationActions.ShareResult.NoAccessToTarget -> texts.noAccess.replace("%1\$s", targetLabel)
     is FirebaseOrgInvitationActions.ShareResult.Failed ->
         texts.failed.replace("%1\$s", targetLabel).replace("%2\$s", result.message)
+}
+
+/** What the benefits text editor reads and writes. */
+class BenefitsInfoEditorHost(private val viewModel: EventManagerViewModel) {
+    fun doc() = viewModel.volunteerPortalBenefitsInfo()
+    fun hasSaved() = viewModel.hasSavedBenefitsInfo()
+    fun save(doc: com.eventmanager.app.portal.info.InfoDoc) = viewModel.saveVolunteerPortalBenefitsInfo(doc)
 }
 
 /** What the certificate editor reads and writes; the lists are collected only while it is open. */

@@ -14,6 +14,7 @@ import com.eventmanager.app.data.utils.AppIconStyles
 import com.eventmanager.app.data.utils.NanoIdGenerator
 import com.eventmanager.app.platform.AppBuildInfo
 import com.eventmanager.app.portal.certificate.CertificateTemplate
+import com.eventmanager.app.portal.info.InfoDoc
 import com.eventmanager.app.platform.AppStorage
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.platform.createAppStorage
@@ -323,6 +324,9 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_PENDING_PHOTO_REQUESTS = "pending_profile_photo_requests"
         private const val KEY_VOLUNTEER_PORTAL_CERTIFICATE_ENABLED = "volunteer_portal_certificate_enabled"
         private const val KEY_VOLUNTEER_PORTAL_CERTIFICATE_TEMPLATE = "volunteer_portal_certificate_template"
+        private const val KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED = "volunteer_portal_benefits_info_enabled"
+        private const val KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_DOC = "volunteer_portal_benefits_info_doc"
+        private const val BENEFITS_INFO_ON_DISK_MARKER = "disk"
         private const val KEY_INSTITUTION_LOGO_PNG = "institution_logo_png"
         /** Prefs only holds this marker — the PNG bytes live on disk (Preferences max ~8 KiB). */
         private const val LOGO_ON_DISK_MARKER = "disk"
@@ -785,6 +789,25 @@ class SettingsManager(private val storage: AppStorage) {
     fun volunteerPortalCertificateTemplate(): CertificateTemplate? =
         CertificateTemplateStore.readFromDisk()?.takeIf { it.isNotBlank() }
             ?.let { CertificateTemplate.parse(it) }
+
+    fun isVolunteerPortalBenefitsInfoEnabled(): Boolean =
+        storage.getBoolean(KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED, false)
+
+    fun setVolunteerPortalBenefitsInfoEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED)
+    }
+
+    /** The benefits text, or null when none was ever saved or the stored JSON is unreadable. */
+    fun volunteerPortalBenefitsInfo(): InfoDoc? =
+        BenefitsInfoStore.readFromDisk()?.takeIf { it.isNotBlank() }?.let { InfoDoc.parse(it) }
+
+    fun saveVolunteerPortalBenefitsInfo(doc: InfoDoc) {
+        BenefitsInfoStore.mirrorToDisk(doc.toJson())
+        // Prefs only marks that a text exists: the JSON can be far above the ~8 KiB desktop limit.
+        storage.putString(KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_DOC, BENEFITS_INFO_ON_DISK_MARKER)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_DOC)
+    }
 
     fun saveVolunteerPortalCertificateTemplate(template: CertificateTemplate) {
         CertificateTemplateStore.mirrorToDisk(template.toJson())
@@ -1770,6 +1793,10 @@ class SettingsManager(private val storage: AppStorage) {
                 isVolunteerPortalCertificateEnabled().toString()
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_CERTIFICATE_TEMPLATE ->
                 volunteerPortalCertificateTemplate()?.toJson().orEmpty()
+            InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED ->
+                isVolunteerPortalBenefitsInfoEnabled().toString()
+            InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_DOC ->
+                volunteerPortalBenefitsInfo()?.toJson().orEmpty()
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_GOOGLE_DOMAINS ->
                 com.eventmanager.app.data.remote.FirebaseEmailDomainPolicy.serialize(volunteerPortalGoogleDomains())
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_GOOGLE_ANY_ACCOUNT ->
@@ -2061,6 +2088,19 @@ class SettingsManager(private val storage: AppStorage) {
                 if (received.isNotEmpty() && CertificateTemplate.parse(received) != null) {
                     CertificateTemplateStore.mirrorToDisk(received)
                     storage.putString(KEY_VOLUNTEER_PORTAL_CERTIFICATE_TEMPLATE, CERTIFICATE_ON_DISK_MARKER)
+                }
+            }
+            InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED ->
+                storage.putBoolean(
+                    KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_DOC -> {
+                // An unreadable text from another device must never replace a good one.
+                val received = value.trim()
+                if (received.isNotEmpty() && InfoDoc.parse(received) != null) {
+                    BenefitsInfoStore.mirrorToDisk(received)
+                    storage.putString(KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_DOC, BENEFITS_INFO_ON_DISK_MARKER)
                 }
             }
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_GOOGLE_DOMAINS ->

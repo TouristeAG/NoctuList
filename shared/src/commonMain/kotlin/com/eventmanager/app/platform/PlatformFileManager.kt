@@ -35,6 +35,12 @@ expect class PlatformFileManager(context: PlatformContext) {
     /** The local certificate template JSON, or null when none is stored. */
     fun readCertificateTemplateJson(): String?
 
+    /** Writes the volunteer benefits text JSON (`benefits_info.json`), or deletes it when null. */
+    fun saveBenefitsInfoJson(json: String?)
+
+    /** The local volunteer benefits text JSON, or null when none is stored. */
+    fun readBenefitsInfoJson(): String?
+
     /**
      * Writes the guest list PDF second logo (`guestlist_partner_logo.png`), or deletes it when null.
      * False when the file could not be written or deleted.
