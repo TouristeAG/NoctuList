@@ -55,7 +55,7 @@ import {
   typesInPeriod,
 } from "./portal-certificate.js?v=review-1";
 import { armSecret, openStylePicker } from "./portal-styles.js?v=nst-3";
-import { richDocTree } from "./portal-richdoc.js?v=benefits-1";
+import { darkBehind, richDocTree } from "./portal-richdoc.js?v=benefits-1";
 import { cachedQrEntries, clearQr, closeQrDialog, isStaleFor, missingIsFinal, openQrDialog, readCachedQr, storeQr } from "./portal-qr.js?v=guest-8";
 import {
   EMAIL_RE,
@@ -1516,7 +1516,8 @@ async function openBenefitsInfo() {
   } catch {
     parsed = null;
   }
-  const dark = document.documentElement.getAttribute("data-theme") === "dark";
+  // The window is on the page by now: its text colour says whether it sits on a dark look.
+  const dark = darkBehind(getComputedStyle(body).color) ?? document.documentElement.getAttribute("data-theme") === "dark";
   const tree = richDocTree(parsed, { dark });
   clear(body);
   if (tree.length) body.append(...tree.map(richNode));

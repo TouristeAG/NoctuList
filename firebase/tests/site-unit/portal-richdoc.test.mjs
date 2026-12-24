@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { richDocTree, readableColor, contrast } = await import("../site/portal-richdoc.js");
+const { richDocTree, readableColor, contrast, darkBehind } = await import("../site/portal-richdoc.js");
 
 const run = (text, extra = {}) => ({ text, ...extra });
 const para = (runs, extra = {}) => ({ t: "p", runs, ...extra });
@@ -91,4 +91,14 @@ test("garbageDocGivesEmptyTree", () => {
     assert.ok(nodes(tree).every((n) => typeof n.tag === "string" || typeof n.text === "string"));
   }
   assert.deepEqual(richDocTree(null), []);
+});
+
+test("darkPageFromTextColor", () => {
+  // The looks keep their own palette whatever the theme: the text colour tells the background.
+  assert.equal(darkBehind("rgb(243, 241, 236)"), true);
+  assert.equal(darkBehind("rgb(255, 255, 255)"), true);
+  assert.equal(darkBehind("rgb(17, 17, 17)"), false);
+  assert.equal(darkBehind("rgba(27, 26, 23, 0.9)"), false);
+  assert.equal(darkBehind(""), null);
+  assert.equal(darkBehind("currentcolor"), null);
 });

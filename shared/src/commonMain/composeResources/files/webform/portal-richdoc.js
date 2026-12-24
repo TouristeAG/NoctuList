@@ -94,6 +94,17 @@ export function readableColor(hex, dark) {
   return dark ? "#ffffff" : "#000000";
 }
 
+/**
+ * Whether the page behind a text is dark, from the text's computed colour ("rgb(r, g, b)"): light
+ * text means a dark page. The NoctuSpace-Temps looks keep their own palette whatever the theme,
+ * so the theme setting alone cannot tell. Null when the colour cannot be read.
+ */
+export function darkBehind(cssColor) {
+  const m = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(String(cssColor || "").trim());
+  if (!m) return null;
+  return luminance([Number(m[1]), Number(m[2]), Number(m[3])]) > 0.4;
+}
+
 function textOf(value) {
   return typeof value === "string" ? value : "";
 }
