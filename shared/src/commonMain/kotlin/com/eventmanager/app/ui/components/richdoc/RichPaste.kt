@@ -444,7 +444,7 @@ object RichPaste {
                 val runs = ArrayList<MRun>()
                 for ((index, cell) in cellsOf(tr).withIndex()) {
                     val paras = convertCell(cell, inline, ctx)
-                    if (index > 0 && runs.isNotEmpty()) runs += MRun("  ", false, false, false, false, null, null, null)
+                    if (index > 0 && runs.isNotEmpty()) runs += MRun(" · ", false, false, false, false, null, null, null)
                     paras.forEachIndexed { p, para ->
                         if (p > 0) runs += MRun(" ", false, false, false, false, null, null, null)
                         runs += para.runs

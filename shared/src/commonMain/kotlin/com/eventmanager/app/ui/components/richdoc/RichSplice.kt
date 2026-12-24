@@ -24,14 +24,27 @@ object RichSplice {
     }
 
     /** Writes [before] + [inserted] + [after] and puts the caret right after the inserted text. */
-    fun write(state: RichTextState, before: List<InfoBlock>, inserted: List<InfoBlock>, after: List<InfoBlock>) {
-        state.setHtml(InfoDocHtml.toEditorHtml(join(before, inserted, after)))
+    fun write(state: RichTextState, before: List<InfoBlock>, inserted: List<InfoBlock>, after: List<InfoBlock>) =
+        writeMarked(state, join(before, inserted, after))
+
+    /** Writes paragraphs that hold a [MARK] and puts the caret where the mark was. */
+    internal fun writeMarked(state: RichTextState, blocks: List<InfoBlock>) {
+        state.setHtml(InfoDocHtml.toEditorHtml(blocks))
         val at = state.annotatedString.text.indexOf(MARK)
         if (at >= 0) {
             state.removeTextRange(TextRange(at, at + 1))
             state.selection = TextRange(at)
         }
     }
+
+    internal val markRun get() = InfoRun(MARK.toString())
+
+    /** A paragraph made of [runs] with the alignment and list of [props]. */
+    internal fun merged(props: InfoBlock, runs: List<InfoRun>) =
+        InfoBlock(align = props.align, list = props.list, runs = InfoDoc.mergeRuns(runs.filter { it.text.isNotEmpty() }))
+
+    /** The paragraph that had text keeps its alignment and list; an empty one takes the pasted one's. */
+    internal fun propsFor(existing: InfoBlock, pasted: InfoBlock) = if (!existing.isBlank) existing else pasted
 
     /** The selected part of the document, with its formatting. [state] is left as it is. */
     fun selectionBlocks(state: RichTextState): List<InfoBlock> {
@@ -57,20 +70,18 @@ object RichSplice {
      * [inserted] holds paragraphs only (tables are placed by the document model).
      */
     internal fun join(before: List<InfoBlock>, inserted: List<InfoBlock>, after: List<InfoBlock>): List<InfoBlock> {
-        val mark = InfoRun(MARK.toString())
+        val mark = markRun
         val ins = inserted.filter { !it.isTable }.ifEmpty { listOf(InfoBlock()) }
         val head = before.lastOrNull() ?: InfoBlock()
         val tail = after.firstOrNull() ?: InfoBlock()
-        fun merged(props: InfoBlock, runs: List<InfoRun>) =
-            InfoBlock(align = props.align, list = props.list, runs = InfoDoc.mergeRuns(runs.filter { it.text.isNotEmpty() }))
         val out = before.dropLast(1).toMutableList()
         if (ins.size == 1) {
             val original = if (!head.isBlank || !tail.isBlank) head else ins[0]
             out += merged(original, head.runs + ins[0].runs + mark + tail.runs)
         } else {
-            out += merged(if (!head.isBlank) head else ins.first(), head.runs + ins.first().runs)
+            out += merged(propsFor(head, ins.first()), head.runs + ins.first().runs)
             out += ins.subList(1, ins.lastIndex)
-            out += merged(if (!tail.isBlank) tail else ins.last(), ins.last().runs + mark + tail.runs)
+            out += merged(propsFor(tail, ins.last()), ins.last().runs + mark + tail.runs)
         }
         out += after.drop(1)
         return out
