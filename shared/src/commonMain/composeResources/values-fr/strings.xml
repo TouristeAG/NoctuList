@@ -4431,6 +4431,6 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="richdoc_col_right">Colonne à droite</string>
     <string name="richdoc_row_remove">Supprimer la ligne</string>
     <string name="richdoc_col_remove">Supprimer la colonne</string>
-    <string name="richdoc_header_row">Ligne d\'en-tête</string>
+    <string name="richdoc_header_row">Ligne d'en-tête</string>
     <string name="richdoc_table_remove">Supprimer le tableau</string>
 </resources>
