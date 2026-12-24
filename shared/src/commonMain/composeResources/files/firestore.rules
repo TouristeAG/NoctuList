@@ -1,5 +1,5 @@
 rules_version = '2';
-// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 27
+// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 28
 // Republish this exact file in Firebase Console → Firestore → Rules after every app update,
 // otherwise members that already exist cannot re-join their organization.
 service cloud.firestore {
@@ -550,6 +550,19 @@ service cloud.firestore {
     // Public branding of the portal login page (association name + logo). Nothing personal.
     match /orgs/{orgId}/portalBranding/{docId} {
       allow get: if portalOn(orgId) && docId == 'default';
+    }
+
+    // The association's volunteer benefits text, published by the devices as one JSON string.
+    // Read by any volunteer who has a portal page; written only by members (catch-all below).
+    match /orgs/{orgId}/portalInfo/{docId} {
+      allow get: if portalOn(orgId)
+        && docId == 'benefits'
+        && (
+          (isPortalUser()
+            && exists(/databases/$(database)/documents/orgs/$(orgId)/volunteerPortal/$(request.auth.uid)))
+          || (isPortalGoogleUser(orgId)
+            && exists(/databases/$(database)/documents/orgs/$(orgId)/volunteerPortal/$(portalUidOf(orgId))))
+        );
     }
 
     // The filtered projection the app publishes for one volunteer. Only its owner may read it.
