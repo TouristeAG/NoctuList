@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components.richdoc
 
+import com.mohamedrejeb.ksoup.entities.KsoupEntities
+
 /** One element of the tolerant HTML tree. Children are [HtmlNode]s or decoded text [String]s. */
 internal class HtmlNode(val name: String, val attrs: Map<String, String>) {
     val children = ArrayList<Any>()
@@ -115,40 +117,6 @@ internal object HtmlTokens {
         return out
     }
 
-    fun unescape(s: String): String {
-        if ('&' !in s) return s
-        return Regex("""&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);""").replace(s) { m ->
-            val e = m.groupValues[1]
-            when {
-                e.startsWith("#x") || e.startsWith("#X") -> e.substring(2).toIntOrNull(16)?.let(::codePoint) ?: m.value
-                e.startsWith("#") -> e.substring(1).toIntOrNull()?.let(::codePoint) ?: m.value
-                else -> NAMED_ENTITIES[e] ?: m.value
-            }
-        }
-    }
-
-    private val NAMED_ENTITIES: Map<String, String> = buildMap {
-        put("amp", "&"); put("lt", "<"); put("gt", ">"); put("quot", "\""); put("apos", "'")
-        put("lsquo", "\u2018"); put("rsquo", "\u2019"); put("ldquo", "\u201C"); put("rdquo", "\u201D")
-        put("sbquo", "\u201A"); put("bdquo", "\u201E"); put("ndash", "\u2013"); put("mdash", "\u2014")
-        put("hellip", "\u2026"); put("bull", "\u2022"); put("euro", "\u20AC"); put("OElig", "\u0152")
-        put("oelig", "\u0153"); put("trade", "\u2122"); put("thinsp", "\u2009"); put("ensp", "\u2002")
-        put("emsp", "\u2003"); put("zwj", "\u200D"); put("zwnj", "\u200C"); put("lsaquo", "\u2039"); put("rsaquo", "\u203A")
-        val latin1 = ("nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn " +
-            "sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc " +
-            "Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute " +
-            "Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml " +
-            "aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde " +
-            "ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml").split(" ")
-        latin1.forEachIndexed { index, name -> put(name, (160 + index).toChar().toString()) }
-    }
-
-    private fun codePoint(cp: Int): String = when {
-        cp <= 0 || cp > 0x10FFFF -> ""
-        cp < 0x10000 -> cp.toChar().toString()
-        else -> {
-            val v = cp - 0x10000
-            charArrayOf((0xD800 + (v shr 10)).toChar(), (0xDC00 + (v and 0x3FF)).toChar()).concatToString()
-        }
-    }
+    /** Every HTML5 named entity and numeric reference (the editor writes `&srarr;`, `&checkmark;`...). */
+    fun unescape(s: String): String = if ('&' !in s) s else KsoupEntities.decodeHtml(s)
 }

@@ -27,7 +27,19 @@ object RichPaste {
         val converter = Converter(wordBodyPx(doc.styleCss), flattenTables = false)
         converter.walkChildren(doc.root, Inline(), Ctx())
         converter.finishPara()
-        return finalize(converter.blocks)
+        return finalize(converter.blocks, exact = false)
+    }
+
+    /**
+     * The editor's own HTML, read back as it is: sizes stay absolute (16 is stored as no size) and
+     * every blank paragraph stays, so a segment can be cut and joined again without changing.
+     */
+    internal fun fromEditorHtml(html: String): List<InfoBlock> {
+        val doc = HtmlTokens.parse(html)
+        val converter = Converter(bodyPx = null, flattenTables = true)
+        converter.walkChildren(doc.root, Inline(), Ctx())
+        converter.finishPara()
+        return finalize(converter.blocks, exact = true)
     }
 
     /**
@@ -494,7 +506,8 @@ object RichPaste {
         }
     }
 
-    private fun finalize(blocks: List<Any>): List<InfoBlock> {
+    private fun finalize(blocks: List<Any>, exact: Boolean): List<InfoBlock> {
+        if (exact) return blocks.map { toBlock(it, exact = true) }
         val paragraphs = paragraphsOf(blocks)
         // The size most of the text has becomes body text; the others keep their ratio to it.
         val weight = HashMap<Double, Int>()
@@ -509,14 +522,14 @@ object RichPaste {
                 run.px = if (base == null || base <= 0.0) px else px * BODY_PX / base
             }
         }
-        return tidy(blocks.map { toBlock(it) })
+        return tidy(blocks.map { toBlock(it, exact = false) })
     }
 
-    private fun runsOf(para: MPara): List<InfoRun> {
+    private fun runsOf(para: MPara, exact: Boolean): List<InfoRun> {
         val min = headingMinPx(para.heading)
         return InfoDoc.mergeRuns(
             para.runs.map { run ->
-                var size = run.px?.let(::snap)
+                var size = run.px?.let { if (exact) it.roundToInt() else snap(it) }
                 if (min != null) size = max(size ?: BODY_PX, min)
                 InfoRun(
                     text = run.text,
@@ -532,14 +545,14 @@ object RichPaste {
         )
     }
 
-    private fun toBlock(block: Any): InfoBlock = when (block) {
+    private fun toBlock(block: Any, exact: Boolean): InfoBlock = when (block) {
         is MTable -> InfoBlock(
             t = InfoBlock.TABLE,
             header = block.header,
             widths = block.widths,
-            rows = block.rows.map { row -> row.map { cell -> InfoCell(tidy(cell.map(::toBlock))) } },
+            rows = block.rows.map { row -> row.map { cell -> InfoCell(tidy(cell.map { toBlock(it, exact) })) } },
         )
-        else -> (block as MPara).let { InfoBlock(align = it.align, list = it.list, runs = runsOf(it)) }
+        else -> (block as MPara).let { InfoBlock(align = it.align, list = it.list, runs = runsOf(it, exact)) }
     }
 
     /** No blank block at either end, never two blank paragraphs in a row. */
