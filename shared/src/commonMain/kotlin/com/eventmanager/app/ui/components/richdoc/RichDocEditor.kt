@@ -50,6 +50,17 @@ import kotlinx.coroutines.flow.collectLatest
 /** Typing settles into one undo step after this pause. */
 internal const val CHECKPOINT_DELAY_MS = 700L
 
+/** Records typing in [history] as one undo step once it pauses. */
+@Composable
+fun RecordTypingPauses(history: RichStatesHistory) {
+    LaunchedEffect(history) {
+        snapshotFlow { history.changeKey() }.collectLatest {
+            delay(CHECKPOINT_DELAY_MS)
+            history.checkpoint()
+        }
+    }
+}
+
 /** Links are not opened while the text is being written. */
 private val inertLinks = object : UriHandler {
     override fun openUri(uri: String) = Unit

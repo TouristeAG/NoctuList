@@ -45,6 +45,14 @@ class RichHistory<T>(private val max: Int = 100) {
         return next
     }
 
+    /** Forgets everything; [snapshot] becomes the only state. */
+    fun reset(snapshot: T) {
+        past.clear()
+        future.clear()
+        past += snapshot
+        refresh()
+    }
+
     private fun refresh() {
         canUndo = past.size >= 2
         canRedo = future.isNotEmpty()

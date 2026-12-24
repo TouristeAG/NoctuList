@@ -154,4 +154,16 @@ class CertificateEditorModelTest {
         assertEquals(CertVariant.MANY, model.variantOf("SHIFT"))
         assertEquals("SHIFT" to CertVariant.MANY, model.activeKey)
     }
+
+    @Test
+    fun undoRestoresBlockText() {
+        val model = CertificateEditorModel(defaults, "Noctua")
+        val original = model.toTemplate()
+        model.editor("title", CertVariant.ONE).setHtml("<p>Autre titre</p>")
+        assertTrue(model.history.canUndo || model.toTemplate() != original)
+        model.history.undo()
+        assertEquals(original, model.toTemplate())
+        model.history.redo()
+        assertEquals("Autre titre", model.toTemplate().blocks.getValue("title").one.single().runs.joinToString("") { it.text })
+    }
 }
