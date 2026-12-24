@@ -478,6 +478,22 @@ input.switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 2p
 .benefits .perk-list + .entries-banner:not(.extra), .benefits .entries-banner:not(.extra) + .perk-list { margin-top: 16px; }
 .qr-open { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
 .tile.benefits .qr-open { margin-top: 22px; min-height: 54px; font-size: 1.05rem; }
+.benefits-info { margin-top: 16px; text-align: center; }
+.tile.benefits > .benefits-info:nth-child(2) { margin-top: 0; }
+
+/* Volunteer benefits text: the app's paragraphs have no spacing of their own, lines at 1.45. */
+.richdoc { padding-top: 8px; line-height: 1.45; overflow-wrap: break-word; }
+.richdoc p, .richdoc li { margin: 0; }
+.richdoc h3, .richdoc h4 { margin: 0; line-height: 1.25; }
+.richdoc h3 { font-size: 1.6rem; }
+.richdoc h4 { font-size: 1.2rem; }
+.richdoc ul, .richdoc ol { margin: 0; padding-left: 1.4em; }
+.richdoc a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.richdoc .empty { color: var(--subtle); }
+.richdoc-scroll { overflow-x: auto; margin: 6px 0; }
+.richdoc-table { border-collapse: collapse; min-width: 100%; }
+.richdoc-table th, .richdoc-table td { padding: 6px 10px; border: 1px solid var(--line-strong); vertical-align: top; text-align: left; min-width: 6em; }
+.richdoc-table th { background: var(--field); font-weight: 600; }
 
 /* Wallet: the balance large, the currency quiet, then the last transfers. */
 .balance-box { margin-bottom: 10px; }

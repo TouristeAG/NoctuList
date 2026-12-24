@@ -81,6 +81,23 @@ actual class PlatformFileManager actual constructor(private val context: Platfor
     actual fun readCertificateTemplateJson(): String? =
         runCatching { certificateTemplatePath().takeIf { it.exists() }?.readText() }.getOrNull()
 
+    private fun benefitsInfoPath(): File = File(context.androidContext.filesDir, "benefits_info.json")
+
+    actual fun saveBenefitsInfoJson(json: String?) {
+        val destination = benefitsInfoPath()
+        if (json == null) {
+            runCatching { destination.delete() }
+            return
+        }
+        runCatching {
+            destination.parentFile?.mkdirs()
+            destination.writeText(json)
+        }
+    }
+
+    actual fun readBenefitsInfoJson(): String? =
+        runCatching { benefitsInfoPath().takeIf { it.exists() }?.readText() }.getOrNull()
+
     private fun guestListPartnerLogoPath(): File = File(context.androidContext.filesDir, "guestlist_partner_logo.png")
 
     actual fun saveGuestListPartnerLogoBytes(bytes: ByteArray?): Boolean {

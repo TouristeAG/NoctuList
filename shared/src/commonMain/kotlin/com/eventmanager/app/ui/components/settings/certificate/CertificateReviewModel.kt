@@ -24,6 +24,7 @@ import com.eventmanager.app.portal.certificate.certificateCategoryOf
 import com.eventmanager.app.portal.certificate.certificateDraft
 import com.eventmanager.app.portal.certificate.directDraft
 import com.eventmanager.app.utils.ValidationUtils
+import com.eventmanager.app.ui.components.richdoc.RichStatesHistory
 import com.mohamedrejeb.richeditor.model.RichTextState
 import kotlinx.coroutines.flow.Flow
 
@@ -105,6 +106,9 @@ class CertificateReviewModel(
     val body = RichTextState()
     val footer = RichTextState()
 
+    /** Undo and redo over the two texts. */
+    val history = RichStatesHistory(listOf(body, footer))
+
     /** The editor the toolbar acts on. */
     var active by mutableStateOf<RichTextState?>(null)
 
@@ -170,6 +174,7 @@ class CertificateReviewModel(
         CertificateResolvedText.load(body, assembly?.body.orEmpty())
         CertificateResolvedText.load(footer, assembly?.footer.orEmpty())
         baseline = current()
+        history.reset()
     }
 
     /** Direct mode: a new period or set of types. The caller asks first when [isEdited]. */

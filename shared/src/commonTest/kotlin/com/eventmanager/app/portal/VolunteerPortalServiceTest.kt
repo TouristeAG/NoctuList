@@ -201,6 +201,67 @@ class VolunteerPortalServiceTest {
         assertEquals("en", (gateway.docs["portalMail/certificate"]!!["template"] as Map<*, *>)["language"])
     }
 
+    private fun benefitsText(text: String = "Une entrée gratuite") = com.eventmanager.app.portal.info.InfoDoc(
+        blocks = listOf(com.eventmanager.app.portal.info.InfoBlock(runs = listOf(com.eventmanager.app.portal.info.InfoRun(text, b = true)))),
+    )
+
+    @Test
+    fun publishesBenefitsInfoWhenOn() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList()).apply { benefitsOn = true; benefitsDoc = benefitsText() }
+        startCertificate(gateway, host, MutableStateFlow(host.volunteers.toList()))
+        withTimeout(5_000) { while (gateway.docs["portalInfo/benefits"] == null) delay(20) }
+        val doc = gateway.docs["portalInfo/benefits"]!!
+        assertEquals(benefitsText(), com.eventmanager.app.portal.info.InfoDoc.parse(doc["json"] as String))
+        assertTrue(doc["updatedAt"] is Long)
+        withTimeout(5_000) { while (gateway.docs["portalBranding/default"] == null) delay(20) }
+        assertEquals(true, gateway.docs["portalBranding/default"]!!["benefitsInfo"])
+    }
+
+    @Test
+    fun removesItWhenOffOrEmpty() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList()).apply { benefitsOn = true; benefitsDoc = benefitsText() }
+        val volunteers = MutableStateFlow(host.volunteers.toList())
+        startCertificate(gateway, host, volunteers)
+        withTimeout(5_000) { while (gateway.docs["portalInfo/benefits"] == null) delay(20) }
+        host.benefitsOn = false
+        volunteers.value = listOf(volunteer("V9", "z@example.org"))
+        withTimeout(5_000) { while ("portalInfo/benefits" !in gateway.deleted) delay(20) }
+        assertNull(gateway.docs["portalInfo/benefits"])
+        withTimeout(5_000) { while (gateway.docs["portalBranding/default"]?.get("benefitsInfo") != false) delay(20) }
+        withTimeout(5_000) { while (host.loadPublishedHashes().keys.any { it.endsWith("#benefits") }) delay(20) }
+        volunteers.value = listOf(volunteer("V8", "y@example.org"))
+        delay(300)
+        assertEquals(1, gateway.deleted.count { it == "portalInfo/benefits" }, "deleted once")
+
+        // On again with an empty text: nothing to show, so nothing is published.
+        host.benefitsOn = true
+        host.benefitsDoc = com.eventmanager.app.portal.info.InfoDoc(blocks = listOf(com.eventmanager.app.portal.info.InfoBlock()))
+        volunteers.value = listOf(volunteer("V7", "x@example.org"))
+        delay(300)
+        assertNull(gateway.docs["portalInfo/benefits"])
+        assertEquals(false, gateway.docs["portalBranding/default"]!!["benefitsInfo"])
+    }
+
+    @Test
+    fun unchangedDocIsNotRewritten() = runBlocking {
+        val gateway = FakeGateway()
+        val host = FakeHost(emptyList()).apply { benefitsOn = true; benefitsDoc = benefitsText() }
+        val volunteers = MutableStateFlow(host.volunteers.toList())
+        startCertificate(gateway, host, volunteers)
+        withTimeout(5_000) { while (gateway.docs["portalInfo/benefits"] == null) delay(20) }
+        volunteers.value = listOf(volunteer("V9", "z@example.org"))
+        delay(300)
+        volunteers.value = listOf(volunteer("V8", "y@example.org"))
+        delay(300)
+        assertEquals(1, gateway.writes.count { it == "portalInfo/benefits" })
+        host.benefitsDoc = benefitsText("Deux boissons")
+        volunteers.value = listOf(volunteer("V7", "x@example.org"))
+        withTimeout(5_000) { while (gateway.writes.count { it == "portalInfo/benefits" } < 2) delay(20) }
+        assertEquals(benefitsText("Deux boissons"), com.eventmanager.app.portal.info.InfoDoc.parse(gateway.docs["portalInfo/benefits"]!!["json"] as String))
+    }
+
     @Test
     fun oldRequestIsProcessedByDevice() = runBlocking {
         val gateway = FakeGateway()

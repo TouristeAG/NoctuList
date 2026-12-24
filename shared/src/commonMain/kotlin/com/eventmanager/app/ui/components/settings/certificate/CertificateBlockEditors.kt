@@ -8,8 +8,6 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,34 +19,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DataObject
-import androidx.compose.material.icons.filled.FormatAlignCenter
-import androidx.compose.material.icons.filled.FormatAlignJustify
-import androidx.compose.material.icons.filled.FormatAlignLeft
-import androidx.compose.material.icons.filled.FormatAlignRight
-import androidx.compose.material.icons.filled.FormatBold
-import androidx.compose.material.icons.filled.FormatItalic
-import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.Wc
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,15 +41,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.eventmanager.app.portal.certificate.CertAlign
 import com.eventmanager.app.portal.certificate.CertSize
 import com.eventmanager.app.resources.*
+import com.eventmanager.app.ui.components.richdoc.RichPasteScope
+import com.eventmanager.app.ui.components.richdoc.RichSplice
+import com.eventmanager.app.ui.components.richdoc.RichStatesHistory
+import com.eventmanager.app.ui.components.richdoc.RichToolbar
+import com.eventmanager.app.ui.components.richdoc.RichToolbarConfig
+import com.eventmanager.app.ui.components.richdoc.RichTooltip
+import com.eventmanager.app.ui.components.richdoc.ToolDivider
+import com.eventmanager.app.ui.components.richdoc.richShortcuts
+import com.eventmanager.app.ui.components.richdoc.rtfToBlocks
 import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.ui.BasicRichTextEditor
 import org.jetbrains.compose.resources.StringResource
@@ -126,12 +115,12 @@ internal fun CertificateToolbar(model: CertificateEditorModel, wrap: Boolean, mo
     val key = model.activeKey
     var genderFor by remember { mutableStateOf<Pair<TextRange, String>?>(null) }
 
-    CertificateTextToolbar(state, wrap, modifier) {
+    CertificateTextToolbar(state, model.history, wrap, modifier) {
         ToolDivider()
         VariableMenu(state, labelOf = model.labelOf, variables = key?.let { (k, v) -> CertificateBlocks.all.first { it.key == k }.variables(v) }.orEmpty())
         val word = state?.let(CertificateTextActions::selectedWord)
         val genderLabel = stringResource(Res.string.certificate_gender)
-        Tooltip(if (word == null) stringResource(Res.string.certificate_gender_hint) else genderLabel) {
+        RichTooltip(if (word == null) stringResource(Res.string.certificate_gender_hint) else genderLabel) {
             TextButton(
                 onClick = { if (state != null && word != null) genderFor = state.selection to word },
                 enabled = word != null,
@@ -161,89 +150,31 @@ internal fun CertificateToolbar(model: CertificateEditorModel, wrap: Boolean, mo
  * Text formatting only (bold, alignment, size, bullets) on [state]. The template editor adds its
  * variable and agreement tools in [extra]; a certificate being reviewed has none, its text is resolved.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CertificateTextToolbar(
     state: RichTextState?,
+    history: RichStatesHistory,
     wrap: Boolean,
     modifier: Modifier = Modifier,
     extra: @Composable () -> Unit = {},
 ) {
-    val enabled = state != null
-    // Read so the buttons follow the caret.
-    state?.selection
-    state?.annotatedString
-
-    Surface(modifier = modifier.fillMaxWidth(), tonalElevation = 2.dp, shape = RoundedCornerShape(12.dp)) {
-        // Wraps on wide screens; scrolls sideways on a phone, where several rows would hide the text.
-        FlowRow(
-            modifier = (if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            ToolToggle(Icons.Default.FormatBold, Res.string.certificate_bold, enabled, state != null && CertificateTextActions.isBold(state)) {
-                state?.let(CertificateTextActions::toggleBold)
-            }
-            ToolToggle(Icons.Default.FormatItalic, Res.string.certificate_italic, enabled, state != null && CertificateTextActions.isItalic(state)) {
-                state?.let(CertificateTextActions::toggleItalic)
-            }
-            ToolToggle(Icons.Default.FormatUnderlined, Res.string.certificate_underline, enabled, state != null && CertificateTextActions.isUnderline(state)) {
-                state?.let(CertificateTextActions::toggleUnderline)
-            }
-            ToolDivider()
-            val align = state?.let(CertificateTextActions::align)
-            for ((value, icon, label) in listOf(
-                Triple(CertAlign.LEFT, Icons.Default.FormatAlignLeft, Res.string.certificate_align_left),
-                Triple(CertAlign.CENTER, Icons.Default.FormatAlignCenter, Res.string.certificate_align_center),
-                Triple(CertAlign.RIGHT, Icons.Default.FormatAlignRight, Res.string.certificate_align_right),
-                Triple(CertAlign.JUSTIFY, Icons.Default.FormatAlignJustify, Res.string.certificate_align_justify),
-            )) {
-                ToolToggle(icon, label, enabled, align == value) { state?.let { CertificateTextActions.setAlign(it, value) } }
-            }
-            ToolDivider()
-            SizeMenu(state)
-            ToolToggle(Icons.AutoMirrored.Filled.FormatListBulleted, Res.string.certificate_bullets, enabled, state?.isUnorderedList == true) {
-                state?.let(CertificateTextActions::toggleBullets)
-            }
-            extra()
-        }
-    }
+    RichToolbar(
+        state = state,
+        config = RichToolbarConfig.CERTIFICATE,
+        wrap = wrap,
+        canUndo = history.canUndo,
+        canRedo = history.canRedo,
+        onUndo = history::undo,
+        onRedo = history::redo,
+        onAction = history::checkpoint,
+        modifier = modifier,
+        sizeMenu = { SizeMenu(state, history::checkpoint) },
+        extra = extra,
+    )
 }
 
 @Composable
-private fun Tooltip(text: String, content: @Composable () -> Unit) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text(text) } },
-        state = rememberTooltipState(),
-    ) { content() }
-}
-
-@Composable
-private fun ToolToggle(icon: ImageVector, label: StringResource, enabled: Boolean, checked: Boolean, onClick: () -> Unit) {
-    val text = stringResource(label)
-    Tooltip(text) {
-        IconToggleButton(
-            checked = checked,
-            onCheckedChange = { onClick() },
-            enabled = enabled,
-            colors = IconButtonDefaults.iconToggleButtonColors(
-                checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ),
-            modifier = Modifier.size(40.dp).focusProperties { canFocus = false },
-        ) { Icon(icon, contentDescription = text, modifier = Modifier.size(20.dp)) }
-    }
-}
-
-@Composable
-private fun ToolDivider() {
-    VerticalDivider(Modifier.height(40.dp).padding(horizontal = 4.dp, vertical = 8.dp))
-}
-
-@Composable
-private fun SizeMenu(state: RichTextState?) {
+private fun SizeMenu(state: RichTextState?, onAction: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val current = state?.let(CertificateTextActions::size) ?: CertSize.NORMAL
     Box {
@@ -266,7 +197,11 @@ private fun SizeMenu(state: RichTextState?) {
                     },
                     onClick = {
                         open = false
-                        state?.let { CertificateTextActions.setSize(it, size) }
+                        state?.let {
+                            onAction()
+                            CertificateTextActions.setSize(it, size)
+                            onAction()
+                        }
                     },
                 )
             }
@@ -376,6 +311,8 @@ internal fun CertificateBlockCard(
             family = family,
             active = model.activeKey == key,
             placeholder = placeholder,
+            history = model.history,
+            labelOf = model.labelOf,
             onFocused = { model.activeKey = key },
         )
         extra?.invoke()
@@ -388,6 +325,8 @@ internal fun CertificateTextArea(
     family: FontFamily,
     active: Boolean,
     placeholder: String?,
+    history: RichStatesHistory,
+    labelOf: (String) -> String = CertificateDocHtml::keyLabel,
     onFocused: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -398,9 +337,24 @@ internal fun CertificateTextArea(
         active -> colors.primary.copy(alpha = 0.5f)
         else -> colors.outlineVariant
     }
+    RichPasteScope(
+        onPaste = { clip ->
+            val blocks = clip.toBlocks(rtfToBlocks())
+            if (blocks.isEmpty()) {
+                false
+            } else {
+                history.checkpoint()
+                CertificatePaste.paste(state, blocks, labelOf)
+                history.checkpoint()
+                true
+            }
+        },
+        onCopy = { RichSplice.selectionBlocks(state) },
+    ) {
     BasicRichTextEditor(
         state = state,
         modifier = Modifier
+            .richShortcuts({ state }, history::undo, history::redo, history::checkpoint)
             .fillMaxWidth()
             .heightIn(min = 44.dp)
             .background(colors.surface, RoundedCornerShape(8.dp))
@@ -423,4 +377,5 @@ internal fun CertificateTextArea(
             }
         },
     )
+    }
 }
