@@ -120,7 +120,7 @@ internal fun DashboardDesktopScreen(
             todayData(today, System.currentTimeMillis(), guests, volunteers, jobs, jobTypeConfigs, offsetHours)
         }
     }
-    val sales = remember(transfers, today, offsetHours, spaces.pos) { if (spaces.pos) salesToday(transfers, today, offsetHours) else null }
+    val sales = remember(transfers, today, offsetHours, spaces.pos) { if (spaces.pos) recentSales(transfers, today, offsetHours) else null }
     val credits = remember(balances) { volunteerCredits(balances) }
 
     var reviewingAccounts by remember { mutableStateOf(false) }

@@ -78,7 +78,7 @@ internal fun CardTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun TodayPage(
     data: TodayData,
-    sales: SalesToday?,
+    sales: SalesSummary?,
     credits: Double,
     currency: String,
     clock: String,
@@ -123,22 +123,24 @@ internal fun TodayPage(
 @Composable
 private fun DayHeader(data: TodayData, clock: String, nextDayAt: String?, reviews: List<ReviewItem>, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    FlowRow(
-        modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // On its own surface: this text would otherwise sit straight on the moving background.
-        GlassCard {
-            Row(Modifier.padding(horizontal = 26.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                RollingText(clock, MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, lineHeight = 70.sp, fontWeight = FontWeight.Bold))
-                Column(Modifier.padding(start = 22.dp)) {
-                    Text(nightTitle(data.today, data.today), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    nextDayAt?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
+    // As wide as the cards below it; what waits for an admin fills the right end.
+    GlassCard(modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 26.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            RollingText(clock, MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, lineHeight = 70.sp, fontWeight = FontWeight.Bold))
+            Column(Modifier.padding(start = 22.dp)) {
+                Text(nightTitle(data.today, data.today), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                nextDayAt?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
+            }
+            if (reviews.isNotEmpty()) {
+                FlowRow(
+                    Modifier.padding(start = 16.dp).weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    reviews.forEach { ReviewChip(it, Modifier) }
                 }
             }
         }
-        reviews.forEach { ReviewChip(it, Modifier.align(Alignment.CenterVertically)) }
     }
 }
 
@@ -211,15 +213,23 @@ private fun GuestListCard(data: TodayData, actions: TodayActions, modifier: Modi
             val lists: @Composable (Modifier) -> Unit = { m ->
                 Column(m) {
                     Text(stringResource(Res.string.dashboard_temporary_lists), Modifier.padding(horizontal = 8.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
-                    if (data.lists.isEmpty()) Quiet(stringResource(Res.string.dashboard_no_temporary_list))
-                    data.lists.take(6).forEach { list ->
+                    if (data.lists.isEmpty()) Quiet(stringResource(Res.string.dashboard_no_temporary_list_week))
+                    data.lists.take(ListsShown).forEach { list ->
                         Row(Modifier.fillMaxWidth().rowHighlight(false, RoundedCornerShape(12.dp), open).padding(horizontal = 8.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(list.artist.ifBlank { stringResource(Res.string.dashboard_list_without_name) }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(venueLabel(list.venue), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                            Column(Modifier.weight(1f)) {
+                                Text(list.artist.ifBlank { stringResource(Res.string.dashboard_list_without_name) }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    listOf(dayLabel(list.day, data.today), venueLabel(list.venue)).filter { it.isNotBlank() }.joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             Places(list.people, list.invites)
                         }
                     }
-                    if (data.lists.size > 6) CardLink("+${data.lists.size - 6}", open)
+                    if (data.lists.size > ListsShown) CardLink("+${data.lists.size - ListsShown}", open)
                 }
             }
             if (maxWidth >= 560.dp) {
@@ -275,24 +285,63 @@ private fun Quiet(text: String) {
 private fun ShiftsCard(data: TodayData, actions: TodayActions, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     DashboardCard(modifier) {
-        CardHeader(stringResource(Res.string.dashboard_shifts_today)) {
+        CardHeader(stringResource(Res.string.dashboard_shifts_week)) {
             CardLink(stringResource(Res.string.dashboard_open_shifts)) { actions.openTab(AdminTab.Shifts) }
             PillButton(stringResource(Res.string.shifts_add), Icons.Default.Add, primary = false, onClick = actions.addShift)
         }
-        if (data.teams.isEmpty()) Quiet(stringResource(Res.string.dashboard_no_shift_today))
-        data.teams.forEach { team ->
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                Row(Modifier.width(132.dp).height(36.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(team.type, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("  ${team.names.size}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                }
-                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    team.names.forEach { PersonChip(it) }
+        if (data.shiftDays.isEmpty()) Quiet(stringResource(Res.string.dashboard_no_shift_week))
+        // One tile per evening, the most recent first, side by side as far as the width allows.
+        // Inside a tile the teams sit next to each other and wrap, so a lone evening fills the card.
+        BoxWithConstraints(Modifier.padding(top = 4.dp)) {
+            val perRow = (maxWidth / 340.dp).toInt().coerceIn(1, 3).coerceAtMost(data.shiftDays.size.coerceAtLeast(1))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                data.shiftDays.chunked(perRow).forEach { days ->
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        days.forEach { day ->
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(scheme.onSurface.copy(alpha = 0.045f))
+                                    .rowHighlight(false, null) { actions.openTab(AdminTab.Shifts) }
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(dayLabel(day.day, data.today), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text("  ${day.count}", style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
+                                }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    day.teams.forEach { team ->
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(team.type, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("  ${team.names.size}", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+                                            }
+                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                team.names.forEach { PersonChip(it) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        repeat(perRow - days.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
         }
     }
 }
+
+/** "Aujourd'hui", otherwise the short day ("Sam. 19 déc."). */
+@Composable
+private fun dayLabel(day: java.time.LocalDate, today: java.time.LocalDate): String =
+    if (day == today) stringResource(Res.string.gl_today) else nightShort(day, today)
+
+/** Temporary lists shown in the Guest-List card before a "+n" link. */
+private const val ListsShown = 6
 
 @Composable
 private fun PersonChip(name: String) {
@@ -365,9 +414,9 @@ private fun Fact(label: String, value: String) {
 }
 
 @Composable
-private fun SalesCard(sales: SalesToday, currency: String, modifier: Modifier) {
+private fun SalesCard(sales: SalesSummary, currency: String, modifier: Modifier) {
     DashboardCard(modifier) {
-        CardHeader(stringResource(Res.string.dashboard_credits_today))
+        CardHeader(stringResource(Res.string.dashboard_credits_week))
         CountUp(sales.credit, MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold), Modifier.padding(bottom = 8.dp)) { formatMoney(it, currency) }
         Fact(stringResource(Res.string.dashboard_cash_card), formatMoney(sales.cash, currency))
         Fact(stringResource(Res.string.dashboard_purchases), sales.count.toString())

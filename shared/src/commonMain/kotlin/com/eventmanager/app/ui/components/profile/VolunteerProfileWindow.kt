@@ -60,10 +60,8 @@ internal fun VolunteerProfileWindow(
                     venues = venues,
                     jobTypeConfigs = jobTypeConfigs,
                     onConfirmFutureEntry = onConfirmFutureEntry,
-                    onEdit = {
-                        onShow(null)
-                        editing = it
-                    },
+                    // The edit window opens over the profile, which stays open behind it.
+                    onEdit = { editing = it },
                     onAssignNfcUid = { v, uid ->
                         onUpdateVolunteer(v.copy(nfcCardUid = uid, lastModified = System.currentTimeMillis()))
                         onShow(v.copy(nfcCardUid = uid))
@@ -94,9 +92,11 @@ internal fun VolunteerProfileWindow(
             volunteer = volunteer,
             onDismiss = { editing = null },
             viewModel = viewModel,
-            onConfirm = {
-                onUpdateVolunteer(it)
+            onConfirm = { updated ->
+                onUpdateVolunteer(updated)
                 editing = null
+                // Back on the profile, with what was just saved.
+                if (shown?.id == updated.id) onShow(updated)
             },
         )
     }

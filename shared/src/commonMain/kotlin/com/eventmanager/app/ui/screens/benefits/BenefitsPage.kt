@@ -178,7 +178,7 @@ private class FilterOption(val filter: BenefitsFilter, val label: String, val co
 @Composable
 private fun filterOptions(data: BenefitsOverview): List<FilterOption> = listOf(
     FilterOption(BenefitsFilter.ACTIVE, stringResource(Res.string.benefits_filter_active), data.activeCount),
-    FilterOption(BenefitsFilter.UPCOMING, stringResource(Res.string.benefits_upcoming_title), data.withFutureCount),
+    FilterOption(BenefitsFilter.UPCOMING, stringResource(Res.string.benefits_upcoming_title), data.withUpcomingCount),
     FilterOption(BenefitsFilter.WITHOUT, stringResource(Res.string.benefits_no_benefit), data.withoutCount),
     FilterOption(BenefitsFilter.ALL, stringResource(Res.string.benefits_filter_all), data.rows.size),
 )
@@ -190,7 +190,7 @@ private fun filteredRows(data: BenefitsOverview, filter: BenefitsFilter, query: 
         .filter {
             when (filter) {
                 BenefitsFilter.ACTIVE -> it.active
-                BenefitsFilter.UPCOMING -> it.hasFuture
+                BenefitsFilter.UPCOMING -> it.hasUpcoming
                 BenefitsFilter.WITHOUT -> !it.active
                 BenefitsFilter.ALL -> true
             }
@@ -316,6 +316,7 @@ private fun OverviewCards(data: BenefitsOverview, env: PageEnv, sideBySide: Bool
                     Figure(data.all.credit, stringResource(Res.string.benefits_credits_available), Modifier.weight(1.2f), suffix = env.currency)
                     Figure(data.active.discounted.toDouble(), stringResource(Res.string.benefits_with_discount), Modifier.weight(1f))
                     Figure(data.active.extraordinary.toDouble(), stringResource(Res.string.benefits_extraordinary), Modifier.weight(1f))
+                    Figure(data.all.futureEntries.toDouble(), stringResource(Res.string.benefits_future_entries), Modifier.weight(1f), plus = data.all.futureCompanions)
                 }
             }
         }
@@ -324,8 +325,8 @@ private fun OverviewCards(data: BenefitsOverview, env: PageEnv, sideBySide: Bool
         GlassCard(modifier) {
             Column(Modifier.padding(22.dp)) {
                 CardTitle(stringResource(Res.string.benefits_upcoming_title))
-                Spacer(Modifier.height(if (sideBySide) 38.dp else 16.dp))
-                Figure(data.all.futureEntries.toDouble(), stringResource(Res.string.benefits_future_entries), plus = data.all.futureCompanions)
+                Spacer(Modifier.height(12.dp))
+                UpcomingByRank(data)
             }
         }
     }
@@ -371,16 +372,16 @@ private fun RankTable(data: BenefitsOverview, env: PageEnv) {
             }
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
             data.groups.forEach { group ->
-                RankTableRow(group, env, muted = group.rank == null)
+                RankTableRow(group, group.rank?.let { data.upcomingByRank[it] ?: 0 }, env, muted = group.rank == null)
             }
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
-            RankTableRow(RankGroup(null, data.all), env, total = true)
+            RankTableRow(RankGroup(null, data.all), data.withUpcomingCount, env, total = true)
         }
     }
 }
 
 @Composable
-private fun RankTableRow(group: RankGroup, env: PageEnv, muted: Boolean = false, total: Boolean = false) {
+private fun RankTableRow(group: RankGroup, upcoming: Int?, env: PageEnv, muted: Boolean = false, total: Boolean = false) {
     val t = group.totals
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -411,14 +412,15 @@ private fun RankTableRow(group: RankGroup, env: PageEnv, muted: Boolean = false,
         CountPlus(t.entries, t.companions, Modifier.weight(RankWeights[2]), fontWeight = if (total) FontWeight.SemiBold else FontWeight.Medium)
         NumberCell(groupedNumber(t.credit.roundToLong()), t.credit < 0.5, Modifier.weight(RankWeights[3]), bold = total)
         NumberCell(groupedNumber(t.discounted.toLong()), t.discounted == 0, Modifier.weight(RankWeights[4]), bold = total)
-        CountPlus(t.futureEntries, t.futureCompanions, Modifier.weight(RankWeights[5]), fontWeight = if (total) FontWeight.SemiBold else FontWeight.Medium)
+        // Nobody is heading for the line without benefits: it shows no count.
+        NumberCell(upcoming?.let { groupedNumber(it.toLong()) } ?: "–", (upcoming ?: 0) == 0, Modifier.weight(RankWeights[5]), bold = total)
     }
 }
 
 // ---------- Volunteer table ----------
 
 private fun volunteerWeights(tablet: Boolean) =
-    if (tablet) floatArrayOf(2f, 1.1f, 2.3f, 1f, 0.9f) else floatArrayOf(2.2f, 1.2f, 2.6f, 1f, 1f)
+    if (tablet) floatArrayOf(2f, 1.1f, 2.2f, 0.9f, 1.4f) else floatArrayOf(2.2f, 1.2f, 2.6f, 1f, 1.5f)
 
 @Composable
 private fun VolunteerTableHead(modifier: Modifier, tablet: Boolean) {
@@ -499,8 +501,7 @@ private fun VolunteerTableRow(row: VolunteerBenefitsRow, env: PageEnv, last: Boo
                         row.credit < 0.5,
                         Modifier.weight(weights[3]),
                     )
-                    if (row.hasFuture) CountPlus(row.futureEntries, row.futureCompanions, Modifier.weight(weights[4]))
-                    else NumberCell("–", true, Modifier.weight(weights[4]))
+                    UpcomingCell(row, Modifier.weight(weights[4]))
                 }
                 if (!last) HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = scheme.outlineVariant.copy(alpha = 0.3f))
             }
@@ -571,14 +572,17 @@ private fun PhoneOverview(data: BenefitsOverview, env: PageEnv, onShowList: () -
                             Figure(data.active.discounted.toDouble(), stringResource(Res.string.benefits_with_discount), Modifier.weight(1f), big = false)
                             Figure(data.active.extraordinary.toDouble(), stringResource(Res.string.benefits_extraordinary), Modifier.weight(1f), big = false)
                         }
+                        Row(Modifier.padding(top = 14.dp)) {
+                            Figure(data.all.futureEntries.toDouble(), stringResource(Res.string.benefits_future_entries), Modifier.weight(1f), plus = data.all.futureCompanions, big = false)
+                        }
                     }
                 }
             }
             item(key = "upcoming") {
                 GlassCard(Modifier.fillMaxWidth().adminEntrance(1)) {
-                    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AdminCardTitle(stringResource(Res.string.benefits_upcoming_title), Modifier.weight(1f))
-                        Figure(data.all.futureEntries.toDouble(), stringResource(Res.string.benefits_future_entries), plus = data.all.futureCompanions, big = false)
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AdminCardTitle(stringResource(Res.string.benefits_upcoming_title))
+                        UpcomingByRank(data)
                     }
                 }
             }
@@ -691,11 +695,7 @@ private fun PhoneList(
 @Composable
 private fun PhoneVolunteerRow(row: VolunteerBenefitsRow, env: PageEnv, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val upcoming = if (row.hasFuture) {
-        val n = row.futureEntries
-        val entries = if (n == 1) stringResource(Res.string.benefits_entries_one) else stringResource(Res.string.benefits_entries_many, n)
-        stringResource(Res.string.benefits_upcoming_line, entries + if (row.futureCompanions > 0) " +${row.futureCompanions}" else "")
-    } else null
+    val upcoming = row.upcoming.firstOrNull()?.let { stringResource(Res.string.benefits_upcoming_line, upcomingText(it)) }
     val perks = activePerksText(row)
     AdminRowCard(modifier, onClick = env.onOpenVolunteer?.let { open -> { open(row.volunteer) } }) {
         RankDot(row.rank, 10.dp)
@@ -714,6 +714,54 @@ private fun PhoneVolunteerRow(row: VolunteerBenefitsRow, env: PageEnv, modifier:
         }
         if (row.credit >= 0.5) {
             Text(creditText(row.credit, env.currency), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+// ---------- À venir ----------
+
+/** "Galaxie le 31 déc.": a new benefit and the evening it starts. */
+@Composable
+private fun upcomingText(upcoming: UpcomingBenefit): String {
+    val today = LocalDateTime.now().toLocalDate()
+    val pattern = if (upcoming.day.year == today.year) "d MMM" else "d MMM yyyy"
+    return stringResource(Res.string.benefits_upcoming_on, rankLabel(upcoming.rank), upcoming.day.format(DateTimeFormatter.ofPattern(pattern, BenefitsLocale.current)))
+}
+
+/** One line per rank someone will reach, with how many will. */
+@Composable
+private fun UpcomingByRank(data: BenefitsOverview) {
+    val ranks = BenefitsOverview.RankOrder.filter { (data.upcomingByRank[it] ?: 0) > 0 }
+    if (ranks.isEmpty()) {
+        Text(stringResource(Res.string.benefits_upcoming_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ranks.forEach { rank ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RankDot(rank)
+                Spacer(Modifier.width(10.dp))
+                Text(rankLabel(rank), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(groupedNumber((data.upcomingByRank[rank] ?: 0).toLong()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** The soonest new benefit of a volunteer, "+n" when more follow. */
+@Composable
+private fun UpcomingCell(row: VolunteerBenefitsRow, modifier: Modifier) {
+    val first = row.upcoming.firstOrNull()
+    if (first == null) {
+        NumberCell("–", true, modifier)
+        return
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+        RankDot(first.rank, 8.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(upcomingText(first), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        if (row.upcoming.size > 1) {
+            Text(" +${row.upcoming.size - 1}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

@@ -47,39 +47,46 @@ internal fun GuestListVolunteerProfile(
     var deleting by remember { mutableStateOf<Volunteer?>(null) }
     val accountTransfers = viewModel?.accountTransfers?.collectAsState()?.value ?: emptyList()
     val accountBalances = viewModel?.accountBalances?.collectAsState()?.value ?: emptyMap()
-    GuestListVolunteerDialogs(editing, deleting, jobs, viewModel, onUpdateVolunteer, onDoneEditing = { editing = null }, onDoneDeleting = { deleting = null })
-    if (volunteer == null) return
-    val volunteerJobs = remember(volunteer.id, jobs) { jobs.filter { it.volunteerId == volunteer.id } }
+    // The edit window opens over the profile: saving or leaving it comes back to the profile.
+    if (volunteer != null) {
+        val volunteerJobs = remember(volunteer.id, jobs) { jobs.filter { it.volunteerId == volunteer.id } }
 
-    Dialog(onDismissRequest = { onShow(null) }, properties = fullScreenDialogProperties()) {
-        DialogWindowFollowsScreenSize()
-        Box(Modifier.fillMaxSize().padding(getProfileDialogScreenEdgeInset())) {
-            VolunteerDetailPanel(
-                modifier = Modifier.fillMaxSize(),
-                volunteer = volunteer,
-                volunteerJobs = volunteerJobs,
-                venues = venues,
-                jobTypeConfigs = jobTypeConfigs,
-                onConfirmFutureEntry = onConfirmEntry,
-                onEdit = { onShow(null); editing = it },
-                onAssignNfcUid = { v, uid ->
-                    onUpdateVolunteer(v.copy(nfcCardUid = uid, lastModified = System.currentTimeMillis()))
-                    onShow(v.copy(nfcCardUid = uid))
-                },
-                onDelete = { onShow(null); deleting = it },
-                onClose = { onShow(null) },
-                accountBalance = accountBalances[AccountHolderKey(AccountHolderType.VOLUNTEER, volunteer.id)]
-                    ?: viewModel?.getVolunteerAccountBalance(volunteer.id)
-                    ?: 0.0,
-                currencyCode = currencyCode,
-                recentTransfers = accountTransfers.filter { it.holderType == AccountHolderType.VOLUNTEER && it.holderId == volunteer.id },
-                onManualAccountAdjust = if (viewModel != null) { amount, note ->
-                    viewModel.applyManualAccountAdjustment(AccountHolderType.VOLUNTEER, volunteer.id, volunteer.fullName, amount, note)
-                } else null,
-                viewModel = viewModel,
-            )
+        Dialog(onDismissRequest = { onShow(null) }, properties = fullScreenDialogProperties()) {
+            DialogWindowFollowsScreenSize()
+            Box(Modifier.fillMaxSize().padding(getProfileDialogScreenEdgeInset())) {
+                VolunteerDetailPanel(
+                    modifier = Modifier.fillMaxSize(),
+                    volunteer = volunteer,
+                    volunteerJobs = volunteerJobs,
+                    venues = venues,
+                    jobTypeConfigs = jobTypeConfigs,
+                    onConfirmFutureEntry = onConfirmEntry,
+                    onEdit = { editing = it },
+                    onAssignNfcUid = { v, uid ->
+                        onUpdateVolunteer(v.copy(nfcCardUid = uid, lastModified = System.currentTimeMillis()))
+                        onShow(v.copy(nfcCardUid = uid))
+                    },
+                    onDelete = { onShow(null); deleting = it },
+                    onClose = { onShow(null) },
+                    accountBalance = accountBalances[AccountHolderKey(AccountHolderType.VOLUNTEER, volunteer.id)]
+                        ?: viewModel?.getVolunteerAccountBalance(volunteer.id)
+                        ?: 0.0,
+                    currencyCode = currencyCode,
+                    recentTransfers = accountTransfers.filter { it.holderType == AccountHolderType.VOLUNTEER && it.holderId == volunteer.id },
+                    onManualAccountAdjust = if (viewModel != null) { amount, note ->
+                        viewModel.applyManualAccountAdjustment(AccountHolderType.VOLUNTEER, volunteer.id, volunteer.fullName, amount, note)
+                    } else null,
+                    viewModel = viewModel,
+                )
+            }
         }
     }
+    GuestListVolunteerDialogs(
+        editing, deleting, jobs, viewModel,
+        onUpdateVolunteer = { updated -> onUpdateVolunteer(updated); if (volunteer?.id == updated.id) onShow(updated) },
+        onDoneEditing = { editing = null },
+        onDoneDeleting = { deleting = null },
+    )
 }
 
 @Composable

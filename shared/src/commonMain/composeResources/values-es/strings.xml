@@ -747,6 +747,10 @@
     
     <!-- Benefits Screen -->
     <string name="benefits_title">Beneficios</string>
+    <string name="benefits_upcoming_on">%1$s el %2$s</string>
+    <string name="benefits_upcoming_none">Ninguna ventaja nueva prevista</string>
+    <string name="benefits_future_entries_one">1 entrada futura</string>
+    <string name="benefits_future_entries_many">%1$d entradas futuras</string>
     <string name="volunteer_benefits_overview">Resumen de beneficios de voluntarios</string>
     <string name="benefits_description">Referencia del personal para verificar beneficios de voluntarios</string>
     <string name="search_volunteers_benefits_placeholder">Buscar voluntarios por nombre o email...</string>
@@ -4193,7 +4197,12 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="profile_portal_send_failed">No se pudo enviar el enlace</string>
     <string name="profile_guestlist">Lista de invitados</string>
     <string name="profile_can_invite">Puede invitar</string>
-    <string name="profile_cannot_invite">No puede invitar</string>
+    <string name="profile_no_guestlist_access">Ningún acceso activo a la lista</string>
+    <string name="profile_invite_people_one">Puede invitar a 1 persona el %1$s</string>
+    <string name="profile_invite_people_other">Puede invitar a %1$d personas el %2$s</string>
+    <string name="profile_access_whole_day">Toda la lista del %1$s</string>
+    <string name="profile_access_whole_period">Toda la lista del %1$s al %2$s</string>
+    <string name="profile_access_whole_unlimited">Toda la lista, sin fin</string>
     <string name="profile_guestlist_none">No puede añadir a nadie desde el portal.</string>
     <string name="profile_guestlist_more">Y %1$d más</string>
     <string name="profile_guestlist_needs_portal">Disponible tras el primer inicio de sesión en el portal.</string>
@@ -4283,18 +4292,18 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="dashboard_guest_list_today">Guest list de hoy</string>
     <string name="dashboard_people">personas</string>
     <string name="dashboard_open_guest_list">Abrir la guest list</string>
-    <string name="dashboard_temporary_lists">Listas temporales</string>
-    <string name="dashboard_no_temporary_list">Ninguna lista temporal hoy</string>
+    <string name="dashboard_temporary_lists">Listas temporales de los próximos 7 días</string>
+    <string name="dashboard_no_temporary_list_week">Ninguna lista temporal en los próximos 7 días</string>
     <string name="dashboard_list_without_name">Sin nombre</string>
-    <string name="dashboard_shifts_today">Shifts de hoy</string>
+    <string name="dashboard_shifts_week">Shifts de los últimos 7 días</string>
     <string name="dashboard_open_shifts">Abrir los shifts</string>
-    <string name="dashboard_no_shift_today">Ningún shift hoy</string>
-    <string name="dashboard_next_days">Próximos días</string>
+    <string name="dashboard_no_shift_week">Ningún shift en los últimos 7 días</string>
+    <string name="dashboard_next_days">Próximos 7 días</string>
     <string name="dashboard_nothing_planned">Nada previsto por ahora</string>
     <string name="dashboard_temporary_one">1 temporal</string>
     <string name="dashboard_temporary_other">%1$d temporales</string>
     <string name="dashboard_counter">Contador</string>
-    <string name="dashboard_credits_today">Créditos consumidos hoy</string>
+    <string name="dashboard_credits_week">Créditos consumidos en los últimos 7 días</string>
     <string name="dashboard_cash_card">Efectivo y tarjeta</string>
     <string name="dashboard_credits_used">Créditos consumidos</string>
     <string name="dashboard_purchases">Número de compras</string>

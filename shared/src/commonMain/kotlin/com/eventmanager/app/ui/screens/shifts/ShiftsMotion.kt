@@ -84,4 +84,5 @@ internal fun <T> PillPicker(
     optionLabel: @Composable (T) -> String,
     onPick: (T) -> Unit,
     modifier: Modifier = Modifier,
-) = com.eventmanager.app.ui.components.admin.PillPicker(label, value, options, optionLabel, onPick, modifier)
+    prefix: String? = null,
+) = com.eventmanager.app.ui.components.admin.PillPicker(label, value, options, optionLabel, onPick, modifier, prefix = prefix)
