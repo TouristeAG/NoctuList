@@ -4400,4 +4400,14 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="richdoc_link_url">Dirección</string>
     <string name="richdoc_link_remove">Quitar el enlace</string>
     <string name="richdoc_link_invalid">Esta dirección no se puede usar.</string>
+    <string name="richdoc_table">Tabla</string>
+    <string name="richdoc_table_insert">Insertar una tabla</string>
+    <string name="richdoc_row_above">Fila encima</string>
+    <string name="richdoc_row_below">Fila debajo</string>
+    <string name="richdoc_col_left">Columna a la izquierda</string>
+    <string name="richdoc_col_right">Columna a la derecha</string>
+    <string name="richdoc_row_remove">Eliminar la fila</string>
+    <string name="richdoc_col_remove">Eliminar la columna</string>
+    <string name="richdoc_header_row">Fila de encabezado</string>
+    <string name="richdoc_table_remove">Eliminar la tabla</string>
 </resources>

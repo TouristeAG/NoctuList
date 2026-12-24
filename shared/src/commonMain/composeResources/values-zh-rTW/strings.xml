@@ -4400,4 +4400,14 @@
     <string name="richdoc_link_url">網址</string>
     <string name="richdoc_link_remove">移除連結</string>
     <string name="richdoc_link_invalid">無法使用此網址。</string>
+    <string name="richdoc_table">表格</string>
+    <string name="richdoc_table_insert">插入表格</string>
+    <string name="richdoc_row_above">在上方插入列</string>
+    <string name="richdoc_row_below">在下方插入列</string>
+    <string name="richdoc_col_left">在左側插入欄</string>
+    <string name="richdoc_col_right">在右側插入欄</string>
+    <string name="richdoc_row_remove">刪除列</string>
+    <string name="richdoc_col_remove">刪除欄</string>
+    <string name="richdoc_header_row">標題列</string>
+    <string name="richdoc_table_remove">刪除表格</string>
 </resources>

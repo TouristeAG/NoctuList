@@ -4405,4 +4405,14 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="richdoc_link_url">पता</string>
     <string name="richdoc_link_remove">लिंक हटाएँ</string>
     <string name="richdoc_link_invalid">यह पता इस्तेमाल नहीं किया जा सकता।</string>
+    <string name="richdoc_table">तालिका</string>
+    <string name="richdoc_table_insert">तालिका जोड़ें</string>
+    <string name="richdoc_row_above">ऊपर पंक्ति</string>
+    <string name="richdoc_row_below">नीचे पंक्ति</string>
+    <string name="richdoc_col_left">बाईं ओर कॉलम</string>
+    <string name="richdoc_col_right">दाईं ओर कॉलम</string>
+    <string name="richdoc_row_remove">पंक्ति हटाएँ</string>
+    <string name="richdoc_col_remove">कॉलम हटाएँ</string>
+    <string name="richdoc_header_row">शीर्ष पंक्ति</string>
+    <string name="richdoc_table_remove">तालिका हटाएँ</string>
 </resources>

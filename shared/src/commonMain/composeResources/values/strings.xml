@@ -4426,4 +4426,14 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="richdoc_link_url">Address</string>
     <string name="richdoc_link_remove">Remove the link</string>
     <string name="richdoc_link_invalid">This address cannot be used.</string>
+    <string name="richdoc_table">Table</string>
+    <string name="richdoc_table_insert">Insert a table</string>
+    <string name="richdoc_row_above">Row above</string>
+    <string name="richdoc_row_below">Row below</string>
+    <string name="richdoc_col_left">Column on the left</string>
+    <string name="richdoc_col_right">Column on the right</string>
+    <string name="richdoc_row_remove">Delete the row</string>
+    <string name="richdoc_col_remove">Delete the column</string>
+    <string name="richdoc_header_row">Header row</string>
+    <string name="richdoc_table_remove">Delete the table</string>
 </resources>

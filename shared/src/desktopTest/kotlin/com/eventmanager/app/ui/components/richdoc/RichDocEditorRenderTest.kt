@@ -3,7 +3,9 @@ package com.eventmanager.app.ui.components.richdoc
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -62,7 +64,26 @@ class RichDocEditorRenderTest {
         ),
     )
 
-    private fun paint(name: String, width: Int, height: Int, dark: Boolean) {
+    private val tableDoc = InfoDoc(
+        blocks = listOf(
+            p(InfoRun("Avantages par rang", b = true, size = 20)),
+            InfoBlock(
+                t = InfoBlock.TABLE,
+                header = true,
+                widths = listOf(0.2f, 0.2f, 0.2f, 0.4f),
+                rows = listOf(
+                    listOf(cell("Rang"), cell("Entrée"), cell("Rabais"), cell("Remarque")),
+                    listOf(cell("Nova"), cell("+1"), cell("50 %"), cell("Dès le premier shift")),
+                    listOf(cell("Orion"), cell("+2"), cell("50 %"), cell("Après cinq shifts dans la saison, valable partout")),
+                ),
+            ),
+            p(InfoRun("Le rang se calcule sur les 30 derniers jours.")),
+        ),
+    )
+
+    private fun paint(name: String, width: Int, height: Int, dark: Boolean, content: @Composable () -> Unit = {
+        BenefitsInfoEditorContent(initial = sample, onSave = {}, onDismiss = {})
+    }) {
         val previous = Locale.getDefault()
         Locale.setDefault(Locale.FRENCH)
         val context = PlatformContext(Files.createTempDirectory("richdoc-render").toFile())
@@ -71,7 +92,7 @@ class RichDocEditorRenderTest {
                 CompositionLocalProvider(LocalPlatformContext provides context) {
                     EventManagerTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                            BenefitsInfoEditorContent(initial = sample, onSave = {}, onDismiss = {})
+                            content()
                         }
                     }
                 }
@@ -92,5 +113,19 @@ class RichDocEditorRenderTest {
         paint("benefits-editor-desktop", 1280, 800, dark = false)
         paint("benefits-editor-desktop-dark", 1280, 800, dark = true)
         paint("benefits-editor-phone", 390, 844, dark = false)
+    }
+
+    @Test
+    fun rendersTableDesktopAndPhone() {
+        paint("benefits-table-desktop", 1280, 800, dark = false) {
+            BenefitsInfoEditorContent(initial = tableDoc, onSave = {}, onDismiss = {})
+        }
+        paint("benefits-table-phone", 390, 844, dark = true) {
+            BenefitsInfoEditorContent(initial = tableDoc, onSave = {}, onDismiss = {})
+        }
+        paint("benefits-table-block", 700, 260, dark = false) {
+            val model = remember { RichDocEditorModel(tableDoc) }
+            RichTableBlock(model, model.segments[1] as DocSegment.Table)
+        }
     }
 }

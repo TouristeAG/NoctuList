@@ -35,6 +35,7 @@ import com.eventmanager.app.ui.components.DialogWindowFollowsScreenSize
 import com.eventmanager.app.ui.components.richdoc.DocSegment
 import com.eventmanager.app.ui.components.richdoc.RichDocEditor
 import com.eventmanager.app.ui.components.richdoc.RichDocEditorModel
+import com.eventmanager.app.ui.components.richdoc.RichTableMenu
 import com.eventmanager.app.ui.components.richdoc.RichToolbar
 import com.eventmanager.app.ui.components.richdoc.RichToolbarConfig
 import org.jetbrains.compose.resources.stringResource
@@ -103,6 +104,7 @@ internal fun BenefitsInfoEditorContent(
                 onUndo = model::undo,
                 onRedo = model::redo,
                 onAction = model::checkpoint,
+                tableMenu = { RichTableMenu(model) },
             )
             RichDocEditor(model, Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp), compact = !wide)
             saveError?.let {

@@ -37,6 +37,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -133,7 +134,7 @@ fun RichDocEditor(model: RichDocEditorModel, modifier: Modifier = Modifier, comp
                             key(segment) {
                                 when (segment) {
                                     is DocSegment.Text -> RichDocTextField(segment.state, model, Modifier.fillMaxWidth().heightIn(min = 24.dp))
-                                    is DocSegment.Table -> Unit
+                                    is DocSegment.Table -> RichTableBlock(model, segment, Modifier.padding(vertical = 4.dp))
                                 }
                             }
                         }
@@ -146,7 +147,7 @@ fun RichDocEditor(model: RichDocEditorModel, modifier: Modifier = Modifier, comp
 
 /** One editor of the page (a text segment or a table cell). */
 @Composable
-internal fun RichDocTextField(state: RichTextState, model: RichDocEditorModel, modifier: Modifier = Modifier) {
+internal fun RichDocTextField(state: RichTextState, model: RichDocEditorModel, modifier: Modifier = Modifier, bold: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val requester = remember { FocusRequester() }
     val linkColor = colors.primary
@@ -172,7 +173,12 @@ internal fun RichDocTextField(state: RichTextState, model: RichDocEditorModel, m
                     model.activeCell = model.cellOf(state)
                 }
             },
-        textStyle = TextStyle(fontSize = 16.sp, lineHeight = 1.45.em, color = colors.onSurface),
+        textStyle = TextStyle(
+            fontSize = 16.sp,
+            lineHeight = 1.45.em,
+            color = colors.onSurface,
+            fontWeight = if (bold) FontWeight.Bold else null,
+        ),
         cursorBrush = SolidColor(colors.primary),
     )
 }

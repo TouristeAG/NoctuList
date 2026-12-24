@@ -4405,4 +4405,14 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="richdoc_link_url">Inscriptio</string>
     <string name="richdoc_link_remove">Nexum removere</string>
     <string name="richdoc_link_invalid">Haec inscriptio adhiberi non potest.</string>
+    <string name="richdoc_table">Tabula</string>
+    <string name="richdoc_table_insert">Tabulam inserere</string>
+    <string name="richdoc_row_above">Versus supra</string>
+    <string name="richdoc_row_below">Versus infra</string>
+    <string name="richdoc_col_left">Columna sinistra</string>
+    <string name="richdoc_col_right">Columna dextra</string>
+    <string name="richdoc_row_remove">Versum delere</string>
+    <string name="richdoc_col_remove">Columnam delere</string>
+    <string name="richdoc_header_row">Versus capitis</string>
+    <string name="richdoc_table_remove">Tabulam delere</string>
 </resources>
