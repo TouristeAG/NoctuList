@@ -679,6 +679,7 @@ class GitLiveFirestoreGateway(
             put("temporaryEventDate", guest.temporaryEventDate)
             put("temporaryContactPhone", guest.temporaryContactPhone)
             put("temporaryVenueName", guest.temporaryVenueName)
+            put("venueNames", guest.venueNames)
             put("temporaryContactEmail", guest.temporaryContactEmail)
             put("temporaryPortalEmail", guest.temporaryPortalEmail)
             put("temporaryPortalCreated", guest.temporaryPortalCreated)

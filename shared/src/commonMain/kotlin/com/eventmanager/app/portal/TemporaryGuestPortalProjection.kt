@@ -1,5 +1,6 @@
 package com.eventmanager.app.portal
 
+import com.eventmanager.app.data.models.listVenueValue
 import com.eventmanager.app.data.models.AccountHolderType
 import com.eventmanager.app.data.models.AccountTransfer
 import com.eventmanager.app.data.models.Guest
@@ -105,7 +106,7 @@ object TemporaryGuestPortalProjectionBuilder {
             val view = if (first != null) {
                 ListView(
                     first.temporaryEventDate!!,
-                    com.eventmanager.app.data.models.listVenueLabel(first.temporaryVenueName.ifBlank { first.venueName }),
+                    com.eventmanager.app.data.models.listVenueLabel(first.listVenueValue().ifEmpty { first.venueName }),
                     first.temporaryArtistName,
                     group, open, responsesByKey[key].orEmpty(), input.offsetHours,
                 )

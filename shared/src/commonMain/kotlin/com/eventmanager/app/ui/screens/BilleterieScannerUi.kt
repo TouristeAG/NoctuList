@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.listVenueValue
+import com.eventmanager.app.data.models.entryVenueValue
 import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.utils.entryPerkText
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
@@ -986,7 +988,7 @@ private fun BilleterieGuestFoundContent(
                     lightOnColoredBackground = true,
                 )
             },
-            extraLines = listOfNotNull(guest.venueName.takeIf { it.isNotBlank() }),
+            extraLines = listOfNotNull(guest.entryVenueValue().takeIf { it.isNotBlank() }),
             lightOnDark = true,
         )
 
@@ -1112,7 +1114,7 @@ private fun BilleterieTemporaryGuestContent(
             },
             extraLines = listOfNotNull(
                 guest.temporaryArtistName.takeIf { it.isNotBlank() },
-                guest.temporaryVenueName.takeIf { it.isNotBlank() },
+                guest.listVenueValue().takeIf { it.isNotBlank() },
             ),
             lightOnDark = true,
         )

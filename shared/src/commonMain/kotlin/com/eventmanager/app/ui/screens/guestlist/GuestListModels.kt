@@ -15,11 +15,11 @@ internal enum class InvitesTab { Permanent, Temporary }
 internal enum class GuestFilter { All, Volunteers, Permanent, Temporary }
 
 /**
- * The order of the list. [Type] keeps one group per kind of guest, every other choice mixes
- * everyone in a single list. [id] is what the settings remember.
+ * The order of the list. [Type] keeps one group per kind of guest and [Venue] one per venue;
+ * every other choice mixes everyone in a single list. [id] is what the settings remember.
  */
 internal enum class GuestSort(val id: String) {
-    Type("type"), NameAsc("name_asc"), NameDesc("name_desc"), Invitations("invitations");
+    Type("type"), Venue("venue"), NameAsc("name_asc"), NameDesc("name_desc"), Invitations("invitations");
 
     companion object {
         fun of(id: String): GuestSort = entries.firstOrNull { it.id == id } ?: Type

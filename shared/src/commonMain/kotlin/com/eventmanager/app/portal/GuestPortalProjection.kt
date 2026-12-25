@@ -1,5 +1,6 @@
 package com.eventmanager.app.portal
 
+import com.eventmanager.app.data.models.entryVenueValue
 import com.eventmanager.app.data.models.AccountHolderType
 import com.eventmanager.app.data.models.AccountTransfer
 import com.eventmanager.app.data.models.Guest
@@ -34,7 +35,7 @@ object GuestPortalProjectionBuilder {
             put("phone", guest.phoneNumber.trim())
             put("hasPhoto", input.hasPhoto)
             put("photoVersion", if (input.hasPhoto) input.photoVersion else "")
-            put("venueName", guest.venueName.trim().take(PortalProjectionBuilder.MAX_LABEL))
+            put("venueName", guest.entryVenueValue().trim().take(PortalProjectionBuilder.MAX_LABEL))
             put("invitations", guest.invitations)
             put("barDiscountPercent", guest.activeBarDiscountPercent(firebaseBackend = true))
             put(

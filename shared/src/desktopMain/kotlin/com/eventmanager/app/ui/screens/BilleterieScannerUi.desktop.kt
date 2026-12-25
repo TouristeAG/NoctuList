@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.listVenueValue
+import com.eventmanager.app.data.models.entryVenueValue
 import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
@@ -1055,12 +1057,12 @@ private fun desktopBilleteriePhotoPath(result: BilleterieScanResult): String = w
 private fun desktopBilleterieIdentityExtras(result: BilleterieScanResult): List<String> {
     val extras = mutableListOf<String>()
     desktopBilleterieRank(result)?.let { extras.add(it) }
-    if (result is BilleterieScanResult.GuestFound && result.guest.venueName.isNotBlank()) {
-        extras.add(result.guest.venueName)
+    if (result is BilleterieScanResult.GuestFound && result.guest.entryVenueValue().isNotBlank()) {
+        extras.add(result.guest.entryVenueValue())
     }
     if (result is BilleterieScanResult.TemporaryGuestFound) {
         result.guest.temporaryArtistName.takeIf { it.isNotBlank() }?.let { extras.add(it) }
-        result.guest.temporaryVenueName.takeIf { it.isNotBlank() }?.let { extras.add(it) }
+        result.guest.listVenueValue().takeIf { it.isNotBlank() }?.let { extras.add(it) }
     }
     return extras
 }

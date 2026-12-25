@@ -1,5 +1,6 @@
 package com.eventmanager.app.portal
 
+import com.eventmanager.app.data.models.listVenueValue
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.GuestForm
 import com.eventmanager.app.data.models.VenueAccess
@@ -26,7 +27,11 @@ object GuestListPortalProjectionBuilder {
 
     fun dayDocId(uid: String, key: String) = "${uid}_$key"
 
+    /** The list's single venue for access and coverage checks; a list on several venues counts as one without venue. */
     internal fun venueOf(g: Guest): String = g.temporaryVenueName.ifBlank { g.venueName }.trim()
+
+    /** The list's venues as shown to the holder: one name, several joined, blank for every venue. */
+    private fun venueLabelOf(g: Guest): String = g.listVenueValue()
 
     fun buildSummary(
         coverage: GuestListCoverage,
@@ -159,7 +164,7 @@ object GuestListPortalProjectionBuilder {
     private fun listsJson(members: List<Guest>): JsonArray {
         val label = PortalProjectionBuilder.MAX_LABEL
         return JsonArray(
-            members.map { it.temporaryArtistName.trim() to listVenueLabel(venueOf(it)) }.distinct().map { (name, venue) ->
+            members.map { it.temporaryArtistName.trim() to venueLabelOf(it) }.distinct().map { (name, venue) ->
                 buildJsonObject { put("name", name.take(label)); put("venueName", venue.take(label)) }
             },
         )
@@ -174,7 +179,7 @@ object GuestListPortalProjectionBuilder {
                 put("firstName", g.name.trim())
                 put("lastName", g.lastNameAbbreviation.trim())
                 put("listName", g.temporaryArtistName.trim().take(label))
-                put("venueName", listVenueLabel(venueOf(g)).take(label))
+                put("venueName", venueLabelOf(g).take(label))
                 put("accessIds", JsonArray(ids.map { JsonPrimitive(it) }))
                 put("accessNames", JsonArray(ids.mapNotNull { accessNames[it] }.map { JsonPrimitive(it) }))
                 put("entryUsed", g.temporaryEntryValidated)

@@ -328,6 +328,7 @@ class FirebaseRemoteBackend(
                 temporaryEventDate = batch.eventDateMillis,
                 temporaryContactPhone = batch.emergencyContactPhone,
                 temporaryVenueName = batch.venueName,
+                venueNames = batch.venueNames,
                 temporaryContactEmail = batch.contactEmail,
                 temporaryAccessIds = encodeTemporaryAccessIds(entry.accessIds),
                 barDiscountPercent = batch.barDiscountPercent.coerceIn(0, 100),
