@@ -1,7 +1,10 @@
 package com.eventmanager.app.data.sync
 
 import com.eventmanager.app.platform.PlatformContext
+import com.eventmanager.app.platform.desktopPreferencesNode
 import java.nio.file.Files
+import java.util.prefs.Preferences
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -11,6 +14,16 @@ class AnnouncementSettingsTest {
     private val key = InstitutionSettingsKeys.ANNOUNCEMENT_QUICK_MESSAGES
 
     private fun settings() = SettingsManager(PlatformContext(Files.createTempDirectory("ann-settings").toFile()))
+
+    /** Settings are java.util.prefs on desktop: never the installed app's node, and a clean slate each time. */
+    @BeforeTest
+    fun cleanSlate() {
+        val node = desktopPreferencesNode()
+        check(node != "com/eventmanager/app/noctulist") { "Tests must not write the installed app's settings" }
+        val prefs = Preferences.userRoot().node(node)
+        prefs.keys().filter { "announcement" in it }.forEach(prefs::remove)
+        prefs.flush()
+    }
 
     @Test
     fun quickMessagesStartAsDefaults() {

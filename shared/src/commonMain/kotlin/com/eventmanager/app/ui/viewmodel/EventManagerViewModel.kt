@@ -12112,15 +12112,17 @@ class EventManagerViewModel(
             if (rejectIfCrudSoftLocked("sending announcements")) return@launch
             _announcementSendState.value = com.eventmanager.app.data.announcements.AnnouncementSendState.Sending
             val targets = _venues.value.filter { it.id in targetVenueIds }
+            val firebase = settingsManager.getBackendType() == BackendType.FIREBASE
+            // Here, on the main thread like the periodic loop, so only one feed is ever made.
+            val feed = if (firebase) ensureAnnouncementFeed() else null
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     val coordinator = syncCoordinator
-                    val firebase = settingsManager.getBackendType() == BackendType.FIREBASE
                     if (firebase) {
-                        val feed = ensureAnnouncementFeed() ?: error("Firestore is not reachable")
+                        val liveFeed = feed ?: error("Firestore is not reachable")
                         val org = resolveActiveFirebaseOrgIdForWrites().trim()
                         require(org.isNotBlank()) { "No organisation to write to" }
-                        feed.publish(
+                        liveFeed.publish(
                             com.eventmanager.app.data.announcements.Announcement(
                                 id = com.eventmanager.app.data.announcements.AnnouncementDocs.idFor(deviceId, sentAt),
                                 orgId = org,
@@ -12247,9 +12249,12 @@ class EventManagerViewModel(
             now,
         )
         _announcementInbox.value = inbox
-        val fresh = inbox.cards.map { it.announcement.orgId + "/" + it.announcement.id }.filter { it !in announcementCardsRung }
+        // Sync calls this off the main thread too. By id only: the document and the venue copy of one
+        // announcement may name the organisation differently.
+        val fresh = synchronized(announcementCardsRung) {
+            inbox.cards.map { it.announcement.id }.filter { announcementCardsRung.add(it) }
+        }
         if (fresh.isNotEmpty()) {
-            announcementCardsRung += fresh
             if (settings.isAnnouncementsSoundEnabled()) {
                 platformContext?.let { ctx -> runCatching { com.eventmanager.app.platform.playAnnouncementReceivedFeedback(ctx) } }
             }

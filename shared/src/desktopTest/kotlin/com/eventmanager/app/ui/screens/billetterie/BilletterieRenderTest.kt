@@ -55,6 +55,9 @@ class BilletterieRenderTest {
         val context = PlatformContext(Files.createTempDirectory("billetterie-render").toFile())
         // Still pictures: the entrance and check animations raced Compose's frame clock and hung the run.
         com.eventmanager.app.data.sync.settingsManagerFor(context).setPageAnimationsEnabled(false)
+        // The verdict reads the in-memory switch, not the stored setting: it only stayed still while an
+        // earlier test had loaded "off" from the settings node.
+        com.eventmanager.app.ui.platform.AppAppearanceState.animations = false
         val image = ImageComposeScene(width = width, height = height, density = Density(1f)) {
             CompositionLocalProvider(LocalPlatformContext provides context) {
                 EventManagerTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
