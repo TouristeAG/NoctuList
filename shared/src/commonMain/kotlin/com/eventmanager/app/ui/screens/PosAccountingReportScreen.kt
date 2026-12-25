@@ -481,7 +481,7 @@ private fun KpiTile(label: String, value: String, unit: String?, detail: String?
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = adminMutedColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                 if (unit != null) Text(unit, style = MaterialTheme.typography.labelMedium, color = adminMutedColor(), modifier = Modifier.padding(bottom = 4.dp))
             }
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = adminMutedColor(), maxLines = 1)

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components.reportpage
 
+import com.eventmanager.app.ui.components.PageBackButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -168,7 +169,7 @@ fun ReportPageScaffold(
     }
 }
 
-/** Header of a wide report page: round back button, title, a short summary and the main action. */
+/** Header of a wide report page: back arrow, title, a short summary and the main action. */
 @Composable
 fun ReportWideHeader(
     title: String,
@@ -182,11 +183,7 @@ fun ReportWideHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Surface(shape = CircleShape, color = adminCardColor(), border = BorderStroke(1.dp, adminBorderColor())) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
-            }
-        }
+        PageBackButton(onBack)
         AdminPageTitle(title, Modifier.weight(1f))
         when {
             error != null -> Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, maxLines = 2)

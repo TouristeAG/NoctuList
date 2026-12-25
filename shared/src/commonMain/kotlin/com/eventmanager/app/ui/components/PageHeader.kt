@@ -126,8 +126,14 @@ fun PageTitleText(text: String, compact: Boolean, modifier: Modifier = Modifier,
 
 /** The plain back arrow, no background. */
 @Composable
-fun PageBackButton(onClick: () -> Unit, large: Boolean = false, tint: Color = Color.Unspecified, description: String? = null) {
-    IconButton(onClick = onClick, modifier = Modifier.size(if (large) 56.dp else 48.dp)) {
+fun PageBackButton(
+    onClick: () -> Unit,
+    large: Boolean = false,
+    tint: Color = Color.Unspecified,
+    description: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(onClick = onClick, modifier = modifier.size(if (large) 56.dp else 48.dp)) {
         Icon(
             Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = description ?: stringResource(Res.string.back),

@@ -226,7 +226,7 @@ private fun CloakroomNumber(number: Int, digitHeight: Dp, struck: Boolean, modif
                 fontSize = fontSize,
                 lineHeight = fontSize * NUMBER_LINE_HEIGHT_EM,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 textDecoration = if (struck) TextDecoration.LineThrough else null,
                 textAlign = TextAlign.Center,
             ),

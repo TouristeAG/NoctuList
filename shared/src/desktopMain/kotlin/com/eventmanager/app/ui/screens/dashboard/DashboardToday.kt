@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.dashboard
 
+import com.eventmanager.app.ui.theme.scaledDisplay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
@@ -126,7 +127,7 @@ private fun DayHeader(data: TodayData, clock: String, nextDayAt: String?, review
     // As wide as the cards below it; what waits for an admin fills the right end.
     GlassCard(modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 26.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            RollingText(clock, MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, lineHeight = 70.sp, fontWeight = FontWeight.Bold))
+            RollingText(clock, scaledDisplay(64.sp))
             Column(Modifier.padding(start = 22.dp)) {
                 Text(nightTitle(data.today, data.today), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 nextDayAt?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
@@ -197,7 +198,7 @@ private fun GuestListCard(data: TodayData, actions: TodayActions, modifier: Modi
             val figures: @Composable (Modifier) -> Unit = { m ->
                 Column(m) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        CountUp(o.totalList.toDouble(), MaterialTheme.typography.displayLarge.copy(fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.Bold), Modifier.alignByBaseline())
+                        CountUp(o.totalList.toDouble(), scaledDisplay(56.sp), Modifier.alignByBaseline())
                         Text(stringResource(Res.string.dashboard_people), Modifier.padding(start = 10.dp).alignByBaseline(), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
                     }
                     SegmentBar(parts.map { (_, n, color) -> (n.first + n.second) to color }, Modifier.padding(vertical = 12.dp))

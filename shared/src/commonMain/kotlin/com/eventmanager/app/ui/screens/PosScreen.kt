@@ -1214,7 +1214,7 @@ internal fun PosResultOverlay(
         Text(
             title,
             style = if (onCard) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             color = textColor,
             textAlign = TextAlign.Center,
             modifier = Modifier.adminEntrance(1),
@@ -2295,10 +2295,7 @@ private fun PosVenueFilterItem(
             isHovered -> MaterialTheme.colorScheme.onSecondaryContainer
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         }
-        val venueLabelStyle = MaterialTheme.typography.labelSmall.copy(
-            fontSize = MaterialTheme.typography.labelSmall.fontSize * 1.15f,
-            lineHeight = MaterialTheme.typography.labelSmall.fontSize * 1.15f,
-        )
+        val venueLabelStyle = MaterialTheme.typography.labelMedium
 
         Column(
             modifier = Modifier
@@ -2799,7 +2796,7 @@ private fun PosQuantityBadge(quantity: Int, modifier: Modifier = Modifier) {
             modifier = Modifier.popOn(shown),
         ) {
             Box(Modifier.defaultMinSize(minWidth = 26.dp, minHeight = 26.dp).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
-                Text("$shown", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text("$shown", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }

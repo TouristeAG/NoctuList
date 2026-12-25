@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.dashboard
 
+import com.eventmanager.app.ui.theme.scaledDisplay
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -172,7 +173,7 @@ internal fun CounterCard(state: CounterState, actions: CounterActions, modifier:
         Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
             RollingText(
                 count.toString(),
-                MaterialTheme.typography.displayLarge.copy(fontSize = 72.sp, lineHeight = 80.sp, fontWeight = FontWeight.Bold),
+                scaledDisplay(72.sp),
                 color = if (state.canEdit) scheme.onSurface else scheme.onSurfaceVariant,
                 up = previous[1] == 1,
             )

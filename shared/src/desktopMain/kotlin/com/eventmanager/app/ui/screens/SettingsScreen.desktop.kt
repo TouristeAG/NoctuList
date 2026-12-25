@@ -838,7 +838,6 @@ actual fun SettingsScreen(
                                         Text(
                                             usbReaderName,
                                             style = MaterialTheme.typography.bodySmall,
-                                            fontFamily = FontFamily.Monospace,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -897,7 +896,6 @@ actual fun SettingsScreen(
                                     Text(
                                         text = externalBleReaderMac,
                                         style = MaterialTheme.typography.bodySmall,
-                                        fontFamily = FontFamily.Monospace,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     if (bleHint != null) {
@@ -1135,7 +1133,6 @@ actual fun SettingsScreen(
                         Text(
                             text = summary,
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1614,7 +1611,6 @@ actual fun SettingsScreen(
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace
                 )
             },
             confirmButton = {
@@ -1633,7 +1629,6 @@ actual fun SettingsScreen(
                 Text(
                     text = pcscReadersListing,
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace
                 )
             },
             confirmButton = {
@@ -2846,7 +2841,6 @@ private fun DesktopLogViewerDialog(content: String, onDismiss: () -> Unit) {
                     Text(
                         text = content,
                         style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

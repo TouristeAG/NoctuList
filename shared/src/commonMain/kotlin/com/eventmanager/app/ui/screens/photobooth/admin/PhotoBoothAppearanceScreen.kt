@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.ui.components.PageTitleText
+import com.eventmanager.app.ui.components.PageBackButton
 import com.eventmanager.app.resources.photobooth_appearance_unsaved_title
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomConfirmDialog
 import androidx.compose.foundation.Image
@@ -377,18 +379,8 @@ internal fun PhotoBoothAppearanceContent(
 @Composable
 private fun Header(compact: Boolean, canEdit: Boolean, changed: Boolean, onBack: () -> Unit, onSave: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back), modifier = Modifier.size(24.dp))
-        }
-        Text(
-            text = stringResource(Res.string.photobooth_appearance_title),
-            // A phone has the save button beside the title: a smaller title that may take two lines.
-            style = if (compact) MaterialTheme.typography.titleLarge else getResponsiveTypography(),
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        PageBackButton(onBack)
+        PageTitleText(stringResource(Res.string.photobooth_appearance_title), compact = compact, modifier = Modifier.weight(1f))
         if (canEdit) {
             Button(onClick = onSave, enabled = changed) { Text(stringResource(Res.string.save)) }
         }

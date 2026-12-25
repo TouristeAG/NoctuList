@@ -290,7 +290,7 @@ private fun VolunteerStatHalf(
         Text(
             text = count.toString(),
             style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(if (isPhone) 4.dp else 6.dp))

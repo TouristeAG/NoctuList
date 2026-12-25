@@ -487,7 +487,7 @@ private fun TempFigures(entered: Int, total: Int, modifier: Modifier = Modifier)
             Text(stringResource(Res.string.billetterie_filter_temporary), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f), maxLines = 1)
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = ok, fontWeight = FontWeight.ExtraBold)) { append(stringResource(Res.string.billetterie_entered_n, entered)) }
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = ok, fontWeight = FontWeight.Bold)) { append(stringResource(Res.string.billetterie_entered_n, entered)) }
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,

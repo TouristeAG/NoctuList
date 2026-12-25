@@ -170,7 +170,7 @@ fun highlightMatch(name: String, query: String, color: Color): AnnotatedString {
             append(name)
         } else {
             withStyle(SpanStyle(color = color.copy(alpha = 0.78f))) { append(name.substring(0, at)) }
-            withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, color = color)) { append(name.substring(at, at + q.length)) }
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color)) { append(name.substring(at, at + q.length)) }
             withStyle(SpanStyle(color = color.copy(alpha = 0.78f))) { append(name.substring(at + q.length)) }
         }
     }

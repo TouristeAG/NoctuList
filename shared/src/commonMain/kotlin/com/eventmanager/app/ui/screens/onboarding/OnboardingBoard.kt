@@ -431,11 +431,13 @@ internal fun OnboardingBoardColumn(
  * Small text centred in its box: the line is as tall as the text needs, not the 24 sp the body style
  * would give it, so a pill or an avatar holds it in its middle.
  */
-internal fun centeredLabelStyle(fontSize: androidx.compose.ui.unit.TextUnit, lineHeight: androidx.compose.ui.unit.TextUnit) = TextStyle(
-    fontSize = fontSize,
-    lineHeight = lineHeight,
-    lineHeightStyle = LineHeightStyle(alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.Both),
-)
+@Composable
+internal fun centeredLabelStyle(fontSize: androidx.compose.ui.unit.TextUnit, lineHeight: androidx.compose.ui.unit.TextUnit) =
+    MaterialTheme.typography.labelMedium.merge(TextStyle(
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        lineHeightStyle = LineHeightStyle(alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.Both),
+    ))
 
 /** Small count next to a column name, as compact as in the mockup (12 sp, 1 by 8 dp padding). */
 @Composable

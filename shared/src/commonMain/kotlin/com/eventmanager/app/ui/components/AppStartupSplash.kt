@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.theme.scaledDisplay
 import com.eventmanager.app.ui.brand.BrandLogo
 import com.eventmanager.app.ui.brand.BrandMark
 import com.eventmanager.app.ui.screens.BRAND_APP_NAME
@@ -128,10 +129,7 @@ private fun StartupSplashBrand(appName: String) {
                     }
                 }
             },
-            style = MaterialTheme.typography.headlineLarge.copy(
-                fontSize = 40.sp,
-                lineHeight = 44.sp,
-            ),
+            style = scaledDisplay(40.sp),
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(14.dp))

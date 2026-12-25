@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.ui.components.defaultCompactHeader
+import com.eventmanager.app.ui.components.PageTitleText
+import com.eventmanager.app.ui.components.PageBackButton
 import com.eventmanager.app.photobooth.share.LinkMailResult
 import com.eventmanager.app.resources.photobooth_admin_hour_one
 import androidx.compose.foundation.background
@@ -182,18 +185,8 @@ internal fun PhotoBoothManagementContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(Res.string.back),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            Text(
-                text = stringResource(Res.string.photobooth_admin_title),
-                style = getResponsiveTypography(),
-                fontWeight = FontWeight.Bold,
-            )
+            PageBackButton(onBack)
+            PageTitleText(stringResource(Res.string.photobooth_admin_title), compact = defaultCompactHeader(), modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(getResponsiveSpacing()))
 
