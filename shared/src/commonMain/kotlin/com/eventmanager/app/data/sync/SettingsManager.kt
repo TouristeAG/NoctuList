@@ -2234,14 +2234,14 @@ class SettingsManager(private val storage: AppStorage) {
     }
 
     /** Blur behind the Billetterie, set apart from the admin one. */
-    fun getBilleterieBackgroundBlur(): Float = storage.getFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, DEFAULT_BACKGROUND_BLUR).coerceIn(0f, 1f)
+    fun getBilleterieBackgroundBlur(): Float = storage.getFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, 0f).coerceIn(0f, 1f)
 
     fun setBilleterieBackgroundBlur(blur: Float) {
         storage.putFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, blur.coerceIn(0f, 1f))
     }
 
     /** Opacity of the Billetterie cards and fields, set apart from the admin one. */
-    fun getBilleterieUiOpacity(): Float = storage.getFloat(KEY_BILLETTERIE_UI_OPACITY, 1f).coerceIn(MIN_UI_OPACITY, 1f)
+    fun getBilleterieUiOpacity(): Float = storage.getFloat(KEY_BILLETTERIE_UI_OPACITY, 0.95f).coerceIn(MIN_UI_OPACITY, 1f)
 
     fun setBilleterieUiOpacity(opacity: Float) {
         storage.putFloat(KEY_BILLETTERIE_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
