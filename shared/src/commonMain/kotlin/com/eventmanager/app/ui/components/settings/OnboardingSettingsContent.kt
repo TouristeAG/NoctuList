@@ -1024,7 +1024,7 @@ private fun <T> MenuButton(
                 )
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        com.eventmanager.app.ui.components.admin.AdminMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(label(option)) },
@@ -1041,7 +1041,7 @@ private fun <T> MenuButton(
 /** A short yes-or-cancel question; the confirm button is in the error colour. */
 @Composable
 private fun ConfirmDialog(text: String, confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
         confirmButton = {

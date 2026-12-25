@@ -114,7 +114,7 @@ object SettingsKitDefaults {
     /** Extra start indent of the sub-options revealed by [SettingsSwitchRow]. */
     val SubOptionIndent = 16.dp
 
-    val BlockShape = RoundedCornerShape(16.dp)
+    val BlockShape = RoundedCornerShape(18.dp)
     val BlockSpacing = 28.dp
     val PageMaxWidth = 720.dp
     /** Space under the sub-options revealed by [SettingsSwitchRow], before the next divider. */
@@ -263,13 +263,16 @@ fun SettingsBlock(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Surface(
+        if (LocalSettingsFramed.current) {
+            Column(modifier = Modifier.fillMaxWidth(), content = content)
+        } else Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = SettingsKitDefaults.BlockShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = com.eventmanager.app.ui.components.admin.adminCardColor(),
             contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+            shadowElevation = com.eventmanager.app.ui.components.admin.adminLift(),
         ) {
             Column(modifier = Modifier.fillMaxWidth(), content = content)
         }
@@ -429,7 +432,7 @@ fun SettingsDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(horizontal = SettingsKitDefaults.RowHorizontalPadding),
         thickness = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+        color = com.eventmanager.app.ui.components.admin.adminBorderColor(),
     )
 }
 
@@ -659,7 +662,7 @@ fun DomainChips(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedTextField(
+                SettingsTextField(
                     value = draft,
                     onValueChange = {
                         draft = it
@@ -767,7 +770,7 @@ private fun DomainChip(domain: String, removeDescription: String, onRemove: (() 
 /** Help shown by the "?" of a block. Paragraphs in [HelpContent.body] are separated by blank lines. */
 @Composable
 fun HelpDialog(content: HelpContent, onDismiss: () -> Unit) {
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(content.title, style = MaterialTheme.typography.titleLarge) },
         text = {

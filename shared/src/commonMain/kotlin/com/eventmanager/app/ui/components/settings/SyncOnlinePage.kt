@@ -482,7 +482,7 @@ private fun PortalGoogleAutoOptions(b: SyncSettingsBindings, canEdit: Boolean) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            SettingsTextField(
                 value = input,
                 onValueChange = { input = it },
                 label = { Text(stringResource(Res.string.portal_google_template_label)) },

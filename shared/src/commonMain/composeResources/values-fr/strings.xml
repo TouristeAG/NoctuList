@@ -813,7 +813,7 @@
     <string name="manual_rewards_warning_nova_stellar_automatic_enabled">Les avantages automatiques {nova|Nova} / {galaxie|Galaxie} (shift comptabilisé) sont activés ! Ils se cumulent avec les récompenses manuelles - repassez en mode {stellar|Stellaire} et désactivez « Shift Job » si ce n'était pas voulu.</string>
     <string name="shift_job_label">Shift Job ({nova|Nova} / {galaxie|Galaxie})</string>
     <string name="orion_job_label">{orion|Orion} Job (Comité / Coordination)</string>
-    <string name="requires_shift_time_label">Paramètre requis : peut/ne peut pas profiter de la soirée</string>
+    <string name="requires_shift_time_label">Demander si la personne peut profiter de la soirée</string>
     <string name="duration_days_label">Durée (jours)</string>
     <string name="free_drinks_label">Boissons gratuites</string>
     <string name="manual_account_credit_label">Crédit au compte (CHF)</string>
@@ -4671,4 +4671,11 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="ann_quick_default_5">Dernière commande</string>
     <string name="ann_quick_default_6">Besoin de monnaie</string>
     <string name="ann_quick_default_7">Merci</string>
+    <string name="catalog_filter_inactive">Désactivés</string>
+    <string name="catalog_no_match">Aucun résultat</string>
+    <string name="catalog_delete_title">Supprimer « %1$s » ?</string>
+    <string name="job_type_guest_list_several_days">Plusieurs jours</string>
+    <string name="sales_sort_venue">Par lieu</string>
+    <string name="sales_venue_everywhere">Tous les lieux</string>
+    <string name="sales_discount_badge">Rabais</string>
 </resources>

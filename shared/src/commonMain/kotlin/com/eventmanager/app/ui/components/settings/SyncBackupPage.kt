@@ -188,7 +188,7 @@ private fun FrequencyRow(stored: Int, enabled: Boolean, onPick: (MirrorFrequency
             TextButton(onClick = { open = true }, enabled = enabled) {
                 Text(frequencyLabel(current))
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            com.eventmanager.app.ui.components.admin.AdminMenu(expanded = open, onDismissRequest = { open = false }) {
                 MirrorFrequency.entries.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(frequencyLabel(option)) },
@@ -291,7 +291,7 @@ private fun SaveOnBlurField(
     DisposableEffect(Unit) {
         onDispose { if (hadFocus && dirty) latestCommit() }
     }
-    OutlinedTextField(
+    SettingsTextField(
         value = value,
         onValueChange = {
             dirty = true

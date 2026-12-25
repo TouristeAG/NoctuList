@@ -234,7 +234,7 @@ private fun AddPersonDialog(b: SyncSettingsBindings, invitation: InvitationCodeS
     }
     val qrBitmap = remember(encoded) { encoded?.let { QRCodeUtils.generateQrImageBitmap(it, 512) } }
 
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -246,7 +246,7 @@ private fun AddPersonDialog(b: SyncSettingsBindings, invitation: InvitationCodeS
                             contentDescription = stringResource(Res.string.settings_more_options_cd),
                         )
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    com.eventmanager.app.ui.components.admin.AdminMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.sync_team_disable_old_qr)) },
                             enabled = !invitation.busy && invitation.code.isNotBlank(),
@@ -311,7 +311,7 @@ private fun AddPersonDialog(b: SyncSettingsBindings, invitation: InvitationCodeS
                 }
                 // Replacing the org's code is always an explicit, confirmed choice.
                 if (invitation.code.isBlank() && !invitation.busy && (invitation.orgHasCode || invitation.error != null)) {
-                    OutlinedButton(onClick = { confirmDisable = true }) {
+                    SettingsOutlinedButton(onClick = { confirmDisable = true }) {
                         Text(stringResource(Res.string.sync_team_invite_create_new))
                     }
                 }
@@ -323,7 +323,7 @@ private fun AddPersonDialog(b: SyncSettingsBindings, invitation: InvitationCodeS
     )
 
     if (confirmDisable) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { confirmDisable = false },
             title = { Text(stringResource(Res.string.sync_team_disable_old_qr)) },
             text = { Text(stringResource(Res.string.sync_team_disable_old_qr_body)) },
@@ -418,7 +418,7 @@ private fun WhoCanJoinBlock(b: SyncSettingsBindings) {
     }
 
     if (confirmClear) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text(stringResource(Res.string.sync_team_clear_domains_title)) },
             text = { Text(stringResource(Res.string.sync_team_clear_domains_body)) },
@@ -776,7 +776,7 @@ private fun MemberDialog(
     var confirmRemove by remember { mutableStateOf(false) }
     var rotateChecked by remember { mutableStateOf(true) }
 
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(email, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
@@ -820,7 +820,7 @@ private fun MemberDialog(
     )
 
     if (confirmAdmin) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { confirmAdmin = false },
             title = { Text(stringResource(Res.string.sync_team_make_admin_title)) },
             text = { Text(stringResource(Res.string.sync_team_make_admin_body, email)) },
@@ -836,7 +836,7 @@ private fun MemberDialog(
         )
     }
     if (confirmRemove) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { confirmRemove = false },
             title = { Text(stringResource(Res.string.sync_team_remove_title, email)) },
             text = {

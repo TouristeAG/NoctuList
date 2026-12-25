@@ -24,13 +24,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.models.VenueEntity
 import com.eventmanager.app.data.models.VenueAccessCatalog
-import com.eventmanager.app.ui.components.SearchBarWithFilter
 import com.eventmanager.app.ui.components.VenueAccessBindings
 import com.eventmanager.app.ui.components.VenueAccessDraft
 import com.eventmanager.app.ui.components.VenueAccessEditor
 import com.eventmanager.app.ui.utils.*
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminConfirmDialog
+import com.eventmanager.app.ui.components.admin.AdminDialogButton
+import com.eventmanager.app.ui.components.admin.AdminEmptyState
+import com.eventmanager.app.ui.components.admin.AdminFilterPill
+import com.eventmanager.app.ui.components.admin.PillSearchField
+import com.eventmanager.app.ui.components.admin.adminListPadding
+import com.eventmanager.app.ui.screens.catalog.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VenueManagementScreen(
     venues: List<VenueEntity>,
@@ -42,550 +48,176 @@ fun VenueManagementScreen(
     /** Temporary guest accesses, edited per venue. Null on the Sheets backend. */
     venueAccesses: VenueAccessBindings? = null,
 ) {
-    var showAddDialog by remember { mutableStateOf(false) }
-    var showEditDialog by remember { mutableStateOf<VenueEntity?>(null) }
     var searchText by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf<String?>(null) }
+    var showInactive by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
+    var editingId by remember { mutableStateOf<Long?>(null) }
+    var confirmDelete by remember { mutableStateOf<VenueEntity?>(null) }
+    val editing = venues.firstOrNull { it.id == editingId }
+    val accesses = venueAccesses?.accesses.orEmpty()
 
-    val isCompact = isCompactScreen()
-    val responsivePadding = getResponsivePadding()
-    val responsiveSpacing = getResponsiveSpacing()
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(responsivePadding)
-    ) {
-        // Header
-        if (isCompact) {
-            // Stack vertically on phones
-            Column(
-                verticalArrangement = Arrangement.spacedBy(responsiveSpacing)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(Res.string.venues_title),
-                        style = getResponsiveTypography(),
-                        fontWeight = FontWeight.Bold
-                    )
-                    
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = stringResource(Res.string.close),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-                
-                Button(
-                    onClick = { showAddDialog = true },
-                    modifier = Modifier.height(getResponsiveButtonHeight())
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(Res.string.add_venue))
-                }
-            }
-        } else {
-            // Side by side on tablets
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Close",
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    
-                    Text(
-                        text = stringResource(Res.string.venue_management_title),
-                        style = getResponsiveTypography(),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                
-                Button(
-                    onClick = { showAddDialog = true },
-                    modifier = Modifier.height(getResponsiveButtonHeight())
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(Res.string.add_venue))
-                }
-            }
-        }
-        
-        Spacer(modifier = Modifier.height(responsiveSpacing))
-        
-        // Memoize filter strings and options to avoid recomputation on every recomposition
-        val filterActiveText = stringResource(Res.string.filter_active)
-        val filterInactiveText = stringResource(Res.string.filter_inactive)
-        val filterOptions = remember(filterActiveText, filterInactiveText) { 
-            listOf(filterActiveText, filterInactiveText) 
-        }
-        
-        // Search and Filter Section
-        SearchBarWithFilter(
-            searchText = searchText,
-            onSearchTextChange = { searchText = it },
-            placeholder = stringResource(Res.string.search_venues_placeholder),
-            filterOptions = filterOptions,
-            selectedFilter = selectedFilter,
-            onFilterChange = { selectedFilter = it }
-        )
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        // Memoize filtered venues to avoid recalculating on every recomposition
-        val filteredVenues = remember(venues, searchText, selectedFilter, filterActiveText, filterInactiveText) {
-            val lowerSearchText = searchText.lowercase()
-            venues.filter { venue ->
-                val matchesSearch = searchText.isEmpty() || 
-                    venue.name.lowercase().contains(lowerSearchText) ||
-                    venue.description.lowercase().contains(lowerSearchText)
-                val matchesFilter = selectedFilter?.let { filter ->
-                    when (filter) {
-                        filterActiveText -> venue.isActive
-                        filterInactiveText -> !venue.isActive
-                        else -> true
-                    }
-                } ?: true
-                matchesSearch && matchesFilter
-            }
-        }
-        
-        Text(
-            text = stringResource(Res.string.venues_count, filteredVenues.size, venues.size),
-            style = getResponsiveBodyTypography(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        
-        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
-        
-        // Venues list
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            items(
-                items = filteredVenues,
-                key = { venue -> venue.id }
-            ) { venue ->
-                VenueConfigCard(
-                    venue = venue,
-                    onUpdate = { showEditDialog = venue },
-                    onDelete = onDeleteVenue,
-                    onToggleStatus = { isActive ->
-                        onUpdateVenueStatus(venue.id, isActive)
-                    }
-                )
-            }
+    val filtered = remember(venues, searchText, showInactive) {
+        venues.filter { venue ->
+            (searchText.isBlank() ||
+                venue.name.contains(searchText.trim(), ignoreCase = true) ||
+                venue.description.contains(searchText.trim(), ignoreCase = true)) &&
+                (!showInactive || !venue.isActive)
         }
     }
-    
-    // Add Venue Dialog
-    if (showAddDialog) {
-        AddVenueConfigDialog(
-            onDismiss = { showAddDialog = false },
-            onConfirm = { venue ->
-                onAddVenue(venue)
-                showAddDialog = false
-            }
-        )
+
+    fun closePanel() {
+        creating = false
+        editingId = null
     }
-    
-    // Edit Venue Dialog
-    showEditDialog?.let { venue ->
-        EditVenueConfigDialog(
-            venue = venue,
-            venueAccesses = venueAccesses,
-            onDismiss = { showEditDialog = null },
-            onConfirm = { updatedVenue ->
-                onUpdateVenue(updatedVenue)
-                showEditDialog = null
-            }
-        )
-    }
-}
 
-@Composable
-fun VenueConfigCard(
-    venue: VenueEntity,
-    onUpdate: (VenueEntity) -> Unit,
-    onDelete: (VenueEntity) -> Unit,
-    onToggleStatus: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isCompact = isCompactScreen()
-    val responsivePadding = getResponsiveCardPadding()
-    
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = getResponsiveCardElevation())
-    ) {
-        Column(
-            modifier = Modifier.padding(responsivePadding)
-        ) {
-            // Header with name and status
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = venue.name,
-                        style = getResponsiveTitleTypography(),
-                        fontWeight = FontWeight.Bold
-                    )
-                    
-                    if (venue.description.isNotEmpty()) {
-                        Text(
-                            text = venue.description,
-                            style = getResponsiveBodyTypography(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                
-                Switch(
-                    checked = venue.isActive,
-                    onCheckedChange = onToggleStatus
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(if (isCompact) 8.dp else 12.dp))
-            
-            // Status chip
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                AssistChip(
-                    onClick = { },
-                    label = { 
-                        Text(
-                            if (venue.isActive) stringResource(Res.string.venue_active) else stringResource(Res.string.venue_inactive),
-                            style = MaterialTheme.typography.labelSmall
-                        ) 
-                    },
-                    leadingIcon = {
-                        Icon(
-                            if (venue.isActive) Icons.Default.CheckCircle else Icons.Default.Cancel,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(if (isCompact) 8.dp else 12.dp))
-            
-            // Action buttons
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = { onUpdate(venue) },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(Res.string.edit))
-                }
-                
-                OutlinedButton(
-                    onClick = { onDelete(venue) },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(Res.string.delete))
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AddVenueConfigDialog(
-    onDismiss: () -> Unit,
-    onConfirm: (VenueEntity) -> Unit
-) {
-    var name by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-
-    val isCompact = isCompactScreen()
-    val scrollState = rememberScrollState()
-    val isTabletDevice = isTablet()
-
-    // Custom Dialog with proper scrolling
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .then(
-                    if (isTabletDevice) {
-                        Modifier
-                            .fillMaxSize()
-                            .padding(getTabletDialogScreenEdgeInset())
-                    } else {
-                        Modifier
-                            .fillMaxWidth(0.92f)
-                            .fillMaxHeight(0.9f)
-                            .padding(16.dp)
-                    }
-                )
-        ) {
-            Card(
-                modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    // Header
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isCompact) stringResource(Res.string.add_venue) else stringResource(Res.string.add_new_venue),
-                            style = if (isTabletDevice) getTabletConstrainedTitleTypography() else getResponsiveTypography(),
-                            fontWeight = FontWeight.Bold
-                        )
-                        
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Close")
-                        }
-                    }
-                    
-                    // Scrollable Content
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(scrollState)
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it },
-                            label = { Text(stringResource(Res.string.venue_name)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text(stringResource(Res.string.venue_name_placeholder)) }
-                        )
-
-                        OutlinedTextField(
-                            value = description,
-                            onValueChange = { description = it },
-                            label = { Text(stringResource(Res.string.venue_description)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text(stringResource(Res.string.venue_description_placeholder)) },
-                            maxLines = 3
-                        )
-                    }
-                    
-                    // Action Buttons
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(stringResource(Res.string.cancel))
-                        }
-                        
-                            Button(
-                                onClick = {
-                                    val venue = VenueEntity(
-                                        name = name,
-                                        description = description
-                                    )
-                                    onConfirm(venue)
-                                },
-                                enabled = name.isNotBlank(),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(stringResource(Res.string.add_venue))
-                            }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun EditVenueConfigDialog(
-    venue: VenueEntity,
-    onDismiss: () -> Unit,
-    onConfirm: (VenueEntity) -> Unit,
-    venueAccesses: VenueAccessBindings? = null,
-) {
-    var name by remember { mutableStateOf(venue.name) }
-    var description by remember { mutableStateOf(venue.description) }
+    val panelKey: Any? = if (creating) "new" else editing?.id
+    var name by remember(panelKey) { mutableStateOf(if (creating) "" else editing?.name.orEmpty()) }
+    var description by remember(panelKey) { mutableStateOf(if (creating) "" else editing?.description.orEmpty()) }
     // Accesses are stored by venue name, so the draft and its changes use the saved name.
-    val accessDraft = remember(venue.name) {
-        VenueAccessDraft(VenueAccessCatalog.forVenue(venueAccesses?.accesses.orEmpty(), venue.name))
+    val accessDraft = remember(panelKey, editing?.name) {
+        VenueAccessDraft(VenueAccessCatalog.forVenue(accesses, editing?.name.orEmpty()))
+    }
+    val panel = if (panelKey == null) null else CatalogPanel(
+        title = if (creating) stringResource(Res.string.add_new_venue) else editing?.name.orEmpty(),
+        key = panelKey,
+        onClose = ::closePanel,
+        footer = {
+            if (!creating && editing != null) {
+                AdminDialogButton(
+                    text = stringResource(Res.string.delete),
+                    onClick = { confirmDelete = editing },
+                    kind = AdminButtonKind.Text,
+                    icon = Icons.Default.Delete,
+                )
+                Spacer(Modifier.weight(1f))
+            }
+            AdminDialogButton(
+                text = stringResource(if (creating) Res.string.add_venue else Res.string.save),
+                onClick = {
+                    if (creating) {
+                        onAddVenue(VenueEntity(name = name, description = description))
+                    } else if (editing != null) {
+                        if (venueAccesses != null && venueAccesses.canEdit) {
+                            accessDraft.apply(editing.name, venueAccesses)
+                        }
+                        onUpdateVenue(editing.copy(name = name, description = description))
+                    }
+                    closePanel()
+                },
+                enabled = name.isNotBlank(),
+            )
+        },
+    ) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text(stringResource(Res.string.venue_name)) },
+            placeholder = { Text(stringResource(Res.string.venue_name_placeholder)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = { Text(stringResource(Res.string.venue_description)) },
+            placeholder = { Text(stringResource(Res.string.venue_description_placeholder)) },
+            maxLines = 3,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (!creating && editing != null) {
+            CatalogSection(title = null) {
+                CatalogSwitchLine(
+                    label = stringResource(Res.string.venue_active),
+                    checked = editing.isActive,
+                    onCheckedChange = { onUpdateVenueStatus(editing.id, it) },
+                )
+            }
+            if (venueAccesses != null) {
+                VenueAccessEditor(
+                    venueName = editing.name,
+                    draft = accessDraft,
+                    canEdit = venueAccesses.canEdit,
+                )
+            }
+        }
     }
 
-    val isCompact = isCompactScreen()
-    val scrollState = rememberScrollState()
-    val isTabletDevice = isTablet()
-
-    // Custom Dialog with proper scrolling
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false
-        )
+    CatalogScaffold(
+        title = stringResource(Res.string.venues_title),
+        onBack = onBack,
+        count = venues.size,
+        addLabel = stringResource(Res.string.add_venue),
+        onAdd = {
+            editingId = null
+            creating = true
+        },
+        toolbar = {
+            PillSearchField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                placeholder = stringResource(Res.string.search_venues_placeholder),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            val inactive = venues.count { !it.isActive }
+            if (inactive > 0 || showInactive) {
+                CatalogFilterRow {
+                    AdminFilterPill(stringResource(Res.string.filter_all), !showInactive, { showInactive = false })
+                    AdminFilterPill(stringResource(Res.string.catalog_filter_inactive), showInactive, { showInactive = true }, count = inactive)
+                }
+            }
+        },
+        panel = panel,
     ) {
-        Box(
-            modifier = Modifier
-                .then(
-                    if (isTabletDevice) {
-                        Modifier
-                            .fillMaxSize()
-                            .padding(getTabletDialogScreenEdgeInset())
-                    } else {
-                        Modifier
-                            .fillMaxWidth(0.92f)
-                            .fillMaxHeight(0.9f)
-                            .padding(16.dp)
-                    }
-                )
-        ) {
-            Card(
-                modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(16.dp)
+        if (filtered.isEmpty()) {
+            AdminEmptyState(stringResource(Res.string.catalog_no_match), Modifier.fillMaxWidth().padding(top = 32.dp))
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(CatalogDefaults.RowSpacing),
+                contentPadding = adminListPadding(),
+                modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    // Header
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isCompact) stringResource(Res.string.edit) else stringResource(Res.string.edit_venue_configuration),
-                        style = if (isTabletDevice) getTabletConstrainedTitleTypography() else getResponsiveTypography(),
-                        fontWeight = FontWeight.Bold
-                    )
-                    
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                items(items = filtered, key = { it.id }) { venue ->
+                    val venueAccessNames = remember(accesses, venue.name) {
+                        VenueAccessCatalog.forVenue(accesses, venue.name).map { it.name }
                     }
-                }
-                
-                // Scrollable Content
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)
-                ) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text(stringResource(Res.string.venue_name)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(stringResource(Res.string.venue_name_placeholder)) }
-                    )
-
-                    OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it },
-                        label = { Text(stringResource(Res.string.venue_description)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(stringResource(Res.string.venue_description_placeholder)) },
-                        maxLines = 3
-                    )
-
-                    if (venueAccesses != null) {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                        VenueAccessEditor(
-                            venueName = venue.name,
-                            draft = accessDraft,
-                            canEdit = venueAccesses.canEdit,
-                        )
-                    }
-                }
-                
-                // Action Buttons
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(stringResource(Res.string.cancel))
-                    }
-                    
-                    Button(
+                    CatalogRow(
+                        title = venue.name,
+                        subtitle = venue.description,
+                        selected = !creating && venue.id == editingId,
+                        dimmed = !venue.isActive,
                         onClick = {
-                            val updatedVenue = venue.copy(
-                                name = name,
-                                description = description
-                            )
-                            if (venueAccesses != null && venueAccesses.canEdit) {
-                                accessDraft.apply(venue.name, venueAccesses)
-                            }
-                            onConfirm(updatedVenue)
+                            creating = false
+                            editingId = venue.id
                         },
-                        enabled = name.isNotBlank(),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(stringResource(Res.string.update_venue))
-                    }
-                }
+                        leading = {
+                            CatalogLeadingTile(
+                                venue.name.trim().take(1).uppercase(),
+                                container = MaterialTheme.colorScheme.primaryContainer,
+                            )
+                        },
+                        tags = if (venueAccessNames.isEmpty()) null else {
+                            { venueAccessNames.forEach { CatalogTag(it) } }
+                        },
+                        trailing = {
+                            Switch(checked = venue.isActive, onCheckedChange = { onUpdateVenueStatus(venue.id, it) })
+                        },
+                    )
                 }
             }
         }
+    }
+
+    confirmDelete?.let { venue ->
+        AdminConfirmDialog(
+            title = stringResource(Res.string.catalog_delete_title, venue.name),
+            confirmLabel = stringResource(Res.string.delete),
+            danger = true,
+            onConfirm = {
+                onDeleteVenue(venue)
+                confirmDelete = null
+                closePanel()
+            },
+            onDismiss = { confirmDelete = null },
+        )
     }
 }

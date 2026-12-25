@@ -258,7 +258,7 @@
     <string name="manual_rewards_warning_nova_stellar_automatic_enabled">स्वचालित {nova|नोवा}/{galaxie|गैलेक्सी} (शिफ्ट जॉब) लाभ सक्षम हैं! वे मैन्युअल पुरस्कारों के साथ ढेर हो जाते हैं - {stellar|स्टेलर} पर स्विच करें और यदि ऐसा इरादा नहीं था तो शिफ्ट जॉब को बंद कर दें।</string>
     <string name="shift_job_label">शिफ्ट जॉब ({nova|नोवा}/{galaxie|गैलेक्सी})</string>
     <string name="orion_job_label">{orion|ओरियन} जॉब (समिति/समन्वय)</string>
-    <string name="requires_shift_time_label">आवश्यक है कि शाम की सेटिंग का आनंद लिया जा सकता है/नहीं लिया जा सकता</string>
+    <string name="requires_shift_time_label">पूछें कि क्या व्यक्ति शाम का आनंद ले सकता है</string>
     <string name="duration_days_label">अवधि (दिन)</string>
     <string name="free_drinks_label">मुफ़्त पेय</string>
     <string name="manual_account_credit_label">खाता क्रेडिट (CHF)</string>
@@ -4653,4 +4653,11 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="ann_quick_default_5">आखिरी ऑर्डर</string>
     <string name="ann_quick_default_6">छुट्टे पैसे चाहिए</string>
     <string name="ann_quick_default_7">धन्यवाद</string>
+    <string name="catalog_filter_inactive">निष्क्रिय</string>
+    <string name="catalog_no_match">कोई परिणाम नहीं</string>
+    <string name="catalog_delete_title">“%1$s” हटाएं?</string>
+    <string name="job_type_guest_list_several_days">कई दिन</string>
+    <string name="sales_sort_venue">स्थान के अनुसार</string>
+    <string name="sales_venue_everywhere">सभी स्थान</string>
+    <string name="sales_discount_badge">छूट</string>
 </resources>

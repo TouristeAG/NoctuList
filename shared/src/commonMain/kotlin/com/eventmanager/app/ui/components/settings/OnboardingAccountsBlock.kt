@@ -283,7 +283,7 @@ internal fun OnboardingAccountsBlockContent(
 @Composable
 internal fun PrefillChoiceDialog(initial: Set<PrefillField>, onSave: (Set<PrefillField>) -> Unit, onDismiss: () -> Unit) {
     var draft by remember { mutableStateOf(initial) }
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.onboarding_accounts_prefill)) },
         text = {
@@ -361,12 +361,12 @@ internal fun WorkspaceAddressDialog(initial: String, domains: List<String>, onSa
     var input by remember { mutableStateOf(initial) }
     val check = PortalGoogleAddressTemplate.check(input, domains)
     val scheme = MaterialTheme.colorScheme
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.onboarding_workspace_setting_address_title)) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                SettingsTextField(
                     value = input,
                     onValueChange = { input = it },
                     label = { Text(stringResource(Res.string.portal_google_template_label)) },
@@ -426,12 +426,12 @@ internal fun WorkspaceAddressDialog(initial: String, domains: List<String>, onSa
 @Composable
 internal fun WorkspaceMailDialog(initial: String, original: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var input by remember { mutableStateOf(initial.ifBlank { original }) }
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.onboarding_workspace_setting_mail)) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                SettingsTextField(
                     value = input,
                     onValueChange = { input = it },
                     minLines = 8,

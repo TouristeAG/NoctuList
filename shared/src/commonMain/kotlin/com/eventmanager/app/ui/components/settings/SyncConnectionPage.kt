@@ -217,22 +217,22 @@ private fun ConnectionStateBlock(
                 val projectStarted = b.projectId.isNotBlank() || b.applicationId.isNotBlank() || b.apiKey.isNotBlank()
                 when {
                     state == SyncConnectionState.NEEDS_SIGN_IN ->
-                        Button(onClick = b.onSignIn) { Text(stringResource(Res.string.firebase_sign_in)) }
+                        SettingsButton(onClick = b.onSignIn) { Text(stringResource(Res.string.firebase_sign_in)) }
                     state == SyncConnectionState.NEEDS_CONFIG && !projectReady ->
-                        Button(onClick = onReconfigure) {
+                        SettingsButton(onClick = onReconfigure) {
                             Text(stringResource(if (projectStarted) Res.string.sync_reconfigure else Res.string.sync_configure))
                         }
                     state == SyncConnectionState.NEEDS_CONFIG ->
-                        Button(onClick = onAddOrganisation) {
+                        SettingsButton(onClick = onAddOrganisation) {
                             Text(stringResource(Res.string.firebase_configured_org_add))
                         }
                     else -> Unit
                 }
                 if (signedIn) {
-                    OutlinedButton(onClick = b.onSignOut) { Text(stringResource(Res.string.firebase_sign_out)) }
+                    SettingsOutlinedButton(onClick = b.onSignOut) { Text(stringResource(Res.string.firebase_sign_out)) }
                 }
                 if (projectReady) {
-                    OutlinedButton(onClick = onReconfigure) { Text(stringResource(Res.string.sync_reconfigure)) }
+                    SettingsOutlinedButton(onClick = onReconfigure) { Text(stringResource(Res.string.sync_reconfigure)) }
                 }
             }
         }
@@ -250,7 +250,7 @@ private fun connectedOrgId(b: SyncSettingsBindings): String {
 /** Large full-width entry to the Firebase setup assistant, as prominent as before. */
 @Composable
 private fun FirebaseGuideButton(onClick: () -> Unit) {
-    OutlinedButton(
+    SettingsOutlinedButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
         // Same corners as the blocks around it.
@@ -381,7 +381,7 @@ private fun OrganisationsBlock(b: SyncSettingsBindings, onAddOrganisation: () ->
     }
 
     orgToRemove?.let { orgId ->
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { orgToRemove = null },
             title = { Text(stringResource(Res.string.sync_org_remove_title, orgId)) },
             text = { Text(stringResource(Res.string.sync_org_remove_body)) },
@@ -419,7 +419,7 @@ private fun OrgColorButton(colorArgb: Long, onColorSelected: (Long) -> Unit) {
                     .background(Color(colorArgb)),
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        com.eventmanager.app.ui.components.admin.AdminMenu(expanded = open, onDismissRequest = { open = false }) {
             Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 OrgColorSwatchRow(
                     selectedColorArgb = colorArgb,
@@ -446,11 +446,11 @@ private fun RenameOrganisationDialog(
 ) {
     var value by remember(org.orgId) { mutableStateOf(org.label) }
     val submit = { onRename(value) }
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.sync_org_rename_title)) },
         text = {
-            OutlinedTextField(
+            SettingsTextField(
                 value = value,
                 onValueChange = { value = it.take(FirebaseConfiguredOrgCodec.DISPLAY_NAME_MAX_LENGTH) },
                 label = { Text(stringResource(Res.string.sync_org_rename_label)) },
@@ -505,12 +505,12 @@ fun AddOrganisationDialog(
     val share = showScopeChoice && shareWithOrg
     val submit = { if (canAdd) onAdd(trimmed, share, if (share) message else "") }
 
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.firebase_configured_org_add)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
+                SettingsTextField(
                     value = value,
                     // Spaces and accents cannot appear in a Firestore path segment.
                     onValueChange = { value = FirebaseOrgBootstrap.sanitizeOrgId(it) },
@@ -545,7 +545,7 @@ fun AddOrganisationDialog(
                     }
                     if (shareWithOrg) {
                         // Shown to the other devices with the invitation to join.
-                        OutlinedTextField(
+                        SettingsTextField(
                             value = message,
                             onValueChange = { message = it.take(FirebaseOrgInvitationCodec.MESSAGE_MAX_LENGTH) },
                             label = { Text(stringResource(Res.string.sync_org_add_message_label)) },
@@ -579,7 +579,7 @@ fun FirebaseProjectDialog(b: SyncSettingsBindings, onDismiss: () -> Unit) {
         projectConfigured = projectReady,
         oauthCredentialsReady = firebaseOAuthCredentialsReady(b.webClientId, b.webClientSecret),
     )
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.setup_firebase_project_title)) },
         text = {

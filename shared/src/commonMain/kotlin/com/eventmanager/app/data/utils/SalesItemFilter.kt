@@ -9,7 +9,7 @@ enum class SalesItemStatusFilter { ALL, ACTIVE, INACTIVE }
 
 enum class SalesItemFlagFilter { ANY, YES, NO }
 
-enum class SalesItemSort { NAME_ASC, NAME_DESC, PRICE_ASC, PRICE_DESC, RECENT, ACTIVE_FIRST }
+enum class SalesItemSort { NAME_ASC, NAME_DESC, PRICE_ASC, PRICE_DESC, RECENT, ACTIVE_FIRST, VENUE }
 
 /**
  * Admin-side filter for the sales item list. Groups combine with AND, the values
@@ -98,7 +98,24 @@ data class SalesItemFilter(
             SalesItemSort.PRICE_DESC -> kept.sortedWith(compareByDescending<SalesSheetItem> { it.price }.then(byName))
             SalesItemSort.RECENT -> kept.sortedWith(compareByDescending<SalesSheetItem> { it.lastModified }.then(byName))
             SalesItemSort.ACTIVE_FIRST -> kept.sortedWith(compareByDescending<SalesSheetItem> { it.isActive }.then(byName))
+            // Items sold everywhere first, then by their venues.
+            SalesItemSort.VENUE -> kept.sortedWith(
+                compareBy<SalesSheetItem> { venueGroup(it).isNotEmpty() }
+                    .thenBy { venueGroup(it).joinToString(",") { v -> v.lowercase() } }
+                    .then(byName)
+            )
         }
+    }
+
+    companion object {
+        /**
+         * The venues an item is sold at, sorted, as the "par lieu" order groups them. Empty when the
+         * item is sold everywhere (no venue, or the Global scope).
+         */
+        fun venueGroup(item: SalesSheetItem): List<String> =
+            PosVenueScope.parseVenueList(item.availableVenues)
+                .filterNot { it.equals(PosVenueScope.GLOBAL, ignoreCase = true) }
+                .sortedBy { it.lowercase() }
     }
 
     /** Clears every filter but keeps the search text and sort order. */

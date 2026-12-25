@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.settings.SettingsOutlinedButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,7 +28,7 @@ fun FactoryResetSettingsSection(
     enabled: Boolean = true,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        OutlinedButton(
+        SettingsOutlinedButton(
             onClick = onResetClick,
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
