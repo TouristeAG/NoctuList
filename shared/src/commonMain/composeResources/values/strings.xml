@@ -258,7 +258,7 @@
     <string name="manual_rewards_warning_nova_stellar_automatic_enabled">Automatic {nova|Nova} / {galaxie|Galaxie} (shift job) benefits are enabled! They stack with manual rewards—switch to {stellar|Stellar} and turn off Shift Job if that was not intended.</string>
     <string name="shift_job_label">Shift Job ({nova|Nova} / {galaxie|Galaxie})</string>
     <string name="orion_job_label">{orion|Orion} Job (Committee / Coordination)</string>
-    <string name="requires_shift_time_label">Required can/can't enjoy evening setting</string>
+    <string name="requires_shift_time_label">Ask if the person can enjoy the evening</string>
     <string name="duration_days_label">Duration (days)</string>
     <string name="free_drinks_label">Free Drinks</string>
     <string name="manual_account_credit_label">Account credit (CHF)</string>
@@ -4393,4 +4393,11 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="welcome_update_available">Version %1$s available</string>
     <string name="welcome_update_installed">Installed: %1$s</string>
     <string name="welcome_update_install">Install</string>
+    <string name="catalog_filter_inactive">Disabled</string>
+    <string name="catalog_no_match">Nothing matches</string>
+    <string name="catalog_delete_title">Delete “%1$s”?</string>
+    <string name="job_type_guest_list_several_days">Several days</string>
+    <string name="sales_sort_venue">By venue</string>
+    <string name="sales_venue_everywhere">All venues</string>
+    <string name="sales_discount_badge">Discount</string>
 </resources>

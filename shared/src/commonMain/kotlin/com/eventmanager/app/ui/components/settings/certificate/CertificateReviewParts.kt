@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components.settings.certificate
 
+import com.eventmanager.app.ui.components.settings.SettingsTextField
+import com.eventmanager.app.ui.components.settings.SettingsAlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -175,7 +177,7 @@ private fun CertificateDirectChoice(model: CertificateReviewModel, enabled: Bool
     }
 
     pending?.let { (from, to, types) ->
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = {
                 pending = null
                 revision++
@@ -207,7 +209,7 @@ private fun CertificateDayField(label: String, day: Int, revision: Int, enabled:
         if (field.text != external) field = TextFieldValue(external, TextRange(external.length))
     }
     var picking by remember { mutableStateOf(false) }
-    OutlinedTextField(
+    SettingsTextField(
         value = field,
         onValueChange = { value ->
             val (formatted, cursor) = formatEuropeanDateInput(value.text, value.selection.start)
@@ -248,12 +250,12 @@ private fun CertificateDayField(label: String, day: Int, revision: Int, enabled:
 internal fun CertificateRefuseDialog(onDismiss: () -> Unit, onRefuse: (String) -> Unit) {
     var note by remember { mutableStateOf("") }
     val max = CertificateReviewModel.MAX_NOTE
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.certificate_review_refuse_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                SettingsTextField(
                     value = note,
                     onValueChange = { note = it.take(max) },
                     label = { Text(stringResource(Res.string.certificate_review_refuse_note)) },

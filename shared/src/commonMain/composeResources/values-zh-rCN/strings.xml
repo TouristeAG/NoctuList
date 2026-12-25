@@ -256,7 +256,7 @@
     <string name="manual_rewards_warning_nova_stellar_automatic_enabled">已启用 {nova|Nova} / {galaxie|Galaxie}（计为{stellar|恒星}班次）自动权益！会与人手奖励叠加—若非本意，请切回{stellar|恒星}模式并关闭「班次工作」。</string>
     <string name="shift_job_label">班次工作（{nova|Nova} / {galaxie|Galaxie}）</string>
     <string name="orion_job_label">{orion|Orion} 工作（委员会 / 协调）</string>
-    <string name="requires_shift_time_label">必填设置：可享受/不可享受当晚活动</string>
+    <string name="requires_shift_time_label">询问此人是否可以享受当晚活动</string>
     <string name="duration_days_label">有效天数</string>
     <string name="free_drinks_label">免费饮品</string>
     <string name="manual_account_credit_label">账户抵用 (CHF)</string>
@@ -4367,4 +4367,11 @@
     <string name="welcome_update_available">版本 %1$s 可用</string>
     <string name="welcome_update_installed">已安装：%1$s</string>
     <string name="welcome_update_install">安装</string>
+    <string name="catalog_filter_inactive">已停用</string>
+    <string name="catalog_no_match">没有结果</string>
+    <string name="catalog_delete_title">删除“%1$s”？</string>
+    <string name="job_type_guest_list_several_days">多天</string>
+    <string name="sales_sort_venue">按场地</string>
+    <string name="sales_venue_everywhere">所有场地</string>
+    <string name="sales_discount_badge">折扣</string>
 </resources>

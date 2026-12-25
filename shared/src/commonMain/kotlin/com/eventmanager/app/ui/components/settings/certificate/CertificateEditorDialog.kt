@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.components.settings.certificate
 
+import com.eventmanager.app.ui.components.settings.SettingsOutlinedButton
+import com.eventmanager.app.ui.components.settings.SettingsButton
+import com.eventmanager.app.ui.components.settings.SettingsAlertDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -303,7 +306,7 @@ internal fun CertificateEditorContent(
                         TextButton(onClick = { confirmReset = true }) { Text(stringResource(Res.string.certificate_reset)) }
                     }
                     TextButton(onClick = { close() }) { Text(stringResource(Res.string.cancel)) }
-                    Button(
+                    SettingsButton(
                         onClick = {
                             val template = model.toTemplate()
                             if (template.toJson().length > CertificateEditorModel.MAX_TEMPLATE_CHARS) {
@@ -321,7 +324,7 @@ internal fun CertificateEditorContent(
     }
 
     if (languageChanged != null) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { languageChanged = null },
             text = { Text(stringResource(Res.string.certificate_language_changed)) },
             confirmButton = {
@@ -336,7 +339,7 @@ internal fun CertificateEditorContent(
         )
     }
     if (confirmReset) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text(stringResource(Res.string.certificate_reset)) },
             text = { Text(stringResource(Res.string.certificate_reset_confirm)) },
@@ -350,7 +353,7 @@ internal fun CertificateEditorContent(
         )
     }
     leaveThen?.let { then ->
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { leaveThen = null },
             text = { Text(stringResource(Res.string.certificate_leave_unsaved)) },
             confirmButton = {
@@ -468,12 +471,12 @@ private fun <T> ChoiceMenu(
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box {
-            OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+            SettingsOutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(current, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(4.dp))
                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            com.eventmanager.app.ui.components.admin.AdminMenu(expanded = open, onDismissRequest = { open = false }) {
                 for ((value, text) in options) {
                     DropdownMenuItem(text = { Text(text) }, onClick = {
                         open = false

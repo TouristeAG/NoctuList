@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components.settings.certificate
 
+import com.eventmanager.app.ui.components.settings.SettingsOutlinedButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -280,7 +281,7 @@ fun VolunteerCertificateButton(viewModel: EventManagerViewModel?, volunteer: Vol
     val jobs by viewModel.jobs.collectAsState()
     if (!remember(volunteer.id, jobs) { CertificateReviewModel.hasPastJob(volunteer, jobs) }) return
     var open by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { open = true }, modifier = modifier) {
+    SettingsOutlinedButton(onClick = { open = true }, modifier = modifier) {
         Icon(Icons.Default.WorkspacePremium, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text(stringResource(Res.string.certificate_generate))

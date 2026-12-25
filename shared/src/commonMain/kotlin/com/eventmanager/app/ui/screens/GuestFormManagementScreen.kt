@@ -1,5 +1,13 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.admin.AdminConfirmDialog
+import com.eventmanager.app.ui.components.admin.AdminEmptyState
+import com.eventmanager.app.ui.components.admin.AdminFilterPill
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.PillSearchField
+import com.eventmanager.app.ui.components.admin.adminListPadding
+import com.eventmanager.app.ui.components.admin.positiveColor
+import com.eventmanager.app.ui.screens.catalog.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -36,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -51,7 +61,7 @@ import com.eventmanager.app.data.models.isListedAsRecentlyClosed
 import com.eventmanager.app.data.models.statusValue
 import com.eventmanager.app.data.utils.AppTimeZone
 import com.eventmanager.app.resources.Res
-import com.eventmanager.app.resources.cancel
+import com.eventmanager.app.resources.filter_all
 import com.eventmanager.app.resources.close
 import com.eventmanager.app.resources.edit
 import com.eventmanager.app.resources.guest_form_allow_multiple
@@ -90,6 +100,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private enum class GuestFormFilter { All, Open, Pending, Closed }
+
 @Composable
 fun GuestFormManagementScreen(
     viewModel: EventManagerViewModel,
@@ -100,23 +112,13 @@ fun GuestFormManagementScreen(
     val venueAccesses by viewModel.temporaryGuestVenueAccesses.collectAsState()
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var searchText by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf<String?>(null) }
+    var filter by remember { mutableStateOf(GuestFormFilter.All) }
     var editing by remember { mutableStateOf<GuestForm?>(null) }
     var closing by remember { mutableStateOf<GuestForm?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshGuestFormsFromRemote()
         nowMillis = System.currentTimeMillis()
-    }
-
-    val isCompact = isCompactScreen()
-    val responsivePadding = getResponsivePadding()
-    val responsiveSpacing = getResponsiveSpacing()
-    val filterOpen = stringResource(Res.string.guest_form_filter_open)
-    val filterPending = stringResource(Res.string.guest_form_filter_pending)
-    val filterClosed = stringResource(Res.string.guest_form_filter_closed)
-    val filterOptions = remember(filterOpen, filterPending, filterClosed) {
-        listOf(filterOpen, filterPending, filterClosed)
     }
 
     val listed = remember(forms, nowMillis) {
@@ -127,96 +129,67 @@ fun GuestFormManagementScreen(
                 form.isListedAsRecentlyClosed(nowMillis))
         }
     }
-    val filtered = remember(listed, searchText, selectedFilter, filterOpen, filterPending, filterClosed, nowMillis) {
+    val filtered = remember(listed, searchText, filter, nowMillis) {
         val query = searchText.trim().lowercase()
         listed.filter { form ->
             val matchesSearch = query.isEmpty() ||
                 form.artistName.lowercase().contains(query) ||
                 form.eventName.lowercase().contains(query) ||
                 form.venueName.lowercase().contains(query)
-            val matchesFilter = when (selectedFilter) {
-                filterOpen -> form.isListedAsOpen(nowMillis)
-                filterPending -> form.isListedAsPending()
-                filterClosed -> form.isListedAsRecentlyClosed(nowMillis)
-                else -> true
+            val matchesFilter = when (filter) {
+                GuestFormFilter.Open -> form.isListedAsOpen(nowMillis)
+                GuestFormFilter.Pending -> form.isListedAsPending()
+                GuestFormFilter.Closed -> form.isListedAsRecentlyClosed(nowMillis)
+                GuestFormFilter.All -> true
             }
             matchesSearch && matchesFilter
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(responsivePadding),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = stringResource(Res.string.close),
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                Text(
-                    text = stringResource(Res.string.guest_form_management_title),
-                    style = getResponsiveTypography(),
-                    fontWeight = FontWeight.Bold,
+    CatalogScaffold(
+        title = stringResource(Res.string.guest_form_management_title),
+        onBack = onBack,
+        count = listed.size,
+        toolbar = {
+            PillSearchField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                placeholder = stringResource(Res.string.guest_form_search_placeholder),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            CatalogFilterRow {
+                AdminFilterPill(stringResource(Res.string.filter_all), filter == GuestFormFilter.All, { filter = GuestFormFilter.All })
+                AdminFilterPill(
+                    stringResource(Res.string.guest_form_filter_open),
+                    filter == GuestFormFilter.Open,
+                    { filter = GuestFormFilter.Open },
+                    count = listed.count { it.isListedAsOpen(nowMillis) },
+                )
+                AdminFilterPill(
+                    stringResource(Res.string.guest_form_filter_pending),
+                    filter == GuestFormFilter.Pending,
+                    { filter = GuestFormFilter.Pending },
+                    count = listed.count { it.isListedAsPending() },
+                )
+                AdminFilterPill(
+                    stringResource(Res.string.guest_form_filter_closed),
+                    filter == GuestFormFilter.Closed,
+                    { filter = GuestFormFilter.Closed },
+                    count = listed.count { it.isListedAsRecentlyClosed(nowMillis) },
                 )
             }
-        }
-
-        Spacer(modifier = Modifier.height(responsiveSpacing))
-
-        SearchBarWithFilter(
-            searchText = searchText,
-            onSearchTextChange = { searchText = it },
-            placeholder = stringResource(Res.string.guest_form_search_placeholder),
-            filterOptions = filterOptions,
-            selectedFilter = selectedFilter,
-            onFilterChange = { selectedFilter = it },
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = stringResource(Res.string.guest_form_count, filtered.size, listed.size),
-            style = getResponsiveBodyTypography(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
-
+        },
+    ) {
         if (filtered.isEmpty()) {
-            Text(
-                text = stringResource(Res.string.guest_form_empty),
-                style = getResponsiveBodyTypography(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 24.dp),
-            )
+            AdminEmptyState(stringResource(Res.string.guest_form_empty), Modifier.fillMaxWidth().padding(top = 32.dp))
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
+                verticalArrangement = Arrangement.spacedBy(CatalogDefaults.RowSpacing),
+                contentPadding = adminListPadding(),
+                modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
-                items(
-                    items = filtered,
-                    key = { it.formId },
-                ) { form ->
-                    GuestFormManagementCard(
+                items(items = filtered, key = { it.formId }) { form ->
+                    GuestFormRow(
                         form = form,
                         nowMillis = nowMillis,
                         publicUrl = viewModel.guestFormUrl(form),
@@ -239,33 +212,25 @@ fun GuestFormManagementScreen(
     }
 
     closing?.let { form ->
-        AlertDialog(
-            onDismissRequest = { closing = null },
-            title = { Text(stringResource(Res.string.guest_form_close_confirm_title)) },
-            text = {
-                Text(stringResource(Res.string.guest_form_close_confirm_body, form.artistName))
+        AdminConfirmDialog(
+            title = stringResource(Res.string.guest_form_close_confirm_title),
+            message = stringResource(Res.string.guest_form_close_confirm_body, form.artistName),
+            confirmLabel = stringResource(Res.string.guest_form_close_action),
+            onConfirm = {
+                viewModel.expireGuestForm(form)
+                closing = null
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.expireGuestForm(form)
-                        closing = null
-                    },
-                ) {
-                    Text(stringResource(Res.string.guest_form_close_action))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { closing = null }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            },
+            onDismiss = { closing = null },
         )
     }
 }
 
+/**
+ * A form in the list: its date, artist, event and venue, its status. An open form opens its editor
+ * and offers its link and « Fermer ».
+ */
 @Composable
-private fun GuestFormManagementCard(
+private fun GuestFormRow(
     form: GuestForm,
     nowMillis: Long,
     publicUrl: String,
@@ -273,11 +238,12 @@ private fun GuestFormManagementCard(
     onClose: () -> Unit,
 ) {
     val isOpen = form.isListedAsOpen(nowMillis)
+    val isPending = form.isListedAsPending()
     val clipboard = LocalClipboardManager.current
     var copied by remember(form.formId) { mutableStateOf(false) }
     val statusLabel = when {
         isOpen -> stringResource(Res.string.guest_form_status_open)
-        form.isListedAsPending() -> stringResource(Res.string.guest_form_status_pending)
+        isPending -> stringResource(Res.string.guest_form_status_pending)
         else -> when (form.statusValue) {
             GuestFormStatus.ACCEPTED -> stringResource(Res.string.guest_form_status_accepted)
             GuestFormStatus.REJECTED -> stringResource(Res.string.guest_form_status_rejected)
@@ -286,109 +252,87 @@ private fun GuestFormManagementCard(
             GuestFormStatus.PENDING_REVIEW -> stringResource(Res.string.guest_form_status_pending)
         }
     }
-    val dateLabel = formatGuestFormDate(
-        if (isOpen || form.isListedAsPending()) form.eventDateMillis else form.closedAtMillis(),
-    )
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = getResponsiveCardElevation()),
-    ) {
-        Column(modifier = Modifier.padding(getResponsiveCardPadding())) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = form.artistName.ifBlank { stringResource(Res.string.guest_form_artist) },
-                        style = getResponsiveTitleTypography(),
-                        fontWeight = FontWeight.Bold,
-                    )
-                    val eventLine = listOfNotNull(
-                        form.eventName.takeIf { it.isNotBlank() },
-                        form.venueName.takeIf { it.isNotBlank() },
-                        dateLabel.takeIf { it.isNotBlank() },
-                    ).joinToString(" · ")
-                    if (eventLine.isNotBlank()) {
-                        Text(
-                            text = eventLine,
-                            style = getResponsiveBodyTypography(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else if (form.eventName.isBlank()) {
-                        Text(
-                            text = stringResource(Res.string.guest_form_event_name),
-                            style = getResponsiveBodyTypography(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                AssistChip(
-                    onClick = { },
-                    label = { Text(statusLabel, style = MaterialTheme.typography.labelSmall) },
-                )
-            }
-
+    val statusTone = when {
+        isOpen -> CatalogTagTone.Positive
+        isPending -> CatalogTagTone.Accent
+        form.statusValue == GuestFormStatus.REJECTED -> CatalogTagTone.Danger
+        else -> CatalogTagTone.Neutral
+    }
+    val dateMillis = if (isOpen || isPending) form.eventDateMillis else form.closedAtMillis()
+    CatalogRow(
+        title = form.artistName.ifBlank { stringResource(Res.string.guest_form_artist) },
+        subtitle = listOfNotNull(
+            form.eventName.takeIf { it.isNotBlank() },
+            form.venueName.takeIf { it.isNotBlank() },
+        ).joinToString(" · "),
+        selected = false,
+        dimmed = !isOpen && !isPending,
+        onClick = { if (isOpen) onEdit() },
+        leading = { GuestFormDateTile(dateMillis) },
+        tags = {
+            CatalogTag(statusLabel, statusTone)
             if (form.allowMultipleResponses && form.parentFormId.isBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(Res.string.guest_form_allow_multiple),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                CatalogTag(stringResource(Res.string.guest_form_allow_multiple))
             }
-
-            if (isOpen) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = onEdit,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(Res.string.edit))
-                    }
-                    OutlinedButton(
-                        onClick = onClose,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(Res.string.guest_form_close_action))
-                    }
-                }
+        },
+        trailing = if (!isOpen) null else {
+            {
                 if (publicUrl.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = {
-                            clipboard.setText(AnnotatedString(publicUrl))
-                            copied = true
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    IconButton(onClick = {
+                        clipboard.setText(AnnotatedString(publicUrl))
+                        copied = true
+                    }) {
                         Icon(
-                            Icons.Default.ContentCopy,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            if (copied) stringResource(Res.string.guest_form_link_copied)
-                            else stringResource(Res.string.guest_form_copy_link),
+                            if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
+                            contentDescription = stringResource(
+                                if (copied) Res.string.guest_form_link_copied else Res.string.guest_form_copy_link
+                            ),
+                            tint = if (copied) positiveColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
+                IconButton(onClick = onClose) {
+                    Icon(
+                        Icons.Default.Block,
+                        contentDescription = stringResource(Res.string.guest_form_close_action),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
+        },
+    )
+}
+
+/** Day and month of the form, as the row starts. */
+@Composable
+private fun GuestFormDateTile(millis: Long) {
+    Column(
+        Modifier
+            .size(44.dp)
+            .background(MaterialTheme.colorScheme.primaryContainer, AdminShapes.tile),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (millis > 0L) {
+            Text(
+                formatGuestFormDate(millis, "d"),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Text(
+                formatGuestFormDate(millis, "MMM").trimEnd('.'),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        } else {
+            Text("·", color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
     }
 }
 
-private fun formatGuestFormDate(millis: Long): String {
-    if (millis <= 0L) return ""
-    val fmt = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).apply {
+private fun formatGuestFormDate(millis: Long, pattern: String): String {
+    val fmt = SimpleDateFormat(pattern, Locale.getDefault()).apply {
         timeZone = AppTimeZone.java
     }
     return fmt.format(Date(millis))

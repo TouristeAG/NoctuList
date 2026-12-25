@@ -1,5 +1,10 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.settings.SettingsTextField
+import com.eventmanager.app.ui.components.settings.SettingsOutlinedButton
+import com.eventmanager.app.ui.components.settings.SettingsButton
+import com.eventmanager.app.ui.components.settings.SettingsAlertDialog
+import com.eventmanager.app.ui.components.settings.SettingsCard
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalDensity
 import com.eventmanager.app.ui.components.settings.nav.settingsNavAnimated
@@ -360,10 +366,11 @@ actual fun SettingsScreen(
         }
     }
 
+    // Transparent: the admin's animated background shows around the menu and the cards.
     Row(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+            .padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
     ) {
         DesktopSettingsSidebar(
             groups = navGroups,
@@ -390,34 +397,30 @@ actual fun SettingsScreen(
             animated = navAnimated,
         )
 
-        HorizontalDivider(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(1.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-        )
-
         Column(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.background),
+                .fillMaxHeight(),
         ) {
+            val openPage = navPages.firstOrNull { it.id == selectedTarget.page }
             DesktopSettingsDetailHeader(
                 title = selectedTarget.child
                     ?.takeIf { it.kind == SettingsChildKind.SubPage }
                     ?.let { settingsChildTitle(it) }
                     ?: settingsPageTitle(selectedTarget.page),
                 icon = settingsPageIcon(selectedTarget.page),
+                // The blocks of the page, as pills that scroll to them (the menu lists them too).
+                anchors = openPage?.children?.filter { it.kind == SettingsChildKind.Anchor }.orEmpty(),
+                selectedAnchor = selectedTarget.child,
+                onAnchor = { child -> openPage?.let { openTarget(SettingsNavTarget(it.id, child)) } },
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             CompositionLocalProvider(LocalSettingsAnchors provides anchorRegistry) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(detailScroll)
                     .settingsAnchorContent(anchorRegistry)
-                    .padding(horizontal = 36.dp, vertical = 28.dp)
+                    .padding(start = 28.dp, end = 28.dp, top = 8.dp, bottom = 96.dp)
                     // A page switch comes in like every view change of the admin pages (fade through).
                     .settingsPageEnter(key = selectedSection, animated = navAnimated),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -670,7 +673,7 @@ actual fun SettingsScreen(
             icon = Icons.Default.Build,
         ) {
                 SettingsAnchorHeader(SettingsChildId.MaintenanceVolunteers)
-                Button(
+                SettingsButton(
                     onClick = { showActiveVolunteersDialog = true },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -678,7 +681,7 @@ actual fun SettingsScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.view_active_volunteers))
                 }
-                Button(
+                SettingsButton(
                     onClick = { showCleanupDialog = true },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -688,7 +691,7 @@ actual fun SettingsScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 SettingsAnchorHeader(SettingsChildId.MaintenanceUpdates)
-                Button(
+                SettingsButton(
                     onClick = {
                         viewModel.checkForAppUpdates()
                         showUpdateResultDialog = true
@@ -713,7 +716,7 @@ actual fun SettingsScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 SettingsAnchorHeader(SettingsChildId.MaintenanceReset)
-                OutlinedButton(
+                SettingsOutlinedButton(
                     onClick = {
                         viewModel.clearAppData()
                         showPlatformToast(platformContext, cacheClearedMsg)
@@ -739,47 +742,50 @@ actual fun SettingsScreen(
                 title = stringResource(Res.string.settings_category_catalog),
                 icon = Icons.Default.Category,
             ) {
-                DesktopManagementCard(
-                    title = stringResource(Res.string.shift_type_management_title),
-                    description = stringResource(Res.string.shift_type_management_description),
-                    icon = Icons.Default.Work,
-                    buttonLabel = stringResource(Res.string.manage_shift_types),
-                    onClick = onNavigateToJobTypeManagement,
+                val catalogJobTypes by viewModel.jobTypeConfigs.collectAsState()
+                val catalogItems by viewModel.salesSheetItems.collectAsState()
+                val catalogVenues by viewModel.venues.collectAsState()
+                val catalogCloakroom by viewModel.cloakroomCards.collectAsState()
+                val catalogForms by viewModel.guestForms.collectAsState()
+                com.eventmanager.app.ui.screens.catalog.CatalogHub(
+                    listOfNotNull(
+                        com.eventmanager.app.ui.screens.catalog.CatalogHubEntry(
+                            title = stringResource(Res.string.shift_types_title),
+                            description = stringResource(Res.string.shift_type_management_description),
+                            icon = Icons.Default.Work,
+                            count = catalogJobTypes.size,
+                            onOpen = onNavigateToJobTypeManagement,
+                        ),
+                        if (!enabledSpaces.pos) null else com.eventmanager.app.ui.screens.catalog.CatalogHubEntry(
+                            title = stringResource(Res.string.sales_items_title),
+                            description = stringResource(Res.string.sales_items_management_description),
+                            icon = Icons.Default.PointOfSale,
+                            count = catalogItems.size,
+                            onOpen = onNavigateToSalesSheetItemManagement,
+                        ),
+                        com.eventmanager.app.ui.screens.catalog.CatalogHubEntry(
+                            title = stringResource(Res.string.venues_title),
+                            description = stringResource(Res.string.venue_management_description),
+                            icon = Icons.Default.LocationOn,
+                            count = catalogVenues.size,
+                            onOpen = onNavigateToVenueManagement,
+                        ),
+                        if (!enabledSpaces.cloakroom) null else com.eventmanager.app.ui.screens.catalog.CatalogHubEntry(
+                            title = stringResource(Res.string.cloakroom_management_title),
+                            description = stringResource(Res.string.cloakroom_management_description),
+                            icon = Icons.Default.Checkroom,
+                            count = catalogCloakroom.size,
+                            onOpen = onNavigateToCloakroomManagement,
+                        ),
+                        if (!guestFormsEnabled) null else com.eventmanager.app.ui.screens.catalog.CatalogHubEntry(
+                            title = stringResource(Res.string.guest_form_management_title),
+                            description = stringResource(Res.string.guest_form_management_description),
+                            icon = Icons.AutoMirrored.Filled.Assignment,
+                            count = null,
+                            onOpen = onNavigateToGuestFormManagement,
+                        ),
+                    )
                 )
-                if (enabledSpaces.pos) {
-                    DesktopManagementCard(
-                        title = stringResource(Res.string.sales_items_management_title),
-                        description = stringResource(Res.string.sales_items_management_description),
-                        icon = Icons.Default.PointOfSale,
-                        buttonLabel = stringResource(Res.string.manage_sales_items),
-                        onClick = onNavigateToSalesSheetItemManagement,
-                    )
-                }
-                DesktopManagementCard(
-                    title = stringResource(Res.string.venue_management_title),
-                    description = stringResource(Res.string.venue_management_description),
-                    icon = Icons.Default.LocationOn,
-                    buttonLabel = stringResource(Res.string.manage_venues),
-                    onClick = onNavigateToVenueManagement,
-                )
-                if (enabledSpaces.cloakroom) {
-                    DesktopManagementCard(
-                        title = stringResource(Res.string.cloakroom_management_title),
-                        description = stringResource(Res.string.cloakroom_management_description),
-                        icon = Icons.Default.Checkroom,
-                        buttonLabel = stringResource(Res.string.manage_cloakroom),
-                        onClick = onNavigateToCloakroomManagement,
-                    )
-                }
-                if (guestFormsEnabled) {
-                    DesktopManagementCard(
-                        title = stringResource(Res.string.guest_form_management_title),
-                        description = stringResource(Res.string.guest_form_management_description),
-                        icon = Icons.AutoMirrored.Filled.Assignment,
-                        buttonLabel = stringResource(Res.string.guest_form_manage),
-                        onClick = onNavigateToGuestFormManagement,
-                    )
-                }
             }
         }
 
@@ -809,12 +815,11 @@ actual fun SettingsScreen(
             }
 
             if (hasUsbReader || hasBleConfigured) {
-                Card(
+                SettingsCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -917,9 +922,9 @@ actual fun SettingsScreen(
             }
 
             if (hasLiveReader || hasBleConfigured) {
-                Button(
+                SettingsButton(
                     onClick = {
-                        if (externalReaderTestRunning) return@Button
+                        if (externalReaderTestRunning) return@SettingsButton
                         externalReaderTestRunning = true
                         scope.launch {
                             val result = withContext(Dispatchers.IO) {
@@ -959,7 +964,7 @@ actual fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
+                        SettingsOutlinedButton(
                             onClick = { showBleReaderPicker = true },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -967,7 +972,7 @@ actual fun SettingsScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(Res.string.external_reader_change))
                         }
-                        OutlinedButton(
+                        SettingsOutlinedButton(
                             onClick = {
                                 DesktopExternalNfcReader.shutdownBle()
                                 settingsManager.clearExternalBleReader()
@@ -983,7 +988,7 @@ actual fun SettingsScreen(
                         }
                     }
                 } else {
-                    OutlinedButton(
+                    SettingsOutlinedButton(
                         onClick = { showBleReaderPicker = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1029,7 +1034,7 @@ actual fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                OutlinedButton(
+                SettingsOutlinedButton(
                     onClick = { openUrl(WindowsAcsPcscSetup.ACS_ACR1255_DRIVER_URL) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1050,7 +1055,7 @@ actual fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedButton(
+                SettingsOutlinedButton(
                     onClick = {
                         scope.launch {
                             pcscReadersListing = withContext(Dispatchers.IO) {
@@ -1066,7 +1071,7 @@ actual fun SettingsScreen(
                     Text(stringResource(Res.string.desktop_list_pcsc_readers))
                 }
                 if (isWindowsDesktop) {
-                    OutlinedButton(
+                    SettingsOutlinedButton(
                         onClick = {
                             scope.launch {
                                 val probe = withContext(Dispatchers.IO) {
@@ -1097,9 +1102,9 @@ actual fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        OutlinedButton(
+                        SettingsOutlinedButton(
                             onClick = {
-                                if (acsEscapeBusy) return@OutlinedButton
+                                if (acsEscapeBusy) return@SettingsOutlinedButton
                                 acsEscapeBusy = true
                                 acsEscapeResultMessage = null
                                 scope.launch {
@@ -1479,7 +1484,7 @@ actual fun SettingsScreen(
     }
 
     if (showFactoryResetDialog) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { if (!factoryResetInProgress) showFactoryResetDialog = false },
             icon = {
                 Icon(
@@ -1491,9 +1496,9 @@ actual fun SettingsScreen(
             title = { Text(stringResource(Res.string.factory_reset_confirm_title)) },
             text = { Text(stringResource(Res.string.factory_reset_confirm_message)) },
             confirmButton = {
-                Button(
+                SettingsButton(
                     onClick = {
-                        if (factoryResetInProgress) return@Button
+                        if (factoryResetInProgress) return@SettingsButton
                         factoryResetInProgress = true
                         viewModel.factoryReset(
                             settingsManager = settingsManager,
@@ -1523,7 +1528,7 @@ actual fun SettingsScreen(
                 }
             },
             dismissButton = {
-                OutlinedButton(
+                SettingsOutlinedButton(
                     onClick = { showFactoryResetDialog = false },
                     enabled = !factoryResetInProgress,
                 ) {
@@ -1534,7 +1539,7 @@ actual fun SettingsScreen(
     }
 
     if (showUninstallDataDialog) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { if (!uninstallDataInProgress) showUninstallDataDialog = false },
             icon = {
                 Icon(
@@ -1546,9 +1551,9 @@ actual fun SettingsScreen(
             title = { Text(stringResource(Res.string.uninstall_data_confirm_title)) },
             text = { Text(stringResource(Res.string.uninstall_data_confirm_message)) },
             confirmButton = {
-                Button(
+                SettingsButton(
                     onClick = {
-                        if (uninstallDataInProgress) return@Button
+                        if (uninstallDataInProgress) return@SettingsButton
                         uninstallDataInProgress = true
                         scope.launch { DesktopAppEraser.eraseAllAndExit() }
                     },
@@ -1571,7 +1576,7 @@ actual fun SettingsScreen(
                 }
             },
             dismissButton = {
-                OutlinedButton(
+                SettingsOutlinedButton(
                     onClick = { showUninstallDataDialog = false },
                     enabled = !uninstallDataInProgress,
                 ) {
@@ -1582,7 +1587,7 @@ actual fun SettingsScreen(
     }
 
     externalReaderTestDialogMessage?.let { message ->
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { externalReaderTestDialogMessage = null },
             icon = {
                 Icon(
@@ -1615,7 +1620,7 @@ actual fun SettingsScreen(
                 )
             },
             confirmButton = {
-                Button(onClick = { externalReaderTestDialogMessage = null }) {
+                SettingsButton(onClick = { externalReaderTestDialogMessage = null }) {
                     Text(stringResource(Res.string.external_reader_test_close))
                 }
             }
@@ -1623,7 +1628,7 @@ actual fun SettingsScreen(
     }
 
     if (showPcscReadersDialog) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { showPcscReadersDialog = false },
             title = { Text(stringResource(Res.string.desktop_list_pcsc_readers)) },
             text = {
@@ -1634,7 +1639,7 @@ actual fun SettingsScreen(
                 )
             },
             confirmButton = {
-                Button(onClick = { showPcscReadersDialog = false }) {
+                SettingsButton(onClick = { showPcscReadersDialog = false }) {
                     Text(stringResource(Res.string.external_reader_test_close))
                 }
             }
@@ -1723,7 +1728,7 @@ private fun DesktopLanguagePicker(selectedLanguage: String, onLanguageSelected: 
     Spacer(Modifier.height(8.dp))
 
     Box(Modifier.fillMaxWidth()) {
-        OutlinedButton(onClick = { showMenu = true }, modifier = Modifier.fillMaxWidth()) {
+        SettingsOutlinedButton(onClick = { showMenu = true }, modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -1737,7 +1742,7 @@ private fun DesktopLanguagePicker(selectedLanguage: String, onLanguageSelected: 
                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
             }
         }
-        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+        com.eventmanager.app.ui.components.admin.AdminMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
             options.forEach { (code, labelRes) ->
                 DropdownMenuItem(
                     text = { Text(stringResource(labelRes)) },
@@ -1771,7 +1776,7 @@ private fun DesktopCurrencyPicker(
     Spacer(Modifier.height(8.dp))
 
     Box(Modifier.fillMaxWidth()) {
-        OutlinedButton(
+        SettingsOutlinedButton(
             onClick = { if (editable) showMenu = true },
             enabled = editable,
             modifier = Modifier.fillMaxWidth(),
@@ -1788,7 +1793,7 @@ private fun DesktopCurrencyPicker(
                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
             }
         }
-        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+        com.eventmanager.app.ui.components.admin.AdminMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
             options.forEach { code ->
                 DropdownMenuItem(
                     text = { Text(code) },
@@ -1821,10 +1826,10 @@ private fun DesktopPurchaseCreditBufferSetting(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
+    SettingsTextField(
         value = bufferText,
         onValueChange = { newValue ->
-            if (!editable) return@OutlinedTextField
+            if (!editable) return@SettingsTextField
             if (newValue.isEmpty() || newValue.matches(Regex("^\\d*\\.?\\d*$"))) {
                 bufferText = newValue
                 val amount = newValue.toDoubleOrNull() ?: 0.0
@@ -1861,7 +1866,7 @@ private fun DesktopDateTimeFormatSettings(settingsManager: SettingsManager) {
         "yyyy-MM-dd" to Res.string.date_format_yyyy_mm_dd
     )
     Box(Modifier.fillMaxWidth()) {
-        OutlinedButton(onClick = { showDateFormatMenu = true }, modifier = Modifier.fillMaxWidth()) {
+        SettingsOutlinedButton(onClick = { showDateFormatMenu = true }, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = dateOptions.firstOrNull { it.first == selectedDateFormat }?.let { stringResource(it.second) }
@@ -1872,7 +1877,7 @@ private fun DesktopDateTimeFormatSettings(settingsManager: SettingsManager) {
                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
             }
         }
-        DropdownMenu(expanded = showDateFormatMenu, onDismissRequest = { showDateFormatMenu = false }) {
+        com.eventmanager.app.ui.components.admin.AdminMenu(expanded = showDateFormatMenu, onDismissRequest = { showDateFormatMenu = false }) {
             dateOptions.forEach { (format, labelRes) ->
                 DropdownMenuItem(
                     text = { Text(stringResource(labelRes)) },
@@ -1894,7 +1899,7 @@ private fun DesktopDateTimeFormatSettings(settingsManager: SettingsManager) {
         "HH:mm:ss.SSS" to Res.string.time_format_hh_mm_ss_sss
     )
     Box(Modifier.fillMaxWidth()) {
-        OutlinedButton(onClick = { showTimeFormatMenu = true }, modifier = Modifier.fillMaxWidth()) {
+        SettingsOutlinedButton(onClick = { showTimeFormatMenu = true }, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = timeOptions.firstOrNull { it.first == selectedTimeFormat }?.let { stringResource(it.second) }
@@ -1905,7 +1910,7 @@ private fun DesktopDateTimeFormatSettings(settingsManager: SettingsManager) {
                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
             }
         }
-        DropdownMenu(expanded = showTimeFormatMenu, onDismissRequest = { showTimeFormatMenu = false }) {
+        com.eventmanager.app.ui.components.admin.AdminMenu(expanded = showTimeFormatMenu, onDismissRequest = { showTimeFormatMenu = false }) {
             timeOptions.forEach { (format, labelRes) ->
                 DropdownMenuItem(
                     text = { Text(stringResource(labelRes)) },
@@ -2145,7 +2150,7 @@ private fun DesktopEmailTemplateSettings(
     }
 
     if (selectedTab == 0) {
-        OutlinedTextField(
+        SettingsTextField(
             value = volunteerHeader,
             onValueChange = {
                 volunteerHeader = it
@@ -2157,7 +2162,7 @@ private fun DesktopEmailTemplateSettings(
             singleLine = true,
             enabled = editable,
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = volunteerSubject,
             onValueChange = {
                 volunteerSubject = it
@@ -2168,7 +2173,7 @@ private fun DesktopEmailTemplateSettings(
             modifier = Modifier.fillMaxWidth(),
             enabled = editable,
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = volunteerContentBefore,
             onValueChange = {
                 volunteerContentBefore = it
@@ -2190,7 +2195,7 @@ private fun DesktopEmailTemplateSettings(
             },
             enabled = editable,
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = volunteerContentAfter,
             onValueChange = {
                 volunteerContentAfter = it
@@ -2203,7 +2208,7 @@ private fun DesktopEmailTemplateSettings(
             enabled = editable,
         )
     } else if (selectedTab == 2) {
-        OutlinedTextField(
+        SettingsTextField(
             value = tempHeader,
             onValueChange = {
                 tempHeader = it
@@ -2215,7 +2220,7 @@ private fun DesktopEmailTemplateSettings(
             singleLine = true,
             enabled = editable,
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = tempSubject,
             onValueChange = {
                 tempSubject = it
@@ -2226,7 +2231,7 @@ private fun DesktopEmailTemplateSettings(
             modifier = Modifier.fillMaxWidth(),
             enabled = editable,
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = tempContentBefore,
             onValueChange = {
                 tempContentBefore = it
@@ -2248,7 +2253,7 @@ private fun DesktopEmailTemplateSettings(
             },
             enabled = editable,
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = tempContentAfter,
             onValueChange = {
                 tempContentAfter = it
@@ -2261,7 +2266,7 @@ private fun DesktopEmailTemplateSettings(
             enabled = editable,
         )
     } else {
-        OutlinedTextField(
+        SettingsTextField(
             value = guestHeader,
             onValueChange = {
                 guestHeader = it
@@ -2273,7 +2278,7 @@ private fun DesktopEmailTemplateSettings(
             singleLine = true,
             enabled = editable,
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = guestSubject,
             onValueChange = {
                 guestSubject = it
@@ -2284,7 +2289,7 @@ private fun DesktopEmailTemplateSettings(
             modifier = Modifier.fillMaxWidth(),
             enabled = editable,
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = guestContentBefore,
             onValueChange = {
                 guestContentBefore = it
@@ -2306,7 +2311,7 @@ private fun DesktopEmailTemplateSettings(
             },
             enabled = editable,
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = guestContentAfter,
             onValueChange = {
                 guestContentAfter = it
@@ -2333,7 +2338,7 @@ private fun DesktopEmailTemplateSettings(
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
-    OutlinedTextField(
+    SettingsTextField(
         value = emailSignature,
         onValueChange = { value ->
             val association = emailAssociationName.trim()
@@ -2351,7 +2356,7 @@ private fun DesktopEmailTemplateSettings(
         minLines = 2,
         enabled = editable,
     )
-    OutlinedTextField(
+    SettingsTextField(
         value = emailAssociationName,
         onValueChange = { value ->
             val previous = emailAssociationName
@@ -2403,9 +2408,9 @@ private fun DesktopEmailTemplateSettings(
         )
     }
 
-    OutlinedButton(
+    SettingsOutlinedButton(
         onClick = {
-            if (!editable) return@OutlinedButton
+            if (!editable) return@SettingsOutlinedButton
             if (selectedTab == 0) {
                 volunteerHeader = headerDefault
                 volunteerSubject = subjectDefault
@@ -2549,7 +2554,7 @@ private fun DesktopDeveloperSettings(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 if (logFiles.isNotEmpty()) {
-                    Button(
+                    SettingsButton(
                         onClick = {
                             scope.launch {
                                 selectedLogContent = withContext(Dispatchers.IO) {
@@ -2563,7 +2568,7 @@ private fun DesktopDeveloperSettings(
                         Text(stringResource(Res.string.debug_logs_view_latest))
                     }
                 }
-                Button(
+                SettingsButton(
                     onClick = {
                         FileAppLogger.clearAllLogs()
                         logFiles = FileAppLogger.getAllLogFiles()
@@ -2667,13 +2672,13 @@ private fun DesktopDeveloperSettings(
     }
 
     if (showBiometricWarningDialog) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { showBiometricWarningDialog = false },
             icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
             title = { Text(stringResource(Res.string.biometric_warning_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(Res.string.biometric_warning_message)) },
             confirmButton = {
-                Button(
+                SettingsButton(
                     onClick = {
                         showBiometricWarningDialog = false
                         if (useMultiOrgBiometricWizard) {
@@ -2688,7 +2693,7 @@ private fun DesktopDeveloperSettings(
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { showBiometricWarningDialog = false }) {
+                SettingsOutlinedButton(onClick = { showBiometricWarningDialog = false }) {
                     Text(stringResource(Res.string.biometric_warning_cancel))
                 }
             }
@@ -2745,7 +2750,7 @@ private fun DesktopDeveloperSettings(
 
 @Composable
 private fun DesktopGoogleSheetsInstructionsDialog(onDismiss: () -> Unit) {
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(stringResource(Res.string.google_sheets_setup_instructions), fontWeight = FontWeight.Bold)
@@ -2759,7 +2764,7 @@ private fun DesktopGoogleSheetsInstructionsDialog(onDismiss: () -> Unit) {
                     Text(stringResource(Res.string.setup_instructions_intro), fontWeight = FontWeight.SemiBold)
                 }
                 item {
-                    OutlinedButton(
+                    SettingsOutlinedButton(
                         onClick = { openUrl("https://console.cloud.google.com/") },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2801,7 +2806,7 @@ private fun DesktopGoogleSheetsInstructionsDialog(onDismiss: () -> Unit) {
 @Composable
 private fun DesktopInstructionStep(number: String, title: String, description: String) {
     Row(verticalAlignment = Alignment.Top) {
-        Card(
+        SettingsCard(
             modifier = Modifier.size(24.dp),
             shape = CircleShape,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
@@ -2821,7 +2826,7 @@ private fun DesktopInstructionStep(number: String, title: String, description: S
 @Composable
 private fun DesktopLogViewerDialog(content: String, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        Card(
+        SettingsCard(
             modifier = Modifier.fillMaxWidth(0.9f).fillMaxHeight(0.8f),
             shape = RoundedCornerShape(16.dp)
         ) {
@@ -2856,34 +2861,39 @@ private fun DesktopLogViewerDialog(content: String, onDismiss: () -> Unit) {
 private fun DesktopSettingsDetailHeader(
     title: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    anchors: List<SettingsChildId> = emptyList(),
+    selectedAnchor: SettingsChildId? = null,
+    onAnchor: (SettingsChildId) -> Unit = {},
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 36.dp, vertical = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = 28.dp, end = 28.dp, top = 10.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(22.dp),
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            com.eventmanager.app.ui.components.settings.nav.SettingsIconTile(icon, size = 42.dp)
+            Spacer(Modifier.width(14.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
             )
         }
-        Spacer(Modifier.width(14.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
+        if (anchors.size >= 2) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                anchors.forEach { child ->
+                    com.eventmanager.app.ui.components.admin.AdminFilterPill(
+                        label = settingsChildTitle(child),
+                        selected = child == selectedAnchor,
+                        onClick = { onAnchor(child) },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -2947,16 +2957,19 @@ private fun DesktopSettingsToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
 ) {
+    val framed = com.eventmanager.app.ui.components.settings.LocalSettingsFramed.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = com.eventmanager.app.ui.components.settings.SettingsKitDefaults.BlockShape,
+        color = if (framed) androidx.compose.ui.graphics.Color.Transparent else com.eventmanager.app.ui.components.admin.adminCardColor(),
+        border = if (framed) null else BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
+        shadowElevation = if (framed) 0.dp else com.eventmanager.app.ui.components.admin.adminLift(),
         tonalElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = if (framed) 0.dp else 16.dp, vertical = if (framed) 4.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -2975,7 +2988,7 @@ private fun DesktopSettingsToggleRow(
 
 @Composable
 private fun SheetNameField(label: String, value: String, onValueChange: (String) -> Unit) {
-    OutlinedTextField(
+    SettingsTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
@@ -2984,62 +2997,6 @@ private fun SheetNameField(label: String, value: String, onValueChange: (String)
         shape = RoundedCornerShape(12.dp),
     )
 }
-
-@Composable
-private fun DesktopManagementCard(
-    title: String,
-    description: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    buttonLabel: String,
-    onClick: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(16.dp))
-            OutlinedButton(onClick = onClick, shape = RoundedCornerShape(10.dp)) {
-                Text(buttonLabel)
-            }
-        }
-    }
-}
-
 
 @Composable
 private fun DesktopNfcExpandSection(
@@ -3087,7 +3044,7 @@ private fun UninstallDataSection(
     enabled: Boolean = true,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        OutlinedButton(
+        SettingsOutlinedButton(
             onClick = onUninstallClick,
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
@@ -3117,9 +3074,20 @@ private fun DesktopSettingsCategory(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (section != selectedSection) return
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        content = content,
-    )
+    if (section in DesktopKitSections) {
+        // These pages are made of settings blocks that already sit on their own cards.
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content,
+        )
+    } else {
+        com.eventmanager.app.ui.components.settings.SettingsPageCard(spacing = 14.dp, content = content)
+    }
 }
+
+private val DesktopKitSections = setOf(
+    DesktopSettingsNav.SyncConnection, DesktopSettingsNav.SyncTeam, DesktopSettingsNav.SyncOnline,
+    DesktopSettingsNav.SyncBackup, DesktopSettingsNav.SyncSheets, DesktopSettingsNav.Spaces,
+    DesktopSettingsNav.PhotoBoothAdmin, DesktopSettingsNav.Onboarding, DesktopSettingsNav.Catalog,
+)

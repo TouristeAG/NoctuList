@@ -73,7 +73,7 @@ fun PhotoBoothSettingsContent(
                 description = cameraLabel(selected),
                 onClick = { menuOpen = true },
             ) {
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                com.eventmanager.app.ui.components.admin.AdminMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     cameras.forEach { camera ->
                         DropdownMenuItem(
                             text = { Text(cameraLabel(camera)) },

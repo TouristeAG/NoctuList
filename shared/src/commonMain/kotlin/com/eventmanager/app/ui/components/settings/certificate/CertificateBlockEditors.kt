@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components.settings.certificate
 
+import com.eventmanager.app.ui.components.settings.SettingsTextField
+import com.eventmanager.app.ui.components.settings.SettingsAlertDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -255,7 +257,7 @@ private fun SizeMenu(state: RichTextState?) {
             Text(stringResource(sizeLabel(current)), modifier = Modifier.weight(1f))
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        com.eventmanager.app.ui.components.admin.AdminMenu(expanded = open, onDismissRequest = { open = false }) {
             for (size in CertSize.entries) {
                 DropdownMenuItem(
                     text = {
@@ -288,7 +290,7 @@ private fun VariableMenu(state: RichTextState?, variables: List<String>, labelOf
             Text(stringResource(Res.string.certificate_insert_variable))
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        com.eventmanager.app.ui.components.admin.AdminMenu(expanded = open, onDismissRequest = { open = false }) {
             for (key in variables) {
                 DropdownMenuItem(
                     text = {
@@ -318,14 +320,14 @@ private fun GenderDialog(word: String, onDismiss: () -> Unit, onApply: (List<Str
     var female by remember { mutableStateOf(word + "e") }
     var other by remember { mutableStateOf(word + "x") }
     val valid = male.isNotBlank() && female.isNotBlank() && other.isNotBlank()
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.certificate_gender)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(male, { male = it }, label = { Text(stringResource(Res.string.certificate_gender_male)) }, singleLine = true)
-                OutlinedTextField(female, { female = it }, label = { Text(stringResource(Res.string.certificate_gender_female)) }, singleLine = true)
-                OutlinedTextField(other, { other = it }, label = { Text(stringResource(Res.string.certificate_gender_nonbinary)) }, singleLine = true)
+                SettingsTextField(male, { male = it }, label = { Text(stringResource(Res.string.certificate_gender_male)) }, singleLine = true)
+                SettingsTextField(female, { female = it }, label = { Text(stringResource(Res.string.certificate_gender_female)) }, singleLine = true)
+                SettingsTextField(other, { other = it }, label = { Text(stringResource(Res.string.certificate_gender_nonbinary)) }, singleLine = true)
             }
         },
         confirmButton = {

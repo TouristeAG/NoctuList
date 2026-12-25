@@ -35,8 +35,48 @@ import com.eventmanager.app.data.models.MAX_GUEST_LIST_ACCESS_DAYS
 import com.eventmanager.app.ui.components.BenefitsSystemHelpDialog
 import com.eventmanager.app.ui.components.SearchBarWithFilter
 import com.eventmanager.app.ui.utils.*
+import com.eventmanager.app.ui.components.admin.AdminButtonKind
+import com.eventmanager.app.ui.components.admin.AdminConfirmDialog
+import com.eventmanager.app.ui.components.admin.AdminDialogButton
+import com.eventmanager.app.ui.components.admin.AdminEmptyState
+import com.eventmanager.app.ui.components.admin.AdminFilterPill
+import com.eventmanager.app.ui.components.admin.PillSearchField
+import com.eventmanager.app.ui.components.admin.adminListPadding
+import com.eventmanager.app.ui.screens.catalog.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class JobTypeFilter { All, Shift, Orion, Inactive }
+
+/** The fields of the edit panel, for a new type ([base] null) or an existing one. */
+private class JobTypeDraft(private val base: JobTypeConfig?) {
+    var name by mutableStateOf(base?.name.orEmpty())
+    var description by mutableStateOf(base?.description.orEmpty())
+    var isShiftJob by mutableStateOf(base?.isShiftJob ?: true)
+    var isOrionJob by mutableStateOf(base?.isOrionJob ?: false)
+    var requiresShiftTime by mutableStateOf(base?.requiresShiftTime ?: true)
+    var novaJobType by mutableStateOf(base?.novaJobType ?: NovaJobType.DEFAULT_SHIFT)
+    var benefitSystemType by mutableStateOf(base?.benefitSystemType ?: BenefitSystemType.STELLAR)
+    var manualRewards by mutableStateOf(base?.manualRewards ?: ManualRewards())
+    var guestListMode by mutableStateOf((base?.guestListAccessDays ?: 0).coerceIn(0, 2))
+    var guestListDaysText by mutableStateOf(
+        base?.guestListAccessDays?.takeIf { it >= 2 }?.toString() ?: "2"
+    )
+
+    fun toConfig(): JobTypeConfig {
+        val values = (base ?: JobTypeConfig(name = name))
+        return values.copy(
+            name = name,
+            description = description,
+            isShiftJob = isShiftJob,
+            isOrionJob = isOrionJob,
+            requiresShiftTime = if (novaJobType == NovaJobType.DEFAULT_SHIFT) requiresShiftTime else false,
+            novaJobType = if (isShiftJob) novaJobType else NovaJobType.DEFAULT_SHIFT,
+            benefitSystemType = benefitSystemType,
+            manualRewards = if (benefitSystemType == BenefitSystemType.MANUAL) manualRewards else null,
+            guestListAccessDays = guestListAccessDaysToStore(guestListMode, guestListDaysText),
+        )
+    }
+}
+
 @Composable
 fun JobTypeManagementScreen(
     jobTypeConfigs: List<JobTypeConfig>,
@@ -46,677 +86,213 @@ fun JobTypeManagementScreen(
     onUpdateJobTypeConfigStatus: (Long, Boolean) -> Unit,
     onBack: () -> Unit = {}
 ) {
-    var showAddDialog by remember { mutableStateOf(false) }
-    var showEditDialog by remember { mutableStateOf<JobTypeConfig?>(null) }
     var searchText by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf<String?>(null) }
+    var filter by remember { mutableStateOf(JobTypeFilter.All) }
+    var creating by remember { mutableStateOf(false) }
+    var editingId by remember { mutableStateOf<Long?>(null) }
+    var confirmDelete by remember { mutableStateOf<JobTypeConfig?>(null) }
+    val editing = jobTypeConfigs.firstOrNull { it.id == editingId }
 
-    val isCompact = isCompactScreen()
-    val responsivePadding = getResponsivePadding()
-    val responsiveSpacing = getResponsiveSpacing()
+    val filtered = remember(jobTypeConfigs, searchText, filter) {
+        jobTypeConfigs.filter { config ->
+            val matchesSearch = searchText.isBlank() ||
+                config.name.contains(searchText.trim(), ignoreCase = true) ||
+                config.description.contains(searchText.trim(), ignoreCase = true)
+            val matchesFilter = when (filter) {
+                JobTypeFilter.All -> true
+                JobTypeFilter.Shift -> config.isShiftJob
+                JobTypeFilter.Orion -> config.isOrionJob
+                JobTypeFilter.Inactive -> !config.isActive
+            }
+            matchesSearch && matchesFilter
+        }
+    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(responsivePadding)
+    fun closePanel() {
+        creating = false
+        editingId = null
+    }
+
+    val panelKey: Any? = if (creating) "new" else editing?.id
+    val draft = remember(panelKey) { JobTypeDraft(if (creating) null else editing) }
+    val panel = if (panelKey == null) null else CatalogPanel(
+        title = if (creating) stringResource(Res.string.add_shift_type_title_full) else editing?.name.orEmpty(),
+        key = panelKey,
+        onClose = ::closePanel,
+        footer = {
+            if (!creating && editing != null) {
+                AdminDialogButton(
+                    text = stringResource(Res.string.delete),
+                    onClick = { confirmDelete = editing },
+                    kind = AdminButtonKind.Text,
+                    icon = Icons.Default.Delete,
+                )
+                Spacer(Modifier.weight(1f))
+            }
+            AdminDialogButton(
+                text = stringResource(if (creating) Res.string.add_shift_type else Res.string.save),
+                onClick = {
+                    val config = draft.toConfig()
+                    if (creating) onAddJobTypeConfig(config) else onUpdateJobTypeConfig(config)
+                    closePanel()
+                },
+                enabled = draft.name.isNotBlank(),
+            )
+        },
     ) {
-        // Header
-        if (isCompact) {
-            // Stack vertically on phones
-            Column(
-                verticalArrangement = Arrangement.spacedBy(responsiveSpacing)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(Res.string.shift_types_title),
-                        style = getResponsiveTypography(),
-                        fontWeight = FontWeight.Bold
+        JobTypeDialogFields(
+            name = draft.name,
+            onNameChange = { draft.name = it },
+            description = draft.description,
+            onDescriptionChange = { draft.description = it },
+            benefitSystemType = draft.benefitSystemType,
+            onBenefitSystemTypeChange = { draft.benefitSystemType = it },
+            isShiftJob = draft.isShiftJob,
+            onShiftJobChange = { checked ->
+                draft.isShiftJob = checked
+                if (checked) draft.isOrionJob = false
+            },
+            isOrionJob = draft.isOrionJob,
+            onOrionJobChange = { checked ->
+                draft.isOrionJob = checked
+                if (checked) { draft.isShiftJob = false; draft.requiresShiftTime = false }
+            },
+            requiresShiftTime = draft.requiresShiftTime,
+            onRequiresShiftTimeChange = { draft.requiresShiftTime = it },
+            novaJobType = draft.novaJobType,
+            onNovaJobTypeChange = { newType ->
+                draft.novaJobType = newType
+                draft.requiresShiftTime = newType == NovaJobType.DEFAULT_SHIFT
+            },
+            manualRewards = draft.manualRewards,
+            onManualRewardsChange = { draft.manualRewards = it },
+            guestListMode = draft.guestListMode,
+            onGuestListModeChange = { draft.guestListMode = it },
+            guestListDaysText = draft.guestListDaysText,
+            onGuestListDaysTextChange = { draft.guestListDaysText = it.filter { c -> c.isDigit() }.take(4) },
+            isCompact = true,
+        )
+    }
+
+    CatalogScaffold(
+        title = stringResource(Res.string.shift_types_title),
+        onBack = onBack,
+        count = jobTypeConfigs.size,
+        addLabel = stringResource(Res.string.add_shift_type),
+        onAdd = {
+            editingId = null
+            creating = true
+        },
+        toolbar = {
+            PillSearchField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                placeholder = stringResource(Res.string.search_shift_types_placeholder),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            CatalogFilterRow {
+                AdminFilterPill(stringResource(Res.string.filter_all), filter == JobTypeFilter.All, { filter = JobTypeFilter.All })
+                AdminFilterPill(
+                    stringResource(Res.string.filter_shift_types),
+                    filter == JobTypeFilter.Shift,
+                    { filter = JobTypeFilter.Shift },
+                    count = jobTypeConfigs.count { it.isShiftJob },
+                )
+                AdminFilterPill(
+                    rankStringResource(Res.string.filter_orion_types),
+                    filter == JobTypeFilter.Orion,
+                    { filter = JobTypeFilter.Orion },
+                    count = jobTypeConfigs.count { it.isOrionJob },
+                )
+                val inactive = jobTypeConfigs.count { !it.isActive }
+                if (inactive > 0 || filter == JobTypeFilter.Inactive) {
+                    AdminFilterPill(
+                        stringResource(Res.string.catalog_filter_inactive),
+                        filter == JobTypeFilter.Inactive,
+                        { filter = JobTypeFilter.Inactive },
+                        count = inactive,
                     )
-                    
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = stringResource(Res.string.close),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-                
-                Button(
-                    onClick = { showAddDialog = true },
-                    modifier = Modifier.height(getResponsiveButtonHeight())
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(Res.string.add_shift_type))
                 }
             }
+        },
+        panel = panel,
+    ) {
+        if (filtered.isEmpty()) {
+            AdminEmptyState(stringResource(Res.string.catalog_no_match), Modifier.fillMaxWidth().padding(top = 32.dp))
         } else {
-            // Side by side on tablets
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(CatalogDefaults.RowSpacing),
+                contentPadding = adminListPadding(),
+                modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Close",
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    
-                    Text(
-                        text = stringResource(Res.string.shift_type_management_title),
-                        style = getResponsiveTypography(),
-                        fontWeight = FontWeight.Bold
+                items(items = filtered, key = { it.id }) { config ->
+                    JobTypeRow(
+                        config = config,
+                        selected = !creating && config.id == editingId,
+                        onClick = {
+                            creating = false
+                            editingId = config.id
+                        },
+                        onToggleStatus = { onUpdateJobTypeConfigStatus(config.id, it) },
                     )
                 }
-                
-                Button(
-                    onClick = { showAddDialog = true },
-                    modifier = Modifier.height(getResponsiveButtonHeight())
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(Res.string.add_shift_type))
-                }
-            }
-        }
-        
-        Spacer(modifier = Modifier.height(responsiveSpacing))
-        
-        // Memoize filter strings and options to avoid recomputation on every recomposition
-        val filterShiftTypes = stringResource(Res.string.filter_shift_types)
-        val filterOrionTypes = rankStringResource(Res.string.filter_orion_types)
-        val filterOptions = remember(filterShiftTypes, filterOrionTypes) { 
-            listOf(filterShiftTypes, filterOrionTypes) 
-        }
-        
-        // Search and Filter Section
-        SearchBarWithFilter(
-            searchText = searchText,
-            onSearchTextChange = { searchText = it },
-            placeholder = stringResource(Res.string.search_shift_types_placeholder),
-            filterOptions = filterOptions,
-            selectedFilter = selectedFilter,
-            onFilterChange = { selectedFilter = it }
-        )
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        // Memoize filtered job types to avoid recalculating on every recomposition
-        val filteredJobTypes = remember(jobTypeConfigs, searchText, selectedFilter, filterShiftTypes, filterOrionTypes) {
-            jobTypeConfigs.filter { config ->
-                val matchesSearch = searchText.isEmpty() || 
-                    config.name.contains(searchText, ignoreCase = true) ||
-                    config.description.contains(searchText, ignoreCase = true)
-                val matchesFilter = selectedFilter?.let { filter ->
-                    when (filter) {
-                        filterShiftTypes -> config.isShiftJob
-                        filterOrionTypes -> config.isOrionJob
-                        else -> true
-                    }
-                } ?: true
-                matchesSearch && matchesFilter
-            }
-        }
-        
-        Text(
-            text = stringResource(Res.string.shift_types_count, filteredJobTypes.size, jobTypeConfigs.size),
-            style = getResponsiveBodyTypography(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        
-        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
-        
-        // Shift types list
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            items(
-                items = filteredJobTypes,
-                key = { config -> config.id }
-            ) { config ->
-                JobTypeConfigCard(
-                    config = config,
-                    onUpdate = { showEditDialog = config },
-                    onDelete = onDeleteJobTypeConfig,
-                    onToggleStatus = { isActive ->
-                        onUpdateJobTypeConfigStatus(config.id, isActive)
-                    }
-                )
             }
         }
     }
-    
-    // Add Shift Type Dialog
-    if (showAddDialog) {
-        AddJobTypeConfigDialog(
-            onDismiss = { showAddDialog = false },
-            onConfirm = { config ->
-                onAddJobTypeConfig(config)
-                showAddDialog = false
-            }
-        )
-    }
-    
-    // Edit Shift Type Dialog
-    showEditDialog?.let { config ->
-        EditJobTypeConfigDialog(
-            config = config,
-            onDismiss = { showEditDialog = null },
-            onConfirm = { updatedConfig ->
-                onUpdateJobTypeConfig(updatedConfig)
-                showEditDialog = null
-            }
+
+    confirmDelete?.let { config ->
+        AdminConfirmDialog(
+            title = stringResource(Res.string.catalog_delete_title, config.name),
+            confirmLabel = stringResource(Res.string.delete),
+            danger = true,
+            onConfirm = {
+                onDeleteJobTypeConfig(config)
+                confirmDelete = null
+                closePanel()
+            },
+            onDismiss = { confirmDelete = null },
         )
     }
 }
 
+/** A shift type in the list: name, description, what it gives, and its on/off switch. */
 @Composable
-fun JobTypeConfigCard(
+private fun JobTypeRow(
     config: JobTypeConfig,
-    onUpdate: (JobTypeConfig) -> Unit,
-    onDelete: (JobTypeConfig) -> Unit,
+    selected: Boolean,
+    onClick: () -> Unit,
     onToggleStatus: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
 ) {
-    val isCompact = isCompactScreen()
-    val responsivePadding = getResponsiveCardPadding()
-    
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = getResponsiveCardElevation())
-    ) {
-        Column(
-            modifier = Modifier.padding(responsivePadding)
-        ) {
-            // Header with name and status
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = config.name,
-                        style = getResponsiveTitleTypography(),
-                        fontWeight = FontWeight.Bold
-                    )
-                    
-                    if (config.description.isNotEmpty()) {
-                        Text(
-                            text = config.description,
-                            style = getResponsiveBodyTypography(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                
-                Switch(
-                    checked = config.isActive,
-                    onCheckedChange = onToggleStatus
-                )
+    CatalogRow(
+        title = config.name,
+        subtitle = config.description,
+        selected = selected,
+        dimmed = !config.isActive,
+        onClick = onClick,
+        tags = {
+            if (config.isShiftJob) CatalogTag(stringResource(Res.string.shift_job), CatalogTagTone.Primary)
+            if (config.isOrionJob) CatalogTag(rankStringResource(Res.string.orion_job), CatalogTagTone.Accent)
+            if (config.isShiftJob && config.novaJobType != NovaJobType.DEFAULT_SHIFT) {
+                CatalogTag(novaJobTypeLabel(config.novaJobType))
             }
-            
-            Spacer(modifier = Modifier.height(if (isCompact) 8.dp else 12.dp))
-            
-            // Configuration chips
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                if (config.isShiftJob) {
-                    AssistChip(
-                        onClick = { },
-                        label = { Text(stringResource(Res.string.shift_job), style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Work,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    )
-                }
-                
-                if (config.isOrionJob) {
-                    AssistChip(
-                        onClick = { },
-                        label = { Text(rankStringResource(Res.string.orion_job), style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Star,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    )
-                }
-                
-                if (config.isShiftJob && config.novaJobType != NovaJobType.DEFAULT_SHIFT) {
-                    AssistChip(
-                        onClick = { },
-                        label = { Text(novaJobTypeLabel(config.novaJobType), style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Tune,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    )
-                }
-
-                if (config.requiresShiftTime) {
-                    AssistChip(
-                        onClick = { },
-                        label = { Text(stringResource(Res.string.requires_time), style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Schedule,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    )
-                }
-                
-                // Benefit system type chip
-                AssistChip(
-                    onClick = { },
-                    label = { 
-                        Text(
-                            if (config.benefitSystemType == BenefitSystemType.STELLAR) rankStringResource(Res.string.stellar_benefits) else stringResource(Res.string.manual_rewards),
-                            style = MaterialTheme.typography.labelSmall
-                        ) 
-                    },
-                    leadingIcon = {
-                        Icon(
-                            if (config.benefitSystemType == BenefitSystemType.STELLAR) Icons.Default.Star else Icons.Default.Settings,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                )
+            if (config.requiresShiftTime) CatalogTag(stringResource(Res.string.requires_time))
+            if (config.benefitSystemType == BenefitSystemType.MANUAL) {
+                CatalogTag(stringResource(Res.string.manual_rewards), CatalogTagTone.Positive)
             }
-            
-            Spacer(modifier = Modifier.height(if (isCompact) 8.dp else 12.dp))
-            
-            // Manual rewards details (only shown for manual benefit system)
-            if (config.benefitSystemType == BenefitSystemType.MANUAL && config.manualRewards != null) {
-                val rewards = config.manualRewards
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp)
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.manual_rewards_details),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        
-                        Spacer(modifier = Modifier.height(8.dp))
-                        
-                        ManualAutomaticBenefitsConflictWarning(
-                            isOrionJob = config.isOrionJob,
-                            isShiftJob = config.isShiftJob,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (config.isOrionJob || config.isShiftJob) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
-                        
-                        val rewardsDetails = mutableListOf<String>()
-                        if (rewards.durationDays > 0) rewardsDetails.add(stringResource(Res.string.days_n, rewards.durationDays))
-                        val creditedChf = rewards.creditedAmountChf()
-                        if (creditedChf > 0.0) {
-                            rewardsDetails.add(
-                                stringResource(Res.string.manual_account_credit_summary, formatCreditAmount(creditedChf))
-                            )
-                        }
-                        if (rewards.barDiscountPercentage > 0) rewardsDetails.add(stringResource(Res.string.manual_discount_n, rewards.barDiscountPercentage))
-                        if (rewards.freeEntry) rewardsDetails.add(stringResource(Res.string.free_entry))
-                        if (rewards.invites > 0) rewardsDetails.add(stringResource(Res.string.invites_n, rewards.invites))
-                        if (rewards.futureSingleUseEntries > 0) {
-                            rewardsDetails.add(
-                                stringResource(
-                                    Res.string.future_single_use_entries_with_invites_summary,
-                                    rewards.futureSingleUseEntries,
-                                    rewards.futureSingleUseEntryInvites
-                                )
-                            )
-                        }
-                        if (rewards.otherNotes.isNotEmpty()) rewardsDetails.add(rewards.otherNotes)
-                        
-                        if (rewardsDetails.isNotEmpty()) {
-                            Text(
-                                text = rewardsDetails.joinToString(" • "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            Text(
-                                text = stringResource(Res.string.no_rewards_configured),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                
-                Spacer(modifier = Modifier.height(if (isCompact) 8.dp else 12.dp))
-            }
-            
-            // Action buttons
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = { onUpdate(config) },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(Res.string.edit))
-                }
-                
-                OutlinedButton(
-                    onClick = { onDelete(config) },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(Res.string.delete))
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AddJobTypeConfigDialog(
-    onDismiss: () -> Unit,
-    onConfirm: (JobTypeConfig) -> Unit
-) {
-    var name by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var isShiftJob by remember { mutableStateOf(true) }
-    var isOrionJob by remember { mutableStateOf(false) }
-    var requiresShiftTime by remember { mutableStateOf(true) }
-    var novaJobType by remember { mutableStateOf(NovaJobType.DEFAULT_SHIFT) }
-    var benefitSystemType by remember { mutableStateOf(BenefitSystemType.STELLAR) }
-    var manualRewards by remember { mutableStateOf(ManualRewards()) }
-    var guestListMode by remember { mutableStateOf(0) }
-    var guestListDaysText by remember { mutableStateOf("2") }
-
-    val isCompact = isCompactScreen()
-    val scrollState = rememberScrollState()
-    val isTabletDevice = isTablet()
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .then(
-                    if (isTabletDevice) {
-                        Modifier
-                            .fillMaxSize()
-                            .padding(getTabletDialogScreenEdgeInset())
+            if (config.guestListAccessDays > 0) {
+                CatalogTag(
+                    if (config.guestListAccessDays >= 2) {
+                        stringResource(Res.string.job_type_guest_list_days, config.guestListAccessDays)
                     } else {
-                        Modifier
-                            .fillMaxWidth(0.92f)
-                            .fillMaxHeight(0.9f)
-                            .padding(16.dp)
+                        stringResource(Res.string.job_type_guest_list_shift_day)
                     }
                 )
-        ) {
-            Card(
-                modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    JobTypeDialogHeader(
-                        title = if (isCompact) stringResource(Res.string.add_shift_type_title_compact)
-                            else stringResource(Res.string.add_shift_type_title_full),
-                    isTabletDevice = isTabletDevice,
-                    onDismiss = onDismiss
-                )
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)
-                ) {
-                    JobTypeDialogFields(
-                        name = name,
-                        onNameChange = { name = it },
-                        description = description,
-                        onDescriptionChange = { description = it },
-                        benefitSystemType = benefitSystemType,
-                        onBenefitSystemTypeChange = { benefitSystemType = it },
-                        isShiftJob = isShiftJob,
-                        onShiftJobChange = { checked ->
-                            isShiftJob = checked
-                            if (checked) isOrionJob = false
-                        },
-                        isOrionJob = isOrionJob,
-                        onOrionJobChange = { checked ->
-                            isOrionJob = checked
-                            if (checked) { isShiftJob = false; requiresShiftTime = false }
-                        },
-                        requiresShiftTime = requiresShiftTime,
-                        onRequiresShiftTimeChange = { requiresShiftTime = it },
-                        novaJobType = novaJobType,
-                        onNovaJobTypeChange = { newType ->
-                            novaJobType = newType
-                            requiresShiftTime = newType == NovaJobType.DEFAULT_SHIFT
-                        },
-                        manualRewards = manualRewards,
-                        onManualRewardsChange = { manualRewards = it },
-                        guestListMode = guestListMode,
-                        onGuestListModeChange = { guestListMode = it },
-                        guestListDaysText = guestListDaysText,
-                        onGuestListDaysTextChange = { guestListDaysText = it.filter { c -> c.isDigit() }.take(4) },
-                        isCompact = isCompact
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.cancel))
-                    }
-                    Button(
-                        onClick = {
-                            onConfirm(
-                                JobTypeConfig(
-                                    name = name,
-                                    description = description,
-                                    isShiftJob = isShiftJob,
-                                    isOrionJob = isOrionJob,
-                                    requiresShiftTime = if (novaJobType == NovaJobType.DEFAULT_SHIFT) requiresShiftTime else false,
-                                    novaJobType = if (isShiftJob) novaJobType else NovaJobType.DEFAULT_SHIFT,
-                                    benefitSystemType = benefitSystemType,
-                                    manualRewards = if (benefitSystemType == BenefitSystemType.MANUAL) manualRewards else null,
-                                    guestListAccessDays = guestListAccessDaysToStore(guestListMode, guestListDaysText)
-                                )
-                            )
-                        },
-                        enabled = name.isNotBlank(),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(stringResource(Res.string.add_shift_type))
-                    }
-                }
-                }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun EditJobTypeConfigDialog(
-    config: JobTypeConfig,
-    onDismiss: () -> Unit,
-    onConfirm: (JobTypeConfig) -> Unit
-) {
-    var name by remember { mutableStateOf(config.name) }
-    var description by remember { mutableStateOf(config.description) }
-    var isShiftJob by remember { mutableStateOf(config.isShiftJob) }
-    var isOrionJob by remember { mutableStateOf(config.isOrionJob) }
-    var requiresShiftTime by remember { mutableStateOf(config.requiresShiftTime) }
-    var novaJobType by remember { mutableStateOf(config.novaJobType) }
-    var benefitSystemType by remember { mutableStateOf(config.benefitSystemType) }
-    var manualRewards by remember { mutableStateOf(config.manualRewards ?: ManualRewards()) }
-    var guestListMode by remember { mutableStateOf(config.guestListAccessDays.coerceIn(0, 2)) }
-    var guestListDaysText by remember {
-        mutableStateOf(if (config.guestListAccessDays >= 2) config.guestListAccessDays.toString() else "2")
-    }
-
-    val isCompact = isCompactScreen()
-    val scrollState = rememberScrollState()
-    val isTabletDevice = isTablet()
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .then(
-                    if (isTabletDevice) {
-                        Modifier
-                            .fillMaxSize()
-                            .padding(getTabletDialogScreenEdgeInset())
-                    } else {
-                        Modifier
-                            .fillMaxWidth(0.92f)
-                            .fillMaxHeight(0.9f)
-                            .padding(16.dp)
-                    }
-                )
-        ) {
-            Card(
-                modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    JobTypeDialogHeader(
-                        title = if (isCompact) stringResource(Res.string.edit_shift_type_title_compact)
-                            else stringResource(Res.string.edit_shift_type_title_full),
-                    isTabletDevice = isTabletDevice,
-                    onDismiss = onDismiss
-                )
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)
-                ) {
-                    JobTypeDialogFields(
-                        name = name,
-                        onNameChange = { name = it },
-                        description = description,
-                        onDescriptionChange = { description = it },
-                        benefitSystemType = benefitSystemType,
-                        onBenefitSystemTypeChange = { benefitSystemType = it },
-                        isShiftJob = isShiftJob,
-                        onShiftJobChange = { checked ->
-                            isShiftJob = checked
-                            if (checked) isOrionJob = false
-                        },
-                        isOrionJob = isOrionJob,
-                        onOrionJobChange = { checked ->
-                            isOrionJob = checked
-                            if (checked) { isShiftJob = false; requiresShiftTime = false }
-                        },
-                        requiresShiftTime = requiresShiftTime,
-                        onRequiresShiftTimeChange = { requiresShiftTime = it },
-                        novaJobType = novaJobType,
-                        onNovaJobTypeChange = { newType ->
-                            novaJobType = newType
-                            requiresShiftTime = newType == NovaJobType.DEFAULT_SHIFT
-                        },
-                        manualRewards = manualRewards,
-                        onManualRewardsChange = { manualRewards = it },
-                        guestListMode = guestListMode,
-                        onGuestListModeChange = { guestListMode = it },
-                        guestListDaysText = guestListDaysText,
-                        onGuestListDaysTextChange = { guestListDaysText = it.filter { c -> c.isDigit() }.take(4) },
-                        isCompact = isCompact
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.cancel))
-                    }
-                    Button(
-                        onClick = {
-                            onConfirm(
-                                config.copy(
-                                    name = name,
-                                    description = description,
-                                    isShiftJob = isShiftJob,
-                                    isOrionJob = isOrionJob,
-                                    requiresShiftTime = if (novaJobType == NovaJobType.DEFAULT_SHIFT) requiresShiftTime else false,
-                                    novaJobType = if (isShiftJob) novaJobType else NovaJobType.DEFAULT_SHIFT,
-                                    benefitSystemType = benefitSystemType,
-                                    manualRewards = if (benefitSystemType == BenefitSystemType.MANUAL) manualRewards else null,
-                                    guestListAccessDays = guestListAccessDaysToStore(guestListMode, guestListDaysText)
-                                )
-                            )
-                        },
-                        enabled = name.isNotBlank(),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(stringResource(Res.string.update_shift_type))
-                    }
-                }
-                }
-            }
-        }
-    }
+        },
+        trailing = {
+            Switch(checked = config.isActive, onCheckedChange = onToggleStatus)
+        },
+    )
 }
 
 @Composable
@@ -753,29 +329,6 @@ private fun ManualAutomaticBenefitsConflictWarning(
 // Shared private helpers used by both Add and Edit dialogs
 // ─────────────────────────────────────────────────────────────────────────────
 
-@Composable
-private fun JobTypeDialogHeader(
-    title: String,
-    isTabletDevice: Boolean,
-    onDismiss: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = title,
-            style = if (isTabletDevice) getTabletConstrainedTitleTypography() else getResponsiveTypography(),
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f)
-        )
-        IconButton(onClick = onDismiss) {
-            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
-        }
-    }
-}
-
 /** Mode 0 = none, 1 = shift day, 2 = N days from the shift day (stored as 1 when N < 2). */
 private fun guestListAccessDaysToStore(mode: Int, daysText: String): Int = when (mode) {
     0 -> 0
@@ -792,49 +345,32 @@ private fun GuestListAccessDaysCard(
 ) {
     // N = 1 is stored as the shift day, so the label says so instead of "1 days".
     val shownDays = (daysText.toIntOrNull() ?: 2).coerceIn(1, MAX_GUEST_LIST_ACCESS_DAYS)
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(Res.string.job_type_guest_list_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            val options = listOf(
+    CatalogSection(title = stringResource(Res.string.job_type_guest_list_title), framed = false) {
+        CatalogSegmented(
+            options = listOf(
                 0 to stringResource(Res.string.job_type_guest_list_none),
                 1 to stringResource(Res.string.job_type_guest_list_shift_day),
-                2 to if (shownDays >= 2) {
-                    stringResource(Res.string.job_type_guest_list_days, shownDays)
-                } else {
-                    stringResource(Res.string.job_type_guest_list_shift_day)
-                }
+                2 to stringResource(Res.string.job_type_guest_list_several_days),
+            ),
+            selected = mode,
+            onSelect = onModeChange,
+        )
+        if (mode == 2) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = daysText,
+                onValueChange = onDaysTextChange,
+                label = { Text(stringResource(Res.string.job_type_guest_list_days_field)) },
+                supportingText = {
+                    Text(
+                        if (shownDays >= 2) stringResource(Res.string.job_type_guest_list_days, shownDays)
+                        else stringResource(Res.string.job_type_guest_list_shift_day)
+                    )
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
             )
-            options.forEach { (value, label) ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onModeChange(value) },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(selected = mode == value, onClick = { onModeChange(value) })
-                    Text(text = label, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            if (mode == 2) {
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = daysText,
-                    onValueChange = onDaysTextChange,
-                    label = { Text(stringResource(Res.string.job_type_guest_list_days_field)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
         }
     }
 }
@@ -881,59 +417,28 @@ private fun JobTypeDialogFields(
         modifier = Modifier.fillMaxWidth()
     )
 
-    // Benefit System Selection card
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
+    CatalogSection(
+        title = stringResource(Res.string.benefit_system_label),
+        trailing = {
+            IconButton(onClick = { showStellarInfoDialog = true }, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    Icons.AutoMirrored.Filled.HelpOutline,
+                    contentDescription = stringResource(Res.string.benefits_help_dialog_title),
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        framed = false,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = stringResource(Res.string.benefit_system_label),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(
-                    onClick = { showStellarInfoDialog = true },
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.HelpOutline,
-                        contentDescription = stringResource(Res.string.benefits_help_dialog_title),
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-                    .padding(4.dp)
-            ) {
-                BenefitSystemTab(
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    label = rankStringResource(Res.string.stellar_benefits),
-                    selected = benefitSystemType == BenefitSystemType.STELLAR,
-                    onClick = { onBenefitSystemTypeChange(BenefitSystemType.STELLAR) }
-                )
-                BenefitSystemTab(
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    label = stringResource(Res.string.manual_rewards),
-                    selected = benefitSystemType == BenefitSystemType.MANUAL,
-                    onClick = { onBenefitSystemTypeChange(BenefitSystemType.MANUAL) }
-                )
-            }
-        }
+        CatalogSegmented(
+            options = listOf(
+                BenefitSystemType.STELLAR to rankStringResource(Res.string.stellar_benefits),
+                BenefitSystemType.MANUAL to stringResource(Res.string.manual_rewards),
+            ),
+            selected = benefitSystemType,
+            onSelect = onBenefitSystemTypeChange,
+        )
     }
 
     GuestListAccessDaysCard(
@@ -943,24 +448,12 @@ private fun JobTypeDialogFields(
         onDaysTextChange = onGuestListDaysTextChange
     )
 
-    // Configuration card
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
+    CatalogSection(
+        title = if (benefitSystemType == BenefitSystemType.STELLAR)
+            stringResource(Res.string.stellar_config_label)
+        else
+            stringResource(Res.string.manual_rewards_config_label),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = if (benefitSystemType == BenefitSystemType.STELLAR)
-                    stringResource(Res.string.stellar_config_label)
-                else
-                    stringResource(Res.string.manual_rewards_config_label),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
             if (benefitSystemType == BenefitSystemType.STELLAR) {
                 SwitchRow(
                     label = rankStringResource(Res.string.shift_job_label),
@@ -1095,7 +588,6 @@ private fun JobTypeDialogFields(
                     maxLines = 3
                 )
             }
-        }
     }
 
     if (showStellarInfoDialog) {
@@ -1110,33 +602,6 @@ private fun novaJobTypeLabel(njt: NovaJobType): String = when (njt) {
     NovaJobType.GRAPHIC_DESIGNER_EVENT -> stringResource(Res.string.nova_type_graphic_designer_event)
     NovaJobType.PHOTOGRAPHER_VIDEOGRAPHER -> stringResource(Res.string.nova_type_photographer_videographer)
     NovaJobType.GRAPHIC_DESIGNER_ASSOCIATION -> stringResource(Res.string.nova_type_graphic_designer_association)
-}
-
-@Composable
-private fun BenefitSystemTab(
-    modifier: Modifier = Modifier,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = modifier
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                RoundedCornerShape(6.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            textAlign = TextAlign.Center
-        )
-    }
 }
 
 @Composable

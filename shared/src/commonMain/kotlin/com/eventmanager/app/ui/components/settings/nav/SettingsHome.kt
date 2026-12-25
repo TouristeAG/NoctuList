@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +103,8 @@ fun SettingsHome(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
+    selectedPage: SettingsPageId? = null,
+    showTitle: Boolean = true,
 ) {
     val pages = groups.flatMap { it.pages }
     val titles: Map<SettingsNavTarget, String> = buildMap {
@@ -116,30 +119,21 @@ fun SettingsHome(
             .verticalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 16.dp),
     ) {
-        Text(
-            text = stringResource(Res.string.settings_nav_title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        if (showTitle) {
+            Text(
+                text = stringResource(Res.string.settings_nav_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+        com.eventmanager.app.ui.components.admin.PillSearchField(
             value = query,
             onValueChange = onQueryChange,
+            placeholder = stringResource(Res.string.settings_search_hint),
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            placeholder = { Text(stringResource(Res.string.settings_search_hint)) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = if (query.isNotEmpty()) {
-                {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Default.Close, contentDescription = null)
-                    }
-                }
-            } else {
-                null
-            },
+            height = com.eventmanager.app.ui.components.admin.AdminPhoneControlHeight,
         )
         if (query.isBlank()) {
             groups.forEach { group ->
@@ -162,6 +156,7 @@ fun SettingsHome(
                                 else -> null
                             },
                             onClick = { onOpen(page.defaultTarget()) },
+                            selected = page.id == selectedPage,
                         )
                     }
                 }
@@ -192,6 +187,7 @@ fun SettingsHome(
                                 val page = pages.first { it.id == hit.page }
                                 onOpen(if (hit.child == null) page.defaultTarget() else hit)
                             },
+                            selected = hit.child == null && hit.page == selectedPage,
                         )
                     }
                 }
@@ -218,9 +214,10 @@ private fun SettingsHomeGroupTitle(title: String) {
 private fun SettingsHomeCard(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        shape = com.eventmanager.app.ui.components.admin.AdminShapes.row,
+        color = com.eventmanager.app.ui.components.admin.adminCardColor(),
+        border = BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
+        shadowElevation = com.eventmanager.app.ui.components.admin.adminLift(),
     ) {
         Column { content() }
     }
@@ -229,8 +226,8 @@ private fun SettingsHomeCard(content: @Composable () -> Unit) {
 @Composable
 private fun SettingsHomeDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = 54.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        modifier = Modifier.padding(start = 64.dp),
+        color = com.eventmanager.app.ui.components.admin.adminBorderColor(),
     )
 }
 
@@ -241,26 +238,25 @@ private fun SettingsHomeRow(
     subtitle: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick)
-            .heightIn(min = 58.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp),
-        )
-        Spacer(Modifier.width(16.dp))
+        SettingsIconTile(icon, selected = selected)
+        Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else null,
+                color = if (selected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Unspecified,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -291,17 +287,24 @@ private fun SettingsHomeRow(
 fun SettingsPageBar(
     page: SettingsNavPage,
     selectedChild: SettingsChildId?,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onChild: (SettingsChildId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp),
+            modifier = Modifier.fillMaxWidth()
+                .padding(start = if (onBack != null) 4.dp else 16.dp, end = 16.dp, top = if (onBack != null) 4.dp else 16.dp)
+                .heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                }
+            } else {
+                SettingsIconTile(settingsPageIcon(page.id), size = 34.dp)
+                Spacer(Modifier.width(12.dp))
             }
             Text(
                 text = settingsPageTitle(page.id),
@@ -317,18 +320,39 @@ fun SettingsPageBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 chips.forEach { child ->
-                    FilterChip(
+                    com.eventmanager.app.ui.components.admin.AdminFilterPill(
+                        label = settingsChildTitle(child),
                         selected = child == selectedChild,
                         onClick = { onChild(child) },
-                        label = { Text(settingsChildTitle(child)) },
                     )
                 }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    }
+}
+
+/** The icon of a settings category on a small tinted tile (home rows, desktop menu, page title). */
+@Composable
+fun SettingsIconTile(icon: ImageVector, size: androidx.compose.ui.unit.Dp = 36.dp, selected: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier
+            .size(size)
+            .background(
+                if (selected) scheme.primary else scheme.primaryContainer.copy(alpha = 0.75f),
+                RoundedCornerShape(size * 0.3f),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) scheme.onPrimary else scheme.onPrimaryContainer,
+            modifier = Modifier.size(size * 0.55f),
+        )
     }
 }

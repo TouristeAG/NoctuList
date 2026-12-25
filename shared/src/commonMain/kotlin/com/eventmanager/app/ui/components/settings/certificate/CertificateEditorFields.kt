@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components.settings.certificate
 
+import com.eventmanager.app.ui.components.settings.SettingsTextField
+import com.eventmanager.app.ui.components.settings.SettingsOutlinedButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,7 +82,7 @@ internal fun CertificateLogoSection(logoBase64: String, onChangeLogo: () -> Unit
 @Composable
 internal fun CertificatePlaceField(model: CertificateEditorModel) {
     val missing = model.place.isBlank()
-    OutlinedTextField(
+    SettingsTextField(
         value = model.place,
         onValueChange = { model.place = it },
         label = { Text(stringResource(Res.string.certificate_var_place)) },
@@ -125,14 +127,14 @@ internal fun CertificateSignatureSection(model: CertificateEditorModel) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(stringResource(Res.string.certificate_block_signature))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            SettingsTextField(
                 value = model.signerName,
                 onValueChange = { model.signerName = it },
                 label = { Text(stringResource(Res.string.certificate_signer_name)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedTextField(
+            SettingsTextField(
                 value = model.signerTitle,
                 onValueChange = { model.signerTitle = it },
                 label = { Text(stringResource(Res.string.certificate_signer_title)) },
@@ -152,13 +154,13 @@ internal fun CertificateSignatureSection(model: CertificateEditorModel) {
                         .background(Color.White, RoundedCornerShape(6.dp))
                         .padding(4.dp),
                 )
-                OutlinedButton(onClick = pick) { Text(stringResource(Res.string.certificate_signature_change)) }
+                SettingsOutlinedButton(onClick = pick) { Text(stringResource(Res.string.certificate_signature_change)) }
                 TextButton(onClick = {
                     model.signerImage = ""
                     error = null
                 }) { Text(stringResource(Res.string.certificate_signature_remove)) }
             } else {
-                OutlinedButton(onClick = pick) { Text(stringResource(Res.string.certificate_signature_add)) }
+                SettingsOutlinedButton(onClick = pick) { Text(stringResource(Res.string.certificate_signature_add)) }
             }
         }
         Text(
@@ -190,14 +192,14 @@ internal fun CertificateMailSection(model: CertificateEditorModel, gmailAddress:
             Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
         }
         if (!open) return@Column
-        OutlinedTextField(
+        SettingsTextField(
             value = model.fromName,
             onValueChange = { model.fromName = it },
             label = { Text(stringResource(Res.string.certificate_mail_from_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = model.fromAddress,
             onValueChange = { model.fromAddress = it.trim() },
             label = { Text(stringResource(Res.string.certificate_mail_from_address)) },
@@ -211,7 +213,7 @@ internal fun CertificateMailSection(model: CertificateEditorModel, gmailAddress:
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = model.replyTo,
             onValueChange = { model.replyTo = it.trim() },
             label = { Text(stringResource(Res.string.certificate_mail_reply_to)) },
@@ -219,14 +221,14 @@ internal fun CertificateMailSection(model: CertificateEditorModel, gmailAddress:
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = model.subject,
             onValueChange = { model.subject = it },
             label = { Text(stringResource(Res.string.certificate_mail_subject)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
+        SettingsTextField(
             value = model.body,
             onValueChange = { model.body = it },
             label = { Text(stringResource(Res.string.certificate_mail_body)) },

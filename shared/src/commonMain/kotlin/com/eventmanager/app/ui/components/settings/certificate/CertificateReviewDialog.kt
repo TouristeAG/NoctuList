@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.components.settings.certificate
 
+import com.eventmanager.app.ui.components.settings.SettingsOutlinedButton
+import com.eventmanager.app.ui.components.settings.SettingsButton
+import com.eventmanager.app.ui.components.settings.SettingsAlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -300,7 +303,7 @@ internal fun CertificateReviewContent(
                 }
                 val refuseButton: @Composable () -> Unit = {
                     if (!model.isDirect) {
-                        OutlinedButton(
+                        SettingsOutlinedButton(
                             onClick = { refusing = true },
                             enabled = !busy,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -321,7 +324,7 @@ internal fun CertificateReviewContent(
                 val showPrimary = if (model.isDirect) approvalId == null || failed != null else !model.onlyRefusal
                 val primaryButton: @Composable (Modifier) -> Unit = { modifier ->
                     if (model.isDirect) {
-                        Button(
+                        SettingsButton(
                             onClick = {
                                 busy = true
                                 message = null
@@ -338,7 +341,7 @@ internal fun CertificateReviewContent(
                             modifier = modifier,
                         ) { SubmitLabel(busy, stringResource(Res.string.certificate_generate_send)) }
                     } else {
-                        Button(
+                        SettingsButton(
                             onClick = {
                                 busy = true
                                 message = null
@@ -407,7 +410,7 @@ internal fun CertificateReviewContent(
         )
     }
     if (confirmClose) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { confirmClose = false },
             text = { Text(stringResource(Res.string.certificate_review_discard)) },
             confirmButton = {

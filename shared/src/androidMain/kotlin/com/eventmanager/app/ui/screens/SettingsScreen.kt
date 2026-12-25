@@ -1,6 +1,11 @@
 
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.settings.SettingsTextField
+import com.eventmanager.app.ui.components.settings.SettingsOutlinedButton
+import com.eventmanager.app.ui.components.settings.SettingsButton
+import com.eventmanager.app.ui.components.settings.SettingsAlertDialog
+import com.eventmanager.app.ui.components.settings.SettingsCard
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.net.Uri
 import android.content.Intent
@@ -341,7 +346,7 @@ private fun CustomThemeEditorDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Card(
+        SettingsCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
@@ -360,13 +365,13 @@ private fun CustomThemeEditorDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                    SettingsButton(
                         onClick = { editDark = false },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (!editDark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
                         )
                     ) { Text(context.getString(R.string.theme_light)) }
-                    Button(
+                    SettingsButton(
                         onClick = { editDark = true },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (editDark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
@@ -381,7 +386,7 @@ private fun CustomThemeEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     customThemeRoles.forEach { role ->
-                        OutlinedButton(
+                        SettingsOutlinedButton(
                             onClick = { selectedRoleKey = role.key },
                             border = BorderStroke(
                                 1.dp,
@@ -523,7 +528,7 @@ private fun CustomThemeEditorDialog(
 
 @Composable
 private fun AndroidSheetNameField(label: String, value: String, onValueChange: (String) -> Unit) {
-    OutlinedTextField(
+    SettingsTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
@@ -541,9 +546,12 @@ private fun ExpandableSettingsCategory(
     onToggleExpanded: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    Card(
+    SettingsCard(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        shape = com.eventmanager.app.ui.components.admin.AdminShapes.row,
+            colors = CardDefaults.cardColors(containerColor = com.eventmanager.app.ui.components.admin.adminCardColor(), contentColor = MaterialTheme.colorScheme.onSurface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
+            elevation = CardDefaults.cardElevation(defaultElevation = com.eventmanager.app.ui.components.admin.adminLift())
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
@@ -554,16 +562,11 @@ private fun ExpandableSettingsCategory(
                     .clickable { onToggleExpanded() },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+                com.eventmanager.app.ui.components.settings.nav.SettingsIconTile(icon, size = 34.dp)
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
@@ -611,8 +614,18 @@ private fun SettingsPageSlot(
     val open = LocalSettingsOpenTarget.current ?: return
     if (open.page != target.page) return
     if (target.child != null && open.child != target.child) return
-    Column(modifier = Modifier.fillMaxWidth()) { content() }
+    if (target.page in AndroidKitPages) {
+        // These pages are made of settings blocks that already sit on their own cards.
+        Column(modifier = Modifier.fillMaxWidth()) { content() }
+    } else {
+        com.eventmanager.app.ui.components.settings.SettingsPageCard(modifier = Modifier.padding(bottom = 16.dp)) { content() }
+    }
 }
+
+private val AndroidKitPages = setOf(
+    SettingsPageId.Sync, SettingsPageId.Online, SettingsPageId.Spaces,
+    SettingsPageId.PhotoBoothAdmin, SettingsPageId.Onboarding,
+)
 
 /** Space between two category cards. Pages have no cards to separate. */
 @Composable
@@ -680,11 +693,10 @@ private fun AssociationLogoContent(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-            Card(
+            SettingsCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                shape = com.eventmanager.app.ui.components.admin.AdminShapes.tile,
+                colors = CardDefaults.cardColors(containerColor = com.eventmanager.app.ui.components.admin.adminFieldColor(), contentColor = MaterialTheme.colorScheme.onSurface)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -713,7 +725,7 @@ private fun AssociationLogoContent(
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedButton(
+                            SettingsOutlinedButton(
                                 onClick = { logoPickerLauncher.launch(arrayOf("image/*")) }
                             ) {
                                 Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -721,7 +733,7 @@ private fun AssociationLogoContent(
                                 Text(context.getString(R.string.email_logo_change))
                             }
                             
-                            OutlinedButton(
+                            SettingsOutlinedButton(
                                 onClick = {
                                     logoUri = ""
                                     settingsManager.saveEmailLogoUri("")
@@ -744,7 +756,7 @@ private fun AssociationLogoContent(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        Button(
+                        SettingsButton(
                             onClick = { logoPickerLauncher.launch(arrayOf("image/*")) }
                         ) {
                             Icon(Icons.Default.Upload, contentDescription = null)
@@ -1084,7 +1096,7 @@ private fun EmailSettingsContent(
         )
         
         // Signature (shared). Left equal to the association name, that name signs the emails.
-        OutlinedTextField(
+        SettingsTextField(
             value = emailSignature,
             onValueChange = { value ->
                 val association = emailAssociationName.trim()
@@ -1105,7 +1117,7 @@ private fun EmailSettingsContent(
             leadingIcon = { Icon(Icons.Default.Create, contentDescription = null) }
         )
 
-        OutlinedTextField(
+        SettingsTextField(
             value = emailAssociationName,
             onValueChange = { value ->
                 val previous = emailAssociationName
@@ -1200,11 +1212,10 @@ private fun EmailSettingsContent(
         HorizontalDivider()
         
         // Gmail OAuth Authentication Section
-        Card(
+        SettingsCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            shape = com.eventmanager.app.ui.components.admin.AdminShapes.tile,
+            colors = CardDefaults.cardColors(containerColor = com.eventmanager.app.ui.components.admin.adminFieldColor(), contentColor = MaterialTheme.colorScheme.onSurface)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -1237,9 +1248,9 @@ private fun EmailSettingsContent(
         HorizontalDivider()
         
         // Reset to Defaults Button - resets current tab only
-        OutlinedButton(
+        SettingsOutlinedButton(
             onClick = {
-                if (!editable) return@OutlinedButton
+                if (!editable) return@SettingsOutlinedButton
                 if (selectedTabIndex == 0) {
                     volunteerHeader = strings.headerDefault
                     volunteerSubject = strings.subjectDefault
@@ -1318,7 +1329,7 @@ private fun VolunteerEmailFields(
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        OutlinedTextField(
+        SettingsTextField(
             value = header,
             onValueChange = onHeaderChange,
             label = { Text(strings.headerLabel) },
@@ -1329,7 +1340,7 @@ private fun VolunteerEmailFields(
             leadingIcon = { Icon(Icons.Default.Title, contentDescription = null) }
         )
         // Email Subject
-        OutlinedTextField(
+        SettingsTextField(
             value = subject,
             onValueChange = onSubjectChange,
             label = { Text(strings.subjectLabel) },
@@ -1341,7 +1352,7 @@ private fun VolunteerEmailFields(
         )
         
         // Content Before QR Code
-        OutlinedTextField(
+        SettingsTextField(
             value = contentBefore,
             onValueChange = onContentBeforeChange,
             label = { Text(strings.contentBeforeLabel) },
@@ -1378,7 +1389,7 @@ private fun VolunteerEmailFields(
         }
         
         // Content After QR Code
-        OutlinedTextField(
+        SettingsTextField(
             value = contentAfter,
             onValueChange = onContentAfterChange,
             label = { Text(strings.contentAfterLabel) },
@@ -1413,7 +1424,7 @@ private fun GuestEmailFields(
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        OutlinedTextField(
+        SettingsTextField(
             value = header,
             onValueChange = onHeaderChange,
             label = { Text(strings.headerLabel) },
@@ -1424,7 +1435,7 @@ private fun GuestEmailFields(
             leadingIcon = { Icon(Icons.Default.Title, contentDescription = null) }
         )
         // Email Subject
-        OutlinedTextField(
+        SettingsTextField(
             value = subject,
             onValueChange = onSubjectChange,
             label = { Text(strings.subjectLabel) },
@@ -1436,7 +1447,7 @@ private fun GuestEmailFields(
         )
         
         // Content Before QR Code
-        OutlinedTextField(
+        SettingsTextField(
             value = contentBefore,
             onValueChange = onContentBeforeChange,
             label = { Text(strings.contentBeforeLabel) },
@@ -1473,7 +1484,7 @@ private fun GuestEmailFields(
         }
         
         // Content After QR Code
-        OutlinedTextField(
+        SettingsTextField(
             value = contentAfter,
             onValueChange = onContentAfterChange,
             label = { Text(strings.contentAfterLabel) },
@@ -1656,7 +1667,7 @@ private fun GmailAuthSection(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                OutlinedButton(
+                SettingsOutlinedButton(
                     onClick = {
                         gmailAuthService.clearSelectedAccount()
                         settingsManager.clearGmailAuth()
@@ -1708,7 +1719,7 @@ private fun GmailAuthSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    Button(
+                    SettingsButton(
                         onClick = { tryAndroidTVAuth() },
                         enabled = !isLoading && activity != null,
                         modifier = Modifier.fillMaxWidth()
@@ -1737,7 +1748,7 @@ private fun GmailAuthSection(
         }
     } else {
         // No account selected
-        Button(
+        SettingsButton(
             onClick = {
                 isLoading = true
                 val pickerIntent = gmailAuthService.getAccountPickerIntent()
@@ -1969,7 +1980,9 @@ actual fun SettingsScreen(
     var showEmailSettings by remember { mutableStateOf(settingsManager.isCategoryEmailExpanded()) }
     var showAssociationSettings by remember { mutableStateOf(settingsManager.isCategoryAssociationExpanded()) }
     // The full settings open on a home that lists the categories; each category is a page.
-    val settingsPaged = variant == SettingsScreenVariant.Full
+    // Every settings screen (the full one and those of the Billetterie, POS, Vestiaire and
+    // PhotoBooth) opens on a list of its categories; each category is a page.
+    val settingsPaged = true
     var openTarget by rememberSaveable(stateSaver = SettingsOpenPageSaver) { mutableStateOf<SettingsNavTarget?>(null) }
     // Counts the taps on a sub-category, so a second tap on the same one scrolls back to it.
     var anchorRequest by remember { mutableStateOf(0) }
@@ -2075,7 +2088,7 @@ actual fun SettingsScreen(
             }
         }
     }
-    androidx.activity.compose.BackHandler(enabled = settingsPaged && openTarget != null) { openTarget = null }
+    androidx.activity.compose.BackHandler(enabled = settingsPaged && openTarget != null && com.eventmanager.app.ui.utils.getScreenWidthDp() < 840.dp) { openTarget = null }
     LaunchedEffect(navGroups) {
         // A page can disappear while it is open (a space switched off, a backend change).
         val shown = openTarget ?: return@LaunchedEffect
@@ -2108,7 +2121,7 @@ actual fun SettingsScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
+                    SettingsOutlinedButton(
                         onClick = { if (canEditInstitutionSettings) showCurrencyMenu = true },
                         enabled = canEditInstitutionSettings,
                         modifier = Modifier.fillMaxWidth(),
@@ -2121,7 +2134,7 @@ actual fun SettingsScreen(
                         )
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
                     }
-                    DropdownMenu(
+                    com.eventmanager.app.ui.components.admin.AdminMenu(
                         expanded = showCurrencyMenu,
                         onDismissRequest = { showCurrencyMenu = false },
                         modifier = Modifier.fillMaxWidth()
@@ -2158,10 +2171,10 @@ actual fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
+                    SettingsTextField(
                         value = purchaseBufferText,
                         onValueChange = { newValue ->
-                            if (!canEditInstitutionSettings) return@OutlinedTextField
+                            if (!canEditInstitutionSettings) return@SettingsTextField
                             if (newValue.isEmpty() || newValue.matches(Regex("^\\d*\\.?\\d*$"))) {
                                 purchaseBufferText = newValue
                                 val amount = newValue.toDoubleOrNull() ?: 0.0
@@ -2229,26 +2242,20 @@ actual fun SettingsScreen(
         }
     }
 
-    ProvideSettingsMotion(navAnimated) {
-    if (settingsPaged && openTarget == null) {
-        SettingsHome(
-            groups = navGroups,
-            localizationSummary = localizationSummary,
-            onOpen = openSettingsTarget,
-            query = settingsSearch,
-            onQueryChange = { settingsSearch = it },
-            scrollState = homeScroll,
-            modifier = modifier.settingsPageEnter(key = "home", animated = navAnimated),
-        )
-    } else {
-    Column(modifier = modifier.fillMaxSize()) {
+    // Tablet in landscape: the list of categories stays on the left, the open page on the right.
+    val settingsTwoPane = settingsPaged && com.eventmanager.app.ui.utils.getScreenWidthDp() >= 840.dp
+    LaunchedEffect(settingsTwoPane, navPages) {
+        if (settingsTwoPane && openTarget == null) navPages.firstOrNull()?.let { openTarget = it.defaultTarget() }
+    }
+    val settingsPagePane: @Composable (Modifier) -> Unit = { paneModifier ->
+    Column(modifier = paneModifier.fillMaxSize()) {
     val shownTarget = openTarget
     val shownPage = navPages.firstOrNull { it.id == shownTarget?.page }
     if (settingsPaged && shownPage != null) {
         SettingsPageBar(
             page = shownPage,
             selectedChild = shownTarget?.child,
-            onBack = { openTarget = null },
+            onBack = if (settingsTwoPane) null else ({ openTarget = null }),
             onChild = { openSettingsTarget(SettingsNavTarget(shownPage.id, it)) },
         )
     }
@@ -2273,7 +2280,8 @@ actual fun SettingsScreen(
                 }
             )
     ) {
-        if (variant == SettingsScreenVariant.CloakroomBasic) {
+        if (variant == SettingsScreenVariant.CloakroomBasic && shownTarget?.page == SettingsPageId.Cloakroom) {
+        com.eventmanager.app.ui.components.settings.SettingsPageCard(modifier = Modifier.padding(bottom = 16.dp)) {
             KeepScreenAwakeSettingRow(
                 space = KeepAwakeSpace.Cloakroom,
                 modifier = Modifier.padding(bottom = 16.dp),
@@ -2286,17 +2294,21 @@ actual fun SettingsScreen(
                 )
                 Spacer(modifier = Modifier.height(24.dp))
             }
-        }
+                }
+}
 
-        if (variant == SettingsScreenVariant.PhotoBoothBasic) {
+        if (variant == SettingsScreenVariant.PhotoBoothBasic && shownTarget?.page == SettingsPageId.PhotoBooth) {
+        com.eventmanager.app.ui.components.settings.SettingsPageCard(modifier = Modifier.padding(bottom = 16.dp)) {
             com.eventmanager.app.ui.screens.photobooth.PhotoBoothSettingsContent(
                 settingsManager = settingsManager,
                 platformContext = platformContext,
             )
             Spacer(modifier = Modifier.height(24.dp))
-        }
+                }
+}
 
-        if (variant == SettingsScreenVariant.BilleterieBasic) {
+        if (variant == SettingsScreenVariant.BilleterieBasic && shownTarget?.page == SettingsPageId.Appearance) {
+        com.eventmanager.app.ui.components.settings.SettingsPageCard(modifier = Modifier.padding(bottom = 16.dp)) {
             KeepScreenAwakeSettingRow(
                 space = KeepAwakeSpace.Billeterie,
                 modifier = Modifier.padding(bottom = 16.dp),
@@ -2333,9 +2345,11 @@ actual fun SettingsScreen(
                 )
             }
             Spacer(modifier = Modifier.height(24.dp))
-        }
+                }
+}
 
-        if (variant == SettingsScreenVariant.PosBasic) {
+        if (variant == SettingsScreenVariant.PosBasic && shownTarget?.page == SettingsPageId.Appearance) {
+        com.eventmanager.app.ui.components.settings.SettingsPageCard(modifier = Modifier.padding(bottom = 16.dp)) {
             KeepScreenAwakeSettingRow(
                 space = KeepAwakeSpace.Pos,
                 modifier = Modifier.padding(bottom = 16.dp),
@@ -2372,30 +2386,8 @@ actual fun SettingsScreen(
                 )
             }
             Spacer(modifier = Modifier.height(24.dp))
-        }
-
-        if (variant == SettingsScreenVariant.BilleterieBasic || variant == SettingsScreenVariant.PosBasic) {
-            ExpandableSettingsCategory(
-                title = context.getString(R.string.settings_category_announcements),
-                icon = Icons.Default.Campaign,
-                isExpanded = showAnnouncementsSettings,
-                onToggleExpanded = {
-                    showAnnouncementsSettings = !showAnnouncementsSettings
-                    settingsManager.setCategoryAnnouncementsExpanded(showAnnouncementsSettings)
-                },
-            ) {
-                val announcementsVenues by viewModel.venues.collectAsState()
-                val activeAnnouncementsVenues = remember(announcementsVenues) {
-                    announcementsVenues.filter { it.isActive }
                 }
-                com.eventmanager.app.ui.components.AnnouncementsSettingsContent(
-                    settingsManager = settingsManager,
-                    activeVenues = activeAnnouncementsVenues,
-                    mode = com.eventmanager.app.ui.components.AnnouncementsSettingsMode.Standard,
-                )
-            }
-            Spacer(modifier = Modifier.height(24.dp))
-        }
+}
 
         if (variant == SettingsScreenVariant.Full) {
         // Sync & data: Connexion, Équipe, Fonctions en ligne, Sauvegarde (Firebase) or
@@ -2440,7 +2432,7 @@ actual fun SettingsScreen(
                     },
                     onOpenGuide = { showInstructions = true },
                     keyActions = {
-                        Button(
+                        SettingsButton(
                             onClick = {
                                 // Accept common fallbacks because some Android 9 pickers gray out application/json
                                 filePickerLauncher.launch(arrayOf(
@@ -2733,9 +2725,10 @@ actual fun SettingsScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 if (externalBleReaderMac.isNotBlank()) {
-                    Card(
+                    SettingsCard(
                         modifier = Modifier.fillMaxWidth(),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        shape = com.eventmanager.app.ui.components.admin.AdminShapes.tile,
+                        colors = CardDefaults.cardColors(containerColor = com.eventmanager.app.ui.components.admin.adminFieldColor(), contentColor = MaterialTheme.colorScheme.onSurface)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2772,7 +2765,7 @@ actual fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        SettingsButton(
                             onClick = { showBleReaderPicker = true },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -2780,7 +2773,7 @@ actual fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(context.getString(R.string.external_reader_change))
                         }
-                        OutlinedButton(
+                        SettingsOutlinedButton(
                             onClick = {
                                 com.eventmanager.app.hardware.Acr1255uj1BleNfcReader.shutdown()
                                 settingsManager.clearExternalBleReader()
@@ -2801,9 +2794,9 @@ actual fun SettingsScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     val testScope = rememberCoroutineScope()
-                    OutlinedButton(
+                    SettingsOutlinedButton(
                         onClick = {
-                            if (externalReaderTestRunning) return@OutlinedButton
+                            if (externalReaderTestRunning) return@SettingsOutlinedButton
                             externalReaderTestRunning = true
                             testScope.launch {
                                 val result = com.eventmanager.app.hardware.Acr1255uj1BleNfcReader
@@ -2830,7 +2823,7 @@ actual fun SettingsScreen(
                         }
                     }
                 } else {
-                    Button(
+                    SettingsButton(
                         onClick = { showBleReaderPicker = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2862,7 +2855,7 @@ actual fun SettingsScreen(
         }
 
         externalReaderTestDialogMessage?.let { message ->
-            AlertDialog(
+            SettingsAlertDialog(
                 onDismissRequest = { externalReaderTestDialogMessage = null },
                 icon = {
                     Icon(
@@ -2899,7 +2892,7 @@ actual fun SettingsScreen(
                     )
                 },
                 confirmButton = {
-                    Button(onClick = { externalReaderTestDialogMessage = null }) {
+                    SettingsButton(onClick = { externalReaderTestDialogMessage = null }) {
                         Text(context.getString(R.string.external_reader_test_close))
                     }
                 }
@@ -2971,7 +2964,7 @@ actual fun SettingsScreen(
             )
 
                 if (selectedColorTheme == "custom") {
-                    OutlinedButton(
+                    SettingsOutlinedButton(
                         onClick = { showCustomThemeEditor = true },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3015,7 +3008,7 @@ actual fun SettingsScreen(
                         
                         // Save button for resolution changes
                         if (hasUnsavedResolutionChanges) {
-                            Button(
+                            SettingsButton(
                                 onClick = {
                                     currentResolutionScale = pendingResolutionScale
                                     settingsManager.saveResolutionScale(pendingResolutionScale)
@@ -3351,7 +3344,7 @@ actual fun SettingsScreen(
                 Box(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedButton(
+                    SettingsOutlinedButton(
                         onClick = { showLanguageMenu = true },
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
@@ -3376,7 +3369,7 @@ actual fun SettingsScreen(
                         )
                     }
                     
-                    DropdownMenu(
+                    com.eventmanager.app.ui.components.admin.AdminMenu(
                         expanded = showLanguageMenu,
                         onDismissRequest = { showLanguageMenu = false },
                         modifier = Modifier.fillMaxWidth()
@@ -3425,7 +3418,7 @@ actual fun SettingsScreen(
             }
 
             // In the full settings the currency and the credit margin are on the Association page.
-            if (!settingsPaged) {
+            if (variant != SettingsScreenVariant.Full) {
                 currencyAndCreditBlock()
             }
 
@@ -3452,7 +3445,7 @@ actual fun SettingsScreen(
                 Box(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedButton(
+                    SettingsOutlinedButton(
                         onClick = { showDateFormatMenu = true },
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
@@ -3474,7 +3467,7 @@ actual fun SettingsScreen(
                         )
                     }
                     
-                    DropdownMenu(
+                    com.eventmanager.app.ui.components.admin.AdminMenu(
                         expanded = showDateFormatMenu,
                         onDismissRequest = { showDateFormatMenu = false },
                         modifier = Modifier.fillMaxWidth()
@@ -3514,7 +3507,7 @@ actual fun SettingsScreen(
                 Box(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedButton(
+                    SettingsOutlinedButton(
                         onClick = { showTimeFormatMenu = true },
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
@@ -3536,7 +3529,7 @@ actual fun SettingsScreen(
                         )
                     }
                     
-                    DropdownMenu(
+                    com.eventmanager.app.ui.components.admin.AdminMenu(
                         expanded = showTimeFormatMenu,
                         onDismissRequest = { showTimeFormatMenu = false },
                         modifier = Modifier.fillMaxWidth()
@@ -3919,7 +3912,7 @@ actual fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (logFilesState.isNotEmpty()) {
-                            Button(
+                            SettingsButton(
                                 onClick = {
                                     logCoroutineScope.launch {
                                         selectedLogContent = com.eventmanager.app.data.sync.FileAppLogger.getLatestLogContent()
@@ -3941,7 +3934,7 @@ actual fun SettingsScreen(
                             }
                         }
                         
-                        Button(
+                        SettingsButton(
                             onClick = {
                                 com.eventmanager.app.data.sync.FileAppLogger.clearAllLogs()
                                 logFilesState = com.eventmanager.app.data.sync.FileAppLogger.getAllLogFiles()
@@ -3965,7 +3958,7 @@ actual fun SettingsScreen(
                 
                 if (showLogViewer && selectedLogContent != null) {
                     androidx.compose.ui.window.Dialog(onDismissRequest = { showLogViewer = false }) {
-                        Card(
+                        SettingsCard(
                             modifier = Modifier
                                 .fillMaxWidth(0.9f)
                                 .fillMaxHeight(0.8f),
@@ -4090,13 +4083,13 @@ actual fun SettingsScreen(
 
             // Warning dialog
             if (showBiometricWarningDialog) {
-                AlertDialog(
+                SettingsAlertDialog(
                     onDismissRequest = { showBiometricWarningDialog = false },
                     icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                     title = { Text(context.getString(R.string.biometric_warning_title), fontWeight = FontWeight.Bold) },
                     text = { Text(context.getString(R.string.biometric_warning_message)) },
                     confirmButton = {
-                        Button(
+                        SettingsButton(
                             onClick = {
                                 showBiometricWarningDialog = false
                                 if (useMultiOrgBiometricWizard) {
@@ -4111,7 +4104,7 @@ actual fun SettingsScreen(
                         }
                     },
                     dismissButton = {
-                        OutlinedButton(onClick = { showBiometricWarningDialog = false }) {
+                        SettingsOutlinedButton(onClick = { showBiometricWarningDialog = false }) {
                             Text(context.getString(R.string.biometric_warning_cancel))
                         }
                     }
@@ -4218,7 +4211,7 @@ actual fun SettingsScreen(
         ) {
             PagedAnchorHeader(SettingsChildId.MaintenanceVolunteers)
             // View Active Volunteers Button
-            Button(
+            SettingsButton(
                 onClick = { showActiveVolunteersDialog = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -4230,7 +4223,7 @@ actual fun SettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             
             // Cleanup Inactive Volunteers Button
-            Button(
+            SettingsButton(
                 onClick = { showCleanupDialog = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -4243,7 +4236,7 @@ actual fun SettingsScreen(
             
             PagedAnchorHeader(SettingsChildId.MaintenanceUpdates)
             // Check for updates
-            Button(
+            SettingsButton(
                 onClick = {
                     viewModel.checkForAppUpdates()
                     showUpdateResultDialog = true
@@ -4280,7 +4273,7 @@ actual fun SettingsScreen(
 
             PagedAnchorHeader(SettingsChildId.MaintenanceReset)
             // Clear Cache Button
-            OutlinedButton(
+            SettingsOutlinedButton(
                 onClick = { 
                     // Clear app data cache (database contents) but keep settings and key file
                     viewModel.clearAppData()
@@ -4314,252 +4307,49 @@ actual fun SettingsScreen(
         SettingsCategoryGap(24.dp)
         
         if (!settingsPaged || openTarget?.page == SettingsPageId.Catalog) {
-        // Job Type Management Section
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Default.Work,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = context.getString(R.string.shift_type_management_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                
-                Spacer(modifier = Modifier.height(8.dp))
-                
-                Text(
-                    text = context.getString(R.string.shift_type_management_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                Button(
-                    onClick = onNavigateToJobTypeManagement,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Settings, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(context.getString(R.string.manage_shift_types))
-                }
-            }
-        }
-        
-        Spacer(modifier = Modifier.height(24.dp))
-        
-        // Sales Items Management Section
-        if (enabledSpaces.pos) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.PointOfSale,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = context.getString(R.string.sales_items_management_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = context.getString(R.string.sales_items_management_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
-                        onClick = onNavigateToSalesSheetItemManagement,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Settings, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(context.getString(R.string.manage_sales_items))
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-
-        // Venue Management Section
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Default.LocationOn,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = context.getString(R.string.venue_management_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                
-                Spacer(modifier = Modifier.height(8.dp))
-                
-                Text(
-                    text = context.getString(R.string.venue_management_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                Button(
-                    onClick = onNavigateToVenueManagement,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Settings, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(context.getString(R.string.manage_venues))
-                }
-            }
-        }
-
-        if (enabledSpaces.cloakroom) {
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Checkroom,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = context.getString(R.string.cloakroom_management_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = context.getString(R.string.cloakroom_management_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
-                        onClick = onNavigateToCloakroomManagement,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Settings, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(context.getString(R.string.manage_cloakroom))
-                    }
-                }
-            }
-        }
-
-        if (guestFormsEnabled) {
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Assignment,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = context.getString(R.string.guest_form_management_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = context.getString(R.string.guest_form_management_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
-                        onClick = onNavigateToGuestFormManagement,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Settings, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(context.getString(R.string.guest_form_manage))
-                    }
-                }
-            }
-        }
+        val catalogJobTypes by viewModel.jobTypeConfigs.collectAsState()
+        val catalogItems by viewModel.salesSheetItems.collectAsState()
+        val catalogVenues by viewModel.venues.collectAsState()
+        val catalogCloakroom by viewModel.cloakroomCards.collectAsState()
+        com.eventmanager.app.ui.screens.catalog.CatalogHub(
+            listOfNotNull(
+                com.eventmanager.app.ui.screens.catalog.CatalogHubEntry(
+                    title = context.getString(R.string.shift_types_title),
+                    description = context.getString(R.string.shift_type_management_description),
+                    icon = Icons.Default.Work,
+                    count = catalogJobTypes.size,
+                    onOpen = onNavigateToJobTypeManagement,
+                ),
+                if (!enabledSpaces.pos) null else com.eventmanager.app.ui.screens.catalog.CatalogHubEntry(
+                    title = context.getString(R.string.sales_items_title),
+                    description = context.getString(R.string.sales_items_management_description),
+                    icon = Icons.Default.PointOfSale,
+                    count = catalogItems.size,
+                    onOpen = onNavigateToSalesSheetItemManagement,
+                ),
+                com.eventmanager.app.ui.screens.catalog.CatalogHubEntry(
+                    title = context.getString(R.string.venues_title),
+                    description = context.getString(R.string.venue_management_description),
+                    icon = Icons.Default.LocationOn,
+                    count = catalogVenues.size,
+                    onOpen = onNavigateToVenueManagement,
+                ),
+                if (!enabledSpaces.cloakroom) null else com.eventmanager.app.ui.screens.catalog.CatalogHubEntry(
+                    title = context.getString(R.string.cloakroom_management_title),
+                    description = context.getString(R.string.cloakroom_management_description),
+                    icon = Icons.Default.Checkroom,
+                    count = catalogCloakroom.size,
+                    onOpen = onNavigateToCloakroomManagement,
+                ),
+                if (!guestFormsEnabled) null else com.eventmanager.app.ui.screens.catalog.CatalogHubEntry(
+                    title = context.getString(R.string.guest_form_management_title),
+                    description = context.getString(R.string.guest_form_management_description),
+                    icon = Icons.AutoMirrored.Filled.Assignment,
+                    count = null,
+                    onOpen = onNavigateToGuestFormManagement,
+                ),
+            )
+        )
         }
         }
         
@@ -4567,7 +4357,7 @@ actual fun SettingsScreen(
         
         if (!settingsPaged || openTarget?.page == SettingsPageId.About) {
         // App Information Section with Easter Egg
-        Card(
+        SettingsCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable {
@@ -4586,7 +4376,10 @@ actual fun SettingsScreen(
                         easterEggTapCount = 0
                     }
                 },
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            shape = com.eventmanager.app.ui.components.admin.AdminShapes.row,
+            colors = CardDefaults.cardColors(containerColor = com.eventmanager.app.ui.components.admin.adminCardColor(), contentColor = MaterialTheme.colorScheme.onSurface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
+            elevation = CardDefaults.cardElevation(defaultElevation = com.eventmanager.app.ui.components.admin.adminLift())
         ) {
             Column(
                 modifier = Modifier
@@ -4597,17 +4390,12 @@ actual fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        Icons.Default.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    com.eventmanager.app.ui.components.settings.nav.SettingsIconTile(Icons.Default.Info, size = 40.dp)
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
                             text = context.getString(R.string.app_info_title),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
@@ -4657,7 +4445,7 @@ actual fun SettingsScreen(
         }
         }
 
-        if (variant == SettingsScreenVariant.BilleterieBasic || variant == SettingsScreenVariant.PosBasic) {
+        if ((variant == SettingsScreenVariant.BilleterieBasic || variant == SettingsScreenVariant.PosBasic) && shownTarget?.page == SettingsPageId.About) {
             Spacer(modifier = Modifier.height(24.dp))
             FactoryResetSettingsSection(
                 onResetClick = { showFactoryResetDialog = true },
@@ -4666,6 +4454,36 @@ actual fun SettingsScreen(
     }
     }
     }
+    }
+    ProvideSettingsMotion(navAnimated) {
+    if (settingsTwoPane) {
+        Row(modifier = modifier.fillMaxSize()) {
+            SettingsHome(
+                groups = navGroups,
+                localizationSummary = localizationSummary,
+                onOpen = openSettingsTarget,
+                query = settingsSearch,
+                onQueryChange = { settingsSearch = it },
+                scrollState = homeScroll,
+                selectedPage = openTarget?.page,
+                showTitle = variant == SettingsScreenVariant.Full,
+                modifier = Modifier.width(360.dp),
+            )
+            settingsPagePane(Modifier.weight(1f))
+        }
+    } else if (settingsPaged && openTarget == null) {
+        SettingsHome(
+            groups = navGroups,
+            localizationSummary = localizationSummary,
+            onOpen = openSettingsTarget,
+            query = settingsSearch,
+            onQueryChange = { settingsSearch = it },
+            scrollState = homeScroll,
+            showTitle = variant == SettingsScreenVariant.Full,
+            modifier = modifier.settingsPageEnter(key = "home", animated = navAnimated),
+        )
+    } else {
+        settingsPagePane(modifier)
     }
     }
 
@@ -4722,7 +4540,7 @@ actual fun SettingsScreen(
         val platformFileManager = remember(platformContext) {
             com.eventmanager.app.platform.PlatformFileManager(platformContext)
         }
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { if (!factoryResetInProgress) showFactoryResetDialog = false },
             icon = {
                 Icon(
@@ -4734,9 +4552,9 @@ actual fun SettingsScreen(
             title = { Text(context.getString(R.string.factory_reset_confirm_title)) },
             text = { Text(context.getString(R.string.factory_reset_confirm_message)) },
             confirmButton = {
-                Button(
+                SettingsButton(
                     onClick = {
-                        if (factoryResetInProgress) return@Button
+                        if (factoryResetInProgress) return@SettingsButton
                         factoryResetInProgress = true
                         viewModel.factoryReset(
                             settingsManager = settingsManager,
@@ -4766,7 +4584,7 @@ actual fun SettingsScreen(
                 }
             },
             dismissButton = {
-                OutlinedButton(
+                SettingsOutlinedButton(
                     onClick = { showFactoryResetDialog = false },
                     enabled = !factoryResetInProgress,
                 ) {
@@ -4844,7 +4662,7 @@ fun GoogleSheetsInstructionsDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { 
             Text(
@@ -4867,7 +4685,7 @@ fun GoogleSheetsInstructionsDialog(
                 }
                 
                 item {
-                    OutlinedButton(
+                    SettingsOutlinedButton(
                         onClick = {
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://console.cloud.google.com/"))
                             context.startActivity(intent)
@@ -4974,7 +4792,7 @@ fun InstructionStep(
     Row(
         verticalAlignment = Alignment.Top
     ) {
-        Card(
+        SettingsCard(
             modifier = Modifier.size(24.dp),
             shape = androidx.compose.foundation.shape.CircleShape,
             colors = CardDefaults.cardColors(
@@ -5027,7 +4845,7 @@ fun UpdateSourcesDialog(
     val isGithubUrlChanged = githubUrl != defaultGithubUrl
     val isStoreUrlChanged = storeUrl != defaultStoreUrl
     
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(
@@ -5053,7 +4871,7 @@ fun UpdateSourcesDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Warning card
-                Card(
+                SettingsCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
@@ -5087,7 +4905,7 @@ fun UpdateSourcesDialog(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    OutlinedTextField(
+                    SettingsTextField(
                         value = githubUrl,
                         onValueChange = { githubUrl = it },
                         modifier = Modifier.fillMaxWidth(),
@@ -5140,7 +4958,7 @@ fun UpdateSourcesDialog(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    OutlinedTextField(
+                    SettingsTextField(
                         value = storeUrl,
                         onValueChange = { storeUrl = it },
                         modifier = Modifier.fillMaxWidth(),
@@ -5186,7 +5004,7 @@ fun UpdateSourcesDialog(
             }
         },
         confirmButton = {
-            Button(
+            SettingsButton(
                 onClick = {
                     settingsManager.saveUpdateManifestUrl(githubUrl)
                     settingsManager.saveUpdateStoreUrl(storeUrl)
@@ -5224,7 +5042,7 @@ private fun UpdateResultDialog(
             // Show download progress if downloading
             when (downloadState) {
                 is com.eventmanager.app.data.update.DownloadState.Downloading -> {
-                    AlertDialog(
+                    SettingsAlertDialog(
                         onDismissRequest = { },
                         title = {
                             Text(text = context.getString(R.string.downloading_update))
@@ -5246,7 +5064,7 @@ private fun UpdateResultDialog(
                     )
                 }
                 is com.eventmanager.app.data.update.DownloadState.Downloaded -> {
-                    AlertDialog(
+                    SettingsAlertDialog(
                         onDismissRequest = if (isRequired) { {} } else { { onDismiss() } },
                         properties = if (isRequired) {
                             DialogProperties(
@@ -5280,7 +5098,7 @@ private fun UpdateResultDialog(
                     )
                 }
                 is com.eventmanager.app.data.update.DownloadState.Error -> {
-                    AlertDialog(
+                    SettingsAlertDialog(
                         onDismissRequest = if (isRequired) { {} } else { { onDismiss() } },
                         title = {
                             Text(text = context.getString(R.string.download_error_title))
@@ -5317,7 +5135,7 @@ private fun UpdateResultDialog(
             }
         }
         is com.eventmanager.app.data.update.UpdateCheckResult.NoUpdate -> {
-            AlertDialog(
+            SettingsAlertDialog(
                 onDismissRequest = { onDismiss() },
                 title = {
                     Text(text = context.getString(R.string.up_to_date_title))
@@ -5333,7 +5151,7 @@ private fun UpdateResultDialog(
             )
         }
         is com.eventmanager.app.data.update.UpdateCheckResult.Error -> {
-            AlertDialog(
+            SettingsAlertDialog(
                 onDismissRequest = { onDismiss() },
                 title = {
                     Text(text = context.getString(R.string.update_error_title))
@@ -5350,7 +5168,7 @@ private fun UpdateResultDialog(
         }
         else -> {
             // Still loading or no result yet: simple loading dialog
-            AlertDialog(
+            SettingsAlertDialog(
                 onDismissRequest = { onDismiss() },
                 title = {
                     Text(text = context.getString(R.string.checking_for_updates_title))
