@@ -76,6 +76,13 @@ data class Guest(
     val portalRevoked: Boolean = false,
     /** Guest list access grants ([com.eventmanager.app.portal.GuestListGrants]). Firebase only. */
     val guestListGrantsJson: String = "",
+    /**
+     * Venues, one per line, when the person enters several venues but not all of them. It only
+     * counts while the single venue field holds its "every venue" value ([venueName] "BOTH" for a
+     * permanent guest, a blank [temporaryVenueName] for a temporary one), so a device without this
+     * field lets the person in everywhere. Firebase only; never synced to Google Sheets.
+     */
+    val venueNames: String = "",
 )
 
 /**
@@ -108,7 +115,9 @@ fun Guest.temporaryBatchKey(): String =
     listOf(
         temporaryArtistName.trim().lowercase(),
         (temporaryEventDate ?: 0L).toString(),
-        listVenueKey(temporaryVenueName),
+        listVenueKey(temporaryVenueName).ifEmpty {
+            decodeVenueNames(venueNames).takeIf { it.size > 1 }?.map { it.lowercase() }?.sorted()?.joinToString("+").orEmpty()
+        },
     ).joinToString("|")
 
 /**
@@ -119,6 +128,68 @@ fun listVenueKey(venue: String): String = venue.trim().lowercase().let { if (it 
 
 /** The venue to show for a temporary list, never the technical "BOTH". */
 fun listVenueLabel(venue: String): String = venue.trim().takeUnless { it.equals("BOTH", ignoreCase = true) }.orEmpty()
+
+fun decodeVenueNames(raw: String): List<String> =
+    raw.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+
+fun encodeVenueNames(names: Collection<String>): String = decodeVenueNames(names.joinToString("\n")).joinToString("\n")
+
+/** The venues a permanent guest enters: null for every venue, empty when no venue is set. */
+fun Guest.entryVenues(): List<String>? {
+    val single = venueName.trim()
+    return when {
+        single.equals("BOTH", ignoreCase = true) -> decodeVenueNames(venueNames).takeIf { it.size > 1 }
+        single.isEmpty() -> emptyList()
+        else -> listOf(single)
+    }
+}
+
+/** The venues of a temporary guest's list: null for a list valid in every venue. */
+fun Guest.listVenues(): List<String>? {
+    val single = listVenueLabel(temporaryVenueName.ifBlank { venueName })
+    if (single.isNotEmpty()) return listOf(single)
+    return decodeVenueNames(venueNames).takeIf { it.size > 1 }
+}
+
+/** The venues a guest of either kind enters: null for every venue. */
+fun Guest.allowedVenues(): List<String>? = if (isTemporaryGuest) listVenues() else entryVenues()
+
+/** Venue names joined for display, "" for every venue. */
+fun venuesText(venues: List<String>?): String = venues?.joinToString(", ").orEmpty()
+
+/** A permanent guest's venue as one value: a name, "BOTH", or several names joined. */
+fun Guest.entryVenueValue(): String = entryVenues()?.takeIf { it.isNotEmpty() }?.let(::venuesText) ?: venueName
+
+/** A temporary list's venue as one value: a name, several names joined, blank for every venue. */
+fun Guest.listVenueValue(): String = venuesText(listVenues())
+
+/**
+ * Stores a choice of venues in a single venue field and the [Guest.venueNames] list. One venue
+ * goes in the single field; every venue, or several, leave it on [every] ("BOTH" or blank) and
+ * several also go in the list. Returns the single field and the list.
+ */
+fun splitVenueChoice(picked: Collection<String>, all: Collection<String>, every: String): Pair<String, String> {
+    val clean = decodeVenueNames(picked.joinToString("\n"))
+    val known = decodeVenueNames(all.joinToString("\n"))
+    val coversAll = known.isNotEmpty() && known.all { venue -> clean.any { it.equals(venue, ignoreCase = true) } }
+    return when {
+        clean.isEmpty() || coversAll -> every to ""
+        clean.size == 1 -> clean.first() to ""
+        else -> every to encodeVenueNames(clean)
+    }
+}
+
+/** Sets the venues a permanent guest enters, out of [all] the association's venues. */
+fun Guest.withEntryVenues(picked: Collection<String>, all: Collection<String>): Guest {
+    val (single, many) = splitVenueChoice(picked, all, "BOTH")
+    return copy(venueName = single, venueNames = many)
+}
+
+/** Sets the venues of a temporary guest's list, out of [all] the association's venues. */
+fun Guest.withListVenues(picked: Collection<String>, all: Collection<String>): Guest {
+    val (single, many) = splitVenueChoice(picked, all, "")
+    return copy(temporaryVenueName = single, venueNames = many)
+}
 
 /**
  * One person on a manually added temporary guest batch. [accessIds] are [VenueAccess] IDs and stay
@@ -143,6 +214,8 @@ data class ManualTemporaryGuestBatch(
     val venueName: String = "",
     val contactEmail: String = "",
     val barDiscountPercent: Int = 0,
+    /** Several venues for the list (see [Guest.venueNames]); [venueName] is then blank. */
+    val venueNames: String = "",
 ) {
     val guestNames: List<String> get() = guests.map { it.name }
 }

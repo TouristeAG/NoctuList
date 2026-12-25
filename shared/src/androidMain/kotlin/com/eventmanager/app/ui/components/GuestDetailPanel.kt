@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.listVenueValue
+import com.eventmanager.app.data.models.entryVenueValue
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1126,7 +1128,7 @@ private fun GuestInformationSection(
                     add(
                         Triple(
                             context.getString(R.string.venue),
-                            getVenueDisplayString(guest.venueName, venues),
+                            getVenueDisplayString(guest.entryVenueValue(), venues),
                             Icons.Default.LocationOn
                         )
                     )
@@ -1236,7 +1238,7 @@ private fun TemporaryGuestInformationSection(
     val artistText = guest.temporaryArtistName.ifBlank { "-" }
     val contactText = guest.temporaryContactPhone.ifBlank { "-" }
     val notesText = guest.notes.ifBlank { "-" }
-    val venueText = guest.temporaryVenueName.ifBlank { "-" }
+    val venueText = guest.listVenueValue().ifBlank { "-" }
     val contactEmailText = guest.temporaryContactEmail.ifBlank { "-" }
     val entryStatusText = temporaryEntryValidatedLabel(guest)
         ?.let { context.getString(R.string.temp_guest_entry_validated_at, it) }

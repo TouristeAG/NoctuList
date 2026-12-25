@@ -56,7 +56,7 @@ private fun SQLiteConnection.query(sql: String): MigrationCursor =
         GuestForm::class,
         CloakroomCard::class,
     ],
-    version = 60,
+    version = 61,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -1753,6 +1753,20 @@ abstract class EventManagerDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_60_61 = object : Migration(60, 61) {
+            override fun migrate(connection: SQLiteConnection) {
+                try {
+                    println("Starting migration 60→61: several venues per guest")
+                    connection.execSQL("ALTER TABLE guests ADD COLUMN venueNames TEXT NOT NULL DEFAULT ''")
+                    println("Migration 60→61 completed successfully")
+                } catch (e: Exception) {
+                    println("Migration 60→61 failed: ${e.message}")
+                    e.printStackTrace()
+                    throw e
+                }
+            }
+        }
+
         private val MIGRATION_58_59 = object : Migration(58, 59) {
             override fun migrate(connection: SQLiteConnection) {
                 try {
@@ -1923,7 +1937,8 @@ abstract class EventManagerDatabase : RoomDatabase() {
             MIGRATION_56_57,
             MIGRATION_57_58,
             MIGRATION_58_59,
-            MIGRATION_59_60
+            MIGRATION_59_60,
+            MIGRATION_60_61
         )
     }
 }

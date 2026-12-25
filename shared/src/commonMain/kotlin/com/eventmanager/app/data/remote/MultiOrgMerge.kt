@@ -1,6 +1,7 @@
 package com.eventmanager.app.data.remote
 
 import com.eventmanager.app.data.models.Guest
+import com.eventmanager.app.data.models.entryVenues
 import com.eventmanager.app.data.models.OrgScoped
 import com.eventmanager.app.data.models.SalesSheetItem
 import com.eventmanager.app.data.models.VenueEntity
@@ -31,24 +32,44 @@ object MultiOrgMerge {
             .sortedBy { it.displayName.lowercase() }
 
     fun guestMatchesVenueFilter(guest: Guest, filter: MergedVenueFilter): Boolean =
-        filter.orgIds.contains(guest.firebaseOrgId) &&
-            (guest.venueName == filter.displayName || guest.venueName == "BOTH")
+        filter.orgIds.contains(guest.firebaseOrgId) && entersVenue(doorVenues(guest), filter.displayName)
 
     fun matchesGuestVenueSelection(
         guest: Guest,
         selectedVenueName: String?,
         venues: List<VenueEntity>,
         allOrgsMode: Boolean,
+    ): Boolean = matchesVenueSelection(doorVenues(guest), guest.firebaseOrgId, selectedVenueName, venues, allOrgsMode)
+
+    /**
+     * Whether a person entering [entry] (null: every venue) belongs to the [selectedVenueName]
+     * filter. "BOTH" keeps only the people of every venue.
+     */
+    fun matchesVenueSelection(
+        entry: List<String>?,
+        orgId: String,
+        selectedVenueName: String?,
+        venues: List<VenueEntity>,
+        allOrgsMode: Boolean,
     ): Boolean {
         if (selectedVenueName == null) return true
-        if (selectedVenueName == "BOTH") return guest.venueName == "BOTH"
-        if (!allOrgsMode) {
-            return guest.venueName == selectedVenueName || guest.venueName == "BOTH"
-        }
+        if (selectedVenueName == "BOTH") return entry == null
+        if (!allOrgsMode) return entersVenue(entry, selectedVenueName)
         val filter = mergeVenueFilters(venues).firstOrNull { it.displayName == selectedVenueName }
-            ?: return guest.venueName == selectedVenueName || guest.venueName == "BOTH"
-        return guestMatchesVenueFilter(guest, filter)
+            ?: return entersVenue(entry, selectedVenueName)
+        return filter.orgIds.contains(orgId) && entersVenue(entry, selectedVenueName)
     }
+
+    private fun entersVenue(entry: List<String>?, venue: String): Boolean = entry == null || entry.any { it == venue }
+
+    /**
+     * The venues a guest is listed at. A temporary guest keeps its own "BOTH" venue here as before,
+     * so the door list still shows every temporary guest; the Guest-List page narrows them to
+     * their list's venues itself.
+     */
+    private fun doorVenues(guest: Guest): List<String>? =
+        if (guest.isTemporaryGuest) guest.venueName.trim().let { if (it == "BOTH") null else if (it.isEmpty()) emptyList() else listOf(it) }
+        else guest.entryVenues()
 
     fun mergedVenueFilterNames(venues: List<VenueEntity>): List<String> =
         mergeVenueFilters(venues).map { it.displayName }

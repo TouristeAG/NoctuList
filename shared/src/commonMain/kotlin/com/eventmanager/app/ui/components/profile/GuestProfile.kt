@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components.profile
 
+import com.eventmanager.app.data.models.listVenueValue
+import com.eventmanager.app.data.models.entryVenueValue
 import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.dialogEnter
@@ -205,7 +207,7 @@ fun GuestProfile(
     } else {
         var tab by rememberSaveable(guest.nanoId) { mutableStateOf(initialTab) }
         val facts = buildList {
-            add(ProfileFact(stringResource(Res.string.venue), getVenueDisplayString(guest.venueName, venues)))
+            add(ProfileFact(stringResource(Res.string.venue), getVenueDisplayString(guest.entryVenueValue(), venues)))
             if (guest.email.isNotBlank()) add(ProfileFact(stringResource(Res.string.guest_email), guest.email))
             if (guest.phoneNumber.isNotBlank()) add(ProfileFact(stringResource(Res.string.guest_phone_number), guest.phoneNumber))
         }
@@ -350,7 +352,7 @@ private fun TemporaryGuestProfile(
     val facts = buildList {
         add(ProfileFact(stringResource(Res.string.temp_guest_artist_label), guest.temporaryArtistName.ifBlank { "-" }))
         add(ProfileFact(stringResource(Res.string.temp_guest_event_date_label), guest.temporaryEventDate?.let { DateTimeUtils.formatGenevaDateOnly(it) } ?: "-"))
-        if (enabled && guest.temporaryVenueName.isNotBlank()) add(ProfileFact(stringResource(Res.string.temp_guest_venue_label), guest.temporaryVenueName))
+        if (enabled && guest.listVenueValue().isNotBlank()) add(ProfileFact(stringResource(Res.string.temp_guest_venue_label), guest.listVenueValue()))
         if (enabled && guest.temporaryContactEmail.isNotBlank()) add(ProfileFact(stringResource(Res.string.temp_guest_contact_email_label), guest.temporaryContactEmail))
         if (guest.temporaryContactPhone.isNotBlank()) add(ProfileFact(stringResource(Res.string.temp_guest_contact_phone_label), guest.temporaryContactPhone))
         if (discount > 0) add(ProfileFact(stringResource(Res.string.bar_discount_percent_label), "$discount%"))

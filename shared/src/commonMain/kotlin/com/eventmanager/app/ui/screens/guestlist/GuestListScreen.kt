@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.data.models.venuesText
+import com.eventmanager.app.data.models.allowedVenues
 import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.ConfettiBurst
 import com.eventmanager.app.ui.components.admin.adminChevronRotation
@@ -154,7 +156,11 @@ internal fun rowKey(guest: Guest): String = when {
 internal fun guestKey(guest: Guest): String = guest.nanoId.ifBlank { "id-${guest.id}" }
 
 /** One group of the list: its title, the line under it and its rows. */
-internal class GuestGroup(val filter: GuestFilter, val title: String, val meta: String, val rows: List<Guest>)
+/** [key] tells the groups apart in the list: the kind of guest, or the venue when sorted by venue. */
+internal class GuestGroup(val filter: GuestFilter, val title: String, val meta: String, val rows: List<Guest>, val key: String = filter.name)
+
+/** The venues a guest enters, joined, blank for every venue ("BOTH"). */
+internal fun guestVenue(guest: Guest): String = venuesText(guest.allowedVenues())
 
 @Composable
 internal fun guestGroups(data: GuestListData, state: GuestListState, extras: GuestListExtras): List<GuestGroup> {
@@ -185,6 +191,23 @@ internal fun guestGroups(data: GuestListData, state: GuestListState, extras: Gue
     val mixed = shown.flatMap { it.rows }
     val rows = remember(mixed, sort, data) { data.sorted(mixed, sort, ShiftsLocale.current) }
     if (rows.isEmpty()) return shown.filter { state.filter == GuestFilter.Temporary }
+    if (sort == GuestSort.Venue) {
+        // One group per venue, in the order of the settings; guests of every venue come last.
+        val byVenue = rows.groupBy(::guestVenue)
+        val order = (extras.venueOptions + byVenue.keys.filter { it.isNotEmpty() }.sorted()).distinct().filter { it in byVenue } +
+            listOf("").filter { it in byVenue }
+        val everywhere = stringResource(Res.string.gl_all_venues)
+        return order.map { venue ->
+            val people = byVenue.getValue(venue)
+            GuestGroup(
+                state.filter,
+                if (venue.isEmpty()) everywhere else venue,
+                countText(people.size, Res.string.gl_people_one, Res.string.gl_people_other),
+                people,
+                key = "venue-$venue",
+            )
+        }
+    }
     val only = shown.singleOrNull()
     return listOf(
         GuestGroup(
@@ -331,7 +354,6 @@ internal fun GuestListWideLayout(
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 TopBar(state, actions, extras, searchFocusTick)
                 WeekStrip(data, state, compact = false)
-                DaySummaryBand(data, state, extras, compact = false, modifier = Modifier.adminEntrance(0, state.day))
                 ResultShortcuts(data, state, extras, actions)
                 FilterRow(data, state, extras)
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -552,6 +574,7 @@ internal fun FilterRow(data: GuestListData, state: GuestListState, extras: Guest
 private fun sortLabel(sort: GuestSort): String = stringResource(
     when (sort) {
         GuestSort.Type -> Res.string.gl_sort_type
+        GuestSort.Venue -> Res.string.gl_sort_venue
         GuestSort.NameAsc -> Res.string.gl_sort_name_asc
         GuestSort.NameDesc -> Res.string.gl_sort_name_desc
         GuestSort.Invitations -> Res.string.gl_col_invitations
@@ -658,7 +681,7 @@ internal fun GuestTable(data: GuestListData, actions: GuestListActions, extras: 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HeaderCell(stringResource(Res.string.gl_col_name), Modifier.weight(0.6f), up = arrow(GuestSort.NameAsc) ?: arrow(GuestSort.NameDesc, up = true), onClick = next(GuestSort.NameAsc, GuestSort.NameDesc))
-            HeaderCell(stringResource(Res.string.gl_col_places), Modifier.weight(0.4f))
+            HeaderCell(stringResource(Res.string.gl_col_places), Modifier.weight(0.4f), up = arrow(GuestSort.Venue), onClick = next(GuestSort.Venue))
             HeaderCell(stringResource(Res.string.gl_col_invitations), Modifier.width(ColInv), end = true, up = arrow(GuestSort.Invitations), onClick = next(GuestSort.Invitations))
             // The result page says who enters; rabais, credits, card and portal are managed on Guests.
             if (detailed) {
@@ -672,11 +695,11 @@ internal fun GuestTable(data: GuestListData, actions: GuestListActions, extras: 
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             groups.forEach { group ->
-                item(key = "h-${group.filter}") {
+                item(key = "h-${group.key}") {
                     GroupHeader(group, Modifier.then(if (motion) Modifier.animateItem() else Modifier))
                 }
                 if (group.rows.isEmpty() && state.query.isBlank()) {
-                    item(key = "e-${group.filter}") { TableEmpty(stringResource(Res.string.gl_none_this_day)) }
+                    item(key = "e-${group.key}") { TableEmpty(stringResource(Res.string.gl_none_this_day)) }
                 }
                 var index = 0
                 items(group.rows, key = { rowKey(it) }) { guest ->
@@ -824,10 +847,9 @@ internal fun placeLabel(guest: Guest, data: GuestListData, extras: GuestListExtr
 /** The venue part alone: one venue, or the list of every venue for "all venues". */
 @Composable
 internal fun venuesLabel(guest: Guest, extras: GuestListExtras): String {
-    val venue = (if (guest.isTemporaryGuest) guest.temporaryVenueName.ifBlank { guest.venueName } else guest.venueName).trim()
-    val everywhere = venue.isEmpty() || venue.equals("BOTH", ignoreCase = true)
+    val venue = guestVenue(guest)
     return when {
-        !everywhere -> venue
+        venue.isNotEmpty() -> venue
         extras.venueOptions.isNotEmpty() -> extras.venueOptions.joinToString(", ")
         else -> stringResource(Res.string.shifts_all_venues)
     }

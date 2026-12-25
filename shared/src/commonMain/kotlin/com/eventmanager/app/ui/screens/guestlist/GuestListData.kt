@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.data.models.listVenueValue
 import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.Job
@@ -64,7 +65,7 @@ internal class GuestListData(
                 TemporaryList(
                     key = key,
                     name = first.temporaryArtistName.ifBlank { first.name },
-                    venueName = first.temporaryVenueName.ifBlank { first.venueName },
+                    venueName = first.listVenueValue().ifEmpty { first.venueName },
                     day = day,
                     guests = members.sortedBy { it.name.lowercase() },
                 )
@@ -119,7 +120,7 @@ internal class GuestListData(
         val byName = Comparator<Guest> { a, b -> collator.compare(displayName(a).trim(), displayName(b).trim()) }
         return rows.sortedWith(
             when (sort) {
-                GuestSort.Type, GuestSort.NameAsc -> byName
+                GuestSort.Type, GuestSort.Venue, GuestSort.NameAsc -> byName
                 GuestSort.NameDesc -> byName.reversed()
                 GuestSort.Invitations -> compareByDescending<Guest> { it.invitations }.then(byName)
             },

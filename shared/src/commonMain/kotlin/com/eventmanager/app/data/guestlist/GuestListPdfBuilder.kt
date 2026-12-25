@@ -1,5 +1,7 @@
 package com.eventmanager.app.data.guestlist
 
+import com.eventmanager.app.data.models.listVenues
+import com.eventmanager.app.data.models.entryVenues
 import com.eventmanager.app.data.models.Benefit
 import com.eventmanager.app.data.models.BenefitCalculator
 import com.eventmanager.app.data.models.Guest
@@ -78,7 +80,7 @@ object GuestListPdfBuilder {
     private fun permanentEntries(guests: List<Guest>, venueName: String?): List<GuestListEntry> =
         guests
             .filter { !it.isTemporaryGuest && !it.isVolunteerBenefit }
-            .filter { venueMatches(venueName, it.venueName) }
+            .filter { venueMatches(venueName, it.entryVenues()) }
             .map { guest ->
                 GuestListEntry(
                     id = "g:${guest.nanoId}",
@@ -107,7 +109,7 @@ object GuestListPdfBuilder {
                 ?.let { GuestListOccupancy.eventLocalDate(it, zone) }
                 ?: return@mapNotNull null
             if (eventDay.isBefore(first) || eventDay.isAfter(last)) return@mapNotNull null
-            if (!venueMatches(venueName, guest.temporaryVenueName)) return@mapNotNull null
+            if (!venueMatches(venueName, guest.listVenues())) return@mapNotNull null
             GuestListEntry(
                 id = "g:${guest.nanoId}",
                 name = displayName(guest.name, guest.lastNameAbbreviation),
@@ -122,11 +124,12 @@ object GuestListPdfBuilder {
         }
 
     /** With a single venue chosen, "BOTH" and an empty venue stay (they are valid everywhere). */
-    private fun venueMatches(selected: String?, guestVenue: String): Boolean {
+    /** [guestVenues] null or empty: the person is on every venue's list, as before. */
+    private fun venueMatches(selected: String?, guestVenues: List<String>?): Boolean {
         val wanted = selected?.trim().orEmpty()
         if (wanted.isEmpty()) return true
-        val venue = guestVenue.trim()
-        return venue.isEmpty() || venue.equals("BOTH", ignoreCase = true) || venue.equals(wanted, ignoreCase = true)
+        if (guestVenues.isNullOrEmpty()) return true
+        return guestVenues.any { it.trim().equals(wanted, ignoreCase = true) }
     }
 
     // endregion

@@ -1,6 +1,8 @@
 package com.eventmanager.app.ui.screens.billetterie
 
 import androidx.compose.animation.AnimatedVisibility
+import com.eventmanager.app.data.models.entryVenueValue
+import com.eventmanager.app.data.models.listVenueValue
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -626,7 +628,7 @@ private fun viaOf(subject: FicheSubject, rankName: String?, withVenue: Boolean =
         g?.isTemporaryGuest == true -> {
             val list = g.temporaryArtistName.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.billetterie_list_of, it) }
                 ?: stringResource(Res.string.billetterie_chip_temporary)
-            if (withVenue) "$list · ${billeterieVenueLabel(g.temporaryVenueName.ifBlank { g.venueName })}" else list
+            if (withVenue) "$list · ${billeterieVenueLabel(g.listVenueValue())}" else list
         }
         else -> stringResource(Res.string.billetterie_chip_permanent)
     }
@@ -683,7 +685,7 @@ private fun TableRow(row: DoorRowData, selected: Boolean, onClick: () -> Unit, a
                 }
             }
             Column(Modifier.width(venueWidth), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                val venue = g?.let { if (it.isTemporaryGuest) it.temporaryVenueName.ifBlank { it.venueName } else it.venueName }.orEmpty()
+                val venue = g?.let { if (it.isTemporaryGuest) it.listVenueValue() else it.entryVenueValue() }.orEmpty()
                 Text(billeterieVenueLabel(venue), fontSize = 15.sp, color = scheme.onSurface.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // Without the access column (fiche open) the accesses stay under the venue.
                 if (accessWidth == null && row.accesses.isNotEmpty()) {
@@ -783,7 +785,7 @@ fun ColumnScope.BilleterieFiche(
     val rank = billeterieRankName(status?.rank)
     val isTemp = guest?.isTemporaryGuest == true
     val isVolunteerish = volunteer != null || guest?.isVolunteerBenefit == true
-    val venueRaw = guest?.let { if (it.isTemporaryGuest) it.temporaryVenueName.ifBlank { it.venueName } else it.venueName }.orEmpty()
+    val venueRaw = guest?.let { if (it.isTemporaryGuest) it.listVenueValue() else it.entryVenueValue() }.orEmpty()
     val venueLabel = billeterieVenueLabel(venueRaw)
     val plus = guest?.invitations ?: status?.let { GuestListOccupancy.friendInvitesFromBenefit(it.benefits) } ?: 0
     val onList = guest != null && !isTemp

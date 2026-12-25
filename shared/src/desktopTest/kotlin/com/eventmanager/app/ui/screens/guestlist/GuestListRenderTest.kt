@@ -125,6 +125,10 @@ class GuestListRenderTest {
         render("wide", 1440, 940, 1f) { GuestListPage(data, actions, extras, phone = false) }
         val byName = GuestListExtras(extras.pending, extras.venueOptions, extras.matchesVenue, GuestSort.NameAsc)
         render("wide-name", 1440, 940, 1f) { GuestListPage(data, actions, byName, phone = false) }
+        val byVenue = GuestListExtras(extras.pending, extras.venueOptions, extras.matchesVenue, GuestSort.Venue)
+        render("wide-venue", 1440, 940, 1f) { GuestListPage(data, actions, byVenue, phone = false) }
+        render("phone-venue", 780, 1688, 2f, inset = 64) { GuestListPage(data, actions, byVenue, phone = true) }
+        render("invites-permanent-venue", 1440, 940, 1f) { GuestListPage(data, invitesActions, byVenue, phone = false) }
         render("wide-dark", 1440, 940, 1f, dark = true) { GuestListPage(data, actions, extras, phone = false) }
         render("tablet", 1668, 2388, 2f) { GuestListPage(data, actions, extras, phone = false) }
         render("phone", 780, 1688, 2f, inset = 64) { GuestListPage(data, actions, extras, phone = true) }

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.dashboard
 
+import com.eventmanager.app.data.models.listVenueValue
 import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.data.models.AccountHolderKey
 import com.eventmanager.app.data.models.AccountHolderType
@@ -77,7 +78,7 @@ internal fun todayData(
             isTemporaryOnList = { it == today },
         ),
         lists = temporary.filterKeys { !it.isBefore(today) && !it.isAfter(lastAhead) }.toSortedMap().flatMap { (day, people) ->
-            people.groupBy { it.temporaryArtistName.trim() to it.temporaryVenueName.ifBlank { it.venueName }.trim() }
+            people.groupBy { it.temporaryArtistName.trim() to it.listVenueValue().ifEmpty { it.venueName.trim() } }
                 .map { (key, list) -> TemporaryList(day, key.first, key.second, list.size, list.sumOf { it.invitations.coerceAtLeast(0) }) }
                 .sortedByDescending { it.people + it.invites }
         },

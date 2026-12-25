@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.components
 
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -93,6 +96,10 @@ fun EventDatePickerField(
     modifier: Modifier = Modifier,
     label: String = stringResource(Res.string.temp_guest_event_date_label),
     enabled: Boolean = true,
+    /** False when the form shows the label above the field itself. */
+    labelInside: Boolean = true,
+    shape: Shape = OutlinedTextFieldDefaults.shape,
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
 ) {
     val zone = GuestListDefaultZoneId
     val today = remember { LocalDate.now(zone) }
@@ -137,8 +144,10 @@ fun EventDatePickerField(
                 field = TextFieldValue(formatted, TextRange(cursor))
                 commit(parseEuropeanDate(formatted))
             },
-            label = { Text(label) },
+            label = if (labelInside) ({ Text(label) }) else null,
             placeholder = { Text(stringResource(Res.string.date_format_european_placeholder)) },
+            shape = shape,
+            colors = colors,
             singleLine = true,
             enabled = enabled,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
