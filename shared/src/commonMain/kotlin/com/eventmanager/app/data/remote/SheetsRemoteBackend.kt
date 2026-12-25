@@ -307,7 +307,7 @@ class SheetsRemoteBackend(
         }
     }
 
-    override suspend fun sendVenueAnnouncement(venueIds: List<Long>, title: String, message: String) {
+    override suspend fun sendVenueAnnouncement(venueIds: List<Long>, title: String, message: String, sentAt: Long) {
         val deviceId = settingsManager.getOrCreatePersistentDeviceId()
         val venues = repository.getAllVenues().first().filter { it.id in venueIds }
         var wroteCell = false

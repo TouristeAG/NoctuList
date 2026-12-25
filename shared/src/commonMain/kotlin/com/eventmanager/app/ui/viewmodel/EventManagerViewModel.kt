@@ -12051,7 +12051,7 @@ class EventManagerViewModel(
                 withContext(Dispatchers.IO) {
                     val coordinator = syncCoordinator
                     if (coordinator != null) {
-                        coordinator.sendVenueAnnouncement(targetVenueIds, title, message)
+                        coordinator.sendVenueAnnouncement(targetVenueIds, title, message, sentAt)
                         for (venue in targets) {
                             repository.updateVenue(
                                 venue.copy(
