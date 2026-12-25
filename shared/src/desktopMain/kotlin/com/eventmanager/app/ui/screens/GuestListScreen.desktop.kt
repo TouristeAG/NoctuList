@@ -846,7 +846,7 @@ private fun GuestListRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DesktopTemporaryGuestsTimelineDialog(
+internal fun DesktopTemporaryGuestsTimelineDialog(
     guests: List<Guest>,
     zone: java.time.ZoneId,
     offsetHours: Int,

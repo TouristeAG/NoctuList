@@ -51,6 +51,7 @@ actual fun BilleterieScannerScreen(
     onBack: () -> Unit,
     onConfirmEntry: (Job, Int) -> Unit,
     viewModel: com.eventmanager.app.ui.viewmodel.EventManagerViewModel?,
+    onOpenFiche: ((com.eventmanager.app.ui.components.ScannerMatch) -> Unit)?,
 ) {
     val context = LocalContext.current
     val bleReaderFxScope = rememberCoroutineScope()
@@ -171,6 +172,11 @@ actual fun BilleterieScannerScreen(
             }
         }
         errorMessage = null
+    }
+
+    // A name chosen on the home screen opens here as if scanned.
+    LaunchedEffect(Unit) {
+        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.take()?.let { processMatch(it) }
     }
 
     val resolveUidMatch: (String) -> Unit = { rawUid ->
@@ -459,6 +465,10 @@ actual fun BilleterieScannerScreen(
         BilleterieScannerScanningScreen(
             onBack = onBack,
             viewModel = viewModel,
+            volunteers = volunteers,
+            guests = guests,
+            includeTemporaryGuests = temporaryFeatures.enabled,
+            onPickName = { match -> onOpenFiche?.invoke(match) ?: processMatch(match) },
             cameraEnabled = cameraEnabled,
             onToggleCamera = { cameraEnabled = !cameraEnabled },
             hasCameraPermission = hasPermission,

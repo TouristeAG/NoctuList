@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.billetterie_blur_description
+import com.eventmanager.app.resources.billetterie_ui_opacity_description
 import com.eventmanager.app.resources.animated_background_description
 import com.eventmanager.app.resources.animated_background_title
 import com.eventmanager.app.resources.billeterie_background_animation_description
@@ -290,6 +292,33 @@ fun BackgroundAnimationSettingsSection(
                 enabled = true,
                 onChange = { AppAppearanceState.uiOpacity = it },
                 onDone = { settingsManager.setUiOpacity(AppAppearanceState.uiOpacity) },
+            )
+        }
+        if (target == BackgroundAnimationSettingsTarget.Billeterie) {
+            // The Billetterie's own blur and opacity, apart from the admin pages.
+            if (backgroundBlurSupported) {
+                Spacer(Modifier.height(20.dp))
+                LiveAppearanceSlider(
+                    title = stringResource(Res.string.background_blur_title),
+                    description = stringResource(Res.string.billetterie_blur_description),
+                    icon = Icons.Default.BlurOn,
+                    value = AppAppearanceState.billeterieBlur,
+                    range = 0f..1f,
+                    enabled = animationEnabled,
+                    onChange = { AppAppearanceState.billeterieBlur = it },
+                    onDone = { settingsManager.setBilleterieBackgroundBlur(AppAppearanceState.billeterieBlur) },
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            LiveAppearanceSlider(
+                title = stringResource(Res.string.ui_opacity_title),
+                description = stringResource(Res.string.billetterie_ui_opacity_description),
+                icon = Icons.Default.Layers,
+                value = AppAppearanceState.billeterieUiOpacity,
+                range = SettingsManager.MIN_UI_OPACITY..1f,
+                enabled = true,
+                onChange = { AppAppearanceState.billeterieUiOpacity = it },
+                onDone = { settingsManager.setBilleterieUiOpacity(AppAppearanceState.billeterieUiOpacity) },
             )
         }
     }

@@ -109,6 +109,8 @@ class SettingsManager(private val storage: AppStorage) {
         const val DEFAULT_UI_OPACITY = 0.95f
         const val MIN_UI_OPACITY = 0.4f
         private const val KEY_UI_OPACITY = "ui_opacity"
+        private const val KEY_BILLETTERIE_BACKGROUND_BLUR = "billeterie_background_blur"
+        private const val KEY_BILLETTERIE_UI_OPACITY = "billeterie_ui_opacity"
         private const val KEY_BILLETTERIE_BACKGROUND_ANIMATION_STYLE = "billeterie_background_animation_style"
         private const val KEY_BILLETTERIE_BACKGROUND_ANIMATION_OPACITY = "billeterie_background_animation_opacity"
         private const val KEY_POS_BACKGROUND_ANIMATION_STYLE = "pos_background_animation_style"
@@ -154,6 +156,9 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_APP_ICON_AUTO_ADAPT = "app_icon_auto_adapt"
         private const val KEY_PEOPLE_COUNTER_VISIBLE = "people_counter_visible"
         private const val KEY_BILLETERIE_CLOCK_VISIBLE = "billeterie_clock_visible"
+        private const val KEY_BILLETERIE_AUTO_RETURN_SECONDS = "billeterie_auto_return_seconds"
+        /** Choices of "Retour automatique au scanner"; 0 = never. */
+        val BILLETERIE_AUTO_RETURN_CHOICES = listOf(0, 3, 4, 6)
         private const val KEY_APP_DEVICE_NANOID = "app_device_nano_id"
         private const val KEY_PEOPLE_COUNTER_SELECTED_VENUE_ID = "people_counter_selected_venue_id"
         /** @deprecated Migrated into [KEY_PEOPLE_COUNTER_PRIORITY_VENUE_IDS]. */
@@ -2270,6 +2275,20 @@ class SettingsManager(private val storage: AppStorage) {
         storage.putFloat(KEY_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
     }
 
+    /** Blur behind the Billetterie, set apart from the admin one. */
+    fun getBilleterieBackgroundBlur(): Float = storage.getFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, 0f).coerceIn(0f, 1f)
+
+    fun setBilleterieBackgroundBlur(blur: Float) {
+        storage.putFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, blur.coerceIn(0f, 1f))
+    }
+
+    /** Opacity of the Billetterie cards and fields, set apart from the admin one. */
+    fun getBilleterieUiOpacity(): Float = storage.getFloat(KEY_BILLETTERIE_UI_OPACITY, 0.95f).coerceIn(MIN_UI_OPACITY, 1f)
+
+    fun setBilleterieUiOpacity(opacity: Float) {
+        storage.putFloat(KEY_BILLETTERIE_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
+    }
+
     fun getBilleterieBackgroundAnimationStyle(): String {
         val stored = storage.getString(KEY_BILLETTERIE_BACKGROUND_ANIMATION_STYLE, "")
         if (stored.isNotEmpty()) {
@@ -2665,6 +2684,17 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun setBilleterieClockVisible(visible: Boolean) {
         storage.putBoolean(KEY_BILLETERIE_CLOCK_VISIBLE, visible)
+    }
+
+    /**
+     * Seconds before a final verdict (nothing left to do) goes back to the scanner by itself.
+     * 0 keeps the verdict until "Scanner suivant" is pressed.
+     */
+    fun getBilleterieAutoReturnSeconds(): Int =
+        storage.getInt(KEY_BILLETERIE_AUTO_RETURN_SECONDS, 0).takeIf { it in BILLETERIE_AUTO_RETURN_CHOICES } ?: 0
+
+    fun setBilleterieAutoReturnSeconds(seconds: Int) {
+        storage.putInt(KEY_BILLETERIE_AUTO_RETURN_SECONDS, seconds)
     }
 
     /** Stable per-installation ID used for people-counter writer arbitration on Google Sheets. */

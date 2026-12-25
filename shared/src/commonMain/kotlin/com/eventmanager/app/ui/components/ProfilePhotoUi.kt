@@ -188,7 +188,11 @@ fun ProfileRemoteImage(
 ) {
     if (url.isBlank() && storagePath.isBlank()) return
     val platformContext = LocalPlatformContext.current
-    var bytes by remember { mutableStateOf<ByteArray?>(null) }
+    // Keyed on the photo: another person's picture must never stay on screen while this one
+    // loads; a photo already in memory shows at once.
+    var bytes by remember(url, storagePath, quality) {
+        mutableStateOf(ProfilePhotoImageCache.peekMemory(url, quality, storagePath))
+    }
     val cacheId = remember(url, storagePath) {
         url.trim().ifBlank { storagePath.trim() }
     }
