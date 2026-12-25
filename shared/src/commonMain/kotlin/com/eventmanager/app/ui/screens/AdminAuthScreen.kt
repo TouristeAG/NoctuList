@@ -230,21 +230,13 @@ fun AdminAuthScreen(
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        when (authState) {
-                            is AuthState.Syncing, is AuthState.SyncFailed ->
-                                stringResource(Res.string.admin_auth_syncing_title)
-                            else -> stringResource(Res.string.admin_auth_title)
-                        }
-                    )
+            com.eventmanager.app.ui.components.PageHeader(
+                title = when (authState) {
+                    is AuthState.Syncing, is AuthState.SyncFailed -> stringResource(Res.string.admin_auth_syncing_title)
+                    else -> stringResource(Res.string.admin_auth_title)
                 },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
-                    }
-                }
+                onBack = onBack,
+                modifier = Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets),
             )
         }
     ) { padding ->

@@ -364,8 +364,9 @@ fun AdminSetupScreen(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.admin_setup_title)) },
+            com.eventmanager.app.ui.components.PageHeader(
+                title = stringResource(Res.string.admin_setup_title),
+                modifier = Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets),
                 actions = {
                     TextButton(onClick = onSkip) {
                         Text(stringResource(Res.string.admin_setup_btn_skip))

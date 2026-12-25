@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -9,7 +10,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.eventmanager.app.platform.PlatformBackHandler
@@ -33,13 +34,10 @@ fun PhotoBoothSettingsScreen(
     PlatformBackHandler(onBack = onBack)
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
-                    }
-                },
+            com.eventmanager.app.ui.components.PageHeader(
+                title = stringResource(Res.string.settings_title),
+                onBack = onBack,
+                modifier = Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets),
             )
         },
     ) { padding ->

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.cloakroom
 
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +44,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -258,24 +259,11 @@ internal fun CloakroomInventoryContent(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(Res.string.cloakroom_inventory), fontWeight = FontWeight.Bold)
-                        Text(
-                            venueName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
-                    }
-                },
+            com.eventmanager.app.ui.components.PageHeader(
+                title = stringResource(Res.string.cloakroom_inventory),
+                subtitle = venueName,
+                onBack = onBack,
+                modifier = Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets),
             )
         },
         bottomBar = {

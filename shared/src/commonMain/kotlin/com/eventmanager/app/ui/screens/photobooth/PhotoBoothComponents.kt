@@ -108,14 +108,17 @@ internal val BoothStage = Color(0xFF0C0C0E)
 /** Card corners shared with the welcome screen cards. */
 internal val BoothCardShape = RoundedCornerShape(24.dp)
 
-/** Text style in the welcome screen's typeface. */
+/**
+ * Text style of the booth: the theme role in Nunito, at most Bold like the rest of the app.
+ * [letterSpacing] is kept for the call sites but no longer changes the role's spacing.
+ */
 @Composable
 internal fun boothText(
     base: TextStyle,
     weight: FontWeight,
-    letterSpacing: Float = 0.2f,
+    @Suppress("UNUSED_PARAMETER") letterSpacing: Float = 0.2f,
     family: FontFamily = rememberWideWelcomeFontFamily(),
-): TextStyle = base.copy(fontFamily = family, fontWeight = weight, letterSpacing = letterSpacing.sp)
+): TextStyle = base.copy(fontFamily = family, fontWeight = if (weight > FontWeight.Bold) FontWeight.Bold else weight)
 
 /**
  * Everything around a booth screen: the app's animated background, the inactivity banner, the error message and
@@ -242,13 +245,7 @@ internal fun BoothTopBar(
         modifier = Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(56.dp)) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(Res.string.back),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+        com.eventmanager.app.ui.components.PageBackButton(onBack, large = true)
         Spacer(Modifier.width(4.dp))
         title()
         actions()
