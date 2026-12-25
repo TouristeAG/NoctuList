@@ -2,6 +2,8 @@ package com.eventmanager.app.ui.screens.billetterie
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
+import com.eventmanager.app.data.models.entryVenueValue
+import com.eventmanager.app.data.models.listVenueValue
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -555,7 +557,7 @@ private fun VerdictFacts(result: BilleterieScanResult, tone: VerdictTone, bullet
         is BilleterieScanResult.GuestFound -> buildList {
             val bar = result.guest.barDiscountPercent.coerceIn(0, 100)
             if (bar > 0) add(BoxLine(stringResource(Res.string.billetterie_fact_discount), "$bar %"))
-            add(BoxLine(stringResource(Res.string.billetterie_col_venue), billeterieVenueLabel(result.guest.venueName)))
+            add(BoxLine(stringResource(Res.string.billetterie_col_venue), billeterieVenueLabel(result.guest.entryVenueValue())))
         }
         is BilleterieScanResult.NoEntry -> buildList {
             add(BoxLine(null, stringResource(Res.string.billetterie_no_entry_benefit), strong = true))
@@ -575,7 +577,7 @@ private fun VerdictFacts(result: BilleterieScanResult, tone: VerdictTone, bullet
     }
     if (result is BilleterieScanResult.TemporaryGuestFound && !result.alreadyValidated) {
         val guest = result.guest
-        TonightBanner(billeterieVenueLabel(guest.temporaryVenueName.ifBlank { guest.venueName }), Modifier.adminEntrance(2, key = result))
+        TonightBanner(billeterieVenueLabel(guest.listVenueValue()), Modifier.adminEntrance(2, key = result))
         AccessesBox(result.accesses, Modifier.adminEntrance(3, key = result))
         return
     }

@@ -134,7 +134,7 @@ internal fun DashboardDesktopScreen(
                 showPos = spaces.pos,
                 onOpenPosReport = onOpenPosReport,
                 onOpenGuestListPdf = onOpenGuestListPdf,
-                onAnnounce = { viewModel.openSendAnnouncementDialog() },
+                announcements = { com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.ADMIN, size = 44.dp) },
                 today = {
                     data?.let { ready ->
                         TodayPage(
@@ -206,7 +206,7 @@ internal fun DashboardFrame(
     showPos: Boolean,
     onOpenPosReport: () -> Unit,
     onOpenGuestListPdf: () -> Unit,
-    onAnnounce: () -> Unit,
+    announcements: @Composable () -> Unit,
     startOnStats: Boolean = false,
     today: @Composable () -> Unit,
     statistics: @Composable () -> Unit,
@@ -230,7 +230,7 @@ internal fun DashboardFrame(
             }
             Spacer(Modifier.weight(1f))
             PdfButton(showPos, onOpenGuestListPdf, onOpenPosReport)
-            PillButton(stringResource(Res.string.announcement_send_title), Icons.Default.Campaign, primary = true, onClick = onAnnounce)
+            announcements()
         }
         AnimatedContent(onStats, transitionSpec = { fadeThrough(motion) }, modifier = Modifier.weight(1f), label = "dashboardPage") { shown ->
             if (shown) {

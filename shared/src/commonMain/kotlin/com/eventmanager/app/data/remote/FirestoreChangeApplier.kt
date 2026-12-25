@@ -196,6 +196,7 @@ object FirestoreChangeApplier {
             temporaryEventDate = longOf(decrypted["temporaryEventDate"]),
             temporaryContactPhone = stringOf(decrypted["temporaryContactPhone"]).orEmpty(),
             temporaryVenueName = stringOf(decrypted["temporaryVenueName"]).orEmpty(),
+            venueNames = stringOf(decrypted["venueNames"]).orEmpty(),
             temporaryContactEmail = stringOf(decrypted["temporaryContactEmail"]).orEmpty(),
             temporaryPortalEmail = stringOf(decrypted["temporaryPortalEmail"]).orEmpty(),
             temporaryPortalCreated = boolOf(decrypted["temporaryPortalCreated"]) ?: existing?.temporaryPortalCreated ?: false,

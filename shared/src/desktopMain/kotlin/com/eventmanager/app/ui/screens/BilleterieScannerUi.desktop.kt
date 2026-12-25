@@ -88,14 +88,13 @@ fun DesktopBilleterieScanningScreen(
     }
     val tonight = remember(guests, today) { billeterieTonight(guests, zone, today) }
     val pick: (com.eventmanager.app.ui.components.ScannerMatch) -> Unit = { query = ""; onPickName(it) }
-    val announceEnabled = viewModel?.announcementsBilleterieSendEnabled?.collectAsState()?.value == true
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
 
     Column(modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 18.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         ScannerScreenHeader(onBack = onBack, tempIn = tonight.temporaryEntered, tempTotal = tonight.temporaryTotal) {
-            if (announceEnabled && viewModel != null) {
-                BilleterieHeaderCircle(Icons.Default.Campaign, stringResource(Res.string.announcement_button_label), { viewModel.openSendAnnouncementDialog() })
+            if (viewModel != null) {
+                com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.TICKETING, size = 44.dp, container = com.eventmanager.app.ui.screens.billetterie.billeterieHomeCardColor())
             }
             if (viewModel != null) FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync)
             KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)

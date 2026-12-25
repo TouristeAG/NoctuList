@@ -95,7 +95,7 @@ class DashboardRenderTest {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             Background(settings)
                             DashboardFrame(
-                                showStats = true, showPos = true, onOpenPosReport = {}, onOpenGuestListPdf = {}, onAnnounce = {}, startOnStats = stats != null,
+                                showStats = true, showPos = true, onOpenPosReport = {}, onOpenGuestListPdf = {}, announcements = {}, startOnStats = stats != null,
                                 today = {
                                     TodayPage(data, recentSales(transfers, today, offset), 412.5, "CHF", "23:42", "Prochain jour à 06:00", reviews, TodayActions()) {
                                         CounterCard(CounterState(venues, venues[0], priority = true, canEdit = true), CounterActions(), it)

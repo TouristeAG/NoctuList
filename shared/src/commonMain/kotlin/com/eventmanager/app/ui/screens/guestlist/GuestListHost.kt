@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.guestlist
 
+import com.eventmanager.app.data.models.allowedVenues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -85,8 +86,7 @@ internal fun GuestListHost(
         venueOptions = venueNames,
         // A temporary goes where its list goes; a list without venue is valid in every venue.
         matchesVenue = { guest, venue ->
-            val target = if (guest.isTemporaryGuest) guest.copy(venueName = guest.temporaryVenueName.trim().ifBlank { "BOTH" }) else guest
-            MultiOrgMerge.matchesGuestVenueSelection(target, venue, venues, allOrgsMode)
+            MultiOrgMerge.matchesVenueSelection(guest.allowedVenues(), guest.firebaseOrgId, venue, venues, allOrgsMode)
         },
         initialSort = remember(settings) { GuestSort.of(settings.getGuestListSort()) },
         onSort = { settings.setGuestListSort(it.id) },

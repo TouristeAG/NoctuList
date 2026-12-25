@@ -95,16 +95,7 @@ class FirebaseRemoteBackend(
 
     private var scopedWriteOrgId: String? = null
 
-    private fun configuredOrgIdsForSync(): List<String> {
-        val configured = settingsManager.getFirebaseConfiguredOrgs()
-            .map { it.orgId.trim() }
-            .filter { it.isNotBlank() }
-        return when (settingsManager.getFirebaseOrgViewMode()) {
-            FirebaseOrgViewMode.ALL -> configured
-            else -> listOf(settingsManager.getFirebaseOrgId().trim())
-                .filter { it.isNotBlank() && !isFirebaseOrgAllSentinel(it) }
-        }
-    }
+    private fun configuredOrgIdsForSync(): List<String> = firebaseSyncOrgIds(settingsManager)
 
     private fun resolveWriteOrgId(entityOrgId: String? = null): String {
         entityOrgId?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
@@ -328,6 +319,7 @@ class FirebaseRemoteBackend(
                 temporaryEventDate = batch.eventDateMillis,
                 temporaryContactPhone = batch.emergencyContactPhone,
                 temporaryVenueName = batch.venueName,
+                venueNames = batch.venueNames,
                 temporaryContactEmail = batch.contactEmail,
                 temporaryAccessIds = encodeTemporaryAccessIds(entry.accessIds),
                 barDiscountPercent = batch.barDiscountPercent.coerceIn(0, 100),
@@ -536,8 +528,7 @@ class FirebaseRemoteBackend(
         )
     }
 
-    override suspend fun sendVenueAnnouncement(venueIds: List<Long>, title: String, message: String) {
-        val sentAt = System.currentTimeMillis()
+    override suspend fun sendVenueAnnouncement(venueIds: List<Long>, title: String, message: String, sentAt: Long) {
         val deviceId = settingsManager.getOrCreatePersistentDeviceId()
         val venues = repository.getAllVenues().first()
         venues.filter { it.id in venueIds }.forEach { venue ->
@@ -1003,3 +994,15 @@ class FirebaseRemoteBackend(
 
 private fun Job.compositeBusinessKey(): String =
     "$volunteerId|$jobTypeName|$date|$venueName|$shiftTime"
+
+/** Organisations this device listens to: every configured one in the "all" view, the active one otherwise. */
+internal fun firebaseSyncOrgIds(settingsManager: SettingsManager): List<String> {
+    val configured = settingsManager.getFirebaseConfiguredOrgs()
+        .map { it.orgId.trim() }
+        .filter { it.isNotBlank() }
+    return when (settingsManager.getFirebaseOrgViewMode()) {
+        FirebaseOrgViewMode.ALL -> configured
+        else -> listOf(settingsManager.getFirebaseOrgId().trim())
+            .filter { it.isNotBlank() && !isFirebaseOrgAllSentinel(it) }
+    }
+}

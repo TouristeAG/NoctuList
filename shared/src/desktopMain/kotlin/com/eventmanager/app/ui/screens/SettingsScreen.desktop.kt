@@ -1348,6 +1348,13 @@ actual fun SettingsScreen(
                 } else {
                     null
                 },
+                quickMessages = viewModel.announcementQuickMessages.collectAsState().value,
+                onQuickMessagesChange = if (variant == SettingsScreenVariant.Full) {
+                    { messages -> viewModel.setAnnouncementQuickMessages(messages) }
+                } else {
+                    null
+                },
+                onChanged = { viewModel.refreshAnnouncementSettings() },
             )
         }
 
