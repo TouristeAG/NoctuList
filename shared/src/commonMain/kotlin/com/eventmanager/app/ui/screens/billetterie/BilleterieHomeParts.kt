@@ -107,19 +107,11 @@ private val Card = RoundedCornerShape(22.dp)
 private fun Modifier.homeCard(shape: RoundedCornerShape = Card): Modifier =
     this.clip(shape).background(billeterieHomeCardColor()).border(1.dp, adminBorderColor(), shape)
 
-/** A 44 (tablet 48) round button of the header. */
+/** A plain header icon button (no background), like every page header of the app. */
 @Composable
-fun BilleterieHeaderCircle(icon: ImageVector, description: String, onClick: () -> Unit, size: Dp = 44.dp) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        Modifier
-            .size(size)
-            .adminPress(interaction, pressedScale = 0.92f, hoverScale = 1.06f)
-            .homeCard(RoundedCornerShape(50))
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+fun BilleterieHeaderCircle(icon: ImageVector, description: String, onClick: () -> Unit, size: Dp = 48.dp) {
+    androidx.compose.material3.IconButton(onClick = onClick, modifier = Modifier.size(maxOf(size, 48.dp))) {
+        Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -144,8 +136,7 @@ fun BilleterieAnnouncePill(onClick: () -> Unit, height: Dp = 44.dp, outlinedFull
         if (!outlinedFull) Icon(Icons.Default.Campaign, contentDescription = null, modifier = Modifier.size(18.dp), tint = scheme.onSurface)
         Text(
             stringResource(Res.string.announcement_button_label),
-            fontSize = if (outlinedFull) 14.sp else 15.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelLarge,
             color = if (outlinedFull) scheme.onSurfaceVariant else scheme.onSurface,
         )
     }
@@ -154,9 +145,9 @@ fun BilleterieAnnouncePill(onClick: () -> Unit, height: Dp = 44.dp, outlinedFull
 /** Back circle and the big "Billetterie" title of the wide boards. */
 @Composable
 fun BilleterieHomeTitle(onBack: () -> Unit, size: HomeSize, title: String? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BilleterieHeaderCircle(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.setup_back), onBack, if (size == HomeSize.Tablet) 48.dp else 44.dp)
-        Text(title ?: stringResource(Res.string.ticket_check_title), fontSize = if (size == HomeSize.Phone) 22.sp else 28.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        com.eventmanager.app.ui.components.PageBackButton(onBack)
+        com.eventmanager.app.ui.components.PageTitleText(title ?: stringResource(Res.string.ticket_check_title), compact = size == HomeSize.Phone)
     }
 }
 
@@ -188,32 +179,26 @@ fun BilleterieClock(settingsManager: SettingsManager, size: HomeSize, modifier: 
         runCatching { now.format(DateTimeFormatter.ofPattern(timePattern, locale)) }.getOrElse { now.format(DateTimeFormatter.ofPattern("HH:mm")) }
     }
     val scheme = MaterialTheme.colorScheme
-    val timeStyle = androidx.compose.material3.LocalTextStyle.current + TextStyle(
-        fontSize = when (size) { HomeSize.Desktop -> 56.sp; HomeSize.Tablet -> 64.sp; HomeSize.Phone -> 44.sp },
-        fontWeight = FontWeight.Bold,
-        letterSpacing = if (size == HomeSize.Phone) (-1).sp else (-1.5).sp,
-        lineHeight = when (size) { HomeSize.Desktop -> 58.sp; HomeSize.Tablet -> 66.sp; HomeSize.Phone -> 44.sp },
-        fontFeatureSettings = "tnum",
-        color = scheme.onSurface,
-    )
+    val timeStyle = com.eventmanager.app.ui.theme.scaledDisplay(when (size) { HomeSize.Desktop -> 56.sp; HomeSize.Tablet -> 64.sp; HomeSize.Phone -> 44.sp })
+        .copy(letterSpacing = if (size == HomeSize.Phone) (-1).sp else (-1.5).sp, color = scheme.onSurface)
     if (size == HomeSize.Phone) {
         val date = remember(today, locale) { today.format(DateTimeFormatter.ofPattern("EEE d MMMM", locale)).replaceFirstChar { it.uppercase() } }
         Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.Bottom) {
             Text(time, style = timeStyle, modifier = Modifier.weight(1f))
-            Text(date, fontSize = 14.sp, color = scheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+            Text(date, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
         }
         return
     }
     val date = remember(today, locale) { today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale)).replaceFirstChar { it.uppercase() } }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(date, fontSize = 15.sp, color = scheme.onSurfaceVariant)
+            Text(date, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
             Text(time, style = timeStyle)
         }
         if (offsetHours > 0) {
             Text(
                 stringResource(Res.string.billetterie_until_hour, offsetHours),
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 10.dp),
             )
@@ -242,8 +227,8 @@ fun BilleterieScannerCard(onClick: () -> Unit, size: HomeSize, modifier: Modifie
             Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(tile * 0.5f))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(Res.string.billeterie_button_scanner), fontSize = if (size == HomeSize.Desktop) 34.sp else 30.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onPrimary)
-            Text(stringResource(Res.string.billetterie_scanner_subtitle), fontSize = 16.sp, color = scheme.onPrimary.copy(alpha = 0.85f))
+            Text(stringResource(Res.string.billeterie_button_scanner), style = MaterialTheme.typography.displaySmall, color = scheme.onPrimary)
+            Text(stringResource(Res.string.billetterie_scanner_subtitle), style = MaterialTheme.typography.bodyLarge, color = scheme.onPrimary.copy(alpha = 0.85f))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 ScannerChip(stringResource(Res.string.billetterie_camera))
                 ScannerChip("NFC")
@@ -261,7 +246,7 @@ private fun ScannerChip(label: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = on)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = on)
     }
 }
 
@@ -369,11 +354,11 @@ fun BilleterieDestinationCard(
             Row(verticalAlignment = Alignment.Top) {
                 tile()
                 Spacer(Modifier.weight(1f))
-                if (corner != null) Text(corner, fontSize = 14.sp, color = scheme.onSurfaceVariant)
+                if (corner != null) Text(corner, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(subtitle, fontSize = 15.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         HomeSize.Tablet -> Row(
@@ -383,16 +368,16 @@ fun BilleterieDestinationCard(
         ) {
             tile()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(corner ?: subtitle, fontSize = 15.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                Text(corner ?: subtitle, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = scheme.onSurfaceVariant)
         }
         HomeSize.Phone -> Column(base.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             tile()
             Column {
-                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(corner ?: subtitle, fontSize = 13.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(corner ?: subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -416,11 +401,11 @@ fun BilleterieListStatsCard(tonight: BilleterieTonight, modifier: Modifier = Mod
     val total = tonight.onList
     Column(modifier.homeCard(RoundedCornerShape(24.dp)).padding(horizontal = 26.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RollingNumber(total, style = androidx.compose.material3.LocalTextStyle.current + TextStyle(fontSize = 60.sp, lineHeight = 60.sp, letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = scheme.onSurface)
-            Text(stringResource(Res.string.billetterie_on_list_tonight), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(bottom = 8.dp))
+            RollingNumber(total, style = com.eventmanager.app.ui.theme.scaledDisplay(60.sp).copy(letterSpacing = (-1.5).sp), color = scheme.onSurface)
+            Text(stringResource(Res.string.billetterie_on_list_tonight), style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.padding(bottom = 8.dp))
             Spacer(Modifier.weight(1f))
             if (tonight.companions > 0) {
-                Text(stringResource(Res.string.billetterie_companions_possible, tonight.companions), fontSize = 13.sp, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 10.dp))
+                Text(stringResource(Res.string.billetterie_companions_possible, tonight.companions), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 10.dp))
             }
         }
         val parts = listOf(tonight.volunteersOnList to BilleterieDotColors.Volunteer, tonight.permanent to BilleterieDotColors.Permanent, tonight.temporaryTotal to BilleterieDotColors.Temporary)
@@ -447,9 +432,9 @@ fun BilleterieListStatsCard(tonight: BilleterieTonight, modifier: Modifier = Mod
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(stringResource(Res.string.billetterie_stat_temp_entered), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(bottom = 3.dp))
-                RollingNumber(tonight.temporaryEntered, style = androidx.compose.material3.LocalTextStyle.current + TextStyle(fontSize = 26.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = ok)
-                Text(" / ${tonight.temporaryTotal}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+                Text(stringResource(Res.string.billetterie_stat_temp_entered), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(bottom = 3.dp))
+                RollingNumber(tonight.temporaryEntered, style = MaterialTheme.typography.headlineSmall, color = ok)
+                Text(" / ${tonight.temporaryTotal}", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
             }
             val progress = animatedProgress(if (tonight.temporaryTotal == 0) 0f else tonight.temporaryEntered.toFloat() / tonight.temporaryTotal)
             Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(scheme.outlineVariant.copy(alpha = 0.35f))) {
@@ -465,10 +450,10 @@ private fun StatTile(value: Int, label: String, dot: Color, modifier: Modifier =
         modifier.fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(adminFieldColor()).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
-        RollingNumber(value, style = androidx.compose.material3.LocalTextStyle.current + TextStyle(fontSize = 48.sp, lineHeight = 48.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        RollingNumber(value, style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onSurface)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(dot))
-            Text(label, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -501,11 +486,11 @@ fun BilleterieInlineClock(settingsManager: SettingsManager, modifier: Modifier =
     val date = remember(today, locale) { today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale)).replaceFirstChar { it.uppercase() } }
     val scheme = MaterialTheme.colorScheme
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        Text(time, style = androidx.compose.material3.LocalTextStyle.current + TextStyle(fontSize = 58.sp, lineHeight = 58.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum", color = scheme.onSurface))
+        Text(time, style = com.eventmanager.app.ui.theme.scaledDisplay(58.sp), letterSpacing = (-1.5).sp, color = scheme.onSurface)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(date, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(date, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             if (offsetHours > 0) {
-                Text(stringResource(Res.string.billetterie_until_hour, offsetHours), fontSize = 13.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                Text(stringResource(Res.string.billetterie_until_hour, offsetHours), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
             }
         }
     }
@@ -540,8 +525,8 @@ fun BilleterieActionCard(title: String, subtitle: String?, icon: ImageVector, pr
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = if (primary) scheme.onPrimary else scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Text(subtitle, fontSize = 14.sp, color = if (primary) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.headlineSmall, color = if (primary) scheme.onPrimary else scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = if (primary) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -560,8 +545,8 @@ fun BilleteriePhoneFigures(tonight: BilleterieTonight, modifier: Modifier = Modi
 @Composable
 private fun PhoneFigure(value: String, label: String, color: Color? = null) {
     Column {
-        Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = color ?: MaterialTheme.colorScheme.onSurface)
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = color ?: MaterialTheme.colorScheme.onSurface)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -615,7 +600,7 @@ fun BilleterieCounterCard(viewModel: EventManagerViewModel, size: HomeSize, modi
                     .padding(start = 14.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(venue?.name ?: stringResource(Res.string.people_counter_no_venues), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(venue?.name ?: stringResource(Res.string.people_counter_no_venues), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 if (activeVenues.size > 1) Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -629,8 +614,7 @@ fun BilleterieCounterCard(viewModel: EventManagerViewModel, size: HomeSize, modi
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(Res.string.people_counter_priority),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { viewModel.forceTakePeopleCounterPriority() }),
             )
             Switch(
@@ -656,7 +640,7 @@ fun BilleterieCounterCard(viewModel: EventManagerViewModel, size: HomeSize, modi
         }
     }
     val number: @Composable (TextUnit) -> Unit = { fs ->
-        RollingNumber(count, style = androidx.compose.material3.LocalTextStyle.current + TextStyle(fontSize = fs, letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = scheme.onSurface, modifier = Modifier.popOn(count))
+        RollingNumber(count, style = com.eventmanager.app.ui.theme.scaledDisplay(fs).copy(letterSpacing = (-1.5).sp), color = scheme.onSurface, modifier = Modifier.popOn(count))
     }
 
     when (size) {
@@ -664,8 +648,7 @@ fun BilleterieCounterCard(viewModel: EventManagerViewModel, size: HomeSize, modi
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(Res.string.billetterie_counter_short, venue?.name.orEmpty()),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).clickable(enabled = activeVenues.size > 1) {
                         val i = activeVenues.indexOfFirst { it.id == venue?.id }
@@ -681,11 +664,11 @@ fun BilleterieCounterCard(viewModel: EventManagerViewModel, size: HomeSize, modi
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { number(56.sp) }
                 CounterButton("+", primary = true, enabled = canEdit, width = 64.dp, height = 64.dp, onTap = { adjust(1) }, onHold = { adjust(10) })
             }
-            hint?.let { Text(peopleCounterHintMessage(it), fontSize = 12.sp, color = scheme.onSurfaceVariant) }
+            hint?.let { Text(peopleCounterHintMessage(it), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }
         }
         HomeSize.Tablet, HomeSize.Desktop -> Column(modifier.homeCard(RoundedCornerShape(24.dp)).padding(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.billetterie_counter), fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(stringResource(Res.string.billetterie_counter), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 venuePicker()
                 resetButton()
             }
@@ -695,14 +678,14 @@ fun BilleterieCounterCard(viewModel: EventManagerViewModel, size: HomeSize, modi
                 verticalArrangement = Arrangement.Center,
             ) {
                 number(if (size == HomeSize.Desktop) 96.sp else 88.sp)
-                Text(stringResource(Res.string.billetterie_people_in_room), fontSize = 15.sp, color = scheme.onSurfaceVariant)
+                Text(stringResource(Res.string.billetterie_people_in_room), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CounterButton("−", primary = false, enabled = canEdit, width = null, height = 76.dp, onTap = { adjust(-1) }, onHold = { adjust(-10) }, modifier = Modifier.weight(1f))
                 CounterButton("+", primary = true, enabled = canEdit, width = null, height = 76.dp, onTap = { adjust(1) }, onHold = { adjust(10) }, modifier = Modifier.weight(2f))
             }
             CounterFooter(stringResource(Res.string.billetterie_long_press_ten), priorityToggle)
-            hint?.let { Text(peopleCounterHintMessage(it), fontSize = 12.sp, color = scheme.onSurfaceVariant) }
+            hint?.let { Text(peopleCounterHintMessage(it), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }
         }
     }
 }
@@ -710,7 +693,7 @@ fun BilleterieCounterCard(viewModel: EventManagerViewModel, size: HomeSize, modi
 @Composable
 private fun CounterFooter(text: String, priorityToggle: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         priorityToggle()
     }
 }
@@ -743,7 +726,7 @@ private fun CounterButton(
     ) {
         Text(
             label,
-            fontSize = if (height > 70.dp) 40.sp else 32.sp,
+            style = com.eventmanager.app.ui.theme.scaledDisplay(if (height > 70.dp) 40.sp else 32.sp),
             fontWeight = FontWeight.Medium,
             color = (if (primary) scheme.onPrimary else scheme.onSurface).copy(alpha = if (enabled) 1f else 0.45f),
             textAlign = TextAlign.Center,

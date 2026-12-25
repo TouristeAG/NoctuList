@@ -40,3 +40,12 @@ fun noctuTypography(family: FontFamily): Typography {
         labelSmall = role(12.sp, 16.sp, FontWeight.Medium, spacing = 0.3.sp),
     )
 }
+
+/**
+ * A display role at a size picked for the device (door verdict word, board clock, counters):
+ * same Nunito, Bold and tabular figures as the display roles, only the size changes. The one
+ * allowed way to set a size outside this file.
+ */
+@androidx.compose.runtime.Composable
+fun scaledDisplay(size: TextUnit): TextStyle =
+    androidx.compose.material3.MaterialTheme.typography.displayLarge.copy(fontSize = size, lineHeight = size * 1.1f)

@@ -132,7 +132,7 @@ fun BilleteriePhoneScannerBar(onClick: () -> Unit, modifier: Modifier = Modifier
             horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
         ) {
             Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(30.dp))
-            Text(stringResource(Res.string.billeterie_button_scanner), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onPrimary)
+            Text(stringResource(Res.string.billeterie_button_scanner), style = MaterialTheme.typography.titleLarge, color = scheme.onPrimary)
         }
     }
 }

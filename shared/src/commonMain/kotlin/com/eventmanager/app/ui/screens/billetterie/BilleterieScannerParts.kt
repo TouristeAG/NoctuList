@@ -216,14 +216,12 @@ fun ScannerFigure(value: Int, total: Int?, label: String, modifier: Modifier = M
             RollingNumber(
                 value,
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
                 color = if (accent) VerdictColors.Mint else Color.White,
             )
             if (total != null) {
                 Text(
                     " / $total",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
                     color = if (accent) VerdictColors.Mint else Color.White,
                 )
             }
@@ -264,8 +262,8 @@ fun ScannerScreenHeader(
     trailing: @Composable () -> Unit = {},
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
-        BilleterieHeaderCircle(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.setup_back), onBack, 44.dp)
-        Text(stringResource(Res.string.billeterie_button_scanner), fontSize = if (compact) 22.sp else 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        com.eventmanager.app.ui.components.PageBackButton(onBack)
+        com.eventmanager.app.ui.components.PageTitleText(stringResource(Res.string.billeterie_button_scanner), compact = compact, modifier = Modifier.weight(1f))
         if (tempTotal > 0) {
             Row(
                 Modifier
@@ -280,8 +278,7 @@ fun ScannerScreenHeader(
                 Box(Modifier.size(8.dp).clip(CircleShape).background(positiveColor()))
                 Text(
                     if (compact) "$tempIn / $tempTotal" else "${stringResource(Res.string.billetterie_filter_temporary)} $tempIn / $tempTotal",
-                    fontSize = if (compact) 13.sp else 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                 )
             }
@@ -294,7 +291,7 @@ fun ScannerScreenHeader(
 private fun ScannerCardTitle(icon: ImageVector, title: String, trailing: @Composable () -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1)
         trailing()
     }
 }
@@ -336,7 +333,7 @@ fun ScannerCameraCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(if (cameraOn) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
-                    Text(stringResource(if (cameraOn) Res.string.billetterie_pause else Res.string.billetterie_resume), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = scheme.onPrimaryContainer)
+                    Text(stringResource(if (cameraOn) Res.string.billetterie_pause else Res.string.billetterie_resume), style = MaterialTheme.typography.labelMedium, color = scheme.onPrimaryContainer)
                 }
             }
         }
@@ -369,8 +366,7 @@ fun ScannerCameraCard(
                 Icon(if (cameraOn) Icons.Default.VideocamOff else Icons.Default.Videocam, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
                 Text(
                     stringResource(if (cameraOn) Res.string.desktop_billeterie_camera_stop else Res.string.desktop_qr_start_webcam),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall,
                     color = scheme.onPrimaryContainer,
                 )
             }
@@ -383,7 +379,7 @@ fun ScannerCameraCard(
 fun ScannerCameraIdle(text: String, action: (@Composable () -> Unit)? = null) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(24.dp)) {
         Icon(Icons.Default.VideocamOff, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f))
-        Text(text, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         action?.invoke()
     }
 }
@@ -416,8 +412,8 @@ fun ScannerNfcCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Default.Nfc, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(24.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(compactTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text(compactHint, fontSize = 13.sp, color = scheme.onSurfaceVariant)
+                    Text(compactTitle, style = MaterialTheme.typography.titleSmall)
+                    Text(compactHint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
                 if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = scheme.primary)
                 else Box(Modifier.size(10.dp).clip(CircleShape).background(stateColor))
@@ -441,11 +437,10 @@ fun ScannerNfcCard(
                         connected -> stringResource(Res.string.billetterie_reader_connected)
                         else -> stringResource(Res.string.desktop_billeterie_nfc_disconnected)
                     },
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge,
                     color = stateColor,
                 )
-                if (connected && readerLabel.isNotBlank()) Text(readerLabel, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                if (connected && readerLabel.isNotBlank()) Text(readerLabel, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
             }
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = stateColor)
         }
@@ -462,7 +457,7 @@ fun ScannerNfcCard(
             )
             Text(
                 stringResource(if (connected) Res.string.billetterie_waiting_card else Res.string.usb_reader_not_connected),
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.bodyLarge,
                 color = scheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 20.dp),
@@ -501,7 +496,7 @@ fun ScannerSearchBar(
         if (!pill && query.isBlank()) {
             Text(
                 stringResource(Res.string.billetterie_no_code_hint),
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 20.dp),

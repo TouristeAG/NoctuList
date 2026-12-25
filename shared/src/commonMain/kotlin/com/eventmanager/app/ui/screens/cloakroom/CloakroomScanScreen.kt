@@ -301,37 +301,21 @@ private fun CloakroomTopBar(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(Res.string.back),
-                tint = Color.White,
-            )
-        }
-        Text(
-            text = "${stringResource(Res.string.cloakroom_mode)} · $venueName",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 4.dp),
-        )
-        KeepScreenAwakeToggle(KeepAwakeSpace.Cloakroom, contentColor = Color.White)
-        IconButton(onClick = onOpenSettings) {
-            Icon(
-                Icons.Default.Settings,
-                contentDescription = stringResource(Res.string.settings_title),
-                tint = Color.White,
-            )
-        }
-    }
+    com.eventmanager.app.ui.components.PageHeader(
+        title = "${stringResource(Res.string.cloakroom_mode)} · $venueName",
+        onBack = onBack,
+        contentColor = Color.White,
+        actions = {
+            KeepScreenAwakeToggle(KeepAwakeSpace.Cloakroom, contentColor = Color.White)
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    Icons.Default.Settings,
+                    contentDescription = stringResource(Res.string.settings_title),
+                    tint = Color.White,
+                )
+            }
+        },
+    )
 }
 
 @Composable

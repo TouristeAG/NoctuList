@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.eventmanager.app.platform.isDesktop
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.back
 import com.eventmanager.app.ui.components.admin.AdminSurfaceAlpha
@@ -45,7 +46,7 @@ fun PageHeader(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     subtitle: String? = null,
-    compact: Boolean = false,
+    compact: Boolean = defaultCompactHeader(),
     large: Boolean = false,
     band: Boolean = false,
     contentColor: Color = Color.Unspecified,
@@ -104,6 +105,11 @@ fun PageHeader(
         Column(modifier.fillMaxWidth()) { body() }
     }
 }
+
+/** Phone size unless the app runs on a computer or a tablet (a short desktop window stays wide). */
+@Composable
+fun defaultCompactHeader(): Boolean =
+    !(com.eventmanager.app.platform.LocalPlatformContext.current.isDesktop || com.eventmanager.app.ui.utils.isTablet())
 
 /** Title of a page: headlineMedium on wide screens, titleLarge on phones. */
 @Composable

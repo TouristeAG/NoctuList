@@ -27,7 +27,6 @@ import com.eventmanager.app.ui.components.settings.nav.expandedAfterSelect
 import com.eventmanager.app.ui.components.settings.nav.settingsAnchor
 import com.eventmanager.app.ui.components.settings.nav.settingsAnchorContent
 import com.eventmanager.app.ui.components.settings.nav.settingsChildTitle
-import com.eventmanager.app.ui.components.settings.nav.settingsPageIcon
 import com.eventmanager.app.ui.components.settings.nav.settingsPageTitle
 import com.eventmanager.app.ui.components.settings.nav.toggleExpanded
 import androidx.compose.foundation.shape.CircleShape
@@ -408,7 +407,6 @@ actual fun SettingsScreen(
                     ?.takeIf { it.kind == SettingsChildKind.SubPage }
                     ?.let { settingsChildTitle(it) }
                     ?: settingsPageTitle(selectedTarget.page),
-                icon = settingsPageIcon(selectedTarget.page),
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             CompositionLocalProvider(LocalSettingsAnchors provides anchorRegistry) {
@@ -2860,35 +2858,10 @@ private fun DesktopLogViewerDialog(content: String, onDismiss: () -> Unit) {
 @Composable
 private fun DesktopSettingsDetailHeader(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 36.dp, vertical = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
+    // Same title as every page; the side list already shows the page's icon.
+    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 36.dp, vertical = 20.dp)) {
+        com.eventmanager.app.ui.components.PageTitleText(title, compact = false)
     }
 }
 

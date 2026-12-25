@@ -315,7 +315,7 @@ private fun DesktopHome(ui: WelcomeUi, compactHeight: Boolean, narrow: Boolean) 
                         Modifier.height(36.dp).clip(CircleShape).background(adminCardColor()).border(1.dp, adminBorderColor(), CircleShape).padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("v$it", fontFamily = ui.font, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = mutedText())
+                        Text("v$it", style = MaterialTheme.typography.labelMedium, color = mutedText())
                     }
                 }
             }
@@ -466,9 +466,10 @@ private fun Tagline(font: FontFamily, size: TextUnit, spacing: TextUnit, modifie
     Text(
         stringResource(Res.string.welcome_desktop_tagline),
         modifier = modifier,
-        fontFamily = font,
-        fontSize = size,
-        lineHeight = size * 1.4f,
+        // A soft dark halo keeps it readable over the bright lines of the dark background.
+        style = (if (size >= 16.sp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall).let { role ->
+            if (com.eventmanager.app.ui.components.admin.isDarkScheme()) role.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), blurRadius = 10f)) else role
+        },
         fontWeight = FontWeight.Bold,
         letterSpacing = spacing,
         // Same colours as before the redesign: the accent reads too faintly over the dark background lines.
@@ -478,12 +479,6 @@ private fun Tagline(font: FontFamily, size: TextUnit, spacing: TextUnit, modifie
             MaterialTheme.colorScheme.primary
         },
         textAlign = align,
-        // A soft dark halo keeps it readable over the bright lines of the dark background.
-        style = if (com.eventmanager.app.ui.components.admin.isDarkScheme()) {
-            androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), blurRadius = 10f))
-        } else {
-            androidx.compose.ui.text.TextStyle.Default
-        },
     )
 }
 
@@ -496,15 +491,12 @@ private enum class CardSize(
     val well: Dp,
     val wellCorner: Dp,
     val icon: Dp,
-    val title: Int,
-    val hint: Int,
-    val hintLine: Int,
     val arrow: Dp,
 ) {
-    Desktop(26.dp, 24.dp, 58.dp, 18.dp, 28.dp, 26, 15, 21, 42.dp),
-    Tablet(30.dp, 28.dp, 68.dp, 20.dp, 32.dp, 30, 16, 22, 48.dp),
-    PhoneTile(18.dp, 24.dp, 54.dp, 16.dp, 27.dp, 21, 13, 18, 0.dp),
-    PhoneLandscape(14.dp, 20.dp, 40.dp, 12.dp, 21.dp, 17, 12, 16, 0.dp),
+    Desktop(26.dp, 24.dp, 58.dp, 18.dp, 28.dp, 42.dp),
+    Tablet(30.dp, 28.dp, 68.dp, 20.dp, 32.dp, 48.dp),
+    PhoneTile(18.dp, 24.dp, 54.dp, 16.dp, 27.dp, 0.dp),
+    PhoneLandscape(14.dp, 20.dp, 40.dp, 12.dp, 21.dp, 0.dp),
 }
 
 private val WelcomeSpace.icon: ImageVector
@@ -581,9 +573,7 @@ private fun LastUsedTag(font: FontFamily, small: Boolean) {
     ) {
         Text(
             stringResource(Res.string.welcome_last_used),
-            fontFamily = font,
-            fontSize = if (small) 11.sp else 12.sp,
-            fontWeight = FontWeight.Bold,
+            style = if (small) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
             color = mutedText(),
             maxLines = 1,
         )
@@ -625,7 +615,7 @@ private fun SpaceCard(
                             .border(1.dp, adminBorderColor(), RoundedCornerShape(8.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("$shortcut", fontFamily = ui.font, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = mutedText())
+                        Text("$shortcut", style = MaterialTheme.typography.labelMedium, color = mutedText())
                     }
                 }
             }
@@ -634,20 +624,23 @@ private fun SpaceCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (size.arrow == 0.dp) 2.dp else 6.dp)) {
                 Text(
                     entry.space.title(),
-                    fontFamily = ui.font,
-                    fontSize = size.title.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.3.sp,
+                    style = when (size) {
+                        CardSize.Desktop -> MaterialTheme.typography.headlineSmall
+                        CardSize.Tablet -> MaterialTheme.typography.headlineMedium
+                        CardSize.PhoneTile -> MaterialTheme.typography.titleLarge
+                        CardSize.PhoneLandscape -> MaterialTheme.typography.titleMedium
+                    },
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     entry.space.hint(),
-                    fontFamily = ui.font,
-                    fontSize = size.hint.sp,
-                    lineHeight = size.hintLine.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = when (size) {
+                        CardSize.Desktop -> MaterialTheme.typography.bodyMedium
+                        CardSize.Tablet -> MaterialTheme.typography.bodyLarge
+                        else -> MaterialTheme.typography.bodySmall
+                    },
                     color = mutedText(),
                     minLines = minLines,
                     maxLines = if (size == CardSize.PhoneLandscape) 2 else minLines.coerceAtLeast(3),
@@ -698,9 +691,7 @@ private fun SpaceRow(ui: WelcomeUi, entry: WelcomeSpaceEntry, index: Int, modifi
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     entry.space.title(),
-                    fontFamily = ui.font,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -710,10 +701,7 @@ private fun SpaceRow(ui: WelcomeUi, entry: WelcomeSpaceEntry, index: Int, modifi
             }
             Text(
                 entry.space.hint(),
-                fontFamily = ui.font,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.bodySmall,
                 color = mutedText(),
                 maxLines = if (oneLineHint) 1 else 3,
                 overflow = TextOverflow.Ellipsis,
@@ -759,9 +747,7 @@ private fun AdminButton(ui: WelcomeUi, height: Dp, modifier: Modifier = Modifier
         }
         Text(
             stringResource(if (ui.adminSyncing) Res.string.welcome_admin_syncing else Res.string.admin_mode),
-            fontFamily = ui.font,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleSmall,
             color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -801,9 +787,7 @@ fun WelcomeSyncPill(state: WelcomeSyncState, font: FontFamily, modifier: Modifie
                                 else -> Res.string.welcome_synced
                             },
                         ),
-                        fontFamily = font,
-                        fontSize = 13.sp,
-                        fontWeight = if (shown == WelcomeSyncState.Syncing) FontWeight.Bold else FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelMedium,
                         color = if (shown == WelcomeSyncState.Syncing) scheme.primary else mutedText(),
                         maxLines = 1,
                     )
@@ -833,18 +817,14 @@ private fun WelcomeUpdateBanner(offer: WelcomeUpdateOffer, font: FontFamily, com
             Column(if (compact) Modifier else Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     stringResource(Res.string.welcome_update_available, offer.versionName),
-                    fontFamily = font,
-                    fontSize = if (compact) 14.sp else 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleSmall,
                     color = scheme.onPrimaryContainer,
                     maxLines = 1,
                 )
                 if (!compact) {
                     Text(
                         stringResource(Res.string.welcome_update_installed, offer.installedVersionName),
-                        fontFamily = font,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = scheme.onPrimaryContainer.copy(alpha = 0.85f),
                     )
                 }
@@ -859,7 +839,7 @@ private fun WelcomeUpdateBanner(offer: WelcomeUpdateOffer, font: FontFamily, com
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(Res.string.welcome_update_install), fontFamily = font, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onPrimary)
+                Text(stringResource(Res.string.welcome_update_install), style = MaterialTheme.typography.labelLarge, color = scheme.onPrimary)
             }
         }
     }

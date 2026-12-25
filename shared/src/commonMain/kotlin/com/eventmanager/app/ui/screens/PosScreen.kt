@@ -1724,94 +1724,19 @@ private fun PosTopBar(
     onBack: () -> Unit,
     onOpenSettings: (() -> Unit)?,
 ) {
-    val isDesktop = LocalPlatformContext.current.isDesktop
-
-    if (isDesktop) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
-                Icon(Icons.Default.ArrowBack, contentDescription = null)
-            }
-            Row(
-                modifier = Modifier.align(Alignment.Center),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    Icons.Default.PointOfSale,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    stringResource(Res.string.pos_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Row(
-                modifier = Modifier.align(Alignment.CenterEnd),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                KeepScreenAwakeToggle(KeepAwakeSpace.Pos)
-                SyncStatusPill(viewModel = viewModel)
-                if (onOpenSettings != null) {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = stringResource(Res.string.settings_title))
-                    }
-                } else {
-                    Spacer(Modifier.width(48.dp))
-                }
-            }
-        }
-        return
-    }
-
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.Default.ArrowBack, contentDescription = null)
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                Icons.Default.PointOfSale,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-            Text(
-                stringResource(Res.string.pos_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+    com.eventmanager.app.ui.components.PageHeader(
+        title = stringResource(Res.string.pos_title),
+        onBack = onBack,
+        actions = {
             KeepScreenAwakeToggle(KeepAwakeSpace.Pos)
             SyncStatusPill(viewModel = viewModel)
             if (onOpenSettings != null) {
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Default.Settings, contentDescription = stringResource(Res.string.settings_title))
                 }
-            } else {
-                Spacer(Modifier.width(48.dp))
             }
-        }
-    }
+        },
+    )
 }
 
 private fun categoryIcon(category: SalesCategory): ImageVector = when (category) {

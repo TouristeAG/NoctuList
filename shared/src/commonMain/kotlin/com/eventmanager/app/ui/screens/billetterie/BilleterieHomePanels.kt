@@ -113,11 +113,11 @@ fun BilleterieClockCard(settingsManager: SettingsManager, modifier: Modifier = M
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(22.dp),
     ) {
-        Text(time, style = androidx.compose.material3.LocalTextStyle.current + TextStyle(fontSize = 84.sp, lineHeight = 84.sp, fontWeight = FontWeight.Bold, letterSpacing = (-2).sp, fontFeatureSettings = "tnum", color = scheme.onSurface), maxLines = 1)
+        Text(time, style = com.eventmanager.app.ui.theme.scaledDisplay(84.sp), letterSpacing = (-2).sp, color = scheme.onSurface, maxLines = 1)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(date, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface, maxLines = 1)
+            Text(date, style = MaterialTheme.typography.titleLarge, color = scheme.onSurface, maxLines = 1)
             if (offsetHours > 0) {
-                Text(stringResource(Res.string.billetterie_until_hour, offsetHours), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface.copy(alpha = 0.75f), maxLines = 1)
+                Text(stringResource(Res.string.billetterie_until_hour, offsetHours), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface.copy(alpha = 0.75f), maxLines = 1)
             }
         }
     }
@@ -157,15 +157,15 @@ fun billeterieTonightAccesses(guests: List<Guest>, accesses: List<VenueAccess>, 
 @Composable
 private fun PanelTitle(title: String, trailing: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (trailing != null) Text(trailing, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
+        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (trailing != null) Text(trailing, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
     }
 }
 
 @Composable
 private fun ColumnScope.PanelEmpty(text: String) {
     Box(Modifier.fillMaxWidth().weight(1f, fill = false).padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-        Text(text, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
     }
 }
 
@@ -190,15 +190,14 @@ fun BilleterieTonightListsCard(lists: List<BilleterieTonightList>, onOpen: () ->
                             Box(Modifier.size(9.dp).clip(CircleShape).background(BilleterieDotColors.Temporary))
                             Text(
                                 l.name.ifBlank { stringResource(Res.string.billetterie_chip_temporary) },
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = scheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text("${l.entered}", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (l.entered > 0) ok else scheme.onSurface)
-                            Text("/ ${l.total}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface.copy(alpha = 0.7f))
+                            Text("${l.entered}", style = MaterialTheme.typography.titleMedium, color = if (l.entered > 0) ok else scheme.onSurface)
+                            Text("/ ${l.total}", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface.copy(alpha = 0.7f))
                         }
                         val p = animatedProgress(if (l.total == 0) 0f else l.entered.toFloat() / l.total)
                         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp)).background(scheme.outlineVariant.copy(alpha = 0.4f))) {
@@ -228,12 +227,12 @@ fun BilleterieTonightAccessesCard(accesses: List<BilleterieTonightAccess>, modif
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Box(Modifier.height(30.dp).clip(RoundedCornerShape(50)).background(scheme.primaryContainer).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                            Text(a.access.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer, maxLines = 1)
+                            Text(a.access.name, style = MaterialTheme.typography.labelLarge, color = scheme.onPrimaryContainer, maxLines = 1)
                         }
                         Spacer(Modifier.weight(1f))
-                        Text(if (a.people == 1) stringResource(Res.string.billetterie_person_one) else stringResource(Res.string.billetterie_people_count, a.people), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                        Text(if (a.people == 1) stringResource(Res.string.billetterie_person_one) else stringResource(Res.string.billetterie_people_count, a.people), style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
                         if (a.entered > 0) {
-                            Text("· ${billeterieEnteredText(a.entered)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = positiveColor())
+                            Text("· ${billeterieEnteredText(a.entered)}", style = MaterialTheme.typography.titleSmall, color = positiveColor())
                         }
                     }
                 }
@@ -250,11 +249,11 @@ fun BilleterieCompactStatsCard(tonight: BilleterieTonight, modifier: Modifier = 
     val total = tonight.onList
     Column(modifier.billeterieHomeCard().padding(horizontal = 22.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RollingNumber(total, style = androidx.compose.material3.LocalTextStyle.current + TextStyle(fontSize = 52.sp, lineHeight = 52.sp, letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = scheme.onSurface)
-            Text(stringResource(Res.string.billetterie_on_list_tonight), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface, maxLines = 1, modifier = Modifier.padding(bottom = 6.dp))
+            RollingNumber(total, style = MaterialTheme.typography.displayMedium, color = scheme.onSurface)
+            Text(stringResource(Res.string.billetterie_on_list_tonight), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface, maxLines = 1, modifier = Modifier.padding(bottom = 6.dp))
             Spacer(Modifier.weight(1f))
             if (tonight.companions > 0) {
-                Text(stringResource(Res.string.billetterie_companions_possible, tonight.companions), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface.copy(alpha = 0.8f), maxLines = 1, modifier = Modifier.padding(bottom = 8.dp))
+                Text(stringResource(Res.string.billetterie_companions_possible, tonight.companions), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface.copy(alpha = 0.8f), maxLines = 1, modifier = Modifier.padding(bottom = 8.dp))
             }
         }
         val parts = listOf(tonight.volunteersOnList to BilleterieDotColors.Volunteer, tonight.permanent to BilleterieDotColors.Permanent, tonight.temporaryTotal to BilleterieDotColors.Temporary)
@@ -288,12 +287,12 @@ private fun CompactFigure(value: String, label: String, dot: Color, extra: Strin
     val scheme = MaterialTheme.colorScheme
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(billeterieHomeTileColor()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(value, style = androidx.compose.material3.LocalTextStyle.current + TextStyle(fontSize = 34.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum", color = scheme.onSurface))
-            if (extra != null) Text(extra, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = extraColor ?: scheme.onSurface.copy(alpha = 0.7f), maxLines = 1, modifier = Modifier.padding(bottom = 3.dp))
+            Text(value, style = MaterialTheme.typography.displaySmall, color = scheme.onSurface)
+            if (extra != null) Text(extra, style = MaterialTheme.typography.labelLarge, color = extraColor ?: scheme.onSurface.copy(alpha = 0.7f), maxLines = 1, modifier = Modifier.padding(bottom = 3.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(dot))
-            Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
