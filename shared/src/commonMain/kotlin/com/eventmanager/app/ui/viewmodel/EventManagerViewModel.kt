@@ -1447,14 +1447,28 @@ class EventManagerViewModel(
     val showSyncStatusDialog: StateFlow<Boolean> = _showSyncStatusDialog.asStateFlow()
     
     // Announcements state
-    private val _pendingAnnouncements = MutableStateFlow<List<com.eventmanager.app.ui.components.AnnouncementDisplay>>(emptyList())
-    val pendingAnnouncements: StateFlow<List<com.eventmanager.app.ui.components.AnnouncementDisplay>> = _pendingAnnouncements.asStateFlow()
+    private val _announcementInbox = MutableStateFlow(com.eventmanager.app.data.announcements.AnnouncementInboxState())
+    /** Tonight's announcements, the unread count of the bells and the cards waiting for "Compris". */
+    val announcementInbox: StateFlow<com.eventmanager.app.data.announcements.AnnouncementInboxState> = _announcementInbox.asStateFlow()
+
+    private val _announcementsPanelSpace = MutableStateFlow<com.eventmanager.app.data.announcements.AnnouncementSpace?>(null)
+    /** The space whose bell opened the Annonces panel; null while it is closed. */
+    val announcementsPanelSpace: StateFlow<com.eventmanager.app.data.announcements.AnnouncementSpace?> = _announcementsPanelSpace.asStateFlow()
 
     private val _showSendAnnouncementDialog = MutableStateFlow(false)
     val showSendAnnouncementDialog: StateFlow<Boolean> = _showSendAnnouncementDialog.asStateFlow()
 
-    private val _isAnnouncementSending = MutableStateFlow(false)
-    val isAnnouncementSending: StateFlow<Boolean> = _isAnnouncementSending.asStateFlow()
+    private val _announcementSendState =
+        MutableStateFlow<com.eventmanager.app.data.announcements.AnnouncementSendState>(com.eventmanager.app.data.announcements.AnnouncementSendState.Idle)
+    val announcementSendState: StateFlow<com.eventmanager.app.data.announcements.AnnouncementSendState> = _announcementSendState.asStateFlow()
+
+    private val _announcementToast = MutableStateFlow<com.eventmanager.app.data.announcements.AnnouncementSendState.Sent?>(null)
+    /** "Annonce envoyée à ..." at the bottom of the screen, once the send window closed. */
+    val announcementToast: StateFlow<com.eventmanager.app.data.announcements.AnnouncementSendState.Sent?> = _announcementToast.asStateFlow()
+
+    private val _announcementQuickMessages = MutableStateFlow(settingsManagerCached?.getAnnouncementQuickMessages())
+    /** The organisation's quick messages; null shows the default list. */
+    val announcementQuickMessages: StateFlow<List<String>?> = _announcementQuickMessages.asStateFlow()
 
     // Error manager for "do not tell me again today"
     private val syncErrorManager = platformContext?.let { SyncErrorManager(it) }
@@ -1528,6 +1542,7 @@ class EventManagerViewModel(
     }
 
     private fun publishAnnouncementsBilleterieSendEnabled() {
+        _announcementQuickMessages.value = settingsManagerCached?.getAnnouncementQuickMessages()
         _announcementsBilleterieSendEnabled.value =
             settingsManagerCached?.isAnnouncementsNonAdminSendEnabled() ?: false
     }
@@ -2876,6 +2891,9 @@ class EventManagerViewModel(
             while (isActive) {
                 runCatching { ensureVolunteerPortalService() }
                 runCatching { ensureOnboardingService() }
+                // Also the clock of the announcements: a card leaves after its keep time, the list at day change.
+                runCatching { ensureAnnouncementFeed() }
+                runCatching { refreshAnnouncementInbox() }
                 delay(VOLUNTEER_PORTAL_CHECK_MS)
             }
         }
@@ -12027,135 +12045,214 @@ class EventManagerViewModel(
 
     // ===================== ANNOUNCEMENTS =====================
 
+    // ---------------------------------------------------------------- announcements
+
+    private var announcementFeed: com.eventmanager.app.data.announcements.AnnouncementFeed? = null
+    private var announcementFeedJob: kotlinx.coroutines.Job? = null
+    /** Cards that already rang in this session, so a refresh does not ring again. */
+    private val announcementCardsRung = mutableSetOf<String>()
+
+    fun openAnnouncements(space: com.eventmanager.app.data.announcements.AnnouncementSpace) {
+        refreshAnnouncementInbox()
+        _announcementsPanelSpace.value = space
+    }
+
+    fun closeAnnouncements() {
+        _announcementsPanelSpace.value = null
+    }
+
+    /** Admin always sends; the other spaces only when the organisation allows it. */
+    fun canSendAnnouncementsFrom(space: com.eventmanager.app.data.announcements.AnnouncementSpace): Boolean =
+        space == com.eventmanager.app.data.announcements.AnnouncementSpace.ADMIN || _announcementsBilleterieSendEnabled.value
+
     fun openSendAnnouncementDialog() {
+        _announcementSendState.value = com.eventmanager.app.data.announcements.AnnouncementSendState.Idle
         _showSendAnnouncementDialog.value = true
     }
 
     fun closeSendAnnouncementDialog() {
+        if (_announcementSendState.value == com.eventmanager.app.data.announcements.AnnouncementSendState.Sending) return
         _showSendAnnouncementDialog.value = false
+        _announcementSendState.value = com.eventmanager.app.data.announcements.AnnouncementSendState.Idle
     }
 
-    fun sendAnnouncement(targetVenueIds: List<Long>, title: String, message: String) {
-        val ctx = platformContext ?: return
-        val settingsManager = SettingsManager(ctx)
+    /** The send window finished its check: it closes and the toast takes over. */
+    fun finishAnnouncementSend() {
+        val sent = _announcementSendState.value as? com.eventmanager.app.data.announcements.AnnouncementSendState.Sent
+        _showSendAnnouncementDialog.value = false
+        _announcementSendState.value = com.eventmanager.app.data.announcements.AnnouncementSendState.Idle
+        if (sent != null) _announcementToast.value = sent
+    }
+
+    fun clearAnnouncementToast() {
+        _announcementToast.value = null
+    }
+
+    fun setAnnouncementQuickMessages(messages: List<String>) {
+        val settings = settingsManagerCached ?: return
+        settings.setAnnouncementQuickMessages(messages)
+        _announcementQuickMessages.value = settings.getAnnouncementQuickMessages()
+        backupInstitutionSettingsToSheets()
+    }
+
+    /**
+     * Firebase: one document per announcement (what this version reads), then the venue copy old
+     * versions read, with the same time so both fold into one. Sheets: the venue copy only.
+     */
+    fun sendAnnouncement(targetVenueIds: List<Long>, allVenues: Boolean, title: String, message: String) {
+        val settingsManager = settingsManagerCached ?: return
+        val cleanTitle = title.trim()
+        val cleanMessage = message.trim()
+        if (cleanTitle.isEmpty() || _announcementSendState.value == com.eventmanager.app.data.announcements.AnnouncementSendState.Sending) return
         val deviceId = settingsManager.getOrCreatePersistentDeviceId()
         val sentAt = System.currentTimeMillis()
+        val space = _announcementsPanelSpace.value ?: com.eventmanager.app.data.announcements.AnnouncementSpace.ADMIN
 
         viewModelScope.launch {
             if (rejectIfCrudSoftLocked("sending announcements")) return@launch
-            _isAnnouncementSending.value = true
-            try {
-                val allVenues = _venues.value
-                val targets = allVenues.filter { it.id in targetVenueIds }
-
+            _announcementSendState.value = com.eventmanager.app.data.announcements.AnnouncementSendState.Sending
+            val targets = _venues.value.filter { it.id in targetVenueIds }
+            val result = runCatching {
                 withContext(Dispatchers.IO) {
                     val coordinator = syncCoordinator
-                    if (coordinator != null) {
-                        coordinator.sendVenueAnnouncement(targetVenueIds, title, message, sentAt)
-                        for (venue in targets) {
-                            repository.updateVenue(
-                                venue.copy(
-                                    announcementTitle = title,
-                                    announcementMessage = message,
-                                    announcementSentAt = sentAt,
-                                    announcementSenderDeviceId = deviceId
-                                )
-                            )
-                            settingsManager.setAnnouncementLastSeenTimestamp(
-                                venue.sheetsId ?: venue.name, sentAt
-                            )
+                    val firebase = settingsManager.getBackendType() == BackendType.FIREBASE
+                    if (firebase) {
+                        val feed = ensureAnnouncementFeed() ?: error("Firestore is not reachable")
+                        val org = resolveActiveFirebaseOrgIdForWrites().trim()
+                        require(org.isNotBlank()) { "No organisation to write to" }
+                        feed.publish(
+                            com.eventmanager.app.data.announcements.Announcement(
+                                id = com.eventmanager.app.data.announcements.AnnouncementDocs.idFor(deviceId, sentAt),
+                                orgId = org,
+                                title = cleanTitle,
+                                message = cleanMessage,
+                                sentAt = sentAt,
+                                senderDeviceId = deviceId,
+                                senderSpace = space,
+                                venueNames = targets.map { it.name },
+                                allVenues = allVenues,
+                            ),
+                        )
+                    }
+                    // The copy for old versions. On Firebase the document is what counts, so a
+                    // failure here is only logged.
+                    val legacy = runCatching {
+                        if (coordinator != null) {
+                            coordinator.sendVenueAnnouncement(targetVenueIds, cleanTitle, cleanMessage, sentAt)
+                        } else {
+                            for (venue in targets) {
+                                val row = venue.sheetsId?.toIntOrNull() ?: continue
+                                syncManager?.sendAnnouncement(row, cleanTitle, cleanMessage, deviceId)
+                            }
                         }
-                    } else {
                         for (venue in targets) {
-                            val row = venue.sheetsId?.toIntOrNull() ?: continue
-                            syncManager?.sendAnnouncement(row, title, message, deviceId)
                             repository.updateVenue(
                                 venue.copy(
-                                    announcementTitle = title,
-                                    announcementMessage = message,
+                                    announcementTitle = cleanTitle,
+                                    announcementMessage = cleanMessage,
                                     announcementSentAt = sentAt,
-                                    announcementSenderDeviceId = deviceId
-                                )
+                                    announcementSenderDeviceId = deviceId,
+                                ),
                             )
-                            settingsManager.setAnnouncementLastSeenTimestamp(
-                                venue.sheetsId ?: venue.name, sentAt
-                            )
+                            settingsManager.setAnnouncementLastSeenTimestamp(venue.sheetsId ?: venue.name, sentAt)
                         }
                     }
+                    legacy.exceptionOrNull()?.let {
+                        if (!firebase) throw it
+                        println("⚠️ Announcement venue copy failed: ${it.message}")
+                    }
                 }
-
-                _showSendAnnouncementDialog.value = false
-            } catch (e: Exception) {
-                println("❌ Failed to send announcement: ${e.message}")
-            } finally {
-                _isAnnouncementSending.value = false
             }
+            result.exceptionOrNull()?.let { println("❌ Failed to send announcement: ${it.message}") }
+            _announcementSendState.value = if (result.isSuccess) {
+                com.eventmanager.app.data.announcements.AnnouncementSendState.Sent(targets.map { it.name }, allVenues)
+            } else {
+                com.eventmanager.app.data.announcements.AnnouncementSendState.Failed
+            }
+            refreshAnnouncementInbox()
         }
     }
 
-    fun checkForNewAnnouncements(venues: List<VenueEntity>) {
-        val ctx = platformContext ?: return
-        val settingsManager = SettingsManager(ctx)
+    /** Kept for the venue listeners: the inbox reads the venues again. */
+    fun checkForNewAnnouncements(@Suppress("UNUSED_PARAMETER") venues: List<VenueEntity>) {
+        refreshAnnouncementInbox()
+    }
 
-        if (!settingsManager.isAnnouncementsReceptionEnabled()) return
+    /** "Compris" on a card. */
+    fun acknowledgeAnnouncement(id: String) = markAnnouncementRead(id)
 
-        val deviceId = settingsManager.getOrCreatePersistentDeviceId()
-        val trackedIds = settingsManager.getAnnouncementsTrackedVenueIds()
-        val validityMs = settingsManager.getAnnouncementsValidityMinutes() * 60_000L
-        val lastSeen = settingsManager.getAnnouncementsLastSeenTimestamps()
+    /** A row tapped in the list, or a card acknowledged. */
+    fun markAnnouncementRead(id: String) {
+        val settings = settingsManagerCached ?: return
+        val item = _announcementInbox.value.tonight.firstOrNull { it.announcement.id == id } ?: return
+        settings.markAnnouncementRead(id, item.announcement.sentAt)
+        refreshAnnouncementInbox()
+    }
+
+    /** After a change in Settings > Annonces (reception, sound, venues, keep time). */
+    fun refreshAnnouncementSettings() = refreshAnnouncementInbox()
+
+    /** Firebase only: listens to the announcements of every organisation this device syncs. */
+    private fun ensureAnnouncementFeed(): com.eventmanager.app.data.announcements.AnnouncementFeed? {
+        val settings = settingsManagerCached ?: return null
+        if (platformContext == null || settings.getBackendType() != BackendType.FIREBASE) {
+            announcementFeed?.stop()
+            return null
+        }
+        val feed = announcementFeed ?: run {
+            val gateway = photoRequestGateway() ?: return null
+            com.eventmanager.app.data.announcements.AnnouncementFeed(gateway).also { created ->
+                announcementFeed = created
+                announcementFeedJob?.cancel()
+                announcementFeedJob = viewModelScope.launch {
+                    created.documents.collect { refreshAnnouncementInbox() }
+                }
+            }
+        }
+        feed.listen(com.eventmanager.app.data.remote.firebaseSyncOrgIds(settings))
+        return feed
+    }
+
+    private fun refreshAnnouncementInbox() {
+        val settings = settingsManagerCached ?: return
         val now = System.currentTimeMillis()
-
-        val newAnnouncements = mutableListOf<com.eventmanager.app.ui.components.AnnouncementDisplay>()
-
-        for (venue in venues) {
-            if (venue.announcementSentAt == 0L) continue
-            if (venue.announcementTitle.isBlank() && venue.announcementMessage.isBlank()) continue
-
-            // Auto-exclusion: skip if this device sent it
-            if (venue.announcementSenderDeviceId == deviceId) continue
-
-            // Validity check
-            if (now - venue.announcementSentAt > validityMs) continue
-
-            // Venue filter: empty set means all venues
-            val venueKey = venue.sheetsId ?: venue.name
-            if (trackedIds.isNotEmpty()) {
-                val venueIdStr = venue.id.toString()
-                if (!trackedIds.contains(venueIdStr) && !trackedIds.contains(venueKey)) continue
+        val venues = _venues.value
+        val all = com.eventmanager.app.data.announcements.mergeAnnouncements(
+            announcementFeed?.documents?.value.orEmpty(),
+            com.eventmanager.app.data.announcements.announcementsFromVenues(venues),
+        )
+        val tracked = settings.getAnnouncementsTrackedVenueIds()
+        val followed = if (tracked.isEmpty()) {
+            null
+        } else {
+            venues.filter { it.id.toString() in tracked || (it.sheetsId ?: it.name) in tracked }.map { it.name }.toSet()
+        }
+        val lastSeen = settings.getAnnouncementsLastSeenTimestamps()
+        val legacySeen = venues.mapNotNull { venue -> lastSeen[venue.sheetsId ?: venue.name]?.let { venue.name to it } }.toMap()
+        val inbox = com.eventmanager.app.data.announcements.buildAnnouncementInbox(
+            all,
+            com.eventmanager.app.data.announcements.AnnouncementInboxRules(
+                deviceId = settings.getOrCreatePersistentDeviceId(),
+                receptionEnabled = settings.isAnnouncementsReceptionEnabled(),
+                followedVenueNames = followed,
+                keepMillis = settings.getAnnouncementsValidityMinutes() * 60_000L,
+                dayStartMillis = com.eventmanager.app.data.announcements.serviceDayStartMillis(
+                    now,
+                    com.eventmanager.app.ui.utils.GuestListDefaultZoneId,
+                    settings.getDateChangeOffsetHours(),
+                ),
+                readIds = settings.getAnnouncementReadIds().keys,
+                legacySeenByVenueName = legacySeen,
+            ),
+            now,
+        )
+        _announcementInbox.value = inbox
+        val fresh = inbox.cards.map { it.announcement.orgId + "/" + it.announcement.id }.filter { it !in announcementCardsRung }
+        if (fresh.isNotEmpty()) {
+            announcementCardsRung += fresh
+            if (settings.isAnnouncementsSoundEnabled()) {
+                platformContext?.let { ctx -> runCatching { com.eventmanager.app.platform.playAnnouncementReceivedFeedback(ctx) } }
             }
-
-            // Already seen check
-            val seenAt = lastSeen[venueKey] ?: 0L
-            if (venue.announcementSentAt <= seenAt) continue
-
-            newAnnouncements.add(
-                com.eventmanager.app.ui.components.AnnouncementDisplay(
-                    venueName = venue.name,
-                    title = venue.announcementTitle,
-                    message = venue.announcementMessage,
-                    sentAt = venue.announcementSentAt,
-                    venueKey = venueKey
-                )
-            )
-        }
-
-        if (newAnnouncements.isNotEmpty()) {
-            val existing = _pendingAnnouncements.value
-            val merged = (existing + newAnnouncements.filter { incoming ->
-                existing.none { it.venueKey == incoming.venueKey && it.sentAt == incoming.sentAt }
-            }).sortedBy { it.sentAt }
-            _pendingAnnouncements.value = merged
-        }
-    }
-
-    fun dismissCurrentAnnouncement() {
-        val ctx = platformContext ?: return
-        val settingsManager = SettingsManager(ctx)
-        val current = _pendingAnnouncements.value.toMutableList()
-        if (current.isNotEmpty()) {
-            val dismissed = current.removeAt(0)
-            settingsManager.setAnnouncementLastSeenTimestamp(dismissed.venueKey, dismissed.sentAt)
-            _pendingAnnouncements.value = current
         }
     }
 }

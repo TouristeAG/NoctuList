@@ -492,9 +492,6 @@ actual fun AppRootContent(
                 val syncError by viewModel.syncError.collectAsState()
                 val showSyncErrorDialog by viewModel.showSyncErrorDialog.collectAsState()
                 val isSyncing by viewModel.isSyncing.collectAsState()
-                val pendingAnnouncements by viewModel.pendingAnnouncements.collectAsState()
-                val showSendAnnouncementDialog by viewModel.showSendAnnouncementDialog.collectAsState()
-                val isAnnouncementSending by viewModel.isAnnouncementSending.collectAsState()
                 val adminSpaces by viewModel.enabledSpaces.collectAsState()
                 val adminTabs = remember(adminSpaces) { adminTabsFor(adminSpaces) }
 
@@ -1083,25 +1080,9 @@ actual fun AppRootContent(
                     }
                 )
 
-                if (showSendAnnouncementDialog) {
-                    SendAnnouncementDialog(
-                        venues = venues,
-                        isSending = isAnnouncementSending,
-                        onDismiss = { viewModel.closeSendAnnouncementDialog() },
-                        onSend = { targetVenueIds, title, message ->
-                            viewModel.sendAnnouncement(targetVenueIds, title, message)
-                        }
-                    )
-                }
-
-                // Not over the booth, left alone with the public: the announcements and the invitation wait until
-                // the booth is left.
-                pendingAnnouncements.firstOrNull()?.takeIf { !showPhotoBooth }?.let { announcement ->
-                    AnnouncementPopup(
-                        announcement = announcement,
-                        onDismiss = { viewModel.dismissCurrentAnnouncement() }
-                    )
-                }
+                // Annonces: the panel, the send window, the cards and the toast. Not over the booth, left alone
+                // with the public: the cards and the invitation wait until the booth is left.
+                com.eventmanager.app.ui.components.announcements.AnnouncementsHost(viewModel, compact = false, hidden = showPhotoBooth)
 
                 // Join an org an admin added for every device of this org.
                 if (!showPhotoBooth) com.eventmanager.app.ui.components.FirebaseOrgInvitationHost(viewModel)

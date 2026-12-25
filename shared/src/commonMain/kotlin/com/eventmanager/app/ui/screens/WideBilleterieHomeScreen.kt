@@ -49,7 +49,6 @@ import com.eventmanager.app.ui.components.admin.ProvideAdminMotion
 import com.eventmanager.app.ui.components.admin.adminEntrance
 import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
 import com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures
-import com.eventmanager.app.ui.screens.billetterie.BilleterieAnnouncePill
 import com.eventmanager.app.ui.screens.billetterie.BilleterieClock
 import com.eventmanager.app.ui.screens.billetterie.BilleterieCounterCard
 import com.eventmanager.app.ui.screens.billetterie.BilleterieDestinationCard
@@ -96,7 +95,6 @@ fun WideBilleterieHomeScreen(
     val dateChangeOffsetHours = remember { settingsManager.getDateChangeOffsetHours() }
     val zone = GuestListDefaultZoneId
     val today = rememberGuestListEffectiveToday(zone = zone, offsetHours = dateChangeOffsetHours)
-    val announcementsSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
     val spaces by viewModel.enabledSpaces.collectAsState()
     val volunteers by viewModel.volunteers.collectAsState()
     val temporaryFeatures = rememberTemporaryGuestFeatures(viewModel)
@@ -130,9 +128,12 @@ fun WideBilleterieHomeScreen(
             ) {
                 BilleterieHomeTitle(onBack, size)
                 Spacer(Modifier.weight(1f))
-                if (announcementsSendEnabled) {
-                    BilleterieAnnouncePill(onClick = { viewModel.openSendAnnouncementDialog() }, height = if (size == HomeSize.Tablet) 48.dp else 44.dp)
-                }
+                com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(
+                    viewModel,
+                    com.eventmanager.app.data.announcements.AnnouncementSpace.TICKETING,
+                    size = if (size == HomeSize.Tablet) 48.dp else 44.dp,
+                    container = com.eventmanager.app.ui.screens.billetterie.billeterieHomeCardColor(),
+                )
                 FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync)
                 SyncStatusPill(viewModel = viewModel)
                 if (size == HomeSize.Desktop) KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)

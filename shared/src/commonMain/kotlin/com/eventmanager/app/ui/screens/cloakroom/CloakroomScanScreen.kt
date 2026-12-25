@@ -106,7 +106,6 @@ fun CloakroomScanScreen(
     val settingsManager = remember(platformContext) { SettingsManager(platformContext) }
     val allCards by viewModel.cloakroomCards.collectAsState()
     val venueCards = remember(allCards, venue) { allCards.forVenue(venue) }
-    val announcementsSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
 
     /** The scan counter and its verdict; the counter restarts the animation and the countdown. */
     var display by remember { mutableStateOf<Pair<Int, CloakroomVerdict>?>(null) }
@@ -216,23 +215,14 @@ fun CloakroomScanScreen(
                 onClick = { showLostDialog = true },
             )
             Spacer(Modifier.weight(1f))
-            if (announcementsSendEnabled) {
-                Surface(
-                    onClick = { viewModel.openSendAnnouncementDialog() },
-                    modifier = Modifier.size(44.dp),
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.16f),
-                    contentColor = Color.White,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Default.Campaign,
-                            contentDescription = stringResource(Res.string.announcement_button_label),
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-            }
+            com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(
+                viewModel,
+                com.eventmanager.app.data.announcements.AnnouncementSpace.CLOAKROOM,
+                size = 44.dp,
+                container = Color.White.copy(alpha = 0.16f),
+                content = Color.White,
+                border = null,
+            )
             if (showPosButton) {
                 CloakroomBarButton(
                     label = stringResource(Res.string.pos_title),

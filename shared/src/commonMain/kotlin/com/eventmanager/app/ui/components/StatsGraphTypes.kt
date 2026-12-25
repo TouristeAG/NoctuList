@@ -24,11 +24,3 @@ data class PieSlice(
     val detail: String = "",
     val count: Int = 0,
 )
-
-data class AnnouncementDisplay(
-    val venueName: String,
-    val title: String,
-    val message: String,
-    val sentAt: Long,
-    val venueKey: String
-)

@@ -130,7 +130,6 @@ fun BilleterieScannerScanningScreen(
     }
     val tonight = remember(guests, today) { billeterieTonight(guests, zone, today) }
     val pick: (ScannerMatch) -> Unit = { query = ""; onPickName(it) }
-    val announceEnabled = viewModel?.announcementsBilleterieSendEnabled?.collectAsState()?.value == true
     val cameraOn = cameraEnabled && hasCameraPermission && cameraAvailable
 
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -149,8 +148,8 @@ fun BilleterieScannerScanningScreen(
                 verticalArrangement = Arrangement.spacedBy(if (wide) 18.dp else 12.dp),
             ) {
                 ScannerScreenHeader(onBack = onBack, tempIn = tonight.temporaryEntered, tempTotal = tonight.temporaryTotal, compact = !wide) {
-                    if (announceEnabled && viewModel != null) {
-                        BilleterieHeaderCircle(Icons.Default.Campaign, stringResource(Res.string.announcement_button_label), { viewModel.openSendAnnouncementDialog() })
+                    if (viewModel != null) {
+                        com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.TICKETING, size = 44.dp, container = com.eventmanager.app.ui.screens.billetterie.billeterieHomeCardColor())
                     }
                     if (viewModel != null) FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync)
                     KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)

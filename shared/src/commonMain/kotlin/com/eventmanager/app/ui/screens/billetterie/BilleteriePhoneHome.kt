@@ -56,7 +56,6 @@ fun BilleteriePhoneHomeBody(
     includeTemporary: Boolean,
     showPos: Boolean,
     showCounter: Boolean,
-    onAnnounce: (() -> Unit)?,
     onOpenGuestList: () -> Unit,
     onOpenPos: () -> Unit,
 ) {
@@ -107,9 +106,6 @@ fun BilleteriePhoneHomeBody(
                 BilleterieCounterCard(viewModel, HomeSize.Phone, Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
             }
             BilleteriePhoneFigures(tonight, Modifier.adminEntrance(3, entrance = entrance))
-            if (onAnnounce != null) {
-                BilleterieAnnouncePill(onClick = onAnnounce, outlinedFull = true, modifier = Modifier.fillMaxWidth().adminEntrance(4, entrance = entrance))
-            }
         }
     }
 }

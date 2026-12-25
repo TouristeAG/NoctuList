@@ -123,34 +123,6 @@ fun BilleterieHeaderCircle(icon: ImageVector, description: String, onClick: () -
     }
 }
 
-/** "Faire une annonce" as a header pill. */
-@Composable
-fun BilleterieAnnouncePill(onClick: () -> Unit, height: Dp = 44.dp, outlinedFull: Boolean = false, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier
-            .height(height)
-            .adminPress(interaction, pressedScale = 0.96f, hoverScale = 1.03f)
-            .then(
-                if (outlinedFull) Modifier.clip(RoundedCornerShape(50)).border(1.dp, adminBorderColor(), RoundedCornerShape(50))
-                else Modifier.homeCard(RoundedCornerShape(50)),
-            )
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
-        if (!outlinedFull) Icon(Icons.Default.Campaign, contentDescription = null, modifier = Modifier.size(18.dp), tint = scheme.onSurface)
-        Text(
-            stringResource(Res.string.announcement_button_label),
-            fontSize = if (outlinedFull) 14.sp else 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (outlinedFull) scheme.onSurfaceVariant else scheme.onSurface,
-        )
-    }
-}
-
 /** Back circle and the big "Billetterie" title of the wide boards. */
 @Composable
 fun BilleterieHomeTitle(onBack: () -> Unit, size: HomeSize, title: String? = null) {

@@ -33,7 +33,6 @@ import com.eventmanager.app.ui.components.StatCardV2
 import com.eventmanager.app.ui.components.SyncStatusPill
 import com.eventmanager.app.ui.components.BackgroundAnimationStyle
 import com.eventmanager.app.ui.components.DashboardClockCard
-import com.eventmanager.app.ui.components.SendAnnouncementButton
 import com.eventmanager.app.ui.components.billeterieBackgroundAwareContainerColor
 import com.eventmanager.app.ui.components.billeterieBackgroundAwareTopAppBarColors
 import com.eventmanager.app.ui.components.posBackgroundAwareContainerColor
@@ -67,7 +66,6 @@ fun BilleterieHomeScreen(
         zone = guestListZone,
         offsetHours = dateChangeOffsetHours
     )
-    val announcementsSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
 
     LaunchedEffect(isPeopleCounterVisible) {
         if (isPeopleCounterVisible) {
@@ -95,6 +93,7 @@ fun BilleterieHomeScreen(
                             placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync,
                         )
                     }
+                    com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.TICKETING)
                     KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
                     SyncStatusPill(viewModel = viewModel)
                     IconButton(onClick = onOpenSettings) {
@@ -139,7 +138,6 @@ fun BilleterieHomeScreen(
                     includeTemporary = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel).enabled,
                     showPos = spaces.pos,
                     showCounter = isPeopleCounterVisible,
-                    onAnnounce = if (announcementsSendEnabled) ({ viewModel.openSendAnnouncementDialog() }) else null,
                     onOpenGuestList = onOpenGuestList,
                     onOpenPos = onOpenPos,
                 )

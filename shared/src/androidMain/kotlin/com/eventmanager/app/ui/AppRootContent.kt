@@ -66,9 +66,6 @@ import com.eventmanager.app.ui.components.GuestDetailPanel
 import com.eventmanager.app.ui.components.PeopleCounter
 import com.eventmanager.app.ui.components.GuestListPdfEntryCard
 import com.eventmanager.app.ui.components.PosAccountingReportEntryCard
-import com.eventmanager.app.ui.components.SendAnnouncementButton
-import com.eventmanager.app.ui.components.SendAnnouncementDialog
-import com.eventmanager.app.ui.components.AnnouncementPopup
 import com.eventmanager.app.ui.components.BackendMigrationUiHost
 import com.eventmanager.app.ui.components.GuestFormArrivalToastHost
 import com.eventmanager.app.ui.scaling.ResolutionScaler
@@ -612,11 +609,6 @@ actual fun AppRootContent(
         // Collect sync status state
         val syncStatusMessage by viewModel.syncStatusMessage.collectAsState()
         val showSyncStatusDialog by viewModel.showSyncStatusDialog.collectAsState()
-
-        // Collect announcement state
-        val pendingAnnouncements by viewModel.pendingAnnouncements.collectAsState()
-        val showSendAnnouncementDialog by viewModel.showSendAnnouncementDialog.collectAsState()
-        val isAnnouncementSending by viewModel.isAnnouncementSending.collectAsState()
 
         // Admin session: auto-return to welcome after idle timeout, screen off, or device lock.
         val adminSurfaceActive = !showWelcome && !showAdminAuth && !showTicketCheck && !showPos && !showCloakroom && !showPhotoBooth
@@ -1905,30 +1897,12 @@ if (pageAnimationsEnabled) {
             statusMessage = syncStatusMessage
         )
 
-        // Send Announcement Dialog
-        if (showSendAnnouncementDialog) {
-            SendAnnouncementDialog(
-                venues = venues,
-                isSending = isAnnouncementSending,
-                onDismiss = { viewModel.closeSendAnnouncementDialog() },
-                onSend = { targetVenueIds, title, message ->
-                    viewModel.sendAnnouncement(targetVenueIds, title, message)
-                }
-            )
-        }
-
         // Join an org an admin added for every device of this org. Not over the booth, left alone with the public:
         // the invitation and the announcements wait until the booth is left.
         if (!showPhotoBooth) com.eventmanager.app.ui.components.FirebaseOrgInvitationHost(viewModel)
 
-        // Announcement Receive Popup
-        val currentAnnouncement = pendingAnnouncements.firstOrNull()
-        if (currentAnnouncement != null && !showPhotoBooth) {
-            AnnouncementPopup(
-                announcement = currentAnnouncement,
-                onDismiss = { viewModel.dismissCurrentAnnouncement() }
-            )
-        }
+        // Annonces: the panel, the send window, the cards and the toast. Not over the booth.
+        com.eventmanager.app.ui.components.announcements.AnnouncementsHost(viewModel, compact = !isTablet(), hidden = showPhotoBooth)
 
                 } // end when else
             } // end when
@@ -2241,11 +2215,14 @@ fun DashboardScreen(
                 settingsManager = settingsManager,
                 isPhone = isPhone,
                 trailingContent = {
-                    FirebaseOrgSwitcher(
-                        viewModel = viewModel,
-                        placement = FirebaseOrgSwitcherPlacement.DashboardClockRow,
-                        onAdminRequireReauth = onAdminRequireReauth,
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FirebaseOrgSwitcher(
+                            viewModel = viewModel,
+                            placement = FirebaseOrgSwitcherPlacement.DashboardClockRow,
+                            onAdminRequireReauth = onAdminRequireReauth,
+                        )
+                        com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.ADMIN, size = if (isPhone) 40.dp else 44.dp)
+                    }
                 },
             )
         } else {
@@ -2508,17 +2485,6 @@ fun DashboardScreen(
             Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
             viewModel?.let { vm ->
                 Box(Modifier.adminEntrance(8)) { PeopleCounter(isPhone = isPhone, viewModel = vm) }
-            }
-        }
-
-        // Announcement Button - always visible in Admin dashboard
-        viewModel?.let { vm ->
-            Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-            Box(Modifier.adminEntrance(9)) {
-                SendAnnouncementButton(
-                    isPhone = isPhone,
-                    onClick = { vm.openSendAnnouncementDialog() }
-                )
             }
         }
 

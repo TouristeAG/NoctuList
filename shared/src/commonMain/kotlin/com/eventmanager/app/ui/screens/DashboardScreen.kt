@@ -169,10 +169,6 @@ fun DashboardScreen(
             viewModel?.let { PeopleCounter(isPhone = isPhone, viewModel = it) }
         }
 
-        viewModel?.let { vm ->
-            Spacer(Modifier.height(if (isPhone) 16.dp else 24.dp))
-            SendAnnouncementButton(isPhone = isPhone, onClick = { vm.openSendAnnouncementDialog() })
-        }
 
         if (posEnabled) {
             Spacer(Modifier.height(if (isPhone) 16.dp else 24.dp))
