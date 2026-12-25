@@ -202,6 +202,9 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED = "announcements_non_admin_send_enabled"
         private const val KEY_CATEGORY_ANNOUNCEMENTS_EXPANDED = "category_announcements_expanded"
         private const val KEY_ANNOUNCEMENTS_LAST_SEEN_TIMESTAMPS = "announcements_last_seen_timestamps"
+        private const val KEY_ANNOUNCEMENTS_SOUND_ENABLED = "announcements_sound_enabled"
+        private const val KEY_ANNOUNCEMENTS_READ_IDS = "announcements_read_ids"
+        private const val KEY_ANNOUNCEMENT_QUICK_MESSAGES = "announcement_quick_messages"
 
         // Email Settings Keys
         private const val KEY_EMAIL_SUBJECT = "email_qr_subject"
@@ -1782,6 +1785,8 @@ class SettingsManager(private val storage: AppStorage) {
                 storage.getString(KEY_POS_SUBCATEGORIES, "") ?: ""
             InstitutionSettingsKeys.RANK_NAMES ->
                 storage.getString(KEY_RANK_NAMES, "") ?: ""
+            InstitutionSettingsKeys.ANNOUNCEMENT_QUICK_MESSAGES ->
+                storage.getString(KEY_ANNOUNCEMENT_QUICK_MESSAGES, "") ?: ""
             InstitutionSettingsKeys.TEMP_GUEST_VENUE_ACCESSES ->
                 storage.getString(KEY_TEMP_GUEST_VENUE_ACCESSES, "") ?: ""
             InstitutionSettingsKeys.TEMP_GUEST_CREDITS_ENABLED ->
@@ -1949,6 +1954,13 @@ class SettingsManager(private val storage: AppStorage) {
                 storage.putBoolean(
                     KEY_ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED,
                     value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.ANNOUNCEMENT_QUICK_MESSAGES ->
+                storage.putString(
+                    KEY_ANNOUNCEMENT_QUICK_MESSAGES,
+                    com.eventmanager.app.data.announcements.AnnouncementQuickMessages.decode(value)
+                        ?.let { com.eventmanager.app.data.announcements.AnnouncementQuickMessages.encode(it) }
+                        .orEmpty(),
                 )
             InstitutionSettingsKeys.RANK_NAMES -> {
                 storage.putString(KEY_RANK_NAMES, CustomRankNames.encode(CustomRankNames.decode(value)))
@@ -2803,6 +2815,39 @@ class SettingsManager(private val storage: AppStorage) {
     fun setAnnouncementsNonAdminSendEnabled(enabled: Boolean) {
         storage.putBoolean(KEY_ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED, enabled)
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED)
+    }
+
+    /** Sound and vibration when an announcement card appears. This device only, on by default. */
+    fun isAnnouncementsSoundEnabled(): Boolean = storage.getBoolean(KEY_ANNOUNCEMENTS_SOUND_ENABLED, true)
+
+    fun setAnnouncementsSoundEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_ANNOUNCEMENTS_SOUND_ENABLED, enabled)
+    }
+
+    /** Announcements read on this device, with their send time, for two days. */
+    fun getAnnouncementReadIds(): Map<String, Long> =
+        com.eventmanager.app.data.announcements.AnnouncementReadIds.decode(
+            storage.getStringSet(KEY_ANNOUNCEMENTS_READ_IDS, emptySet()) ?: emptySet(),
+        )
+
+    fun markAnnouncementRead(id: String, sentAt: Long) {
+        val ids = com.eventmanager.app.data.announcements.AnnouncementReadIds
+        val next = ids.prune(getAnnouncementReadIds() + (id to sentAt), System.currentTimeMillis())
+        storage.putStringSet(KEY_ANNOUNCEMENTS_READ_IDS, ids.encode(next))
+    }
+
+    /** Quick messages of the organisation; null until an admin edited them (the default list shows). */
+    fun getAnnouncementQuickMessages(): List<String>? =
+        com.eventmanager.app.data.announcements.AnnouncementQuickMessages.decode(
+            storage.getString(KEY_ANNOUNCEMENT_QUICK_MESSAGES, "") ?: "",
+        )
+
+    fun setAnnouncementQuickMessages(messages: List<String>) {
+        storage.putString(
+            KEY_ANNOUNCEMENT_QUICK_MESSAGES,
+            com.eventmanager.app.data.announcements.AnnouncementQuickMessages.encode(messages),
+        )
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ANNOUNCEMENT_QUICK_MESSAGES)
     }
 
     fun isCategoryAnnouncementsExpanded(): Boolean {
