@@ -198,7 +198,7 @@ fun RollingNumber(
         },
         label = "rollingNumber",
     ) { shown ->
-        Text(shown.toString(), style = style, fontWeight = fontWeight, color = color, maxLines = 1)
+        Text(shown.toString(), style = androidx.compose.material3.LocalTextStyle.current + style, fontWeight = fontWeight, color = color, maxLines = 1)
     }
 }
 

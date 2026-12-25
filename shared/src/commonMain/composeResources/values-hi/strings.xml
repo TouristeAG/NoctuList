@@ -4468,10 +4468,14 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="billetterie_covered_by_plus">इनमें से %1$d उनके +%1$d से, बिना एंट्री</string>
     <string name="billetterie_click_camera_on">वेबकैम चालू करने के लिए यहाँ क्लिक करें</string>
     <string name="billetterie_entered_tag">पहले से अंदर</string>
-    <string name="billetterie_lists_tonight">आज रात की अस्थायी सूचियाँ</string>
-    <string name="billetterie_no_lists_tonight">आज रात कोई अस्थायी सूची नहीं</string>
-    <string name="billetterie_accesses_tonight">आज रात की विशेष पहुँच</string>
-    <string name="billetterie_no_accesses_tonight">आज रात किसी के पास विशेष पहुँच नहीं</string>
+    <string name="billetterie_lists_tonight">आज की अस्थायी सूचियाँ</string>
+    <string name="billetterie_no_lists_tonight">आज कोई अस्थायी सूची नहीं</string>
+    <string name="billetterie_accesses_tonight">आज की विशेष पहुँच</string>
+    <string name="billetterie_no_accesses_tonight">आज किसी के पास विशेष पहुँच नहीं</string>
     <string name="billetterie_person_one">1 व्यक्ति</string>
     <string name="billetterie_entered_one">1 अंदर</string>
+    <string name="billetterie_blur_description">केवल टिकटिंग के पीछे की एनिमेशन को नरम करता है</string>
+    <string name="billetterie_ui_opacity_description">टिकटिंग कार्ड की अपारदर्शिता, एडमिन पेजों से अलग</string>
+    <string name="billetterie_until_hour">%1$d बजे तक</string>
+    <string name="billetterie_cash_desk">कैश काउंटर</string>
 </resources>

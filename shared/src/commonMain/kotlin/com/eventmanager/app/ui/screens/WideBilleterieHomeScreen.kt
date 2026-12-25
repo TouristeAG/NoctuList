@@ -144,6 +144,13 @@ fun WideBilleterieHomeScreen(
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).adminEntrance(0, entrance = entrance), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (isClockVisible) BilleterieClockCard(settingsManager, Modifier.fillMaxHeight())
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+                        if (venueOptions.size > 1) {
+                            VenueSegments(venueOptions.map { it.displayName to (if (it.isAllOption) null else it.venueName) }, venueFilter) { picked ->
+                                venueFilter = picked
+                                // The counter follows the chosen venue when it has one of that name.
+                                picked?.let { name -> venues.firstOrNull { it.isActive && it.name == name }?.let { viewModel.setPeopleCounterSelectedVenueId(it.id) } }
+                            }
+                        }
                         BilleterieHomeSearch(
                             volunteers = volunteers,
                             guests = guests,
@@ -156,13 +163,6 @@ fun WideBilleterieHomeScreen(
                             overlay = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        if (venueOptions.size > 1) {
-                            VenueSegments(venueOptions.map { it.displayName to (if (it.isAllOption) null else it.venueName) }, venueFilter) { picked ->
-                                venueFilter = picked
-                                // The counter follows the chosen venue when it has one of that name.
-                                picked?.let { name -> venues.firstOrNull { it.isActive && it.name == name }?.let { viewModel.setPeopleCounterSelectedVenueId(it.id) } }
-                            }
-                        }
                     }
                 }
             }
@@ -178,7 +178,7 @@ fun WideBilleterieHomeScreen(
                     )
                     BilleterieActionCard(
                         title = stringResource(Res.string.billeterie_button_guest_list),
-                        subtitle = stringResource(Res.string.billetterie_people_count, tonight.onList),
+                        subtitle = null,
                         icon = billeterieGuestListIcon(),
                         primary = false,
                         accentTile = true,
@@ -187,7 +187,7 @@ fun WideBilleterieHomeScreen(
                     )
                     if (spaces.pos) {
                         BilleterieActionCard(
-                            title = stringResource(Res.string.pos_welcome_button),
+                            title = stringResource(Res.string.billetterie_cash_desk),
                             subtitle = stringResource(Res.string.billetterie_internal_credits),
                             icon = billeteriePosIcon(),
                             primary = false,

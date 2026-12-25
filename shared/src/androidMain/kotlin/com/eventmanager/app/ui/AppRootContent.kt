@@ -807,6 +807,7 @@ actual fun AppRootContent(
                 }
             }
 
+androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.components.admin.LocalUiOpacityOverride provides com.eventmanager.app.ui.platform.AppAppearanceState.billeterieUiOpacity) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -816,6 +817,7 @@ actual fun AppRootContent(
                     style = billeterieBackgroundAnimationStyle,
                     opacity = billeterieBackgroundAnimationOpacity,
                     settingsManager = settingsManager,
+                    blur = com.eventmanager.app.ui.platform.AppAppearanceState.billeterieBlur,
                 )
 
                 when (billeterieSection) {
@@ -905,63 +907,17 @@ actual fun AppRootContent(
                     else -> {
                         val dockSyncPillToCorner =
                             isFirebaseOrgSwitcherVisible(viewModel) && !isTablet()
-                        Scaffold(
-                            containerColor = if (BackgroundAnimationStyle.isEnabled(billeterieBackgroundAnimationStyle)) {
-                                Color.Transparent
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            topBar = {
-                                CenterAlignedTopAppBar(
-                                    title = {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            Text(
-                                                text = billeterieListContext.getString(R.string.nav_guests),
-                                                style = MaterialTheme.typography.titleLarge,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false),
-                                            )
-                                            FirebaseOrgSwitcher(
-                                                viewModel = viewModel,
-                                                placement = FirebaseOrgSwitcherPlacement.TopBarTitleEnd,
-                                            )
-                                        }
-                                    },
-                                    navigationIcon = {
-                                        IconButton(onClick = { billeterieSection = "home" }) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                                contentDescription = billeterieListContext.getString(R.string.setup_back)
-                                            )
-                                        }
-                                    },
-                                    actions = {
-                                        KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
-                                        if (!dockSyncPillToCorner) {
-                                            SyncStatusPill(viewModel = viewModel)
-                                        }
-                                    },
-                                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                                        containerColor = Color.Transparent,
-                                        scrolledContainerColor = Color.Transparent,
-                                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                        actionIconContentColor = MaterialTheme.colorScheme.onSurface
-                                    )
-                                )
-                            }
-                        ) { innerPadding ->
+                        // Same header as the home and the scanner, drawn by the list itself.
+                        Box(
+                            Modifier.fillMaxSize().then(
+                                if (BackgroundAnimationStyle.isEnabled(billeterieBackgroundAnimationStyle)) Modifier
+                                else Modifier.background(MaterialTheme.colorScheme.surface)
+                            )
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(innerPadding)
+                                    .statusBarsPadding()
                             ) {
                                 val doorGuests by viewModel.guests.collectAsState()
                                 val doorVolunteers by viewModel.volunteers.collectAsState()
@@ -972,6 +928,13 @@ actual fun AppRootContent(
                                     onOpenScanner = {
                                         billeterieScannerReturnSection = "guests"
                                         billeterieSection = "scanner"
+                                    },
+                                    onBack = { billeterieSection = "home" },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp),
+                                    headerTrailing = {
+                                        FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync)
+                                        KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
+                                        if (!dockSyncPillToCorner) SyncStatusPill(viewModel = viewModel)
                                     },
                                     historyDialog = { onPick, onDismiss ->
                                         val historyJobs by viewModel.jobs.collectAsState()
@@ -1003,6 +966,7 @@ actual fun AppRootContent(
                     }
                 }
             }
+}
             }
         } else if (showCloakroom) {
             DramaticSpaceEntrance(

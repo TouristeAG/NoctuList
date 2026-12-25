@@ -92,7 +92,7 @@ fun BilleteriePhoneHomeBody(
                 )
                 if (showPos) {
                     BilleterieDestinationCard(
-                        title = stringResource(Res.string.pos_welcome_button),
+                        title = stringResource(Res.string.billetterie_cash_desk),
                         subtitle = "",
                         icon = billeteriePosIcon(),
                         accent = false,

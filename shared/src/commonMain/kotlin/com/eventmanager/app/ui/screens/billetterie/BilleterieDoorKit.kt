@@ -149,7 +149,7 @@ fun BilleterieUniqueEntryBox(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StepperButton("−", enabled = index > 0, onDark = onDark) { index-- }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    RollingNumber(people + covered, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold, color = text)
+                    RollingNumber(people + covered, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = text)
                     if (extraPeople) {
                         Text(
                             when {

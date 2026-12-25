@@ -4463,10 +4463,14 @@
     <string name="billetterie_covered_by_plus">其中 %1$d 位使用其 +%1$d，不佔入場次數</string>
     <string name="billetterie_click_camera_on">點擊此處開啟攝影機</string>
     <string name="billetterie_entered_tag">已入場</string>
-    <string name="billetterie_lists_tonight">今晚的臨時名單</string>
-    <string name="billetterie_no_lists_tonight">今晚沒有臨時名單</string>
-    <string name="billetterie_accesses_tonight">今晚的特殊通行</string>
-    <string name="billetterie_no_accesses_tonight">今晚沒有人有特殊通行</string>
+    <string name="billetterie_lists_tonight">今天的臨時名單</string>
+    <string name="billetterie_no_lists_tonight">今天沒有臨時名單</string>
+    <string name="billetterie_accesses_tonight">今天的特殊通行</string>
+    <string name="billetterie_no_accesses_tonight">今天沒有人有特殊通行</string>
     <string name="billetterie_person_one">1 人</string>
     <string name="billetterie_entered_one">1 人已入場</string>
+    <string name="billetterie_blur_description">僅柔化票務介面後面的動畫</string>
+    <string name="billetterie_ui_opacity_description">票務卡片的不透明度，與管理頁面分開</string>
+    <string name="billetterie_until_hour">直到 %1$d 點</string>
+    <string name="billetterie_cash_desk">收銀台</string>
 </resources>

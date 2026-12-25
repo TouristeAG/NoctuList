@@ -4486,10 +4486,14 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_covered_by_plus">Dont %1$d avec son +%1$d, sans entrée</string>
     <string name="billetterie_click_camera_on">Clique ici pour allumer la webcam</string>
     <string name="billetterie_entered_tag">Déjà entré·e</string>
-    <string name="billetterie_lists_tonight">Listes temporaires du soir</string>
-    <string name="billetterie_no_lists_tonight">Pas de liste temporaire ce soir</string>
-    <string name="billetterie_accesses_tonight">Accès spéciaux du soir</string>
-    <string name="billetterie_no_accesses_tonight">Personne n'a d'accès spécial ce soir</string>
+    <string name="billetterie_lists_tonight">Listes temporaires d'aujourd'hui</string>
+    <string name="billetterie_no_lists_tonight">Pas de liste temporaire aujourd'hui</string>
+    <string name="billetterie_accesses_tonight">Accès spéciaux d'aujourd'hui</string>
+    <string name="billetterie_no_accesses_tonight">Personne n'a d'accès spécial aujourd'hui</string>
     <string name="billetterie_person_one">1 personne</string>
     <string name="billetterie_entered_one">1 entré·e</string>
+    <string name="billetterie_blur_description">Adoucit l'animation derrière la Billetterie seulement</string>
+    <string name="billetterie_ui_opacity_description">Opacité des cartes de la Billetterie, à part des pages admin</string>
+    <string name="billetterie_until_hour">Jusqu'à %1$d h</string>
+    <string name="billetterie_cash_desk">Caisse</string>
 </resources>

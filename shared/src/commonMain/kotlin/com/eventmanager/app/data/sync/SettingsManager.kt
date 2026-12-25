@@ -107,6 +107,8 @@ class SettingsManager(private val storage: AppStorage) {
         const val DEFAULT_BACKGROUND_BLUR = 0.2f
         const val MIN_UI_OPACITY = 0.4f
         private const val KEY_UI_OPACITY = "ui_opacity"
+        private const val KEY_BILLETTERIE_BACKGROUND_BLUR = "billeterie_background_blur"
+        private const val KEY_BILLETTERIE_UI_OPACITY = "billeterie_ui_opacity"
         private const val KEY_BILLETTERIE_BACKGROUND_ANIMATION_STYLE = "billeterie_background_animation_style"
         private const val KEY_BILLETTERIE_BACKGROUND_ANIMATION_OPACITY = "billeterie_background_animation_opacity"
         private const val KEY_POS_BACKGROUND_ANIMATION_STYLE = "pos_background_animation_style"
@@ -2229,6 +2231,20 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun setUiOpacity(opacity: Float) {
         storage.putFloat(KEY_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
+    }
+
+    /** Blur behind the Billetterie, set apart from the admin one. */
+    fun getBilleterieBackgroundBlur(): Float = storage.getFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, DEFAULT_BACKGROUND_BLUR).coerceIn(0f, 1f)
+
+    fun setBilleterieBackgroundBlur(blur: Float) {
+        storage.putFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, blur.coerceIn(0f, 1f))
+    }
+
+    /** Opacity of the Billetterie cards and fields, set apart from the admin one. */
+    fun getBilleterieUiOpacity(): Float = storage.getFloat(KEY_BILLETTERIE_UI_OPACITY, 1f).coerceIn(MIN_UI_OPACITY, 1f)
+
+    fun setBilleterieUiOpacity(opacity: Float) {
+        storage.putFloat(KEY_BILLETTERIE_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
     }
 
     fun getBilleterieBackgroundAnimationStyle(): String {

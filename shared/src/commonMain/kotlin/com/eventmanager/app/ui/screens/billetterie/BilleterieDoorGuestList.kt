@@ -165,6 +165,10 @@ fun BilleterieDoorGuestList(
     contentPadding: PaddingValues = PaddingValues(start = 32.dp, end = 32.dp, top = 4.dp, bottom = 28.dp),
     /** The platform's past / future temporary guests window; a pick opens that person's fiche. */
     historyDialog: (@Composable (onPick: (Guest) -> Unit, onDismiss: () -> Unit) -> Unit)? = null,
+    /** Back to the Billetterie home; with it the screen draws its own header, as the home and the scanner. */
+    onBack: (() -> Unit)? = null,
+    /** Header items at the right (org switcher, keep awake, sync). */
+    headerTrailing: (@Composable () -> Unit)? = null,
 ) {
     val platformContext = LocalPlatformContext.current
     val settings = remember(platformContext) { settingsManagerFor(platformContext) }
@@ -288,12 +292,14 @@ fun BilleterieDoorGuestList(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (onBack != null) BilleterieHomeTitle(onBack, HomeSize.Desktop, stringResource(Res.string.billeterie_button_guest_list))
                         Spacer(Modifier.weight(1f))
                         if (historyDialog != null) HistoryPill { viewModel?.refreshTemporaryGuests(); historyOpen = true }
                         if (venueOptions.size > 1) {
                             VenueSegments(venueOptions.map { it.displayName to (if (it.isAllOption) null else it.venueName) }, venue) { venue = it }
                         }
                         ScannerPill(onOpenScanner)
+                        headerTrailing?.invoke()
                     }
                     Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         BilleterieSearchField(
@@ -369,6 +375,13 @@ fun BilleterieDoorGuestList(
             } else {
                 Column(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (onBack != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BilleterieHomeTitle(onBack, HomeSize.Phone, stringResource(Res.string.billeterie_button_guest_list))
+                                Spacer(Modifier.weight(1f))
+                                headerTrailing?.invoke()
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             BilleterieSearchField(
                                 value = query,
@@ -529,31 +542,12 @@ private fun CategoryPills(counts: Map<DoorCategory, Int>, category: DoorCategory
     }
 }
 
-/** The venue picker of the wide boards: a segmented pill. */
+/** The venue picker of the wide screens: the admin filter pills, with their animation. */
 @Composable
 internal fun VenueSegments(options: List<Pair<String, String?>>, venue: String?, onPick: (String?) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(adminCardColor())
-            .border(1.dp, adminBorderColor(), RoundedCornerShape(50))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (label, value) ->
-            val on = value == venue
-            Box(
-                Modifier
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(if (on) scheme.onSurface else Color.Transparent)
-                    .clickable { onPick(value) }
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) scheme.surface else scheme.onSurface)
-            }
+            AdminFilterPill(label = label, selected = value == venue, onClick = { onPick(value) }, height = 44.dp)
         }
     }
 }

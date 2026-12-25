@@ -66,12 +66,12 @@ import java.util.Locale
  * the animated background.
  */
 
-/** Card fill of the home: the admin card, never more see-through than 92 %. */
+/** Card fill of the home, following the Billetterie opacity setting. */
 @Composable
 fun billeterieHomeCardColor(): Color {
     val scheme = MaterialTheme.colorScheme
     val base = if (isDarkScheme()) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest
-    return base.copy(alpha = adminUiOpacity().coerceAtLeast(0.92f))
+    return base.copy(alpha = adminUiOpacity())
 }
 
 /** Inner tiles of the home cards, a step above the card, also nearly solid. */
@@ -79,7 +79,7 @@ fun billeterieHomeCardColor(): Color {
 fun billeterieHomeTileColor(): Color {
     val scheme = MaterialTheme.colorScheme
     val base = if (isDarkScheme()) scheme.surfaceContainerHighest else scheme.surfaceContainerLow
-    return base.copy(alpha = adminUiOpacity().coerceAtLeast(0.92f))
+    return base.copy(alpha = adminUiOpacity())
 }
 
 @Composable
@@ -113,11 +113,11 @@ fun BilleterieClockCard(settingsManager: SettingsManager, modifier: Modifier = M
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(22.dp),
     ) {
-        Text(time, style = TextStyle(fontSize = 84.sp, lineHeight = 84.sp, fontWeight = FontWeight.Black, letterSpacing = (-2).sp, fontFeatureSettings = "tnum", color = scheme.onSurface), maxLines = 1)
+        Text(time, style = androidx.compose.material3.LocalTextStyle.current + TextStyle(fontSize = 84.sp, lineHeight = 84.sp, fontWeight = FontWeight.Bold, letterSpacing = (-2).sp, fontFeatureSettings = "tnum", color = scheme.onSurface), maxLines = 1)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(date, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface, maxLines = 1)
             if (offsetHours > 0) {
-                Text(stringResource(Res.string.billetterie_evening_until, today.dayOfMonth, offsetHours), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface.copy(alpha = 0.75f), maxLines = 1)
+                Text(stringResource(Res.string.billetterie_until_hour, offsetHours), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface.copy(alpha = 0.75f), maxLines = 1)
             }
         }
     }
@@ -197,7 +197,7 @@ fun BilleterieTonightListsCard(lists: List<BilleterieTonightList>, onOpen: () ->
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text("${l.entered}", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = if (l.entered > 0) ok else scheme.onSurface)
+                            Text("${l.entered}", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (l.entered > 0) ok else scheme.onSurface)
                             Text("/ ${l.total}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface.copy(alpha = 0.7f))
                         }
                         val p = animatedProgress(if (l.total == 0) 0f else l.entered.toFloat() / l.total)
@@ -250,7 +250,7 @@ fun BilleterieCompactStatsCard(tonight: BilleterieTonight, modifier: Modifier = 
     val total = tonight.onList
     Column(modifier.billeterieHomeCard().padding(horizontal = 22.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RollingNumber(total, style = TextStyle(fontSize = 52.sp, lineHeight = 52.sp, letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.Black, color = scheme.onSurface)
+            RollingNumber(total, style = androidx.compose.material3.LocalTextStyle.current + TextStyle(fontSize = 52.sp, lineHeight = 52.sp, letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = scheme.onSurface)
             Text(stringResource(Res.string.billetterie_on_list_tonight), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface, maxLines = 1, modifier = Modifier.padding(bottom = 6.dp))
             Spacer(Modifier.weight(1f))
             if (tonight.companions > 0) {
@@ -288,7 +288,7 @@ private fun CompactFigure(value: String, label: String, dot: Color, extra: Strin
     val scheme = MaterialTheme.colorScheme
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(billeterieHomeTileColor()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(value, style = TextStyle(fontSize = 34.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum", color = scheme.onSurface))
+            Text(value, style = androidx.compose.material3.LocalTextStyle.current + TextStyle(fontSize = 34.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum", color = scheme.onSurface))
             if (extra != null) Text(extra, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = extraColor ?: scheme.onSurface.copy(alpha = 0.7f), maxLines = 1, modifier = Modifier.padding(bottom = 3.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
