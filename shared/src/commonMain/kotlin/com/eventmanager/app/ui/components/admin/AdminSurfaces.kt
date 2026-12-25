@@ -101,7 +101,10 @@ fun adminFieldColor(): Color {
  * background show through them.
  */
 @Composable
-fun adminUiOpacity(): Float = AppAppearanceState.uiOpacity
+fun adminUiOpacity(): Float = LocalUiOpacityOverride.current ?: AppAppearanceState.uiOpacity
+
+/** Set by a space with its own look (the Billetterie) so its cards follow its own opacity. */
+val LocalUiOpacityOverride = androidx.compose.runtime.compositionLocalOf<Float?> { null }
 
 /**
  * Soft shadow that lifts cards and controls off the background in light themes (dark themes rely

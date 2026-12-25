@@ -22,6 +22,9 @@ object AppAppearanceState {
     var backgroundBlur by mutableFloatStateOf(SettingsManager.DEFAULT_BACKGROUND_BLUR)
     /** Opacity of the admin cards, pills and fields (MIN_UI_OPACITY to 1). */
     var uiOpacity by mutableFloatStateOf(SettingsManager.DEFAULT_UI_OPACITY)
+    /** The same two for the Billetterie, which has its own look. */
+    var billeterieBlur by mutableFloatStateOf(0f)
+    var billeterieUiOpacity by mutableFloatStateOf(0.95f)
     /** The "Animations" setting. Read by every animated piece of the app, so a change applies at once. */
     var animations by mutableStateOf(true)
 
@@ -29,6 +32,8 @@ object AppAppearanceState {
     fun loadAdminLook(settings: SettingsManager) {
         backgroundBlur = settings.getBackgroundBlur()
         uiOpacity = settings.getUiOpacity()
+        billeterieBlur = settings.getBilleterieBackgroundBlur()
+        billeterieUiOpacity = settings.getBilleterieUiOpacity()
         animations = settings.isPageAnimationsEnabled()
     }
 

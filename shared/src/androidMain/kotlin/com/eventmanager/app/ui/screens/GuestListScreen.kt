@@ -1277,7 +1277,7 @@ fun GuestCard(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = getVenueDisplayString(guest.venueName, venues),
+                                text = getVenueDisplayString(guest.entryVenueValue(), venues),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1451,7 +1451,7 @@ private data class VolunteerAccessEntry(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TemporaryGuestsTimelineDialog(
+internal fun TemporaryGuestsTimelineDialog(
     guests: List<Guest>,
     volunteers: List<Volunteer>,
     jobs: List<Job>,

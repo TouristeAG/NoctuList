@@ -492,9 +492,6 @@ actual fun AppRootContent(
                 val syncError by viewModel.syncError.collectAsState()
                 val showSyncErrorDialog by viewModel.showSyncErrorDialog.collectAsState()
                 val isSyncing by viewModel.isSyncing.collectAsState()
-                val pendingAnnouncements by viewModel.pendingAnnouncements.collectAsState()
-                val showSendAnnouncementDialog by viewModel.showSendAnnouncementDialog.collectAsState()
-                val isAnnouncementSending by viewModel.isAnnouncementSending.collectAsState()
                 val adminSpaces by viewModel.enabledSpaces.collectAsState()
                 val adminTabs = remember(adminSpaces) { adminTabsFor(adminSpaces) }
 
@@ -1083,25 +1080,9 @@ actual fun AppRootContent(
                     }
                 )
 
-                if (showSendAnnouncementDialog) {
-                    SendAnnouncementDialog(
-                        venues = venues,
-                        isSending = isAnnouncementSending,
-                        onDismiss = { viewModel.closeSendAnnouncementDialog() },
-                        onSend = { targetVenueIds, title, message ->
-                            viewModel.sendAnnouncement(targetVenueIds, title, message)
-                        }
-                    )
-                }
-
-                // Not over the booth, left alone with the public: the announcements and the invitation wait until
-                // the booth is left.
-                pendingAnnouncements.firstOrNull()?.takeIf { !showPhotoBooth }?.let { announcement ->
-                    AnnouncementPopup(
-                        announcement = announcement,
-                        onDismiss = { viewModel.dismissCurrentAnnouncement() }
-                    )
-                }
+                // Annonces: the panel, the send window, the cards and the toast. Not over the booth, left alone
+                // with the public: the cards and the invitation wait until the booth is left.
+                com.eventmanager.app.ui.components.announcements.AnnouncementsHost(viewModel, compact = false, hidden = showPhotoBooth)
 
                 // Join an org an admin added for every device of this org.
                 if (!showPhotoBooth) com.eventmanager.app.ui.components.FirebaseOrgInvitationHost(viewModel)
@@ -1264,12 +1245,14 @@ private fun DesktopBilleterieFlow(
         }
     }
 
+androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.components.admin.LocalUiOpacityOverride provides com.eventmanager.app.ui.platform.AppAppearanceState.billeterieUiOpacity) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         AppBackgroundAnimation(
             style = backgroundAnimationStyle,
             opacity = backgroundAnimationOpacity,
             settingsManager = settingsManager,
             isDesktop = true,
+            blur = com.eventmanager.app.ui.platform.AppAppearanceState.billeterieBlur,
         )
         when (section) {
             BilleterieSection.Home.name -> {
@@ -1303,6 +1286,10 @@ private fun DesktopBilleterieFlow(
                     onBack = { section = scannerReturnSection },
                     onConfirmEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
                     viewModel = viewModel,
+                    onOpenFiche = { match ->
+                        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingFiche.match = match
+                        section = BilleterieSection.GuestList.name
+                    },
                 )
             }
             BilleterieSection.Pos.name -> {
@@ -1317,57 +1304,50 @@ private fun DesktopBilleterieFlow(
                 )
             }
             else -> {
-                Scaffold(
-                    containerColor = if (BackgroundAnimationStyle.isEnabled(backgroundAnimationStyle)) {
-                        Color.Transparent
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                    topBar = {
-                        TopAppBar(
-                            title = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(stringResource(Res.string.nav_guests))
-                                    FirebaseOrgSwitcher(
-                                        viewModel = viewModel,
-                                        placement = FirebaseOrgSwitcherPlacement.TopBarTitleEnd,
-                                    )
-                                }
-                            },
-                            navigationIcon = {
-                                IconButton(onClick = { section = BilleterieSection.Home.name }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
-                                }
-                            },
-                            actions = {
-                                KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
-                            },
-                        )
-                    }
-                ) { padding ->
-                    Box(Modifier.padding(padding).fillMaxSize()) {
-                        DesktopGuestListWithViewModel(viewModel, readOnly = true)
-                        FloatingActionButton(
-                            onClick = {
+                // Same header as the home and the scanner: back circle and title, then the
+                // list's own buttons, the org switcher and keep awake, on one line.
+                Box(
+                    Modifier.fillMaxSize().then(
+                        if (BackgroundAnimationStyle.isEnabled(backgroundAnimationStyle)) Modifier
+                        else Modifier.background(MaterialTheme.colorScheme.surface)
+                    )
+                ) {
+                    run {
+                        val doorGuests by viewModel.guests.collectAsState()
+                        val doorVolunteers by viewModel.volunteers.collectAsState()
+                        com.eventmanager.app.ui.screens.billetterie.BilleterieDoorGuestList(
+                            guests = doorGuests,
+                            volunteers = doorVolunteers,
+                            viewModel = viewModel,
+                            onOpenScanner = {
                                 scannerReturnSection = BilleterieSection.GuestList.name
                                 section = BilleterieSection.Scanner.name
                             },
-                            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.QrCodeScanner,
-                                contentDescription = stringResource(Res.string.billeterie_button_scanner)
-                            )
-                        }
+                            onBack = { section = BilleterieSection.Home.name },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 32.dp, end = 32.dp, top = 18.dp, bottom = 28.dp),
+                            headerTrailing = {
+                                FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync)
+                                KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
+                            },
+                            historyDialog = { onPick, onDismiss ->
+                                val historyContext = com.eventmanager.app.platform.LocalPlatformContext.current
+                                val historyOffset = remember(historyContext) { com.eventmanager.app.data.sync.settingsManagerFor(historyContext).getDateChangeOffsetHours() }
+                                com.eventmanager.app.ui.screens.DesktopTemporaryGuestsTimelineDialog(
+                                    guests = doorGuests,
+                                    zone = com.eventmanager.app.ui.utils.GuestListDefaultZoneId,
+                                    offsetHours = historyOffset,
+                                    onGuestClick = onPick,
+                                    onDismiss = onDismiss,
+                                    temporaryFeaturesEnabled = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel).enabled,
+                                )
+                            },
+                        )
                     }
                 }
             }
         }
     }
+}
 }
 
 @Composable

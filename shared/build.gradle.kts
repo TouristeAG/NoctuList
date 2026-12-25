@@ -377,3 +377,9 @@ kotlin.sourceSets.all {
         optIn("androidx.compose.animation.ExperimentalAnimationApi")
     }
 }
+
+// Desktop settings live in java.util.prefs, shared by every SettingsManager of the JVM. Tests get
+// their own node so they never write into the installed app's settings on the developer's Mac.
+tasks.withType<Test>().configureEach {
+    systemProperty("noctulist.prefsNode", "com/eventmanager/app/noctulist-unit-tests")
+}

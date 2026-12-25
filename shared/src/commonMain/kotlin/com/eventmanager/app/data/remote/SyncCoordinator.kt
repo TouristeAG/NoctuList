@@ -127,8 +127,8 @@ class SyncCoordinator(
             else -> backend.updatePeopleCounter(venue, count)
         }
     }
-    suspend fun sendVenueAnnouncement(venueIds: List<Long>, title: String, message: String) =
-        activeBackend().sendVenueAnnouncement(venueIds, title, message)
+    suspend fun sendVenueAnnouncement(venueIds: List<Long>, title: String, message: String, sentAt: Long) =
+        activeBackend().sendVenueAnnouncement(venueIds, title, message, sentAt)
 
     suspend fun announceInstitutionBackendMigration(announcement: InstitutionBackendAnnouncement) {
         // Dual announce: write on both backends when available

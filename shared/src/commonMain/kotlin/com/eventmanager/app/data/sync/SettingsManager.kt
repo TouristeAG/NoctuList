@@ -109,6 +109,8 @@ class SettingsManager(private val storage: AppStorage) {
         const val DEFAULT_UI_OPACITY = 0.95f
         const val MIN_UI_OPACITY = 0.4f
         private const val KEY_UI_OPACITY = "ui_opacity"
+        private const val KEY_BILLETTERIE_BACKGROUND_BLUR = "billeterie_background_blur"
+        private const val KEY_BILLETTERIE_UI_OPACITY = "billeterie_ui_opacity"
         private const val KEY_BILLETTERIE_BACKGROUND_ANIMATION_STYLE = "billeterie_background_animation_style"
         private const val KEY_BILLETTERIE_BACKGROUND_ANIMATION_OPACITY = "billeterie_background_animation_opacity"
         private const val KEY_POS_BACKGROUND_ANIMATION_STYLE = "pos_background_animation_style"
@@ -154,6 +156,9 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_APP_ICON_AUTO_ADAPT = "app_icon_auto_adapt"
         private const val KEY_PEOPLE_COUNTER_VISIBLE = "people_counter_visible"
         private const val KEY_BILLETERIE_CLOCK_VISIBLE = "billeterie_clock_visible"
+        private const val KEY_BILLETERIE_AUTO_RETURN_SECONDS = "billeterie_auto_return_seconds"
+        /** Choices of "Retour automatique au scanner"; 0 = never. */
+        val BILLETERIE_AUTO_RETURN_CHOICES = listOf(0, 3, 4, 6)
         private const val KEY_APP_DEVICE_NANOID = "app_device_nano_id"
         private const val KEY_PEOPLE_COUNTER_SELECTED_VENUE_ID = "people_counter_selected_venue_id"
         /** @deprecated Migrated into [KEY_PEOPLE_COUNTER_PRIORITY_VENUE_IDS]. */
@@ -197,6 +202,9 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED = "announcements_non_admin_send_enabled"
         private const val KEY_CATEGORY_ANNOUNCEMENTS_EXPANDED = "category_announcements_expanded"
         private const val KEY_ANNOUNCEMENTS_LAST_SEEN_TIMESTAMPS = "announcements_last_seen_timestamps"
+        private const val KEY_ANNOUNCEMENTS_SOUND_ENABLED = "announcements_sound_enabled"
+        private const val KEY_ANNOUNCEMENTS_READ_IDS = "announcements_read_ids"
+        private const val KEY_ANNOUNCEMENT_QUICK_MESSAGES = "announcement_quick_messages"
 
         // Email Settings Keys
         private const val KEY_EMAIL_SUBJECT = "email_qr_subject"
@@ -1777,6 +1785,8 @@ class SettingsManager(private val storage: AppStorage) {
                 storage.getString(KEY_POS_SUBCATEGORIES, "") ?: ""
             InstitutionSettingsKeys.RANK_NAMES ->
                 storage.getString(KEY_RANK_NAMES, "") ?: ""
+            InstitutionSettingsKeys.ANNOUNCEMENT_QUICK_MESSAGES ->
+                storage.getString(KEY_ANNOUNCEMENT_QUICK_MESSAGES, "") ?: ""
             InstitutionSettingsKeys.TEMP_GUEST_VENUE_ACCESSES ->
                 storage.getString(KEY_TEMP_GUEST_VENUE_ACCESSES, "") ?: ""
             InstitutionSettingsKeys.TEMP_GUEST_CREDITS_ENABLED ->
@@ -1944,6 +1954,13 @@ class SettingsManager(private val storage: AppStorage) {
                 storage.putBoolean(
                     KEY_ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED,
                     value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.ANNOUNCEMENT_QUICK_MESSAGES ->
+                storage.putString(
+                    KEY_ANNOUNCEMENT_QUICK_MESSAGES,
+                    com.eventmanager.app.data.announcements.AnnouncementQuickMessages.decode(value)
+                        ?.let { com.eventmanager.app.data.announcements.AnnouncementQuickMessages.encode(it) }
+                        .orEmpty(),
                 )
             InstitutionSettingsKeys.RANK_NAMES -> {
                 storage.putString(KEY_RANK_NAMES, CustomRankNames.encode(CustomRankNames.decode(value)))
@@ -2268,6 +2285,20 @@ class SettingsManager(private val storage: AppStorage) {
 
     fun setUiOpacity(opacity: Float) {
         storage.putFloat(KEY_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
+    }
+
+    /** Blur behind the Billetterie, set apart from the admin one. */
+    fun getBilleterieBackgroundBlur(): Float = storage.getFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, 0f).coerceIn(0f, 1f)
+
+    fun setBilleterieBackgroundBlur(blur: Float) {
+        storage.putFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, blur.coerceIn(0f, 1f))
+    }
+
+    /** Opacity of the Billetterie cards and fields, set apart from the admin one. */
+    fun getBilleterieUiOpacity(): Float = storage.getFloat(KEY_BILLETTERIE_UI_OPACITY, 0.95f).coerceIn(MIN_UI_OPACITY, 1f)
+
+    fun setBilleterieUiOpacity(opacity: Float) {
+        storage.putFloat(KEY_BILLETTERIE_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
     }
 
     fun getBilleterieBackgroundAnimationStyle(): String {
@@ -2667,6 +2698,17 @@ class SettingsManager(private val storage: AppStorage) {
         storage.putBoolean(KEY_BILLETERIE_CLOCK_VISIBLE, visible)
     }
 
+    /**
+     * Seconds before a final verdict (nothing left to do) goes back to the scanner by itself.
+     * 0 keeps the verdict until "Scanner suivant" is pressed.
+     */
+    fun getBilleterieAutoReturnSeconds(): Int =
+        storage.getInt(KEY_BILLETERIE_AUTO_RETURN_SECONDS, 0).takeIf { it in BILLETERIE_AUTO_RETURN_CHOICES } ?: 0
+
+    fun setBilleterieAutoReturnSeconds(seconds: Int) {
+        storage.putInt(KEY_BILLETERIE_AUTO_RETURN_SECONDS, seconds)
+    }
+
     /** Stable per-installation ID used for people-counter writer arbitration on Google Sheets. */
     fun getOrCreatePersistentDeviceId(): String {
         val existing = storage.getString(KEY_APP_DEVICE_NANOID, "").trim()
@@ -2773,6 +2815,39 @@ class SettingsManager(private val storage: AppStorage) {
     fun setAnnouncementsNonAdminSendEnabled(enabled: Boolean) {
         storage.putBoolean(KEY_ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED, enabled)
         touchInstitutionSettingLastModified(InstitutionSettingsKeys.ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED)
+    }
+
+    /** Sound and vibration when an announcement card appears. This device only, on by default. */
+    fun isAnnouncementsSoundEnabled(): Boolean = storage.getBoolean(KEY_ANNOUNCEMENTS_SOUND_ENABLED, true)
+
+    fun setAnnouncementsSoundEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_ANNOUNCEMENTS_SOUND_ENABLED, enabled)
+    }
+
+    /** Announcements read on this device, with their send time, for two days. */
+    fun getAnnouncementReadIds(): Map<String, Long> =
+        com.eventmanager.app.data.announcements.AnnouncementReadIds.decode(
+            storage.getStringSet(KEY_ANNOUNCEMENTS_READ_IDS, emptySet()) ?: emptySet(),
+        )
+
+    fun markAnnouncementRead(id: String, sentAt: Long) {
+        val ids = com.eventmanager.app.data.announcements.AnnouncementReadIds
+        val next = ids.prune(getAnnouncementReadIds() + (id to sentAt), System.currentTimeMillis())
+        storage.putStringSet(KEY_ANNOUNCEMENTS_READ_IDS, ids.encode(next))
+    }
+
+    /** Quick messages of the organisation; null until an admin edited them (the default list shows). */
+    fun getAnnouncementQuickMessages(): List<String>? =
+        com.eventmanager.app.data.announcements.AnnouncementQuickMessages.decode(
+            storage.getString(KEY_ANNOUNCEMENT_QUICK_MESSAGES, "") ?: "",
+        )
+
+    fun setAnnouncementQuickMessages(messages: List<String>) {
+        storage.putString(
+            KEY_ANNOUNCEMENT_QUICK_MESSAGES,
+            com.eventmanager.app.data.announcements.AnnouncementQuickMessages.encode(messages),
+        )
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ANNOUNCEMENT_QUICK_MESSAGES)
     }
 
     fun isCategoryAnnouncementsExpanded(): Boolean {

@@ -32,6 +32,7 @@ actual fun BilleterieScannerScreen(
     onBack: () -> Unit,
     onConfirmEntry: (Job, Int) -> Unit,
     viewModel: com.eventmanager.app.ui.viewmodel.EventManagerViewModel?,
+    onOpenFiche: ((com.eventmanager.app.ui.components.ScannerMatch) -> Unit)?,
 ) {
     val platformContext = LocalPlatformContext.current
     val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
@@ -40,7 +41,11 @@ actual fun BilleterieScannerScreen(
 
     var scanResult by remember { mutableStateOf<BilleterieScanResult?>(null) }
     var ticketConfirmed by remember { mutableStateOf(false) }
-    var cameraEnabled by remember { mutableStateOf(false) }
+    // The webcam stays on between scans and when coming back to the scanner, until turned off.
+    var cameraEnabled by remember { mutableStateOf(com.eventmanager.app.ui.screens.billetterie.BilleterieCameraMemory.on) }
+    LaunchedEffect(cameraEnabled) { com.eventmanager.app.ui.screens.billetterie.BilleterieCameraMemory.on = cameraEnabled }
+    // A scan ends the webcam session; a new key starts the next one when the camera stays on.
+    var cameraSession by remember { mutableStateOf(0) }
     var isReaderBusy by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var duplicateUidMatches by remember { mutableStateOf<List<NfcUidMatchOption>>(emptyList()) }
@@ -105,7 +110,6 @@ actual fun BilleterieScannerScreen(
                         benefitStatus = benefitStatus,
                     )
                 }
-                cameraEnabled = false
                 ticketConfirmed = false
             }
             is ScannerMatch.GuestMatch -> {
@@ -121,16 +125,19 @@ actual fun BilleterieScannerScreen(
                             ),
                             alreadyValidated = guest.temporaryEntryValidated,
                         )
-                        cameraEnabled = false
                     }
                     guest.isTemporaryGuest -> errorMessage = noMatchMsg
                     else -> {
                         scanResult = BilleterieScanResult.GuestFound(guest)
-                        cameraEnabled = false
                     }
                 }
             }
         }
+    }
+
+    // A name chosen on the home screen or in the Guest List opens here as if scanned.
+    LaunchedEffect(Unit) {
+        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.take()?.let { resolveScanMatch(it) }
     }
 
     fun handlePayload(raw: String) {
@@ -188,7 +195,7 @@ actual fun BilleterieScannerScreen(
     fun resetForNextScan() {
         scanResult = null
         ticketConfirmed = false
-        cameraEnabled = false
+        cameraSession++
         errorMessage = null
     }
 
@@ -222,6 +229,10 @@ actual fun BilleterieScannerScreen(
         DesktopBilleterieScanningScreen(
             onBack = onBack,
             viewModel = viewModel,
+            volunteers = volunteers,
+            guests = guests,
+            includeTemporaryGuests = temporaryFeatures.enabled,
+            onPickName = { match -> onOpenFiche?.invoke(match) ?: resolveScanMatch(match) },
             cameraEnabled = cameraEnabled,
             onToggleCamera = { cameraEnabled = !cameraEnabled },
             errorMessage = errorMessage,
@@ -229,11 +240,15 @@ actual fun BilleterieScannerScreen(
             nfcReaderLabel = readerLabel,
             nfcReaderBusy = isReaderBusy,
             cameraPreview = {
+                key(cameraSession) {
                 DesktopWebcamQrScanView(
                     modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                    fill = true,
+                    showControls = false,
                     onQrDetected = { payload ->
-                        cameraEnabled = false
                         handlePayload(payload)
+                        // An unknown code: scan again with the camera still on.
+                        if (scanResult == null) cameraSession++
                     },
                     onError = { msg ->
                         cameraEnabled = false
@@ -241,6 +256,7 @@ actual fun BilleterieScannerScreen(
                     },
                     onCancel = { cameraEnabled = false },
                 )
+                }
             },
         )
     }

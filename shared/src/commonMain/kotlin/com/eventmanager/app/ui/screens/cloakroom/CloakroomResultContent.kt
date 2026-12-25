@@ -222,7 +222,7 @@ private fun CloakroomNumber(number: Int, digitHeight: Dp, struck: Boolean, modif
         Text(
             text = text,
             color = Color.White,
-            style = TextStyle(
+            style = androidx.compose.material3.LocalTextStyle.current + TextStyle(
                 fontSize = fontSize,
                 lineHeight = fontSize * NUMBER_LINE_HEIGHT_EM,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),

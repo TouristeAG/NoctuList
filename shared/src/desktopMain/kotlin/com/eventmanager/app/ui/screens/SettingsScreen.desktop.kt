@@ -644,7 +644,8 @@ actual fun SettingsScreen(
             }
         }
 
-        if (variant == SettingsScreenVariant.Full || variant == SettingsScreenVariant.BilleterieBasic || variant == SettingsScreenVariant.PosBasic) {
+        // E-mail settings belong to the admin only, not to the POS or Billetterie.
+        if (variant == SettingsScreenVariant.Full) {
             DesktopSettingsCategory(
             section = DesktopSettingsNav.Email,
             selectedSection = selectedSection,
@@ -1309,6 +1310,10 @@ actual fun SettingsScreen(
                         settingsManager.setBilleterieClockVisible(it)
                     }
                 )
+                com.eventmanager.app.ui.screens.billetterie.BilleterieAutoReturnSetting(
+                    settingsManager = settingsManager,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
             }
 
             if (variant == SettingsScreenVariant.Full) {
@@ -1348,6 +1353,13 @@ actual fun SettingsScreen(
                 } else {
                     null
                 },
+                quickMessages = viewModel.announcementQuickMessages.collectAsState().value,
+                onQuickMessagesChange = if (variant == SettingsScreenVariant.Full) {
+                    { messages -> viewModel.setAnnouncementQuickMessages(messages) }
+                } else {
+                    null
+                },
+                onChanged = { viewModel.refreshAnnouncementSettings() },
             )
         }
 

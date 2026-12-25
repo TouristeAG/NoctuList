@@ -2392,6 +2392,7 @@ actual fun SettingsScreen(
                     settingsManager = settingsManager,
                     activeVenues = activeAnnouncementsVenues,
                     mode = com.eventmanager.app.ui.components.AnnouncementsSettingsMode.Standard,
+                    onChanged = { viewModel.refreshAnnouncementSettings() },
                 )
             }
             Spacer(modifier = Modifier.height(24.dp))
@@ -2684,9 +2685,9 @@ actual fun SettingsScreen(
             }
         }
 
-        // The cloakroom keeps to its own rows, the reader, announcements, localization and app info.
-        if (!variant.keepsToOwnRows) {
-        // Email Settings Category (admin + Billeterie — Gmail API & templates for volunteer QR emails)
+        // E-mail settings belong to the admin only, not to the POS, Billetterie, cloakroom or PhotoBooth.
+        if (variant == SettingsScreenVariant.Full) {
+        // Email Settings Category (Gmail API & templates for volunteer QR emails)
         SettingsPageSlot(
             target = SettingsNavTarget(SettingsPageId.Email, null),
             title = context.getString(R.string.settings_category_email),
@@ -3216,6 +3217,9 @@ actual fun SettingsScreen(
                                 }
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        com.eventmanager.app.ui.screens.billetterie.BilleterieAutoReturnSetting(settingsManager = settingsManager)
                     }
                     
                     Spacer(modifier = Modifier.height(16.dp))
@@ -3306,6 +3310,13 @@ actual fun SettingsScreen(
                 } else {
                     null
                 },
+                quickMessages = viewModel.announcementQuickMessages.collectAsState().value,
+                onQuickMessagesChange = if (variant == SettingsScreenVariant.Full) {
+                    { messages -> viewModel.setAnnouncementQuickMessages(messages) }
+                } else {
+                    null
+                },
+                onChanged = { viewModel.refreshAnnouncementSettings() },
             )
         }
 

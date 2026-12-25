@@ -84,7 +84,7 @@ fun buildSettingsNav(input: SettingsNavInput): List<SettingsNavGroup> {
             SettingsPageId.PhotoBooth, SettingsPageId.Localization, SettingsPageId.About,
         )
         SettingsScreenVariant.BilleterieBasic, SettingsScreenVariant.PosBasic -> flat(
-            SettingsPageId.Appearance, SettingsPageId.Email, SettingsPageId.ExternalReader,
+            SettingsPageId.Appearance, SettingsPageId.ExternalReader,
             SettingsPageId.Announcements, SettingsPageId.Localization, SettingsPageId.About,
         )
         SettingsScreenVariant.Full -> fullNav(input)

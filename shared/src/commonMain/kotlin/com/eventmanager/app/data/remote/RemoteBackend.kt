@@ -56,5 +56,11 @@ interface RemoteBackend {
     suspend fun afterVolunteerGuestListRecalcNeeded()
 
     suspend fun updatePeopleCounter(venue: VenueEntity, count: Int)
-    suspend fun sendVenueAnnouncement(venueIds: List<Long>, title: String, message: String)
+    /** The one-slot copy in the venues that old versions read. [sentAt] matches the announcement document. */
+    suspend fun sendVenueAnnouncement(
+        venueIds: List<Long>,
+        title: String,
+        message: String,
+        sentAt: Long = System.currentTimeMillis(),
+    )
 }

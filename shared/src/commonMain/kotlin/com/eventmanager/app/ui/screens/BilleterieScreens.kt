@@ -33,7 +33,6 @@ import com.eventmanager.app.ui.components.StatCardV2
 import com.eventmanager.app.ui.components.SyncStatusPill
 import com.eventmanager.app.ui.components.BackgroundAnimationStyle
 import com.eventmanager.app.ui.components.DashboardClockCard
-import com.eventmanager.app.ui.components.SendAnnouncementButton
 import com.eventmanager.app.ui.components.billeterieBackgroundAwareContainerColor
 import com.eventmanager.app.ui.components.billeterieBackgroundAwareTopAppBarColors
 import com.eventmanager.app.ui.components.posBackgroundAwareContainerColor
@@ -67,38 +66,12 @@ fun BilleterieHomeScreen(
         zone = guestListZone,
         offsetHours = dateChangeOffsetHours
     )
-    val announcementsSendEnabled by viewModel.announcementsBilleterieSendEnabled.collectAsState()
 
     LaunchedEffect(isPeopleCounterVisible) {
         if (isPeopleCounterVisible) {
             viewModel.refreshVenuesForPeopleCounterQuietly()
         }
     }
-
-    val (permanentGuestCount, temporaryGuestCount) = remember(guests, guestListEffectiveToday) {
-        var permanent = 0
-        var temporary = 0
-        guests.forEach { guest ->
-            when {
-                guest.isTemporaryGuest -> {
-                    val ts = guest.temporaryEventDate ?: return@forEach
-                    val eventDate = java.time.Instant.ofEpochMilli(ts)
-                        .atZone(guestListZone)
-                        .toLocalDate()
-                    if (eventDate == guestListEffectiveToday) temporary++
-                }
-                guest.isVolunteerBenefit -> { }
-                else -> permanent++
-            }
-        }
-        permanent to temporary
-    }
-
-    val volunteersOnList = remember(guests) {
-        guests.count { it.isVolunteerBenefit }
-    }
-
-    val totalWithoutInvites = permanentGuestCount + temporaryGuestCount + volunteersOnList
 
     val billeterieBackgroundStyle = rememberBilleterieBackgroundAnimationStyle(settingsManager)
     val billeterieBackgroundEnabled = BackgroundAnimationStyle.isEnabled(billeterieBackgroundStyle)
@@ -120,6 +93,7 @@ fun BilleterieHomeScreen(
                             placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync,
                         )
                     }
+                    com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.TICKETING)
                     KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
                     SyncStatusPill(viewModel = viewModel)
                     IconButton(onClick = onOpenSettings) {
@@ -134,141 +108,41 @@ fun BilleterieHomeScreen(
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(dashboardScrollState)
-                .padding(if (isPhone) 16.dp else 24.dp),
-            verticalArrangement = Arrangement.spacedBy(
-                when {
-                    isPeopleCounterVisible && isPhone -> 8.dp
-                    isPeopleCounterVisible -> 10.dp
-                    isPhone -> 12.dp
-                    else -> 16.dp
-                }
-            )
-        ) {
-            if (isClockVisible) {
-                DashboardClockCard(
-                    settingsManager = settingsManager,
-                    isPhone = isPhone,
-                    trailingContent = if (isPhone) {
-                        {
-                            FirebaseOrgSwitcher(
-                                viewModel = viewModel,
-                                placement = FirebaseOrgSwitcherPlacement.DashboardClockRow,
-                                allowAllOrgsOption = true,
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                )
-            } else if (isPhone) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(dashboardScrollState)
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 FirebaseOrgSwitcher(
                     viewModel = viewModel,
                     placement = FirebaseOrgSwitcherPlacement.BilleterieContent,
                 )
-            }
-
-            val compactStats = isPeopleCounterVisible
-            val statSpacing = if (compactStats) {
-                if (isPhone) 8.dp else 10.dp
-            } else {
-                if (isPhone) 12.dp else 16.dp
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(statSpacing)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(statSpacing)
-                ) {
-                    StatCardV2(
-                        title = stringResource(Res.string.billeterie_stat_permanent_guests),
-                        value = permanentGuestCount.toString(),
-                        icon = Icons.Default.Person,
-                        modifier = Modifier.weight(1f),
-                        isPhone = isPhone,
-                        compact = compactStats,
-                    )
-                    StatCardV2(
-                        title = stringResource(Res.string.billeterie_stat_temporary_guests_today),
-                        value = temporaryGuestCount.toString(),
-                        icon = Icons.Default.Event,
-                        modifier = Modifier.weight(1f),
-                        isPhone = isPhone,
-                        compact = compactStats,
+                if (isClockVisible) {
+                    com.eventmanager.app.ui.screens.billetterie.BilleterieClock(
+                        settingsManager,
+                        com.eventmanager.app.ui.screens.billetterie.HomeSize.Phone,
                     )
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(statSpacing)
-                ) {
-                    StatCardV2(
-                        title = stringResource(Res.string.billeterie_stat_volunteers_on_list),
-                        value = volunteersOnList.toString(),
-                        icon = Icons.Default.Group,
-                        modifier = Modifier.weight(1f),
-                        isPhone = isPhone,
-                        compact = compactStats,
-                    )
-                    StatCardV2(
-                        title = stringResource(Res.string.billeterie_stat_total_without_invites),
-                        value = totalWithoutInvites.toString(),
-                        icon = Icons.Default.Star,
-                        modifier = Modifier.weight(1f),
-                        isPhone = isPhone,
-                        compact = compactStats,
-                    )
+                val tonight = remember(guests, guestListEffectiveToday) {
+                    com.eventmanager.app.ui.screens.billetterie.billeterieTonight(guests, guestListZone, guestListEffectiveToday)
                 }
-            }
-
-            Spacer(modifier = Modifier.height(if (compactStats) 4.dp else 8.dp))
-
-            Button(
-                onClick = onOpenGuestList,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 16.dp)
-            ) {
-                Icon(Icons.Default.List, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.billeterie_button_guest_list), fontWeight = FontWeight.SemiBold)
-            }
-
-            OutlinedButton(
-                onClick = onOpenScanner,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 16.dp)
-            ) {
-                Icon(Icons.Default.QrCodeScanner, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.billeterie_button_scanner), fontWeight = FontWeight.SemiBold)
-            }
-
-            if (spaces.pos) {
-                OutlinedButton(
-                    onClick = onOpenPos,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 16.dp)
-                ) {
-                    Icon(Icons.Default.PointOfSale, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.pos_welcome_button), fontWeight = FontWeight.SemiBold)
-                }
-            }
-
-            if (isPeopleCounterVisible) {
-                PeopleCounter(isPhone = isPhone, viewModel = viewModel)
-            }
-
-            if (announcementsSendEnabled) {
-                SendAnnouncementButton(
-                    isPhone = isPhone,
-                    onClick = { viewModel.openSendAnnouncementDialog() },
+                com.eventmanager.app.ui.screens.billetterie.BilleteriePhoneHomeBody(
+                    tonight = tonight,
+                    viewModel = viewModel,
+                    volunteers = viewModel.volunteers.collectAsState().value,
+                    guests = guests,
+                    includeTemporary = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel).enabled,
+                    showPos = spaces.pos,
+                    showCounter = isPeopleCounterVisible,
+                    onOpenGuestList = onOpenGuestList,
+                    onOpenPos = onOpenPos,
                 )
             }
+            com.eventmanager.app.ui.screens.billetterie.BilleteriePhoneScannerBar(onOpenScanner)
         }
     }
 }

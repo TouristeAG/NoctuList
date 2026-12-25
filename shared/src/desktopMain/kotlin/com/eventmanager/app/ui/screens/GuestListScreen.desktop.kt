@@ -813,7 +813,7 @@ private fun GuestListRow(
                     }
                 } else {
                     Text(
-                        "${getVenueDisplayString(guest.venueName, venues)} • ${stringResource(Res.string.invitations_text, guest.invitations)}",
+                        "${getVenueDisplayString(guest.entryVenueValue(), venues)} • ${stringResource(Res.string.invitations_text, guest.invitations)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -849,7 +849,7 @@ private fun GuestListRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DesktopTemporaryGuestsTimelineDialog(
+internal fun DesktopTemporaryGuestsTimelineDialog(
     guests: List<Guest>,
     zone: java.time.ZoneId,
     offsetHours: Int,
