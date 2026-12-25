@@ -33,19 +33,27 @@ class TypographyGuardTest {
     private val monospaceAllowed = listOf("CopyableTerminalBlock.kt", "setup/StepCard.kt", "AppInfoComponents.kt")
     private val rawStyleAllowed = listOf("theme/", "guestlistpdf/", "certificate/", "richdoc/", "CopyableTerminalBlock.kt")
 
-    private val literalSize = Regex("""fontSize\s*=.*\b\d+(\.\d+)?\.sp""")
-    private val rawTextStyle = Regex("""(?<![\w.])TextStyle\(""")
+    private val literalSize = Regex("""fontSize\s*=.*\b\d+(\.\d+)?\.sp|TextUnit\(\s*\d""")
+    private val rawTextStyle = Regex("""(?<![\w])TextStyle\(""")
+    private val heavyWeight = Regex("""FontWeight\.(ExtraBold|Black|W800|W900)\b|FontWeight\(\s*[89]00\s*\)""")
     private val mergedTextStyle = Regex("""(\+\s*|merge\(\s*)TextStyle\(""")
 
     private fun sources(): List<Pair<String, List<String>>> {
         val base = listOf(File("src"), File("shared/src")).firstOrNull { File(it, "commonMain").isDirectory }
             ?: fail("Source folder not found from ${File(".").absolutePath}")
-        val roots = listOf("commonMain", "desktopMain", "androidMain").map { File(base, it) }.filter { it.isDirectory }
-        return roots.flatMap { root ->
+        val roots = listOf("commonMain", "desktopMain", "androidMain").map { File(base, it) }
+        roots.forEach { assertTrue(it.isDirectory, "Missing source root ${it.path}") }
+        val files = roots.flatMap { root ->
             root.walkTopDown().filter { it.isFile && it.extension == "kt" }.map { file ->
-                file.invariantSeparatorsPath to file.readLines()
+                // A size written on the line after `fontSize =` is read as part of that line.
+                val lines = file.readLines()
+                file.invariantSeparatorsPath to lines.mapIndexed { i, line ->
+                    if (line.trimEnd().endsWith("fontSize =") && i + 1 < lines.size) line + " " + lines[i + 1].trim() else line
+                }
             }.toList()
         }
+        assertTrue(files.size >= 300, "Only ${files.size} source files found: the guard would check nothing")
+        return files
     }
 
     private fun violations(check: (path: String, line: String) -> Boolean): List<String> =
@@ -77,7 +85,7 @@ class TypographyGuardTest {
     fun noWeightAboveBold() = assertNone(
         "FontWeight.ExtraBold / Black outside the logo and PhotoBooth",
         violations { path, line ->
-            (line.contains("FontWeight.ExtraBold") || line.contains("FontWeight.Black")) &&
+            heavyWeight.containsMatchIn(line) &&
                 !allowed(path, listOf("WideWelcomeContent.kt", "AppStartupSplash.kt", "photobooth/", "guestlistpdf/", "certificate/", "richdoc/"))
         },
     )
@@ -96,4 +104,15 @@ class TypographyGuardTest {
                 !line.trimStart().startsWith("import ") && !allowed(path, rawStyleAllowed)
         },
     )
+
+    @Test
+    fun patternsCatchTheKnownBypasses() {
+        assertTrue(literalSize.containsMatchIn("fontSize = 14.sp"))
+        assertTrue(literalSize.containsMatchIn("style = x.copy(fontSize = 18.sp)"))
+        assertTrue(literalSize.containsMatchIn("val s = TextUnit(18f, TextUnitType.Sp)"))
+        assertTrue(rawTextStyle.containsMatchIn("style = androidx.compose.ui.text.TextStyle("))
+        assertTrue(heavyWeight.containsMatchIn("fontWeight = FontWeight.W900"))
+        assertTrue(heavyWeight.containsMatchIn("fontWeight = FontWeight(800)"))
+        assertTrue(!heavyWeight.containsMatchIn("fontWeight = FontWeight.Bold"))
+    }
 }

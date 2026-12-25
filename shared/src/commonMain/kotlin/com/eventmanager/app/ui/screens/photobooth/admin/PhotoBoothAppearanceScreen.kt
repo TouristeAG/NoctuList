@@ -380,7 +380,8 @@ internal fun PhotoBoothAppearanceContent(
 private fun Header(compact: Boolean, canEdit: Boolean, changed: Boolean, onBack: () -> Unit, onSave: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PageBackButton(onBack)
-        PageTitleText(stringResource(Res.string.photobooth_appearance_title), compact = compact, modifier = Modifier.weight(1f))
+        // A phone has the save button beside the title: the title may take two lines.
+        PageTitleText(stringResource(Res.string.photobooth_appearance_title), compact = compact, modifier = Modifier.weight(1f), maxLines = 2)
         if (canEdit) {
             Button(onClick = onSave, enabled = changed) { Text(stringResource(Res.string.save)) }
         }

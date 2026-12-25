@@ -201,7 +201,7 @@ fun getPhonePortraitCardPadding(): Dp {
 
 @Composable
 fun getPhonePortraitTypography(): TextStyle {
-    return MaterialTheme.typography.titleLarge
+    return MaterialTheme.typography.titleMedium
 }
 
 @Composable

@@ -113,16 +113,20 @@ fun defaultCompactHeader(): Boolean =
 
 /** Title of a page: headlineMedium on wide screens, titleLarge on phones. */
 @Composable
-fun PageTitleText(text: String, compact: Boolean, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
+fun PageTitleText(text: String, compact: Boolean, modifier: Modifier = Modifier, color: Color = Color.Unspecified, maxLines: Int = 1) {
     Text(
         text,
         style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
         color = if (color.isSpecified) color else MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.semantics { heading() },
     )
 }
+
+/** Colour of the back arrow when the caller gives none. */
+@Composable
+internal fun pageBackTint(tint: Color): Color = if (tint.isSpecified) tint else MaterialTheme.colorScheme.onSurface
 
 /** The plain back arrow, no background. */
 @Composable
@@ -137,7 +141,7 @@ fun PageBackButton(
         Icon(
             Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = description ?: stringResource(Res.string.back),
-            tint = if (tint.isSpecified) tint else LocalContentColor.current,
+            tint = pageBackTint(tint),
         )
     }
 }
