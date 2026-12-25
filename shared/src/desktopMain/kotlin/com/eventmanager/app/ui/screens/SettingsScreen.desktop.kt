@@ -644,7 +644,8 @@ actual fun SettingsScreen(
             }
         }
 
-        if (variant == SettingsScreenVariant.Full || variant == SettingsScreenVariant.BilleterieBasic || variant == SettingsScreenVariant.PosBasic) {
+        // E-mail settings belong to the admin only, not to the POS or Billetterie.
+        if (variant == SettingsScreenVariant.Full) {
             DesktopSettingsCategory(
             section = DesktopSettingsNav.Email,
             selectedSection = selectedSection,

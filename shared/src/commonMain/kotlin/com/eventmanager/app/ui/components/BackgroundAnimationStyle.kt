@@ -15,7 +15,7 @@ object BackgroundAnimationStyle {
     fun isEnabled(style: String): Boolean = style != NONE
 
     fun defaultOpacity(style: String): Float = when (style) {
-        TOPOGRAPHIC -> 0.6f
+        TOPOGRAPHIC -> 0.45f
         ARCHES -> 1.0f
         else -> 1.0f
     }

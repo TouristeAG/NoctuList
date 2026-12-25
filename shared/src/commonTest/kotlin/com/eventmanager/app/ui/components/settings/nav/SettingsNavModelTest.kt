@@ -138,11 +138,11 @@ class SettingsNavModelTest {
                 SettingsPageId.PhotoBooth, SettingsPageId.Localization, SettingsPageId.About,
             ),
             SettingsScreenVariant.BilleterieBasic to listOf(
-                SettingsPageId.Appearance, SettingsPageId.Email, SettingsPageId.ExternalReader,
+                SettingsPageId.Appearance, SettingsPageId.ExternalReader,
                 SettingsPageId.Announcements, SettingsPageId.Localization, SettingsPageId.About,
             ),
             SettingsScreenVariant.PosBasic to listOf(
-                SettingsPageId.Appearance, SettingsPageId.Email, SettingsPageId.ExternalReader,
+                SettingsPageId.Appearance, SettingsPageId.ExternalReader,
                 SettingsPageId.Announcements, SettingsPageId.Localization, SettingsPageId.About,
             ),
         )
