@@ -195,7 +195,7 @@ class VolunteersRenderTest {
             }
         } finally {
             com.eventmanager.app.ui.platform.AppAppearanceState.backgroundBlur = com.eventmanager.app.data.sync.SettingsManager.DEFAULT_BACKGROUND_BLUR
-            com.eventmanager.app.ui.platform.AppAppearanceState.uiOpacity = 1f
+            com.eventmanager.app.ui.platform.AppAppearanceState.uiOpacity = com.eventmanager.app.data.sync.SettingsManager.DEFAULT_UI_OPACITY
         }
     }
 

@@ -69,6 +69,7 @@ import com.eventmanager.app.portal.certificate.certificateJobs
 import com.eventmanager.app.portal.certificate.certificatePerson
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.DialogWindowFollowsScreenSize
+import com.eventmanager.app.ui.components.richdoc.RecordTypingPauses
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.Font
@@ -180,6 +181,7 @@ internal fun CertificateEditorContent(
     val linkColor = MaterialTheme.colorScheme.primary
     LaunchedEffect(model, linkColor) { model.styleLinks(linkColor) }
     val baseline = remember(model) { model.toTemplate() }
+    RecordTypingPauses(model.history)
 
     val people = remember(volunteers) {
         volunteers.filter { it.isActive }.sortedBy { "${it.name} ${it.lastNameAbbreviation}".trim().lowercase() }

@@ -1462,4 +1462,5 @@
     <string name="cloakroom_management_title">Vestiaire</string>
     <string name="cloakroom_management_description">Cartes NFC de chaque lieu</string>
     <string name="manage_cloakroom">Gérer les cartes</string>
+    <string name="nav_invites">Guests</string>
 </resources>

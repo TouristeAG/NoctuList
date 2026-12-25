@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.data.models.BenefitCalculator
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobTypeConfig
@@ -68,7 +69,7 @@ internal class ShiftsData(
 
     fun isProfited(job: Job): Boolean = job.shiftTime == ShiftTime.BEFORE_MIDNIGHT
 
-    fun volunteerName(job: Job): String = volunteersById[job.volunteerId]?.name ?: ""
+    fun volunteerName(job: Job): String = volunteersById[job.volunteerId]?.fullName ?: ""
 
     /** The time of day a new shift of [day] gets: the one most shifts of that night already use, else 20:00. */
     fun dateForNight(day: LocalDate): Long {

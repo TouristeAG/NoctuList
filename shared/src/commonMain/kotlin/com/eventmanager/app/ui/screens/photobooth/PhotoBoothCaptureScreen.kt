@@ -1,5 +1,9 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import com.eventmanager.app.ui.components.admin.adminTween
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.brand.BrandLogo
 import com.eventmanager.app.ui.brand.BrandMark
 import androidx.compose.animation.AnimatedVisibility
@@ -191,8 +195,8 @@ internal fun PhotoBoothCaptureScreen(
         if (cameraChoice != null) {
             AnimatedVisibility(
                 visible = cameraChoice.sheetOpen,
-                enter = fadeIn(tween(180)) + slideInVertically(tween(260)) { it / 4 },
-                exit = fadeOut(tween(160)),
+                enter = if (adminMotionOn()) fadeIn(tween(180)) + slideInVertically(tween(260)) { it / 4 } else EnterTransition.None,
+                exit = if (adminMotionOn()) fadeOut(tween(160)) else ExitTransition.None,
             ) {
                 PhotoBoothCameraSheet(
                     open = cameraChoice.sheetOpen,
@@ -488,10 +492,10 @@ private fun ModeTile(
 ) {
     val colors = MaterialTheme.colorScheme
     val container by animateColorAsState(
-        if (selected) colors.primaryContainer else colors.surfaceContainerLow, tween(180), label = "mode_bg",
+        if (selected) colors.primaryContainer else colors.surfaceContainerLow, adminTween(180), label = "mode_bg",
     )
     val content by animateColorAsState(
-        if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant, tween(180), label = "mode_fg",
+        if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant, adminTween(180), label = "mode_fg",
     )
     val shape = RoundedCornerShape(18.dp)
     Surface(
@@ -546,7 +550,7 @@ private fun TimerChooser(selected: Int, onSelect: (Int) -> Unit, modifier: Modif
             CaptureSequence.TIMER_CHOICES.forEach { seconds ->
                 val isSelected = seconds == selected
                 val container by animateColorAsState(
-                    if (isSelected) colors.primary else colors.surfaceContainerLow, tween(180), label = "timer_bg",
+                    if (isSelected) colors.primary else colors.surfaceContainerLow, adminTween(180), label = "timer_bg",
                 )
                 Surface(
                     onClick = { onSelect(seconds) },
@@ -633,7 +637,7 @@ private fun ShutterButton(enabled: Boolean, onClick: () -> Unit, size: Dp) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed && enabled) 0.92f else 1f, tween(110), label = "shutter_scale")
+    val scale by animateFloatAsState(if (pressed && enabled) 0.92f else 1f, adminTween(110), label = "shutter_scale")
     val ring = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.18f)
     val disc = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.12f)
     val description = stringResource(Res.string.photobooth_shoot)

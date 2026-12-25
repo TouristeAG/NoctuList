@@ -76,6 +76,7 @@ import com.eventmanager.app.platform.vibrateShort
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.adminPress
 import com.eventmanager.app.ui.components.admin.popOn
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -162,7 +163,7 @@ fun PeopleCounter(
     }
 
     // Press feedback of the admin kit on the three buttons; the count pops when it changes.
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     val minusInteraction = remember { MutableInteractionSource() }
     val plusInteraction = remember { MutableInteractionSource() }
     val resetInteraction = remember { MutableInteractionSource() }

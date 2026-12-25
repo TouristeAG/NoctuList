@@ -3978,6 +3978,10 @@ class EventManagerViewModel(
     private val _volunteerPortalQrEnabled = MutableStateFlow(true)
     val volunteerPortalQrEnabled: StateFlow<Boolean> = _volunteerPortalQrEnabled.asStateFlow()
     private val _volunteerPortalCertificateEnabled = MutableStateFlow(false)
+    private val _volunteerPortalBenefitsInfoEnabled = MutableStateFlow(false)
+
+    /** Volunteers see the association's benefits text in the portal. */
+    val volunteerPortalBenefitsInfoEnabled: StateFlow<Boolean> = _volunteerPortalBenefitsInfoEnabled.asStateFlow()
 
     private val _certificateTemplateSaved = MutableStateFlow(false)
 
@@ -4054,6 +4058,7 @@ class EventManagerViewModel(
         _volunteerPortalShowLogo.value = settingsManagerCached?.isVolunteerPortalShowLogo() != false
         _volunteerPortalQrEnabled.value = settingsManagerCached?.isVolunteerPortalQrEnabled() != false
         _volunteerPortalCertificateEnabled.value = settingsManagerCached?.isVolunteerPortalCertificateEnabled() == true
+        _volunteerPortalBenefitsInfoEnabled.value = settingsManagerCached?.isVolunteerPortalBenefitsInfoEnabled() == true
         _certificateTemplateSaved.value = settingsManagerCached?.volunteerPortalCertificateTemplate() != null
         _volunteerPortalGoogleDomains.value = settingsManagerCached?.volunteerPortalGoogleDomains().orEmpty()
         _volunteerPortalGoogleAnyAccount.value = settingsManagerCached?.isVolunteerPortalGoogleAnyAccount() == true
@@ -4095,6 +4100,29 @@ class EventManagerViewModel(
         publishVolunteerPortalSettings()
         republishVolunteerPortal()
         backupInstitutionSettingsToSheets()
+    }
+
+    fun setVolunteerPortalBenefitsInfoEnabled(enabled: Boolean) {
+        val settings = settingsManagerCached ?: return
+        if (getActiveBackendType() != BackendType.FIREBASE) return
+        settings.setVolunteerPortalBenefitsInfoEnabled(enabled)
+        publishVolunteerPortalSettings()
+        republishVolunteerPortal()
+        backupInstitutionSettingsToSheets()
+    }
+
+    /** The saved benefits text, or an empty one when none was ever saved. */
+    fun volunteerPortalBenefitsInfo(): com.eventmanager.app.portal.info.InfoDoc =
+        settingsManagerCached?.volunteerPortalBenefitsInfo() ?: com.eventmanager.app.portal.info.InfoDoc()
+
+    /** A text was saved (here or by sync); the portal shows the link only then. */
+    fun hasSavedBenefitsInfo(): Boolean = settingsManagerCached?.volunteerPortalBenefitsInfo()?.isEmpty() == false
+
+    fun saveVolunteerPortalBenefitsInfo(doc: com.eventmanager.app.portal.info.InfoDoc) {
+        val settings = settingsManagerCached ?: return
+        if (getActiveBackendType() != BackendType.FIREBASE) return
+        settings.saveVolunteerPortalBenefitsInfo(doc)
+        republishVolunteerPortal()
     }
 
     /** The saved certificate template, or the French default texts when none was ever saved. */
@@ -5778,6 +5806,8 @@ class EventManagerViewModel(
         override fun portalQrEnabled() = settingsManagerCached?.isVolunteerPortalQrEnabled() != false
         override fun certificateEnabled(): Boolean = settingsManagerCached?.isVolunteerPortalCertificateEnabled() == true
         override fun certificateTemplate() = settingsManagerCached?.volunteerPortalCertificateTemplate()
+        override fun benefitsInfoEnabled(): Boolean = settingsManagerCached?.isVolunteerPortalBenefitsInfoEnabled() == true
+        override fun benefitsInfo() = settingsManagerCached?.volunteerPortalBenefitsInfo()
         override fun certificateLogoPng(): String = settingsManagerCached?.getInstitutionLogoPng().orEmpty()
         override fun guestPortalEnabled(): Boolean = settingsManagerCached?.isGuestPortalEnabled() == true
         override fun temporaryGuestPortalEnabled(): Boolean = settingsManagerCached?.isTemporaryGuestPortalEnabled() == true

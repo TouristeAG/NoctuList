@@ -82,6 +82,8 @@ import com.eventmanager.app.data.security.LocalAdminTargetKind
 import com.eventmanager.app.data.utils.groupFutureEntriesByInvites
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.portal.GuestListGrant
+import com.eventmanager.app.data.models.GuestFormStatus
+import com.eventmanager.app.data.models.statusValue
 import com.eventmanager.app.portal.GuestListGrants
 import com.eventmanager.app.portal.PortalAccountMerger
 import com.eventmanager.app.portal.PortalGrantResult
@@ -111,7 +113,12 @@ import com.eventmanager.app.resources.profile_admin_revoke
 import com.eventmanager.app.resources.profile_balance
 import com.eventmanager.app.resources.profile_balance_history
 import com.eventmanager.app.resources.profile_can_invite
-import com.eventmanager.app.resources.profile_cannot_invite
+import com.eventmanager.app.resources.profile_no_guestlist_access
+import com.eventmanager.app.resources.profile_invite_people_one
+import com.eventmanager.app.resources.profile_invite_people_other
+import com.eventmanager.app.resources.profile_access_whole_day
+import com.eventmanager.app.resources.profile_access_whole_period
+import com.eventmanager.app.resources.profile_access_whole_unlimited
 import com.eventmanager.app.resources.profile_card
 import com.eventmanager.app.resources.profile_card_add
 import com.eventmanager.app.resources.profile_card_change
@@ -769,13 +776,70 @@ internal fun rememberGuestListGrants(viewModel: EventManagerViewModel?, holder: 
     }
 }
 
-/** The one-line access summary of the Aperçu tab. */
+/** An open portal invite list: the holder may add up to [maxGuests] people for that event. */
+internal data class InviteOffer(val eventDateMillis: Long, val maxGuests: Int)
+
+/** Open invite lists of a portal holder, soonest first. None while guest forms are off. */
+@Composable
+internal fun rememberInviteOffers(viewModel: EventManagerViewModel?, holder: PortalHolder?): List<InviteOffer> {
+    if (viewModel == null || holder == null) return emptyList()
+    val formsOn = rememberGuestFormsEnabled(viewModel)
+    val guests by viewModel.guests.collectAsState()
+    val forms by viewModel.guestForms.collectAsState()
+    val address = holder.email.trim()
+    return remember(formsOn, guests, forms, address) {
+        if (!formsOn || address.isEmpty()) return@remember emptyList()
+        viewModel.portalInviteLists(address)
+            .mapNotNull { list -> list.template?.takeIf { it.statusValue == GuestFormStatus.OPEN }?.let { InviteOffer(list.eventDateMillis, it.maxGuests) } }
+            .sortedBy { it.eventDateMillis }
+    }
+}
+
+private fun shortDay(millis: Long): String =
+    DateTimeFormatter.ofPattern("d MMM", ShiftsLocale.current)
+        .format(java.time.Instant.ofEpochMilli(millis).atZone(com.eventmanager.app.ui.utils.GuestListDefaultZoneId).toLocalDate())
+
+/** "Peut inviter 3 personnes pour le 2 déc." */
+@Composable
+private fun inviteText(offer: InviteOffer): String =
+    if (offer.maxGuests == 1) stringResource(Res.string.profile_invite_people_one, shortDay(offer.eventDateMillis))
+    else stringResource(Res.string.profile_invite_people_other, offer.maxGuests, shortDay(offer.eventDateMillis))
+
+/** "Toute la guestlist du 2 déc.", "du 2 au 9 déc." or "sans fin". */
+@Composable
+private fun grantText(grant: GuestListGrant): String {
+    if (grant.unlimited) return stringResource(Res.string.profile_access_whole_unlimited)
+    val last = if (grant.untilDateMillis > grant.eventDateMillis) grant.untilDateMillis else 0L
+    val from = shortDay(grant.eventDateMillis)
+    return if (last == 0L || shortDay(last) == from) stringResource(Res.string.profile_access_whole_day, from)
+    else stringResource(Res.string.profile_access_whole_period, from, shortDay(last))
+}
+
+/**
+ * What a portal holder can do on the guest list right now, in one line ("+n" when there is more),
+ * or null when nothing is active.
+ */
+@Composable
+internal fun guestListAccessText(grants: List<Pair<GuestListGrant, String?>>, invites: List<InviteOffer>): String? {
+    // Soonest first; a grant without end comes last.
+    val all: List<Any> = (invites.map { it.eventDateMillis to it } + grants.map { (grant, _) -> (if (grant.unlimited) Long.MAX_VALUE else grant.eventDateMillis) to grant })
+        .sortedBy { it.first }
+        .map { it.second }
+    val text = when (val first = all.firstOrNull()) {
+        is InviteOffer -> inviteText(first)
+        is GuestListGrant -> grantText(first)
+        else -> return null
+    }
+    return if (all.size > 1) "$text +${all.size - 1}" else text
+}
+
+/** The one-line access summary of the Aperçu tab. [guestListAccess] null: no active guest list access. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AccessSummaryCard(
     hasCard: Boolean,
     portal: PortalHolder?,
-    canInvite: Boolean,
+    guestListAccess: String?,
     admin: AdminTarget?,
     onManage: () -> Unit,
 ) {
@@ -789,7 +853,7 @@ internal fun AccessSummaryCard(
                         PortalUiState.PENDING -> StateDot(stringResource(Res.string.profile_sum_portal_pending), false)
                         PortalUiState.NONE -> StateDot(stringResource(Res.string.profile_sum_portal_off), false)
                     }
-                    StateDot(stringResource(if (canInvite) Res.string.profile_can_invite else Res.string.profile_cannot_invite), canInvite)
+                    StateDot(guestListAccess ?: stringResource(Res.string.profile_no_guestlist_access), guestListAccess != null)
                 }
                 admin?.let { StateDot(stringResource(if (it.isAdmin) Res.string.profile_sum_admin_on else Res.string.profile_sum_admin_off), it.isAdmin) }
             }
@@ -1009,7 +1073,8 @@ private fun GuestListBlock(viewModel: EventManagerViewModel, holder: PortalHolde
     var manageInvites by remember { mutableStateOf(false) }
     var manageAll by remember { mutableStateOf(false) }
     val ready = holder.portalUiState == PortalUiState.ACTIVE
-    val canInvite = ready && grants.isNotEmpty()
+    val invites = rememberInviteOffers(viewModel, holder)
+    val canInvite = ready && (grants.isNotEmpty() || invites.isNotEmpty())
     val formsOn = rememberGuestFormsEnabled(viewModel)
 
     AccessBlock(
@@ -1020,9 +1085,10 @@ private fun GuestListBlock(viewModel: EventManagerViewModel, holder: PortalHolde
     ) {
         when {
             !ready -> BlockText(stringResource(Res.string.profile_guestlist_needs_portal))
-            grants.isEmpty() -> BlockText(stringResource(Res.string.profile_guestlist_none))
+            grants.isEmpty() && invites.isEmpty() -> BlockText(stringResource(Res.string.profile_guestlist_none))
             else -> {
-                grants.take(2).forEach { (grant, shiftType) ->
+                invites.take(2).forEach { offer -> BlockText(inviteText(offer), MaterialTheme.colorScheme.onSurface) }
+                grants.take((2 - invites.size).coerceAtLeast(0)).forEach { (grant, shiftType) ->
                     val days = grantDaysText(grant)
                     val where = grant.venueName.ifBlank { stringResource(Res.string.guest_list_access_all_venues) }
                     BlockText(
@@ -1031,7 +1097,8 @@ private fun GuestListBlock(viewModel: EventManagerViewModel, holder: PortalHolde
                         MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                if (grants.size > 2) BlockText(stringResource(Res.string.profile_guestlist_more, grants.size - 2))
+                val hidden = invites.size + grants.size - 2
+                if (hidden > 0) BlockText(stringResource(Res.string.profile_guestlist_more, hidden))
             }
         }
         if (ready) {

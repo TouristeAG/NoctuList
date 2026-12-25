@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components.profile
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.dialogEnter
 import androidx.compose.animation.ExitTransition
@@ -217,9 +218,10 @@ fun GuestProfile(
         val admin = if (!readOnly && viewModel != null && !guest.isVolunteerBenefit &&
             shouldShowLocalAdminRightsSection(viewModel.getActiveBackendType(), readOnly = false, guest = guest, volunteer = null)
         ) {
-            AdminTarget(guest.isAdmin, guest.name, LocalAdminTargetKind.GUEST, guest.nanoId)
+            AdminTarget(guest.isAdmin, guest.fullName, LocalAdminTargetKind.GUEST, guest.nanoId)
         } else null
         val grants = rememberGuestListGrants(viewModel, portal?.holder)
+        val invites = rememberInviteOffers(viewModel, portal?.holder)
         val tabs = buildList {
             add(ProfileTab("overview", stringResource(Res.string.profile_tab_overview)) {
                 ProfileStatRow(buildList {
@@ -243,7 +245,7 @@ fun GuestProfile(
                     AccessSummaryCard(
                         hasCard = guest.nfcCardUid.isNotBlank(),
                         portal = portal?.holder,
-                        canInvite = portal?.holder?.portalUiState == PortalUiState.ACTIVE && grants.isNotEmpty(),
+                        guestListAccess = guestListAccessText(grants, invites).takeIf { portal?.holder?.portalUiState == PortalUiState.ACTIVE },
                         admin = admin,
                         onManage = { tab = "access" },
                     )
@@ -268,7 +270,7 @@ fun GuestProfile(
             }
         }
         ProfileLayout(
-            name = guest.name,
+            name = guest.fullName,
             avatar = avatar,
             badges = { ProfileStatusPill(stringResource(Res.string.permanent_guest_label), true) },
             facts = facts,
@@ -295,7 +297,7 @@ fun GuestProfile(
     if (confirmDelete) {
         AdminConfirmDialog(
             title = stringResource(Res.string.delete_guest),
-            items = listOf(guest.name),
+            items = listOf(guest.fullName),
             confirmLabel = stringResource(Res.string.delete),
             onConfirm = { confirmDelete = false; onDelete(guest) },
             onDismiss = { confirmDelete = false },
@@ -393,7 +395,7 @@ private fun TemporaryGuestProfile(
     )
 
     ProfileLayout(
-        name = guest.name,
+        name = guest.fullName,
         avatar = avatar,
         badges = { ProfileStatusPill(stringResource(Res.string.temp_guest_chip_label), true) },
         facts = facts,
@@ -440,7 +442,7 @@ internal fun EntryCard(guest: Guest, onValidate: () -> Unit) {
             targetState = validated,
             transitionSpec = {
                 // Same pop as every success moment: the new state grows in like a window opening.
-                if (!motion) EnterTransition.None togetherWith ExitTransition.None
+                if (!motion) com.eventmanager.app.ui.components.admin.noContentTransform()
                 else dialogEnter(true) togetherWith fadeOut(tween(140, easing = com.eventmanager.app.ui.components.admin.AdminEasing))
             },
             label = "entryState",

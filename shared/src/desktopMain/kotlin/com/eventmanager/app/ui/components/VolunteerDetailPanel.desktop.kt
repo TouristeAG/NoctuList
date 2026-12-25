@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -102,7 +103,7 @@ actual fun VolunteerDetailPanel(
     if (showQrDialog) {
         DesktopQrCodeDialog(
             title = stringResource(Res.string.volunteer_qr_code),
-            displayName = volunteer.name,
+            displayName = volunteer.fullName,
             qrPayload = volunteer.id,
             onDismiss = { showQrDialog = false },
             onRequestSendEmail = { requestSendEmail() }
@@ -113,7 +114,7 @@ actual fun VolunteerDetailPanel(
         DesktopEmailConfirmDialog(
             profile = DesktopQrEmailProfile.Volunteer,
             recipientEmail = volunteer.email,
-            recipientName = volunteer.name,
+            recipientName = volunteer.fullName,
             qrPayload = volunteer.id,
             settingsManager = settingsManager,
             platformContext = platformContext,

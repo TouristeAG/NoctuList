@@ -1,7 +1,9 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
+import androidx.compose.animation.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -13,9 +15,16 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -87,6 +96,7 @@ import com.eventmanager.app.platform.isDesktop
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.*
+import com.eventmanager.app.ui.components.admin.*
 import com.eventmanager.app.ui.utils.*
 import com.eventmanager.app.ui.platform.NfcUidListenerEffect
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
@@ -495,6 +505,15 @@ fun PosScreen(
     }
     val totalAfterDiscount = paymentPreview.effectiveTotal
 
+    val cartQuantities = remember(cart) {
+        cart.mapNotNull { entry -> entry.line.itemId?.let { it to entry.line.quantity } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, quantities) -> quantities.sum() }
+    }
+    val gridEntranceKey = selectedCategory to selectedSubcategory
+    var lastSaleItemCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(isProcessing) { if (isProcessing) lastSaleItemCount = cart.sumOf { it.line.quantity } }
+
     val canValidate = (customerVolunteer != null || customerGuest != null) && cart.isNotEmpty() && !isProcessing
     val saleReady = (customerVolunteer != null || customerGuest != null) && cart.isNotEmpty()
 
@@ -610,7 +629,7 @@ fun PosScreen(
         viewModel.submitPosSale(
             holderType = if (vol != null) AccountHolderType.VOLUNTEER else AccountHolderType.GUEST,
             holderId = vol?.id ?: gst!!.nanoId,
-            holderName = vol?.name ?: gst!!.name,
+            holderName = vol?.fullName ?: gst!!.fullName,
             cart = cartSnapshot,
             barDiscountPercent = discountSnapshot,
             posVenueName = venueSnapshot,
@@ -699,12 +718,36 @@ fun PosScreen(
         )
     }
 
-    fun addManualAmount(amount: Double) {
+    fun addManualAmount(amount: Double, label: String) {
         val manualEligible = paymentBarDiscount > 0
         cart = cart + PosCartEntry(
-            PosCartLine(null, manualDefaultLabel, amount, 1, barDiscountEligible = manualEligible)
+            PosCartLine(null, label.ifBlank { manualDefaultLabel }, amount, 1, barDiscountEligible = manualEligible)
         )
         showManualAmount = false
+    }
+
+    /** "+" on a cart line: goes through the same checks as touching the tile again. */
+    fun incrementLine(entry: PosCartEntry) {
+        val id = entry.line.itemId
+        cart = when {
+            id == null -> cart.map {
+                if (it.key == entry.key) it.copy(line = it.line.copy(quantity = it.line.quantity + 1)) else it
+            }
+            PosDeposit.isReturnId(id) -> {
+                addDepositReturnToCart(SalesSheetItem(id = id, name = entry.line.name, price = entry.line.unitPrice))
+                return
+            }
+            else -> addLineToCart(cart, entry.line.copy(quantity = 1))
+        }
+    }
+
+    /** "−" on a cart line; the last unit takes the line out. */
+    fun decrementLine(entry: PosCartEntry) {
+        cart = if (entry.line.quantity <= 1) {
+            cart.filterNot { it.key == entry.key }
+        } else {
+            cart.map { if (it.key == entry.key) it.copy(line = it.line.copy(quantity = it.line.quantity - 1)) else it }
+        }
     }
 
     NfcUidListenerEffect(
@@ -721,6 +764,7 @@ fun PosScreen(
     if (pendingCashConfirmation) {
         val snapshot = cashConfirmSnapshot ?: paymentPreview
         PosCashPaymentDialog(
+            total = snapshot.effectiveTotal,
             creditPaid = snapshot.creditPaid,
             cashDue = snapshot.cashOrCardDue,
             cashDueBeforeDiscount = snapshot.cashOrCardBeforeDiscount,
@@ -740,8 +784,11 @@ fun PosScreen(
     if (showResult != null) {
         PosResultOverlay(
             state = showResult!!,
+            customerName = currentCustomerName(),
+            itemCount = lastSaleItemCount,
             currencyCode = currencyCode,
             isDesktop = isDesktop,
+            fullScreen = isCompact,
             focusRequester = focusRequester,
             onDismiss = {
                 val refused = saleUiResult?.success != true
@@ -821,7 +868,8 @@ fun PosScreen(
                             selectedSubcategory = selectedSubcategory,
                             onSelectSubcategory = { selectedSubcategory = it },
                             currencyCode = currencyCode,
-                            solidBackground = posAnimatedBackground,
+                            quantities = cartQuantities,
+                            entranceKey = gridEntranceKey,
                             onItemClick = { if (!isProcessing) addItemToCart(it) },
                             onManualClick = { if (!isProcessing) showManualAmount = true },
                             modifier = Modifier.weight(1f),
@@ -829,7 +877,9 @@ fun PosScreen(
                     }
                     PosCartBar(
                         cart, currencyCode, totalAfterDiscount, hasCustomer,
-                        onRemove = { key -> if (!isProcessing) cart = cart.filterNot { it.key == key } },
+                        onIncrement = { if (!isProcessing) incrementLine(it) },
+                        onDecrement = { if (!isProcessing) decrementLine(it) },
+                        onRemove = { entry -> if (!isProcessing) cart = cart.filterNot { it.key == entry.key } },
                         onClear = { if (!isProcessing) cart = emptyList() },
                         onValidate = { validateSale() },
                         enabled = saleReady,
@@ -858,7 +908,8 @@ fun PosScreen(
                         selectedSubcategory = selectedSubcategory,
                         onSelectSubcategory = { selectedSubcategory = it },
                         currencyCode = currencyCode,
-                        solidBackground = posAnimatedBackground,
+                        quantities = cartQuantities,
+                        entranceKey = gridEntranceKey,
                         onItemClick = { if (!isProcessing) addItemToCart(it) },
                         onManualClick = { if (!isProcessing) showManualAmount = true },
                         modifier = Modifier.weight(2f),
@@ -870,11 +921,13 @@ fun PosScreen(
                         barDiscount = paymentBarDiscount,
                         cartShowsBarDiscount = cartShowsBarDiscount,
                         hasCustomer = hasCustomer,
-                        onRemove = { key -> if (!isProcessing) cart = cart.filterNot { it.key == key } },
+                        onIncrement = { if (!isProcessing) incrementLine(it) },
+                        onDecrement = { if (!isProcessing) decrementLine(it) },
                         onClear = { if (!isProcessing) cart = emptyList() },
                         onValidate = { validateSale() },
                         enabled = saleReady,
                         isProcessing = isProcessing,
+                        showEnterHint = isDesktop,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -885,8 +938,9 @@ fun PosScreen(
             PosManualAmountPanel(
                 isCompact = isCompact,
                 currencyCode = currencyCode,
+                defaultLabel = manualDefaultLabel,
                 onDismiss = { showManualAmount = false },
-                onAdd = { amount -> addManualAmount(amount) }
+                onAdd = { amount, label -> addManualAmount(amount, label) }
             )
         }
     }
@@ -899,10 +953,10 @@ fun PosScreen(
                 showQr = false
                 when (match) {
                     is ScannerMatch.VolunteerMatch ->
-                        handleProfileFound(match.volunteer, null, match.volunteer.name)
+                        handleProfileFound(match.volunteer, null, match.volunteer.fullName)
                     is ScannerMatch.GuestMatch -> {
                         if (permanentGuests.any { it.nanoId == match.guest.nanoId }) {
-                            handleProfileFound(null, match.guest, match.guest.name)
+                            handleProfileFound(null, match.guest, match.guest.fullName)
                         }
                     }
                 }
@@ -930,106 +984,186 @@ fun PosScreen(
     }
 }
 
+/** Amber of "money still to collect" and of a balance gone negative. */
 @Composable
-private fun PosManualAmountPanel(
-    isCompact: Boolean,
+private fun posWarningColor(): Color = if (isDarkScheme()) Color(0xFFF2B455) else Color(0xFF9A5B00)
+
+@Composable
+private fun posWarningContainerColor(): Color = if (isDarkScheme()) Color(0xFF4A3410) else Color(0xFFFFEBCB)
+
+@Composable
+private fun posOnWarningContainerColor(): Color = if (isDarkScheme()) Color(0xFFFFDDA8) else Color(0xFF3A2500)
+
+@Composable
+internal fun PosCashPaymentDialog(
+    total: Double,
+    creditPaid: Double,
+    cashDue: Double,
+    cashDueBeforeDiscount: Double,
+    barDiscountPercent: Int,
     currencyCode: String,
-    onDismiss: () -> Unit,
-    onAdd: (Double) -> Unit
+    isProcessing: Boolean,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
 ) {
-    var amountText by remember { mutableStateOf("") }
-
-    fun tryAdd() {
-        val amount = amountText.toDoubleOrNull() ?: return
-        if (amount > 0) onAdd(amount)
-    }
-
-    if (isCompact) {
-        ModalBottomSheet(onDismissRequest = onDismiss) {
+    val barDiscountApplied = barDiscountPercent > 0 && cashDueBeforeDiscount > cashDue + 0.001
+    AdminDialog(
+        onDismissRequest = { if (!isProcessing) onCancel() },
+        title = stringResource(Res.string.pos_cash_rest_title),
+        dismissible = !isProcessing,
+        maxWidth = 460.dp,
+        actions = {
+            Action(
+                text = stringResource(Res.string.pos_sale_refused_back_to_cart),
+                onClick = { close() },
+                kind = AdminButtonKind.Secondary,
+                enabled = !isProcessing,
+            )
+            Action(
+                text = stringResource(Res.string.pos_cash_collected_confirm),
+                onClick = { if (!isProcessing) onConfirm() },
+                state = if (isProcessing) AdminButtonState.Loading else AdminButtonState.Idle,
+            )
+        },
+    ) {
+        Surface(shape = AdminShapes.row, color = adminFieldColor(), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                PosBreakdownRow(stringResource(Res.string.pos_cart_total_label), formatMoney(total, currencyCode))
+                HorizontalDivider(color = adminBorderColor())
+                PosBreakdownRow(stringResource(Res.string.pos_paid_with_credit), "−" + formatMoney(creditPaid, currencyCode))
+                if (barDiscountApplied) {
+                    HorizontalDivider(color = adminBorderColor())
+                    PosBreakdownRow(
+                        stringResource(Res.string.pos_discount_on_rest, barDiscountPercent),
+                        "−" + formatMoney(cashDueBeforeDiscount - cashDue, currencyCode),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            shape = AdminShapes.row,
+            color = Color.Transparent,
+            border = BorderStroke(2.dp, posWarningColor()),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.padding(vertical = 18.dp, horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    stringResource(Res.string.pos_manual_amount),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    stringResource(Res.string.pos_cash_payment_due_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = posWarningColor(),
                 )
-                CurrencyNumpad(
-                    amountText = amountText,
-                    onDigit = { amountText = appendNumpadDigit(amountText, it) },
-                    onBackspace = { amountText = backspaceNumpad(amountText) },
-                    onClear = { amountText = "" }
+                Text(
+                    formatMoney(cashDue, currencyCode),
+                    style = MaterialTheme.typography.displayMedium,
+                    fontWeight = FontWeight.Bold,
                 )
-                Button(onClick = { tryAdd() }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.numpad_add_to_cart))
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-        }
-    } else {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.4f))
-                .clickable(onClick = onDismiss),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            Card(
-                Modifier
-                    .width(360.dp)
-                    .fillMaxHeight(0.92f)
-                    .padding(16.dp)
-                    .clickable(enabled = false, onClick = {})
-            ) {
-                Column(
-                    Modifier.padding(20.dp).fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            stringResource(Res.string.pos_manual_amount),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
-                        }
-                    }
-                    CurrencyNumpad(
-                        amountText = amountText,
-                        onDigit = { amountText = appendNumpadDigit(amountText, it) },
-                        onBackspace = { amountText = backspaceNumpad(amountText) },
-                        onClear = { amountText = "" },
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(onClick = { tryAdd() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                        Text(stringResource(Res.string.numpad_add_to_cart))
-                    }
-                }
             }
         }
     }
 }
 
-private fun String.normalizeNfc() = NfcUid.normalize(this)
-
-private sealed class PosResultState {
-    data class Success(val result: com.eventmanager.app.data.utils.PosSaleResult) : PosResultState()
-    /** Sale rejected before anything was written — the cart is kept so it can be corrected. */
-    data class Failure(val message: String) : PosResultState()
+@Composable
+private fun PosBreakdownRow(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 11.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+    }
 }
 
 @Composable
-private fun PosResultOverlay(
+internal fun PosProfileSwitchDialog(
+    newProfileName: String,
+    currentProfileName: String,
+    onSwitchKeepCart: () -> Unit,
+    onSwitchClearCart: () -> Unit,
+    onKeepCurrent: () -> Unit,
+) {
+    AdminDialog(
+        onDismissRequest = onKeepCurrent,
+        title = stringResource(Res.string.pos_profile_switch_title),
+        icon = Icons.Default.SwapHoriz,
+    ) {
+        Text(
+            stringResource(Res.string.pos_profile_switch_message, newProfileName, currentProfileName),
+            style = MaterialTheme.typography.bodyMedium,
+            color = adminMutedColor(),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(16.dp))
+        val dialog = this
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AdminDialogButton(
+                text = stringResource(Res.string.pos_profile_switch_keep_cart),
+                onClick = { dialog.close(onSwitchKeepCart) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            AdminDialogButton(
+                text = stringResource(Res.string.pos_profile_switch_clear_cart),
+                onClick = { dialog.close(onSwitchClearCart) },
+                modifier = Modifier.fillMaxWidth(),
+                kind = AdminButtonKind.Secondary,
+            )
+            AdminDialogButton(
+                text = stringResource(Res.string.pos_profile_switch_keep_current),
+                onClick = { dialog.close(onKeepCurrent) },
+                modifier = Modifier.fillMaxWidth(),
+                kind = AdminButtonKind.Text,
+            )
+        }
+    }
+}
+
+private enum class PosResultTone { Done, Negative, Refused }
+
+/**
+ * The end of a sale. Phones show it full screen in the result colour; tablets and computers show
+ * a card over the till. A green check pops with confetti when the sale went through.
+ */
+@Composable
+internal fun PosResultOverlay(
     state: PosResultState,
+    customerName: String,
+    itemCount: Int,
     currencyCode: String,
     isDesktop: Boolean,
+    fullScreen: Boolean,
     focusRequester: FocusRequester,
     onDismiss: () -> Unit
 ) {
     val result = (state as? PosResultState.Success)?.result
-    val accent = if (result != null) Color(0xFF43A047) else MaterialTheme.colorScheme.error
+    val tone = when {
+        result == null -> PosResultTone.Refused
+        result.wentNegativeViaBuffer || result.remainingBalance < 0 -> PosResultTone.Negative
+        else -> PosResultTone.Done
+    }
+    val scheme = MaterialTheme.colorScheme
+    val accent = when (tone) {
+        PosResultTone.Done -> positiveColor()
+        PosResultTone.Negative -> posWarningColor()
+        PosResultTone.Refused -> scheme.error
+    }
+    val container = when (tone) {
+        PosResultTone.Done -> positiveContainerColor()
+        PosResultTone.Negative -> posWarningContainerColor()
+        PosResultTone.Refused -> scheme.errorContainer
+    }
+    val onContainer = when (tone) {
+        PosResultTone.Done -> onPositiveContainerColor()
+        PosResultTone.Negative -> posOnWarningContainerColor()
+        PosResultTone.Refused -> scheme.onErrorContainer
+    }
+    val motion = adminMotionOn()
 
     val keyModifier = if (isDesktop) {
         Modifier
@@ -1047,300 +1181,386 @@ private fun PosResultOverlay(
         if (isDesktop) focusRequester.requestFocus()
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f))
-            .then(keyModifier),
-        contentAlignment = Alignment.Center
-    ) {
-        Card(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .fillMaxWidth(0.92f)
-                .widthIn(min = 340.dp, max = 440.dp),
-            shape = PosCardShape,
-            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(
-                Modifier.padding(horizontal = 28.dp, vertical = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = accent.copy(alpha = 0.12f),
-                    modifier = Modifier.size(72.dp)
-                ) {
+    val visible = remember { MutableTransitionState(!motion).apply { targetState = true } }
+    var confetti by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { if (tone == PosResultTone.Done) confetti = 1 }
+
+    val title = when (tone) {
+        PosResultTone.Done -> stringResource(Res.string.pos_sale_success)
+        PosResultTone.Negative -> stringResource(Res.string.pos_negative_balance_title)
+        PosResultTone.Refused -> stringResource(Res.string.pos_sale_refused)
+    }
+    val subtitle = when {
+        state is PosResultState.Failure -> state.message
+        customerName.isNotBlank() -> customerName + " · " + stringResource(Res.string.pos_items_count, itemCount)
+        else -> null
+    }
+
+    val body: @Composable ColumnScope.(onCard: Boolean) -> Unit = { onCard ->
+        val textColor = if (onCard) scheme.onSurface else onContainer
+        val mutedColor = if (onCard) adminMutedColor() else onContainer.copy(alpha = 0.8f)
+        Box(contentAlignment = Alignment.Center) {
+            if (tone == PosResultTone.Refused) {
+                Surface(shape = CircleShape, color = accent, modifier = Modifier.size(if (onCard) 80.dp else 112.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            if (result != null) Icons.Default.Check else Icons.Default.Block,
-                            contentDescription = null,
-                            modifier = Modifier.size(40.dp),
-                            tint = accent
-                        )
+                        Icon(Icons.Default.Close, contentDescription = null, tint = scheme.onError, modifier = Modifier.size(if (onCard) 44.dp else 60.dp))
                     }
                 }
+            } else {
+                SuccessCheck(animate = true, diameter = if (onCard) 88.dp else 120.dp, tint = accent)
+            }
+            ConfettiBurst(confetti, Modifier.size(260.dp))
+        }
+        Text(
+            title,
+            style = if (onCard) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = textColor,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.adminEntrance(1),
+        )
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = mutedColor,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.adminEntrance(2),
+            )
+        }
+        if (result != null) {
+            if (tone == PosResultTone.Negative) {
                 Text(
-                    if (result != null) {
-                        stringResource(Res.string.pos_sale_success)
-                    } else {
-                        stringResource(Res.string.pos_sale_refused)
-                    },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
+                    stringResource(Res.string.pos_negative_balance_message, formatMoney(result.remainingBalance, currencyCode)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = mutedColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.adminEntrance(3),
                 )
-                if (state is PosResultState.Failure) {
-                    Text(
-                        state.message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 4.dp).adminEntrance(3),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // Cash was already confirmed in the cash dialog: shown here only as a record.
+                PosResultStat(
+                    label = stringResource(Res.string.pos_remaining_credit_label),
+                    value = formatMoney(result.remainingBalance, currencyCode),
+                    onCard = onCard,
+                    textColor = textColor,
+                    mutedColor = mutedColor,
+                    modifier = Modifier.weight(1f),
+                )
+                if (result.cashOrCardDue > 0) {
+                    PosResultStat(
+                        label = stringResource(Res.string.pos_cash_collected_label),
+                        value = formatMoney(result.cashOrCardDue, currencyCode),
+                        onCard = onCard,
+                        textColor = textColor,
+                        mutedColor = mutedColor,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                // Cash was already confirmed in PosCashPaymentDialog — don't re-prompt "Pay …".
-                // Only show the account's credit after a successful debit or deposit refund.
-                if (result != null && result.creditPaid != 0.0) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            stringResource(Res.string.pos_remaining_credit_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            formatMoney(result.remainingBalance, currencyCode),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (result.remainingBalance < 0) {
-                                MaterialTheme.colorScheme.error
+            }
+        }
+        Spacer(Modifier.height(if (onCard) 4.dp else 0.dp))
+        if (!onCard) Spacer(Modifier.weight(1f))
+        val buttonInteraction = remember { MutableInteractionSource() }
+        Button(
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth().height(if (onCard) 56.dp else 64.dp).adminPress(buttonInteraction),
+            shape = RoundedCornerShape(if (onCard) 18.dp else 22.dp),
+            interactionSource = buttonInteraction,
+            colors = if (onCard) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(containerColor = onContainer, contentColor = container),
+        ) {
+            Text(
+                if (result != null) stringResource(Res.string.pos_sale_next) else stringResource(Res.string.pos_sale_refused_back_to_cart),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            if (isDesktop) {
+                Spacer(Modifier.width(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, LocalContentColor.current.copy(alpha = 0.45f)),
+                    contentColor = LocalContentColor.current.copy(alpha = 0.75f),
+                ) {
+                    Text(
+                        stringResource(Res.string.pos_sale_next_shortcut),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                }
+            }
+        }
+        if (result != null && !isDesktop) {
+            Text(
+                stringResource(Res.string.pos_sale_next_hint),
+                style = MaterialTheme.typography.labelMedium,
+                color = mutedColor,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+
+    if (fullScreen) {
+        AnimatedVisibility(visibleState = visible, enter = fadeIn(adminTween(220)), exit = fadeOut(adminTween(160))) {
+            Surface(Modifier.fillMaxSize().then(keyModifier), color = container, contentColor = onContainer) {
+                Column(
+                    Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Spacer(Modifier.weight(0.6f))
+                    body(false)
+                }
+            }
+        }
+    } else {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(scheme.scrim.copy(alpha = 0.5f))
+                .then(keyModifier),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedVisibility(visibleState = visible, enter = dialogEnter(motion), exit = dialogExit(motion)) {
+                PosWindowSurface(
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .widthIn(min = 340.dp, max = 440.dp),
+                ) {
+                    Column(
+                        Modifier.padding(horizontal = 28.dp, vertical = 30.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        body(true)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Opaque window surface, the same as the admin windows. */
+@Composable
+private fun PosWindowSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 2.dp,
+        shadowElevation = 16.dp,
+        border = if (isDarkScheme()) BorderStroke(1.dp, adminBorderColor()) else null,
+        content = content,
+    )
+}
+
+@Composable
+private fun PosResultStat(
+    label: String,
+    value: String,
+    onCard: Boolean,
+    textColor: Color,
+    mutedColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = AdminShapes.row,
+        color = if (onCard) adminFieldColor() else textColor.copy(alpha = 0.08f),
+    ) {
+        Column(Modifier.padding(12.dp), horizontalAlignment = if (onCard) Alignment.Start else Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = mutedColor, maxLines = 1)
+            Text(
+                value,
+                style = if (onCard) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = textColor,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * "Montant libre": a panel that slides in from the right over the cart on tablets and computers,
+ * a sheet from the bottom on phones. Optional label, the amount in big, a keypad.
+ */
+@Composable
+internal fun PosManualAmountPanel(
+    isCompact: Boolean,
+    currencyCode: String,
+    defaultLabel: String,
+    onDismiss: () -> Unit,
+    onAdd: (amount: Double, label: String) -> Unit,
+) {
+    var amountText by remember { mutableStateOf("") }
+    var label by remember { mutableStateOf("") }
+    val amount = amountText.toDoubleOrNull() ?: 0.0
+
+    val content: @Composable ColumnScope.(close: (() -> Unit) -> Unit) -> Unit = { close ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(Res.string.pos_manual_amount), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (!isCompact) {
+                PosStepButton(contentDescription = stringResource(Res.string.close), enabled = true, onClick = { close(onDismiss) }, size = 40.dp) {
+                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        OutlinedTextField(
+            value = label,
+            onValueChange = { label = it.take(40) },
+            label = { Text(stringResource(Res.string.pos_manual_label_field)) },
+            placeholder = { Text(defaultLabel) },
+            singleLine = true,
+            shape = AdminFieldShape,
+            colors = adminTextFieldColors(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Surface(shape = AdminShapes.row, color = adminFieldColor(), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().height(if (isCompact) 72.dp else 84.dp).padding(start = 8.dp, end = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { amountText = "" }, enabled = amountText.isNotEmpty()) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.numpad_clear), modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(currencyCode, style = MaterialTheme.typography.titleMedium, color = adminMutedColor(), fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    amountText.ifBlank { "0" },
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+        }
+        PosKeypad(
+            onKey = { key ->
+                amountText = when (key) {
+                    "⌫" -> backspaceNumpad(amountText)
+                    else -> appendNumpadDigit(amountText, key)
+                }
+            },
+            keyHeight = if (isCompact) 54.dp else 60.dp,
+        )
+        if (!isCompact) Spacer(Modifier.weight(1f))
+        val addInteraction = remember { MutableInteractionSource() }
+        Button(
+            onClick = { if (amount > 0) close { onAdd(amount, label.trim().ifBlank { defaultLabel }) } },
+            enabled = amount > 0,
+            modifier = Modifier.fillMaxWidth().height(58.dp).adminPress(addInteraction),
+            shape = RoundedCornerShape(18.dp),
+            interactionSource = addInteraction,
+        ) {
+            Text(stringResource(Res.string.numpad_add_to_cart), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+    }
+
+    if (isCompact) {
+        AdminBottomSheet(onDismissRequest = onDismiss) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                content { then -> then() }
+            }
+        }
+    } else {
+        val motion = adminMotionOn()
+        val visible = remember { MutableTransitionState(!motion).apply { targetState = true } }
+        var afterClose by remember { mutableStateOf<(() -> Unit)?>(null) }
+        val close: (() -> Unit) -> Unit = { then ->
+            if (motion) {
+                afterClose = then
+                visible.targetState = false
+            } else then()
+        }
+        LaunchedEffect(visible.currentState, visible.isIdle) {
+            if (visible.isIdle && !visible.currentState && !visible.targetState) (afterClose ?: onDismiss)()
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+            AnimatedVisibility(visibleState = visible, enter = fadeIn(adminTween(220)), exit = fadeOut(adminTween(180))) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close(onDismiss) },
+                )
+            }
+            AnimatedVisibility(visibleState = visible, enter = panelEnter(motion), exit = panelExit(motion)) {
+                PosWindowSurface(
+                    modifier = Modifier
+                        .padding(12.dp)
+                        .width(400.dp)
+                        .fillMaxHeight()
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                ) {
+                    Column(
+                        Modifier.padding(20.dp).fillMaxSize().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        content(close)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Keypad of the manual amount, keys styled like the admin fields. */
+@Composable
+private fun PosKeypad(onKey: (String) -> Unit, keyHeight: Dp) {
+    val rows = listOf(
+        listOf("1", "2", "3"),
+        listOf("4", "5", "6"),
+        listOf("7", "8", "9"),
+        listOf(".", "0", "⌫"),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { key ->
+                    val interaction = remember { MutableInteractionSource() }
+                    Surface(
+                        onClick = { onKey(key) },
+                        modifier = Modifier.weight(1f).height(keyHeight).adminPress(interaction),
+                        shape = AdminShapes.row,
+                        color = adminFieldColor(),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = BorderStroke(1.dp, adminBorderColor()),
+                        interactionSource = interaction,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (key == "⌫") {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.Backspace,
+                                    contentDescription = stringResource(Res.string.numpad_backspace),
+                                    modifier = Modifier.size(22.dp),
+                                )
                             } else {
-                                MaterialTheme.colorScheme.primary
-                            },
-                            textAlign = TextAlign.Center,
-                        )
-                        if (result.wentNegativeViaBuffer) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                stringResource(
-                                    Res.string.pos_negative_balance_message,
-                                    formatMoney(result.remainingBalance, currencyCode),
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                                textAlign = TextAlign.Center,
-                            )
+                                Text(key, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
-                } else if (result != null && result.cashOrCardDue > 0) {
-                    Text(
-                        stringResource(
-                            Res.string.pos_report_preview_cash,
-                            formatMoney(result.cashOrCardDue, currencyCode),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = PosTileShape,
-                ) {
-                    if (result != null) {
-                        Icon(
-                            Icons.Default.Nfc,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(
-                        if (result != null) {
-                            stringResource(Res.string.pos_sale_next)
-                        } else {
-                            stringResource(Res.string.pos_sale_refused_back_to_cart)
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                if (result != null) {
-                    Text(
-                        if (isDesktop) {
-                            stringResource(Res.string.pos_sale_next_shortcut)
-                        } else {
-                            stringResource(Res.string.pos_sale_next_hint)
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
                 }
             }
         }
     }
 }
 
-@Composable
-private fun PosCashPaymentDialog(
-    creditPaid: Double,
-    cashDue: Double,
-    cashDueBeforeDiscount: Double,
-    barDiscountPercent: Int,
-    currencyCode: String,
-    isProcessing: Boolean,
-    onConfirm: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    val barDiscountApplied = barDiscountPercent > 0 && cashDueBeforeDiscount > cashDue + 0.001
-    Dialog(
-        onDismissRequest = { if (!isProcessing) onCancel() },
-        properties = phoneFractionDialogProperties(),
-    ) {
-        DialogFractionSizer(profile = FractionalDialogProfile.Card) { maxDialogWidth, maxDialogHeight ->
-            Card(
-                modifier = Modifier
-                    .widthIn(max = maxDialogWidth.coerceAtMost(440.dp))
-                    .heightIn(max = maxDialogHeight)
-                    .padding(16.dp),
-                shape = PosCardShape,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-            Column(
-                Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    stringResource(Res.string.pos_cash_payment_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    stringResource(
-                        Res.string.pos_cash_payment_credit_covers,
-                        formatMoney(creditPaid, currencyCode),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    stringResource(Res.string.pos_cash_payment_due_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-                if (barDiscountApplied) {
-                    Text(
-                        formatMoney(cashDueBeforeDiscount, currencyCode),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    )
-                }
-                Text(
-                    formatMoney(cashDue, currencyCode),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-                if (barDiscountApplied) {
-                    Text(
-                        stringResource(Res.string.pos_cash_payment_bar_discount_applied, barDiscountPercent),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Button(
-                    onClick = { if (!isProcessing) onConfirm() },
-                    enabled = true,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = PosTileShape,
-                ) {
-                    PosValidateButtonContent(isProcessing = isProcessing, cashConfirm = true)
-                }
-                OutlinedButton(
-                    onClick = onCancel,
-                    enabled = !isProcessing,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = PosTileShape,
-                ) {
-                    Text(stringResource(Res.string.pos_cash_payment_cancel))
-                }
-            }
-            }
-        }
-    }
-}
+private fun String.normalizeNfc() = NfcUid.normalize(this)
 
-@Composable
-private fun PosProfileSwitchDialog(
-    newProfileName: String,
-    currentProfileName: String,
-    onSwitchKeepCart: () -> Unit,
-    onSwitchClearCart: () -> Unit,
-    onKeepCurrent: () -> Unit,
-) {
-    Dialog(
-        onDismissRequest = onKeepCurrent,
-        properties = phoneFractionDialogProperties(),
-    ) {
-        DialogFractionSizer(profile = FractionalDialogProfile.Card) { maxDialogWidth, maxDialogHeight ->
-            Card(
-                modifier = Modifier
-                    .widthIn(max = maxDialogWidth.coerceAtMost(440.dp))
-                    .heightIn(max = maxDialogHeight)
-                    .padding(16.dp),
-                shape = PosCardShape,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-            Column(
-                Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    stringResource(Res.string.pos_profile_switch_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    stringResource(Res.string.pos_profile_switch_message, newProfileName, currentProfileName),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Button(
-                    onClick = onSwitchKeepCart,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = PosTileShape
-                ) {
-                    Text(stringResource(Res.string.pos_profile_switch_keep_cart))
-                }
-                OutlinedButton(
-                    onClick = onSwitchClearCart,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = PosTileShape
-                ) {
-                    Text(stringResource(Res.string.pos_profile_switch_clear_cart))
-                }
-                TextButton(
-                    onClick = onKeepCurrent,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(Res.string.pos_profile_switch_keep_current))
-                }
-            }
-        }
-        }
-    }
+internal sealed class PosResultState {
+    data class Success(val result: com.eventmanager.app.data.utils.PosSaleResult) : PosResultState()
+    /** Sale rejected before anything was written — the cart is kept so it can be corrected. */
+    data class Failure(val message: String) : PosResultState()
 }
 
 @Composable
@@ -1364,6 +1584,7 @@ private fun PosHeaderSection(
     onOpenQr: () -> Unit,
 ) {
     val hasCustomer = customerVolunteer != null || customerGuest != null
+    val headerMotion = adminMotionOn()
     val isErrorScan = scanFeedback != null
     val nfcReady = nfcAvailability == NfcInputAvailability.ExternalReader ||
         nfcAvailability == NfcInputAvailability.BuiltIn
@@ -1406,8 +1627,8 @@ private fun PosHeaderSection(
 
     val scannerSectionColor = when {
         isErrorScan -> MaterialTheme.colorScheme.errorContainer
-        hasCustomer -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
+        hasCustomer -> MaterialTheme.colorScheme.primaryContainer
+        else -> adminFieldColor()
     }
 
     Box(Modifier.fillMaxWidth()) {
@@ -1419,22 +1640,20 @@ private fun PosHeaderSection(
             )
         }
 
-        Card(
+        GlassCard(
             modifier = Modifier
                 .fillMaxWidth()
+                .adminEntrance(0)
                 .drawBehind {
                     val pulse = borderPulse.value
                     if (pulse > 0.01f) {
                         drawRoundRect(
                             color = scanAccent.copy(alpha = pulse * 0.85f),
-                            cornerRadius = CornerRadius(16.dp.toPx()),
+                            cornerRadius = CornerRadius(22.dp.toPx()),
                             style = Stroke(width = 3.dp.toPx() * pulse)
                         )
                     }
                 },
-            shape = PosCardShape,
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
             Column(Modifier.fillMaxWidth()) {
                 PosTopBar(
@@ -1445,7 +1664,7 @@ private fun PosHeaderSection(
 
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    color = adminBorderColor(),
                 )
 
                 Column(
@@ -1457,14 +1676,7 @@ private fun PosHeaderSection(
                 ) {
                     AnimatedContent(
                         targetState = hasCustomer,
-                        transitionSpec = {
-                            (fadeIn(tween(220)) + scaleIn(initialScale = 0.94f, animationSpec = tween(280)) +
-                                slideInVertically { fullHeight -> fullHeight / 5 })
-                                .togetherWith(
-                                    fadeOut(tween(180)) + scaleOut(targetScale = 0.97f, animationSpec = tween(200)) +
-                                        slideOutVertically { fullHeight -> -fullHeight / 6 }
-                                )
-                        },
+                        transitionSpec = { fadeThrough(headerMotion) },
                         label = "posCustomerState"
                     ) { customerSelected ->
                         if (customerSelected) {
@@ -1618,8 +1830,8 @@ private fun PosBarDiscountBenefitBadge(
     val label = stringResource(Res.string.pos_bar_discount_badge, discountPercent)
     val hint = stringResource(Res.string.pos_bar_discount_cash_hint)
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+        shape = AdminShapes.tile,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f),
@@ -1627,19 +1839,12 @@ private fun PosBarDiscountBenefitBadge(
         modifier = modifier.semantics { contentDescription = "$label — $hint" },
     ) {
         Column(
-            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(
-                Icons.Default.LocalBar,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.tertiary,
-            )
-            Spacer(Modifier.height(2.dp))
             Text(
-                "-$discountPercent%",
+                "−$discountPercent%",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -1736,7 +1941,7 @@ private fun PosCustomerProfileActions(
     ) {
         if (nfcScanningActive) {
             Icon(
-                Icons.Default.Nfc,
+                Icons.Default.CreditCard,
                 contentDescription = stringResource(Res.string.pos_reader_scanning),
                 modifier = Modifier
                     .size(22.dp)
@@ -1924,7 +2129,7 @@ private fun PosCustomerWaitingContent(
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Icon(
-            Icons.Default.Nfc,
+            Icons.Default.CreditCard,
             contentDescription = null,
             modifier = Modifier
                 .size(32.dp)
@@ -2040,7 +2245,7 @@ private fun posCategoryLabel(category: SalesCategory?): String = when (category)
 }
 
 @Composable
-private fun PosCategoryFilterRail(
+internal fun PosCategoryFilterRail(
     selectedCategory: SalesCategory?,
     venues: List<VenueEntity>,
     selectedVenue: String,
@@ -2056,11 +2261,9 @@ private fun PosCategoryFilterRail(
         null to Icons.Default.Apps,
     ) + SalesCategory.entries.map { it to categoryIcon(it) }
 
-    Surface(
-        modifier = modifier.width(48.dp).fillMaxHeight(),
-        shape = PosTileShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 1.dp,
+    GlassCard(
+        modifier = modifier.width(52.dp).fillMaxHeight().adminEntrance(1),
+        shape = AdminShapes.row,
     ) {
         Column(
             Modifier
@@ -2087,7 +2290,7 @@ private fun PosCategoryFilterRail(
                 modifier = Modifier
                     .width(28.dp)
                     .padding(vertical = 4.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                color = adminBorderColor(),
             )
             if (viewModel != null) {
                 FirebaseOrgSwitcher(
@@ -2099,7 +2302,7 @@ private fun PosCategoryFilterRail(
                     modifier = Modifier
                         .width(28.dp)
                         .padding(vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    color = adminBorderColor(),
                 )
             }
             PosVenueFilterItem(
@@ -2112,7 +2315,7 @@ private fun PosCategoryFilterRail(
                     modifier = Modifier
                         .width(28.dp)
                         .padding(vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    color = adminBorderColor(),
                 )
                 PosAnnouncementButton(onClick = onOpenAnnouncement)
             }
@@ -2159,7 +2362,7 @@ private fun PosVenueFilterItem(
             menuExpanded -> MaterialTheme.colorScheme.secondaryContainer
             isSpecificVenue -> MaterialTheme.colorScheme.tertiaryContainer
             isHovered -> MaterialTheme.colorScheme.secondaryContainer
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> adminFieldColor()
         }
         val iconTint = when {
             menuExpanded -> MaterialTheme.colorScheme.onSecondaryContainer
@@ -2258,7 +2461,7 @@ private fun PosAnnouncementButton(
     val buttonColor = if (isHovered) {
         MaterialTheme.colorScheme.secondaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+        adminFieldColor()
     }
     val iconTint = if (isHovered) {
         MaterialTheme.colorScheme.onSecondaryContainer
@@ -2308,6 +2511,7 @@ private fun posVerticalVenueLabel(raw: String, maxChars: Int = 16): List<Char> {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PosCategoryFilterItem(
     category: SalesCategory?,
@@ -2339,23 +2543,31 @@ private fun PosCategoryFilterItem(
         modifier = Modifier.size(40.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val buttonColor = when {
-            selected -> MaterialTheme.colorScheme.primaryContainer
-            showHoverLabel -> MaterialTheme.colorScheme.secondaryContainer
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
-        }
-        val iconTint = when {
-            selected -> MaterialTheme.colorScheme.primary
-            showHoverLabel -> MaterialTheme.colorScheme.onSecondaryContainer
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        }
+        val buttonColor by animateColorAsState(
+            when {
+                selected -> MaterialTheme.colorScheme.primary
+                showHoverLabel -> adminFieldColor()
+                else -> Color.Transparent
+            },
+            adminTween(200),
+            label = "posCategoryBg",
+        )
+        val iconTint by animateColorAsState(
+            when {
+                selected -> MaterialTheme.colorScheme.onPrimary
+                else -> MaterialTheme.colorScheme.onSurface
+            },
+            adminTween(200),
+            label = "posCategoryFg",
+        )
+        val pressInteraction = remember { MutableInteractionSource() }
 
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(12.dp),
             color = buttonColor,
             modifier = Modifier
                 .fillMaxSize()
-                .scale(if (showHoverLabel) 1.06f else 1f)
+                .adminPress(if (isDesktop) interactionSource else pressInteraction, hoverScale = AdminHoverScale)
                 .then(
                     if (isDesktop) {
                         Modifier
@@ -2369,15 +2581,15 @@ private fun PosCategoryFilterItem(
                                 },
                             )
                     } else {
-                        Modifier.pointerInput(category) {
-                            detectTapGestures(
-                                onTap = {
-                                    onSelect()
-                                    revealLabel()
-                                },
-                                onLongPress = { revealLabel() },
-                            )
-                        }
+                        Modifier.combinedClickable(
+                            interactionSource = pressInteraction,
+                            indication = null,
+                            onClick = {
+                                onSelect()
+                                revealLabel()
+                            },
+                            onLongClick = { revealLabel() },
+                        )
                     }
                 ),
         ) {
@@ -2428,13 +2640,14 @@ private fun PosCategoryFilterItem(
  * read as one control surface.
  */
 @Composable
-private fun PosItemsPane(
+internal fun PosItemsPane(
     items: List<SalesSheetItem>,
     subcategories: List<PosSubcategory>,
     selectedSubcategory: String?,
     onSelectSubcategory: (String?) -> Unit,
     currencyCode: String,
-    solidBackground: Boolean,
+    quantities: Map<Long, Int>,
+    entranceKey: Any?,
     onItemClick: (SalesSheetItem) -> Unit,
     onManualClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -2450,7 +2663,8 @@ private fun PosItemsPane(
         PosItemsGrid(
             items = items,
             currencyCode = currencyCode,
-            solidBackground = solidBackground,
+            quantities = quantities,
+            entranceKey = entranceKey,
             onItemClick = onItemClick,
             onManualClick = onManualClick,
             modifier = Modifier.weight(1f),
@@ -2464,81 +2678,28 @@ private fun PosSubcategoryFilterBar(
     selected: String?,
     onSelect: (String?) -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = PosTileShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 1.dp,
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = PosGridContentPadding),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PosSubcategoryChip(
-                label = stringResource(Res.string.pos_subcategory_all),
-                selected = selected == null,
-                onClick = { onSelect(null) },
-            )
-            subcategories.forEach { subcategory ->
-                PosSubcategoryChip(
-                    label = subcategory.name,
-                    selected = selected.equals(subcategory.name, ignoreCase = true),
-                    onClick = { onSelect(subcategory.name) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PosSubcategoryChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val background by animateColorAsState(
-        if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
-        },
-        animationSpec = tween(180),
-        label = "posSubcategoryChipBg",
-    )
-    val contentColor by animateColorAsState(
-        if (selected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = tween(180),
-        label = "posSubcategoryChipFg",
-    )
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = background,
-        contentColor = contentColor,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (selected) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-            } else {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-            },
-        ),
-        modifier = Modifier.clickable(onClick = onClick),
-    ) {
-        Text(
-            label,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
+        AdminFilterPill(
+            label = stringResource(Res.string.pos_subcategory_all),
+            selected = selected == null,
+            onClick = { onSelect(null) },
+            height = 36.dp,
         )
+        subcategories.forEach { subcategory ->
+            AdminFilterPill(
+                label = subcategory.name,
+                selected = selected.equals(subcategory.name, ignoreCase = true),
+                onClick = { onSelect(subcategory.name) },
+                height = 36.dp,
+            )
+        }
     }
 }
 
@@ -2546,7 +2707,8 @@ private fun PosSubcategoryChip(
 private fun PosItemsGrid(
     items: List<SalesSheetItem>,
     currencyCode: String,
-    solidBackground: Boolean,
+    quantities: Map<Long, Int>,
+    entranceKey: Any?,
     onItemClick: (SalesSheetItem) -> Unit,
     onManualClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -2558,6 +2720,9 @@ private fun PosItemsGrid(
         val spec = remember(width, height, cellCount) {
             resolvePosItemGridSpec(width, height, cellCount)
         }
+        // Tiles cascade in when the page opens or the filter changes; tiles that only scroll
+        // into view later appear at once.
+        val entrance = rememberAdminEntrance(entranceKey)
         LazyVerticalGrid(
             columns = GridCells.Fixed(spec.columns),
             modifier = Modifier.fillMaxSize(),
@@ -2566,23 +2731,22 @@ private fun PosItemsGrid(
             verticalArrangement = Arrangement.spacedBy(PosGridGap),
             userScrollEnabled = spec.scrollEnabled,
         ) {
-            items(items, key = { it.id }) { item ->
+            itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                 PosItemTile(
                     item = item,
                     currencyCode = currencyCode,
                     tileHeight = spec.tileHeight,
                     large = spec.largeTiles,
-                    enabled = true,
-                    solidBackground = solidBackground,
+                    quantity = quantities[item.id] ?: 0,
+                    modifier = Modifier.adminEntrance(index, entranceKey, entrance),
                     onClick = { onItemClick(item) },
                 )
             }
-            item {
+            item(key = "manual") {
                 PosManualTile(
                     tileHeight = spec.tileHeight,
                     large = spec.largeTiles,
-                    enabled = true,
-                    solidBackground = solidBackground,
+                    modifier = Modifier.adminEntrance(items.size, entranceKey, entrance),
                     onClick = onManualClick,
                 )
             }
@@ -2590,71 +2754,52 @@ private fun PosItemsGrid(
     }
 }
 
+/** Shape of product tiles and cart rows: the admin row shape. */
+private val PosItemShape = AdminShapes.row
+
+/** Tiles lift a little under the pointer on desktop, like admin rows. */
+private const val PosTileHoverScale = 1.02f
+
 @Composable
 private fun PosItemTile(
     item: SalesSheetItem,
     currencyCode: String,
     tileHeight: Dp,
     large: Boolean,
-    enabled: Boolean,
-    solidBackground: Boolean,
-    onClick: () -> Unit
+    quantity: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
-    val tileColor = if (solidBackground) {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
-    val emojiCircleColor = if (solidBackground) {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    }
-    Card(
-        Modifier
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val inCart = quantity > 0
+    val borderColor by animateColorAsState(
+        if (inCart) scheme.primary else adminBorderColor(),
+        adminTween(200),
+        label = "posTileBorder",
+    )
+    val borderWidth by animateDpAsState(if (inCart) 2.dp else 1.dp, adminTween(200), label = "posTileBorderWidth")
+    Surface(
+        onClick = onClick,
+        modifier = modifier
             .fillMaxWidth()
             .height(tileHeight)
-            .alpha(if (enabled) 1f else 0.4f)
-            .clickable(enabled = enabled, onClick = onClick),
-        shape = PosTileShape,
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = when {
-                !enabled -> 0.dp
-                solidBackground -> 4.dp
-                else -> 1.dp
-            }
-        ),
-        colors = CardDefaults.cardColors(
-            containerColor = tileColor,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = if (solidBackground) 0.38f else 0.28f),
-        ),
+            .adminPress(interaction, hoverScale = PosTileHoverScale),
+        shape = PosItemShape,
+        color = adminCardColor(),
+        contentColor = scheme.onSurface,
+        border = BorderStroke(borderWidth, borderColor),
+        shadowElevation = adminLift(),
+        interactionSource = interaction,
     ) {
-        if (large) {
-            Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
+            if (large) {
                 Column(
-                    Modifier
-                        .padding(16.dp)
-                        .fillMaxWidth()
-                        .fillMaxHeight(),
+                    Modifier.fillMaxSize().padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = emojiCircleColor,
-                        modifier = Modifier.size(64.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                item.emoji.ifBlank { "🛒" },
-                                style = MaterialTheme.typography.headlineLarge
-                            )
-                        }
-                    }
+                    PosEmojiCircle(item.emoji, 64.dp, MaterialTheme.typography.headlineLarge)
                     Spacer(Modifier.height(10.dp))
                     Text(
                         item.name,
@@ -2662,60 +2807,74 @@ private fun PosItemTile(
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                PosItemPriceBadge(
-                    price = item.price,
-                    currencyCode = currencyCode,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .zIndex(1f),
-                )
-            }
-        } else {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+            } else {
+                Column(
+                    Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 30.dp, bottom = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    PosItemPriceBadge(
-                        price = item.price,
-                        currencyCode = currencyCode,
-                    )
-                }
-                Box(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = emojiCircleColor,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                item.emoji.ifBlank { "🛒" },
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        }
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        PosEmojiCircle(item.emoji, 40.dp, MaterialTheme.typography.titleMedium)
                     }
+                    Text(
+                        item.name,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    )
                 }
-                Text(
-                    item.name,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 2.dp),
-                )
+            }
+            PosItemPriceBadge(
+                price = item.price,
+                currencyCode = currencyCode,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            )
+            PosQuantityBadge(
+                quantity = quantity,
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PosEmojiCircle(emoji: String, size: Dp, style: androidx.compose.ui.text.TextStyle) {
+    // NoctuList pack drawings carry their own shape and shadow: shown larger, without the circle.
+    if (noctuDrinkOf(emoji) != null) {
+        ItemEmoji(emoji, size * 1.3f, style)
+        return
+    }
+    Surface(shape = CircleShape, color = adminFieldColor(), modifier = Modifier.size(size)) {
+        Box(contentAlignment = Alignment.Center) {
+            ItemEmoji(emoji, size, style)
+        }
+    }
+}
+
+/** How many of this product are in the cart: appears with a pop and bounces on each change. */
+@Composable
+private fun PosQuantityBadge(quantity: Int, modifier: Modifier = Modifier) {
+    val motion = adminMotionOn()
+    // Keeps the last count while the badge shrinks away, so it does not flash "0".
+    var shown by remember { mutableIntStateOf(quantity) }
+    if (quantity > 0) shown = quantity
+    AnimatedVisibility(
+        visible = quantity > 0,
+        modifier = modifier,
+        enter = if (motion) scaleIn(spring(dampingRatio = 0.5f, stiffness = 600f), initialScale = 0.4f) + fadeIn(tween(120)) else EnterTransition.None,
+        exit = if (motion) scaleOut(tween(160, easing = AdminEasing), targetScale = 0.6f) + fadeOut(tween(140)) else ExitTransition.None,
+    ) {
+        Surface(
+            shape = AdminShapes.pill,
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.popOn(shown),
+        ) {
+            Box(Modifier.defaultMinSize(minWidth = 26.dp, minHeight = 26.dp).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+                Text("$shown", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }
         }
     }
@@ -2729,26 +2888,18 @@ private fun PosItemPriceBadge(
 ) {
     // Deposit returns pay out instead of charging, so they get their own colour.
     val isRefund = price < 0.0
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(8.dp),
-        color = if (isRefund) {
-            MaterialTheme.colorScheme.tertiaryContainer
-        } else {
-            MaterialTheme.colorScheme.primaryContainer
-        },
-        shadowElevation = 2.dp,
+        color = if (isRefund) scheme.tertiaryContainer else scheme.primaryContainer,
+        contentColor = if (isRefund) scheme.onTertiaryContainer else scheme.onPrimaryContainer,
     ) {
         Text(
             formatMoney(price, currencyCode),
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = if (isRefund) {
-                MaterialTheme.colorScheme.onTertiaryContainer
-            } else {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            },
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
     }
@@ -2758,54 +2909,40 @@ private fun PosItemPriceBadge(
 private fun PosManualTile(
     tileHeight: Dp,
     large: Boolean,
-    enabled: Boolean,
-    solidBackground: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val tileAlpha = if (solidBackground) 0.94f else 0.6f
-    // Flattened onto the screen colour so the tile is opaque: a see-through container lets the
-    // card's own shadow show inside it as a darker frame around a lighter box.
-    val tileColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = tileAlpha)
-        .compositeOver(MaterialTheme.colorScheme.surface)
-    Card(
-        Modifier
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        modifier = modifier
             .fillMaxWidth()
             .height(tileHeight)
-            .alpha(if (enabled) 1f else 0.4f)
-            .clickable(enabled = enabled, onClick = onClick),
-        shape = PosTileShape,
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = when {
-                !enabled -> 0.dp
-                solidBackground -> 4.dp
-                else -> 1.dp
-            }
-        ),
-        colors = CardDefaults.cardColors(
-            containerColor = tileColor,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.tertiary.copy(alpha = if (solidBackground) 0.45f else 0.3f)
-        )
+            .adminPress(interaction, hoverScale = PosTileHoverScale),
+        shape = PosItemShape,
+        color = scheme.tertiaryContainer.copy(alpha = 0.55f).compositeOver(adminCardColor()),
+        contentColor = scheme.onTertiaryContainer,
+        border = BorderStroke(1.dp, scheme.tertiary.copy(alpha = 0.4f)),
+        shadowElevation = adminLift(),
+        interactionSource = interaction,
     ) {
         Column(
-            Modifier.padding(if (large) 16.dp else 12.dp).fillMaxWidth().fillMaxHeight(),
+            Modifier.padding(if (large) 16.dp else 12.dp).fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f),
-                modifier = Modifier.size(if (large) 56.dp else 40.dp)
+                color = scheme.tertiary.copy(alpha = 0.15f),
+                modifier = Modifier.size(if (large) 56.dp else 40.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.Default.Edit,
+                        Icons.Default.Dialpad,
                         contentDescription = null,
                         modifier = Modifier.size(if (large) 28.dp else 22.dp),
-                        tint = MaterialTheme.colorScheme.tertiary
+                        tint = scheme.tertiary,
                     )
                 }
             }
@@ -2813,9 +2950,8 @@ private fun PosManualTile(
             Text(
                 stringResource(Res.string.pos_manual_amount),
                 textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
             )
         }
     }
@@ -2846,40 +2982,213 @@ private fun PosValidateButtonContent(
     }
 }
 
+/** A money amount that rolls up or down when it changes, like the admin counters. */
 @Composable
-private fun PosCartPanel(
+private fun PosRollingMoney(
+    amount: Double,
+    currencyCode: String,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleMedium,
+    fontWeight: FontWeight = FontWeight.Bold,
+    color: Color = Color.Unspecified,
+) {
+    val motion = adminMotionOn()
+    AnimatedContent(
+        targetState = amount,
+        modifier = modifier,
+        transitionSpec = {
+            if (!motion) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                val up = targetState > initialState
+                (slideInVertically(tween(220, easing = AdminEasing)) { if (up) it else -it } + fadeIn(tween(220))) togetherWith
+                    (slideOutVertically(tween(180)) { if (up) -it else it } + fadeOut(tween(160)))
+            }
+        },
+        label = "posRollingMoney",
+    ) { shown ->
+        Text(formatMoney(shown, currencyCode), style = style, fontWeight = fontWeight, color = color, maxLines = 1)
+    }
+}
+
+/** Round − / + button of a cart line. */
+@Composable
+private fun PosStepButton(
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    size: Dp = 34.dp,
+    content: @Composable () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(size)
+            .adminPress(interaction, hoverScale = AdminHoverScale)
+            .semantics { this.contentDescription = contentDescription },
+        shape = CircleShape,
+        color = adminCardColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, adminBorderColor()),
+        interactionSource = interaction,
+    ) {
+        Box(contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+/**
+ * One cart line: emoji, name and unit price, then − quantity +, then the line total. The −
+ * turns into a bin on the last unit.
+ */
+@Composable
+private fun PosCartLineRow(
+    entry: PosCartEntry,
+    currencyCode: String,
+    enabled: Boolean,
+    onIncrement: () -> Unit,
+    onDecrement: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val line = entry.line
+    val motion = adminMotionOn()
+    val lastUnit = line.quantity <= 1
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = AdminShapes.tile,
+        color = adminFieldColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Row(
+            Modifier.padding(start = 8.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+                ItemEmoji(line.emoji, 34.dp, MaterialTheme.typography.titleMedium)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    line.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                Text(
+                    stringResource(Res.string.pos_unit_price, formatMoney(line.unitPrice, currencyCode)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = adminMutedColor(),
+                    maxLines = 1,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                PosStepButton(
+                    contentDescription = stringResource(if (lastUnit) Res.string.pos_cart_remove_line else Res.string.pos_cart_remove_one),
+                    enabled = enabled,
+                    onClick = onDecrement,
+                ) {
+                    AnimatedContent(
+                        targetState = lastUnit,
+                        transitionSpec = {
+                            if (!motion) EnterTransition.None togetherWith ExitTransition.None
+                            else (fadeIn(tween(160)) + scaleIn(tween(200, easing = AdminEasing), initialScale = 0.6f)) togetherWith fadeOut(tween(100))
+                        },
+                        label = "posStepMinus",
+                    ) { bin ->
+                        Icon(
+                            if (bin) Icons.Default.Delete else Icons.Default.Remove,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                }
+                Box(Modifier.widthIn(min = 26.dp), contentAlignment = Alignment.Center) {
+                    RollingNumber(line.quantity, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                }
+                PosStepButton(
+                    contentDescription = stringResource(Res.string.pos_cart_add_one),
+                    enabled = enabled,
+                    onClick = onIncrement,
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
+                }
+            }
+            PosRollingMoney(
+                amount = line.unitPrice * line.quantity,
+                currencyCode = currencyCode,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.widthIn(min = 56.dp),
+            )
+        }
+    }
+}
+
+/** "Valider la vente" of the cart panel and the phone cart bar. */
+@Composable
+private fun PosValidateButton(
+    enabled: Boolean,
+    isProcessing: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 56.dp,
+    showEnterHint: Boolean = false,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Button(
+        onClick = { if (!isProcessing) onClick() },
+        enabled = enabled,
+        modifier = modifier.height(height).adminPress(interaction),
+        shape = RoundedCornerShape(18.dp),
+        interactionSource = interaction,
+        contentPadding = PaddingValues(horizontal = 14.dp),
+    ) {
+        PosValidateButtonContent(isProcessing = isProcessing)
+        if (showEnterHint && !isProcessing) {
+            Spacer(Modifier.width(10.dp))
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, LocalContentColor.current.copy(alpha = 0.45f)),
+                contentColor = LocalContentColor.current.copy(alpha = 0.75f),
+            ) {
+                Text(
+                    stringResource(Res.string.pos_sale_next_shortcut),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PosCartPanel(
     cart: List<PosCartEntry>,
     currencyCode: String,
     total: Double,
     barDiscount: Int,
     cartShowsBarDiscount: Boolean,
     hasCustomer: Boolean,
-    onRemove: (String) -> Unit,
+    onIncrement: (PosCartEntry) -> Unit,
+    onDecrement: (PosCartEntry) -> Unit,
     onClear: () -> Unit,
     onValidate: () -> Unit,
     enabled: Boolean,
     isProcessing: Boolean,
+    showEnterHint: Boolean,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier,
-        shape = PosCardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-    ) {
+    val itemCount = cart.sumOf { it.line.quantity }
+    GlassCard(modifier.adminEntrance(2)) {
         Column(Modifier.padding(14.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                    Column {
-                        Text(stringResource(Res.string.pos_cart_title), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        if (cart.isNotEmpty()) {
-                            Text(
-                                stringResource(Res.string.pos_items_count, cart.sumOf { it.line.quantity }),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    Text(stringResource(Res.string.pos_cart_title), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    PosCountPill(visible = cart.isNotEmpty(), count = itemCount)
                 }
                 TextButton(onClick = onClear, enabled = cart.isNotEmpty() && !isProcessing) {
                     Text(stringResource(Res.string.pos_clear_cart))
@@ -2892,13 +3201,13 @@ private fun PosCartPanel(
                             Icons.Default.ShoppingCartCheckout,
                             contentDescription = null,
                             modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            tint = adminMutedColor().copy(alpha = 0.5f)
                         )
                         Text(
                             if (hasCustomer) stringResource(Res.string.pos_cart_empty)
                             else stringResource(Res.string.pos_select_customer_first),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = adminMutedColor(),
                             textAlign = TextAlign.Center
                         )
                     }
@@ -2906,50 +3215,18 @@ private fun PosCartPanel(
             } else {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(cart, key = { it.key }) { entry ->
-                        Surface(
-                            shape = PosTileShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                "${entry.line.quantity}",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                    }
-                                    Text(entry.line.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                                }
-                                Text(
-                                    formatMoney(entry.line.unitPrice * entry.line.quantity, currencyCode),
-                                    fontWeight = FontWeight.Medium,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                IconButton(
-                                    onClick = { onRemove(entry.key) },
-                                    enabled = !isProcessing,
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        }
+                        PosCartLineRow(
+                            entry = entry,
+                            currencyCode = currencyCode,
+                            enabled = !isProcessing,
+                            onIncrement = { onIncrement(entry) },
+                            onDecrement = { onDecrement(entry) },
+                            modifier = posAnimateItemModifier(),
+                        )
                     }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = adminBorderColor())
             if (cartShowsBarDiscount && cart.isNotEmpty()) {
                 Text(
                     stringResource(Res.string.bar_discount, barDiscount),
@@ -2959,83 +3236,136 @@ private fun PosCartPanel(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.pos_total, ""), style = MaterialTheme.typography.titleMedium)
-                Text(formatMoney(total, currencyCode), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                PosRollingMoney(
+                    amount = total,
+                    currencyCode = currencyCode,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
-            Button(
-                onClick = { if (!isProcessing) onValidate() },
+            PosValidateButton(
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = PosTileShape
-            ) {
-                PosValidateButtonContent(isProcessing = isProcessing)
+                isProcessing = isProcessing,
+                onClick = onValidate,
+                modifier = Modifier.fillMaxWidth(),
+                showEnterHint = showEnterHint,
+            )
+        }
+    }
+}
+
+/** Small "n articles" pill next to the cart title; the number rolls when it changes. */
+@Composable
+private fun PosCountPill(visible: Boolean, count: Int) {
+    val motion = adminMotionOn()
+    AnimatedVisibility(visible = visible, enter = pillEnter(motion), exit = pillExit(motion)) {
+        Surface(shape = AdminShapes.pill, color = adminFieldColor(), contentColor = adminMutedColor()) {
+            Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(Res.string.pos_items_count, count),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
             }
         }
     }
 }
 
+/** Lines slide into place when one is added or removed, when animations are on. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PosCartBar(
+private fun androidx.compose.foundation.lazy.LazyItemScope.posAnimateItemModifier(): Modifier =
+    if (adminMotionOn()) Modifier.animateItem() else Modifier
+
+/**
+ * Phone cart: total and a one-line summary, Vider and Valider. Tapping the summary unfolds the
+ * lines with − / +; a line can also be swiped away.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PosCartBar(
     cart: List<PosCartEntry>,
     currencyCode: String,
     total: Double,
     hasCustomer: Boolean,
-    onRemove: (String) -> Unit,
+    onIncrement: (PosCartEntry) -> Unit,
+    onDecrement: (PosCartEntry) -> Unit,
+    onRemove: (PosCartEntry) -> Unit,
     onClear: () -> Unit,
     onValidate: () -> Unit,
     enabled: Boolean,
     isProcessing: Boolean,
+    startExpanded: Boolean = false,
 ) {
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = PosCardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-    ) {
+    val motion = adminMotionOn()
+    var expanded by remember { mutableStateOf(startExpanded) }
+    LaunchedEffect(cart.isEmpty()) { if (cart.isEmpty()) expanded = false }
+    val itemCount = cart.sumOf { it.line.quantity }
+    val summary = cart.joinToString(", ") { "${it.line.quantity} ${it.line.name}" }
+    GlassCard(Modifier.fillMaxWidth().adminEntrance(2)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            val headerInteraction = remember { MutableInteractionSource() }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(AdminShapes.tile)
+                    .clickable(
+                        enabled = cart.isNotEmpty(),
+                        interactionSource = headerInteraction,
+                        indication = LocalIndication.current,
+                    ) { expanded = !expanded }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(Res.string.pos_total, ""),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        PosRollingMoney(amount = total, currencyCode = currencyCode)
+                    }
                     Text(
-                        stringResource(Res.string.pos_total, formatMoney(total, currencyCode)),
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
+                        if (cart.isEmpty()) {
+                            if (hasCustomer) stringResource(Res.string.pos_cart_empty)
+                            else stringResource(Res.string.pos_select_customer_first)
+                        } else summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = adminMutedColor(),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
+                PosCountPill(visible = cart.isNotEmpty(), count = itemCount)
                 if (cart.isNotEmpty()) {
-                    Surface(shape = PosTileShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                        Text(
-                            stringResource(Res.string.pos_items_count, cart.sumOf { it.line.quantity }),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
+                    val rotation = adminChevronRotation(expanded)
+                    Icon(
+                        Icons.Default.ExpandLess,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = rotation },
+                    )
                 }
             }
-            if (cart.isEmpty()) {
-                Text(
-                    if (hasCustomer) stringResource(Res.string.pos_cart_empty)
-                    else stringResource(Res.string.pos_select_customer_first),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                cart.take(3).forEach { entry ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                "${entry.line.quantity}×",
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Text(entry.line.name, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        IconButton(
-                            onClick = { onRemove(entry.key) },
-                            enabled = !isProcessing,
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+            AnimatedVisibility(visible = expanded && cart.isNotEmpty(), enter = barEnter(motion), exit = barExit(motion)) {
+                Column(
+                    Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    cart.forEach { entry ->
+                        key(entry.key) {
+                            PosSwipeToRemove(enabled = !isProcessing, onRemove = { onRemove(entry) }) {
+                                PosCartLineRow(
+                                    entry = entry,
+                                    currencyCode = currencyCode,
+                                    enabled = !isProcessing,
+                                    onIncrement = { onIncrement(entry) },
+                                    onDecrement = { onDecrement(entry) },
+                                )
+                            }
                         }
                     }
                 }
@@ -3043,37 +3373,68 @@ private fun PosCartBar(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onClear,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).height(50.dp),
                     enabled = cart.isNotEmpty() && !isProcessing,
-                    shape = PosTileShape
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, adminBorderColor()),
                 ) {
-                    Text(stringResource(Res.string.pos_clear_cart))
+                    Text(stringResource(Res.string.pos_clear_cart), maxLines = 1)
                 }
-                Button(
-                    onClick = { if (!isProcessing) onValidate() },
+                PosValidateButton(
                     enabled = enabled,
-                    modifier = Modifier.weight(2f).height(48.dp),
-                    shape = PosTileShape
-                ) {
-                    if (isProcessing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            stringResource(Res.string.pos_sale_processing),
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                        )
-                    } else {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.pos_validate_sale))
-                    }
-                }
+                    isProcessing = isProcessing,
+                    onClick = onValidate,
+                    modifier = Modifier.weight(2f),
+                    height = 50.dp,
+                )
             }
         }
     }
 }
+
+/** A line that can be swiped to the left to take it out of the cart. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PosSwipeToRemove(
+    enabled: Boolean,
+    onRemove: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val latestRemove by rememberUpdatedState(onRemove)
+    val state = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) {
+                latestRemove()
+                true
+            } else false
+        },
+    )
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = enabled,
+        backgroundContent = {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(AdminShapes.tile)
+                    .background(MaterialTheme.colorScheme.error)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onError, modifier = Modifier.size(18.dp))
+                    Text(
+                        stringResource(Res.string.pos_cart_remove_line),
+                        color = MaterialTheme.colorScheme.onError,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        },
+    ) {
+        content()
+    }
+}
+

@@ -1,10 +1,15 @@
 package com.eventmanager.app.ui.screens.volunteers
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.adminScrollRow
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import com.eventmanager.app.ui.components.admin.positiveColor
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -279,9 +284,9 @@ private fun VolunteerTable(rows: List<VolunteerRow>, model: VolunteersModel, cur
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(Modifier.weight(Col.Name), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Avatar(row.volunteer, 38.dp)
+                        Avatar(row.volunteer, 38.dp, row.active)
                         Column(Modifier.weight(1f)) {
-                            Text(row.volunteer.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(row.volunteer.fullName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (row.volunteer.email.isNotBlank()) {
                                 Text(row.volunteer.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -353,9 +358,21 @@ private fun Credits(balance: Double, currencyCode: String, modifier: Modifier = 
     )
 }
 
+/** The photo with a small dot at its corner: green when the volunteer is active, grey when not. */
 @Composable
-private fun Avatar(volunteer: Volunteer, size: Dp) {
-    ProfilePhotoAvatar(name = volunteer.name, photoUrl = volunteer.profilePhotoUrl, photoPath = volunteer.profilePhotoPath, size = size)
+private fun Avatar(volunteer: Volunteer, size: Dp, active: Boolean) {
+    val state = stringResource(if (active) Res.string.filter_active else Res.string.filter_inactive)
+    Box(Modifier.semantics(mergeDescendants = true) { contentDescription = state }) {
+        ProfilePhotoAvatar(name = volunteer.name, photoUrl = volunteer.profilePhotoUrl, photoPath = volunteer.profilePhotoPath, size = size)
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .size(size * 0.3f)
+                .background(MaterialTheme.colorScheme.surface, CircleShape)
+                .padding(2.dp)
+                .background(if (active) positiveColor() else MaterialTheme.colorScheme.outline, CircleShape),
+        )
+    }
 }
 
 @Composable
@@ -390,9 +407,9 @@ private fun VolunteerCards(rows: List<VolunteerRow>, model: VolunteersModel, cur
 /** Avatar, name, rank and last shift, credits on the right: one row of the phone and tablet lists. */
 @Composable
 private fun RowScope.RowContent(row: VolunteerRow, model: VolunteersModel, currencyCode: String, avatar: Dp) {
-    Avatar(row.volunteer, avatar)
+    Avatar(row.volunteer, avatar, row.active)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(row.volunteer.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(row.volunteer.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             RankChip(row.rank)
             Text(lastShift(row, model), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

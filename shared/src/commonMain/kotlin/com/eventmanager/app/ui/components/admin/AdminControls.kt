@@ -218,6 +218,8 @@ fun <T> PillPicker(
     onPick: (T) -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = AdminControlHeight,
+    /** Optional muted words in front of the value, such as "Trier par". */
+    prefix: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
@@ -235,6 +237,9 @@ fun <T> PillPicker(
                 .padding(start = 14.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (prefix != null) {
+                Text(prefix, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(end = 6.dp))
+            }
             Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Icon(
                 Icons.Default.KeyboardArrowDown,

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
@@ -44,7 +45,7 @@ fun DeleteVolunteerDialog(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(Res.string.delete_volunteer_confirm, volunteer.name))
+            Text(stringResource(Res.string.delete_volunteer_confirm, volunteer.fullName))
             if (shiftCount > 0) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(checked = deleteShifts, onCheckedChange = { deleteShifts = it })

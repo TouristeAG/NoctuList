@@ -14,6 +14,7 @@ import com.eventmanager.app.data.utils.AppIconStyles
 import com.eventmanager.app.data.utils.NanoIdGenerator
 import com.eventmanager.app.platform.AppBuildInfo
 import com.eventmanager.app.portal.certificate.CertificateTemplate
+import com.eventmanager.app.portal.info.InfoDoc
 import com.eventmanager.app.platform.AppStorage
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.platform.createAppStorage
@@ -104,7 +105,8 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_BACKGROUND_ANIMATION_STYLE = "background_animation_style"
         private const val KEY_BACKGROUND_ANIMATION_OPACITY = "background_animation_opacity"
         private const val KEY_BACKGROUND_BLUR = "background_blur"
-        const val DEFAULT_BACKGROUND_BLUR = 0.2f
+        const val DEFAULT_BACKGROUND_BLUR = 0f
+        const val DEFAULT_UI_OPACITY = 0.95f
         const val MIN_UI_OPACITY = 0.4f
         private const val KEY_UI_OPACITY = "ui_opacity"
         private const val KEY_BILLETTERIE_BACKGROUND_BLUR = "billeterie_background_blur"
@@ -128,6 +130,7 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_PHOTOBOOTH_CAMERA_ID = "photobooth_camera_id"
         private const val KEY_PHOTOBOOTH_EXIT_LOCK = "photobooth_exit_lock"
         private const val KEY_PHOTOBOOTH_LOCKED_IN = "photobooth_locked_in"
+        private const val KEY_LAST_WELCOME_SPACE = "last_welcome_space"
         private const val KEY_PHOTOBOOTH_SHARE_READY = "photobooth_share_ready"
         private const val KEY_ONBOARDING_RULES_READY = "onboarding_rules_ready"
         private const val KEY_SIGNUP_REVIEW_READY = "signup_review_ready"
@@ -326,6 +329,9 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_PENDING_PHOTO_REQUESTS = "pending_profile_photo_requests"
         private const val KEY_VOLUNTEER_PORTAL_CERTIFICATE_ENABLED = "volunteer_portal_certificate_enabled"
         private const val KEY_VOLUNTEER_PORTAL_CERTIFICATE_TEMPLATE = "volunteer_portal_certificate_template"
+        private const val KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED = "volunteer_portal_benefits_info_enabled"
+        private const val KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_DOC = "volunteer_portal_benefits_info_doc"
+        private const val BENEFITS_INFO_ON_DISK_MARKER = "disk"
         private const val KEY_INSTITUTION_LOGO_PNG = "institution_logo_png"
         /** Prefs only holds this marker — the PNG bytes live on disk (Preferences max ~8 KiB). */
         private const val LOGO_ON_DISK_MARKER = "disk"
@@ -788,6 +794,25 @@ class SettingsManager(private val storage: AppStorage) {
     fun volunteerPortalCertificateTemplate(): CertificateTemplate? =
         CertificateTemplateStore.readFromDisk()?.takeIf { it.isNotBlank() }
             ?.let { CertificateTemplate.parse(it) }
+
+    fun isVolunteerPortalBenefitsInfoEnabled(): Boolean =
+        storage.getBoolean(KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED, false)
+
+    fun setVolunteerPortalBenefitsInfoEnabled(enabled: Boolean) {
+        storage.putBoolean(KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED, enabled)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED)
+    }
+
+    /** The benefits text, or null when none was ever saved or the stored JSON is unreadable. */
+    fun volunteerPortalBenefitsInfo(): InfoDoc? =
+        BenefitsInfoStore.readFromDisk()?.takeIf { it.isNotBlank() }?.let { InfoDoc.parse(it) }
+
+    fun saveVolunteerPortalBenefitsInfo(doc: InfoDoc) {
+        BenefitsInfoStore.mirrorToDisk(doc.toJson())
+        // Prefs only marks that a text exists: the JSON can be far above the ~8 KiB desktop limit.
+        storage.putString(KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_DOC, BENEFITS_INFO_ON_DISK_MARKER)
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_DOC)
+    }
 
     fun saveVolunteerPortalCertificateTemplate(template: CertificateTemplate) {
         CertificateTemplateStore.mirrorToDisk(template.toJson())
@@ -1773,6 +1798,10 @@ class SettingsManager(private val storage: AppStorage) {
                 isVolunteerPortalCertificateEnabled().toString()
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_CERTIFICATE_TEMPLATE ->
                 volunteerPortalCertificateTemplate()?.toJson().orEmpty()
+            InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED ->
+                isVolunteerPortalBenefitsInfoEnabled().toString()
+            InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_DOC ->
+                volunteerPortalBenefitsInfo()?.toJson().orEmpty()
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_GOOGLE_DOMAINS ->
                 com.eventmanager.app.data.remote.FirebaseEmailDomainPolicy.serialize(volunteerPortalGoogleDomains())
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_GOOGLE_ANY_ACCOUNT ->
@@ -2066,6 +2095,19 @@ class SettingsManager(private val storage: AppStorage) {
                     storage.putString(KEY_VOLUNTEER_PORTAL_CERTIFICATE_TEMPLATE, CERTIFICATE_ON_DISK_MARKER)
                 }
             }
+            InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED ->
+                storage.putBoolean(
+                    KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED,
+                    value.trim().equals("true", ignoreCase = true),
+                )
+            InstitutionSettingsKeys.VOLUNTEER_PORTAL_BENEFITS_INFO_DOC -> {
+                // An unreadable text from another device must never replace a good one.
+                val received = value.trim()
+                if (received.isNotEmpty() && InfoDoc.parse(received) != null) {
+                    BenefitsInfoStore.mirrorToDisk(received)
+                    storage.putString(KEY_VOLUNTEER_PORTAL_BENEFITS_INFO_DOC, BENEFITS_INFO_ON_DISK_MARKER)
+                }
+            }
             InstitutionSettingsKeys.VOLUNTEER_PORTAL_GOOGLE_DOMAINS ->
                 storage.putString(
                     KEY_VOLUNTEER_PORTAL_GOOGLE_DOMAINS,
@@ -2227,7 +2269,7 @@ class SettingsManager(private val storage: AppStorage) {
     }
 
     /** Opacity of the admin cards, pills and fields over the background. */
-    fun getUiOpacity(): Float = storage.getFloat(KEY_UI_OPACITY, 1f).coerceIn(MIN_UI_OPACITY, 1f)
+    fun getUiOpacity(): Float = storage.getFloat(KEY_UI_OPACITY, DEFAULT_UI_OPACITY).coerceIn(MIN_UI_OPACITY, 1f)
 
     fun setUiOpacity(opacity: Float) {
         storage.putFloat(KEY_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
@@ -2360,6 +2402,10 @@ class SettingsManager(private val storage: AppStorage) {
     /** Device-local: the booth was on screen with the exit lock on, so a relaunch reopens it. */
     fun isPhotoBoothLockedIn(): Boolean = storage.getBoolean(KEY_PHOTOBOOTH_LOCKED_IN, false)
     fun setPhotoBoothLockedIn(value: Boolean) = storage.putBoolean(KEY_PHOTOBOOTH_LOCKED_IN, value)
+
+    /** Device-local: the space last opened from the home screen, marked "last used" there. Blank when none. */
+    fun getLastWelcomeSpace(): String = storage.getString(KEY_LAST_WELCOME_SPACE, "").orEmpty()
+    fun setLastWelcomeSpace(value: String) = storage.putString(KEY_LAST_WELCOME_SPACE, value)
 
     /**
      * Rules version for which photo sharing was last confirmed in service, for [orgId] only (device-local,

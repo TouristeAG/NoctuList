@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.popOn
 import com.eventmanager.app.ui.components.admin.AdminDialogMotion
 import com.eventmanager.app.ui.components.admin.panelExit
@@ -141,6 +142,41 @@ internal class ShiftsActions(
 
 internal enum class VolunteerSort { LastShift, Name, Count }
 
+/** Order of the shifts of one day: by type (the default), by venue or by volunteer name. */
+internal enum class NightSort { Type, Venue, Name }
+
+internal fun nightOrder(data: ShiftsData, sort: NightSort): Comparator<Job> {
+    val name: (Job) -> String = { data.volunteerName(it).lowercase() }
+    // Shifts for every venue come after those of one venue.
+    val venue: (Job) -> String = { if (it.venueName == "BOTH") "\uFFFF" else it.venueName.trim().lowercase() }
+    return when (sort) {
+        NightSort.Type -> compareBy<Job>({ it.jobTypeName }, name)
+        NightSort.Venue -> compareBy<Job>(venue, { it.jobTypeName }, name)
+        NightSort.Name -> compareBy<Job>(name, { it.jobTypeName })
+    }
+}
+
+@Composable
+internal fun nightSortLabel(sort: NightSort): String = when (sort) {
+    NightSort.Type -> stringResource(Res.string.shifts_col_type)
+    NightSort.Venue -> stringResource(Res.string.shifts_col_venue)
+    NightSort.Name -> stringResource(Res.string.shifts_sort_name)
+}
+
+/** "Trier par": how the shifts of one day are ordered. */
+@Composable
+internal fun NightSortPicker(sort: NightSort, onSort: (NightSort) -> Unit, modifier: Modifier = Modifier) {
+    PillPicker(
+        label = stringResource(Res.string.shifts_sort_label),
+        value = nightSortLabel(sort),
+        options = NightSort.entries,
+        optionLabel = { nightSortLabel(it) },
+        onPick = onSort,
+        modifier = modifier,
+        prefix = stringResource(Res.string.shifts_sort_label),
+    )
+}
+
 /** Builds a new shift for one volunteer, as the add-shift dialog would. */
 internal fun newShift(
     volunteer: Volunteer,
@@ -182,6 +218,7 @@ internal fun ShiftsWideLayout(
     var checked by remember { mutableStateOf(setOf<Long>()) }
     var typeFilter by remember { mutableStateOf<String?>(null) }
     var venueFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var nightSort by rememberSaveable { mutableStateOf(NightSort.Type) }
     var query by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<List<Job>?>(null) }
     var bulkType by remember { mutableStateOf(false) }
@@ -201,7 +238,7 @@ internal fun ShiftsWideLayout(
     }
 
     val baseRows: List<Job> = when (view) {
-        ShiftsView.Nights -> night?.jobs.orEmpty().sortedWith(compareBy({ it.jobTypeName }, { data.volunteerName(it).lowercase() }))
+        ShiftsView.Nights -> night?.jobs.orEmpty().sortedWith(nightOrder(data, nightSort))
         ShiftsView.All -> data.jobs.sortedByDescending { it.date }
         ShiftsView.Volunteers -> volunteerId?.let { data.jobsOf(it) }.orEmpty().sortedByDescending { it.date }
     }
@@ -270,6 +307,7 @@ internal fun ShiftsWideLayout(
                     FilterRow(
                         data, baseRows, typeFilter, onType = { typeFilter = it },
                         venueFilter = venueFilter, onVenue = { venueFilter = it },
+                        sort = nightSort.takeIf { view == ShiftsView.Nights }, onSort = { nightSort = it },
                         query = query, onQuery = { query = it },
                     )
                     AnimatedVisibility(visible = checkedJobs.isNotEmpty(), enter = barEnter(motion), exit = barExit(motion)) {
@@ -476,7 +514,7 @@ private fun VolunteerHeader(data: ShiftsData, volunteer: Volunteer) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             ProfilePhotoAvatar(name = volunteer.name, photoUrl = volunteer.profilePhotoUrl, photoPath = volunteer.profilePhotoPath, size = 56.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(volunteer.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(volunteer.fullName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 RankChip(rank)
             }
         }
@@ -526,14 +564,17 @@ private fun FilterRow(
     onType: (String?) -> Unit,
     venueFilter: String?,
     onVenue: (String?) -> Unit,
+    /** Only for the shifts of one day; null hides the picker. */
+    sort: NightSort?,
+    onSort: (NightSort) -> Unit,
     query: String,
     onQuery: (String) -> Unit,
 ) {
     val rows = allRows.filter { venueFilter == null || it.venueName == venueFilter || it.venueName == "BOTH" }
     val counts = rows.groupingBy { it.jobTypeName }.eachCount().toList().sortedByDescending { it.second }
     val venues = venueChoices(data)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val chips: @Composable (Modifier) -> Unit = { modifier ->
+        FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AdminFilterPill(stringResource(Res.string.shifts_filter_all), selected = typeFilter == null, onClick = { onType(null) }, count = rows.size)
             counts.forEach { (name, count) ->
                 AdminFilterPill(
@@ -544,6 +585,8 @@ private fun FilterRow(
                 )
             }
         }
+    }
+    val venuePicker: @Composable () -> Unit = {
         if (venues.size > 1) {
             val allVenues = stringResource(Res.string.shifts_all_venues)
             PillPicker(
@@ -555,12 +598,32 @@ private fun FilterRow(
                 modifier = Modifier.width(170.dp),
             )
         }
+    }
+    val search: @Composable (Modifier) -> Unit = { modifier ->
         PillSearchField(
             value = query,
             onValueChange = onQuery,
             placeholder = stringResource(Res.string.shifts_filter_placeholder),
-            modifier = Modifier.width(220.dp),
+            modifier = modifier,
         )
+    }
+    if (sort == null) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            chips(Modifier.weight(1f))
+            venuePicker()
+            search(Modifier.width(220.dp))
+        }
+    } else {
+        // The shifts of one day sit in a narrower column: the type chips keep the whole width and
+        // the pickers go on a line of their own, so nothing gets squeezed into a single column.
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            chips(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                venuePicker()
+                NightSortPicker(sort, onSort, Modifier.width(190.dp))
+                search(Modifier.weight(1f))
+            }
+        }
     }
 }
 
@@ -724,7 +787,7 @@ private fun ShiftRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val volunteer = data.volunteersById[job.volunteerId]
-    val name = volunteer?.name ?: stringResource(Res.string.unknown_volunteer)
+    val name = volunteer?.fullName ?: stringResource(Res.string.unknown_volunteer)
     Row(
         Modifier
             .fillMaxWidth()
@@ -1219,7 +1282,7 @@ private fun VolunteersSidebar(data: ShiftsData, selected: String?, onPick: (Stri
                 SidebarItem(
                     selected = v.id == selected,
                     onClick = { onPick(v.id) },
-                    title = v.name,
+                    title = v.fullName,
                     subtitle = last?.let { stringResource(Res.string.shifts_last_shift, nightShort(data.nightOf(it), data.today)) }
                         ?: stringResource(Res.string.shifts_no_shift),
                     badge = jobs.size.toString(),
@@ -1246,7 +1309,7 @@ internal fun ShiftDetailPanel(
     onDelete: () -> Unit,
 ) {
     val volunteer = data.volunteersById[job.volunteerId]
-    val name = volunteer?.name ?: stringResource(Res.string.unknown_volunteer)
+    val name = volunteer?.fullName ?: stringResource(Res.string.unknown_volunteer)
     val rank = data.rankOf(job.volunteerId)
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),

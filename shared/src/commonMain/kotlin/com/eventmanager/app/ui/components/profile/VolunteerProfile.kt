@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components.profile
 
+import com.eventmanager.app.data.models.fullName
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -198,9 +199,10 @@ fun VolunteerProfile(
     val portalOn = rememberVolunteerPortalEnabled(viewModel)
     val portal = remember(viewModel, volunteer, portalOn) { if (portalOn) viewModel?.portalAccessActions(volunteer) else null }
     val admin = if (viewModel != null && shouldShowLocalAdminRightsSection(viewModel.getActiveBackendType(), readOnly = false, guest = null, volunteer = volunteer)) {
-        AdminTarget(volunteer.isAdmin, volunteer.name, LocalAdminTargetKind.VOLUNTEER, volunteer.id)
+        AdminTarget(volunteer.isAdmin, volunteer.fullName, LocalAdminTargetKind.VOLUNTEER, volunteer.id)
     } else null
     val grants = rememberGuestListGrants(viewModel, portal?.holder)
+    val invites = rememberInviteOffers(viewModel, portal?.holder)
 
     var tab by rememberSaveable(volunteer.id) { mutableStateOf(initialTab) }
     var addShift by remember { mutableStateOf(false) }
@@ -238,7 +240,7 @@ fun VolunteerProfile(
             AccessSummaryCard(
                 hasCard = volunteer.nfcCardUid.isNotBlank(),
                 portal = portal?.holder,
-                canInvite = portal?.holder?.portalUiState == PortalUiState.ACTIVE && grants.isNotEmpty(),
+                guestListAccess = guestListAccessText(grants, invites).takeIf { portal?.holder?.portalUiState == PortalUiState.ACTIVE },
                 admin = admin,
                 onManage = { tab = "access" },
             )
@@ -262,7 +264,7 @@ fun VolunteerProfile(
     )
 
     ProfileLayout(
-        name = volunteer.name,
+        name = volunteer.fullName,
         avatar = { size ->
             ProfilePhotoHeaderAvatar(
                 name = volunteer.name,

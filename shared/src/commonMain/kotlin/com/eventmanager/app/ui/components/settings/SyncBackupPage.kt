@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.components.settings
 
+import com.eventmanager.app.ui.components.admin.defaultExit
+import com.eventmanager.app.ui.components.admin.defaultEnter
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -226,7 +229,7 @@ private fun SheetNames(b: SyncSettingsBindings, canEdit: Boolean) {
         title = stringResource(Res.string.sync_backup_sheet_names),
         onClick = { open = !open },
     )
-    AnimatedVisibility(visible = open) {
+    AnimatedVisibility(visible = open, enter = defaultEnter(adminMotionOn()), exit = defaultExit(adminMotionOn())) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

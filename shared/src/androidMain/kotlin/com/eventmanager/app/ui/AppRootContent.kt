@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.HowToReg
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.LocalBar
@@ -61,7 +62,6 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.*
 import com.eventmanager.app.ui.components.QRScannerDialog
 import com.eventmanager.app.ui.components.ScannerMatch
-import com.eventmanager.app.ui.components.VolunteerBenefitsPanel
 import com.eventmanager.app.ui.components.GuestDetailPanel
 import com.eventmanager.app.ui.components.PeopleCounter
 import com.eventmanager.app.ui.components.GuestListPdfEntryCard
@@ -148,8 +148,6 @@ import com.eventmanager.app.ui.screens.PosFlow
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomFlow
 import com.eventmanager.app.ui.screens.photobooth.PhotoBoothSpace
 import com.eventmanager.app.ui.screens.WideBilleterieHomeScreen
-import com.eventmanager.app.ui.screens.CompactWelcomeContent
-import com.eventmanager.app.ui.screens.WideWelcomeContent
 import com.eventmanager.app.ui.screens.performPosFlowExit
 import com.eventmanager.app.ui.screens.SalesSheetItemManagementScreen
 import com.eventmanager.app.ui.screens.VenueManagementScreen
@@ -258,7 +256,7 @@ actual fun AppRootContent(
     }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var previousTab by rememberSaveable { mutableStateOf(0) }
-    val pageAnimationsEnabled = settingsManager.isPageAnimationsEnabled()
+    val pageAnimationsEnabled = com.eventmanager.app.ui.platform.AppAppearanceState.animations
     var showJobTypeManagement by rememberSaveable { mutableStateOf(false) }
     var showVenueManagement by rememberSaveable { mutableStateOf(false) }
     var showCloakroomManagement by rememberSaveable { mutableStateOf(false) }
@@ -281,6 +279,8 @@ actual fun AppRootContent(
 
     // Update check state - only show dialog if update is available
     var showUpdateDialog by remember { mutableStateOf(false) }
+    // Set only when the user closes an optional update: the home then shows a reminder.
+    var optionalUpdateDeferred by remember { mutableStateOf(false) }
     
     if (showSetupWizard) {
         val wizardAuthScope = rememberCoroutineScope()
@@ -553,6 +553,15 @@ actual fun AppRootContent(
                         } else null,
                         showAdminAccessSyncIndicator = !adminPrecheckComplete,
                         viewModel = viewModel,
+                        update = (updateCheckResult as? UpdateCheckResult.UpdateAvailable)
+                            ?.takeIf { !it.isRequired && optionalUpdateDeferred && !showUpdateDialog }
+                            ?.let { available ->
+                                com.eventmanager.app.ui.screens.WelcomeUpdateOffer(
+                                    versionName = available.manifest.latestVersionName,
+                                    installedVersionName = com.eventmanager.app.platform.AppBuildInfo.VERSION_NAME,
+                                    onInstall = { optionalUpdateDeferred = false; showUpdateDialog = true },
+                                )
+                            },
                     )
                 }
                 }
@@ -1061,7 +1070,7 @@ androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.compon
                         viewModel.refreshVenuesForPeopleCounterQuietly()
                     }
                 }
-                1 -> viewModel.syncGuestsWithTargetedUpdates() // Enter Guest List
+                1, AdminTab.Invites.index -> viewModel.syncGuestsWithTargetedUpdates() // Enter Guest List or Invité·e·s
                 2 -> viewModel.syncVolunteersWithTargetedUpdates() // Enter Volunteers
                 3 -> viewModel.syncJobsWithTargetedUpdates() // Enter Jobs
                 4 -> {
@@ -1105,6 +1114,7 @@ androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.compon
                                 val (labelRes, icon) = when (tab) {
                                     AdminTab.Dashboard -> R.string.nav_dashboard to Icons.Default.Home
                                     AdminTab.Guests -> R.string.nav_guests to Icons.Default.Person
+                                    AdminTab.Invites -> R.string.nav_invites to Icons.Default.PersonAdd
                                     AdminTab.Volunteers -> R.string.nav_volunteers to Icons.Default.Group
                                     AdminTab.Shifts -> R.string.nav_shifts to Icons.Default.Build
                                     AdminTab.Benefits -> R.string.nav_benefits to Icons.Default.Star
@@ -1197,6 +1207,7 @@ androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.compon
                                 val (labelRes, icon) = when (tab) {
                                     AdminTab.Dashboard -> R.string.nav_dashboard to Icons.Default.Home
                                     AdminTab.Guests -> R.string.nav_guests to Icons.Default.Person
+                                    AdminTab.Invites -> R.string.nav_invites to Icons.Default.PersonAdd
                                     AdminTab.Volunteers -> R.string.nav_volunteers to Icons.Default.Group
                                     AdminTab.Shifts -> R.string.nav_shifts to Icons.Default.Build
                                     AdminTab.Benefits -> R.string.nav_benefits to Icons.Default.Star
@@ -1514,10 +1525,13 @@ if (pageAnimationsEnabled) {
                                     onOpenGuestListPdf = { showGuestListPdf = true },
                                 )
                             }
-                            screenState == "tab:1" -> key("guest_list") { GuestListScreenWithViewModel(viewModel) }
+                            screenState == "tab:1" -> key("guest_list") {
+                                GuestListScreenWithViewModel(viewModel, onOpenInvites = { selectedTab = AdminTab.Invites.index }, onOpenPdf = { showGuestListPdf = true })
+                            }
+                            screenState == "tab:7" -> key("invites") { GuestListScreenWithViewModel(viewModel, invitesPage = true) }
                             screenState == "tab:2" -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                             screenState == "tab:3" -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
-                            screenState == "tab:4" -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerBenefits = it } }
+                            screenState == "tab:4" -> key("benefits") { BenefitsScreenWithViewModel(viewModel) }
                             screenState == "tab:6" -> key("onboarding") {
                                 OnboardingScreen(
                                 viewModel,
@@ -1646,10 +1660,13 @@ if (pageAnimationsEnabled) {
                                 onOpenGuestListPdf = { showGuestListPdf = true },
                             )
                         }
-                        selectedTab == 1 -> key("guest_list") { GuestListScreenWithViewModel(viewModel) }
+                        selectedTab == 1 -> key("guest_list") {
+                            GuestListScreenWithViewModel(viewModel, onOpenInvites = { selectedTab = AdminTab.Invites.index }, onOpenPdf = { showGuestListPdf = true })
+                        }
+                        selectedTab == AdminTab.Invites.index -> key("invites") { GuestListScreenWithViewModel(viewModel, invitesPage = true) }
                         selectedTab == 2 -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                         selectedTab == 3 -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
-                        selectedTab == 4 -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerBenefits = it } }
+                        selectedTab == 4 -> key("benefits") { BenefitsScreenWithViewModel(viewModel) }
                         selectedTab == AdminTab.Onboarding.index && AdminTab.Onboarding in adminTabs -> key("onboarding") {
                             OnboardingScreen(
                                 viewModel,
@@ -1783,56 +1800,19 @@ if (pageAnimationsEnabled) {
             )
         }
         
-        // Volunteer Benefits Panel
-        showVolunteerBenefits?.let { volunteer ->
-            // Memoize to prevent unnecessary recompositions
-            val benefitSettingsManager = remember { settingsManagerFor(appContext) }
-            val offsetHours = remember { benefitSettingsManager.getDateChangeOffsetHours() }
-            val memoizedBenefitStatus = remember(volunteer.id, jobs, jobTypeConfigs, offsetHours) {
-                com.eventmanager.app.data.models.BenefitCalculator.calculateVolunteerBenefitStatus(
-                    volunteer = volunteer,
-                    jobs = jobs,
-                    jobTypeConfigs = jobTypeConfigs,
-                    offsetHours = offsetHours
-                )
-            }
-            val memoizedVolunteerJobs = remember(volunteer.id, jobs) {
-                jobs.filter { it.volunteerId == volunteer.id }
-            }
-
-            androidx.compose.ui.window.Dialog(
-                onDismissRequest = { showVolunteerBenefits = null },
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                DialogWindowFollowsScreenSize()
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(getProfileDialogScreenEdgeInset())
-                ) {
-                    VolunteerBenefitsPanel(
-                        modifier = Modifier.fillMaxSize(),
-                        volunteer = volunteer,
-                        volunteerBenefitStatus = memoizedBenefitStatus,
-                        volunteerJobs = memoizedVolunteerJobs,
-                        venues = venues,
-                        jobTypeConfigs = jobTypeConfigs,
-                        onClose = { showVolunteerBenefits = null },
-                        onConfirmEntry = { job, selectedInvites -> viewModel.markBenefitAsUsed(job, selectedInvites) },
-                        onAssignNfcUid = { updatedVolunteer, uid ->
-                            viewModel.updateVolunteer(
-                                updatedVolunteer.copy(
-                                    nfcCardUid = uid,
-                                    lastModified = System.currentTimeMillis()
-                                )
-                            )
-                            showVolunteerBenefits = updatedVolunteer.copy(nfcCardUid = uid)
-                        },
-                        viewModel = viewModel
-                    )
-                }
-            }
-        }
+        // Same profile window as the volunteers page.
+        com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+            shown = showVolunteerBenefits,
+            onShow = { showVolunteerBenefits = it },
+            jobs = jobs,
+            venues = venues,
+            jobTypeConfigs = jobTypeConfigs,
+            currencyCode = remember { settingsManagerFor(appContext).getCurrencyCode() },
+            onUpdateVolunteer = { viewModel.updateVolunteer(it) },
+            onDeleteVolunteer = { volunteer, deleteShifts -> viewModel.deleteVolunteer(volunteer, deleteShifts) },
+            onConfirmFutureEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
+            viewModel = viewModel,
+        )
 
         showScannedGuestDetail?.let { guest ->
             androidx.compose.ui.window.Dialog(
@@ -2002,7 +1982,7 @@ if (pageAnimationsEnabled) {
                     }
                     is DownloadState.Downloaded -> {
                         AlertDialog(
-                            onDismissRequest = if (isRequired) { {} } else { { showUpdateDialog = false } },
+                            onDismissRequest = if (isRequired) { {} } else { { showUpdateDialog = false; optionalUpdateDeferred = true } },
                             properties = if (isRequired) {
                                 DialogProperties(
                                     dismissOnBackPress = false,
@@ -2027,7 +2007,7 @@ if (pageAnimationsEnabled) {
                             },
                             dismissButton = if (!isRequired) {
                                 {
-                                    TextButton(onClick = { showUpdateDialog = false }) {
+                                    TextButton(onClick = { showUpdateDialog = false; optionalUpdateDeferred = true }) {
                                         Text(appContext.getString(R.string.later))
                                     }
                                 }
@@ -2036,7 +2016,7 @@ if (pageAnimationsEnabled) {
                     }
                     is DownloadState.Error -> {
                         AlertDialog(
-                            onDismissRequest = if (isRequired) { {} } else { { showUpdateDialog = false } },
+                            onDismissRequest = if (isRequired) { {} } else { { showUpdateDialog = false; optionalUpdateDeferred = true } },
                             title = {
                                 Text(text = appContext.getString(R.string.download_error_title))
                             },
@@ -2046,6 +2026,7 @@ if (pageAnimationsEnabled) {
                             confirmButton = {
                                 TextButton(onClick = {
                                     showUpdateDialog = false
+                                    optionalUpdateDeferred = true
                                     viewModel.resetUpdateDownload()
                                 }) {
                                     Text(appContext.getString(R.string.ok))
@@ -2069,7 +2050,7 @@ if (pageAnimationsEnabled) {
                                     showUpdateDialog = false
                                 }
                             },
-                            onLater = { showUpdateDialog = false },
+                            onLater = { showUpdateDialog = false; optionalUpdateDeferred = true },
                         )
                     }
                 }
@@ -2714,7 +2695,10 @@ fun StatCardV2(
 @Composable
 fun GuestListScreenWithViewModel(
     viewModel: EventManagerViewModel,
-    readOnly: Boolean = false
+    readOnly: Boolean = false,
+    invitesPage: Boolean = false,
+    onOpenInvites: (() -> Unit)? = null,
+    onOpenPdf: (() -> Unit)? = null,
 ) {
     val guests by viewModel.guests.collectAsState()
     val volunteers by viewModel.volunteers.collectAsState()
@@ -2798,7 +2782,10 @@ fun GuestListScreenWithViewModel(
                 }
             }
         },
-        viewModel = viewModel
+        viewModel = viewModel,
+        invitesPage = invitesPage,
+        onOpenInvites = onOpenInvites,
+        onOpenPdf = onOpenPdf,
     )
 }
 
@@ -2909,7 +2896,7 @@ fun JobTrackingScreenWithViewModel(viewModel: EventManagerViewModel) {
 }
 
 @Composable
-fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel, onOpenVolunteer: ((Volunteer) -> Unit)? = null) {
+fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel) {
     val accountBalances by viewModel.accountBalances.collectAsState()
     val volunteers by viewModel.volunteers.collectAsState()
     val jobs by viewModel.jobs.collectAsState()
@@ -2917,6 +2904,9 @@ fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel, onOpenVoluntee
     val context = LocalContext.current
     val settingsManager = remember { settingsManagerFor(context) }
     val scrollBehavior = remember { settingsManager.getScrollBehavior() }
+    val venues by viewModel.venues.collectAsState()
+    val currencyCode = remember { settingsManager.getCurrencyCode() }
+    var profile by remember { mutableStateOf<Volunteer?>(null) }
     
     // OPTIMIZATION: Sync is handled by the centralized LaunchedEffect(selectedTab) in EventManagerApp
     // Removing duplicate sync trigger improves navigation smoothness
@@ -2927,7 +2917,20 @@ fun BenefitsScreenWithViewModel(viewModel: EventManagerViewModel, onOpenVoluntee
         jobTypeConfigs = jobTypeConfigs,
         scrollBehavior = scrollBehavior,
         accountBalances = accountBalances,
-        onOpenVolunteer = onOpenVolunteer,
+        onOpenVolunteer = { profile = it },
+    )
+    // Same profile window as the volunteers page.
+    com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+        shown = profile,
+        onShow = { profile = it },
+        jobs = jobs,
+        venues = venues,
+        jobTypeConfigs = jobTypeConfigs,
+        currencyCode = currencyCode,
+        onUpdateVolunteer = { viewModel.updateVolunteer(it) },
+        onDeleteVolunteer = { volunteer, deleteShifts -> viewModel.deleteVolunteer(volunteer, deleteShifts) },
+        onConfirmFutureEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
+        viewModel = viewModel,
     )
 }
 
@@ -2941,6 +2944,7 @@ fun WelcomeScreen(
     viewModel: EventManagerViewModel? = null,
     onCloakroomSelected: (() -> Unit)? = null,
     onPhotoBoothSelected: (() -> Unit)? = null,
+    update: com.eventmanager.app.ui.screens.WelcomeUpdateOffer? = null,
 ) {
     val context = LocalContext.current
     val settingsManager = remember { settingsManagerFor(context) }
@@ -2948,167 +2952,69 @@ fun WelcomeScreen(
     val backgroundAnimationStyle = uiRefreshNonce.let { settingsManager.getBackgroundAnimationStyle() }
     val backgroundAnimationOpacity = uiRefreshNonce.let { settingsManager.getBackgroundAnimationOpacity() }
     val colorScheme = MaterialTheme.colorScheme
-    val useWideWelcome = isLargeTablet()
 
     BackHandler {
         (context as? Activity)?.finish()
     }
-    
-    // Haptic feedback for start button
+
+    // Haptic feedback when a space or Admin is chosen
     val vibrator = remember { ContextCompat.getSystemService(context, Vibrator::class.java) }
-    
+    fun withHaptic(action: (() -> Unit)?): (() -> Unit)? = action?.let { select -> { performStrongHaptic(vibrator); select() } }
+
     // Check if it's Pride Day to customize the UI
     val calendar = Calendar.getInstance()
     val month = calendar.get(Calendar.MONTH)
     val day = calendar.get(Calendar.DAY_OF_MONTH)
     val isPrideDay = month == Calendar.JUNE && day == 28 && settingsManager.isSeasonalFunEnabled()
 
-    if (useWideWelcome) {
-        Scaffold { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .background(if (isPrideDay) Color.White else colorScheme.surface),
-            ) {
-                AppBackgroundAnimation(
-                    style = backgroundAnimationStyle,
-                    opacity = backgroundAnimationOpacity,
-                    blur = com.eventmanager.app.ui.platform.AppAppearanceState.backgroundBlur,
-                    settingsManager = settingsManager,
-                )
-                if (isPrideDay) {
-                    PrideAnimation(enabled = true)
-                }
+    val syncing = viewModel?.isSyncing?.collectAsState()?.value ?: false
+    val lastSyncTime = viewModel?.lastSyncTime?.collectAsState()?.value ?: 0L
+    val lastSpace = remember { com.eventmanager.app.ui.screens.WelcomeSpace.fromStorage(settingsManager.getLastWelcomeSpace()) }
 
-                WideWelcomeContent(
-                    appName = context.getString(R.string.app_name),
-                    onAdminSelected = {
-                        performStrongHaptic(vibrator)
-                        onAdminSelected()
-                    },
-                    onTicketCheckSelected = onTicketCheckSelected?.let { select ->
-                        {
-                            performStrongHaptic(vibrator)
-                            select()
-                        }
-                    },
-                    onPosSelected = onPosSelected?.let { select ->
-                        {
-                            performStrongHaptic(vibrator)
-                            select()
-                        }
-                    },
-                    onCloakroomSelected = onCloakroomSelected?.let { select ->
-                        {
-                            performStrongHaptic(vibrator)
-                            select()
-                        }
-                    },
-                    onPhotoBoothSelected = onPhotoBoothSelected?.let { select ->
-                        {
-                            performStrongHaptic(vibrator)
-                            select()
-                        }
-                    },
-                    hoverEnabled = false,
-                    syncSlot = {
-                        if (showAdminAccessSyncIndicator) {
-                            Column(
-                                modifier = Modifier
-                                    .widthIn(max = 560.dp)
-                                    .fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Spacer(Modifier.height(24.dp))
-                                AdminStartupSyncBanner(modifier = Modifier.fillMaxWidth())
-                            }
-                        }
-                    },
-                )
-
-                if (viewModel != null) {
-                    FirebaseOrgSwitcher(
-                        viewModel = viewModel,
-                        placement = FirebaseOrgSwitcherPlacement.WelcomeTopEnd,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(20.dp),
-                    )
-                }
-            }
-        }
-        return
-    }
-    
     Scaffold { innerPadding ->
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .background(if (isPrideDay) Color.White else colorScheme.surface),
         ) {
-            val isLandscape = maxWidth > maxHeight
             AppBackgroundAnimation(
                 style = backgroundAnimationStyle,
                 opacity = backgroundAnimationOpacity,
-                blur = com.eventmanager.app.ui.platform.AppAppearanceState.backgroundBlur,
                 settingsManager = settingsManager,
             )
             if (isPrideDay) {
                 PrideAnimation(enabled = true)
             }
 
-            CompactWelcomeContent(
-                appName = context.getString(R.string.app_name),
-                isLandscape = isLandscape,
-                onAdminSelected = {
-                    performStrongHaptic(vibrator)
-                    onAdminSelected()
-                },
-                onTicketCheckSelected = onTicketCheckSelected?.let { select ->
-                    {
+            com.eventmanager.app.ui.components.admin.ProvideAdminMotion(settingsManager) {
+                com.eventmanager.app.ui.screens.WelcomeHome(
+                    appName = context.getString(R.string.app_name),
+                    form = if (isLargeTablet()) com.eventmanager.app.ui.screens.WelcomeForm.Tablet else com.eventmanager.app.ui.screens.WelcomeForm.Phone,
+                    spaces = com.eventmanager.app.ui.screens.welcomeSpaces(
+                        onTicketing = withHaptic(onTicketCheckSelected),
+                        onPos = withHaptic(onPosSelected),
+                        onCloakroom = withHaptic(onCloakroomSelected),
+                        onPhotoBooth = withHaptic(onPhotoBoothSelected),
+                    ),
+                    onAdminSelected = {
                         performStrongHaptic(vibrator)
-                        select()
-                    }
-                },
-                onPosSelected = onPosSelected?.let { select ->
-                    {
-                        performStrongHaptic(vibrator)
-                        select()
-                    }
-                },
-                onCloakroomSelected = onCloakroomSelected?.let { select ->
-                    {
-                        performStrongHaptic(vibrator)
-                        select()
-                    }
-                },
-                onPhotoBoothSelected = onPhotoBoothSelected?.let { select ->
-                    {
-                        performStrongHaptic(vibrator)
-                        select()
-                    }
-                },
-                syncSlot = {
-                    if (showAdminAccessSyncIndicator) {
-                        Spacer(Modifier.height(16.dp))
-                        AdminStartupSyncBanner(
-                            modifier = Modifier
-                                .widthIn(max = 520.dp)
-                                .fillMaxWidth(),
-                        )
-                    }
-                },
-            )
-
-            if (viewModel != null) {
-                FirebaseOrgSwitcher(
-                    viewModel = viewModel,
-                    placement = FirebaseOrgSwitcherPlacement.WelcomeTopEnd,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp),
+                        onAdminSelected()
+                    },
+                    lastSpace = lastSpace,
+                    onSpaceOpened = { settingsManager.setLastWelcomeSpace(it.storageKey) },
+                    syncState = com.eventmanager.app.ui.screens.rememberWelcomeSyncState(
+                        adminSyncing = showAdminAccessSyncIndicator,
+                        syncing = syncing,
+                        everSynced = lastSyncTime > 0L,
+                    ),
+                    adminSyncing = showAdminAccessSyncIndicator,
+                    update = update,
+                    orgSwitcher = {
+                        if (viewModel != null) {
+                            FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.Welcome)
+                        }
+                    },
                 )
             }
         }

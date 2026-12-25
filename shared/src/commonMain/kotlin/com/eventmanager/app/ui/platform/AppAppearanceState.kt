@@ -21,10 +21,12 @@ object AppAppearanceState {
     /** Blur behind the admin pages (0 to 1). Changes apply at once, without a refresh. */
     var backgroundBlur by mutableFloatStateOf(SettingsManager.DEFAULT_BACKGROUND_BLUR)
     /** Opacity of the admin cards, pills and fields (MIN_UI_OPACITY to 1). */
-    var uiOpacity by mutableFloatStateOf(1f)
+    var uiOpacity by mutableFloatStateOf(SettingsManager.DEFAULT_UI_OPACITY)
     /** The same two for the Billetterie, which has its own look. */
     var billeterieBlur by mutableFloatStateOf(0f)
     var billeterieUiOpacity by mutableFloatStateOf(0.95f)
+    /** The "Animations" setting. Read by every animated piece of the app, so a change applies at once. */
+    var animations by mutableStateOf(true)
 
     /** Reads the background blur and UI opacity once at start, before the pages draw. */
     fun loadAdminLook(settings: SettingsManager) {
@@ -32,6 +34,12 @@ object AppAppearanceState {
         uiOpacity = settings.getUiOpacity()
         billeterieBlur = settings.getBilleterieBackgroundBlur()
         billeterieUiOpacity = settings.getBilleterieUiOpacity()
+        animations = settings.isPageAnimationsEnabled()
+    }
+
+    fun setAnimations(settings: SettingsManager, enabled: Boolean) {
+        settings.setPageAnimationsEnabled(enabled)
+        animations = enabled
     }
 
     fun notifyLocaleChanged(languageCode: String) {

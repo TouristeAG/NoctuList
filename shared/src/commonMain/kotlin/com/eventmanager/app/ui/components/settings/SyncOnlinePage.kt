@@ -31,6 +31,7 @@ import com.eventmanager.app.portal.TemplateCheck
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.domainCheckMessages
 import com.eventmanager.app.ui.components.portalServerLastRun
+import com.eventmanager.app.ui.components.settings.benefits.BenefitsInfoEditorDialog
 import com.eventmanager.app.ui.components.settings.certificate.CertificateEditorDialog
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -225,6 +226,7 @@ private fun PortalOptions(b: SyncSettingsBindings, canEdit: Boolean) {
         onCheckedChange = b.onVolunteerPortalQrEnabledChange,
     )
     CertificateOptions(b, canEdit)
+    BenefitsInfoOptions(b, canEdit)
     SettingsSwitchRow(
         title = stringResource(Res.string.portal_auto_access_title),
         subtitle = null,
@@ -297,6 +299,39 @@ private fun CertificateOptions(b: SyncSettingsBindings, canEdit: Boolean) {
             },
             onDismiss = { editing = false },
             onOpenLogoSettings = host.onOpenLogoSettings,
+        )
+    }
+}
+
+@Composable
+private fun BenefitsInfoOptions(b: SyncSettingsBindings, canEdit: Boolean) {
+    var editing by remember { mutableStateOf(false) }
+    SettingsSwitchRow(
+        title = stringResource(Res.string.benefits_info_enabled),
+        subtitle = null,
+        checked = b.volunteerPortalBenefitsInfoEnabled,
+        enabled = canEdit,
+        onCheckedChange = { on ->
+            b.onVolunteerPortalBenefitsInfoEnabledChange(on)
+            // The link appears in NoctuSpace only once a text is saved: ask for it right away.
+            if (on && !b.benefitsInfoEditor.hasSaved()) editing = true
+        },
+    )
+    TextButton(
+        onClick = { editing = true },
+        enabled = canEdit,
+        modifier = Modifier.padding(horizontal = SettingsKitDefaults.RowHorizontalPadding - 12.dp),
+    ) { Text(stringResource(Res.string.benefits_info_edit)) }
+    if (editing) {
+        val host = b.benefitsInfoEditor
+        val initial = remember { host.doc() }
+        BenefitsInfoEditorDialog(
+            initial = initial,
+            onSave = {
+                host.save(it)
+                editing = false
+            },
+            onDismiss = { editing = false },
         )
     }
 }

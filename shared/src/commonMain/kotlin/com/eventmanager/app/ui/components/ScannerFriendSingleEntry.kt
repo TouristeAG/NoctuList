@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.admin.defaultExit
+import com.eventmanager.app.ui.components.admin.defaultEnter
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -256,7 +259,7 @@ fun ScannerFriendEntryStacked(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         ScannerFriendEntryToggle(state)
-        AnimatedVisibility(visible = state.panelVisible) {
+        AnimatedVisibility(visible = state.panelVisible, enter = defaultEnter(adminMotionOn()), exit = defaultExit(adminMotionOn())) {
             ScannerFriendEntryPanel(
                 state = state,
                 onConfirmEntry = onConfirmEntry,

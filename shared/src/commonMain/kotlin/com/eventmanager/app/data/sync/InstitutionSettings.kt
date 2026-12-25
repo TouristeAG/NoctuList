@@ -196,6 +196,12 @@ object InstitutionSettingsKeys {
     /** Full certificate template as JSON. Kept on disk locally, synced as the complete JSON. */
     const val VOLUNTEER_PORTAL_CERTIFICATE_TEMPLATE = "volunteer_portal_certificate_template"
 
+    /** Volunteers see the association's benefits text in the portal. Off by default. */
+    const val VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED = "volunteer_portal_benefits_info_enabled"
+
+    /** The benefits text as InfoDoc JSON. Kept on disk locally, synced as the complete JSON. */
+    const val VOLUNTEER_PORTAL_BENEFITS_INFO_DOC = "volunteer_portal_benefits_info_doc"
+
     /** Permanent guests get their own space in the portal. Off by default. */
     const val GUEST_PORTAL_ENABLED = "guest_portal_enabled"
 
@@ -315,6 +321,8 @@ object InstitutionSettingsKeys {
         VOLUNTEER_PORTAL_QR_ENABLED,
         VOLUNTEER_PORTAL_CERTIFICATE_ENABLED,
         VOLUNTEER_PORTAL_CERTIFICATE_TEMPLATE,
+        VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED,
+        VOLUNTEER_PORTAL_BENEFITS_INFO_DOC,
         VOLUNTEER_PORTAL_GOOGLE_DOMAINS,
         VOLUNTEER_PORTAL_GOOGLE_ANY_ACCOUNT,
         VOLUNTEER_PORTAL_AUTO_ACCESS,
@@ -357,6 +365,8 @@ object InstitutionSettingsKeys {
         VOLUNTEER_PORTAL_QR_ENABLED,
         VOLUNTEER_PORTAL_CERTIFICATE_ENABLED,
         VOLUNTEER_PORTAL_CERTIFICATE_TEMPLATE,
+        VOLUNTEER_PORTAL_BENEFITS_INFO_ENABLED,
+        VOLUNTEER_PORTAL_BENEFITS_INFO_DOC,
         VOLUNTEER_PORTAL_GOOGLE_DOMAINS,
         VOLUNTEER_PORTAL_GOOGLE_ANY_ACCOUNT,
         VOLUNTEER_PORTAL_AUTO_ACCESS,

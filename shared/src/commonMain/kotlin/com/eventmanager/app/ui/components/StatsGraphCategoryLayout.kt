@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.admin.adminContentSize
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -137,7 +138,7 @@ private fun StatsGraphMobileAccordion(
                 Column(
                     modifier = Modifier
                         .padding(16.dp)
-                        .animateContentSize(animationSpec = tween(220)),
+                        .adminContentSize(),
                 ) {
                     Row(
                         modifier = Modifier

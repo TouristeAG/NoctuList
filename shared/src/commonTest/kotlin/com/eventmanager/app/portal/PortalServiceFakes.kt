@@ -223,6 +223,10 @@ internal class FakeHost(initial: List<Volunteer>) : VolunteerPortalHost {
     var certTemplate: com.eventmanager.app.portal.certificate.CertificateTemplate? = null
     override fun certificateEnabled() = certificateOn
     override fun certificateTemplate() = certTemplate
+    var benefitsOn = false
+    var benefitsDoc: com.eventmanager.app.portal.info.InfoDoc? = null
+    override fun benefitsInfoEnabled() = benefitsOn
+    override fun benefitsInfo() = benefitsDoc
     override suspend fun volunteers() = volunteers.toList()
     override suspend fun createVolunteer(volunteer: Volunteer, photo: ByteArray?): Volunteer {
         created += volunteer

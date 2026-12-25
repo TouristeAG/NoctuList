@@ -295,6 +295,7 @@ private fun AdminTabBadged(count: Int, icon: @Composable () -> Unit) {
 private fun adminTabIcon(tab: AdminTab): ImageVector = when (tab) {
     AdminTab.Dashboard -> Icons.Default.Home
     AdminTab.Guests -> Icons.Default.Person
+    AdminTab.Invites -> Icons.Default.PersonAdd
     AdminTab.Volunteers -> Icons.Default.Group
     AdminTab.Shifts -> Icons.Default.Event
     AdminTab.Benefits -> Icons.Default.Star
@@ -306,6 +307,7 @@ private fun adminTabIcon(tab: AdminTab): ImageVector = when (tab) {
 private fun adminTabLabel(tab: AdminTab): String = when (tab) {
     AdminTab.Dashboard -> stringResource(Res.string.nav_dashboard)
     AdminTab.Guests -> stringResource(Res.string.nav_guests)
+    AdminTab.Invites -> stringResource(Res.string.nav_invites)
     AdminTab.Volunteers -> stringResource(Res.string.nav_volunteers)
     AdminTab.Shifts -> stringResource(Res.string.nav_shifts)
     AdminTab.Benefits -> stringResource(Res.string.nav_benefits)

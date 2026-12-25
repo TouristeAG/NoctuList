@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.data.models.fullName
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -338,8 +339,8 @@ fun AndroidQrScannerDialog(
                     add(
                         NfcUidMatchOption(
                             match = ScannerMatch.VolunteerMatch(volunteer),
-                            title = volunteer.name,
-                            subtitle = "${volunteer.lastNameAbbreviation} • ${volunteer.id}",
+                            title = volunteer.fullName,
+                            subtitle = volunteer.id,
                             typeLabel = context.getString(R.string.volunteer)
                         )
                     )
@@ -1453,7 +1454,7 @@ fun ManualVolunteerInputDialog(
                                 }
                             ) {
                                 Text(
-                                    text = "${volunteer.id} - ${volunteer.name}",
+                                    text = "${volunteer.id} - ${volunteer.fullName}",
                                     modifier = Modifier.padding(8.dp),
                                     style = MaterialTheme.typography.bodySmall
                                 )

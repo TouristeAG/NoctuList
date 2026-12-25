@@ -281,7 +281,7 @@ actual fun SettingsScreen(
     var anchorRequest by remember { mutableStateOf(0) }
     val selectedSection = selectedTarget.toDesktopSection()
     // The one "page animations" setting, and off whenever the admin shell has the animations off.
-    val navAnimated = settingsNavAnimated(settingsManager.isPageAnimationsEnabled())
+    val navAnimated = settingsNavAnimated(com.eventmanager.app.ui.platform.AppAppearanceState.animations)
     val detailScroll = remember(selectedSection) { ScrollState(0) }
     val anchorRegistry = remember(selectedSection) { SettingsAnchorRegistry() }
     val anchorTopMarginPx = with(LocalDensity.current) { 12.dp.roundToPx() }
@@ -1209,7 +1209,7 @@ actual fun SettingsScreen(
                     checked = pageAnimationsEnabled,
                     onCheckedChange = {
                         pageAnimationsEnabled = it
-                        settingsManager.setPageAnimationsEnabled(it)
+                        com.eventmanager.app.ui.platform.AppAppearanceState.setAnimations(settingsManager, it)
                     },
                 )
             }

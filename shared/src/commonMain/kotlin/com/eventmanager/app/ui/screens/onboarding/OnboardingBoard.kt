@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.adminEntrance
 import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
 import androidx.compose.ui.Modifier
@@ -222,7 +223,7 @@ internal fun OnboardingBoardPager(
     val tabs = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val canAdd = columns.size < OnboardingLimits.COLUMNS
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     LaunchedEffect(pager.currentPage) {
         if (pager.currentPage < tabs.layoutInfo.totalItemsCount) {
             if (motion) tabs.animateScrollToItem(pager.currentPage) else tabs.scrollToItem(pager.currentPage)
@@ -315,7 +316,7 @@ internal fun OnboardingBoardColumn(
     val targets = content.columns.map { it.column }.filter { it.id != column.column.id }
     val columnId = column.column.id
     val listState = rememberLazyListState()
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     val entrance = rememberAdminEntrance(content.entranceKey)
     val dragSlot = remember { DragColumnSlot() }
     dragSlot.listState = listState

@@ -3,6 +3,7 @@ package com.eventmanager.app.ui.components.admin
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
@@ -43,20 +44,21 @@ import com.eventmanager.app.data.sync.SettingsManager
 import com.eventmanager.app.ui.platform.AppAppearanceState
 
 /**
- * Follows the "page animations" setting for every admin page. When false, every change is
- * instant. Provide it once per page root with [ProvideAdminMotion].
+ * Follows the "Animations" setting for every admin page. When false, every change is instant.
+ * A page or a test can also turn it off for its own part; [adminMotionOn] then reads both, so a
+ * window or a dialog with no provider above it still follows the setting.
  */
 val LocalAdminMotion = compositionLocalOf { true }
 
-/** Reads the "page animations" setting and gives it to everything below. */
+/** Gives the "Animations" setting to everything below. Kept for the page roots that call it. */
 @Composable
 fun ProvideAdminMotion(settings: SettingsManager, content: @Composable () -> Unit) {
-    val enabled = remember(settings, AppAppearanceState.refreshNonce) { settings.isPageAnimationsEnabled() }
-    CompositionLocalProvider(LocalAdminMotion provides enabled, content = content)
+    CompositionLocalProvider(LocalAdminMotion provides AppAppearanceState.animations, content = content)
 }
 
+/** True when the admin pages may animate: the "Animations" setting and the local switch above. */
 @Composable
-fun adminMotionOn(): Boolean = LocalAdminMotion.current
+fun adminMotionOn(): Boolean = LocalAdminMotion.current && AppAppearanceState.animations
 
 /** The one easing of the admin pages: quick start, long soft landing. */
 val AdminEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -64,21 +66,21 @@ val AdminEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 /** A soft spring that settles without bouncing, or an instant change when animations are off. */
 @Composable
 fun <T> adminSpring(stiffness: Float = Spring.StiffnessMediumLow): FiniteAnimationSpec<T> =
-    if (LocalAdminMotion.current) spring(dampingRatio = 0.88f, stiffness = stiffness) else snap()
+    if (adminMotionOn()) spring(dampingRatio = 0.88f, stiffness = stiffness) else snap()
 
 @Composable
 fun <T> adminTween(durationMillis: Int = 260): FiniteAnimationSpec<T> =
-    if (LocalAdminMotion.current) tween(durationMillis, easing = AdminEasing) else snap()
+    if (adminMotionOn()) tween(durationMillis, easing = AdminEasing) else snap()
 
 /** Content swap: the new view fades in while settling from a slight zoom; the old one just fades. */
 fun fadeThrough(enabled: Boolean): ContentTransform =
-    if (!enabled) EnterTransition.None togetherWith ExitTransition.None
+    if (!enabled) noContentTransform()
     else (fadeIn(tween(280, delayMillis = 60, easing = AdminEasing)) + scaleIn(tween(320, easing = AdminEasing), initialScale = 0.985f)) togetherWith
         fadeOut(tween(120))
 
 /** Push and pop between phone screens, with the outgoing screen moving a little behind. */
 fun <S> AnimatedContentTransitionScope<S>.pushPop(enabled: Boolean, forward: Boolean): ContentTransform {
-    if (!enabled) return EnterTransition.None togetherWith ExitTransition.None
+    if (!enabled) return noContentTransform()
     val slide = spring<IntOffset>(dampingRatio = 0.92f, stiffness = 420f)
     return if (forward) {
         (slideInHorizontally(slide) { it } + fadeIn(tween(200))) togetherWith
@@ -94,7 +96,7 @@ fun <S> AnimatedContentTransitionScope<S>.pushPop(enabled: Boolean, forward: Boo
  * comes from. [forward] true means later in time.
  */
 fun slideThrough(enabled: Boolean, forward: Boolean): ContentTransform {
-    if (!enabled) return EnterTransition.None togetherWith ExitTransition.None
+    if (!enabled) return noContentTransform()
     val slide = spring<IntOffset>(dampingRatio = 0.9f, stiffness = 480f)
     return if (forward) {
         (slideInHorizontally(slide) { it / 3 } + fadeIn(tween(220, easing = AdminEasing))) togetherWith
@@ -103,6 +105,29 @@ fun slideThrough(enabled: Boolean, forward: Boolean): ContentTransform {
         (slideInHorizontally(slide) { -it / 3 } + fadeIn(tween(220, easing = AdminEasing))) togetherWith
             (slideOutHorizontally(slide) { it / 3 } + fadeOut(tween(140)))
     }
+}
+
+/** No movement at all, size included: what every content swap becomes with the animations off. */
+fun noContentTransform(): ContentTransform = ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+
+/**
+ * The default swap of AnimatedContent (a short fade and zoom), or nothing when [enabled] is
+ * false. For the swaps that kept Compose's default look.
+ */
+fun defaultContentSwap(enabled: Boolean): ContentTransform =
+    if (!enabled) noContentTransform()
+    else (fadeIn(tween(220, delayMillis = 90)) + scaleIn(tween(220, delayMillis = 90), initialScale = 0.92f)) togetherWith fadeOut(tween(90))
+
+/** The default AnimatedVisibility of a column (fade and unfold), or nothing when [enabled] is false. */
+fun defaultEnter(enabled: Boolean): EnterTransition =
+    if (enabled) fadeIn() + expandVertically() else EnterTransition.None
+
+fun defaultExit(enabled: Boolean): ExitTransition =
+    if (enabled) fadeOut() + shrinkVertically() else ExitTransition.None
+
+/** A size change that animates only when the animations are on. */
+fun Modifier.adminContentSize(durationMillis: Int = 220): Modifier = composed {
+    if (adminMotionOn()) animateContentSize(tween(durationMillis, easing = AdminEasing)) else this
 }
 
 fun barEnter(enabled: Boolean, clip: Boolean = true): EnterTransition =
@@ -142,7 +167,7 @@ fun rememberAdminEntrance(key: Any?): AdminEntrance {
  * the render tests.
  */
 fun Modifier.adminEntrance(index: Int, key: Any? = Unit, entrance: AdminEntrance? = null): Modifier = composed {
-    if (!LocalAdminMotion.current) return@composed this
+    if (!adminMotionOn()) return@composed this
     val plays = remember(key) { entrance?.open ?: true }
     if (!plays) return@composed this
     val progress = remember(key) { Animatable(0f) }
@@ -164,7 +189,7 @@ fun Modifier.adminEntrance(index: Int, key: Any? = Unit, entrance: AdminEntrance
 
 /** A short pop: scales up past its size and settles, each time [trigger] changes. */
 fun Modifier.popOn(trigger: Any?): Modifier = composed {
-    if (!LocalAdminMotion.current) return@composed this
+    if (!adminMotionOn()) return@composed this
     val scale = remember { Animatable(1f) }
     val first = remember { booleanArrayOf(true) }
     LaunchedEffect(trigger) {
@@ -184,12 +209,12 @@ fun RollingNumber(
     fontWeight: FontWeight = FontWeight.Bold,
     color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
 ) {
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     AnimatedContent(
         targetState = value,
         modifier = modifier,
         transitionSpec = {
-            if (!motion) EnterTransition.None togetherWith ExitTransition.None
+            if (!motion) noContentTransform()
             else {
                 val up = targetState > initialState
                 (slideInVertically(tween(220, easing = AdminEasing)) { if (up) it else -it } + fadeIn(tween(220))) togetherWith
@@ -208,7 +233,7 @@ fun RollingNumber(
  */
 @Composable
 fun animatedCount(target: Double, durationMillis: Int = 900): Double {
-    val motion = LocalAdminMotion.current
+    val motion = adminMotionOn()
     val value = remember { Animatable(if (motion) 0f else target.toFloat()) }
     LaunchedEffect(target, motion) {
         if (motion) value.animateTo(target.toFloat(), tween(durationMillis, easing = AdminEasing)) else value.snapTo(target.toFloat())

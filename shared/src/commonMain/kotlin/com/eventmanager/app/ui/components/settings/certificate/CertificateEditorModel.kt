@@ -13,6 +13,7 @@ import com.eventmanager.app.portal.certificate.CertParagraph
 import com.eventmanager.app.portal.certificate.CertSigner
 import com.eventmanager.app.portal.certificate.CertificateDefaults
 import com.eventmanager.app.portal.certificate.CertificateTemplate
+import com.eventmanager.app.ui.components.richdoc.RichStatesHistory
 import com.mohamedrejeb.richeditor.model.RichTextState
 
 enum class CertVariant { ONE, MANY, MANY_ONE_ROLE, LINE }
@@ -129,6 +130,9 @@ class CertificateEditorModel(
     init {
         loadBlocks(initial.blocks)
     }
+
+    /** Undo and redo over all block texts. */
+    val history = RichStatesHistory(editors.values.toList())
 
     fun editor(key: String, variant: CertVariant): RichTextState = editors.getValue(key to variant)
 

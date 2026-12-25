@@ -24,6 +24,7 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import java.nio.file.Files
+import java.time.LocalDate
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,24 +40,24 @@ class BenefitsRenderTest {
         "Yann Favre", "Zoé Aubert", "Hugo Vidal", "Nina Chappuis", "Paul Gay", "Emma Roth", "Luca Meier",
     )
 
-    private fun row(i: Int, rank: VolunteerRank?, entry: Boolean = rank != null, plus: Int = 0, discount: Int = 0, extra: Boolean = false, credit: Double = 0.0, future: Int = 0, futurePlus: Int = 0) =
+    private fun row(i: Int, rank: VolunteerRank?, entry: Boolean = rank != null, plus: Int = 0, discount: Int = 0, extra: Boolean = false, credit: Double = 0.0, future: Int = 0, futurePlus: Int = 0, upcoming: List<UpcomingBenefit> = emptyList()) =
         VolunteerBenefitsRow(
             volunteer = Volunteer(id = "v$i", name = names[i], lastNameAbbreviation = "", email = "", phoneNumber = ""),
             rank = rank, freeEntry = entry, companions = plus, discount = discount, extraordinary = extra,
-            credit = credit, futureEntries = future, futureCompanions = futurePlus,
+            credit = credit, futureEntries = future, futureCompanions = futurePlus, upcoming = upcoming,
         )
 
     private val overview = BenefitsOverview(
         listOf(
-            row(0, VolunteerRank.ORION, plus = 1, discount = 50, credit = 270.0),
+            row(0, VolunteerRank.ORION, plus = 1, discount = 50, credit = 270.0, upcoming = listOf(UpcomingBenefit(VolunteerRank.VETERAN, LocalDate.of(2027, 3, 4)))),
             row(1, VolunteerRank.ORION, plus = 1, discount = 50, credit = 212.5, future = 2, futurePlus = 2),
             row(2, VolunteerRank.VETERAN, discount = 50, credit = 40.0),
             row(3, VolunteerRank.GALAXIE, plus = 1, discount = 50, credit = 18.0, future = 3, futurePlus = 1),
             row(4, VolunteerRank.NOVA, credit = 12.0, future = 1),
-            row(5, VolunteerRank.NOVA, credit = 8.0),
+            row(5, VolunteerRank.NOVA, credit = 8.0, upcoming = listOf(UpcomingBenefit(VolunteerRank.GALAXIE, LocalDate.of(2026, 12, 27)))),
             row(6, VolunteerRank.SPECIAL, entry = false, extra = true),
             row(7, null, credit = 25.0, future = 2, futurePlus = 2),
-            row(8, null),
+            row(8, null, upcoming = listOf(UpcomingBenefit(VolunteerRank.NOVA, LocalDate.of(2026, 12, 26)), UpcomingBenefit(VolunteerRank.GALAXIE, LocalDate.of(2027, 1, 2)))),
             row(9, null, credit = 4.0),
             row(10, null),
             row(11, VolunteerRank.NOVA, entry = false, credit = 6.0),
@@ -71,7 +72,8 @@ class BenefitsRenderTest {
     fun sums() {
         assertEquals(8, overview.activeCount)
         assertEquals(6, overview.withoutCount)
-        assertEquals(5, overview.withFutureCount)
+        assertEquals(3, overview.withUpcomingCount)
+        assertEquals(mapOf(VolunteerRank.VETERAN to 1, VolunteerRank.GALAXIE to 2, VolunteerRank.NOVA to 1), overview.upcomingByRank)
         assertEquals(6, overview.active.entries) // the Nova without entry tonight still counts as active, not as an entry
         assertEquals(3, overview.active.companions)
         assertEquals(4, overview.active.discounted)

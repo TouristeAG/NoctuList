@@ -170,7 +170,7 @@ private fun EmojiCell(entry: EmojiEntry, onEmojiPicked: (String) -> Unit, showVa
             )
             .padding(4.dp)
     ) {
-        Text(entry.emoji, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        ItemEmoji(entry.emoji, 40.dp, MaterialTheme.typography.headlineSmall)
         if (hasTones) {
             Canvas(Modifier.align(Alignment.BottomEnd).size(5.dp)) {
                 drawPath(
@@ -213,7 +213,7 @@ private fun EmojiChip(text: String, selected: Boolean, size: Dp = 44.dp, onClick
         modifier = Modifier.size(size)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(text, style = if (size < 44.dp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
+            ItemEmoji(text, size - 14.dp, if (size < 44.dp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
         }
     }
 }
@@ -236,10 +236,7 @@ fun EmojiPickerField(
             modifier = Modifier.size(56.dp)
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Text(
-                    text = emoji.ifBlank { "🛒" },
-                    style = MaterialTheme.typography.headlineMedium
-                )
+                ItemEmoji(emoji, 44.dp, MaterialTheme.typography.headlineMedium)
             }
         }
         OutlinedButton(onClick = { showPicker = true }) {

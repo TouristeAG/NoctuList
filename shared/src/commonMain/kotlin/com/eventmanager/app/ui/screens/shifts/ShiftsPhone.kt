@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.shifts
 
+import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.popOn
 import com.eventmanager.app.ui.components.admin.adminScrollRow
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -399,7 +400,7 @@ private fun PhoneVolunteerList(data: ShiftsData, filter: VolunteerFilter, onOpen
                 ProfilePhotoAvatar(name = v.name, photoUrl = v.profilePhotoUrl, photoPath = v.profilePhotoPath, size = 40.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(v.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(v.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         RankChip(data.rankOf(v.id))
                     }
                     Text(
@@ -431,9 +432,10 @@ private fun PhoneNight(
     val night = data.nightsByDay[day]
     var typeFilter by remember(day) { mutableStateOf<String?>(null) }
     var venueFilter by remember { mutableStateOf<String?>(null) }
+    var sort by remember { mutableStateOf(NightSort.Type) }
     var selection by remember(day) { mutableStateOf(setOf<Long>()) }
     var menu by remember { mutableStateOf(false) }
-    val jobs = night?.jobs.orEmpty().sortedWith(compareBy({ it.jobTypeName }, { data.volunteerName(it).lowercase() }))
+    val jobs = night?.jobs.orEmpty().sortedWith(nightOrder(data, sort))
     val shown = jobs.filter {
         (typeFilter == null || it.jobTypeName == typeFilter) &&
             (venueFilter == null || it.venueName == venueFilter || it.venueName == "BOTH")
@@ -472,6 +474,7 @@ private fun PhoneNight(
                 val counts = jobs.groupingBy { it.jobTypeName }.eachCount().toList().sortedByDescending { it.second }
                 if (counts.size > 1 || venues.size > 1) {
                     Row(Modifier.adminScrollRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NightSortPicker(sort, { sort = it }, Modifier.width(180.dp))
                         if (venues.size > 1) {
                             val allVenues = stringResource(Res.string.shifts_all_venues)
                             PillPicker(
@@ -512,7 +515,7 @@ private fun PhoneNight(
             ) {
                 itemsIndexed(shown, key = { _, job -> job.id }) { index, job ->
                     val volunteer = data.volunteersById[job.volunteerId]
-                    val name = volunteer?.name ?: stringResource(Res.string.unknown_volunteer)
+                    val name = volunteer?.fullName ?: stringResource(Res.string.unknown_volunteer)
                     val isSelected = job.id in selection
                     AdminRowCard(
                         modifier = (if (motion) Modifier.animateItem() else Modifier).adminEntrance(index, listKey, entrance),
@@ -534,7 +537,8 @@ private fun PhoneNight(
                                     else -> stringResource(Res.string.shift_time_evening_non_profited)
                                 }
                                 Text(
-                                    listOfNotNull(job.jobTypeName, evening).joinToString(" · "),
+                                    // Sorted by venue, the venue leads the line so the groups can be told apart.
+                                    listOfNotNull(venueLabel(job.venueName).takeIf { sort == NightSort.Venue && it.isNotBlank() }, job.jobTypeName, evening).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -683,7 +687,7 @@ private fun PhonePerson(
     HideAdminFloatingButtons()
     Column(Modifier.fillMaxSize()) {
         AdminPhoneHeader(
-            title = volunteer.name,
+            title = volunteer.fullName,
             onBack = onBack,
             backDescription = stringResource(Res.string.shifts_back),
             titleTrailing = { RankChip(rank) },
@@ -764,7 +768,7 @@ private fun PhonePerson(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.shifts_quick_add_for, volunteer.name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(Res.string.shifts_quick_add_for, volunteer.fullName), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -793,7 +797,7 @@ private fun PhoneShiftSheet(
     onDelete: () -> Unit,
 ) {
     val volunteer = data.volunteersById[job.volunteerId]
-    val name = volunteer?.name ?: stringResource(Res.string.unknown_volunteer)
+    val name = volunteer?.fullName ?: stringResource(Res.string.unknown_volunteer)
     val rank = data.rankOf(job.volunteerId)
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),

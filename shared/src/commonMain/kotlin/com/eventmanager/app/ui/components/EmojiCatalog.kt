@@ -24,10 +24,12 @@ internal class EmojiEntry(
 /** A titled block of emojis; the title is null for plain Unicode groups. */
 internal class EmojiSection(val title: StringResource?, val emojis: List<EmojiEntry>)
 
+/** [icon] may be a NoctuList pack token; [searchable] is false for tabs that only repeat other emojis. */
 internal class EmojiCategory(
     val icon: String,
     val label: StringResource,
-    val sections: List<EmojiSection>
+    val sections: List<EmojiSection>,
+    val searchable: Boolean = true,
 ) {
     val emojis: List<EmojiEntry> get() = sections.flatMap { it.emojis }
 }
@@ -77,7 +79,7 @@ private val groupTabs = mapOf(
 )
 
 internal class EmojiCatalog(val categories: List<EmojiCategory>) {
-    private val all: List<EmojiEntry> = categories.drop(1).flatMap { it.emojis }
+    private val all: List<EmojiEntry> = categories.filter { it.searchable }.flatMap { it.emojis }
 
     /**
      * Every word of the query must start a word of the emoji's keywords (accents ignored).
@@ -161,9 +163,15 @@ internal fun parseEmojiCatalog(emojiTsv: String, keywordsTsv: String?): EmojiCat
         Res.string.emoji_category_suggestions,
         selectionSections.map { (title, list) ->
             EmojiSection(title, list.map { byEmoji[it] ?: EmojiEntry(it, "") })
-        }
+        },
+        searchable = false,
     )
-    return EmojiCatalog(listOf(selection) + tabs)
+    val pack = EmojiCategory(
+        noctuDrinkPack.first().token,
+        Res.string.emoji_category_noctulist,
+        listOf(EmojiSection(null, noctuDrinkPack.map { EmojiEntry(it.token, it.searchText) })),
+    )
+    return EmojiCatalog(listOf(pack, selection) + tabs)
 }
 
 private val catalogMutex = Mutex()

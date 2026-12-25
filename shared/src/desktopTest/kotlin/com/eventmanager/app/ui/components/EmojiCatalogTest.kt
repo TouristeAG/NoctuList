@@ -13,24 +13,34 @@ class EmojiCatalogTest {
     @Test
     fun everyTabIsFilledWithoutDuplicates() {
         val categories = catalog("en").categories
-        assertEquals(10, categories.size)
+        assertEquals(11, categories.size)
         categories.forEach { category ->
             assertTrue(category.emojis.isNotEmpty())
             assertEquals(category.emojis.size, category.emojis.map { it.emoji }.toSet().size)
         }
-        assertEquals(1812, categories.drop(1).sumOf { it.emojis.size })
+        assertEquals(1812, categories.drop(2).sumOf { it.emojis.size })
         assertTrue(categories.flatMap { it.emojis }.any { it.emoji == "#️⃣" })
     }
 
     @Test
+    fun noctuListPackComesFirstAndIsSearchable() {
+        val first = catalog("fr").categories.first()
+        assertEquals(noctuDrinkPack.map { it.token }, first.emojis.map { it.emoji })
+        assertTrue(noctuDrinkPack.all { noctuDrinkOf(it.token) === it })
+        assertNull(noctuDrinkOf("🍺"))
+        assertTrue(catalog("fr").search("chope").first().emoji.startsWith(NOCTU_PACK_PREFIX))
+        assertTrue(catalog("en").search("spritz").any { it.emoji == "nl:spritz" })
+    }
+
+    @Test
     fun selectionOnlyUsesKnownEmojis() {
-        assertEquals(emptyList(), catalog("en").categories.first().emojis.filter { it.searchText.isEmpty() }.map { it.emoji })
+        assertEquals(emptyList(), catalog("en").categories[1].emojis.filter { it.searchText.isEmpty() }.map { it.emoji })
     }
 
     @Test
     fun englishSearchWorksInEveryLanguage() {
         val en = catalog("en")
-        assertEquals("🍺", en.search("beer").first().emoji)
+        assertTrue(en.search("beer").any { it.emoji == "🍺" })
         assertTrue(en.search("switz").any { it.emoji == "🇨🇭" })
         assertTrue(en.search("   ").isEmpty())
         assertTrue(en.search("zzzzqq").isEmpty())

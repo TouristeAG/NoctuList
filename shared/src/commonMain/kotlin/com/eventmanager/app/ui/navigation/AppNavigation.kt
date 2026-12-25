@@ -22,17 +22,23 @@ enum class AdminTab(val index: Int) {
     Shifts(3),
     Benefits(4),
     Settings(5),
-    Onboarding(6);
+    Onboarding(6),
+    /** Permanent and temporary guests; the Guest-List itself only shows who may enter. */
+    Invites(7);
 
     companion object {
         fun fromIndex(index: Int): AdminTab = entries.firstOrNull { it.index == index } ?: Dashboard
     }
 }
 
-/** Tabs in display order: Onboarding sits between Benefits and Settings, and only when its space is on. */
+/**
+ * Tabs in display order: Invité·e·s comes right after the Guest-List; Onboarding sits between
+ * Benefits and Settings, and only when its space is on.
+ */
 fun adminTabsFor(spaces: EnabledSpaces): List<AdminTab> = buildList {
     add(AdminTab.Dashboard)
     add(AdminTab.Guests)
+    add(AdminTab.Invites)
     add(AdminTab.Volunteers)
     add(AdminTab.Shifts)
     add(AdminTab.Benefits)

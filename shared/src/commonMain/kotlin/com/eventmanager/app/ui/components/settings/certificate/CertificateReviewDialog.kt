@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components.settings.certificate
 
+import com.eventmanager.app.ui.components.richdoc.RecordTypingPauses
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -165,6 +166,7 @@ internal fun CertificateReviewContent(
     LaunchedEffect(model, linkColor) {
         for (state in listOf(model.body, model.footer)) state.config.linkColor = linkColor
     }
+    RecordTypingPauses(model.history)
 
     var preview by remember { mutableStateOf<CertAssembly?>(null) }
     var ready by remember { mutableStateOf(false) }
@@ -226,7 +228,7 @@ internal fun CertificateReviewContent(
 
                 val editor: @Composable (Modifier) -> Unit = { modifier ->
                     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!model.onlyRefusal) CertificateTextToolbar(model.active, wrap = wide)
+                        if (!model.onlyRefusal) CertificateTextToolbar(model.active, model.history, wrap = wide)
                         Column(
                             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                                 .padding(end = if (wide) 8.dp else 0.dp, top = 4.dp, bottom = 16.dp),
@@ -242,11 +244,12 @@ internal fun CertificateReviewContent(
                                     )
                                 }
                                 SectionTitle(stringResource(Res.string.certificate_review_body))
-                                CertificateTextArea(model.body, family, model.active === model.body, null) { model.active = model.body }
+                                CertificateTextArea(model.body, family, model.active === model.body, null, model.history) { model.active = model.body }
                                 SectionTitle(stringResource(Res.string.certificate_block_footer))
                                 CertificateTextArea(
                                     model.footer, family, model.active === model.footer,
                                     stringResource(Res.string.certificate_footer_placeholder),
+                                    model.history,
                                 ) { model.active = model.footer }
                             }
                         }
