@@ -73,6 +73,12 @@ internal fun webDocEditorPayload(initialJson: String, colors: ColorScheme, maxJs
 internal fun webDocEditorLoadScript(payload: String): String =
     "window.NoctuEditor && NoctuEditor.load(${Json.encodeToString(JsonPrimitive.serializer(), JsonPrimitive(payload))})"
 
+/** A call of NoctuEditor.pasteHtml() with clipboard content the app read for the page. */
+internal fun webDocEditorPasteScript(html: String, text: String): String {
+    fun literal(value: String) = Json.encodeToString(JsonPrimitive.serializer(), JsonPrimitive(value))
+    return "window.NoctuEditor && NoctuEditor.pasteHtml(${literal(html)}, ${literal(text)})"
+}
+
 /** A message from the page: ready, dirty, save (with the InfoDoc JSON), cancel, closed. */
 internal data class WebDocEditorMessage(val type: String, val doc: String?)
 
