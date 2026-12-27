@@ -894,6 +894,11 @@
     <string name="ge_reset_changes">बदलाव रद्द करें</string>
     <string name="ge_this_person">यह व्यक्ति</string>
     <string name="ge_their_list">उनकी सूची</string>
+    <string name="ve_add_confirm">स्वयंसेवक जोड़ें</string>
+    <string name="ve_age">%1$d वर्ष</string>
+    <string name="ve_email_invalid">यह ई-मेल पता मान्य नहीं है।</string>
+    <string name="ve_date_invalid">तारीख dd.mm.yyyy प्रारूप में</string>
+    <string name="ve_gender_optional">लिंग (वैकल्पिक)</string>
     <string name="add_guest_add_another_name">किसी अन्य अतिथि का नाम जोड़ें</string>
     <string name="add_guest_additional_name_label">अतिथि का नाम (%1$d)</string>
     <string name="last_synced">अंतिम अद्यतन:</string>

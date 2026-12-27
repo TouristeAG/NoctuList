@@ -736,6 +736,11 @@
     <string name="ge_reset_changes">復原變更</string>
     <string name="ge_this_person">此人</string>
     <string name="ge_their_list">所屬名單</string>
+    <string name="ve_add_confirm">新增志工</string>
+    <string name="ve_age">%1$d 歲</string>
+    <string name="ve_email_invalid">此電子郵件地址無效。</string>
+    <string name="ve_date_invalid">日期格式為 dd.mm.yyyy</string>
+    <string name="ve_gender_optional">性別（選填）</string>
     <string name="add_guest_add_another_name">新增另一位賓客姓名</string>
     <string name="add_guest_additional_name_label">賓客姓名（%1$d）</string>
     <string name="last_synced">上次更新：</string>

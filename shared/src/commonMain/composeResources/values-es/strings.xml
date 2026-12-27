@@ -736,6 +736,11 @@
     <string name="ge_reset_changes">Deshacer los cambios</string>
     <string name="ge_this_person">Esta persona</string>
     <string name="ge_their_list">Su lista</string>
+    <string name="ve_add_confirm">Añadir voluntario/a</string>
+    <string name="ve_age">%1$d años</string>
+    <string name="ve_email_invalid">Esta dirección de correo no es válida.</string>
+    <string name="ve_date_invalid">Fecha en formato dd.mm.aaaa</string>
+    <string name="ve_gender_optional">Género (opcional)</string>
     <string name="add_guest_add_another_name">Añadir otro nombre de invitado</string>
     <string name="add_guest_additional_name_label">Nombre del invitado (%1$d)</string>
     <string name="last_synced">Última actualización:</string>

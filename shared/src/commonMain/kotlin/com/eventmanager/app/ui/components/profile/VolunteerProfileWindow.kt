@@ -22,7 +22,7 @@ import com.eventmanager.app.ui.components.DeleteVolunteerDialog
 import com.eventmanager.app.ui.components.DialogWindowFollowsScreenSize
 import com.eventmanager.app.ui.components.VolunteerDetailPanel
 import com.eventmanager.app.ui.components.fullScreenDialogProperties
-import com.eventmanager.app.ui.screens.EditVolunteerDialog
+import com.eventmanager.app.ui.components.personform.VolunteerEditDialog as EditVolunteerDialog
 import com.eventmanager.app.ui.utils.getProfileDialogScreenEdgeInset
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 

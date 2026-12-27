@@ -135,7 +135,7 @@ import com.eventmanager.app.ui.components.rememberProfilePhotosUploadEnabled
 import com.eventmanager.app.ui.components.rememberVolunteerPortalEnabled
 import com.eventmanager.app.ui.components.settings.PillTone
 import com.eventmanager.app.ui.components.settings.pillColors
-import com.eventmanager.app.ui.screens.AddVolunteerDialog
+import com.eventmanager.app.ui.components.personform.VolunteerAddDialog as AddVolunteerDialog
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

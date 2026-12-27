@@ -695,6 +695,11 @@
     <string name="ge_reset_changes">Annuler les modifications</string>
     <string name="ge_this_person">Cette personne</string>
     <string name="ge_their_list">Sa liste</string>
+    <string name="ve_add_confirm">Ajouter le·la bénévole</string>
+    <string name="ve_age">%1$d ans</string>
+    <string name="ve_email_invalid">Cette adresse e-mail n'est pas valide.</string>
+    <string name="ve_date_invalid">Date au format jj.mm.aaaa</string>
+    <string name="ve_gender_optional">Genre (facultatif)</string>
     <string name="add_guest_add_another_name">Ajouter un autre nom d’invité·e</string>
     <string name="add_guest_additional_name_label">Nom d’invité·e (%1$d)</string>
     <string name="last_synced">Dernière mise à jour :</string>

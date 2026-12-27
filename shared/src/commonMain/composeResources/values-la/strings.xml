@@ -894,6 +894,11 @@
     <string name="ge_reset_changes">Mutationes revoca</string>
     <string name="ge_this_person">Hic homo</string>
     <string name="ge_their_list">Index eius</string>
+    <string name="ve_add_confirm">Voluntarium adde</string>
+    <string name="ve_age">Annorum %1$d</string>
+    <string name="ve_email_invalid">Haec inscriptio electronica non valet.</string>
+    <string name="ve_date_invalid">Dies forma dd.mm.aaaa</string>
+    <string name="ve_gender_optional">Genus (ad libitum)</string>
     <string name="add_guest_add_another_name">Ajouter aliud nom d’hospese</string>
     <string name="add_guest_additional_name_label">Nomenen d’hospese (%1$d)</string>
     <string name="last_synced">Ultima renovatio:</string>

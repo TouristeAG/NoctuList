@@ -736,6 +736,11 @@
     <string name="ge_reset_changes">撤销更改</string>
     <string name="ge_this_person">此人</string>
     <string name="ge_their_list">所属名单</string>
+    <string name="ve_add_confirm">添加志愿者</string>
+    <string name="ve_age">%1$d 岁</string>
+    <string name="ve_email_invalid">此电子邮件地址无效。</string>
+    <string name="ve_date_invalid">日期格式为 dd.mm.yyyy</string>
+    <string name="ve_gender_optional">性别（选填）</string>
     <string name="add_guest_add_another_name">添加另一位来宾姓名</string>
     <string name="add_guest_additional_name_label">来宾姓名（%1$d）</string>
     <string name="last_synced">上次更新：</string>
