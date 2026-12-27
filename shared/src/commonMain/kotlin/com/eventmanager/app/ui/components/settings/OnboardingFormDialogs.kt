@@ -85,7 +85,7 @@ internal fun LinkSourceDialog(
         }
     }
     val problem = error?.let { linkProblem(it, kind) }
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = {
             Text(stringResource(if (sheets) Res.string.onboarding_form_link_sheets_title else Res.string.onboarding_form_link_forms_title))
@@ -97,7 +97,7 @@ internal fun LinkSourceDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
+                SettingsTextField(
                     value = address,
                     onValueChange = {
                         address = it
@@ -159,7 +159,7 @@ internal fun LinkSourceDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { submit() }, enabled = !busy && address.isNotBlank()) {
+            SettingsButton(onClick = { submit() }, enabled = !busy && address.isNotBlank()) {
                 if (busy) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
                     Spacer(Modifier.width(8.dp))
@@ -277,7 +277,7 @@ internal fun ReimportResultDialog(result: ImportResult?, onDismiss: () -> Unit) 
 /** A one-line message with « OK ». */
 @Composable
 internal fun FormMessageDialog(text: String, onDismiss: () -> Unit) {
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.ok)) } },
@@ -293,7 +293,7 @@ internal fun FormConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
         confirmButton = {
@@ -307,7 +307,7 @@ internal fun FormConfirmDialog(
 
 @Composable
 private fun ResultDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -324,7 +324,7 @@ private fun ResultDialog(title: String, onDismiss: () -> Unit, content: @Composa
 @Composable
 internal fun NewHookLinkDialog(onConfirm: (forgetQuestions: Boolean) -> Unit, onDismiss: () -> Unit) {
     var forget by remember { mutableStateOf(false) }
-    AlertDialog(
+    SettingsAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.onboarding_form_hook_new)) },
         text = {

@@ -258,7 +258,7 @@
     <string name="manual_rewards_warning_nova_stellar_automatic_enabled">Automatic {nova|Nova} / {galaxie|Galaxia} commoda (shift numerata) reducitur! Stack cum praemiis manualibus - switch ad modum {stellar|stellare} et deactivate "Shift Job" si noluerunt.</string>
     <string name="shift_job_label">Munus Job ({nova|Nova} / {galaxie|Galaxie})</string>
     <string name="orion_job_label">{orion|Orion} Job (Consilium / Coordinatio)</string>
-    <string name="requires_shift_time_label">Requiritur parameter: potest / frui non potest ad vesperam</string>
+    <string name="requires_shift_time_label">Quaerere num persona vespera frui possit</string>
     <string name="duration_days_label">Duratio (dies)</string>
     <string name="free_drinks_label">Boissonususs gratuites</string>
     <string name="manual_account_credit_label">Creditum in ratione (CHF)</string>
@@ -4658,4 +4658,11 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="ann_quick_default_5">Ultimus ordo</string>
     <string name="ann_quick_default_6">Nummi minuti opus sunt</string>
     <string name="ann_quick_default_7">Gratias</string>
+    <string name="catalog_filter_inactive">Inactiva</string>
+    <string name="catalog_no_match">Nihil invenitur</string>
+    <string name="catalog_delete_title">Delere «%1$s»?</string>
+    <string name="job_type_guest_list_several_days">Plures dies</string>
+    <string name="sales_sort_venue">Per locum</string>
+    <string name="sales_venue_everywhere">Omnia loca</string>
+    <string name="sales_discount_badge">Deminutio</string>
 </resources>

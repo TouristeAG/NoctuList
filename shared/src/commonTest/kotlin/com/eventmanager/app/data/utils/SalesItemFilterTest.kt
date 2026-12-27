@@ -93,6 +93,10 @@ class SalesItemFilterTest {
         assertEquals(listOf(4L, 1L, 3L, 2L), ids(SalesItemFilter(sort = SalesItemSort.RECENT)))
         assertEquals(listOf(2L, 4L, 3L, 1L), ids(SalesItemFilter(sort = SalesItemSort.NAME_DESC)))
         assertEquals(3L, ids(SalesItemFilter(sort = SalesItemSort.ACTIVE_FIRST)).last())
+        // Sold everywhere (no venue or Global) first, then Salle A, then Salle B.
+        assertEquals(listOf(3L, 2L, 1L, 4L), ids(SalesItemFilter(sort = SalesItemSort.VENUE)))
+        assertEquals(emptyList(), SalesItemFilter.venueGroup(shirt))
+        assertEquals(listOf("Salle A"), SalesItemFilter.venueGroup(beer))
     }
 
     @Test

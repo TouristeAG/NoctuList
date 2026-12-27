@@ -67,7 +67,7 @@ fun RankNamesSettingsSection(
 
 @Composable
 private fun RankNameField(builtInName: String, value: String, editable: Boolean, onValueChange: (String) -> Unit) {
-    OutlinedTextField(
+    SettingsTextField(
         value = value,
         onValueChange = { onValueChange(it.take(CustomRankNames.MAX_LENGTH)) },
         label = { Text(builtInName) },

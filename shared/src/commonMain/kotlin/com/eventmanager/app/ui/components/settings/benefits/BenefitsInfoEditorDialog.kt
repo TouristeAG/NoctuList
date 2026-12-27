@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components.settings.benefits
 
+import com.eventmanager.app.ui.components.settings.SettingsButton
+import com.eventmanager.app.ui.components.settings.SettingsAlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -116,7 +118,7 @@ internal fun BenefitsInfoEditorContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = { close() }) { Text(stringResource(Res.string.cancel)) }
-                Button(onClick = {
+                SettingsButton(onClick = {
                     val doc = model.toDoc()
                     if (doc.toJson().length > InfoDoc.MAX_JSON_CHARS) {
                         saveError = tooLarge
@@ -130,7 +132,7 @@ internal fun BenefitsInfoEditorContent(
     }
 
     if (leaving) {
-        AlertDialog(
+        SettingsAlertDialog(
             onDismissRequest = { leaving = false },
             text = { Text(stringResource(Res.string.certificate_leave_unsaved)) },
             confirmButton = {

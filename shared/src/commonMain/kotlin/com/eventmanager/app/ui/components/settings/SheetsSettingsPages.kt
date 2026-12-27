@@ -74,7 +74,7 @@ fun SheetsConnectionPage(
                         top = SettingsKitDefaults.RowVerticalPadding,
                     ),
             ) {
-                OutlinedTextField(
+                SettingsTextField(
                     value = spreadsheetId,
                     onValueChange = onSpreadsheetIdChange,
                     label = { Text(stringResource(Res.string.spreadsheet_id_label)) },
@@ -235,7 +235,7 @@ private fun SaveButton(onSave: () -> Unit) {
             saved = false
         }
     }
-    Button(
+    SettingsButton(
         onClick = {
             onSave()
             saved = true
@@ -274,7 +274,7 @@ private fun SheetsFrequencyRow(stored: Int, onPick: (Int) -> Unit) {
             TextButton(onClick = { open = true }) {
                 Text(sheetsFrequencyLabel(current))
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            com.eventmanager.app.ui.components.admin.AdminMenu(expanded = open, onDismissRequest = { open = false }) {
                 SHEETS_SYNC_MINUTES.forEach { minutes ->
                     DropdownMenuItem(
                         text = { Text(sheetsFrequencyLabel(minutes)) },

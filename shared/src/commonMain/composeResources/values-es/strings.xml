@@ -256,7 +256,7 @@
     <string name="manual_rewards_warning_nova_stellar_automatic_enabled">¡Los beneficios automáticos {nova|Nova} / {galaxie|Galaxie} (turno contabilizado) están activados! Se acumulan con las recompensas manuales — vuelve a {stellar|Estelar} y desactiva «Turno regular» si no era tu intención.</string>
     <string name="shift_job_label">Turno regular ({nova|Nova} / {galaxie|Galaxie})</string>
     <string name="orion_job_label">Trabajo {orion|Orion} (Comité / Coordinación)</string>
-    <string name="requires_shift_time_label">Ajuste requerido: puede/no puede disfrutar la velada</string>
+    <string name="requires_shift_time_label">Preguntar si la persona puede disfrutar de la velada</string>
     <string name="duration_days_label">Duración (días)</string>
     <string name="free_drinks_label">Bebidas gratis</string>
     <string name="manual_account_credit_label">Crédito en la cuenta (CHF)</string>
@@ -4653,4 +4653,11 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="ann_quick_default_5">Última ronda</string>
     <string name="ann_quick_default_6">Necesitamos cambio</string>
     <string name="ann_quick_default_7">Gracias</string>
+    <string name="catalog_filter_inactive">Desactivados</string>
+    <string name="catalog_no_match">Sin resultados</string>
+    <string name="catalog_delete_title">¿Eliminar «%1$s»?</string>
+    <string name="job_type_guest_list_several_days">Varios días</string>
+    <string name="sales_sort_venue">Por lugar</string>
+    <string name="sales_venue_everywhere">Todos los lugares</string>
+    <string name="sales_discount_badge">Descuento</string>
 </resources>

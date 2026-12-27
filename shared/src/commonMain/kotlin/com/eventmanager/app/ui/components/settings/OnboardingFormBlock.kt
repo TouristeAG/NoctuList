@@ -372,7 +372,7 @@ fun OnboardingFormBlock(
                 lines = lines,
                 trailing = if (ability == CheckAbility.CAN_CHECK) {
                     {
-                        OutlinedButton(
+                        SettingsOutlinedButton(
                             onClick = { viewModel.checkOnboardingForm() },
                             enabled = enabled && !checking,
                             contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
@@ -651,7 +651,7 @@ private fun HookSection(
             }
             Spacer(Modifier.weight(1f))
             if (address != null) {
-                OutlinedButton(onClick = onNewLink, enabled = canRenew) { Text(stringResource(Res.string.onboarding_form_hook_new)) }
+                SettingsOutlinedButton(onClick = onNewLink, enabled = canRenew) { Text(stringResource(Res.string.onboarding_form_hook_new)) }
             }
         }
         AnimatedVisibility(visible = help, enter = defaultEnter(adminMotionOn()), exit = defaultExit(adminMotionOn())) {

@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.settings.SettingsTextField
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -244,7 +245,7 @@ private fun QuickMessagesEditor(messages: List<String>, enabled: Boolean, onChan
         }
         if (enabled) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
+                SettingsTextField(
                     value = draft,
                     onValueChange = { draft = it.replace('\n', ' ').take(AnnouncementQuickMessages.MAX_LENGTH) },
                     modifier = Modifier.weight(1f),
