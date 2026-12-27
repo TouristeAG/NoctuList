@@ -151,6 +151,12 @@ import com.eventmanager.app.ui.components.admin.adminPress
 import com.eventmanager.app.ui.components.admin.adminTextFieldColors
 import com.eventmanager.app.ui.components.admin.adminTween
 import com.eventmanager.app.ui.components.admin.fadeThrough
+import com.eventmanager.app.ui.components.personform.CheckChip
+import com.eventmanager.app.ui.components.personform.FieldLabel
+import com.eventmanager.app.ui.components.personform.LabeledField
+import com.eventmanager.app.ui.components.personform.PhotoPicker
+import com.eventmanager.app.ui.components.personform.TwoFields
+import com.eventmanager.app.ui.components.personform.WideBody
 import com.eventmanager.app.ui.components.rememberProfilePhotoPicker
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import kotlin.math.roundToInt
@@ -164,7 +170,6 @@ import org.jetbrains.compose.resources.stringResource
  */
 
 private const val MaxInvitations = 99
-private val WideBody = 640.dp
 
 // ---------------------------------------------------------------- values
 
@@ -854,99 +859,6 @@ private fun ListFields(
 
 // ---------------------------------------------------------------- pieces
 
-@Composable
-private fun FieldLabel(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier = modifier,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-/** Two fields side by side on a wide window, one under the other on a phone. */
-@Composable
-private fun TwoFields(wide: Boolean, content: @Composable (Modifier) -> Unit) {
-    if (wide) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) { content(Modifier.weight(1f)) }
-    } else {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) { content(Modifier.fillMaxWidth()) }
-    }
-}
-
-@Composable
-private fun LabeledField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    placeholder: String? = null,
-    singleLine: Boolean = true,
-    minLines: Int = 1,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    hint: String? = null,
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        FieldLabel(label)
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-            placeholder = if (placeholder != null) ({ Text(placeholder) }) else null,
-            supportingText = if (hint != null) ({ Text(hint) }) else null,
-            singleLine = singleLine,
-            minLines = minLines,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            shape = AdminFieldShape,
-            colors = adminTextFieldColors(),
-        )
-    }
-}
-
-/** A chip that is ticked or not, with a check mark when ticked. */
-@Composable
-private fun CheckChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
-    val scheme = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (selected) scheme.primaryContainer else adminFieldColor(), adminTween(180), label = "checkChipBg")
-    val border by animateColorAsState(if (selected) scheme.primary else adminBorderColor(), adminTween(180), label = "checkChipBorder")
-    val interaction = remember { MutableInteractionSource() }
-    Surface(
-        shape = AdminShapes.pill,
-        color = bg,
-        contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
-        border = BorderStroke(1.dp, border),
-        modifier = modifier
-            .adminPress(interaction, hoverScale = AdminHoverScale)
-            .clip(AdminShapes.pill)
-            .toggleable(
-                value = selected,
-                interactionSource = interaction,
-                indication = LocalIndication.current,
-                role = Role.Checkbox,
-                onValueChange = { onClick() },
-            ),
-    ) {
-        Row(
-            Modifier.height(if (compact) 34.dp else 40.dp).padding(start = if (selected) 10.dp else 14.dp, end = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AnimatedVisibility(selected) {
-                Row {
-                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                }
-            }
-            Text(
-                label,
-                style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
 /** "All venues" and each venue. With [multi] off, a tap keeps only that venue. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1129,51 +1041,5 @@ private fun DiscountField(value: Int, onChange: (Int) -> Unit, modifier: Modifie
             valueRange = 0f..100f,
             modifier = Modifier.fillMaxWidth(),
         )
-    }
-}
-
-/** The avatar with a camera badge, and the buttons to add, change or remove the photo. */
-@Composable
-private fun PhotoPicker(
-    name: String,
-    photoUrl: String,
-    photoPath: String,
-    pending: ByteArray?,
-    hasStored: Boolean,
-    onPicked: (ByteArray) -> Unit,
-    onRemove: () -> Unit,
-    size: Dp,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val pick = rememberProfilePhotoPicker(onPicked)
-    val hasPhoto = pending != null || hasStored
-    val pickLabel = stringResource(if (hasPhoto) Res.string.change_profile_photo else Res.string.add_profile_photo)
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box {
-            ProfilePhotoAvatar(
-                name = name,
-                photoUrl = photoUrl,
-                photoPath = photoPath,
-                pendingBytes = pending,
-                size = size,
-                onClick = pick,
-            )
-            Surface(
-                onClick = pick,
-                shape = CircleShape,
-                color = scheme.primary,
-                contentColor = scheme.onPrimary,
-                border = BorderStroke(3.dp, scheme.surface),
-                modifier = Modifier.align(Alignment.BottomEnd).size(if (size > 100.dp) 40.dp else 34.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = pickLabel, modifier = Modifier.size(18.dp))
-                }
-            }
-        }
-        AdminDialogButton(text = pickLabel, onClick = pick, kind = AdminButtonKind.Text)
-        if (hasPhoto) {
-            AdminDialogButton(text = stringResource(Res.string.remove_profile_photo), onClick = onRemove, kind = AdminButtonKind.Text)
-        }
     }
 }

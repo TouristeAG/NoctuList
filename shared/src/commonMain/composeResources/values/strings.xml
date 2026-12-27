@@ -894,6 +894,11 @@
     <string name="ge_reset_changes">Undo changes</string>
     <string name="ge_this_person">This person</string>
     <string name="ge_their_list">Their list</string>
+    <string name="ve_add_confirm">Add volunteer</string>
+    <string name="ve_age">%1$d years old</string>
+    <string name="ve_email_invalid">This e-mail address is not valid.</string>
+    <string name="ve_date_invalid">Date as dd.mm.yyyy</string>
+    <string name="ve_gender_optional">Gender (optional)</string>
     <string name="add_guest_add_another_name">Add another guest name</string>
     <string name="add_guest_additional_name_label">Guest name (%1$d)</string>
     <string name="last_synced">Last update:</string>

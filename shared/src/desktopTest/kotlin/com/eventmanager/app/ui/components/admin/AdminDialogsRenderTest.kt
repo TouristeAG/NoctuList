@@ -167,9 +167,6 @@ class AdminDialogsRenderTest {
                 onContinue = { _, _ -> },
             )
         }
-        render("real-add-volunteer-choice") {
-            com.eventmanager.app.ui.components.AddVolunteerChoiceDialog(onFillIn = {}, onSendForm = {}, onDismiss = {})
-        }
         render("real-send-choice") {
             com.eventmanager.app.ui.components.TemporaryGuestSendChoiceDialog(
                 artistName = "Nora Vale",
