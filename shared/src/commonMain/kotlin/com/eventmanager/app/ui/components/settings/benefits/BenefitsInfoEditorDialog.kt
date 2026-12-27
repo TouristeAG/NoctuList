@@ -40,11 +40,25 @@ import com.eventmanager.app.ui.components.richdoc.RichDocEditorModel
 import com.eventmanager.app.ui.components.richdoc.RichTableMenu
 import com.eventmanager.app.ui.components.richdoc.RichToolbar
 import com.eventmanager.app.ui.components.richdoc.RichToolbarConfig
+import com.eventmanager.app.ui.components.richdoc.WebDocEditor
+import com.eventmanager.app.ui.components.richdoc.webDocEditorSupported
 import org.jetbrains.compose.resources.stringResource
 
 /** The volunteer benefits text, written like a document. */
 @Composable
 fun BenefitsInfoEditorDialog(initial: InfoDoc, onSave: (InfoDoc) -> Unit, onDismiss: () -> Unit) {
+    // A computer with a web engine gets the full document editor in its own window.
+    if (webDocEditorSupported()) {
+        val title = stringResource(Res.string.benefits_info_title)
+        val json = remember(initial) { initial.toJson() }
+        WebDocEditor(
+            title = title,
+            initialJson = json,
+            onSave = { saved -> InfoDoc.parse(saved)?.let(onSave) },
+            onDismiss = onDismiss,
+        )
+        return
+    }
     var closeRequests by remember { mutableIntStateOf(0) }
     Dialog(
         // Esc and Android back go through the same "leave without saving?" check as Cancel.

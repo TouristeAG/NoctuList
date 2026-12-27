@@ -40,3 +40,6 @@ setup-helper/node_modules/
 
 # Firebase CLI deploy cache
 .firebase/
+
+# Document editor page sources (built into composeResources/files/richeditor)
+shared/richeditor-web/node_modules/

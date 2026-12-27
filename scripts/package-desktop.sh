@@ -77,6 +77,17 @@ if [[ "${OS_NAME}" == "Darwin" ]] && command -v clang &>/dev/null; then
     -o shared/src/desktopMain/resources/CameraAuthorizationEngine.dylib \
     shared/nativeengines/macos/CameraAuthorizationEngine.m
   echo "  → $(lipo -info shared/src/desktopMain/resources/CameraAuthorizationEngine.dylib)"
+  echo "Rebuilding WebEditorWindow.dylib as universal binary (x86_64 + arm64)…"
+  clang \
+    -arch x86_64 \
+    -arch arm64 \
+    -fobjc-arc \
+    -dynamiclib \
+    -framework Cocoa \
+    -framework WebKit \
+    -o shared/src/desktopMain/resources/WebEditorWindow.dylib \
+    shared/nativeengines/macos/WebEditorWindow.m
+  echo "  → $(lipo -info shared/src/desktopMain/resources/WebEditorWindow.dylib)"
 fi
 
 # ── Gradle packaging ────────────────────────────────────────────────────────────

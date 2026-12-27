@@ -322,6 +322,24 @@ tasks.register("prepareDesktopBiometricNativeLibs") {
                     )
                 }
             }
+            // The document editor window (system WebKit, nothing bundled).
+            val macEditorSource = layout.projectDirectory.file("nativeengines/macos/WebEditorWindow.m").asFile
+            if (macEditorSource.exists()) {
+                val dylib = desktopBiometricResourcesDir.file("WebEditorWindow.dylib").asFile
+                project.exec {
+                    commandLine(
+                        "clang",
+                        "-arch", "x86_64",
+                        "-arch", "arm64",
+                        "-fobjc-arc",
+                        "-dynamiclib",
+                        "-framework", "Cocoa",
+                        "-framework", "WebKit",
+                        "-o", dylib.absolutePath,
+                        macEditorSource.absolutePath
+                    )
+                }
+            }
         }
     }
 }
