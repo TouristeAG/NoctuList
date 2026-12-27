@@ -1,6 +1,7 @@
 package com.eventmanager.app.ui.components
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 object BackgroundAnimationStyle {
     const val NONE = "none"
@@ -33,12 +34,21 @@ internal data class BackgroundLineColors(
     val secondary: Color,
     val tertiary: Color,
     val surfaceVariant: Color,
+    /**
+     * Skia and AGSL runtime shaders must return premultiplied colors. The light topographic
+     * look was tuned on straight colors (which lighten the white surface), so only the dark
+     * palette asks for premultiplication. CPU fallbacks always use these colors as they are.
+     */
+    val premultiplyInShader: Boolean = false,
 )
 
 internal fun backgroundTopographicLineColors(
     isDesktop: Boolean,
     colorScheme: androidx.compose.material3.ColorScheme,
 ): BackgroundLineColors {
+    if (colorScheme.surface.luminance() < 0.5f) {
+        return backgroundTopographicDarkLineColors(colorScheme)
+    }
     return if (isDesktop) {
         BackgroundLineColors(
             primary = colorScheme.primary.copy(alpha = 0.48f),
@@ -55,6 +65,21 @@ internal fun backgroundTopographicLineColors(
         )
     }
 }
+
+/**
+ * Dark topographic palette: the app's blues with salmon on one band out of four.
+ * Alphas reproduce, at the default 45 % layer opacity, the same line-to-surface color
+ * difference per band as the light mode (CIE76 dE about 14, 6, 5 and 9).
+ */
+internal fun backgroundTopographicDarkLineColors(
+    colorScheme: androidx.compose.material3.ColorScheme,
+): BackgroundLineColors = BackgroundLineColors(
+    primary = colorScheme.secondary.copy(alpha = 0.34f),
+    secondary = colorScheme.outline.copy(alpha = 0.20f),
+    tertiary = colorScheme.onSurface.copy(alpha = 0.12f),
+    surfaceVariant = colorScheme.primary.copy(alpha = 0.21f),
+    premultiplyInShader = true,
+)
 
 internal fun backgroundLineColors(isDesktop: Boolean, colorScheme: androidx.compose.material3.ColorScheme): BackgroundLineColors {
     return if (isDesktop) {

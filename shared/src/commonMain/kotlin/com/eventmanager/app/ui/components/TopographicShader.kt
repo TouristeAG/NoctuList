@@ -37,8 +37,9 @@ internal fun topographicAnimationDurationMillis(
     .toInt()
     .coerceAtLeast(60_000)
 
-internal fun Color.shaderComponents(): FloatArray =
-    floatArrayOf(red, green, blue, alpha)
+internal fun Color.shaderComponents(premultiply: Boolean = false): FloatArray =
+    if (premultiply) floatArrayOf(red * alpha, green * alpha, blue * alpha, alpha)
+    else floatArrayOf(red, green, blue, alpha)
 
 /**
  * SkSL for Skia RuntimeEffect (desktop).
@@ -235,10 +236,11 @@ internal fun applyTopographicColorUniforms(
     setUniform4: (name: String, r: Float, g: Float, b: Float, a: Float) -> Unit,
     lineColors: BackgroundLineColors,
 ) {
-    lineColors.primary.shaderComponents().let { setUniform4("uColor0", it[0], it[1], it[2], it[3]) }
-    lineColors.secondary.shaderComponents().let { setUniform4("uColor1", it[0], it[1], it[2], it[3]) }
-    lineColors.tertiary.shaderComponents().let { setUniform4("uColor2", it[0], it[1], it[2], it[3]) }
-    lineColors.surfaceVariant.shaderComponents().let { setUniform4("uColor3", it[0], it[1], it[2], it[3]) }
+    val pm = lineColors.premultiplyInShader
+    lineColors.primary.shaderComponents(pm).let { setUniform4("uColor0", it[0], it[1], it[2], it[3]) }
+    lineColors.secondary.shaderComponents(pm).let { setUniform4("uColor1", it[0], it[1], it[2], it[3]) }
+    lineColors.tertiary.shaderComponents(pm).let { setUniform4("uColor2", it[0], it[1], it[2], it[3]) }
+    lineColors.surfaceVariant.shaderComponents(pm).let { setUniform4("uColor3", it[0], it[1], it[2], it[3]) }
 }
 
 internal fun applyTopographicConfigUniforms(
