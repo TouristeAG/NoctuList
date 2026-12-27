@@ -109,8 +109,14 @@ internal fun CloakroomDialogCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val compactLayout = !isTablet()
-    val contentPadding = if (compactLayout) 16.dp else 20.dp
-    Card(modifier = modifier, shape = RoundedCornerShape(20.dp)) {
+    val contentPadding = if (compactLayout) 18.dp else 24.dp
+    androidx.compose.material3.Surface(
+        modifier = modifier,
+        shape = com.eventmanager.app.ui.components.admin.AdminShapes.panel,
+        color = com.eventmanager.app.ui.components.admin.adminCardColor(),
+        border = androidx.compose.foundation.BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
+        shadowElevation = 12.dp,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -118,32 +124,28 @@ internal fun CloakroomDialogCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Black,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
-                }
+                CloakroomRoundButton(Icons.Default.Close, stringResource(Res.string.close), onDismiss, size = 40.dp)
             }
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
 
             Column(
                 modifier = Modifier
@@ -155,40 +157,29 @@ internal fun CloakroomDialogCard(
             )
 
             if (confirmLabel != null) {
-                Spacer(Modifier.height(16.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(20.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                        Text(dismissLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Button(
+                    com.eventmanager.app.ui.components.admin.AdminDialogButton(
+                        text = dismissLabel,
+                        onClick = onDismiss,
+                        kind = com.eventmanager.app.ui.components.admin.AdminButtonKind.Secondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    com.eventmanager.app.ui.components.admin.AdminDialogButton(
+                        text = confirmLabel,
                         onClick = onConfirm,
                         enabled = confirmEnabled,
-                        modifier = Modifier.weight(1.4f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = if (destructive) {
-                            ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError,
-                            )
+                        icon = confirmIcon,
+                        kind = if (destructive) {
+                            com.eventmanager.app.ui.components.admin.AdminButtonKind.Danger
                         } else {
-                            ButtonDefaults.buttonColors()
+                            com.eventmanager.app.ui.components.admin.AdminButtonKind.Primary
                         },
-                        contentPadding = PaddingValues(
-                            horizontal = if (compactLayout) 10.dp else 16.dp,
-                            vertical = 10.dp,
-                        ),
-                    ) {
-                        if (confirmIcon != null) {
-                            Icon(confirmIcon, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text(confirmLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                        modifier = Modifier.weight(1.4f),
+                    )
                 }
             }
         }

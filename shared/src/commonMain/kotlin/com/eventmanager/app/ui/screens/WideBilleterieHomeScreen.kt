@@ -120,7 +120,7 @@ fun WideBilleterieHomeScreen(
 
     ProvideAdminMotion(settingsManager) {
         Column(modifier.fillMaxSize()) {
-            // Header: back and title, then announcement, org, sync, keep awake and settings.
+            // Header, in the Vestiaire order: back and title, then org, sync, keep awake, announcements and settings.
             Row(
                 Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 18.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -128,15 +128,15 @@ fun WideBilleterieHomeScreen(
             ) {
                 BilleterieHomeTitle(onBack, size)
                 Spacer(Modifier.weight(1f))
+                FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync)
+                SyncStatusPill(viewModel = viewModel)
+                if (size == HomeSize.Desktop) KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
                 com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(
                     viewModel,
                     com.eventmanager.app.data.announcements.AnnouncementSpace.TICKETING,
                     size = if (size == HomeSize.Tablet) 48.dp else 44.dp,
                     container = com.eventmanager.app.ui.screens.billetterie.billeterieHomeCardColor(),
                 )
-                FirebaseOrgSwitcher(viewModel = viewModel, placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync)
-                SyncStatusPill(viewModel = viewModel)
-                if (size == HomeSize.Desktop) KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
                 BilleterieSettingsCircle(onOpenSettings, size)
             }
 

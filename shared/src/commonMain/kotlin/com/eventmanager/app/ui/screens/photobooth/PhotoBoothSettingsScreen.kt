@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.screens.SpaceSettingsFrame
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -31,24 +33,13 @@ fun PhotoBoothSettingsScreen(
     onBack: () -> Unit,
 ) {
     PlatformBackHandler(onBack = onBack)
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    SpaceSettingsFrame(onBack = onBack, drawBackground = true) { frameModifier ->
         SettingsScreen(
             viewModel = viewModel,
             variant = SettingsScreenVariant.PhotoBoothBasic,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .then(frameModifier),
         )
     }
 }

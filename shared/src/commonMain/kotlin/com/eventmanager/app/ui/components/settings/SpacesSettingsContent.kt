@@ -26,9 +26,10 @@ fun SpacesSettingsContent(
     onChange: (AppSpace, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    // Sits on its own card: the page has no blocks, and the animated background must not show through.
+    SettingsPageCard(
+        modifier = modifier,
+        spacing = 8.dp,
     ) {
         Text(
             text = stringResource(Res.string.spaces_settings_intro),

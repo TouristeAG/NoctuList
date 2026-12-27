@@ -111,6 +111,8 @@
     <string name="keep_screen_on_on_tooltip">屏幕保持常亮</string>
     <string name="keep_screen_on_off_tooltip">保持屏幕常亮</string>
     <string name="clear_app_cache">清除应用缓存</string>
+    <string name="maintenance_clear_action">清空</string>
+    <string name="maintenance_reset_action">重置</string>
     <string name="app_cache_cleared">应用数据缓存已清除。设置和密钥已保留。</string>
     <string name="factory_reset_title">恢复出厂设置</string>
     <string name="factory_reset_description">删除所有本地数据、设置和凭证，然后重新运行设置向导</string>
@@ -529,14 +531,14 @@
     <string name="last_update_days_ago">%1$d 天前</string>
     <string name="last_update_line">更新 · %1$s</string>
     <string name="last_update_none_line">更新 · —</string>
-    <string name="firebase_pill_live">Firebase · 实时</string>
-    <string name="firebase_pill_line">Firebase — %1$s</string>
-    <string name="firebase_pill_pending">Firebase · %1$d 项待处理</string>
-    <string name="firebase_pill_failed_pending">Firebase · %1$d 次同步失败</string>
-    <string name="firebase_pill_pull">Firebase · 每 30 秒</string>
-    <string name="firebase_pill_offline">Firebase · 离线</string>
-    <string name="firebase_pill_not_setup">Firebase · 未配置</string>
-    <string name="firebase_pill_refresh_cd">立即与 Firebase 同步</string>
+    <string name="firebase_pill_live">已同步</string>
+    <string name="firebase_pill_line">已同步 · %1$s</string>
+    <string name="firebase_pill_pending">%1$d 条待发送</string>
+    <string name="firebase_pill_failed_pending">%1$d 条未发送</string>
+    <string name="firebase_pill_pull">已同步</string>
+    <string name="firebase_pill_offline">离线</string>
+    <string name="firebase_pill_not_setup">未连接</string>
+    <string name="firebase_pill_refresh_cd">立即同步</string>
     <string name="sync_pill_minutes_ago">%1$d 分钟前</string>
     <string name="sync_pill_hours_ago">%1$d 小时前</string>
     <string name="sync_pill_hours_minutes_ago">%1$d 小时 %2$d 分钟前</string>
@@ -577,6 +579,7 @@
     <string name="admin_auth_incomplete_roster_message">已找到成员，但还看不到任何管理员。这通常表示同步尚未完成。创建新管理员之前，请重新同步。</string>
     <string name="admin_auth_ready">将您的 NFC 徽章靠近设备或扫描二维码</string>
     <string name="admin_auth_scan_qr">扫描二维码</string>
+    <string name="admin_auth_or">或</string>
     <string name="admin_auth_granted">欢迎，%1$s！管理员访问已授权</string>
     <string name="admin_auth_denied">%1$s 没有管理员权限</string>
     <string name="admin_auth_not_found">未找到匹配的个人资料</string>
@@ -736,6 +739,11 @@
     <string name="ge_reset_changes">撤销更改</string>
     <string name="ge_this_person">此人</string>
     <string name="ge_their_list">所属名单</string>
+    <string name="ve_add_confirm">添加志愿者</string>
+    <string name="ve_age">%1$d 岁</string>
+    <string name="ve_email_invalid">此电子邮件地址无效。</string>
+    <string name="ve_date_invalid">日期格式为 dd.mm.yyyy</string>
+    <string name="ve_gender_optional">性别（选填）</string>
     <string name="add_guest_add_another_name">添加另一位来宾姓名</string>
     <string name="add_guest_additional_name_label">来宾姓名（%1$d）</string>
     <string name="last_synced">上次更新：</string>
@@ -1635,6 +1643,16 @@
     
     <!-- Activity Status -->
     <string name="activity_status_never_worked">从未工作过</string>
+    <string name="activity_active_label">活跃</string>
+    <string name="activity_inactive_label">不活跃</string>
+    <string name="activity_today">今天</string>
+    <string name="activity_yesterday">昨天</string>
+    <string name="activity_days_ago">%1$d 天前</string>
+    <string name="activity_one_month_ago">1 个月前</string>
+    <string name="activity_months_ago">%1$d 个月前</string>
+    <string name="activity_one_year_ago">1 年前</string>
+    <string name="activity_years_ago">%1$d 年前</string>
+    <string name="cleanup_to_delete_count">将删除 (%1$d)</string>
     <string name="activity_status_active_today">活跃（今天）</string>
     <string name="activity_status_active_days_ago">活跃（%1$d天前）</string>
     <string name="activity_status_active_months_ago">活跃（%1$d个月前）</string>
@@ -1974,6 +1992,8 @@
     <string name="numpad_backspace">退格</string>
     <string name="numpad_clear">清除</string>
     <string name="pos_background_animation_description">仅为 POS 屏幕选择动态背景</string>
+    <string name="cloakroom_background_animation_title">衣帽间背景</string>
+    <string name="cloakroom_background_animation_description">仅为衣帽间屏幕选择动态背景</string>
     <string name="pos_background_animation_title">POS 背景</string>
     <string name="pos_bar_discount_at_bar">折扣</string>
     <string name="pos_bar_discount_badge">%1$d\u0025 折扣</string>
@@ -3205,6 +3225,8 @@
     <string name="cloakroom_no_numbers">此场地还没有号码。</string>
     <string name="cloakroom_inventory_description">扫描所有卡片以找出缺失的</string>
     <string name="cloakroom_inventory_hint">每张卡片出示一次</string>
+    <string name="cloakroom_nfc_off">NFC 已关闭</string>
+    <string name="cloakroom_inventory_of">共 %1$d</string>
     <string name="cloakroom_filter_all">全部</string>
     <string name="cloakroom_filter_with_card">有卡片</string>
     <string name="cloakroom_filter_lost">已丢失</string>

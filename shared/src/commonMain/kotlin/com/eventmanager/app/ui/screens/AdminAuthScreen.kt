@@ -13,6 +13,20 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import com.eventmanager.app.platform.isDesktop
+import com.eventmanager.app.ui.components.AppBackgroundAnimation
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.GlassCard
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.adminFieldColor
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -227,150 +241,175 @@ fun AdminAuthScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
+    val backgroundStyle = remember(settingsManager) { settingsManager.getBackgroundAnimationStyle() }
+    val backgroundOpacity = remember(settingsManager) { settingsManager.getBackgroundAnimationOpacity() }
+    val biometricLabel = stringResource(Res.string.admin_auth_use_fingerprint)
+    val startBiometric: () -> Unit = {
+        scope.launch {
+            val link = settingsManager.getBiometricEnrollmentForOrg(activeOrgId)
+            if (link == null) {
+                authState = AuthState.NotFound()
+                return@launch
+            }
+            val ok = biometricAuth.authenticate(biometricTitle, biometricSubtitle)
+            if (!ok) return@launch
+            val fresh = viewModel.resolveFreshBiometricAdminLink(link)
+            if (fresh == null) {
+                authState = AuthState.NotFound()
+                return@launch
+            }
+            val result = viewModel.verifyLocalAdminAccess(fresh, activeOrgId)
+            applyAccessResult(result)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    AppBackgroundAnimation(
+        style = backgroundStyle,
+        opacity = backgroundOpacity,
+        settingsManager = settingsManager,
+        isDesktop = platformContext.isDesktop,
+    )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val phone = maxWidth < 600.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = if (phone) 72.dp else 96.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            // No card: the login sits straight on the animated background, like the cloakroom scan.
+            Box(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(horizontal = if (phone) 20.dp else 32.dp, vertical = if (phone) 24.dp else 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(22.dp),
+                ) {
                     Text(
                         when (authState) {
-                            is AuthState.Syncing, is AuthState.SyncFailed ->
-                                stringResource(Res.string.admin_auth_syncing_title)
+                            is AuthState.Syncing, is AuthState.SyncFailed -> stringResource(Res.string.admin_auth_syncing_title)
                             else -> stringResource(Res.string.admin_auth_title)
-                        }
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(modifier = Modifier.weight(1f))
-
-            val motion = adminMotionOn()
-            AnimatedContent(
-                targetState = authState,
-                transitionSpec = { if (motion) fadeIn() togetherWith fadeOut() else noContentTransform() },
-                label = "adminAuthState",
-                modifier = Modifier.fillMaxWidth()
-            ) { state ->
-                when (state) {
-                    AuthState.Syncing -> AdminAuthSyncingPanel(modifier = Modifier.fillMaxWidth())
-                    AuthState.IncompleteRoster -> AdminAuthIncompleteRosterPanel(
-                        modifier = Modifier.fillMaxWidth(),
-                        onRetry = { viewModel.retryAdminGateSync() },
-                    )
-                    AuthState.Ready -> if (hasLocalAdmin) {
-                        AdminAuthReadyPanel(modifier = Modifier.fillMaxWidth())
-                    } else if (canOfferEmptyInstitutionRecovery) {
-                        AdminAuthNoAdminPanel(
-                            modifier = Modifier.fillMaxWidth(),
-                            onCreateAdmin = { showNoAdminRecovery = true },
-                        )
-                    } else {
-                        AdminAuthSyncingPanel(modifier = Modifier.fillMaxWidth())
-                    }
-                    is AuthState.SyncFailed -> AdminAuthResultPanel(
-                        icon = Icons.Default.CloudOff,
-                        iconTint = MaterialTheme.colorScheme.error,
-                        message = state.message,
-                        messageColor = MaterialTheme.colorScheme.error,
-                        onRetry = { viewModel.retryAdminGateSync() },
-                    )
-                    is AuthState.AccessGranted -> AdminAuthResultPanel(
-                        icon = Icons.Default.CheckCircle,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        message = if (state.name.isNotBlank()) {
-                            stringResource(Res.string.admin_auth_granted, state.name)
-                        } else {
-                            stringResource(Res.string.admin_auth_granted, stringResource(Res.string.admin_auth_title))
                         },
-                        messageColor = MaterialTheme.colorScheme.primary,
-                        messageStyle = MaterialTheme.typography.titleMedium,
-                        messageFontWeight = FontWeight.Bold
+                        style = if (phone) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Black,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().semantics { heading() },
                     )
-                    is AuthState.AccessDenied -> AdminAuthResultPanel(
-                        icon = Icons.Default.Error,
-                        iconTint = MaterialTheme.colorScheme.error,
-                        message = stringResource(Res.string.admin_auth_denied, state.name),
-                        messageColor = MaterialTheme.colorScheme.error,
-                        onRetry = { authState = AuthState.Ready }
-                    )
-                    is AuthState.NotFound -> AdminAuthResultPanel(
-                        icon = Icons.Default.Error,
-                        iconTint = MaterialTheme.colorScheme.error,
-                        message = stringResource(Res.string.admin_auth_not_found),
-                        messageColor = MaterialTheme.colorScheme.error,
-                        onRetry = { authState = AuthState.Ready }
-                    )
-                    is AuthState.Error -> AdminAuthResultPanel(
-                        icon = Icons.Default.Error,
-                        iconTint = MaterialTheme.colorScheme.error,
-                        message = state.message,
-                        messageColor = MaterialTheme.colorScheme.error,
-                        onRetry = { authState = AuthState.Ready }
-                    )
-                }
-            }
 
-            Spacer(modifier = Modifier.weight(1f))
+                    val motion = adminMotionOn()
+                    AnimatedContent(
+                        targetState = authState,
+                        transitionSpec = { if (motion) fadeIn() togetherWith fadeOut() else noContentTransform() },
+                        label = "adminAuthState",
+                        modifier = Modifier.fillMaxWidth()
+                    ) { state ->
+                        when (state) {
+                            AuthState.Syncing -> AdminAuthSyncingPanel(modifier = Modifier.fillMaxWidth())
+                            AuthState.IncompleteRoster -> AdminAuthIncompleteRosterPanel(
+                                modifier = Modifier.fillMaxWidth(),
+                                onRetry = { viewModel.retryAdminGateSync() },
+                            )
+                            AuthState.Ready -> if (hasLocalAdmin) {
+                                AdminAuthReadyPanel(modifier = Modifier.fillMaxWidth(), phone = phone)
+                            } else if (canOfferEmptyInstitutionRecovery) {
+                                AdminAuthNoAdminPanel(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onCreateAdmin = { showNoAdminRecovery = true },
+                                )
+                            } else {
+                                AdminAuthSyncingPanel(modifier = Modifier.fillMaxWidth())
+                            }
+                            is AuthState.SyncFailed -> AdminAuthResultPanel(
+                                icon = Icons.Default.CloudOff,
+                                iconTint = MaterialTheme.colorScheme.error,
+                                message = state.message,
+                                messageColor = MaterialTheme.colorScheme.error,
+                                onRetry = { viewModel.retryAdminGateSync() },
+                            )
+                            is AuthState.AccessGranted -> AdminAuthResultPanel(
+                                icon = Icons.Default.CheckCircle,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                message = if (state.name.isNotBlank()) {
+                                    stringResource(Res.string.admin_auth_granted, state.name)
+                                } else {
+                                    stringResource(Res.string.admin_auth_granted, stringResource(Res.string.admin_auth_title))
+                                },
+                                messageColor = MaterialTheme.colorScheme.primary,
+                                messageStyle = MaterialTheme.typography.titleMedium,
+                                messageFontWeight = FontWeight.Bold
+                            )
+                            is AuthState.AccessDenied -> AdminAuthResultPanel(
+                                icon = Icons.Default.Error,
+                                iconTint = MaterialTheme.colorScheme.error,
+                                message = stringResource(Res.string.admin_auth_denied, state.name),
+                                messageColor = MaterialTheme.colorScheme.error,
+                                onRetry = { authState = AuthState.Ready }
+                            )
+                            is AuthState.NotFound -> AdminAuthResultPanel(
+                                icon = Icons.Default.Error,
+                                iconTint = MaterialTheme.colorScheme.error,
+                                message = stringResource(Res.string.admin_auth_not_found),
+                                messageColor = MaterialTheme.colorScheme.error,
+                                onRetry = { authState = AuthState.Ready }
+                            )
+                            is AuthState.Error -> AdminAuthResultPanel(
+                                icon = Icons.Default.Error,
+                                iconTint = MaterialTheme.colorScheme.error,
+                                message = state.message,
+                                messageColor = MaterialTheme.colorScheme.error,
+                                onRetry = { authState = AuthState.Ready }
+                            )
+                        }
+                    }
 
-            if (gateReady && hasLocalAdmin && authState !is AuthState.AccessGranted) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
-                ) {
-                    if (showBiometric) {
-                        OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    val link = settingsManager.getBiometricEnrollmentForOrg(activeOrgId)
-                                    if (link == null) {
-                                        authState = AuthState.NotFound()
-                                        return@launch
-                                    }
-                                    val ok = biometricAuth.authenticate(biometricTitle, biometricSubtitle)
-                                    if (!ok) return@launch
-                                    val fresh = viewModel.resolveFreshBiometricAdminLink(link)
-                                    if (fresh == null) {
-                                        authState = AuthState.NotFound()
-                                        return@launch
-                                    }
-                                    val result = viewModel.verifyLocalAdminAccess(fresh, activeOrgId)
-                                    applyAccessResult(result)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            enabled = canScanNfc
-                        ) {
-                            Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text(stringResource(Res.string.admin_auth_use_fingerprint), fontWeight = FontWeight.SemiBold)
-                                Text(stringResource(Res.string.admin_auth_fingerprint_description), style = MaterialTheme.typography.labelSmall)
+                    if (gateReady && hasLocalAdmin && authState !is AuthState.AccessGranted) {
+                        val buttons: @Composable (Modifier) -> Unit = { buttonModifier ->
+                            if (showBiometric) {
+                                AdminAuthButton(
+                                    text = biometricLabel,
+                                    icon = Icons.Default.Fingerprint,
+                                    primary = true,
+                                    enabled = canScanNfc,
+                                    onClick = startBiometric,
+                                    modifier = buttonModifier,
+                                )
+                            }
+                            AdminAuthButton(
+                                text = stringResource(Res.string.admin_auth_scan_qr),
+                                icon = Icons.Default.QrCodeScanner,
+                                primary = !showBiometric,
+                                enabled = canScanNfc,
+                                onClick = { showQRScanner = true },
+                                modifier = buttonModifier,
+                            )
+                        }
+                        if (phone || !showBiometric) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                buttons(Modifier.fillMaxWidth())
+                            }
+                        } else {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                buttons(Modifier.weight(1f))
                             }
                         }
                     }
-
-                    OutlinedButton(
-                        onClick = { showQRScanner = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        enabled = canScanNfc
-                    ) {
-                        Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(Res.string.admin_auth_scan_qr), fontWeight = FontWeight.SemiBold)
-                    }
                 }
+            }
+        }
+        Surface(
+            onClick = onBack,
+            shape = CircleShape,
+            color = adminCardColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, adminBorderColor()),
+            modifier = Modifier
+                .padding(start = if (phone) 12.dp else 24.dp, top = if (phone) 12.dp else 20.dp)
+                .size(if (phone) 40.dp else 44.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back), modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -492,15 +531,9 @@ private fun AdminAuthSyncingPanel(modifier: Modifier = Modifier) {
         label = "adminSyncPulseScale"
     )
 
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.45f))
-    ) {
+    Box(modifier = modifier) {
         Column(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
@@ -530,12 +563,6 @@ private fun AdminAuthSyncingPanel(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = stringResource(Res.string.admin_auth_syncing_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
                 Text(
                     text = stringResource(Res.string.admin_auth_syncing_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
@@ -655,16 +682,11 @@ private fun AdminAuthIncompleteRosterPanel(
     onRetry: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.45f)),
-    ) {
+    Box(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -701,16 +723,11 @@ private fun AdminAuthNoAdminPanel(
     onCreateAdmin: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.errorContainer.copy(alpha = 0.35f)),
-        border = BorderStroke(1.dp, scheme.error.copy(alpha = 0.35f)),
-    ) {
+    Box(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -742,68 +759,51 @@ private fun AdminAuthNoAdminPanel(
 }
 
 @Composable
-private fun AdminAuthReadyPanel(modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-
-    Card(
+private fun AdminAuthReadyPanel(modifier: Modifier = Modifier, phone: Boolean = false) {
+    Column(
         modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.45f))
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    modifier = Modifier.size(56.dp),
-                    shape = CircleShape,
-                    color = scheme.primaryContainer
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(28.dp), tint = scheme.onPrimaryContainer)
-                    }
-                }
-                Surface(
-                    modifier = Modifier.size(56.dp),
-                    shape = CircleShape,
-                    color = scheme.secondaryContainer
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(28.dp), tint = scheme.onSecondaryContainer)
-                    }
-                }
-            }
+        com.eventmanager.app.ui.screens.cloakroom.CloakroomNfcRing(if (phone) 180.dp else 220.dp)
+        Text(
+            text = stringResource(Res.string.admin_auth_ready),
+            style = if (phone) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
 
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = stringResource(Res.string.admin_auth_description),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    text = stringResource(Res.string.admin_auth_ready),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+/** A sign-in button of the login card: filled for the main way in, tonal for the other. */
+@Composable
+private fun AdminAuthButton(
+    text: String,
+    icon: ImageVector,
+    primary: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = AdminShapes.pill,
+        color = if (primary) scheme.primary else adminFieldColor(),
+        contentColor = if (primary) scheme.onPrimary else scheme.onSurface,
+        border = if (primary) null else BorderStroke(1.dp, adminBorderColor()),
+        modifier = modifier.heightIn(min = 52.dp).alpha(if (enabled) 1f else 0.5f),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

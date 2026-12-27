@@ -240,10 +240,14 @@ fun BirthdayDatePicker(
     dateString: String,
     onDateSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
-    label: @Composable () -> Unit = {},
+    label: (@Composable () -> Unit)? = {},
     placeholder: @Composable () -> Unit = {},
     isError: Boolean = false,
-    supportingText: @Composable (() -> Unit)? = null
+    supportingText: @Composable (() -> Unit)? = null,
+    shape: androidx.compose.ui.graphics.Shape = OutlinedTextFieldDefaults.shape,
+    colors: androidx.compose.material3.TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    /** Read aloud for the calendar button. */
+    pickDateLabel: String = "Select date",
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     
@@ -399,10 +403,13 @@ fun BirthdayDatePicker(
             IconButton(onClick = { showDatePicker = true }) {
                 Icon(
                     Icons.Default.CalendarToday,
-                    contentDescription = "Select date"
+                    contentDescription = pickDateLabel
                 )
             }
         },
+        singleLine = true,
+        shape = shape,
+        colors = colors,
         modifier = modifier.fillMaxWidth()
     )
     

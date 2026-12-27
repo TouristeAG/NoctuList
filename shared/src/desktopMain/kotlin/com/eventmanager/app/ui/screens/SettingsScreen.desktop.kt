@@ -673,67 +673,20 @@ actual fun SettingsScreen(
             title = stringResource(Res.string.settings_category_maintenance),
             icon = Icons.Default.Build,
         ) {
-                SettingsAnchorHeader(SettingsChildId.MaintenanceVolunteers)
-                SettingsButton(
-                    onClick = { showActiveVolunteersDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Default.People, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.view_active_volunteers))
-                }
-                SettingsButton(
-                    onClick = { showCleanupDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.cleanup_inactive_volunteers))
-                }
-                Spacer(Modifier.height(10.dp))
-                SettingsAnchorHeader(SettingsChildId.MaintenanceUpdates)
-                SettingsButton(
-                    onClick = {
+                com.eventmanager.app.ui.components.settings.MaintenanceSettingsContent(
+                    onShowActivity = { showActiveVolunteersDialog = true },
+                    onCleanup = { showCleanupDialog = true },
+                    onCheckUpdates = {
                         viewModel.checkForAppUpdates()
                         showUpdateResultDialog = true
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Default.SystemUpdate, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.check_for_updates))
-                }
-                TextButton(
-                    onClick = { showUpdateSourcesDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                ) {
-                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(Res.string.change_update_sources),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                SettingsAnchorHeader(SettingsChildId.MaintenanceReset)
-                SettingsOutlinedButton(
-                    onClick = {
+                    onUpdateSources = { showUpdateSourcesDialog = true },
+                    onClearCache = {
                         viewModel.clearAppData()
                         showPlatformToast(platformContext, cacheClearedMsg)
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Default.Clear, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.clear_app_cache))
-                }
-                FactoryResetSettingsSection(
-                    onResetClick = { showFactoryResetDialog = true },
-                )
-                Spacer(Modifier.height(8.dp))
-                UninstallDataSection(
-                    onUninstallClick = { showUninstallDataDialog = true },
+                    onFactoryReset = { showFactoryResetDialog = true },
+                    onUninstall = { showUninstallDataDialog = true },
                 )
             }
 
@@ -1202,6 +1155,14 @@ actual fun SettingsScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                 }
+                SettingsScreenVariant.CloakroomBasic -> {
+                    BackgroundAnimationSettingsSection(
+                        settingsManager = settingsManager,
+                        isDesktop = true,
+                        target = BackgroundAnimationSettingsTarget.Cloakroom,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 else -> Unit
             }
 
@@ -1292,6 +1253,8 @@ actual fun SettingsScreen(
             SettingsAnchorHeader(SettingsChildId.AppearanceDisplay)
             }
 
+            // The people counter belongs to the Billetterie and the admin pages, not the Vestiaire.
+            if (variant != SettingsScreenVariant.CloakroomBasic) {
             var peopleCounterVisible by remember { mutableStateOf(settingsManager.isPeopleCounterVisible()) }
             DesktopSettingsToggleRow(
                 title = stringResource(Res.string.people_counter_visibility_title),
@@ -1303,6 +1266,7 @@ actual fun SettingsScreen(
                     if (it) scope.launch { viewModel.refreshVenuesForPeopleCounterQuietly() }
                 }
             )
+            }
 
             if (variant == SettingsScreenVariant.BilleterieBasic) {
                 var billeterieClockVisible by remember { mutableStateOf(settingsManager.isBilleterieClockVisible()) }
@@ -2149,321 +2113,322 @@ private fun DesktopEmailTemplateSettings(
     }
 
 
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        tabLabels.forEachIndexed { index, label ->
-            SegmentedButton(
-                selected = selectedTab == index,
-                onClick = { selectedTab = index },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = tabLabels.size)
-            ) {
-                Text(label)
+    com.eventmanager.app.ui.components.settings.SettingsPageCard(spacing = 12.dp) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            tabLabels.forEachIndexed { index, label ->
+                SegmentedButton(
+                    selected = selectedTab == index,
+                    onClick = { selectedTab = index },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = tabLabels.size)
+                ) {
+                    Text(label)
+                }
             }
+        }
+
+        if (selectedTab == 0) {
+            SettingsTextField(
+                value = volunteerHeader,
+                onValueChange = {
+                    volunteerHeader = it
+                    persistSynced { settingsManager.saveEmailHeader(it) }
+                },
+                label = { Text(stringResource(Res.string.email_header_label)) },
+                placeholder = { Text(stringResource(Res.string.email_header_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = editable,
+            )
+            SettingsTextField(
+                value = volunteerSubject,
+                onValueChange = {
+                    volunteerSubject = it
+                    persistSynced { settingsManager.saveEmailSubject(it) }
+                },
+                label = { Text(stringResource(Res.string.email_subject_label)) },
+                placeholder = { Text(stringResource(Res.string.email_subject_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = editable,
+            )
+            SettingsTextField(
+                value = volunteerContentBefore,
+                onValueChange = {
+                    volunteerContentBefore = it
+                    persistSynced { settingsManager.saveEmailContentBefore(it) }
+                },
+                label = { Text(stringResource(Res.string.email_content_before_label)) },
+                placeholder = { Text(stringResource(Res.string.email_content_before_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                enabled = editable,
+            )
+            DesktopSettingsToggleRow(
+                title = stringResource(Res.string.email_include_qr_label),
+                description = stringResource(Res.string.email_include_qr_description),
+                checked = volunteerIncludeQr,
+                onCheckedChange = {
+                    volunteerIncludeQr = it
+                    persistSynced { settingsManager.setEmailIncludeQrEnabled(it) }
+                },
+                enabled = editable,
+            )
+            SettingsTextField(
+                value = volunteerContentAfter,
+                onValueChange = {
+                    volunteerContentAfter = it
+                    persistSynced { settingsManager.saveEmailContentAfter(it) }
+                },
+                label = { Text(stringResource(Res.string.email_content_after_label)) },
+                placeholder = { Text(stringResource(Res.string.email_content_after_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                enabled = editable,
+            )
+        } else if (selectedTab == 2) {
+            SettingsTextField(
+                value = tempHeader,
+                onValueChange = {
+                    tempHeader = it
+                    persistSynced { settingsManager.saveTemporaryGuestEmailHeader(it) }
+                },
+                label = { Text(stringResource(Res.string.email_header_label)) },
+                placeholder = { Text(stringResource(Res.string.email_header_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = editable,
+            )
+            SettingsTextField(
+                value = tempSubject,
+                onValueChange = {
+                    tempSubject = it
+                    persistSynced { settingsManager.saveTemporaryGuestEmailSubject(it) }
+                },
+                label = { Text(stringResource(Res.string.email_subject_label)) },
+                placeholder = { Text(stringResource(Res.string.email_subject_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = editable,
+            )
+            SettingsTextField(
+                value = tempContentBefore,
+                onValueChange = {
+                    tempContentBefore = it
+                    persistSynced { settingsManager.saveTemporaryGuestEmailContentBefore(it) }
+                },
+                label = { Text(stringResource(Res.string.email_content_before_label)) },
+                placeholder = { Text(stringResource(Res.string.email_content_before_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                enabled = editable,
+            )
+            DesktopSettingsToggleRow(
+                title = stringResource(Res.string.email_include_qr_label),
+                description = stringResource(Res.string.email_include_qr_description),
+                checked = tempIncludeQr,
+                onCheckedChange = {
+                    tempIncludeQr = it
+                    persistSynced { settingsManager.setTemporaryGuestEmailIncludeQrEnabled(it) }
+                },
+                enabled = editable,
+            )
+            SettingsTextField(
+                value = tempContentAfter,
+                onValueChange = {
+                    tempContentAfter = it
+                    persistSynced { settingsManager.saveTemporaryGuestEmailContentAfter(it) }
+                },
+                label = { Text(stringResource(Res.string.email_content_after_label)) },
+                placeholder = { Text(stringResource(Res.string.email_content_after_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                enabled = editable,
+            )
+        } else {
+            SettingsTextField(
+                value = guestHeader,
+                onValueChange = {
+                    guestHeader = it
+                    persistSynced { settingsManager.saveGuestEmailHeader(it) }
+                },
+                label = { Text(stringResource(Res.string.email_header_label)) },
+                placeholder = { Text(stringResource(Res.string.email_header_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = editable,
+            )
+            SettingsTextField(
+                value = guestSubject,
+                onValueChange = {
+                    guestSubject = it
+                    persistSynced { settingsManager.saveGuestEmailSubject(it) }
+                },
+                label = { Text(stringResource(Res.string.email_subject_label)) },
+                placeholder = { Text(stringResource(Res.string.email_subject_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = editable,
+            )
+            SettingsTextField(
+                value = guestContentBefore,
+                onValueChange = {
+                    guestContentBefore = it
+                    persistSynced { settingsManager.saveGuestEmailContentBefore(it) }
+                },
+                label = { Text(stringResource(Res.string.email_content_before_label)) },
+                placeholder = { Text(stringResource(Res.string.email_content_before_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                enabled = editable,
+            )
+            DesktopSettingsToggleRow(
+                title = stringResource(Res.string.email_include_qr_label),
+                description = stringResource(Res.string.email_include_qr_description),
+                checked = guestIncludeQr,
+                onCheckedChange = {
+                    guestIncludeQr = it
+                    persistSynced { settingsManager.setGuestEmailIncludeQrEnabled(it) }
+                },
+                enabled = editable,
+            )
+            SettingsTextField(
+                value = guestContentAfter,
+                onValueChange = {
+                    guestContentAfter = it
+                    persistSynced { settingsManager.saveGuestEmailContentAfter(it) }
+                },
+                label = { Text(stringResource(Res.string.email_content_after_label)) },
+                placeholder = { Text(stringResource(Res.string.email_content_after_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                enabled = editable,
+            )
+        }
+        SettingsOutlinedButton(
+            onClick = {
+                if (!editable) return@SettingsOutlinedButton
+                if (selectedTab == 0) {
+                    volunteerHeader = headerDefault
+                    volunteerSubject = subjectDefault
+                    volunteerContentBefore = contentBeforeDefault
+                    volunteerIncludeQr = true
+                    volunteerContentAfter = contentAfterDefault
+                    settingsManager.saveEmailHeader(volunteerHeader)
+                    settingsManager.saveEmailSubject(volunteerSubject)
+                    settingsManager.saveEmailContentBefore(volunteerContentBefore)
+                    settingsManager.setEmailIncludeQrEnabled(volunteerIncludeQr)
+                    persistSynced { settingsManager.saveEmailContentAfter(volunteerContentAfter) }
+                } else if (selectedTab == 2) {
+                    tempHeader = tempHeaderDefault
+                    tempSubject = tempSubjectDefault
+                    tempContentBefore = tempContentBeforeDefault
+                    tempIncludeQr = true
+                    tempContentAfter = tempContentAfterDefault
+                    settingsManager.saveTemporaryGuestEmailHeader(tempHeader)
+                    settingsManager.saveTemporaryGuestEmailSubject(tempSubject)
+                    settingsManager.saveTemporaryGuestEmailContentBefore(tempContentBefore)
+                    settingsManager.setTemporaryGuestEmailIncludeQrEnabled(tempIncludeQr)
+                    persistSynced { settingsManager.saveTemporaryGuestEmailContentAfter(tempContentAfter) }
+                } else {
+                    guestHeader = guestHeaderDefault
+                    guestSubject = guestSubjectDefault
+                    guestContentBefore = guestContentBeforeDefault
+                    guestIncludeQr = true
+                    guestContentAfter = guestContentAfterDefault
+                    settingsManager.saveGuestEmailHeader(guestHeader)
+                    settingsManager.saveGuestEmailSubject(guestSubject)
+                    settingsManager.saveGuestEmailContentBefore(guestContentBefore)
+                    settingsManager.setGuestEmailIncludeQrEnabled(guestIncludeQr)
+                    persistSynced { settingsManager.saveGuestEmailContentAfter(guestContentAfter) }
+                }
+            },
+            modifier = Modifier.align(Alignment.End),
+            enabled = editable,
+        ) {
+            Icon(Icons.Default.Refresh, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("${stringResource(Res.string.email_reset_to_defaults)} (${tabLabels[selectedTab]})")
         }
     }
 
-    if (selectedTab == 0) {
-        SettingsTextField(
-            value = volunteerHeader,
-            onValueChange = {
-                volunteerHeader = it
-                persistSynced { settingsManager.saveEmailHeader(it) }
-            },
-            label = { Text(stringResource(Res.string.email_header_label)) },
-            placeholder = { Text(stringResource(Res.string.email_header_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            enabled = editable,
-        )
-        SettingsTextField(
-            value = volunteerSubject,
-            onValueChange = {
-                volunteerSubject = it
-                persistSynced { settingsManager.saveEmailSubject(it) }
-            },
-            label = { Text(stringResource(Res.string.email_subject_label)) },
-            placeholder = { Text(stringResource(Res.string.email_subject_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = editable,
-        )
-        SettingsTextField(
-            value = volunteerContentBefore,
-            onValueChange = {
-                volunteerContentBefore = it
-                persistSynced { settingsManager.saveEmailContentBefore(it) }
-            },
-            label = { Text(stringResource(Res.string.email_content_before_label)) },
-            placeholder = { Text(stringResource(Res.string.email_content_before_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            enabled = editable,
-        )
-        DesktopSettingsToggleRow(
-            title = stringResource(Res.string.email_include_qr_label),
-            description = stringResource(Res.string.email_include_qr_description),
-            checked = volunteerIncludeQr,
-            onCheckedChange = {
-                volunteerIncludeQr = it
-                persistSynced { settingsManager.setEmailIncludeQrEnabled(it) }
-            },
-            enabled = editable,
-        )
-        SettingsTextField(
-            value = volunteerContentAfter,
-            onValueChange = {
-                volunteerContentAfter = it
-                persistSynced { settingsManager.saveEmailContentAfter(it) }
-            },
-            label = { Text(stringResource(Res.string.email_content_after_label)) },
-            placeholder = { Text(stringResource(Res.string.email_content_after_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            enabled = editable,
-        )
-    } else if (selectedTab == 2) {
-        SettingsTextField(
-            value = tempHeader,
-            onValueChange = {
-                tempHeader = it
-                persistSynced { settingsManager.saveTemporaryGuestEmailHeader(it) }
-            },
-            label = { Text(stringResource(Res.string.email_header_label)) },
-            placeholder = { Text(stringResource(Res.string.email_header_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            enabled = editable,
-        )
-        SettingsTextField(
-            value = tempSubject,
-            onValueChange = {
-                tempSubject = it
-                persistSynced { settingsManager.saveTemporaryGuestEmailSubject(it) }
-            },
-            label = { Text(stringResource(Res.string.email_subject_label)) },
-            placeholder = { Text(stringResource(Res.string.email_subject_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = editable,
-        )
-        SettingsTextField(
-            value = tempContentBefore,
-            onValueChange = {
-                tempContentBefore = it
-                persistSynced { settingsManager.saveTemporaryGuestEmailContentBefore(it) }
-            },
-            label = { Text(stringResource(Res.string.email_content_before_label)) },
-            placeholder = { Text(stringResource(Res.string.email_content_before_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            enabled = editable,
-        )
-        DesktopSettingsToggleRow(
-            title = stringResource(Res.string.email_include_qr_label),
-            description = stringResource(Res.string.email_include_qr_description),
-            checked = tempIncludeQr,
-            onCheckedChange = {
-                tempIncludeQr = it
-                persistSynced { settingsManager.setTemporaryGuestEmailIncludeQrEnabled(it) }
-            },
-            enabled = editable,
-        )
-        SettingsTextField(
-            value = tempContentAfter,
-            onValueChange = {
-                tempContentAfter = it
-                persistSynced { settingsManager.saveTemporaryGuestEmailContentAfter(it) }
-            },
-            label = { Text(stringResource(Res.string.email_content_after_label)) },
-            placeholder = { Text(stringResource(Res.string.email_content_after_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            enabled = editable,
-        )
-    } else {
-        SettingsTextField(
-            value = guestHeader,
-            onValueChange = {
-                guestHeader = it
-                persistSynced { settingsManager.saveGuestEmailHeader(it) }
-            },
-            label = { Text(stringResource(Res.string.email_header_label)) },
-            placeholder = { Text(stringResource(Res.string.email_header_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            enabled = editable,
-        )
-        SettingsTextField(
-            value = guestSubject,
-            onValueChange = {
-                guestSubject = it
-                persistSynced { settingsManager.saveGuestEmailSubject(it) }
-            },
-            label = { Text(stringResource(Res.string.email_subject_label)) },
-            placeholder = { Text(stringResource(Res.string.email_subject_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = editable,
-        )
-        SettingsTextField(
-            value = guestContentBefore,
-            onValueChange = {
-                guestContentBefore = it
-                persistSynced { settingsManager.saveGuestEmailContentBefore(it) }
-            },
-            label = { Text(stringResource(Res.string.email_content_before_label)) },
-            placeholder = { Text(stringResource(Res.string.email_content_before_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            enabled = editable,
-        )
-        DesktopSettingsToggleRow(
-            title = stringResource(Res.string.email_include_qr_label),
-            description = stringResource(Res.string.email_include_qr_description),
-            checked = guestIncludeQr,
-            onCheckedChange = {
-                guestIncludeQr = it
-                persistSynced { settingsManager.setGuestEmailIncludeQrEnabled(it) }
-            },
-            enabled = editable,
-        )
-        SettingsTextField(
-            value = guestContentAfter,
-            onValueChange = {
-                guestContentAfter = it
-                persistSynced { settingsManager.saveGuestEmailContentAfter(it) }
-            },
-            label = { Text(stringResource(Res.string.email_content_after_label)) },
-            placeholder = { Text(stringResource(Res.string.email_content_after_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            enabled = editable,
-        )
-    }
-
-    HorizontalDivider()
-
-    Text(
-        text = stringResource(Res.string.email_shared_settings_title),
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold
-    )
-    Text(
-        text = stringResource(Res.string.email_shared_settings_description),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-
-    SettingsTextField(
-        value = emailSignature,
-        onValueChange = { value ->
-            val association = emailAssociationName.trim()
-            val tracks = value.isBlank() || value.trim() == association
-            signatureTracksAssociation = tracks
-            emailSignature = if (value.isBlank()) association.ifBlank { signatureDefault } else value
-            persistSynced {
-                settingsManager.saveEmailSignature(if (tracks) "" else value)
-            }
-        },
-        label = { Text(stringResource(Res.string.email_signature_label)) },
-        placeholder = { Text(stringResource(Res.string.email_signature_hint)) },
-        supportingText = { Text(stringResource(Res.string.email_signature_description)) },
-        modifier = Modifier.fillMaxWidth(),
-        minLines = 2,
-        enabled = editable,
-    )
-    SettingsTextField(
-        value = emailAssociationName,
-        onValueChange = { value ->
-            val previous = emailAssociationName
-            emailAssociationName = value
-            val follows = signatureTracksAssociation || emailSignature.trim() == previous.trim()
-            if (follows) {
-                signatureTracksAssociation = true
-                emailSignature = value.ifBlank { associationNameDefault }
-            }
-            persistSynced {
-                settingsManager.saveEmailAssociationName(value)
-                if (follows) settingsManager.saveEmailSignature("")
-            }
-        },
-        label = { Text(stringResource(Res.string.email_association_name_label)) },
-        placeholder = { Text(stringResource(Res.string.email_association_name_hint)) },
-        supportingText = { Text(stringResource(Res.string.email_association_name_description)) },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        enabled = editable,
-    )
-
-    DesktopSettingsToggleRow(
-        title = stringResource(Res.string.email_include_digital_wallet_pass_label),
-        description = stringResource(Res.string.email_include_digital_wallet_pass_description),
-        checked = includeWalletPass,
-        onCheckedChange = {
-            includeWalletPass = it
-            settingsManager.setEmailIncludeDigitalWalletPassEnabled(it)
-        },
-        enabled = editable,
-    )
-    DesktopSettingsToggleRow(
-        title = stringResource(Res.string.email_include_logo_label),
-        description = stringResource(Res.string.email_include_logo_description),
-        checked = includeLogo,
-        onCheckedChange = {
-            includeLogo = it
-            settingsManager.setEmailIncludeLogoEnabled(it)
-        },
-        enabled = editable,
-    )
-
-    if (includeLogo && emailLogoUri.isBlank()) {
+    com.eventmanager.app.ui.components.settings.SettingsPageCard(spacing = 12.dp) {
         Text(
-            stringResource(Res.string.email_logo_missing_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
+            text = stringResource(Res.string.email_shared_settings_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
         )
-    }
+        Text(
+            text = stringResource(Res.string.email_shared_settings_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
-    SettingsOutlinedButton(
-        onClick = {
-            if (!editable) return@SettingsOutlinedButton
-            if (selectedTab == 0) {
-                volunteerHeader = headerDefault
-                volunteerSubject = subjectDefault
-                volunteerContentBefore = contentBeforeDefault
-                volunteerIncludeQr = true
-                volunteerContentAfter = contentAfterDefault
-                settingsManager.saveEmailHeader(volunteerHeader)
-                settingsManager.saveEmailSubject(volunteerSubject)
-                settingsManager.saveEmailContentBefore(volunteerContentBefore)
-                settingsManager.setEmailIncludeQrEnabled(volunteerIncludeQr)
-                persistSynced { settingsManager.saveEmailContentAfter(volunteerContentAfter) }
-            } else if (selectedTab == 2) {
-                tempHeader = tempHeaderDefault
-                tempSubject = tempSubjectDefault
-                tempContentBefore = tempContentBeforeDefault
-                tempIncludeQr = true
-                tempContentAfter = tempContentAfterDefault
-                settingsManager.saveTemporaryGuestEmailHeader(tempHeader)
-                settingsManager.saveTemporaryGuestEmailSubject(tempSubject)
-                settingsManager.saveTemporaryGuestEmailContentBefore(tempContentBefore)
-                settingsManager.setTemporaryGuestEmailIncludeQrEnabled(tempIncludeQr)
-                persistSynced { settingsManager.saveTemporaryGuestEmailContentAfter(tempContentAfter) }
-            } else {
-                guestHeader = guestHeaderDefault
-                guestSubject = guestSubjectDefault
-                guestContentBefore = guestContentBeforeDefault
-                guestIncludeQr = true
-                guestContentAfter = guestContentAfterDefault
-                settingsManager.saveGuestEmailHeader(guestHeader)
-                settingsManager.saveGuestEmailSubject(guestSubject)
-                settingsManager.saveGuestEmailContentBefore(guestContentBefore)
-                settingsManager.setGuestEmailIncludeQrEnabled(guestIncludeQr)
-                persistSynced { settingsManager.saveGuestEmailContentAfter(guestContentAfter) }
-            }
-        },
-        modifier = Modifier.fillMaxWidth(),
-        enabled = editable,
-    ) {
-        Icon(Icons.Default.Refresh, contentDescription = null)
-        Spacer(Modifier.width(8.dp))
-        Text("${stringResource(Res.string.email_reset_to_defaults)} (${tabLabels[selectedTab]})")
+        SettingsTextField(
+            value = emailSignature,
+            onValueChange = { value ->
+                val association = emailAssociationName.trim()
+                val tracks = value.isBlank() || value.trim() == association
+                signatureTracksAssociation = tracks
+                emailSignature = if (value.isBlank()) association.ifBlank { signatureDefault } else value
+                persistSynced {
+                    settingsManager.saveEmailSignature(if (tracks) "" else value)
+                }
+            },
+            label = { Text(stringResource(Res.string.email_signature_label)) },
+            placeholder = { Text(stringResource(Res.string.email_signature_hint)) },
+            supportingText = { Text(stringResource(Res.string.email_signature_description)) },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2,
+            enabled = editable,
+        )
+        SettingsTextField(
+            value = emailAssociationName,
+            onValueChange = { value ->
+                val previous = emailAssociationName
+                emailAssociationName = value
+                val follows = signatureTracksAssociation || emailSignature.trim() == previous.trim()
+                if (follows) {
+                    signatureTracksAssociation = true
+                    emailSignature = value.ifBlank { associationNameDefault }
+                }
+                persistSynced {
+                    settingsManager.saveEmailAssociationName(value)
+                    if (follows) settingsManager.saveEmailSignature("")
+                }
+            },
+            label = { Text(stringResource(Res.string.email_association_name_label)) },
+            placeholder = { Text(stringResource(Res.string.email_association_name_hint)) },
+            supportingText = { Text(stringResource(Res.string.email_association_name_description)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            enabled = editable,
+        )
+
+        DesktopSettingsToggleRow(
+            title = stringResource(Res.string.email_include_digital_wallet_pass_label),
+            description = stringResource(Res.string.email_include_digital_wallet_pass_description),
+            checked = includeWalletPass,
+            onCheckedChange = {
+                includeWalletPass = it
+                settingsManager.setEmailIncludeDigitalWalletPassEnabled(it)
+            },
+            enabled = editable,
+        )
+        DesktopSettingsToggleRow(
+            title = stringResource(Res.string.email_include_logo_label),
+            description = stringResource(Res.string.email_include_logo_description),
+            checked = includeLogo,
+            onCheckedChange = {
+                includeLogo = it
+                settingsManager.setEmailIncludeLogoEnabled(it)
+            },
+            enabled = editable,
+        )
+
+        if (includeLogo && emailLogoUri.isBlank()) {
+            Text(
+                stringResource(Res.string.email_logo_missing_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 
@@ -3102,4 +3067,5 @@ private val DesktopKitSections = setOf(
     DesktopSettingsNav.SyncConnection, DesktopSettingsNav.SyncTeam, DesktopSettingsNav.SyncOnline,
     DesktopSettingsNav.SyncBackup, DesktopSettingsNav.SyncSheets, DesktopSettingsNav.Spaces,
     DesktopSettingsNav.PhotoBoothAdmin, DesktopSettingsNav.Onboarding, DesktopSettingsNav.Catalog,
+    DesktopSettingsNav.Maintenance, DesktopSettingsNav.Email,
 )

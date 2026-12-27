@@ -376,21 +376,33 @@ internal fun PhotoBoothAppearanceContent(
 
 @Composable
 private fun Header(compact: Boolean, canEdit: Boolean, changed: Boolean, onBack: () -> Unit, onSave: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back), modifier = Modifier.size(24.dp))
-        }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        com.eventmanager.app.ui.screens.cloakroom.CloakroomRoundButton(
+            Icons.AutoMirrored.Filled.ArrowBack,
+            stringResource(Res.string.back),
+            onBack,
+            size = if (compact) 40.dp else 44.dp,
+        )
         Text(
             text = stringResource(Res.string.photobooth_appearance_title),
             // A phone has the save button beside the title: a smaller title that may take two lines.
-            style = if (compact) MaterialTheme.typography.titleLarge else getResponsiveTypography(),
-            fontWeight = FontWeight.Bold,
+            style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Black,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (canEdit) {
-            Button(onClick = onSave, enabled = changed) { Text(stringResource(Res.string.save)) }
+            com.eventmanager.app.ui.components.admin.AdminDialogButton(
+                text = stringResource(Res.string.save),
+                onClick = onSave,
+                enabled = changed,
+                kind = com.eventmanager.app.ui.components.admin.AdminButtonKind.Primary,
+            )
         }
     }
 }
@@ -566,7 +578,7 @@ private fun PreviewPanel(
             }
         }
     }
-    Surface(modifier, shape = RoundedCornerShape(20.dp), color = colors.surfaceContainerLow) {
+    Surface(modifier, shape = com.eventmanager.app.ui.components.admin.AdminShapes.panel, color = com.eventmanager.app.ui.components.admin.adminCardColor(), border = androidx.compose.foundation.BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor())) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (modes.size > 1) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -793,7 +805,8 @@ private fun BlockSurface(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         shape = SettingsKitDefaults.BlockShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = com.eventmanager.app.ui.components.admin.adminCardColor(),
+        border = androidx.compose.foundation.BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
         content = content,
     )
 }

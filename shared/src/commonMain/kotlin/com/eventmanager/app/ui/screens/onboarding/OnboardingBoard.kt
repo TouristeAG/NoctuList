@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -90,7 +91,7 @@ import com.eventmanager.app.resources.settings_more_options_cd
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-private val ColumnShape = RoundedCornerShape(16.dp)
+private val ColumnShape = RoundedCornerShape(22.dp)
 private val ColumnGap = 12.dp
 private val ColumnMinWidth = 240.dp
 private val ColumnMaxWidth = 280.dp
@@ -326,7 +327,8 @@ internal fun OnboardingBoardColumn(
             onDispose { drag.unregister(columnId, dragSlot) }
         }
     }
-    val idle = scheme.surfaceContainerLow
+    val idle = com.eventmanager.app.ui.components.admin.adminCardColor()
+    val columnBorder = com.eventmanager.app.ui.components.admin.adminBorderColor()
     val over = scheme.secondaryContainer
     val outline = scheme.secondary
     Column(
@@ -339,22 +341,41 @@ internal fun OnboardingBoardColumn(
                 val target = drag?.isTarget(columnId) == true
                 drawRect(if (target) over else idle)
                 drawContent()
+                if (!target) {
+                    val width = 1.dp.toPx()
+                    drawRoundRect(
+                        color = columnBorder,
+                        topLeft = Offset(width / 2, width / 2),
+                        size = Size(size.width - width, size.height - width),
+                        cornerRadius = CornerRadius(22.dp.toPx() - width / 2),
+                        style = Stroke(width = width),
+                    )
+                }
                 if (target) {
                     val width = 2.dp.toPx()
                     drawRoundRect(
                         color = outline,
                         topLeft = Offset(width / 2, width / 2),
                         size = Size(size.width - width, size.height - width),
-                        cornerRadius = CornerRadius(16.dp.toPx() - width / 2),
+                        cornerRadius = CornerRadius(22.dp.toPx() - width / 2),
                         style = Stroke(width = width),
                     )
                 }
             },
     ) {
         if (showHeader) Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (!arrival) {
+                Box(
+                    Modifier
+                        .padding(end = 8.dp)
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(columnDotColor(index)),
+                )
+            }
             if (arrival) {
                 Icon(
                     Icons.Outlined.Inbox,
@@ -398,6 +419,9 @@ internal fun OnboardingBoardColumn(
             contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = if (showHeader) 2.dp else 6.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (column.cards.isEmpty()) {
+                item(key = "onboarding:empty") { EmptyColumnSlot() }
+            }
             itemsIndexed(column.cards, key = { _, person -> person.id }) { cardIndex, person ->
                 val selecting = content.selection.active
                 OnboardingCard(
@@ -427,11 +451,42 @@ internal fun OnboardingBoardColumn(
     }
 }
 
+/** The dot before a column name: the colours turn with the column's place on the board. */
+@Composable
+private fun columnDotColor(index: Int): Color {
+    val scheme = MaterialTheme.colorScheme
+    val palette = listOf(scheme.primary, scheme.tertiary, scheme.secondary, com.eventmanager.app.ui.components.admin.positiveColor(), scheme.error)
+    return palette[Math.floorMod(index, palette.size)]
+}
+
+/** The dashed place of an empty column, where a card can be dropped. */
+@Composable
+private fun EmptyColumnSlot() {
+    val dash = com.eventmanager.app.ui.components.admin.adminBorderColor()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(88.dp)
+            .drawWithContent {
+                val width = 2.dp.toPx()
+                drawRoundRect(
+                    color = dash,
+                    topLeft = Offset(width / 2, width / 2),
+                    size = Size(size.width - width, size.height - width),
+                    cornerRadius = CornerRadius(16.dp.toPx()),
+                    style = Stroke(width = width, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
+                )
+            },
+    )
+}
+
 /**
  * Small text centred in its box: the line is as tall as the text needs, not the 24 sp the body style
  * would give it, so a pill or an avatar holds it in its middle.
  */
-internal fun centeredLabelStyle(fontSize: androidx.compose.ui.unit.TextUnit, lineHeight: androidx.compose.ui.unit.TextUnit) = TextStyle(
+@Composable
+internal fun centeredLabelStyle(fontSize: androidx.compose.ui.unit.TextUnit, lineHeight: androidx.compose.ui.unit.TextUnit) = MaterialTheme.typography.labelMedium.copy(
+    // From the theme, so the app's Nunito applies here too.
     fontSize = fontSize,
     lineHeight = lineHeight,
     lineHeightStyle = LineHeightStyle(alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.Both),
@@ -445,12 +500,12 @@ internal fun CountPill(count: Int, modifier: Modifier = Modifier) {
         count.toString(),
         style = centeredLabelStyle(12.sp, 16.sp),
         fontWeight = FontWeight.SemiBold,
-        color = scheme.onSurfaceVariant,
+        color = scheme.onSurface,
         maxLines = 1,
         modifier = modifier
             .clip(CircleShape)
-            .background(scheme.surfaceContainerHighest)
-            .padding(horizontal = 8.dp, vertical = 1.dp),
+            .background(com.eventmanager.app.ui.components.admin.adminFieldColor())
+            .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
 

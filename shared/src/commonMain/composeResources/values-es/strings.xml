@@ -111,6 +111,8 @@
     <string name="keep_screen_on_on_tooltip">Pantalla siempre encendida</string>
     <string name="keep_screen_on_off_tooltip">Mantener la pantalla encendida</string>
     <string name="clear_app_cache">Borrar caché de la aplicación</string>
+    <string name="maintenance_clear_action">Vaciar</string>
+    <string name="maintenance_reset_action">Restablecer</string>
     <string name="app_cache_cleared">Caché de datos de la aplicación borrado. La configuración y las claves se conservaron.</string>
     <string name="factory_reset_title">Restablecimiento de fábrica</string>
     <string name="factory_reset_description">Eliminar todos los datos locales, ajustes y credenciales, y reiniciar el asistente de configuración</string>
@@ -529,14 +531,14 @@
     <string name="last_update_days_ago">hace %1$d d</string>
     <string name="last_update_line">Actualización · %1$s</string>
     <string name="last_update_none_line">Actualización · —</string>
-    <string name="firebase_pill_live">Firebase · en vivo</string>
-    <string name="firebase_pill_line">Firebase — %1$s</string>
-    <string name="firebase_pill_pending">Firebase · %1$d pendiente(s)</string>
-    <string name="firebase_pill_failed_pending">Firebase · %1$d sync fallidas</string>
-    <string name="firebase_pill_pull">Firebase · cada 30 s</string>
-    <string name="firebase_pill_offline">Firebase · sin conexión</string>
-    <string name="firebase_pill_not_setup">Firebase · sin configurar</string>
-    <string name="firebase_pill_refresh_cd">Sincronizar con Firebase ahora</string>
+    <string name="firebase_pill_live">Sincronizado</string>
+    <string name="firebase_pill_line">Sincronizado · %1$s</string>
+    <string name="firebase_pill_pending">%1$d por enviar</string>
+    <string name="firebase_pill_failed_pending">%1$d sin enviar</string>
+    <string name="firebase_pill_pull">Sincronizado</string>
+    <string name="firebase_pill_offline">Sin conexión</string>
+    <string name="firebase_pill_not_setup">No conectado</string>
+    <string name="firebase_pill_refresh_cd">Sincronizar ahora</string>
     <string name="sync_pill_minutes_ago">hace %1$d min</string>
     <string name="sync_pill_hours_ago">hace %1$d h</string>
     <string name="sync_pill_hours_minutes_ago">hace %1$d h %2$d min</string>
@@ -577,6 +579,7 @@
     <string name="admin_auth_incomplete_roster_message">Hay miembros, pero todavía no se ve ningún administrador. Normalmente la sincronización está incompleta. Vuelve a sincronizar antes de crear un administrador nuevo.</string>
     <string name="admin_auth_ready">Acerca tu credencial NFC o escanea tu código QR</string>
     <string name="admin_auth_scan_qr">Escanear código QR</string>
+    <string name="admin_auth_or">o</string>
     <string name="admin_auth_granted">¡Bienvenido, %1$s! Acceso de admin concedido</string>
     <string name="admin_auth_denied">%1$s no tiene acceso de admin</string>
     <string name="admin_auth_not_found">No se encontró un perfil coincidente</string>
@@ -736,6 +739,11 @@
     <string name="ge_reset_changes">Deshacer los cambios</string>
     <string name="ge_this_person">Esta persona</string>
     <string name="ge_their_list">Su lista</string>
+    <string name="ve_add_confirm">Añadir voluntario/a</string>
+    <string name="ve_age">%1$d años</string>
+    <string name="ve_email_invalid">Esta dirección de correo no es válida.</string>
+    <string name="ve_date_invalid">Fecha en formato dd.mm.aaaa</string>
+    <string name="ve_gender_optional">Género (opcional)</string>
     <string name="add_guest_add_another_name">Añadir otro nombre de invitado</string>
     <string name="add_guest_additional_name_label">Nombre del invitado (%1$d)</string>
     <string name="last_synced">Última actualización:</string>
@@ -1635,6 +1643,16 @@
     
     <!-- Activity Status -->
     <string name="activity_status_never_worked">Nunca trabajó</string>
+    <string name="activity_active_label">Activos</string>
+    <string name="activity_inactive_label">Inactivos</string>
+    <string name="activity_today">Hoy</string>
+    <string name="activity_yesterday">Ayer</string>
+    <string name="activity_days_ago">Hace %1$d días</string>
+    <string name="activity_one_month_ago">Hace 1 mes</string>
+    <string name="activity_months_ago">Hace %1$d meses</string>
+    <string name="activity_one_year_ago">Hace 1 año</string>
+    <string name="activity_years_ago">Hace %1$d años</string>
+    <string name="cleanup_to_delete_count">Se eliminarán (%1$d)</string>
     <string name="activity_status_active_today">Activo (hoy)</string>
     <string name="activity_status_active_days_ago">Activo (hace %1$d días)</string>
     <string name="activity_status_active_months_ago">Activo (hace %1$d meses)</string>
@@ -1974,6 +1992,8 @@ Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y 
     <string name="numpad_backspace">Retroceso</string>
     <string name="numpad_clear">Borrar</string>
     <string name="pos_background_animation_description">Elija un fondo animado solo para las pantallas del POS</string>
+    <string name="cloakroom_background_animation_title">Fondo del guardarropa</string>
+    <string name="cloakroom_background_animation_description">Elija un fondo animado solo para las pantallas del guardarropa</string>
     <string name="pos_background_animation_title">Fondo del POS</string>
     <string name="pos_bar_discount_at_bar">descuento</string>
     <string name="pos_bar_discount_badge">%1$d\u0025 de descuento</string>
@@ -3205,6 +3225,8 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="cloakroom_no_numbers">Aún no hay números para este lugar.</string>
     <string name="cloakroom_inventory_description">Escanear todas las tarjetas para encontrar las que faltan</string>
     <string name="cloakroom_inventory_hint">Presenta cada tarjeta una vez</string>
+    <string name="cloakroom_nfc_off">NFC desactivado</string>
+    <string name="cloakroom_inventory_of">de %1$d</string>
     <string name="cloakroom_filter_all">Todos</string>
     <string name="cloakroom_filter_with_card">Con tarjeta</string>
     <string name="cloakroom_filter_lost">Perdidos</string>

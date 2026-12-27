@@ -118,7 +118,9 @@ fun CloakroomLostCardDialog(
                 supportingText = { Text(stringResource(Res.string.cloakroom_numbers_example)) },
                 isError = count == 0 && selection.skipped.isNotEmpty(),
                 maxLines = 3,
-                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
+                shape = com.eventmanager.app.ui.components.admin.AdminFieldShape,
+                colors = com.eventmanager.app.ui.components.admin.adminTextFieldColors(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -151,6 +153,8 @@ fun CloakroomLostCardDialog(
             onValueChange = { comment = it },
             label = { Text(stringResource(Res.string.cloakroom_comment_label)) },
             maxLines = 3,
+            shape = com.eventmanager.app.ui.components.admin.AdminFieldShape,
+            colors = com.eventmanager.app.ui.components.admin.adminTextFieldColors(),
             modifier = Modifier.fillMaxWidth(),
         )
         if (lostCards.isNotEmpty()) {
@@ -158,7 +162,7 @@ fun CloakroomLostCardDialog(
                 Text(
                     stringResource(Res.string.cloakroom_currently_lost),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.ExtraBold,
                 )
                 lostCards.forEach { card ->
                     LostCardRow(card = card, onReactivate = { onReactivate(card) })
@@ -276,7 +280,7 @@ private fun CloakroomPickerTile(card: CloakroomCard, selected: Boolean, modifier
     val container by animateColorAsState(
         when {
             selected -> colorScheme.primary
-            state == CloakroomCardState.ACTIVE -> colorScheme.surfaceContainerHigh
+            state == CloakroomCardState.ACTIVE -> com.eventmanager.app.ui.components.admin.adminFieldColor()
             state == CloakroomCardState.LOST -> colorScheme.errorContainer
             else -> colorScheme.surface
         },
@@ -290,7 +294,7 @@ private fun CloakroomPickerTile(card: CloakroomCard, selected: Boolean, modifier
     }
     Surface(
         modifier = modifier.fillMaxHeight(),
-        shape = RoundedCornerShape(14.dp),
+        shape = com.eventmanager.app.ui.components.admin.AdminShapes.tile,
         color = container,
         contentColor = content,
         border = if (state == CloakroomCardState.EMPTY) BorderStroke(1.dp, colorScheme.outlineVariant) else null,
@@ -299,7 +303,7 @@ private fun CloakroomPickerTile(card: CloakroomCard, selected: Boolean, modifier
             Text(
                 card.number.toString(),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Black,
                 maxLines = 1,
                 modifier = Modifier.align(Alignment.Center),
             )
@@ -325,8 +329,8 @@ private fun CloakroomPickerTile(card: CloakroomCard, selected: Boolean, modifier
 private fun LostCardRow(card: CloakroomCard, onReactivate: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = com.eventmanager.app.ui.components.admin.AdminShapes.row,
+        color = com.eventmanager.app.ui.components.admin.adminFieldColor(),
     ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -336,7 +340,7 @@ private fun LostCardRow(card: CloakroomCard, onReactivate: () -> Unit) {
                 Text(
                     card.number.toString(),
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Black,
                 )
                 val comment = card.lostComment.trim()
                 if (comment.isNotEmpty()) {
@@ -349,7 +353,11 @@ private fun LostCardRow(card: CloakroomCard, onReactivate: () -> Unit) {
                     )
                 }
             }
-            TextButton(onClick = onReactivate) { Text(stringResource(Res.string.cloakroom_reactivate)) }
+            com.eventmanager.app.ui.components.admin.AdminDialogButton(
+                text = stringResource(Res.string.cloakroom_reactivate),
+                onClick = onReactivate,
+                kind = com.eventmanager.app.ui.components.admin.AdminButtonKind.Secondary,
+            )
         }
     }
 }

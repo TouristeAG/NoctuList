@@ -220,9 +220,11 @@ private fun LinkCard(
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        // Flat, in the settings blocks' colour, like the rest of the PhotoBooth's admin screens.
+        // Flat, in the admin cards' colour, like the rest of the PhotoBooth's admin screens.
+        shape = com.eventmanager.app.ui.components.admin.AdminShapes.row,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = com.eventmanager.app.ui.components.admin.adminCardColor()),
+        border = androidx.compose.foundation.BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
     ) {
         Column(Modifier.padding(getResponsiveCardPadding())) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.cloakroom
 
+import com.eventmanager.app.ui.screens.SpaceSettingsFrame
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -66,25 +68,14 @@ fun CloakroomSettingsScreen(
         return
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    SpaceSettingsFrame(onBack = onBack) { frameModifier ->
         SettingsScreen(
             viewModel = viewModel,
             variant = SettingsScreenVariant.CloakroomBasic,
             onFactoryResetComplete = onFactoryResetComplete,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .then(frameModifier),
             cloakroom = CloakroomSettingsEntry(
                 venueLabel = venue?.let {
                     if (showOrg && it.orgId.isNotBlank()) "${it.venueName} · ${viewModel.cloakroomOrgLabel(it.orgId)}"

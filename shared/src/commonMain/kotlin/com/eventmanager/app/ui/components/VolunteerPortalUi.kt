@@ -232,36 +232,6 @@ internal fun domainCheckMessages(): (DomainCheck) -> String? {
     }
 }
 
-/** "Fill in myself" or "send a registration form", shown when the portal is on. */
-@Composable
-fun AddVolunteerChoiceDialog(
-    onFillIn: () -> Unit,
-    onSendForm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AdminDialog(
-        onDismissRequest = onDismiss,
-        title = stringResource(Res.string.portal_add_choice_title),
-        maxWidth = 460.dp,
-    ) {
-        AdminChoiceTile(
-            icon = Icons.Default.EditNote,
-            title = stringResource(Res.string.portal_add_choice_fill),
-            description = stringResource(Res.string.portal_add_choice_fill_desc),
-            onClick = { close { onFillIn() } },
-            modifier = Modifier.adminEntrance(1),
-        )
-        AdminChoiceTile(
-            icon = Icons.Default.QrCode2,
-            title = stringResource(Res.string.portal_add_choice_link),
-            description = stringResource(Res.string.portal_add_choice_link_desc),
-            onClick = { close { onSendForm() } },
-            tone = AdminTone.Neutral,
-            modifier = Modifier.adminEntrance(2),
-        )
-    }
-}
-
 /** Texts of a registration link dialog that name the kind of person being added. */
 internal data class SignupLinkTexts(val body: String, val received: String, val done: String)
 

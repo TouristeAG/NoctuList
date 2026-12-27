@@ -29,6 +29,10 @@ import com.eventmanager.app.ui.components.admin.adminTextFieldColors
 import androidx.compose.material.icons.outlined.Delete
 import com.eventmanager.app.ui.components.admin.AdminDialogButton
 import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.adminFieldColor
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 
 @Composable
 fun CleanupInactiveVolunteersDialog(
@@ -39,7 +43,6 @@ fun CleanupInactiveVolunteersDialog(
 ) {
     val platformContext = LocalPlatformContext.current
     var selectedYears by remember { mutableStateOf(4) } // Default to 4 years
-    var showPreview by remember { mutableStateOf(false) }
     val jobsByVolunteer = remember(jobs) {
         VolunteerActivityManager.groupJobsByVolunteerId(jobs)
     }
@@ -70,157 +73,73 @@ fun CleanupInactiveVolunteersDialog(
                                 ), onClick = { close { onConfirm(selectedYears) } }, kind = AdminButtonKind.Danger, enabled = volunteersToDelete.isNotEmpty())
         },
     ) {
-        Column {
-            Text(
-                text = stringResource(Res.string.cleanup_choose_duration),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Years selection
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = stringResource(Res.string.cleanup_inactive_for),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(Res.string.cleanup_inactive_for).trimEnd(' ', ':'),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(Res.string.cleanup_years_value, selectedYears),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 Slider(
                     value = selectedYears.toFloat(),
                     onValueChange = { selectedYears = it.toInt() },
                     valueRange = 1f..10f,
-                    steps = 8, // 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 years
-                    modifier = Modifier.weight(1f)
-                )
-
-                Text(
-                    text = stringResource(Res.string.cleanup_years_value, selectedYears),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    steps = 8, // 1 to 10 years
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Preview button
-            AdminDialogButton(
-                text = if (showPreview) {
-                    stringResource(Res.string.cleanup_hide_preview)
-                } else {
-                    stringResource(Res.string.cleanup_preview_to_delete, volunteersToDelete.size)
-                },
-                onClick = { showPreview = !showPreview },
-                modifier = Modifier.fillMaxWidth(),
-                kind = AdminButtonKind.Secondary,
-            )
-
-            // Preview list
-            if (showPreview && volunteersToDelete.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = AdminShapes.row,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp)
+            if (volunteersToDelete.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActivityGroupLabel(stringResource(Res.string.cleanup_to_delete_count, volunteersToDelete.size))
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
                     ) {
-                        Text(
-                            text = stringResource(Res.string.cleanup_volunteers_to_be_deleted),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 200.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            items(
-                                items = volunteersToDelete,
-                                key = { volunteer -> volunteer.id }
-                            ) { volunteer ->
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = volunteer.fullName,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onErrorContainer
-                                    )
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    Text(
-                                        text = VolunteerActivityManager.getActivityStatusText(
-                                            volunteer,
-                                            jobsByVolunteer[volunteer.id],
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onErrorContainer
-                                    )
-                                }
-                            }
+                        item(key = "to-delete") {
+                            ActivityPeopleGroup(volunteersToDelete.map { it to volunteerActivityLabel(it, jobsByVolunteer[it.id]) })
                         }
                     }
                 }
-            } else if (showPreview && volunteersToDelete.isEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                ) {
-                    Text(
-                        text = stringResource(Res.string.cleanup_no_volunteers_found, selectedYears
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
+            } else {
+                Text(
+                    text = stringResource(Res.string.cleanup_no_volunteers_found, selectedYears),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(AdminShapes.row)
+                        .background(adminFieldColor())
+                        .padding(14.dp),
+                )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Warning message
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                )
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp)
+            if (volunteersToDelete.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(AdminShapes.row)
+                        .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f))
+                        .border(1.dp, MaterialTheme.colorScheme.errorContainer, AdminShapes.row)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(
-                        text = stringResource(Res.string.warning),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
+                    Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                     Text(
                         text = stringResource(Res.string.cleanup_warning, volunteersToDelete.size,
                             if (volunteersToDelete.size != 1) "s" else ""
                         ),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
                     )
                 }
             }

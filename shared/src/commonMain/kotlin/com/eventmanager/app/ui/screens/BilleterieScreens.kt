@@ -93,9 +93,9 @@ fun BilleterieHomeScreen(
                             placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync,
                         )
                     }
-                    com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.TICKETING)
-                    KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
                     SyncStatusPill(viewModel = viewModel)
+                    KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
+                    com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.TICKETING)
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, contentDescription = stringResource(Res.string.settings_title))
                     }
@@ -159,31 +159,14 @@ fun BilleterieSettingsScreen(
     val billeterieBackgroundStyle = rememberBilleterieBackgroundAnimationStyle(settingsManager)
     val billeterieBackgroundEnabled = BackgroundAnimationStyle.isEnabled(billeterieBackgroundStyle)
 
-    Scaffold(
-        containerColor = billeterieBackgroundAwareContainerColor(settingsManager),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
-                    }
-                },
-                colors = if (billeterieBackgroundEnabled) {
-                    billeterieBackgroundAwareTopAppBarColors()
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
-                },
-            )
-        }
-    ) { padding ->
+    SpaceSettingsFrame(onBack = onBack) { frameModifier ->
         SettingsScreen(
             viewModel = viewModel,
             variant = SettingsScreenVariant.BilleterieBasic,
             onFactoryResetComplete = onFactoryResetComplete,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .then(frameModifier),
         )
     }
 }
@@ -200,31 +183,14 @@ fun PosSettingsScreen(
     val posBackgroundStyle = rememberPosBackgroundAnimationStyle(settingsManager)
     val posBackgroundEnabled = BackgroundAnimationStyle.isEnabled(posBackgroundStyle)
 
-    Scaffold(
-        containerColor = posBackgroundAwareContainerColor(settingsManager),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
-                    }
-                },
-                colors = if (posBackgroundEnabled) {
-                    posBackgroundAwareTopAppBarColors()
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
-                },
-            )
-        }
-    ) { padding ->
+    SpaceSettingsFrame(onBack = onBack) { frameModifier ->
         SettingsScreen(
             viewModel = viewModel,
             variant = SettingsScreenVariant.PosBasic,
             onFactoryResetComplete = onFactoryResetComplete,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .then(frameModifier),
         )
     }
 }

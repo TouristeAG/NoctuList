@@ -77,7 +77,7 @@ fun buildSettingsNav(input: SettingsNavInput): List<SettingsNavGroup> {
     fun flat(vararg pages: SettingsPageId) = listOf(SettingsNavGroup(null, pages.map { SettingsNavPage(it) }))
     return when (input.variant) {
         SettingsScreenVariant.CloakroomBasic -> flat(
-            SettingsPageId.Cloakroom, SettingsPageId.ExternalReader, SettingsPageId.Announcements,
+            SettingsPageId.Cloakroom, SettingsPageId.Appearance, SettingsPageId.ExternalReader, SettingsPageId.Announcements,
             SettingsPageId.Localization, SettingsPageId.About,
         )
         SettingsScreenVariant.PhotoBoothBasic -> flat(

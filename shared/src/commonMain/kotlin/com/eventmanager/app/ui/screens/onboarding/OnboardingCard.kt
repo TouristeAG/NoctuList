@@ -90,8 +90,8 @@ import com.eventmanager.app.ui.components.settings.PillTone
 import com.eventmanager.app.ui.components.settings.pillColors
 import org.jetbrains.compose.resources.stringResource
 
-private val CardShape = RoundedCornerShape(12.dp)
-private val ChipShape = RoundedCornerShape(8.dp)
+private val CardShape = RoundedCornerShape(16.dp)
+private val ChipShape = RoundedCornerShape(50)
 
 /** Read-only chips stay legible but stop looking like controls. */
 private const val DISABLED_CHIP_ALPHA = 0.55f
@@ -139,10 +139,9 @@ fun OnboardingCard(
             .fillMaxWidth()
             // The admin pages' row press: the card gives a little under the finger.
             .adminPress(press, AdminRowPressScale)
-            .then(if (dark) Modifier else Modifier.shadow(1.dp, CardShape))
             .clip(CardShape)
-            .background(if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest)
-            .then(if (dark) Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), CardShape) else Modifier)
+            .background(com.eventmanager.app.ui.components.admin.adminFieldColor())
+            .border(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor(), CardShape)
             // The selected outline, drawn over the content so it never moves it.
             .drawWithContent {
                 drawContent()
@@ -185,7 +184,7 @@ fun OnboardingCard(
             Spacer(Modifier.width(10.dp))
             Text(
                 shown,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = if (name.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
                 maxLines = 1,
@@ -263,7 +262,7 @@ private fun AccountLabel(account: AccountDisplay, modifier: Modifier = Modifier,
             .clip(ChipShape)
             .background(container)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(start = 6.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+            .padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

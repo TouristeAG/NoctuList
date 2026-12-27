@@ -1,34 +1,35 @@
 package com.eventmanager.app.ui.screens.cloakroom
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,15 +38,15 @@ import com.eventmanager.app.data.cloakroom.CloakroomVenueRef
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.cloakroom_choose_venue
 import com.eventmanager.app.resources.cloakroom_no_venue
-import com.eventmanager.app.resources.setup_back
-import com.eventmanager.app.ui.utils.getResponsiveCardElevation
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.GlassCard
+import com.eventmanager.app.ui.components.admin.adminFieldColor
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Full screen choice of the venue whose cards this device checks. [selected] is marked as the
  * current choice. With [showOrg] every row also names its organisation through [orgLabel].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CloakroomVenuePickerScreen(
     options: List<CloakroomVenueRef>,
@@ -55,43 +56,43 @@ fun CloakroomVenuePickerScreen(
     onBack: () -> Unit,
     orgLabel: (String) -> String = { it },
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.cloakroom_choose_venue), fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Box(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            if (options.isEmpty()) {
-                Text(
-                    stringResource(Res.string.cloakroom_no_venue),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(max = 480.dp).padding(24.dp),
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(16.dp),
-                ) {
-                    items(options, key = { "${it.orgId}/${it.venueName}" }) { option ->
-                        CloakroomVenueOptionCard(
-                            option = option,
-                            isSelected = option == selected,
-                            orgName = if (showOrg && option.orgId.isNotBlank()) orgLabel(option.orgId) else null,
-                            onClick = { onPick(option) },
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val phone = maxWidth < CloakroomPhoneMaxWidth
+        Column(Modifier.fillMaxSize()) {
+            CloakroomPageHeader(title = stringResource(Res.string.cloakroom_choose_venue), onBack = onBack, phone = phone)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = if (phone) 8.dp else 24.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                if (options.isEmpty()) {
+                    GlassCard(Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
+                        Text(
+                            stringResource(Res.string.cloakroom_no_venue),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(24.dp),
                         )
+                    }
+                } else {
+                    GlassCard(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(if (phone) 8.dp else 10.dp).selectableGroup(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            options.forEach { option ->
+                                CloakroomVenueOption(
+                                    option = option,
+                                    isSelected = option == selected,
+                                    orgName = if (showOrg && option.orgId.isNotBlank()) orgLabel(option.orgId) else null,
+                                    onClick = { onPick(option) },
+                                    phone = phone,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -100,33 +101,39 @@ fun CloakroomVenuePickerScreen(
 }
 
 @Composable
-private fun CloakroomVenueOptionCard(
+private fun CloakroomVenueOption(
     option: CloakroomVenueRef,
     isSelected: Boolean,
     orgName: String?,
     onClick: () -> Unit,
+    phone: Boolean,
 ) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = getResponsiveCardElevation()),
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = AdminShapes.row,
+        color = if (isSelected) scheme.primary.copy(alpha = 0.16f) else adminFieldColor(),
+        contentColor = scheme.onSurface,
+        border = BorderStroke(1.dp, if (isSelected) scheme.primary else scheme.primary.copy(alpha = 0f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(AdminShapes.row)
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+            modifier = Modifier.heightIn(min = if (phone) 68.dp else 76.dp).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(
-                Icons.Default.Place,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp),
-            )
+            Surface(shape = AdminShapes.tile, color = scheme.primaryContainer, modifier = Modifier.size(44.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Place, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
+                }
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     option.venueName,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -134,20 +141,20 @@ private fun CloakroomVenueOptionCard(
                     Text(
                         orgName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             if (isSelected) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Surface(shape = CircleShape, color = scheme.primary, modifier = Modifier.size(24.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Check, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(16.dp))
+                    }
+                }
             } else {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Box(Modifier.size(24.dp).border(2.dp, scheme.outline, CircleShape))
             }
         }
     }

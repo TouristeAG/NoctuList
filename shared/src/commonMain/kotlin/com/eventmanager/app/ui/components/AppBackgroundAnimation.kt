@@ -49,6 +49,13 @@ fun rememberPosBackgroundAnimationStyle(settingsManager: SettingsManager): Strin
     return remember(refreshNonce) { settingsManager.getPosBackgroundAnimationStyle() }
 }
 
+/** The Vestiaire's background style, read again when a setting changes. */
+@Composable
+fun rememberCloakroomBackgroundAnimationStyle(settingsManager: SettingsManager): String {
+    val refreshNonce by AppAppearanceState::refreshNonce
+    return remember(refreshNonce) { settingsManager.getCloakroomBackgroundAnimationStyle() }
+}
+
 @Composable
 fun billeterieBackgroundAwareContainerColor(settingsManager: SettingsManager): Color {
     return backgroundAwareContainerColor(rememberBilleterieBackgroundAnimationStyle(settingsManager))
