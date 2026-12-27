@@ -1,5 +1,16 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.popOn
+import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
 import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.adminBorderColor
 import com.eventmanager.app.ui.components.admin.adminFieldColor
@@ -129,6 +140,7 @@ internal fun PhotoBoothGalleryScreen(
                     )
                 },
             )
+            val entrance = rememberAdminEntrance(Unit)
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(if (compact) 160.dp else 220.dp),
                 contentPadding = PaddingValues(
@@ -141,13 +153,15 @@ internal fun PhotoBoothGalleryScreen(
                 verticalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 22.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
-                items(photos, key = { it.id }) { photo ->
+                itemsIndexed(photos, key = { _, photo -> photo.id }) { index, photo ->
                     GalleryTile(
                         photo = photo,
                         selected = photo.id in selectedIds,
                         cache = cache,
                         onToggle = { onToggleSelected(photo.id) },
                         onOpen = { onOpenedChange(photo.id) },
+                        // The prints come in one after the other when the gallery opens; a discarded one slides out.
+                        modifier = Modifier.adminEntrance(index, entrance = entrance).then(if (adminMotionOn()) Modifier.animateItem() else Modifier),
                     )
                 }
             }
@@ -179,16 +193,21 @@ private fun GalleryTile(
     cache: MutableMap<String, ImageBitmap>,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val bitmap = rememberSessionPhotoBitmap(photo, thumbnail = true, cache = cache)
-    val scale by animateFloatAsState(if (selected) 0.96f else 1f, adminTween(160), label = "tile_scale")
+    val scale by animateFloatAsState(
+        if (selected) 0.95f else 1f,
+        if (adminMotionOn()) spring(dampingRatio = 0.45f, stiffness = 500f) else snap(),
+        label = "tile_scale",
+    )
     val container by animateColorAsState(
         if (selected) colors.primaryContainer else adminCardColor(), adminTween(160), label = "tile_bg",
     )
     val cardShape = RoundedCornerShape(22.dp)
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .aspectRatio(0.82f)
             .scale(scale)
@@ -234,16 +253,26 @@ private fun GalleryTile(
 @Composable
 private fun SelectionBadge(selected: Boolean, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
+    val fill by animateColorAsState(if (selected) colors.primary else colors.surface, adminTween(160), label = "badge_fill")
+    val motion = adminMotionOn()
     Box(
         modifier
             .size(36.dp)
+            .selectPop(selected)
             .shadow(if (selected) 4.dp else 0.dp, CircleShape)
             .clip(CircleShape)
-            .background(if (selected) colors.primary else colors.surface)
+            .background(fill)
             .border(2.dp, if (selected) colors.primary else colors.outline.copy(alpha = 0.6f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(22.dp))
+        // The check draws in with a bounce when the photo is picked.
+        AnimatedVisibility(
+            visible = selected,
+            enter = if (motion) scaleIn(spring(dampingRatio = 0.4f, stiffness = 600f), initialScale = 0.3f) + fadeIn(tween(120)) else EnterTransition.None,
+            exit = if (motion) scaleOut(tween(120), targetScale = 0.5f) + fadeOut(tween(120)) else ExitTransition.None,
+        ) {
+            Icon(Icons.Default.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(22.dp))
+        }
     }
 }
 
@@ -354,7 +383,7 @@ private fun GalleryNotice(text: String, warning: Boolean) {
 private fun SelectedCount(text: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+            Modifier.size(28.dp).popOn(text).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
@@ -384,7 +413,7 @@ private fun PhotoViewer(photo: SessionPhoto, onClose: () -> Unit, onDiscard: () 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            PhotoPrint(photo, Modifier.weight(1f, fill = false).fillMaxWidth(), tilt = 0f)
+            PhotoPrint(photo, Modifier.weight(1f, fill = false).fillMaxWidth(), tilt = 0f, developing = false)
             BoothButton(
                 text = stringResource(Res.string.photobooth_discard),
                 onClick = onDiscard,

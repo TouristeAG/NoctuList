@@ -1,5 +1,9 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -131,13 +135,22 @@ internal fun rememberBoothPreview(
 /** Draws [preview] on black, filling [modifier]. Only this redraws when a new frame arrives. */
 @Composable
 internal fun BoothPreviewImage(preview: BoothPreview, modifier: Modifier) {
+    // The shot just taken lands like a print snapping out: it starts a little small and springs into place.
+    val motion = com.eventmanager.app.ui.components.admin.adminMotionOn()
+    val shot by preview.shot.collectAsState()
+    val snapIn = remember { Animatable(1f) }
+    LaunchedEffect(shot != null) {
+        if (shot == null || !motion) return@LaunchedEffect
+        snapIn.snapTo(0.93f)
+        snapIn.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 380f))
+    }
     Box(modifier.background(Color.Black)) {
         preview.image?.let {
             Image(
                 bitmap = it,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = snapIn.value; scaleY = snapIn.value },
             )
         }
     }

@@ -1,5 +1,10 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import com.eventmanager.app.ui.components.admin.adminEntrance
+import kotlinx.coroutines.launch
 import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.adminBorderColor
 import com.eventmanager.app.ui.components.admin.adminLift
@@ -74,7 +79,7 @@ internal fun PhotoBoothResultScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PhotoPrint(photo, Modifier.weight(1f).fillMaxHeight())
-                ResultActions(onTakeAnother, onSeePhotos, onDiscard, Modifier.width(380.dp), alignStart = true)
+                ResultActions(onTakeAnother, onSeePhotos, onDiscard, Modifier.width(380.dp).adminEntrance(6), alignStart = true)
             }
         } else {
             Column(
@@ -88,7 +93,7 @@ internal fun PhotoBoothResultScreen(
                 PhotoPrint(photo, Modifier.weight(1f, fill = false).fillMaxWidth())
                 ResultActions(
                     onTakeAnother, onSeePhotos, onDiscard,
-                    Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+                    Modifier.widthIn(max = 520.dp).fillMaxWidth().adminEntrance(6),
                     alignStart = false,
                     compact = compact,
                 )
@@ -102,11 +107,19 @@ internal fun PhotoBoothResultScreen(
  * slight tilt. It settles into place when it appears.
  */
 @Composable
-internal fun PhotoPrint(photo: SessionPhoto, modifier: Modifier, tilt: Float = -2f, animate: Boolean = true) {
+internal fun PhotoPrint(photo: SessionPhoto, modifier: Modifier, tilt: Float = -2f, animate: Boolean = true, developing: Boolean = true) {
     val bitmap = rememberSessionPhotoBitmap(photo, thumbnail = false)
     val play = animate && adminMotionOn()
     val settle = remember(photo.id) { Animatable(if (play) 0f else 1f) }
-    LaunchedEffect(photo.id) { if (play) settle.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) else settle.snapTo(1f) }
+    // The print drops onto the table with a small bounce, then its colours come up as if it were developing.
+    val develop = remember(photo.id) { Animatable(if (play && developing) 0f else 1f) }
+    LaunchedEffect(photo.id) {
+        if (!play) { settle.snapTo(1f); develop.snapTo(1f); return@LaunchedEffect }
+        kotlinx.coroutines.coroutineScope {
+            launch { settle.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 210f)) }
+            if (developing) launch { develop.animateTo(1f, tween(1400, delayMillis = 120, easing = FastOutSlowInEasing)) }
+        }
+    }
     val shape = RoundedCornerShape(4.dp)
     Box(modifier.padding(16.dp), contentAlignment = Alignment.Center) {
         Box(
@@ -114,21 +127,42 @@ internal fun PhotoPrint(photo: SessionPhoto, modifier: Modifier, tilt: Float = -
                 .aspectRatio(photo.width.toFloat() / photo.height)
                 .graphicsLayer {
                     val t = settle.value
-                    rotationZ = tilt * t
-                    scaleX = 0.94f + 0.06f * t
-                    scaleY = 0.94f + 0.06f * t
-                    translationY = (1f - t) * 40.dp.toPx()
-                    alpha = (t * 1.6f).coerceAtMost(1f)
+                    rotationZ = tilt * t + (1f - t) * 4f
+                    scaleX = 0.9f + 0.1f * t
+                    scaleY = 0.9f + 0.1f * t
+                    translationY = (1f - t) * 60.dp.toPx()
+                    alpha = (t * 2f).coerceIn(0f, 1f)
                 }
                 .boothSoftShadow(4.dp, blur = 26.dp, offsetY = 14.dp, opacity = 0.42f)
                 .clip(shape)
                 .background(Color(0xFFF4F1EA)),
         ) {
             if (bitmap != null) {
-                Image(bitmap, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                val d = develop.value
+                Image(
+                    bitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    // Pale and washed out at first, the real colours once developed; no filter at rest.
+                    colorFilter = if (d < 1f) developingFilter(d) else null,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }
+}
+
+/** Saturation from a quarter to full, and a white veil that lifts, as [progress] goes from 0 to 1. */
+private fun developingFilter(progress: Float): ColorFilter {
+    val matrix = ColorMatrix().apply { setToSaturation(0.25f + 0.75f * progress) }
+    val lift = (1f - progress) * 70f
+    val contrast = 0.8f + 0.2f * progress
+    val v = matrix.values
+    for (row in 0 until 3) {
+        for (col in 0 until 3) v[row * 5 + col] *= contrast
+        v[row * 5 + 4] += lift
+    }
+    return ColorFilter.colorMatrix(matrix)
 }
 
 @Composable

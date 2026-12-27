@@ -1,5 +1,20 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import com.eventmanager.app.ui.components.admin.adminPress
+import com.eventmanager.app.ui.components.admin.popOn
+import com.eventmanager.app.ui.components.admin.RollingNumber
 import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.adminBorderColor
 import com.eventmanager.app.ui.components.admin.adminFieldColor
@@ -253,12 +268,15 @@ private fun PreviewArea(
     modifier: Modifier,
 ) {
     val (aw, ah) = PhotoComposer.shotAspect(mode, look)
-    val shape = RoundedCornerShape(28.dp)
+    // A new format morphs the preview from the old shape into the new one.
+    val aspect by animateFloatAsState(aw.toFloat() / ah, boothMorphSpec(), label = "preview_aspect")
+    val shape = RoundedCornerShape(BoothPreviewCorner)
     Box(modifier, contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .aspectRatio(aw.toFloat() / ah)
-                .boothSoftShadow(28.dp, blur = 22.dp, offsetY = 10.dp, opacity = 0.3f)
+                .aspectRatio(aspect)
+                .boothSharedPreview()
+                .boothSoftShadow(BoothPreviewCorner, blur = 22.dp, offsetY = 10.dp, opacity = 0.3f)
                 .clip(shape)
                 .background(BoothStage)
                 // Keeps the stage's edge visible on a dark theme.
@@ -430,7 +448,7 @@ private fun ControlsCard(
             ) {
                 ModeGrid(modes, mode, onSelectMode, columns = 2, tileHeight = 96.dp)
                 TimerChooser(timerSeconds, onSelectTimer)
-                if (photoCount > 0) GalleryButton(photoCount, onOpenGallery, Modifier.fillMaxWidth())
+                GalleryButtonSlot(photoCount, onOpenGallery)
                 Spacer(Modifier.height(4.dp))
                 ShutterWithLabel(canShoot, onShoot, size = 120.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
@@ -442,7 +460,7 @@ private fun ControlsCard(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     ModeGrid(modes, mode, onSelectMode, columns = 4, tileHeight = 92.dp)
                     TimerChooser(timerSeconds, onSelectTimer)
-                    if (photoCount > 0) GalleryButton(photoCount, onOpenGallery, Modifier.fillMaxWidth())
+                    GalleryButtonSlot(photoCount, onOpenGallery)
                 }
                 ShutterWithLabel(canShoot, onShoot, size = 120.dp)
             }
@@ -458,7 +476,7 @@ private fun ControlsCard(
                     TimerChooser(timerSeconds, onSelectTimer, Modifier.weight(1f))
                     ShutterButton(canShoot, onShoot, size = 96.dp)
                 }
-                if (photoCount > 0) GalleryButton(photoCount, onOpenGallery, Modifier.fillMaxWidth())
+                GalleryButtonSlot(photoCount, onOpenGallery)
             }
         }
     }
@@ -502,9 +520,11 @@ private fun ModeTile(
         if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant, adminTween(180), label = "mode_fg",
     )
     val shape = RoundedCornerShape(18.dp)
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
         selected = selected,
+        interactionSource = interaction,
         shape = shape,
         color = container,
         contentColor = content,
@@ -512,14 +532,15 @@ private fun ModeTile(
             if (selected) 2.dp else 1.dp,
             if (selected) colors.primary else adminBorderColor(),
         ),
-        modifier = modifier.height(height),
+        modifier = modifier.height(height).adminPress(interaction).selectPop(selected),
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = if (compact) 8.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            ModeGlyph(mode, if (selected) colors.primary else content, Modifier.size(if (compact) 28.dp else 34.dp))
+            // The drawing of the chosen format jumps a little, with a small turn, as it is picked.
+            ModeGlyph(mode, if (selected) colors.primary else content, Modifier.size(if (compact) 28.dp else 34.dp).selectPop(selected, wiggle = true))
             Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
             Text(
                 text = stringResource(mode.labelRes()),
@@ -550,31 +571,65 @@ private fun TimerChooser(selected: Int, onSelect: (Int) -> Unit, modifier: Modif
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CaptureSequence.TIMER_CHOICES.forEach { seconds ->
-                val isSelected = seconds == selected
-                val container by animateColorAsState(
-                    if (isSelected) colors.primary else adminFieldColor(), adminTween(180), label = "timer_bg",
-                )
-                Surface(
-                    onClick = { onSelect(seconds) },
-                    selected = isSelected,
-                    shape = RoundedCornerShape(16.dp),
-                    color = container,
-                    contentColor = if (isSelected) colors.onPrimary else colors.onSurface,
-                    border = if (isSelected) null else BorderStroke(1.dp, adminBorderColor()),
-                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.height(56.dp)) {
-                        Text(
-                            text = stringResource(Res.string.photobooth_timer_seconds, seconds),
-                            style = boothText(MaterialTheme.typography.titleMedium, FontWeight.ExtraBold),
-                            maxLines = 1,
-                        )
+        // The chosen time sits on a pill that slides from one choice to the next.
+        val choices = CaptureSequence.TIMER_CHOICES
+        val index = choices.indexOf(selected).coerceAtLeast(0)
+        val slide by animateFloatAsState(index.toFloat(), boothMorphSpec(), label = "timer_slide")
+        BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp)) {
+            val gap = 8.dp
+            val chipWidth = (maxWidth - gap * (choices.size - 1)) / choices.size
+            Box(
+                Modifier
+                    .graphicsLayer { translationX = slide * (chipWidth + gap).toPx() }
+                    .width(chipWidth)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.primary),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(gap), modifier = Modifier.fillMaxSize()) {
+                choices.forEach { seconds ->
+                    val isSelected = seconds == selected
+                    val ink by animateColorAsState(
+                        if (isSelected) colors.onPrimary else colors.onSurface, adminTween(200), label = "timer_fg",
+                    )
+                    val interaction = remember { MutableInteractionSource() }
+                    Surface(
+                        onClick = { onSelect(seconds) },
+                        selected = isSelected,
+                        interactionSource = interaction,
+                        shape = RoundedCornerShape(16.dp),
+                        // The sliding pill draws the chosen one; the others keep their own field.
+                        color = if (isSelected) Color.Transparent else adminFieldColor(),
+                        contentColor = ink,
+                        border = if (isSelected) null else BorderStroke(1.dp, adminBorderColor()),
+                        modifier = Modifier.weight(1f).fillMaxHeight().adminPress(interaction),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                            Text(
+                                text = stringResource(Res.string.photobooth_timer_seconds, seconds),
+                                style = boothText(MaterialTheme.typography.titleMedium, FontWeight.ExtraBold),
+                                maxLines = 1,
+                                modifier = Modifier.selectPop(isSelected),
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** The gallery button, unfolding in under the controls once the first photo is taken. */
+@Composable
+private fun GalleryButtonSlot(count: Int, onClick: () -> Unit) {
+    val motion = adminMotionOn()
+    AnimatedVisibility(
+        visible = count > 0,
+        enter = if (motion) expandVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) + fadeIn(tween(220, delayMillis = 80)) +
+            scaleIn(spring(dampingRatio = 0.55f, stiffness = 420f), initialScale = 0.9f) else EnterTransition.None,
+        exit = if (motion) fadeOut(tween(140)) + shrinkVertically(tween(200)) else ExitTransition.None,
+    ) {
+        GalleryButton(count.coerceAtLeast(1), onClick, Modifier.fillMaxWidth())
     }
 }
 
@@ -605,15 +660,15 @@ private fun GalleryButton(count: Int, onClick: () -> Unit, modifier: Modifier) {
             )
             Spacer(Modifier.width(12.dp))
             Box(
-                modifier = Modifier.heightIn(min = 30.dp).widthIn(min = 30.dp).clip(CircleShape).background(colors.primary)
+                modifier = Modifier.popOn(count).heightIn(min = 30.dp).widthIn(min = 30.dp).clip(CircleShape).background(colors.primary)
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = count.toString(),
+                RollingNumber(
+                    value = count,
                     style = boothText(MaterialTheme.typography.labelLarge, FontWeight.ExtraBold),
+                    fontWeight = FontWeight.ExtraBold,
                     color = colors.onPrimary,
-                    maxLines = 1,
                 )
             }
         }
@@ -641,7 +696,19 @@ private fun ShutterButton(enabled: Boolean, onClick: () -> Unit, size: Dp) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed && enabled) 0.92f else 1f, adminTween(110), label = "shutter_scale")
+    val motion = adminMotionOn()
+    val scale by animateFloatAsState(
+        if (pressed && enabled) 0.88f else 1f,
+        if (motion) spring(dampingRatio = 0.4f, stiffness = 600f) else snap(),
+        label = "shutter_scale",
+    )
+    // While it waits, a soft ring breathes out of the shutter and invites a press.
+    val halo = if (motion && enabled) {
+        val breathing = rememberInfiniteTransition(label = "shutter_halo")
+        breathing.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "shutter_halo_t")
+    } else {
+        null
+    }
     val ring = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.18f)
     val disc = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.12f)
     val description = stringResource(Res.string.photobooth_shoot)
@@ -653,6 +720,14 @@ private fun ShutterButton(enabled: Boolean, onClick: () -> Unit, size: Dp) {
         color = Color.Transparent,
         modifier = Modifier
             .size(size)
+            .drawBehind {
+                val t = halo?.value ?: return@drawBehind
+                drawCircle(
+                    color = ring.copy(alpha = 0.32f * (1f - t)),
+                    radius = this.size.minDimension / 2f * (1f + 0.22f * t),
+                    style = Stroke(width = 3.dp.toPx() * (1f - t) + 1f),
+                )
+            }
             .scale(scale)
             .semantics { contentDescription = description; role = Role.Button },
     ) {

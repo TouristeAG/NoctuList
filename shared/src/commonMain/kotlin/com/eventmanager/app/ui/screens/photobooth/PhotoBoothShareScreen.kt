@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.animation.core.spring
+import com.eventmanager.app.ui.components.admin.ConfettiBurst
 import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.adminBorderColor
 import com.eventmanager.app.ui.components.admin.adminLift
@@ -564,7 +566,8 @@ internal fun QrPrint(url: String, modifier: Modifier) {
     }
     val motion = adminMotionOn()
     val settle = remember(url) { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(url) { if (motion) settle.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) else settle.snapTo(1f) }
+    // The print with the link lands with a little bounce, and a burst of confetti says the photos are ready.
+    LaunchedEffect(url) { if (motion) settle.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 220f)) else settle.snapTo(1f) }
     val shape = RoundedCornerShape(20.dp)
     val qrDescription = stringResource(Res.string.photobooth_shared_qr)
     BoxWithConstraints(modifier) {
@@ -575,10 +578,11 @@ internal fun QrPrint(url: String, modifier: Modifier) {
                 .fillMaxSize()
                 .graphicsLayer {
                     val t = settle.value
-                    scaleX = 0.94f + 0.06f * t
-                    scaleY = 0.94f + 0.06f * t
-                    translationY = (1f - t) * 32.dp.toPx()
-                    alpha = (t * 1.6f).coerceAtMost(1f)
+                    scaleX = 0.86f + 0.14f * t
+                    scaleY = 0.86f + 0.14f * t
+                    rotationZ = (1f - t) * -5f
+                    translationY = (1f - t) * 48.dp.toPx()
+                    alpha = (t * 2f).coerceIn(0f, 1f)
                 }
                 .boothSoftShadow(20.dp, blur = 26.dp, offsetY = 14.dp, opacity = 0.4f)
                 .clip(shape)
@@ -600,6 +604,7 @@ internal fun QrPrint(url: String, modifier: Modifier) {
                 PrintCaption(stringResource(Res.string.photobooth_mode), captionSp)
             }
         }
+        ConfettiBurst(burst = 1, modifier = Modifier.matchParentSize())
     }
 }
 

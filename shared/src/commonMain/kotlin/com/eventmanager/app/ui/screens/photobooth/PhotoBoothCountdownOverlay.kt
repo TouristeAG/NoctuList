@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -171,7 +172,17 @@ private fun BoothStageLayout(
     val (aw, ah) = PhotoComposer.shotAspect(mode, look)
     BoxWithConstraints(modifier.fillMaxSize().background(BoothStage), contentAlignment = Alignment.Center) {
         val ringSize = (min(maxWidth, maxHeight) * 0.34f).coerceIn(150.dp, 260.dp)
-        Box(Modifier.aspectRatio(aw.toFloat() / ah).alpha(previewAlpha)) {
+        // The capture card grows into this full-screen preview: its corners round off as it lands, and the
+        // developing screen dims it softly instead of at once.
+        val corner = boothEnteringCorner(from = BoothPreviewCorner, to = 0.dp)
+        val alpha = boothEnteringFloat(from = 1f, to = previewAlpha)
+        Box(
+            Modifier
+                .aspectRatio(aw.toFloat() / ah)
+                .boothSharedPreview()
+                .clip(RoundedCornerShape(corner))
+                .alpha(alpha),
+        ) {
             preview(Modifier.fillMaxSize())
         }
         Box(
@@ -214,7 +225,8 @@ private fun CountdownRing(secondsLeft: Int, stepKey: Int, diameter: Dp, modifier
         sweep.snapTo(1f)
         sweep.animateTo(0f, tween(durationMillis = 1000, easing = LinearEasing))
     }
-    Box(modifier.size(diameter), contentAlignment = Alignment.Center) {
+    // Each second lands with a small beat of the whole ring, like a heart.
+    Box(modifier.size(diameter).beatOn(stepKey to secondsLeft), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = diameter.toPx() * 0.055f
             val inset = stroke / 2
