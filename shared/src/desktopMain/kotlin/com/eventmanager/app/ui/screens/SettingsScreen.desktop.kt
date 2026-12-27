@@ -1163,6 +1163,14 @@ actual fun SettingsScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                 }
+                SettingsScreenVariant.PhotoBoothBasic -> {
+                    BackgroundAnimationSettingsSection(
+                        settingsManager = settingsManager,
+                        isDesktop = true,
+                        target = BackgroundAnimationSettingsTarget.PhotoBooth,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 else -> Unit
             }
 
@@ -1253,8 +1261,8 @@ actual fun SettingsScreen(
             SettingsAnchorHeader(SettingsChildId.AppearanceDisplay)
             }
 
-            // The people counter belongs to the Billetterie and the admin pages, not the Vestiaire.
-            if (variant != SettingsScreenVariant.CloakroomBasic) {
+            // The people counter belongs to the Billetterie and the admin pages, not the Vestiaire or the PhotoBooth.
+            if (variant != SettingsScreenVariant.CloakroomBasic && variant != SettingsScreenVariant.PhotoBoothBasic) {
             var peopleCounterVisible by remember { mutableStateOf(settingsManager.isPeopleCounterVisible()) }
             DesktopSettingsToggleRow(
                 title = stringResource(Res.string.people_counter_visibility_title),
@@ -1406,7 +1414,7 @@ actual fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (variant == SettingsScreenVariant.BilleterieBasic || variant == SettingsScreenVariant.PosBasic) {
+            if (variant == SettingsScreenVariant.BilleterieBasic || variant == SettingsScreenVariant.PosBasic || variant == SettingsScreenVariant.PhotoBoothBasic) {
                 Spacer(Modifier.height(24.dp))
                 FactoryResetSettingsSection(
                     onResetClick = { showFactoryResetDialog = true },

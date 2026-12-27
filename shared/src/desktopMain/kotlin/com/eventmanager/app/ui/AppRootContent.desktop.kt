@@ -691,6 +691,11 @@ actual fun AppRootContent(
                                 showPhotoBooth = false
                                 showWelcome = true
                             },
+                            onFactoryResetComplete = {
+                                showPhotoBooth = false
+                                showWelcome = false
+                                showSetupWizard = true
+                            },
                         )
                     }
                 } else {

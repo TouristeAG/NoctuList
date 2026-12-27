@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminLift
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
 import com.eventmanager.app.ui.components.admin.adminMotionOn
@@ -188,9 +191,9 @@ internal fun LinkMailBlock(
     }
     Surface(
         shape = BoothCardShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
-        shadowElevation = 2.dp,
+        color = adminCardColor(),
+        border = BorderStroke(1.dp, adminBorderColor()),
+        shadowElevation = adminLift(),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.fillMaxWidth().padding(if (compact) 16.dp else 20.dp)) {

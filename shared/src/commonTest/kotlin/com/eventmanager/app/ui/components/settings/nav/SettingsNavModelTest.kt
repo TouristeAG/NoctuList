@@ -135,7 +135,7 @@ class SettingsNavModelTest {
                 SettingsPageId.Localization, SettingsPageId.About,
             ),
             SettingsScreenVariant.PhotoBoothBasic to listOf(
-                SettingsPageId.PhotoBooth, SettingsPageId.Localization, SettingsPageId.About,
+                SettingsPageId.PhotoBooth, SettingsPageId.Appearance, SettingsPageId.Localization, SettingsPageId.About,
             ),
             SettingsScreenVariant.BilleterieBasic to listOf(
                 SettingsPageId.Appearance, SettingsPageId.ExternalReader,

@@ -2293,7 +2293,8 @@ actual fun SettingsScreen(
                 }
 }
 
-        if (variant == SettingsScreenVariant.CloakroomBasic && shownTarget?.page == SettingsPageId.Appearance) {
+        // The Vestiaire and the PhotoBooth: theme, colours, their own background and the animations.
+        if ((variant == SettingsScreenVariant.CloakroomBasic || variant == SettingsScreenVariant.PhotoBoothBasic) && shownTarget?.page == SettingsPageId.Appearance) {
         com.eventmanager.app.ui.components.settings.SettingsPageCard(modifier = Modifier.padding(bottom = 16.dp)) {
             var cloakroomTheme by remember { mutableStateOf(ThemeMode.fromString(settingsManager.getThemeMode())) }
             val refreshCloakroomTheme = {
@@ -2332,7 +2333,11 @@ actual fun SettingsScreen(
             BackgroundAnimationSettingsSection(
                 settingsManager = settingsManager,
                 isDesktop = false,
-                target = BackgroundAnimationSettingsTarget.Cloakroom,
+                target = if (variant == SettingsScreenVariant.PhotoBoothBasic) {
+                    BackgroundAnimationSettingsTarget.PhotoBooth
+                } else {
+                    BackgroundAnimationSettingsTarget.Cloakroom
+                },
             )
             Spacer(modifier = Modifier.height(16.dp))
             Row(
@@ -4454,7 +4459,7 @@ actual fun SettingsScreen(
         }
         }
 
-        if ((variant == SettingsScreenVariant.BilleterieBasic || variant == SettingsScreenVariant.PosBasic) && shownTarget?.page == SettingsPageId.About) {
+        if ((variant == SettingsScreenVariant.BilleterieBasic || variant == SettingsScreenVariant.PosBasic || variant == SettingsScreenVariant.PhotoBoothBasic) && shownTarget?.page == SettingsPageId.About) {
             Spacer(modifier = Modifier.height(24.dp))
             FactoryResetSettingsSection(
                 onResetClick = { showFactoryResetDialog = true },

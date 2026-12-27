@@ -1994,6 +1994,8 @@
     <string name="pos_background_animation_description">仅为 POS 屏幕选择动态背景</string>
     <string name="cloakroom_background_animation_title">衣帽间背景</string>
     <string name="cloakroom_background_animation_description">仅为衣帽间屏幕选择动态背景</string>
+    <string name="photobooth_background_animation_title">PhotoBooth 背景</string>
+    <string name="photobooth_background_animation_description">仅为 PhotoBooth 屏幕选择动态背景</string>
     <string name="pos_background_animation_title">POS 背景</string>
     <string name="pos_bar_discount_at_bar">折扣</string>
     <string name="pos_bar_discount_badge">%1$d\u0025 折扣</string>

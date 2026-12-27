@@ -1015,6 +1015,11 @@ androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.compon
                         showPhotoBooth = false
                         showWelcome = true
                     },
+                    onFactoryResetComplete = {
+                        showPhotoBooth = false
+                        showWelcome = false
+                        showSetupWizard = true
+                    },
                 )
             }
         } else {

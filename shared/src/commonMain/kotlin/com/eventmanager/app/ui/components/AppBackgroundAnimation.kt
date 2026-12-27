@@ -56,6 +56,13 @@ fun rememberCloakroomBackgroundAnimationStyle(settingsManager: SettingsManager):
     return remember(refreshNonce) { settingsManager.getCloakroomBackgroundAnimationStyle() }
 }
 
+/** The PhotoBooth's background style, read again when a setting changes. */
+@Composable
+fun rememberPhotoBoothBackgroundAnimationStyle(settingsManager: SettingsManager): String {
+    val refreshNonce by AppAppearanceState::refreshNonce
+    return remember(refreshNonce) { settingsManager.getPhotoBoothBackgroundAnimationStyle() }
+}
+
 @Composable
 fun billeterieBackgroundAwareContainerColor(settingsManager: SettingsManager): Color {
     return backgroundAwareContainerColor(rememberBilleterieBackgroundAnimationStyle(settingsManager))

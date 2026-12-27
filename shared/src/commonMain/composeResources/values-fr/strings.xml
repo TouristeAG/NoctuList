@@ -44,6 +44,8 @@
     <string name="pos_welcome_button">POS</string>
     <string name="cloakroom_background_animation_title">Arrière-plan Vestiaire</string>
     <string name="cloakroom_background_animation_description">Choisissez un arrière-plan animé pour les écrans du Vestiaire uniquement</string>
+    <string name="photobooth_background_animation_title">Arrière-plan PhotoBooth</string>
+    <string name="photobooth_background_animation_description">Choisissez un arrière-plan animé pour les écrans du PhotoBooth uniquement</string>
     <string name="pos_background_animation_title">Arrière-plan POS</string>
     <string name="pos_background_animation_description">Choisissez un arrière-plan animé pour les écrans POS uniquement</string>
     <string name="pos_scan_customer">Scanner carte ou QR</string>

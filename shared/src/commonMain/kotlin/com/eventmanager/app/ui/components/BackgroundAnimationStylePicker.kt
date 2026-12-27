@@ -61,6 +61,8 @@ import com.eventmanager.app.resources.pos_background_animation_description
 import com.eventmanager.app.resources.pos_background_animation_title
 import com.eventmanager.app.resources.cloakroom_background_animation_title
 import com.eventmanager.app.resources.cloakroom_background_animation_description
+import com.eventmanager.app.resources.photobooth_background_animation_title
+import com.eventmanager.app.resources.photobooth_background_animation_description
 import com.eventmanager.app.resources.background_animation_arches
 import com.eventmanager.app.resources.background_animation_low_performance_warning
 import com.eventmanager.app.resources.background_animation_none
@@ -117,6 +119,7 @@ fun BackgroundAnimationSettingsSection(
             BackgroundAnimationSettingsTarget.Admin -> settingsManager.getBackgroundAnimationStyle()
             BackgroundAnimationSettingsTarget.Billeterie -> settingsManager.getBilleterieBackgroundAnimationStyle()
             BackgroundAnimationSettingsTarget.Cloakroom -> settingsManager.getCloakroomBackgroundAnimationStyle()
+            BackgroundAnimationSettingsTarget.PhotoBooth -> settingsManager.getPhotoBoothBackgroundAnimationStyle()
             BackgroundAnimationSettingsTarget.Pos -> settingsManager.getPosBackgroundAnimationStyle()
         }
     }
@@ -125,6 +128,7 @@ fun BackgroundAnimationSettingsSection(
             BackgroundAnimationSettingsTarget.Admin -> settingsManager.setBackgroundAnimationStyle(style)
             BackgroundAnimationSettingsTarget.Billeterie -> settingsManager.setBilleterieBackgroundAnimationStyle(style)
             BackgroundAnimationSettingsTarget.Cloakroom -> settingsManager.setCloakroomBackgroundAnimationStyle(style)
+            BackgroundAnimationSettingsTarget.PhotoBooth -> settingsManager.setPhotoBoothBackgroundAnimationStyle(style)
             BackgroundAnimationSettingsTarget.Pos -> settingsManager.setPosBackgroundAnimationStyle(style)
         }
     }
@@ -133,6 +137,7 @@ fun BackgroundAnimationSettingsSection(
             BackgroundAnimationSettingsTarget.Admin -> settingsManager.getBackgroundAnimationOpacity()
             BackgroundAnimationSettingsTarget.Billeterie -> settingsManager.getBilleterieBackgroundAnimationOpacity()
             BackgroundAnimationSettingsTarget.Cloakroom -> settingsManager.getCloakroomBackgroundAnimationOpacity()
+            BackgroundAnimationSettingsTarget.PhotoBooth -> settingsManager.getPhotoBoothBackgroundAnimationOpacity()
             BackgroundAnimationSettingsTarget.Pos -> settingsManager.getPosBackgroundAnimationOpacity()
         }
     }
@@ -141,6 +146,7 @@ fun BackgroundAnimationSettingsSection(
             BackgroundAnimationSettingsTarget.Admin -> settingsManager.setBackgroundAnimationOpacity(opacity)
             BackgroundAnimationSettingsTarget.Billeterie -> settingsManager.setBilleterieBackgroundAnimationOpacity(opacity)
             BackgroundAnimationSettingsTarget.Cloakroom -> settingsManager.setCloakroomBackgroundAnimationOpacity(opacity)
+            BackgroundAnimationSettingsTarget.PhotoBooth -> settingsManager.setPhotoBoothBackgroundAnimationOpacity(opacity)
             BackgroundAnimationSettingsTarget.Pos -> settingsManager.setPosBackgroundAnimationOpacity(opacity)
         }
     }
@@ -158,6 +164,7 @@ fun BackgroundAnimationSettingsSection(
                         BackgroundAnimationSettingsTarget.Billeterie -> Res.string.billeterie_background_animation_title
                         BackgroundAnimationSettingsTarget.Pos -> Res.string.pos_background_animation_title
                         BackgroundAnimationSettingsTarget.Cloakroom -> Res.string.cloakroom_background_animation_title
+                        BackgroundAnimationSettingsTarget.PhotoBooth -> Res.string.photobooth_background_animation_title
                         BackgroundAnimationSettingsTarget.Admin -> Res.string.animated_background_title
                     }
                 ),
@@ -169,6 +176,7 @@ fun BackgroundAnimationSettingsSection(
                         BackgroundAnimationSettingsTarget.Billeterie -> Res.string.billeterie_background_animation_description
                         BackgroundAnimationSettingsTarget.Pos -> Res.string.pos_background_animation_description
                         BackgroundAnimationSettingsTarget.Cloakroom -> Res.string.cloakroom_background_animation_description
+                        BackgroundAnimationSettingsTarget.PhotoBooth -> Res.string.photobooth_background_animation_description
                         BackgroundAnimationSettingsTarget.Admin -> Res.string.animated_background_description
                     }
                 ),

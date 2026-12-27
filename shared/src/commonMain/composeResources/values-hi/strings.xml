@@ -401,6 +401,8 @@
     <string name="pos_welcome_button">पीओएस</string>
     <string name="cloakroom_background_animation_title">क्लोकरूम पृष्ठभूमि</string>
     <string name="cloakroom_background_animation_description">केवल क्लोकरूम स्क्रीन के लिए पृष्ठभूमि एनीमेशन चुनें</string>
+    <string name="photobooth_background_animation_title">PhotoBooth पृष्ठभूमि</string>
+    <string name="photobooth_background_animation_description">केवल PhotoBooth स्क्रीन के लिए पृष्ठभूमि एनीमेशन चुनें</string>
     <string name="pos_background_animation_title">पीओएस पृष्ठभूमि</string>
     <string name="pos_background_animation_description">केवल पीओएस स्क्रीन के लिए पृष्ठभूमि एनीमेशन चुनें</string>
     <string name="pos_scan_customer">कार्ड या क्यूआर कोड स्कैन करें</string>

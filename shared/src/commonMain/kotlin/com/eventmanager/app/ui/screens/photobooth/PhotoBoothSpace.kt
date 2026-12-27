@@ -27,6 +27,8 @@ fun PhotoBoothSpace(
     viewModel: EventManagerViewModel,
     platformContext: PlatformContext,
     onExit: () -> Unit,
+    /** After a factory reset from the booth's settings: the host shows the setup wizard. */
+    onFactoryResetComplete: () -> Unit = onExit,
 ) {
     // Kept through a change of theme, font size or language (the screen is rebuilt, the app goes on), not through
     // a restart of the app: a booth brought back by the system opens on the booth, never on its settings without the check.
@@ -69,7 +71,15 @@ fun PhotoBoothSpace(
             },
             onBack = { pendingAuth = null },
         )
-        inSettings -> PhotoBoothSettingsScreen(viewModel, platformContext, onBack = { inSettings = false })
+        inSettings -> PhotoBoothSettingsScreen(
+            viewModel,
+            platformContext,
+            onBack = { inSettings = false },
+            onFactoryResetComplete = {
+                viewModel.photoBoothSessionHolder.endSessionNow()
+                onFactoryResetComplete()
+            },
+        )
         else -> {
             // The booth is on screen, also when coming back from its settings or the admin check.
             LaunchedEffect(Unit) { lockIn.onBoothShown() }

@@ -2,10 +2,14 @@ package com.eventmanager.app.ui.screens.photobooth
 
 import com.eventmanager.app.ui.components.admin.defaultExit
 import com.eventmanager.app.ui.components.admin.defaultEnter
-import com.eventmanager.app.ui.components.admin.adminTween
 import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.adminLift
+import com.eventmanager.app.ui.components.admin.adminPress
+import com.eventmanager.app.ui.screens.cloakroom.CloakroomRoundButton
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -15,7 +19,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -58,7 +61,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -95,6 +97,8 @@ import com.eventmanager.app.resources.photobooth_error_save
 import com.eventmanager.app.resources.photobooth_session_ends_in
 import com.eventmanager.app.resources.settings_title
 import com.eventmanager.app.ui.components.AppBackgroundAnimation
+import com.eventmanager.app.ui.components.rememberPhotoBoothBackgroundAnimationStyle
+import com.eventmanager.app.ui.platform.AppAppearanceState
 import com.eventmanager.app.ui.components.KeepAwakeSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.screens.rememberWideWelcomeFontFamily
@@ -105,8 +109,11 @@ import org.jetbrains.compose.resources.stringResource
 /** Dark stage behind the live camera, the same in light and dark theme, as in a real booth. */
 internal val BoothStage = Color(0xFF0C0C0E)
 
-/** Card corners shared with the welcome screen cards. */
-internal val BoothCardShape = RoundedCornerShape(24.dp)
+/** Card corners of the admin pages and the other spaces. */
+internal val BoothCardShape = AdminShapes.panel
+
+/** Size of the round buttons of the booth's top bar: a little larger than elsewhere, for arm's length. */
+private val BoothRoundButtonSize = 48.dp
 
 /** Text style in the welcome screen's typeface. */
 @Composable
@@ -132,14 +139,7 @@ internal fun PhotoBoothChrome(
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        val style = remember(settingsManager) { settingsManager.getBackgroundAnimationStyle() }
-        val opacity = remember(settingsManager) { settingsManager.getBackgroundAnimationOpacity() }
-        AppBackgroundAnimation(
-            style = style,
-            opacity = opacity,
-            settingsManager = settingsManager,
-            isDesktop = LocalPlatformContext.current.isDesktop,
-        )
+        PhotoBoothBackground(settingsManager)
         Column(Modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = bannerSecondsLeft != null,
@@ -165,6 +165,19 @@ internal fun PhotoBoothChrome(
         // Drawn in the layer, so the 400 ms fade never recomposes the screen below.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = flashAlpha().coerceIn(0f, 1f) }.background(Color.White))
     }
+}
+
+/** The PhotoBooth's own background (Settings > Appearance), the admin one until it is set. */
+@Composable
+internal fun PhotoBoothBackground(settingsManager: SettingsManager) {
+    val style = rememberPhotoBoothBackgroundAnimationStyle(settingsManager)
+    val opacity = remember(style, AppAppearanceState.refreshNonce) { settingsManager.getPhotoBoothBackgroundAnimationOpacity() }
+    AppBackgroundAnimation(
+        style = style,
+        opacity = opacity,
+        settingsManager = settingsManager,
+        isDesktop = LocalPlatformContext.current.isDesktop,
+    )
 }
 
 /** m:ss, never negative. */
@@ -239,17 +252,11 @@ internal fun BoothTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 12.dp),
+        modifier = Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(56.dp)) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(Res.string.back),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        Spacer(Modifier.width(4.dp))
+        CloakroomRoundButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), onBack, size = BoothRoundButtonSize)
+        Spacer(Modifier.width(12.dp))
         title()
         actions()
     }
@@ -258,17 +265,13 @@ internal fun BoothTopBar(
 /** The keep-awake switch and the settings gear of the capture screen. */
 @Composable
 internal fun RowScope.BoothDeviceActions(onOpenSettings: () -> Unit) {
-    KeepScreenAwakeToggle(KeepAwakeSpace.PhotoBooth)
-    IconButton(onClick = onOpenSettings, modifier = Modifier.size(56.dp)) {
-        Icon(
-            Icons.Default.Settings,
-            contentDescription = stringResource(Res.string.settings_title),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        KeepScreenAwakeToggle(KeepAwakeSpace.PhotoBooth)
+        CloakroomRoundButton(Icons.Default.Settings, stringResource(Res.string.settings_title), onOpenSettings, size = BoothRoundButtonSize)
     }
 }
 
-/** A large rounded button for people standing at arm's length. */
+/** A large pill button for people standing at arm's length, on the pills of the other spaces. */
 @Composable
 internal fun BoothButton(
     text: String,
@@ -282,9 +285,7 @@ internal fun BoothButton(
 ) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, adminTween(120), label = "booth_button_scale")
-    val shape = RoundedCornerShape(20.dp)
+    val shape = AdminShapes.pill
     val content = contentColor ?: if (primary) colors.onPrimary else colors.onSurface
     Surface(
         onClick = onClick,
@@ -294,15 +295,15 @@ internal fun BoothButton(
         color = when {
             !enabled && primary -> colors.onSurface.copy(alpha = 0.12f)
             primary -> colors.primary
-            else -> colors.surface
+            else -> adminCardColor()
         },
         contentColor = if (enabled) content else colors.onSurface.copy(alpha = 0.38f),
-        border = if (primary) null else androidx.compose.foundation.BorderStroke(1.dp, colors.outline.copy(alpha = 0.45f)),
-        shadowElevation = if (primary && enabled) 6.dp else 0.dp,
-        modifier = modifier.heightIn(min = height).scale(scale),
+        border = if (primary) null else androidx.compose.foundation.BorderStroke(1.dp, adminBorderColor()),
+        shadowElevation = if (primary && enabled) 4.dp else adminLift(),
+        modifier = modifier.heightIn(min = height).adminPress(interaction),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {

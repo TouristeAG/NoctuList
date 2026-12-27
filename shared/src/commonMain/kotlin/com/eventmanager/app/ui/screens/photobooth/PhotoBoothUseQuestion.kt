@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.adminBorderColor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,21 +16,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -108,8 +106,8 @@ internal fun PhotoBoothUseQuestionOverlay(texts: UseQuestionTexts, onAnswer: (al
         val compact = maxWidth < 600.dp
         Surface(
             shape = BoothCardShape,
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.28f)),
+            color = adminCardColor(),
+            border = BorderStroke(1.dp, adminBorderColor()),
             shadowElevation = 12.dp,
             modifier = Modifier.padding(if (compact) 16.dp else 32.dp).widthIn(max = 620.dp).fillMaxWidth(),
         ) {
@@ -129,17 +127,9 @@ internal fun PhotoBoothUseQuestionOverlay(texts: UseQuestionTexts, onAnswer: (al
                 )
                 Spacer(Modifier.height(if (compact) 22.dp else 28.dp))
                 val answers: @Composable (Modifier) -> Unit = { m ->
-                    Button(onClick = { onAnswer(true) }, shape = RoundedCornerShape(18.dp), modifier = m.heightIn(min = 64.dp)) {
-                        Text(texts.yes, style = boothText(MaterialTheme.typography.titleMedium, FontWeight.ExtraBold, 0.2f), textAlign = TextAlign.Center)
-                    }
-                    OutlinedButton(
-                        onClick = { onAnswer(false) },
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(2.dp, colors.primary),
-                        modifier = m.heightIn(min = 64.dp),
-                    ) {
-                        Text(texts.no, style = boothText(MaterialTheme.typography.titleMedium, FontWeight.ExtraBold, 0.2f), textAlign = TextAlign.Center)
-                    }
+                    // The booth's own buttons, the same as on every other booth screen.
+                    BoothButton(texts.yes, onClick = { onAnswer(true) }, modifier = m, primary = true)
+                    BoothButton(texts.no, onClick = { onAnswer(false) }, modifier = m)
                 }
                 if (compact) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { answers(Modifier.fillMaxWidth()) }

@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.adminBorderColor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -143,8 +145,8 @@ internal fun PhotoBoothCameraSheet(
         )
         Surface(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.22f)),
+            color = adminCardColor(),
+            border = BorderStroke(1.dp, adminBorderColor()),
             shadowElevation = 8.dp,
             modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 1240.dp).fillMaxWidth(),
         ) {

@@ -7,7 +7,7 @@ enum class SettingsScreenVariant {
     PosBasic,
     /** Cloakroom subset: its own settings, NFC reader, announcements, localization, app info. */
     CloakroomBasic,
-    /** PhotoBooth subset: its own settings (camera, exit lock), localization, app info. */
+    /** PhotoBooth subset: its own settings (camera, exit lock), appearance, localization, app info. */
     PhotoBoothBasic,
 }
 

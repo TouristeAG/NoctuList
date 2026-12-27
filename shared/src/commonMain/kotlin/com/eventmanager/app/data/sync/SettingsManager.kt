@@ -116,6 +116,8 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_POS_BACKGROUND_ANIMATION_STYLE = "pos_background_animation_style"
         private const val KEY_CLOAKROOM_BACKGROUND_ANIMATION_STYLE = "cloakroom_background_animation_style"
         private const val KEY_CLOAKROOM_BACKGROUND_ANIMATION_OPACITY = "cloakroom_background_animation_opacity"
+        private const val KEY_PHOTOBOOTH_BACKGROUND_ANIMATION_STYLE = "photobooth_background_animation_style"
+        private const val KEY_PHOTOBOOTH_BACKGROUND_ANIMATION_OPACITY = "photobooth_background_animation_opacity"
         private const val KEY_POS_BACKGROUND_ANIMATION_OPACITY = "pos_background_animation_opacity"
         private const val KEY_POS_SELECTED_CATEGORY = "pos_selected_category"
         private const val KEY_POS_SELECTED_VENUE = "pos_selected_venue"
@@ -2359,6 +2361,38 @@ class SettingsManager(private val storage: AppStorage) {
     fun setCloakroomBackgroundAnimationOpacity(opacity: Float) {
         storage.putFloat(
             KEY_CLOAKROOM_BACKGROUND_ANIMATION_OPACITY,
+            opacity.coerceIn(0.05f, 1.0f),
+        )
+    }
+
+    /** The PhotoBooth's own background. Until it is set, the booth keeps the admin background it always had. */
+    fun getPhotoBoothBackgroundAnimationStyle(): String {
+        val stored = storage.getString(KEY_PHOTOBOOTH_BACKGROUND_ANIMATION_STYLE, "")
+        if (stored.isNotEmpty()) {
+            return normalizeBackgroundAnimationStyle(stored, default = "none")
+        }
+        return getBackgroundAnimationStyle()
+    }
+
+    fun setPhotoBoothBackgroundAnimationStyle(style: String) {
+        val normalized = normalizeBackgroundAnimationStyle(style, default = "none")
+        storage.putString(KEY_PHOTOBOOTH_BACKGROUND_ANIMATION_STYLE, normalized)
+    }
+
+    fun getPhotoBoothBackgroundAnimationOpacity(): Float {
+        if (!storage.contains(KEY_PHOTOBOOTH_BACKGROUND_ANIMATION_OPACITY)) {
+            if (storage.getString(KEY_PHOTOBOOTH_BACKGROUND_ANIMATION_STYLE, "").isEmpty()) {
+                return getBackgroundAnimationOpacity()
+            }
+            return BackgroundAnimationStyle.defaultOpacity(getPhotoBoothBackgroundAnimationStyle())
+        }
+        val default = BackgroundAnimationStyle.defaultOpacity(getPhotoBoothBackgroundAnimationStyle())
+        return storage.getFloat(KEY_PHOTOBOOTH_BACKGROUND_ANIMATION_OPACITY, default).coerceIn(0.05f, 1.0f)
+    }
+
+    fun setPhotoBoothBackgroundAnimationOpacity(opacity: Float) {
+        storage.putFloat(
+            KEY_PHOTOBOOTH_BACKGROUND_ANIMATION_OPACITY,
             opacity.coerceIn(0.05f, 1.0f),
         )
     }

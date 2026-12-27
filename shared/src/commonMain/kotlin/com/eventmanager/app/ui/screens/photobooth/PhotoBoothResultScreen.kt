@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminLift
 import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -141,9 +144,9 @@ private fun ResultActions(
     // Same card as the capture controls, so the question reads as part of the booth and not as loose text.
     Surface(
         shape = BoothCardShape,
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.28f)),
-        shadowElevation = 2.dp,
+        color = adminCardColor(),
+        border = BorderStroke(1.dp, adminBorderColor()),
+        shadowElevation = adminLift(),
         modifier = modifier,
     ) {
         Column(

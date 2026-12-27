@@ -81,7 +81,7 @@ fun buildSettingsNav(input: SettingsNavInput): List<SettingsNavGroup> {
             SettingsPageId.Localization, SettingsPageId.About,
         )
         SettingsScreenVariant.PhotoBoothBasic -> flat(
-            SettingsPageId.PhotoBooth, SettingsPageId.Localization, SettingsPageId.About,
+            SettingsPageId.PhotoBooth, SettingsPageId.Appearance, SettingsPageId.Localization, SettingsPageId.About,
         )
         SettingsScreenVariant.BilleterieBasic, SettingsScreenVariant.PosBasic -> flat(
             SettingsPageId.Appearance, SettingsPageId.ExternalReader,

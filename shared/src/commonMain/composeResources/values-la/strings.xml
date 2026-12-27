@@ -401,6 +401,8 @@
     <string name="pos_welcome_button">POS</string>
     <string name="cloakroom_background_animation_title">Fundus vestiarii</string>
     <string name="cloakroom_background_animation_description">Elige animatum background ad vestiarii screens solum</string>
+    <string name="photobooth_background_animation_title">Fundus PhotoBooth</string>
+    <string name="photobooth_background_animation_description">Elige animatum background ad PhotoBooth screens solum</string>
     <string name="pos_background_animation_title">Fundus POS</string>
     <string name="pos_background_animation_description">Elige animatum background ad POS screens solum</string>
     <string name="pos_scan_customer">Scande chartam vel QR</string>

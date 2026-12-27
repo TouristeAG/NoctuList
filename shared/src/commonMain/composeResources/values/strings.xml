@@ -401,6 +401,8 @@
     <string name="pos_welcome_button">POS</string>
     <string name="cloakroom_background_animation_title">Cloakroom background</string>
     <string name="cloakroom_background_animation_description">Choose a background animation for the cloakroom screens only</string>
+    <string name="photobooth_background_animation_title">PhotoBooth background</string>
+    <string name="photobooth_background_animation_description">Choose a background animation for the PhotoBooth screens only</string>
     <string name="pos_background_animation_title">POS background</string>
     <string name="pos_background_animation_description">Choose a background animation for POS screens only</string>
     <string name="pos_scan_customer">Scan card or QR code</string>

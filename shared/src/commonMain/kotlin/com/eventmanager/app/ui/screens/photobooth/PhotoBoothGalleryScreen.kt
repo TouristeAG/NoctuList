@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminFieldColor
 import com.eventmanager.app.ui.components.admin.adminTween
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -181,7 +184,7 @@ private fun GalleryTile(
     val bitmap = rememberSessionPhotoBitmap(photo, thumbnail = true, cache = cache)
     val scale by animateFloatAsState(if (selected) 0.96f else 1f, adminTween(160), label = "tile_scale")
     val container by animateColorAsState(
-        if (selected) colors.primaryContainer else colors.surface, adminTween(160), label = "tile_bg",
+        if (selected) colors.primaryContainer else adminCardColor(), adminTween(160), label = "tile_bg",
     )
     val cardShape = RoundedCornerShape(22.dp)
     Box(
@@ -193,7 +196,7 @@ private fun GalleryTile(
             .background(container)
             .border(
                 if (selected) 3.dp else 1.dp,
-                if (selected) colors.primary else colors.outline.copy(alpha = 0.28f),
+                if (selected) colors.primary else adminBorderColor(),
                 cardShape,
             )
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onToggle),
@@ -216,9 +219,9 @@ private fun GalleryTile(
         Surface(
             onClick = onOpen,
             shape = CircleShape,
-            color = colors.surfaceContainerHigh,
+            color = adminFieldColor(),
             contentColor = colors.onSurface,
-            border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.25f)),
+            border = BorderStroke(1.dp, adminBorderColor()),
             modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(48.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -275,9 +278,9 @@ private fun GalleryBottomBar(
     }
     val recoverEnabled = selectedCount in 1..PhotoBoothShare.MAX_PHOTOS_PER_LINK
     Surface(
-        color = colors.surface,
+        color = adminCardColor(),
         shadowElevation = 12.dp,
-        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.18f)),
+        border = BorderStroke(1.dp, adminBorderColor()),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {

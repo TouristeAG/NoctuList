@@ -1994,6 +1994,8 @@ Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y 
     <string name="pos_background_animation_description">Elija un fondo animado solo para las pantallas del POS</string>
     <string name="cloakroom_background_animation_title">Fondo del guardarropa</string>
     <string name="cloakroom_background_animation_description">Elija un fondo animado solo para las pantallas del guardarropa</string>
+    <string name="photobooth_background_animation_title">Fondo del PhotoBooth</string>
+    <string name="photobooth_background_animation_description">Elija un fondo animado solo para las pantallas del PhotoBooth</string>
     <string name="pos_background_animation_title">Fondo del POS</string>
     <string name="pos_bar_discount_at_bar">descuento</string>
     <string name="pos_bar_discount_badge">%1$d\u0025 de descuento</string>

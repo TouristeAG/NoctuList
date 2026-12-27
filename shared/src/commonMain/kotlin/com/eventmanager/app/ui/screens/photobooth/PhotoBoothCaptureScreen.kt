@@ -1,5 +1,9 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminFieldColor
+import com.eventmanager.app.ui.components.admin.adminLift
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
 import com.eventmanager.app.ui.components.admin.adminTween
@@ -284,10 +288,10 @@ private fun CameraLabel(look: ResolvedLook, onChange: (() -> Unit)?, compact: Bo
     if (camera == null && onChange == null) return
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(50)
-    val container = if (onPreview) Color.Black.copy(alpha = 0.48f) else colors.surface
+    val container = if (onPreview) Color.Black.copy(alpha = 0.48f) else adminCardColor()
     val ink = if (onPreview) Color.White else colors.onSurface
     val soft = if (onPreview) Color.White.copy(alpha = 0.75f) else colors.onSurfaceVariant
-    val border = if (onPreview) null else BorderStroke(1.dp, colors.outline.copy(alpha = 0.28f))
+    val border = if (onPreview) null else BorderStroke(1.dp, adminBorderColor())
     val content: @Composable () -> Unit = {
         Row(
             modifier = if (onChange != null) {
@@ -414,9 +418,9 @@ private fun ControlsCard(
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = BoothCardShape,
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.28f)),
-        shadowElevation = 2.dp,
+        color = adminCardColor(),
+        border = BorderStroke(1.dp, adminBorderColor()),
+        shadowElevation = adminLift(),
         modifier = modifier,
     ) {
         when (layout) {
@@ -492,7 +496,7 @@ private fun ModeTile(
 ) {
     val colors = MaterialTheme.colorScheme
     val container by animateColorAsState(
-        if (selected) colors.primaryContainer else colors.surfaceContainerLow, adminTween(180), label = "mode_bg",
+        if (selected) colors.primaryContainer else adminFieldColor(), adminTween(180), label = "mode_bg",
     )
     val content by animateColorAsState(
         if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant, adminTween(180), label = "mode_fg",
@@ -506,7 +510,7 @@ private fun ModeTile(
         contentColor = content,
         border = BorderStroke(
             if (selected) 2.dp else 1.dp,
-            if (selected) colors.primary else colors.outline.copy(alpha = 0.22f),
+            if (selected) colors.primary else adminBorderColor(),
         ),
         modifier = modifier.height(height),
     ) {
@@ -550,7 +554,7 @@ private fun TimerChooser(selected: Int, onSelect: (Int) -> Unit, modifier: Modif
             CaptureSequence.TIMER_CHOICES.forEach { seconds ->
                 val isSelected = seconds == selected
                 val container by animateColorAsState(
-                    if (isSelected) colors.primary else colors.surfaceContainerLow, adminTween(180), label = "timer_bg",
+                    if (isSelected) colors.primary else adminFieldColor(), adminTween(180), label = "timer_bg",
                 )
                 Surface(
                     onClick = { onSelect(seconds) },
@@ -558,7 +562,7 @@ private fun TimerChooser(selected: Int, onSelect: (Int) -> Unit, modifier: Modif
                     shape = RoundedCornerShape(16.dp),
                     color = container,
                     contentColor = if (isSelected) colors.onPrimary else colors.onSurface,
-                    border = if (isSelected) null else BorderStroke(1.dp, colors.outline.copy(alpha = 0.22f)),
+                    border = if (isSelected) null else BorderStroke(1.dp, adminBorderColor()),
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.height(56.dp)) {
@@ -581,9 +585,9 @@ private fun GalleryButton(count: Int, onClick: () -> Unit, modifier: Modifier) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = colors.surfaceContainerLow,
+        color = adminFieldColor(),
         contentColor = colors.onSurface,
-        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.22f)),
+        border = BorderStroke(1.dp, adminBorderColor()),
         modifier = modifier.heightIn(min = 56.dp),
     ) {
         Row(
