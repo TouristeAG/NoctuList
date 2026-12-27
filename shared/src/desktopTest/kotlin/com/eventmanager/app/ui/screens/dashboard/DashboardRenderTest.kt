@@ -34,6 +34,10 @@ import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.ui.components.AppBackgroundAnimation
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
+import com.eventmanager.app.ui.screens.billetterie.CounterBoard
+import com.eventmanager.app.ui.screens.billetterie.CounterBoardActions
+import com.eventmanager.app.ui.screens.billetterie.CounterBoardState
+import com.eventmanager.app.ui.screens.billetterie.HomeSize
 import com.eventmanager.app.ui.screens.shifts.ShiftsLocale
 import com.eventmanager.app.ui.theme.EventManagerTheme
 import com.eventmanager.app.ui.theme.ThemeMode
@@ -98,7 +102,7 @@ class DashboardRenderTest {
                                 showStats = true, showPos = true, onOpenPosReport = {}, onOpenGuestListPdf = {}, announcements = {}, startOnStats = stats != null,
                                 today = {
                                     TodayPage(data, recentSales(transfers, today, offset), 412.5, "CHF", "23:42", "Prochain jour à 06:00", reviews, TodayActions()) {
-                                        CounterCard(CounterState(venues, venues[0], priority = true, canEdit = true), CounterActions(), it)
+                                        DashboardCard(it) { CounterBoard(CounterBoardState(venues, venues[0], priority = true, canEdit = true), CounterBoardActions(), HomeSize.Desktop, framed = false) }
                                     }
                                 },
                                 statistics = {

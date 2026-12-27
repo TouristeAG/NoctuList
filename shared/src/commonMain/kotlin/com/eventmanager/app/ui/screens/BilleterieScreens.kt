@@ -93,9 +93,9 @@ fun BilleterieHomeScreen(
                             placement = FirebaseOrgSwitcherPlacement.TopBarBeforeSync,
                         )
                     }
-                    com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.TICKETING)
-                    KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
                     SyncStatusPill(viewModel = viewModel)
+                    KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
+                    com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.TICKETING)
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, contentDescription = stringResource(Res.string.settings_title))
                     }

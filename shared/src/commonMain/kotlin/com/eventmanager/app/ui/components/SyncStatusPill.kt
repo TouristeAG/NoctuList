@@ -1,27 +1,26 @@
 package com.eventmanager.app.ui.components
 
-import com.eventmanager.app.ui.components.admin.adminTween
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.CloudQueue
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.SyncProblem
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,8 +31,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.adminPress
+import com.eventmanager.app.ui.components.admin.positiveColor
 import com.eventmanager.app.data.remote.BackendType
 import com.eventmanager.app.data.remote.FirebaseSyncStatus
 import com.eventmanager.app.data.remote.FirebaseSyncTransport
@@ -121,24 +129,9 @@ private fun SheetsSyncStatusPill(
                 viewModel.performDifferentialFullSync()
             }
         },
-        icon = {
-            Icon(
-                imageVector = Icons.Default.Sync,
-                contentDescription = stringResource(Res.string.manual_sync_now),
-                modifier = Modifier.size(16.dp),
-                tint = if (isHealthy) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-        },
+        description = stringResource(Res.string.manual_sync_now),
+        dot = if (isHealthy) positiveColor() else MaterialTheme.colorScheme.outline,
         label = label,
-        labelColor = if (isHealthy) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
     )
 }
 
@@ -176,26 +169,11 @@ private fun FirebaseSyncStatusPill(
         !hasPending &&
         !hasFailedPending
 
-    val iconVector = when {
-        hasFailedPending -> Icons.Default.SyncProblem
-        hasPending -> Icons.Default.SyncProblem
-        firebaseStatus.mode == FirebaseSyncTransport.LIVE -> Icons.Default.CloudDone
-        firebaseStatus.mode == FirebaseSyncTransport.PULL -> Icons.Default.CloudQueue
-        else -> Icons.Default.CloudOff
-    }
-    val iconTint = when {
-        hasFailedPending -> MaterialTheme.colorScheme.error
-        hasPending -> MaterialTheme.colorScheme.error
-        isLiveHealthy -> MaterialTheme.colorScheme.primary
-        firebaseStatus.mode == FirebaseSyncTransport.OFFLINE -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.primary
-    }
-    val labelColor = when {
-        hasFailedPending -> MaterialTheme.colorScheme.error
-        hasPending -> MaterialTheme.colorScheme.error
-        isLiveHealthy || firebaseStatus.mode != FirebaseSyncTransport.OFFLINE ->
-            MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    val alert = hasPending || hasFailedPending
+    val dot = when {
+        alert -> MaterialTheme.colorScheme.error
+        firebaseStatus.mode == FirebaseSyncTransport.OFFLINE -> MaterialTheme.colorScheme.outline
+        else -> positiveColor()
     }
 
     SyncStatusPillCard(
@@ -208,16 +186,11 @@ private fun FirebaseSyncStatusPill(
                 viewModel.performDifferentialFullSync()
             }
         },
-        icon = {
-            Icon(
-                imageVector = iconVector,
-                contentDescription = stringResource(Res.string.firebase_pill_refresh_cd),
-                modifier = Modifier.size(16.dp),
-                tint = iconTint,
-            )
-        },
+        description = stringResource(Res.string.firebase_pill_refresh_cd),
+        dot = dot,
         label = label,
-        labelColor = labelColor,
+        alert = alert,
+        live = isLiveHealthy,
     )
 }
 
@@ -251,71 +224,85 @@ private fun firebasePillLabel(
     }
 }
 
+/**
+ * The connection pill, drawn like the Vestiaire status pills: a coloured dot and a short word,
+ * on the card colour, red tinted when something did not reach the server. The dot breathes while
+ * the live connection is up. A click syncs now.
+ */
 @Composable
 private fun SyncStatusPillCard(
     modifier: Modifier = Modifier,
     isSyncing: Boolean,
     onClick: () -> Unit,
-    icon: @Composable () -> Unit,
+    description: String,
+    dot: Color,
     label: String,
-    labelColor: androidx.compose.ui.graphics.Color,
+    alert: Boolean = false,
+    live: Boolean = false,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && !isSyncing) 0.95f else 1f,
-        animationSpec = adminTween(100),
-        label = "sync_pill_scale",
-    )
-
-    Card(
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
         modifier = modifier
-            .padding(4.dp)
+            .adminPress(interaction)
+            .clip(AdminShapes.pill)
             .clickable(
                 enabled = !isSyncing,
-                interactionSource = interactionSource,
-                indication = null,
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                onClickLabel = description,
                 onClick = onClick,
             ),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSyncing) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            },
-        ),
-        border = androidx.compose.foundation.BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = if (isPressed && !isSyncing) 4.dp else 2.dp,
-        ),
+        shape = AdminShapes.pill,
+        color = if (alert) scheme.errorContainer.copy(alpha = 0.55f) else adminCardColor(),
+        contentColor = if (alert) scheme.onErrorContainer else scheme.onSurface,
+        border = BorderStroke(1.dp, if (alert) scheme.errorContainer else adminBorderColor()),
     ) {
         Row(
-            modifier = Modifier
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-                .scale(scale),
+            modifier = Modifier.height(40.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (isSyncing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(Res.string.syncing),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
+                CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp, color = scheme.primary)
             } else {
-                icon()
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = labelColor,
-                )
+                StatusDot(dot, breathe = live && adminMotionOn())
             }
+            Text(
+                text = if (isSyncing) stringResource(Res.string.syncing) else label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
         }
+    }
+}
+
+/** An 8 dp dot; when [breathe], a soft halo grows and fades around it. */
+@Composable
+private fun StatusDot(color: Color, breathe: Boolean) {
+    Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+        if (breathe) {
+            val transition = rememberInfiniteTransition(label = "sync_dot")
+            val progress by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart),
+                label = "sync_dot_progress",
+            )
+            Box(
+                Modifier
+                    .size(12.dp)
+                    .graphicsLayer {
+                        val scale = 0.6f + 0.9f * progress
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 0.45f * (1f - progress)
+                    }
+                    .clip(CircleShape)
+                    .background(color),
+            )
+        }
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
     }
 }
