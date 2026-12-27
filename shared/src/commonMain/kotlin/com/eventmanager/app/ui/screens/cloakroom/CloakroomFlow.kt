@@ -24,17 +24,19 @@ import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.platform.PlatformBackHandler
+import com.eventmanager.app.platform.isDesktop
+import com.eventmanager.app.ui.components.AppBackgroundAnimation
 import com.eventmanager.app.ui.components.KeepAwakeSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.screens.PosFlow
 import com.eventmanager.app.ui.screens.performPosFlowExit
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 
-private enum class CloakroomSection { Scan, Settings, Inventory, Pos }
+private enum class CloakroomSection { Scan, Venue, Settings, Inventory, Pos }
 
 /**
  * Cloakroom mode: scan, settings, inventory and the POS, with the venue chosen once per device.
- * Back goes Inventory → Settings → Scan → [onExit].
+ * Back goes Inventory → Settings → Scan → [onExit]; the venue choice opened from the scan screen goes back to it.
  */
 @Composable
 fun CloakroomFlow(
@@ -86,7 +88,7 @@ fun CloakroomFlow(
     PlatformBackHandler {
         when (section) {
             CloakroomSection.Inventory -> sectionName = CloakroomSection.Settings.name
-            CloakroomSection.Settings -> sectionName = CloakroomSection.Scan.name
+            CloakroomSection.Settings, CloakroomSection.Venue -> sectionName = CloakroomSection.Scan.name
             CloakroomSection.Scan -> onExit()
             CloakroomSection.Pos -> performPosFlowExit(viewModel) { sectionName = CloakroomSection.Scan.name }
         }
@@ -97,6 +99,18 @@ fun CloakroomFlow(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
+        // The POS draws its own background, with its own style.
+        if (section != CloakroomSection.Pos) {
+            // The Vestiaire's own background, set in its settings apart from the admin one.
+            val style = com.eventmanager.app.ui.components.rememberCloakroomBackgroundAnimationStyle(settingsManager)
+            val opacity = remember(style, com.eventmanager.app.ui.platform.AppAppearanceState.refreshNonce) { settingsManager.getCloakroomBackgroundAnimationOpacity() }
+            AppBackgroundAnimation(
+                style = style,
+                opacity = opacity,
+                settingsManager = settingsManager,
+                isDesktop = platformContext.isDesktop,
+            )
+        }
         when {
             section == CloakroomSection.Pos -> PosFlow(
                 viewModel = viewModel,
@@ -113,6 +127,17 @@ fun CloakroomFlow(
                 onOpenInventory = { sectionName = CloakroomSection.Inventory.name },
                 onBack = { sectionName = CloakroomSection.Scan.name },
                 onFactoryResetComplete = onFactoryResetComplete,
+            )
+            section == CloakroomSection.Venue -> CloakroomVenuePickerScreen(
+                options = options,
+                selected = venue,
+                showOrg = orgIds.size > 1,
+                onPick = {
+                    chooseVenue(it)
+                    sectionName = CloakroomSection.Scan.name
+                },
+                onBack = { sectionName = CloakroomSection.Scan.name },
+                orgLabel = viewModel::cloakroomOrgLabel,
             )
             venue == null -> CloakroomVenuePickerScreen(
                 options = options,
@@ -136,6 +161,11 @@ fun CloakroomFlow(
                 showPosButton = spaces.pos,
                 onBack = onExit,
                 onOpenSettings = { sectionName = CloakroomSection.Settings.name },
+                venueOptions = options,
+                venueLabel = { option ->
+                    if (orgIds.size > 1) "${option.venueName} · ${viewModel.cloakroomOrgLabel(option.orgId)}" else option.venueName
+                },
+                onPickVenue = chooseVenue,
                 onOpenPos = {
                     val hasCloakroomItem = salesItems.any { item ->
                         SalesCategory.parseList(item.categories).contains(SalesCategory.VESTIAIRE)

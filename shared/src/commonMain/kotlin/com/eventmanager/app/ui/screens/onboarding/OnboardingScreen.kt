@@ -10,6 +10,7 @@ import com.eventmanager.app.ui.components.admin.barEnter
 import com.eventmanager.app.ui.components.admin.barExit
 import com.eventmanager.app.ui.components.admin.fadeThrough
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -920,15 +921,8 @@ private fun TopBarLayout(
 
 @Composable
 private fun Title(modifier: Modifier = Modifier) {
-    Text(
-        stringResource(Res.string.onboarding_title),
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
-    )
+    // The title every admin page has: same size and weight as Bénévoles or Shifts.
+    com.eventmanager.app.ui.components.admin.AdminPageTitle(stringResource(Res.string.onboarding_title), modifier)
 }
 
 @Composable
@@ -963,7 +957,8 @@ internal fun SearchPill(query: String, onQuery: (String) -> Unit, modifier: Modi
                     .fillMaxWidth()
                     .height(40.dp)
                     .clip(CircleShape)
-                    .background(scheme.surfaceContainerHigh)
+                    .background(com.eventmanager.app.ui.components.admin.adminFieldColor())
+                    .border(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor(), CircleShape)
                     .padding(start = 14.dp, end = if (query.isEmpty()) 14.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1059,7 +1054,8 @@ private fun Footer(compact: Boolean, archiveCount: Int, activeCount: Int, onArch
             modifier = Modifier
                 .heightIn(min = 40.dp)
                 .clip(CircleShape)
-                .background(scheme.surfaceContainerLow)
+                .background(com.eventmanager.app.ui.components.admin.adminCardColor())
+                .border(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor(), CircleShape)
                 .clickable(role = Role.Button, onClick = onArchives)
                 .padding(start = 10.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

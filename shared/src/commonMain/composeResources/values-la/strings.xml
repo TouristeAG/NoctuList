@@ -112,6 +112,8 @@
     <string name="keep_screen_on_on_tooltip">Scrinium semper accensum</string>
     <string name="keep_screen_on_off_tooltip">Scrinium accensum tene</string>
     <string name="clear_app_cache">Vider cache applicationis</string>
+    <string name="maintenance_clear_action">Vacua</string>
+    <string name="maintenance_reset_action">Restitue</string>
     <string name="app_cache_cleared">Cache applicationem data purgare. Obitus et claves conservatae sunt.</string>
     <string name="factory_reset_title">Restitutio ad officinam</string>
     <string name="factory_reset_description">Omnia localia data, status et claves delere, deinde setup wizard renovare</string>
@@ -397,6 +399,8 @@
     <string name="pos_negative_balance_message">Buffer crediti emptionis usus est. Saldo rationis nunc %1$s est.</string>
     <string name="pos_title">POS</string>
     <string name="pos_welcome_button">POS</string>
+    <string name="cloakroom_background_animation_title">Fundus vestiarii</string>
+    <string name="cloakroom_background_animation_description">Elige animatum background ad vestiarii screens solum</string>
     <string name="pos_background_animation_title">Fundus POS</string>
     <string name="pos_background_animation_description">Elige animatum background ad POS screens solum</string>
     <string name="pos_scan_customer">Scande chartam vel QR</string>
@@ -707,6 +711,7 @@
     <string name="admin_auth_incomplete_roster_message">Sodales inventi sunt, sed nullus administrator adhuc apparet. Hoc plerumque significat synchronizationem nondum perfectam esse. Synchronizationem iterum incipe antequam novum administratorem crees.</string>
     <string name="admin_auth_ready">Ostende tibi NFC signum vel scan vestri QR code</string>
     <string name="admin_auth_scan_qr">Scanner codex QR</string>
+    <string name="admin_auth_or">vel</string>
     <string name="admin_auth_granted">salve, %1$s ! Fusce ut obvius dedit</string>
     <string name="admin_auth_denied">%1$s non habet accessum admin</string>
     <string name="admin_auth_not_found">Non matching profiles invenerunt</string>
@@ -1798,6 +1803,16 @@
     
     <!-- Activity Status -->
     <string name="activity_status_never_worked">Numquam laboravi</string>
+    <string name="activity_active_label">Activi</string>
+    <string name="activity_inactive_label">Inertes</string>
+    <string name="activity_today">Hodie</string>
+    <string name="activity_yesterday">Heri</string>
+    <string name="activity_days_ago">Ante %1$d dies</string>
+    <string name="activity_one_month_ago">Ante 1 mensem</string>
+    <string name="activity_months_ago">Ante %1$d menses</string>
+    <string name="activity_one_year_ago">Ante 1 annum</string>
+    <string name="activity_years_ago">Ante %1$d annos</string>
+    <string name="cleanup_to_delete_count">Delebuntur (%1$d)</string>
     <string name="activity_status_active_today">Activus (hodie)</string>
     <string name="activity_status_active_days_ago">Activus (il y a %1$d dies)</string>
     <string name="activity_status_active_months_ago">Activus (il y a %1$d menses)</string>
@@ -3215,6 +3230,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="cloakroom_no_numbers">Nulli numeri huic loco adhuc.</string>
     <string name="cloakroom_inventory_description">Omnes chartas lege ut absentes invenias</string>
     <string name="cloakroom_inventory_hint">Quamque chartam semel admove</string>
+    <string name="cloakroom_nfc_off">NFC exstinctum</string>
+    <string name="cloakroom_inventory_of">ex %1$d</string>
     <string name="cloakroom_filter_all">Omnes</string>
     <string name="cloakroom_filter_with_card">Cum charta</string>
     <string name="cloakroom_filter_lost">Amissi</string>

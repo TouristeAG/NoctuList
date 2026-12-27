@@ -112,6 +112,8 @@
     <string name="keep_screen_on_on_tooltip">Screen stays on</string>
     <string name="keep_screen_on_off_tooltip">Keep screen on</string>
     <string name="clear_app_cache">Clear App Cache</string>
+    <string name="maintenance_clear_action">Clear</string>
+    <string name="maintenance_reset_action">Reset</string>
     <string name="app_cache_cleared">App data cache cleared. Settings and keys were kept.</string>
     <string name="factory_reset_title">Factory reset</string>
     <string name="factory_reset_description">Delete all local data, settings, and credentials, then restart the setup wizard</string>
@@ -397,6 +399,8 @@
     <string name="pos_negative_balance_message">The purchase credit buffer was used. The account balance is now %1$s.</string>
     <string name="pos_title">POS</string>
     <string name="pos_welcome_button">POS</string>
+    <string name="cloakroom_background_animation_title">Cloakroom background</string>
+    <string name="cloakroom_background_animation_description">Choose a background animation for the cloakroom screens only</string>
     <string name="pos_background_animation_title">POS background</string>
     <string name="pos_background_animation_description">Choose a background animation for POS screens only</string>
     <string name="pos_scan_customer">Scan card or QR code</string>
@@ -707,6 +711,7 @@
     <string name="admin_auth_incomplete_roster_message">Members were found but no administrator is visible yet. This usually means sync is incomplete. Retry sync before creating a new administrator.</string>
     <string name="admin_auth_ready">Hold your NFC badge near the device or scan your QR code</string>
     <string name="admin_auth_scan_qr">Scan QR Code</string>
+    <string name="admin_auth_or">or</string>
     <string name="admin_auth_granted">Welcome, %1$s! Admin access granted</string>
     <string name="admin_auth_denied">%1$s does not have admin access</string>
     <string name="admin_auth_not_found">No matching profile found</string>
@@ -1799,6 +1804,16 @@
     
     <!-- Activity Status -->
     <string name="activity_status_never_worked">Never worked</string>
+    <string name="activity_active_label">Active</string>
+    <string name="activity_inactive_label">Inactive</string>
+    <string name="activity_today">Today</string>
+    <string name="activity_yesterday">Yesterday</string>
+    <string name="activity_days_ago">%1$d days ago</string>
+    <string name="activity_one_month_ago">1 month ago</string>
+    <string name="activity_months_ago">%1$d months ago</string>
+    <string name="activity_one_year_ago">1 year ago</string>
+    <string name="activity_years_ago">%1$d years ago</string>
+    <string name="cleanup_to_delete_count">Will be deleted (%1$d)</string>
     <string name="activity_status_active_today">Active (today)</string>
     <string name="activity_status_active_days_ago">Active (%1$d days ago)</string>
     <string name="activity_status_active_months_ago">Active (%1$d months ago)</string>
@@ -3201,6 +3216,8 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="cloakroom_no_numbers">No numbers for this venue yet.</string>
     <string name="cloakroom_inventory_description">Scan every card to find the missing ones</string>
     <string name="cloakroom_inventory_hint">Present each card once</string>
+    <string name="cloakroom_nfc_off">NFC off</string>
+    <string name="cloakroom_inventory_of">of %1$d</string>
     <string name="cloakroom_filter_all">All</string>
     <string name="cloakroom_filter_with_card">With a card</string>
     <string name="cloakroom_filter_lost">Lost</string>

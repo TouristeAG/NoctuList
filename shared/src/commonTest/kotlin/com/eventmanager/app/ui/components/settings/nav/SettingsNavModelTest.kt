@@ -131,7 +131,7 @@ class SettingsNavModelTest {
     fun reducedVariantsStayFlat() {
         val expected = mapOf(
             SettingsScreenVariant.CloakroomBasic to listOf(
-                SettingsPageId.Cloakroom, SettingsPageId.ExternalReader, SettingsPageId.Announcements,
+                SettingsPageId.Cloakroom, SettingsPageId.Appearance, SettingsPageId.ExternalReader, SettingsPageId.Announcements,
                 SettingsPageId.Localization, SettingsPageId.About,
             ),
             SettingsScreenVariant.PhotoBoothBasic to listOf(

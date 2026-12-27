@@ -25,6 +25,7 @@ enum class BackgroundAnimationSettingsTarget {
     Admin,
     Billeterie,
     Pos,
+    Cloakroom,
 }
 
 internal data class BackgroundLineColors(

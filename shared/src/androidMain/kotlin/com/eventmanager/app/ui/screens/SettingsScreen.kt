@@ -624,7 +624,8 @@ private fun SettingsPageSlot(
 
 private val AndroidKitPages = setOf(
     SettingsPageId.Sync, SettingsPageId.Online, SettingsPageId.Spaces,
-    SettingsPageId.PhotoBoothAdmin, SettingsPageId.Onboarding,
+    SettingsPageId.PhotoBoothAdmin, SettingsPageId.Onboarding, SettingsPageId.Maintenance,
+    SettingsPageId.Email,
 )
 
 /** Space between two category cards. Pages have no cards to separate. */
@@ -949,361 +950,356 @@ private fun EmailSettingsContent(
             )
         }
         
-        HorizontalDivider()
+        com.eventmanager.app.ui.components.settings.SettingsPageCard(spacing = 12.dp) {
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                tabLabels.forEachIndexed { index, label ->
+                    SegmentedButton(
+                        selected = selectedTabIndex == index,
+                        onClick = { selectedTabIndex = index },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = tabLabels.size),
+                        icon = {
+                            if (selectedTabIndex == index) {
+                                Icon(
+                                    imageVector = when (index) {
+                                        0 -> Icons.Default.VolunteerActivism
+                                        1 -> Icons.Default.Person
+                                        else -> Icons.Default.Groups
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    ) {
+                        Text(label)
+                    }
+                }
+            }
         
-        // Tab Row for Volunteer / Guest selection
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            tabLabels.forEachIndexed { index, label ->
-                SegmentedButton(
-                    selected = selectedTabIndex == index,
-                    onClick = { selectedTabIndex = index },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = tabLabels.size),
-                    icon = {
-                        if (selectedTabIndex == index) {
-                            Icon(
-                                imageVector = when (index) {
-                                    0 -> Icons.Default.VolunteerActivism
-                                    1 -> Icons.Default.Person
-                                    else -> Icons.Default.Groups
-                                },
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+            // Tab-specific content
+            if (selectedTabIndex == 0) {
+                // Volunteer Email Settings
+                VolunteerEmailFields(
+                    header = volunteerHeader,
+                    onHeaderChange = {
+                        volunteerHeader = it
+                        debouncedSave { settingsManager.saveEmailHeader(it) }
+                    },
+                    subject = volunteerSubject,
+                    onSubjectChange = { 
+                        volunteerSubject = it
+                        debouncedSave { settingsManager.saveEmailSubject(it) }
+                    },
+                    contentBefore = volunteerContentBefore,
+                    onContentBeforeChange = { 
+                        volunteerContentBefore = it
+                        debouncedSave { settingsManager.saveEmailContentBefore(it) }
+                    },
+                    includeQr = volunteerIncludeQr,
+                    onIncludeQrChange = {
+                        if (!editable) return@VolunteerEmailFields
+                        volunteerIncludeQr = it
+                        settingsManager.setEmailIncludeQrEnabled(it)
+                        onSyncedSettingChanged()
+                    },
+                    contentAfter = volunteerContentAfter,
+                    onContentAfterChange = { 
+                        volunteerContentAfter = it
+                        debouncedSave { settingsManager.saveEmailContentAfter(it) }
+                    },
+                    strings = strings,
+                    enabled = editable,
+                )
+            } else if (selectedTabIndex == 2) {
+                // Grouped guest list: one mail carrying every temporary guest's QR code
+                GuestEmailFields(
+                    header = tempHeader,
+                    onHeaderChange = {
+                        tempHeader = it
+                        debouncedSave { settingsManager.saveTemporaryGuestEmailHeader(it) }
+                    },
+                    subject = tempSubject,
+                    onSubjectChange = {
+                        tempSubject = it
+                        debouncedSave { settingsManager.saveTemporaryGuestEmailSubject(it) }
+                    },
+                    contentBefore = tempContentBefore,
+                    onContentBeforeChange = {
+                        tempContentBefore = it
+                        debouncedSave { settingsManager.saveTemporaryGuestEmailContentBefore(it) }
+                    },
+                    includeQr = tempIncludeQr,
+                    onIncludeQrChange = {
+                        if (!editable) return@GuestEmailFields
+                        tempIncludeQr = it
+                        settingsManager.setTemporaryGuestEmailIncludeQrEnabled(it)
+                        onSyncedSettingChanged()
+                    },
+                    contentAfter = tempContentAfter,
+                    onContentAfterChange = {
+                        tempContentAfter = it
+                        debouncedSave { settingsManager.saveTemporaryGuestEmailContentAfter(it) }
+                    },
+                    strings = strings,
+                    enabled = editable,
+                )
+            } else {
+                // Guest Email Settings
+                GuestEmailFields(
+                    header = guestHeader,
+                    onHeaderChange = {
+                        guestHeader = it
+                        debouncedSave { settingsManager.saveGuestEmailHeader(it) }
+                    },
+                    subject = guestSubject,
+                    onSubjectChange = { 
+                        guestSubject = it
+                        debouncedSave { settingsManager.saveGuestEmailSubject(it) }
+                    },
+                    contentBefore = guestContentBefore,
+                    onContentBeforeChange = { 
+                        guestContentBefore = it
+                        debouncedSave { settingsManager.saveGuestEmailContentBefore(it) }
+                    },
+                    includeQr = guestIncludeQr,
+                    onIncludeQrChange = {
+                        if (!editable) return@GuestEmailFields
+                        guestIncludeQr = it
+                        settingsManager.setGuestEmailIncludeQrEnabled(it)
+                        onSyncedSettingChanged()
+                    },
+                    contentAfter = guestContentAfter,
+                    onContentAfterChange = { 
+                        guestContentAfter = it
+                        debouncedSave { settingsManager.saveGuestEmailContentAfter(it) }
+                    },
+                    strings = strings,
+                    enabled = editable,
+                )
+            }
+            SettingsOutlinedButton(
+                onClick = {
+                    if (!editable) return@SettingsOutlinedButton
+                    if (selectedTabIndex == 0) {
+                        volunteerHeader = strings.headerDefault
+                        volunteerSubject = strings.subjectDefault
+                        volunteerContentBefore = strings.contentBeforeDefault
+                        volunteerIncludeQr = true
+                        volunteerContentAfter = strings.contentAfterDefault
+                    
+                        coroutineScope.launch {
+                            settingsManager.saveEmailHeader(volunteerHeader)
+                            settingsManager.saveEmailSubject(volunteerSubject)
+                            settingsManager.saveEmailContentBefore(volunteerContentBefore)
+                            settingsManager.setEmailIncludeQrEnabled(volunteerIncludeQr)
+                            settingsManager.saveEmailContentAfter(volunteerContentAfter)
+                            onSyncedSettingChanged()
+                        }
+                    } else if (selectedTabIndex == 2) {
+                        tempHeader = tempStrings.headerDefault
+                        tempSubject = tempStrings.subjectDefault
+                        tempContentBefore = tempStrings.contentBeforeDefault
+                        tempIncludeQr = true
+                        tempContentAfter = tempStrings.contentAfterDefault
+
+                        coroutineScope.launch {
+                            settingsManager.saveTemporaryGuestEmailHeader(tempHeader)
+                            settingsManager.saveTemporaryGuestEmailSubject(tempSubject)
+                            settingsManager.saveTemporaryGuestEmailContentBefore(tempContentBefore)
+                            settingsManager.setTemporaryGuestEmailIncludeQrEnabled(tempIncludeQr)
+                            settingsManager.saveTemporaryGuestEmailContentAfter(tempContentAfter)
+                            onSyncedSettingChanged()
+                        }
+                    } else {
+                        guestHeader = guestStrings.headerDefault
+                        guestSubject = guestStrings.subjectDefault
+                        guestContentBefore = guestStrings.contentBeforeDefault
+                        guestIncludeQr = true
+                        guestContentAfter = guestStrings.contentAfterDefault
+                    
+                        coroutineScope.launch {
+                            settingsManager.saveGuestEmailHeader(guestHeader)
+                            settingsManager.saveGuestEmailSubject(guestSubject)
+                            settingsManager.saveGuestEmailContentBefore(guestContentBefore)
+                            settingsManager.setGuestEmailIncludeQrEnabled(guestIncludeQr)
+                            settingsManager.saveGuestEmailContentAfter(guestContentAfter)
+                            onSyncedSettingChanged()
+                        }
+                    }
+                },
+                modifier = Modifier.align(Alignment.End),
+                enabled = editable,
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(strings.resetDefaults + " (${tabLabels[selectedTabIndex]})")
+            }
+        }
+
+        com.eventmanager.app.ui.components.settings.SettingsPageCard(spacing = 12.dp) {
+            // Shared Settings Header
+            Text(
+                text = context.getString(R.string.email_shared_settings_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = context.getString(R.string.email_shared_settings_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        
+            // Signature (shared). Left equal to the association name, that name signs the emails.
+            SettingsTextField(
+                value = emailSignature,
+                onValueChange = { value ->
+                    val association = emailAssociationName.trim()
+                    val tracks = value.isBlank() || value.trim() == association
+                    signatureTracksAssociation = tracks
+                    emailSignature = if (value.isBlank()) association.ifBlank { strings.signatureDefault } else value
+                    debouncedSave {
+                        settingsManager.saveEmailSignature(if (tracks) "" else value)
+                    }
+                },
+                label = { Text(strings.signatureLabel) },
+                placeholder = { Text(strings.signatureHint) },
+                supportingText = { Text(context.getString(R.string.email_signature_description)) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                maxLines = 4,
+                enabled = editable,
+                leadingIcon = { Icon(Icons.Default.Create, contentDescription = null) }
+            )
+
+            SettingsTextField(
+                value = emailAssociationName,
+                onValueChange = { value ->
+                    val previous = emailAssociationName
+                    emailAssociationName = value
+                    val follows = signatureTracksAssociation || emailSignature.trim() == previous.trim()
+                    if (follows) {
+                        signatureTracksAssociation = true
+                        emailSignature = value.ifBlank { strings.signatureDefault }
+                    }
+                    debouncedSave {
+                        settingsManager.saveEmailAssociationName(value)
+                        if (follows) settingsManager.saveEmailSignature("")
+                    }
+                },
+                label = { Text(strings.associationNameLabel) },
+                placeholder = { Text(strings.associationNameHint) },
+                supportingText = { Text(strings.associationNameDescription) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = editable,
+                leadingIcon = { Icon(Icons.Default.Business, contentDescription = null) }
+            )
+        
+            HorizontalDivider()
+
+            // Digital Wallet Pass Toggle (shared)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = strings.includeDigitalWalletPassLabel,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = strings.includeDigitalWalletPassDescription,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = emailIncludeDigitalWalletPass,
+                    onCheckedChange = {
+                        if (!editable) return@Switch
+                        emailIncludeDigitalWalletPass = it
+                        settingsManager.setEmailIncludeDigitalWalletPassEnabled(it)
+                    },
+                    enabled = editable,
+                )
+            }
+
+            HorizontalDivider()
+
+            // Include Logo Toggle (shared)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = strings.includeLogoLabel,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = strings.includeLogoDescription,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = emailIncludeLogo,
+                    onCheckedChange = {
+                        if (!editable) return@Switch
+                        emailIncludeLogo = it
+                        settingsManager.setEmailIncludeLogoEnabled(it)
+                    },
+                    enabled = editable,
+                )
+            }
+        
+            if (emailIncludeLogo && emailLogoUri.isEmpty()) {
+                Text(
+                    text = context.getString(R.string.email_logo_missing_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
+            HorizontalDivider()
+        
+            // Gmail OAuth Authentication Section
+            SettingsCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = com.eventmanager.app.ui.components.admin.AdminShapes.tile,
+                colors = CardDefaults.cardColors(containerColor = com.eventmanager.app.ui.components.admin.adminFieldColor(), contentColor = MaterialTheme.colorScheme.onSurface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = context.getString(R.string.email_gmail_auth_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = context.getString(R.string.email_gmail_auth_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                ) {
-                    Text(label)
-                }
-            }
-        }
-        
-        // Tab-specific content
-        if (selectedTabIndex == 0) {
-            // Volunteer Email Settings
-            VolunteerEmailFields(
-                header = volunteerHeader,
-                onHeaderChange = {
-                    volunteerHeader = it
-                    debouncedSave { settingsManager.saveEmailHeader(it) }
-                },
-                subject = volunteerSubject,
-                onSubjectChange = { 
-                    volunteerSubject = it
-                    debouncedSave { settingsManager.saveEmailSubject(it) }
-                },
-                contentBefore = volunteerContentBefore,
-                onContentBeforeChange = { 
-                    volunteerContentBefore = it
-                    debouncedSave { settingsManager.saveEmailContentBefore(it) }
-                },
-                includeQr = volunteerIncludeQr,
-                onIncludeQrChange = {
-                    if (!editable) return@VolunteerEmailFields
-                    volunteerIncludeQr = it
-                    settingsManager.setEmailIncludeQrEnabled(it)
-                    onSyncedSettingChanged()
-                },
-                contentAfter = volunteerContentAfter,
-                onContentAfterChange = { 
-                    volunteerContentAfter = it
-                    debouncedSave { settingsManager.saveEmailContentAfter(it) }
-                },
-                strings = strings,
-                enabled = editable,
-            )
-        } else if (selectedTabIndex == 2) {
-            // Grouped guest list: one mail carrying every temporary guest's QR code
-            GuestEmailFields(
-                header = tempHeader,
-                onHeaderChange = {
-                    tempHeader = it
-                    debouncedSave { settingsManager.saveTemporaryGuestEmailHeader(it) }
-                },
-                subject = tempSubject,
-                onSubjectChange = {
-                    tempSubject = it
-                    debouncedSave { settingsManager.saveTemporaryGuestEmailSubject(it) }
-                },
-                contentBefore = tempContentBefore,
-                onContentBeforeChange = {
-                    tempContentBefore = it
-                    debouncedSave { settingsManager.saveTemporaryGuestEmailContentBefore(it) }
-                },
-                includeQr = tempIncludeQr,
-                onIncludeQrChange = {
-                    if (!editable) return@GuestEmailFields
-                    tempIncludeQr = it
-                    settingsManager.setTemporaryGuestEmailIncludeQrEnabled(it)
-                    onSyncedSettingChanged()
-                },
-                contentAfter = tempContentAfter,
-                onContentAfterChange = {
-                    tempContentAfter = it
-                    debouncedSave { settingsManager.saveTemporaryGuestEmailContentAfter(it) }
-                },
-                strings = strings,
-                enabled = editable,
-            )
-        } else {
-            // Guest Email Settings
-            GuestEmailFields(
-                header = guestHeader,
-                onHeaderChange = {
-                    guestHeader = it
-                    debouncedSave { settingsManager.saveGuestEmailHeader(it) }
-                },
-                subject = guestSubject,
-                onSubjectChange = { 
-                    guestSubject = it
-                    debouncedSave { settingsManager.saveGuestEmailSubject(it) }
-                },
-                contentBefore = guestContentBefore,
-                onContentBeforeChange = { 
-                    guestContentBefore = it
-                    debouncedSave { settingsManager.saveGuestEmailContentBefore(it) }
-                },
-                includeQr = guestIncludeQr,
-                onIncludeQrChange = {
-                    if (!editable) return@GuestEmailFields
-                    guestIncludeQr = it
-                    settingsManager.setGuestEmailIncludeQrEnabled(it)
-                    onSyncedSettingChanged()
-                },
-                contentAfter = guestContentAfter,
-                onContentAfterChange = { 
-                    guestContentAfter = it
-                    debouncedSave { settingsManager.saveGuestEmailContentAfter(it) }
-                },
-                strings = strings,
-                enabled = editable,
-            )
-        }
-        
-        HorizontalDivider()
-        
-        // Shared Settings Header
-        Text(
-            text = context.getString(R.string.email_shared_settings_title),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
-            text = context.getString(R.string.email_shared_settings_description),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        
-        // Signature (shared). Left equal to the association name, that name signs the emails.
-        SettingsTextField(
-            value = emailSignature,
-            onValueChange = { value ->
-                val association = emailAssociationName.trim()
-                val tracks = value.isBlank() || value.trim() == association
-                signatureTracksAssociation = tracks
-                emailSignature = if (value.isBlank()) association.ifBlank { strings.signatureDefault } else value
-                debouncedSave {
-                    settingsManager.saveEmailSignature(if (tracks) "" else value)
-                }
-            },
-            label = { Text(strings.signatureLabel) },
-            placeholder = { Text(strings.signatureHint) },
-            supportingText = { Text(context.getString(R.string.email_signature_description)) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            maxLines = 4,
-            enabled = editable,
-            leadingIcon = { Icon(Icons.Default.Create, contentDescription = null) }
-        )
-
-        SettingsTextField(
-            value = emailAssociationName,
-            onValueChange = { value ->
-                val previous = emailAssociationName
-                emailAssociationName = value
-                val follows = signatureTracksAssociation || emailSignature.trim() == previous.trim()
-                if (follows) {
-                    signatureTracksAssociation = true
-                    emailSignature = value.ifBlank { strings.signatureDefault }
-                }
-                debouncedSave {
-                    settingsManager.saveEmailAssociationName(value)
-                    if (follows) settingsManager.saveEmailSignature("")
-                }
-            },
-            label = { Text(strings.associationNameLabel) },
-            placeholder = { Text(strings.associationNameHint) },
-            supportingText = { Text(strings.associationNameDescription) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            enabled = editable,
-            leadingIcon = { Icon(Icons.Default.Business, contentDescription = null) }
-        )
-        
-        HorizontalDivider()
-
-        // Digital Wallet Pass Toggle (shared)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = strings.includeDigitalWalletPassLabel,
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Text(
-                    text = strings.includeDigitalWalletPassDescription,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Switch(
-                checked = emailIncludeDigitalWalletPass,
-                onCheckedChange = {
-                    if (!editable) return@Switch
-                    emailIncludeDigitalWalletPass = it
-                    settingsManager.setEmailIncludeDigitalWalletPassEnabled(it)
-                },
-                enabled = editable,
-            )
-        }
-
-        HorizontalDivider()
-
-        // Include Logo Toggle (shared)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = strings.includeLogoLabel,
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Text(
-                    text = strings.includeLogoDescription,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Switch(
-                checked = emailIncludeLogo,
-                onCheckedChange = {
-                    if (!editable) return@Switch
-                    emailIncludeLogo = it
-                    settingsManager.setEmailIncludeLogoEnabled(it)
-                },
-                enabled = editable,
-            )
-        }
-        
-        if (emailIncludeLogo && emailLogoUri.isEmpty()) {
-            Text(
-                text = context.getString(R.string.email_logo_missing_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-
-        HorizontalDivider()
-        
-        // Gmail OAuth Authentication Section
-        SettingsCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = com.eventmanager.app.ui.components.admin.AdminShapes.tile,
-            colors = CardDefaults.cardColors(containerColor = com.eventmanager.app.ui.components.admin.adminFieldColor(), contentColor = MaterialTheme.colorScheme.onSurface)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = context.getString(R.string.email_gmail_auth_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = context.getString(R.string.email_gmail_auth_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
                 
-                // Gmail Auth Status and Actions
-                GmailAuthSection(settingsManager, context)
-            }
-        }
-        
-        HorizontalDivider()
-        
-        // Reset to Defaults Button - resets current tab only
-        SettingsOutlinedButton(
-            onClick = {
-                if (!editable) return@SettingsOutlinedButton
-                if (selectedTabIndex == 0) {
-                    volunteerHeader = strings.headerDefault
-                    volunteerSubject = strings.subjectDefault
-                    volunteerContentBefore = strings.contentBeforeDefault
-                    volunteerIncludeQr = true
-                    volunteerContentAfter = strings.contentAfterDefault
-                    
-                    coroutineScope.launch {
-                        settingsManager.saveEmailHeader(volunteerHeader)
-                        settingsManager.saveEmailSubject(volunteerSubject)
-                        settingsManager.saveEmailContentBefore(volunteerContentBefore)
-                        settingsManager.setEmailIncludeQrEnabled(volunteerIncludeQr)
-                        settingsManager.saveEmailContentAfter(volunteerContentAfter)
-                        onSyncedSettingChanged()
-                    }
-                } else if (selectedTabIndex == 2) {
-                    tempHeader = tempStrings.headerDefault
-                    tempSubject = tempStrings.subjectDefault
-                    tempContentBefore = tempStrings.contentBeforeDefault
-                    tempIncludeQr = true
-                    tempContentAfter = tempStrings.contentAfterDefault
-
-                    coroutineScope.launch {
-                        settingsManager.saveTemporaryGuestEmailHeader(tempHeader)
-                        settingsManager.saveTemporaryGuestEmailSubject(tempSubject)
-                        settingsManager.saveTemporaryGuestEmailContentBefore(tempContentBefore)
-                        settingsManager.setTemporaryGuestEmailIncludeQrEnabled(tempIncludeQr)
-                        settingsManager.saveTemporaryGuestEmailContentAfter(tempContentAfter)
-                        onSyncedSettingChanged()
-                    }
-                } else {
-                    guestHeader = guestStrings.headerDefault
-                    guestSubject = guestStrings.subjectDefault
-                    guestContentBefore = guestStrings.contentBeforeDefault
-                    guestIncludeQr = true
-                    guestContentAfter = guestStrings.contentAfterDefault
-                    
-                    coroutineScope.launch {
-                        settingsManager.saveGuestEmailHeader(guestHeader)
-                        settingsManager.saveGuestEmailSubject(guestSubject)
-                        settingsManager.saveGuestEmailContentBefore(guestContentBefore)
-                        settingsManager.setGuestEmailIncludeQrEnabled(guestIncludeQr)
-                        settingsManager.saveGuestEmailContentAfter(guestContentAfter)
-                        onSyncedSettingChanged()
-                    }
+                    // Gmail Auth Status and Actions
+                    GmailAuthSection(settingsManager, context)
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = editable,
-        ) {
-            Icon(Icons.Default.Refresh, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(strings.resetDefaults + " (${tabLabels[selectedTabIndex]})")
+            }
         }
     }
 }
@@ -2294,6 +2290,76 @@ actual fun SettingsScreen(
                 )
                 Spacer(modifier = Modifier.height(24.dp))
             }
+                }
+}
+
+        if (variant == SettingsScreenVariant.CloakroomBasic && shownTarget?.page == SettingsPageId.Appearance) {
+        com.eventmanager.app.ui.components.settings.SettingsPageCard(modifier = Modifier.padding(bottom = 16.dp)) {
+            var cloakroomTheme by remember { mutableStateOf(ThemeMode.fromString(settingsManager.getThemeMode())) }
+            val refreshCloakroomTheme = {
+                settingsManager.markSkipNextStartupSync()
+                AppAppearanceState.notifyThemeAppearanceChanged(settingsManager.getThemeMode())
+                (context as? android.app.Activity)?.recreate()
+            }
+            ThemeModePicker(
+                selectedMode = cloakroomTheme,
+                onSelect = { mode ->
+                    if (cloakroomTheme != mode) {
+                        cloakroomTheme = mode
+                        settingsManager.saveThemeMode(mode.value)
+                        refreshCloakroomTheme()
+                    }
+                },
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            var cloakroomColorTheme by remember { mutableStateOf(settingsManager.getColorTheme().let { if (it == "custom") "system" else it }) }
+            ColorThemePicker(
+                selectedThemeKey = cloakroomColorTheme,
+                previewDark = when (cloakroomTheme) {
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.DARK -> true
+                    ThemeMode.DEFAULT -> isSystemInDarkTheme()
+                },
+                onSelect = { key ->
+                    if (cloakroomColorTheme != key) {
+                        cloakroomColorTheme = key
+                        settingsManager.saveColorTheme(key)
+                        refreshCloakroomTheme()
+                    }
+                },
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            BackgroundAnimationSettingsSection(
+                settingsManager = settingsManager,
+                isDesktop = false,
+                target = BackgroundAnimationSettingsTarget.Cloakroom,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                var cloakroomAnimations by remember { mutableStateOf(settingsManager.isPageAnimationsEnabled()) }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = context.getString(R.string.page_animations_title),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = context.getString(R.string.page_animations_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = cloakroomAnimations,
+                    onCheckedChange = {
+                        cloakroomAnimations = it
+                        AppAppearanceState.setAnimations(settingsManager, it)
+                    }
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
                 }
 }
 
@@ -4219,72 +4285,15 @@ actual fun SettingsScreen(
                 settingsManager.setCategoryMaintenanceExpanded(showMaintenanceSettings)
             }
         ) {
-            PagedAnchorHeader(SettingsChildId.MaintenanceVolunteers)
-            // View Active Volunteers Button
-            SettingsButton(
-                onClick = { showActiveVolunteersDialog = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.People, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(context.getString(R.string.view_active_volunteers))
-            }
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            // Cleanup Inactive Volunteers Button
-            SettingsButton(
-                onClick = { showCleanupDialog = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.Delete, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(context.getString(R.string.cleanup_inactive_volunteers))
-            }
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            PagedAnchorHeader(SettingsChildId.MaintenanceUpdates)
-            // Check for updates
-            SettingsButton(
-                onClick = {
+            com.eventmanager.app.ui.components.settings.MaintenanceSettingsContent(
+                onShowActivity = { showActiveVolunteersDialog = true },
+                onCleanup = { showCleanupDialog = true },
+                onCheckUpdates = {
                     viewModel.checkForAppUpdates()
                     showUpdateResultDialog = true
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-            ) {
-                Icon(Icons.Default.SystemUpdate, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(context.getString(R.string.check_for_updates))
-            }
-            
-            // Change update sources link
-            TextButton(
-                onClick = { showUpdateSourcesDialog = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                contentPadding = PaddingValues(vertical = 4.dp)
-            ) {
-                Icon(
-                    Icons.Default.Settings,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = context.getString(R.string.change_update_sources),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(8.dp))
-
-            PagedAnchorHeader(SettingsChildId.MaintenanceReset)
-            // Clear Cache Button
-            SettingsOutlinedButton(
-                onClick = { 
+                onUpdateSources = { showUpdateSourcesDialog = true },
+                onClearCache = {
                     // Clear app data cache (database contents) but keep settings and key file
                     viewModel.clearAppData()
                     android.widget.Toast.makeText(
@@ -4293,17 +4302,7 @@ actual fun SettingsScreen(
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                 },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.Clear, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(context.getString(R.string.clear_app_cache))
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            FactoryResetSettingsSection(
-                onResetClick = { showFactoryResetDialog = true },
+                onFactoryReset = { showFactoryResetDialog = true },
             )
         }
         

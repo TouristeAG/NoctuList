@@ -59,6 +59,8 @@ import com.eventmanager.app.resources.billeterie_background_animation_descriptio
 import com.eventmanager.app.resources.billeterie_background_animation_title
 import com.eventmanager.app.resources.pos_background_animation_description
 import com.eventmanager.app.resources.pos_background_animation_title
+import com.eventmanager.app.resources.cloakroom_background_animation_title
+import com.eventmanager.app.resources.cloakroom_background_animation_description
 import com.eventmanager.app.resources.background_animation_arches
 import com.eventmanager.app.resources.background_animation_low_performance_warning
 import com.eventmanager.app.resources.background_animation_none
@@ -114,6 +116,7 @@ fun BackgroundAnimationSettingsSection(
         when (target) {
             BackgroundAnimationSettingsTarget.Admin -> settingsManager.getBackgroundAnimationStyle()
             BackgroundAnimationSettingsTarget.Billeterie -> settingsManager.getBilleterieBackgroundAnimationStyle()
+            BackgroundAnimationSettingsTarget.Cloakroom -> settingsManager.getCloakroomBackgroundAnimationStyle()
             BackgroundAnimationSettingsTarget.Pos -> settingsManager.getPosBackgroundAnimationStyle()
         }
     }
@@ -121,6 +124,7 @@ fun BackgroundAnimationSettingsSection(
         when (target) {
             BackgroundAnimationSettingsTarget.Admin -> settingsManager.setBackgroundAnimationStyle(style)
             BackgroundAnimationSettingsTarget.Billeterie -> settingsManager.setBilleterieBackgroundAnimationStyle(style)
+            BackgroundAnimationSettingsTarget.Cloakroom -> settingsManager.setCloakroomBackgroundAnimationStyle(style)
             BackgroundAnimationSettingsTarget.Pos -> settingsManager.setPosBackgroundAnimationStyle(style)
         }
     }
@@ -128,6 +132,7 @@ fun BackgroundAnimationSettingsSection(
         when (target) {
             BackgroundAnimationSettingsTarget.Admin -> settingsManager.getBackgroundAnimationOpacity()
             BackgroundAnimationSettingsTarget.Billeterie -> settingsManager.getBilleterieBackgroundAnimationOpacity()
+            BackgroundAnimationSettingsTarget.Cloakroom -> settingsManager.getCloakroomBackgroundAnimationOpacity()
             BackgroundAnimationSettingsTarget.Pos -> settingsManager.getPosBackgroundAnimationOpacity()
         }
     }
@@ -135,6 +140,7 @@ fun BackgroundAnimationSettingsSection(
         when (target) {
             BackgroundAnimationSettingsTarget.Admin -> settingsManager.setBackgroundAnimationOpacity(opacity)
             BackgroundAnimationSettingsTarget.Billeterie -> settingsManager.setBilleterieBackgroundAnimationOpacity(opacity)
+            BackgroundAnimationSettingsTarget.Cloakroom -> settingsManager.setCloakroomBackgroundAnimationOpacity(opacity)
             BackgroundAnimationSettingsTarget.Pos -> settingsManager.setPosBackgroundAnimationOpacity(opacity)
         }
     }
@@ -151,6 +157,7 @@ fun BackgroundAnimationSettingsSection(
                     when (target) {
                         BackgroundAnimationSettingsTarget.Billeterie -> Res.string.billeterie_background_animation_title
                         BackgroundAnimationSettingsTarget.Pos -> Res.string.pos_background_animation_title
+                        BackgroundAnimationSettingsTarget.Cloakroom -> Res.string.cloakroom_background_animation_title
                         BackgroundAnimationSettingsTarget.Admin -> Res.string.animated_background_title
                     }
                 ),
@@ -161,6 +168,7 @@ fun BackgroundAnimationSettingsSection(
                     when (target) {
                         BackgroundAnimationSettingsTarget.Billeterie -> Res.string.billeterie_background_animation_description
                         BackgroundAnimationSettingsTarget.Pos -> Res.string.pos_background_animation_description
+                        BackgroundAnimationSettingsTarget.Cloakroom -> Res.string.cloakroom_background_animation_description
                         BackgroundAnimationSettingsTarget.Admin -> Res.string.animated_background_description
                     }
                 ),

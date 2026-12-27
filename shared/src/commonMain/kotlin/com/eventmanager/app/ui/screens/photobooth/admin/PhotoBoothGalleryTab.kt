@@ -470,7 +470,7 @@ private fun SelectionBar(
             Text(stringResource(Res.string.photobooth_admin_create_link), maxLines = 1)
         }
     }
-    Surface(shape = RoundedCornerShape(16.dp), color = colors.secondaryContainer, contentColor = colors.onSecondaryContainer) {
+    Surface(shape = com.eventmanager.app.ui.components.admin.AdminShapes.row, color = colors.secondaryContainer, contentColor = colors.onSecondaryContainer, shadowElevation = com.eventmanager.app.ui.components.admin.adminLift()) {
         Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = if (compact || tooMany) 12.dp else 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDone) {

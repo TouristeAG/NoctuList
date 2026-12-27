@@ -36,7 +36,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -184,7 +183,8 @@ internal fun RichDocTextField(state: RichTextState, model: RichDocEditorModel, m
                     model.activeCell = model.cellOf(state)
                 }
             },
-        textStyle = TextStyle(
+        // From the theme, so the editor writes in the app's Nunito like every other field.
+        textStyle = MaterialTheme.typography.bodyLarge.copy(
             fontSize = 16.sp,
             lineHeight = 1.45.em,
             color = colors.onSurface,

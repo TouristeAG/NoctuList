@@ -217,11 +217,13 @@ fun AdminDialog(
     dismissible: Boolean = true,
     showClose: Boolean = icon == null,
     scrollable: Boolean = true,
+    /** Drawn in the title row, before the close button, on a centred window only. */
+    headerTrailing: (@Composable (AdminDialogScope) -> Unit)? = null,
     actions: (@Composable AdminActionsScope.() -> Unit)? = null,
     content: @Composable AdminContentScope.() -> Unit = {},
 ) {
     val body: @Composable (AdminDialogScope) -> Unit = { scope ->
-        AdminDialogBody(scope, title, subtitle, icon, iconTone, leading, showClose && dismissible, scrollable, actions, content)
+        AdminDialogBody(scope, title, subtitle, icon, iconTone, leading, showClose && dismissible, scrollable, actions, content, headerTrailing)
     }
     if (adminUsesSheet()) {
         AdminSheetWindow(onDismissRequest, dismissible, modifier, body)
@@ -428,6 +430,7 @@ private fun AdminDialogBody(
     scrollable: Boolean,
     actions: (@Composable AdminActionsScope.() -> Unit)?,
     content: @Composable AdminContentScope.() -> Unit,
+    headerTrailing: (@Composable (AdminDialogScope) -> Unit)? = null,
 ) {
     val sheet = scope.isSheet
     val closeButton = showClose && !sheet
@@ -450,6 +453,7 @@ private fun AdminDialogBody(
                     leading?.invoke()
                     Box(Modifier.weight(1f)) { DialogTitle(title, subtitle) }
                 }
+                if (!sheet) headerTrailing?.invoke(scope)
                 if (closeButton) {
                     IconButton(onClick = { scope.close() }, modifier = Modifier.offset(y = if (icon != null) (-6).dp else 0.dp)) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))

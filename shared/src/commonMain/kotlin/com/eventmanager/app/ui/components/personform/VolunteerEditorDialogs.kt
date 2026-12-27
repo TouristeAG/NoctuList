@@ -10,20 +10,27 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
@@ -48,6 +55,8 @@ import com.eventmanager.app.resources.last_name_abbreviation
 import com.eventmanager.app.resources.last_name_abbreviation_placeholder
 import com.eventmanager.app.resources.phone_number
 import com.eventmanager.app.resources.portal_add_choice_link
+import com.eventmanager.app.resources.portal_create_access_toggle
+import com.eventmanager.app.resources.portal_create_access_toggle_desc
 import com.eventmanager.app.resources.remove_profile_photo
 import com.eventmanager.app.resources.remove_profile_photo_confirm
 import com.eventmanager.app.resources.save
@@ -58,7 +67,6 @@ import com.eventmanager.app.resources.ve_date_invalid
 import com.eventmanager.app.resources.ve_email_invalid
 import com.eventmanager.app.resources.ve_gender_optional
 import com.eventmanager.app.ui.components.BirthdayDatePicker
-import com.eventmanager.app.ui.components.PortalAccessToggleRow
 import com.eventmanager.app.ui.components.admin.AdminButtonKind
 import com.eventmanager.app.ui.components.admin.AdminConfirmDialog
 import com.eventmanager.app.ui.components.admin.AdminDialog
@@ -169,6 +177,10 @@ fun VolunteerAddDialog(
         title = stringResource(Res.string.add_volunteer),
         maxWidth = 820.dp,
         scrollable = false,
+        // The registration form sits next to the title, as in the mockup; on a phone it opens the body.
+        headerTrailing = if (onSendSignupForm != null) {
+            { scope -> SignupFormButton { scope.close(onSendSignupForm) } }
+        } else null,
         actions = {
             CancelAction()
             Action(
@@ -204,14 +216,7 @@ fun VolunteerAddDialog(
                     icon = Icons.Outlined.Email,
                 )
             }
-            if (sheet) {
-                link(Modifier.fillMaxWidth())
-            } else {
-                Row(Modifier.fillMaxWidth()) {
-                    Spacer(Modifier.weight(1f))
-                    link(Modifier)
-                }
-            }
+            if (sheet) link(Modifier.fillMaxWidth())
         }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 4.dp)) {
             VolunteerBody(
@@ -468,8 +473,45 @@ private fun PortalCard(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
         border = BorderStroke(1.dp, adminBorderColor()),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            PortalAccessToggleRow(checked = checked, onCheckedChange = onCheckedChange, enabled = true)
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    stringResource(Res.string.portal_create_access_toggle),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    stringResource(Res.string.portal_create_access_toggle_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
+    }
+}
+
+/** The tonal pill next to the title that sends the registration form instead. */
+@Composable
+private fun SignupFormButton(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = com.eventmanager.app.ui.components.admin.AdminShapes.pill,
+        color = scheme.primaryContainer.copy(alpha = 0.55f),
+        contentColor = scheme.onPrimaryContainer,
+    ) {
+        Row(
+            Modifier.height(40.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(Res.string.portal_add_choice_link), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

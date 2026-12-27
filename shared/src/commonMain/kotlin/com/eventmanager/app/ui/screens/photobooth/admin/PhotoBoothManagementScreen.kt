@@ -1,5 +1,10 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.eventmanager.app.photobooth.share.LinkMailResult
 import com.eventmanager.app.resources.photobooth_admin_hour_one
 import androidx.compose.foundation.background
@@ -173,30 +178,20 @@ internal fun PhotoBoothManagementContent(
     linksState: PhotoBoothLinksState = remember { PhotoBoothLinksState() },
 ) {
     val thumbnails = remember(storage) { ThumbnailCache(storage) }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(getResponsivePadding()),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val phone = maxWidth < com.eventmanager.app.ui.screens.cloakroom.CloakroomPhoneMaxWidth
+    Column(modifier = Modifier.fillMaxSize()) {
+        com.eventmanager.app.ui.screens.cloakroom.CloakroomPageHeader(
+            title = stringResource(Res.string.photobooth_admin_title),
+            onBack = onBack,
+            phone = phone,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(start = if (phone) 16.dp else 24.dp, end = if (phone) 16.dp else 24.dp, bottom = if (phone) 12.dp else 20.dp),
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(Res.string.back),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            Text(
-                text = stringResource(Res.string.photobooth_admin_title),
-                style = getResponsiveTypography(),
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Spacer(Modifier.height(getResponsiveSpacing()))
-
         when (access) {
             PhotoBoothAdminAccess.CHECKING -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -206,9 +201,18 @@ internal fun PhotoBoothManagementContent(
             }
             PhotoBoothAdminAccess.GRANTED -> {
                 var tab by rememberSaveable { mutableIntStateOf(initialTab) }
-                TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
-                    TabLabel(stringResource(Res.string.photobooth_admin_tab_photos), photos?.size, tab == 0) { tab = 0 }
-                    TabLabel(stringResource(Res.string.photobooth_admin_tab_links), links?.size, tab == 1) { tab = 1 }
+                Row(
+                    modifier = Modifier
+                        .then(if (phone) Modifier.fillMaxWidth() else Modifier)
+                        .selectableGroup()
+                        .clip(com.eventmanager.app.ui.components.admin.AdminShapes.pill)
+                        .background(com.eventmanager.app.ui.components.admin.adminFieldColor())
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val tabModifier = if (phone) Modifier.weight(1f) else Modifier
+                    TabLabel(stringResource(Res.string.photobooth_admin_tab_photos), photos?.size, tab == 0, tabModifier) { tab = 0 }
+                    TabLabel(stringResource(Res.string.photobooth_admin_tab_links), links?.size, tab == 1, tabModifier) { tab = 1 }
                 }
                 Spacer(Modifier.height(16.dp))
                 Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -238,32 +242,43 @@ internal fun PhotoBoothManagementContent(
                 }
             }
         }
+        }
+    }
     }
 }
 
 @Composable
-private fun TabLabel(text: String, count: Int?, selected: Boolean, onClick: () -> Unit) {
-    Tab(
-        selected = selected,
-        onClick = onClick,
-        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        text = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                if (count != null && count > 0) {
-                    Text(
-                        count.toString(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
-            }
-        },
-    )
+private fun TabLabel(text: String, count: Int?, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .clip(com.eventmanager.app.ui.components.admin.AdminShapes.pill)
+            .background(if (selected) colors.primary else Color.Transparent)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+        )
+        if (count != null && count > 0) {
+            Text(
+                count.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) colors.primary else colors.onSurfaceVariant,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (selected) colors.onPrimary else colors.surfaceContainerHighest)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+    }
 }
 
 @Composable

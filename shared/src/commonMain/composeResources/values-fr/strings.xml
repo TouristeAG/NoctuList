@@ -42,6 +42,8 @@
     <string name="pos_negative_balance_message">Le tampon de crédits a été utilisé. Le solde du compte est maintenant %1$s.</string>
     <string name="pos_title">POS</string>
     <string name="pos_welcome_button">POS</string>
+    <string name="cloakroom_background_animation_title">Arrière-plan Vestiaire</string>
+    <string name="cloakroom_background_animation_description">Choisissez un arrière-plan animé pour les écrans du Vestiaire uniquement</string>
     <string name="pos_background_animation_title">Arrière-plan POS</string>
     <string name="pos_background_animation_description">Choisissez un arrière-plan animé pour les écrans POS uniquement</string>
     <string name="pos_scan_customer">Scanner carte ou QR</string>
@@ -227,6 +229,8 @@
     <string name="keep_screen_on_on_tooltip">Écran toujours allumé</string>
     <string name="keep_screen_on_off_tooltip">Garder l'écran allumé</string>
     <string name="clear_app_cache">Vider le cache de l'application</string>
+    <string name="maintenance_clear_action">Vider</string>
+    <string name="maintenance_reset_action">Réinitialiser</string>
     
     <!-- Language Settings -->
     <string name="language_title">Langue</string>
@@ -467,6 +471,7 @@
     <string name="admin_auth_incomplete_roster_message">Des membres sont présents mais aucun administrateur n'est visible. La synchronisation est probablement incomplète. Relancez la synchronisation avant de créer un administrateur.</string>
     <string name="admin_auth_ready">Présentez votre badge NFC ou scannez votre code QR</string>
     <string name="admin_auth_scan_qr">Scanner un code QR</string>
+    <string name="admin_auth_or">ou</string>
     <string name="admin_auth_granted">Bienvenue, %1$s ! Accès admin accordé</string>
     <string name="admin_auth_denied">%1$s n'a pas l'accès admin</string>
     <string name="admin_auth_not_found">Aucun profil correspondant trouvé</string>
@@ -1789,6 +1794,16 @@
     
     <!-- Activity Status -->
     <string name="activity_status_never_worked">Jamais travaillé</string>
+    <string name="activity_active_label">Actif·ve·s</string>
+    <string name="activity_inactive_label">Inactif·ve·s</string>
+    <string name="activity_today">Aujourd'hui</string>
+    <string name="activity_yesterday">Hier</string>
+    <string name="activity_days_ago">Il y a %1$d jours</string>
+    <string name="activity_one_month_ago">Il y a 1 mois</string>
+    <string name="activity_months_ago">Il y a %1$d mois</string>
+    <string name="activity_one_year_ago">Il y a 1 an</string>
+    <string name="activity_years_ago">Il y a %1$d ans</string>
+    <string name="cleanup_to_delete_count">Seront supprimé·e·s (%1$d)</string>
     <string name="activity_status_active_today">Actif (aujourd'hui)</string>
     <string name="activity_status_active_days_ago">Actif (il y a %1$d jours)</string>
     <string name="activity_status_active_months_ago">Actif (il y a %1$d mois)</string>
@@ -3198,6 +3213,8 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="cloakroom_no_numbers">Aucun numéro pour ce lieu.</string>
     <string name="cloakroom_inventory_description">Scanner toutes les cartes pour trouver celles qui manquent</string>
     <string name="cloakroom_inventory_hint">Présente chaque carte une fois</string>
+    <string name="cloakroom_nfc_off">NFC désactivé</string>
+    <string name="cloakroom_inventory_of">sur %1$d</string>
     <string name="cloakroom_filter_all">Tous</string>
     <string name="cloakroom_filter_with_card">Avec carte</string>
     <string name="cloakroom_filter_lost">Perdus</string>
