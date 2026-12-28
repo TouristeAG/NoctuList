@@ -4712,4 +4712,9 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_add_friend">+ Amicum admitte</string>
     <string name="billetterie_friend_of">Amicus %1$s · %2$s</string>
     <string name="billetterie_swipe_enter_n">Trahe ut %1$d admittas</string>
+    <string name="billetterie_last_entries">Ultimi introitus</string>
+    <string name="billetterie_no_entries_tonight">Nemo adhuc hac nocte intravit</string>
+    <string name="billetterie_entries_tonight_title">Introitus huius noctis</string>
+    <string name="billetterie_entry_friend_of">Amicus: %1$s</string>
+    <string name="billetterie_of_list_entered">/ %1$d intus</string>
 </resources>

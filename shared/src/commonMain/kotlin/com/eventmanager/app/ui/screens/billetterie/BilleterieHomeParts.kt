@@ -294,7 +294,7 @@ fun BilleterieHomeSearch(
 
 /**
  * Guest List and Caisse. Desktop: two cards side by side (icon tile, figure at the right, title,
- * line). Tablet: full-width rows with a chevron. Phone: two small tiles.
+ * line). Tablet: full-width rows with a chevron. Phone: two tall tiles (icon on top, big title).
  */
 @Composable
 fun BilleterieDestinationCard(
@@ -309,14 +309,14 @@ fun BilleterieDestinationCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    val tileSize = when (size) { HomeSize.Desktop -> 48.dp; HomeSize.Tablet -> 56.dp; HomeSize.Phone -> 40.dp }
+    val tileSize = when (size) { HomeSize.Desktop -> 48.dp; HomeSize.Tablet -> 56.dp; HomeSize.Phone -> 54.dp }
     val tile: @Composable () -> Unit = {
         Box(
             Modifier
                 .size(tileSize)
-                .clip(RoundedCornerShape(if (size == HomeSize.Phone) 12.dp else 16.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(if (accent) scheme.primaryContainer else adminFieldColor())
-                .then(if (accent) Modifier else Modifier.border(1.dp, adminBorderColor(), RoundedCornerShape(if (size == HomeSize.Phone) 12.dp else 16.dp))),
+                .then(if (accent) Modifier else Modifier.border(1.dp, adminBorderColor(), RoundedCornerShape(16.dp))),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = null, tint = if (accent) scheme.onPrimaryContainer else scheme.onSurface, modifier = Modifier.size(tileSize * 0.5f))
@@ -350,11 +350,12 @@ fun BilleterieDestinationCard(
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = scheme.onSurfaceVariant)
         }
-        HomeSize.Phone -> Column(base.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // A big tile to hit at the door: the caller gives it its height (about 150 dp).
+        HomeSize.Phone -> Column(base.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
             tile()
-            Column {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(corner ?: subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(corner ?: subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

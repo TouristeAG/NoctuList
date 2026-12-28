@@ -4733,4 +4733,9 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_add_friend">+ Let a friend in</string>
     <string name="billetterie_friend_of">Friend of %1$s · %2$s</string>
     <string name="billetterie_swipe_enter_n">Swipe to let %1$d in</string>
+    <string name="billetterie_last_entries">Latest entries</string>
+    <string name="billetterie_no_entries_tonight">No one has come in yet tonight</string>
+    <string name="billetterie_entries_tonight_title">Tonight's entries</string>
+    <string name="billetterie_entry_friend_of">Friend of %1$s</string>
+    <string name="billetterie_of_list_entered">/ %1$d in</string>
 </resources>

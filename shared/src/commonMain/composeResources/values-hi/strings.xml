@@ -4712,4 +4712,9 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="billetterie_add_friend">+ एक दोस्त को अंदर भेजें</string>
     <string name="billetterie_friend_of">%1$s के दोस्त · %2$s</string>
     <string name="billetterie_swipe_enter_n">%1$d लोगों को अंदर भेजने के लिए खिसकाएँ</string>
+    <string name="billetterie_last_entries">हाल की एंट्री</string>
+    <string name="billetterie_no_entries_tonight">आज रात अभी तक कोई नहीं आया</string>
+    <string name="billetterie_entries_tonight_title">आज रात की एंट्री</string>
+    <string name="billetterie_entry_friend_of">%1$s के मित्र</string>
+    <string name="billetterie_of_list_entered">/ %1$d अंदर</string>
 </resources>

@@ -126,18 +126,28 @@ fun BilleterieClockCard(settingsManager: SettingsManager, modifier: Modifier = M
 /** A temporary list of the evening: its name and how many of its guests are in. */
 data class BilleterieTonightList(val name: String, val entered: Int, val total: Int)
 
-fun billeterieTonightLists(guests: List<Guest>, zone: ZoneId, today: LocalDate): List<BilleterieTonightList> =
+/** In tonight: their own validation, or an entry of the record ([enteredIds], empty on Sheets). */
+private fun Guest.inTonight(enteredIds: Set<String>): Boolean =
+    temporaryEntryValidated || (enteredIds.isNotEmpty() && nanoId.isNotBlank() && nanoId in enteredIds)
+
+fun billeterieTonightLists(guests: List<Guest>, zone: ZoneId, today: LocalDate, enteredIds: Set<String> = emptySet()): List<BilleterieTonightList> =
     guests.asSequence()
         .filter { it.isTemporaryGuest && it.isTonightTemporary(zone, today) }
         .groupBy { it.firebaseOrgId to it.temporaryArtistName.trim() }
-        .map { (key, list) -> BilleterieTonightList(key.second, list.count { it.temporaryEntryValidated }, list.size) }
+        .map { (key, list) -> BilleterieTonightList(key.second, list.count { it.inTonight(enteredIds) }, list.size) }
         // Lists still waiting for people first, then by name.
         .sortedWith(compareBy<BilleterieTonightList> { it.entered >= it.total }.thenBy { it.name.lowercase() })
 
 /** A special access of the evening and how many people of the list have it. */
 data class BilleterieTonightAccess(val access: VenueAccess, val people: Int, val entered: Int)
 
-fun billeterieTonightAccesses(guests: List<Guest>, accesses: List<VenueAccess>, zone: ZoneId, today: LocalDate): List<BilleterieTonightAccess> {
+fun billeterieTonightAccesses(
+    guests: List<Guest>,
+    accesses: List<VenueAccess>,
+    zone: ZoneId,
+    today: LocalDate,
+    enteredIds: Set<String> = emptySet(),
+): List<BilleterieTonightAccess> {
     val byId = accesses.associateBy { it.id }
     val people = mutableMapOf<String, Int>()
     val entered = mutableMapOf<String, Int>()
@@ -145,7 +155,7 @@ fun billeterieTonightAccesses(guests: List<Guest>, accesses: List<VenueAccess>, 
         g.temporaryAccessIdSet().forEach { id ->
             if (byId.containsKey(id)) {
                 people[id] = (people[id] ?: 0) + 1
-                if (g.temporaryEntryValidated) entered[id] = (entered[id] ?: 0) + 1
+                if (g.inTonight(enteredIds)) entered[id] = (entered[id] ?: 0) + 1
             }
         }
     }
@@ -163,23 +173,29 @@ private fun PanelTitle(title: String, trailing: String? = null) {
 }
 
 @Composable
-private fun ColumnScope.PanelEmpty(text: String) {
-    Box(Modifier.fillMaxWidth().weight(1f, fill = false).padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
+private fun ColumnScope.PanelEmpty(text: String, bounded: Boolean = true) {
+    Box(Modifier.fillMaxWidth().then(if (bounded) Modifier.weight(1f, fill = false) else Modifier).padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
     }
 }
 
-/** The temporary lists of tonight, each with its arrivals and a bar. A click opens the Guest List. */
+/**
+ * The temporary lists of tonight, each with its arrivals and a bar. A click opens the Guest List.
+ * [bounded] false is for a page that scrolls already (the phone): the card takes its full height.
+ */
 @Composable
-fun BilleterieTonightListsCard(lists: List<BilleterieTonightList>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun BilleterieTonightListsCard(lists: List<BilleterieTonightList>, onOpen: () -> Unit, modifier: Modifier = Modifier, bounded: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
     val ok = positiveColor()
     Column(modifier.billeterieHomeCard().padding(horizontal = 22.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PanelTitle(stringResource(Res.string.billetterie_lists_tonight), lists.takeIf { it.isNotEmpty() }?.size?.toString())
         if (lists.isEmpty()) {
-            PanelEmpty(stringResource(Res.string.billetterie_no_lists_tonight))
+            PanelEmpty(stringResource(Res.string.billetterie_no_lists_tonight), bounded)
         } else {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                if (bounded) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 lists.forEach { l ->
                     val done = l.entered >= l.total
                     Column(

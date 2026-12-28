@@ -27,6 +27,12 @@ import com.eventmanager.app.data.remote.MultiOrgMerge
 import com.eventmanager.app.ui.utils.generateVenueFilterOptions
 import com.eventmanager.app.ui.screens.billetterie.BilleterieClockCard
 import com.eventmanager.app.ui.screens.billetterie.BilleterieCompactStatsCard
+import com.eventmanager.app.ui.screens.billetterie.BilleterieLastEntriesCard
+import com.eventmanager.app.ui.screens.billetterie.BilleterieTonightEntriesCard
+import com.eventmanager.app.ui.screens.billetterie.billeterieEnteredIds
+import com.eventmanager.app.ui.screens.billetterie.billeterieEntriesFigures
+import com.eventmanager.app.ui.screens.billetterie.billeterieEntriesOfTonight
+import com.eventmanager.app.ui.screens.billetterie.billeterieListPersonIds
 import com.eventmanager.app.ui.screens.billetterie.BilleterieTonightListsCard
 import com.eventmanager.app.ui.screens.billetterie.BilleterieTonightAccessesCard
 import com.eventmanager.app.ui.screens.billetterie.VenueSegments
@@ -112,9 +118,25 @@ fun WideBilleterieHomeScreen(
         if (venueFilter == null) guests else guests.filter { MultiOrgMerge.matchesGuestVenueSelection(it, venueFilter, venues, allOrgsMode) }
     }
     val tonight = remember(shownGuests, today) { billeterieTonight(shownGuests, zone, today) }
-    val lists = remember(shownGuests, today) { billeterieTonightLists(shownGuests, zone, today) }
-    val accessesTonight = remember(shownGuests, today, temporaryFeatures.venueAccesses) {
-        billeterieTonightAccesses(shownGuests, temporaryFeatures.venueAccesses, zone, today)
+    // The entries record (Firebase only): "Ce soir" and the last entries; Sheets keeps the old figures.
+    val recordOn = viewModel.isEntriesRecordEnabled()
+    val entries by viewModel.entriesTonight.collectAsState()
+    val allTonightEntries = remember(entries, today) { billeterieEntriesOfTonight(entries, today) }
+    val tonightEntries = remember(allTonightEntries, shownGuests, venueFilter, today) {
+        if (venueFilter == null) {
+            allTonightEntries
+        } else {
+            val ids = billeterieListPersonIds(shownGuests, zone, today)
+            allTonightEntries.filter { it.personId in ids }
+        }
+    }
+    val enteredIds = remember(tonightEntries) { billeterieEnteredIds(tonightEntries) }
+    val figures = remember(shownGuests, tonightEntries, today, venueFilter) {
+        billeterieEntriesFigures(shownGuests, tonightEntries, zone, today, onlyListed = venueFilter != null)
+    }
+    val lists = remember(shownGuests, today, enteredIds) { billeterieTonightLists(shownGuests, zone, today, enteredIds) }
+    val accessesTonight = remember(shownGuests, today, temporaryFeatures.venueAccesses, enteredIds) {
+        billeterieTonightAccesses(shownGuests, temporaryFeatures.venueAccesses, zone, today, enteredIds)
     }
     val entrance = rememberAdminEntrance(Unit)
 
@@ -199,9 +221,17 @@ fun WideBilleterieHomeScreen(
                 }
             }
 
+            // "Ce soir" from the record, or the old figures on Sheets.
+            val figuresCard: @Composable (Modifier) -> Unit = { m ->
+                if (recordOn) BilleterieTonightEntriesCard(figures, size, m) else BilleterieCompactStatsCard(tonight, m)
+            }
+            val lastEntriesCard: @Composable (Modifier) -> Unit = { m ->
+                BilleterieLastEntriesCard(tonightEntries, size, m, limit = 8)
+            }
+
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                // Short windows and portrait tablets scroll with fixed heights; otherwise the two
-                // lists below the figures and the counter take the free height.
+                // Short windows and portrait tablets scroll with fixed heights; otherwise the panels
+                // below the figures and the counter take the free height.
                 val scroll = stackCounterBelowActions || maxHeight < 600.dp
                 val listsHeight = Modifier.height(260.dp)
                 if (scroll) {
@@ -212,14 +242,29 @@ fun WideBilleterieHomeScreen(
                         clockAndSearch()
                         actions()
                         if (stackCounterBelowActions) {
-                            BilleterieCompactStatsCard(tonight, Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
+                            figuresCard(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
                             if (isPeopleCounterVisible) BilleterieCounterCard(viewModel, size, Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
+                            if (recordOn) lastEntriesCard(Modifier.fillMaxWidth().then(listsHeight))
                             BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.fillMaxWidth().then(listsHeight))
                             BilleterieTonightAccessesCard(accessesTonight, Modifier.fillMaxWidth().then(listsHeight))
+                        } else if (recordOn) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Column(Modifier.weight(1.25f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    figuresCard(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.weight(1f).then(listsHeight))
+                                        BilleterieTonightAccessesCard(accessesTonight, Modifier.weight(1f).then(listsHeight))
+                                    }
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    if (isPeopleCounterVisible) BilleterieCounterCard(viewModel, size, Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
+                                    lastEntriesCard(Modifier.fillMaxWidth().then(listsHeight))
+                                }
+                            }
                         } else {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Column(Modifier.weight(1.25f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    BilleterieCompactStatsCard(tonight, Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
+                                    figuresCard(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
                                     BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.fillMaxWidth().then(listsHeight))
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -237,13 +282,28 @@ fun WideBilleterieHomeScreen(
                         clockAndSearch()
                         actions()
                         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                BilleterieCompactStatsCard(tonight, Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
-                                BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.fillMaxWidth().weight(1f).adminEntrance(4, entrance = entrance))
-                            }
-                            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                if (isPeopleCounterVisible) BilleterieCounterCard(viewModel, size, Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
-                                BilleterieTonightAccessesCard(accessesTonight, Modifier.fillMaxWidth().weight(1f).adminEntrance(5, entrance = entrance))
+                            if (recordOn) {
+                                // Lists and accesses side by side under "Ce soir"; the last entries under the counter.
+                                Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    figuresCard(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
+                                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.weight(1f).fillMaxHeight().adminEntrance(4, entrance = entrance))
+                                        BilleterieTonightAccessesCard(accessesTonight, Modifier.weight(1f).fillMaxHeight().adminEntrance(5, entrance = entrance))
+                                    }
+                                }
+                                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    if (isPeopleCounterVisible) BilleterieCounterCard(viewModel, size, Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
+                                    lastEntriesCard(Modifier.fillMaxWidth().weight(1f).adminEntrance(6, entrance = entrance))
+                                }
+                            } else {
+                                Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    figuresCard(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
+                                    BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.fillMaxWidth().weight(1f).adminEntrance(4, entrance = entrance))
+                                }
+                                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    if (isPeopleCounterVisible) BilleterieCounterCard(viewModel, size, Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
+                                    BilleterieTonightAccessesCard(accessesTonight, Modifier.fillMaxWidth().weight(1f).adminEntrance(5, entrance = entrance))
+                                }
                             }
                         }
                     }

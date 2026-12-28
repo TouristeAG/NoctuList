@@ -4707,4 +4707,9 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_add_friend">+ Dejar entrar a un·a amigo·a</string>
     <string name="billetterie_friend_of">Amigo·a de %1$s · %2$s</string>
     <string name="billetterie_swipe_enter_n">Desliza para dejar entrar a %1$d</string>
+    <string name="billetterie_last_entries">Últimas entradas</string>
+    <string name="billetterie_no_entries_tonight">Nadie ha entrado todavía esta noche</string>
+    <string name="billetterie_entries_tonight_title">Entradas de esta noche</string>
+    <string name="billetterie_entry_friend_of">Amigo/a de %1$s</string>
+    <string name="billetterie_of_list_entered">/ %1$d dentro</string>
 </resources>

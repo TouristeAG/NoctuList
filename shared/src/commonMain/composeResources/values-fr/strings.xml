@@ -4730,4 +4730,9 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_add_friend">+ Faire entrer un·e ami·e</string>
     <string name="billetterie_friend_of">Ami·e de %1$s · %2$s</string>
     <string name="billetterie_swipe_enter_n">Glisser pour faire entrer %1$d</string>
+    <string name="billetterie_last_entries">Dernières entrées</string>
+    <string name="billetterie_no_entries_tonight">Personne n'est encore entré·e ce soir</string>
+    <string name="billetterie_entries_tonight_title">Entrées de ce soir</string>
+    <string name="billetterie_entry_friend_of">Ami·e de %1$s</string>
+    <string name="billetterie_of_list_entered">/ %1$d entré·e·s</string>
 </resources>

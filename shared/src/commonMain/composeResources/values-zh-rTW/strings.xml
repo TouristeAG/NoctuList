@@ -4707,4 +4707,9 @@
     <string name="billetterie_add_friend">+ 讓一位朋友入場</string>
     <string name="billetterie_friend_of">%1$s 的朋友 · %2$s</string>
     <string name="billetterie_swipe_enter_n">滑動讓 %1$d 人入場</string>
+    <string name="billetterie_last_entries">最近入場</string>
+    <string name="billetterie_no_entries_tonight">今晚還沒有人入場</string>
+    <string name="billetterie_entries_tonight_title">今晚的入場</string>
+    <string name="billetterie_entry_friend_of">%1$s 的朋友</string>
+    <string name="billetterie_of_list_entered">/ %1$d 已入場</string>
 </resources>

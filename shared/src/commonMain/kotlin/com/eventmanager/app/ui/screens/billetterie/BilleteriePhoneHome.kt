@@ -7,7 +7,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +21,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,13 +40,16 @@ import com.eventmanager.app.ui.components.admin.ProvideAdminMotion
 import com.eventmanager.app.ui.components.admin.adminEntrance
 import com.eventmanager.app.ui.components.admin.adminPress
 import com.eventmanager.app.ui.components.admin.rememberAdminEntrance
+import com.eventmanager.app.ui.utils.GuestListDefaultZoneId
+import com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The phone home under the clock, as the PhoneHome board: the name search, Guest List and Caisse
- * side by side, the counter, tonight's four figures and the announcement. The Scanner button
- * stays at the bottom of the screen ([BilleteriePhoneScannerBar]).
+ * The phone home under the clock: the name search, "Ce soir" (from the entries record), Guest List
+ * and Caisse side by side, the counter, tonight's temporary lists and special accesses, then the
+ * last entries. The Scanner button stays at the bottom of the screen ([BilleteriePhoneScannerBar]).
+ * Sheets orgs have no entries record: they keep the old strip of figures and no last entries.
  */
 @Composable
 fun BilleteriePhoneHomeBody(
@@ -61,6 +65,17 @@ fun BilleteriePhoneHomeBody(
 ) {
     val platformContext = LocalPlatformContext.current
     val settings = remember(platformContext) { settingsManagerFor(platformContext) }
+    val zone = GuestListDefaultZoneId
+    val offsetHours = remember(settings) { settings.getDateChangeOffsetHours() }
+    val today = rememberGuestListEffectiveToday(zone = zone, offsetHours = offsetHours)
+    val recordOn = viewModel.isEntriesRecordEnabled()
+    val entries by viewModel.entriesTonight.collectAsState()
+    val tonightEntries = remember(entries, today) { billeterieEntriesOfTonight(entries, today) }
+    val enteredIds = remember(tonightEntries) { billeterieEnteredIds(tonightEntries) }
+    val figures = remember(guests, tonightEntries, today) { billeterieEntriesFigures(guests, tonightEntries, zone, today) }
+    val accessList by viewModel.temporaryGuestVenueAccesses.collectAsState()
+    val lists = remember(guests, today, enteredIds) { billeterieTonightLists(guests, zone, today, enteredIds) }
+    val accesses = remember(guests, accessList, today, enteredIds) { billeterieTonightAccesses(guests, accessList, zone, today, enteredIds) }
     ProvideAdminMotion(settings) {
         val entrance = rememberAdminEntrance(Unit)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -75,8 +90,11 @@ fun BilleteriePhoneHomeBody(
                 size = HomeSize.Phone,
                 modifier = Modifier.adminEntrance(0, entrance = entrance),
             )
+            if (recordOn) {
+                BilleterieTonightEntriesCard(figures, HomeSize.Phone, Modifier.fillMaxWidth().adminEntrance(1, entrance = entrance))
+            }
             Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Max).adminEntrance(1, entrance = entrance),
+                Modifier.fillMaxWidth().height(150.dp).adminEntrance(2, entrance = entrance),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 BilleterieDestinationCard(
@@ -103,9 +121,18 @@ fun BilleteriePhoneHomeBody(
                 }
             }
             if (showCounter) {
-                BilleterieCounterCard(viewModel, HomeSize.Phone, Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
+                BilleterieCounterCard(viewModel, HomeSize.Phone, Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
             }
-            BilleteriePhoneFigures(tonight, Modifier.adminEntrance(3, entrance = entrance))
+            if (!recordOn) {
+                BilleteriePhoneFigures(tonight, Modifier.adminEntrance(4, entrance = entrance))
+            }
+            if (includeTemporary) {
+                BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.fillMaxWidth().adminEntrance(4, entrance = entrance), bounded = false)
+                BilleterieAccessChipsCard(accesses, Modifier.fillMaxWidth().adminEntrance(5, entrance = entrance))
+            }
+            if (recordOn) {
+                BilleterieLastEntriesCard(tonightEntries, HomeSize.Phone, Modifier.fillMaxWidth().adminEntrance(6, entrance = entrance))
+            }
         }
     }
 }
