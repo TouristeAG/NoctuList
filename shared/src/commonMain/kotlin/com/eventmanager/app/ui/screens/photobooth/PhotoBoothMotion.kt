@@ -74,7 +74,8 @@ internal fun boothEnteringCorner(from: Dp, to: Dp): Dp {
         transitionSpec = { spring(dampingRatio = 0.9f, stiffness = 260f) },
         label = "booth_preview_corner",
     ) { state -> if (state == EnterExitState.Visible) to else from }
-    return corner.value
+    // A spring can overshoot a little past its target: a radius never goes below zero.
+    return corner.value.coerceAtLeast(0.dp)
 }
 
 /** A value that goes from [from] to [to] while the screen comes in, [to] at once outside of the switch. */
@@ -86,7 +87,7 @@ internal fun boothEnteringFloat(from: Float, to: Float): Float {
         transitionSpec = { spring(dampingRatio = 0.9f, stiffness = 200f) },
         label = "booth_entering_float",
     ) { state -> if (state == EnterExitState.Visible) to else from }
-    return value.value
+    return value.value.coerceIn(minOf(from, to), maxOf(from, to))
 }
 
 /** The spring of the format morph: quick, with a small settle so the new shape feels like it snaps in. */

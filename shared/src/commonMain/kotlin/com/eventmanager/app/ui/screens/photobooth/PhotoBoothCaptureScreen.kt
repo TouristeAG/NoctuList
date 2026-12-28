@@ -274,7 +274,7 @@ private fun PreviewArea(
     Box(modifier, contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .aspectRatio(aspect)
+                .aspectRatio(aspect.coerceAtLeast(0.1f))
                 .boothSharedPreview()
                 .boothSoftShadow(BoothPreviewCorner, blur = 22.dp, offsetY = 10.dp, opacity = 0.3f)
                 .clip(shape)
