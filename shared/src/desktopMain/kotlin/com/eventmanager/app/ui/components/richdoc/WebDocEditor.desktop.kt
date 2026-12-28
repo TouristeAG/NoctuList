@@ -9,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.window.LocalWindow
 import com.eventmanager.app.portal.info.InfoDoc
 import com.eventmanager.app.resources.Res
 import com.sun.jna.Callback
@@ -197,7 +196,6 @@ actual fun webDocEditorSupported(): Boolean = Hosts.current != null
 actual fun WebDocEditor(title: String, initialJson: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     val host = Hosts.current ?: return
     val colors = MaterialTheme.colorScheme
-    val owner = LocalWindow.current
     val payload = remember(initialJson) { webDocEditorPayload(initialJson, colors, InfoDoc.MAX_JSON_CHARS) }
     val save by rememberUpdatedState(onSave)
     val dismiss by rememberUpdatedState(onDismiss)
@@ -208,6 +206,9 @@ actual fun WebDocEditor(title: String, initialJson: String, onSave: (String) -> 
         // Runs on the window's thread: hand the message over and return at once.
         val callback = EditorMessageCallback { json -> messages.trySend(json) }
         Hosts.callback = callback
+        // The NoctuList window the editor is opened from (it owns the editor window on Windows).
+        val owner = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
+            ?: java.awt.Window.getWindows().firstOrNull { it.isShowing }
         host.open(title, dir, colors.background.luminance() < 0.5f, colors.background.toArgb() and 0xFFFFFF, owner, callback)
         for (text in messages) {
             val message = parseWebDocEditorMessage(text) ?: continue
