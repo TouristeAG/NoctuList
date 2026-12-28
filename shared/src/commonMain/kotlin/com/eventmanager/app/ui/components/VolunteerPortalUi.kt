@@ -564,8 +564,7 @@ internal fun OneTimePasswordBox(password: String) {
         ) {
             Text(
                 password,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 18.sp,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.weight(1f),

@@ -271,6 +271,7 @@ actual fun AppRootContent(
     }
     var showVolunteerBenefits: Volunteer? by remember { mutableStateOf(null) }
     var showScannedGuestDetail: Guest? by remember { mutableStateOf(null) }
+    var scannedGuestToEdit: Guest? by remember { mutableStateOf(null) }
     
     // Haptic feedback for page navigation - very subtle vibration
     val vibrator = remember { ContextCompat.getSystemService(appContext, Vibrator::class.java) }
@@ -1824,41 +1825,64 @@ if (pageAnimationsEnabled) {
         )
 
         showScannedGuestDetail?.let { guest ->
-            androidx.compose.ui.window.Dialog(
-                onDismissRequest = { showScannedGuestDetail = null },
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-            ) {
+            val transfers by viewModel.accountTransfers.collectAsState()
+            val guestCurrency = remember { settingsManagerFor(appContext).getCurrencyCode() }
+            // Same full-size window and actions as the guest list's guest profile.
+            androidx.compose.ui.window.Dialog(onDismissRequest = { showScannedGuestDetail = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
                 DialogWindowFollowsScreenSize()
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(getProfileDialogScreenEdgeInset())
-                ) {
+                Box(Modifier.fillMaxSize().padding(getProfileDialogScreenEdgeInset())) {
                     GuestDetailPanel(
                         modifier = Modifier.fillMaxSize(),
                         guest = guest,
                         venues = venues,
-                        onEdit = { updated ->
-                            viewModel.updateGuest(updated)
-                            showScannedGuestDetail = updated
+                        onEdit = {
+                            showScannedGuestDetail = null
+                            scannedGuestToEdit = it
                         },
                         onAssignNfcUid = { updatedGuest, uid ->
-                            val withUid = updatedGuest.copy(
-                                nfcCardUid = uid,
-                                lastModified = System.currentTimeMillis()
-                            )
+                            val withUid = updatedGuest.copy(nfcCardUid = uid, lastModified = System.currentTimeMillis())
                             viewModel.updateGuest(withUid)
                             showScannedGuestDetail = withUid
                         },
+                        // The profile already asked for confirmation.
                         onDelete = { toDelete ->
                             viewModel.deleteGuest(toDelete)
                             showScannedGuestDetail = null
                         },
                         onClose = { showScannedGuestDetail = null },
-                        viewModel = viewModel
+                        accountBalance = viewModel.getGuestAccountBalance(guest.nanoId),
+                        currencyCode = guestCurrency,
+                        recentTransfers = transfers.filter {
+                            it.holderType == com.eventmanager.app.data.models.AccountHolderType.GUEST && it.holderId == guest.nanoId
+                        },
+                        onManualAccountAdjust = { amount, note ->
+                            viewModel.applyManualAccountAdjustment(
+                                com.eventmanager.app.data.models.AccountHolderType.GUEST, guest.nanoId, guest.name, amount, note,
+                            )
+                        },
+                        viewModel = viewModel,
                     )
                 }
             }
+        }
+
+        scannedGuestToEdit?.let { guest ->
+            val temporaryGuestFeatures = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel)
+            com.eventmanager.app.ui.components.guestform.GuestEditDialog(
+                guest = guest,
+                fromProfile = true,
+                venues = venues,
+                profilePhotosEnabled = com.eventmanager.app.ui.components.rememberProfilePhotosUploadEnabled(viewModel),
+                barDiscountEnabled = com.eventmanager.app.ui.components.rememberGuestBarDiscountEnabled(viewModel),
+                temporaryFeaturesEnabled = temporaryGuestFeatures.enabled,
+                venueAccesses = temporaryGuestFeatures.venueAccesses,
+                viewModel = viewModel,
+                onDismiss = { scannedGuestToEdit = null },
+                onConfirm = { updated ->
+                    viewModel.updateGuest(updated)
+                    scannedGuestToEdit = null
+                },
+            )
         }
         
         // Sync Error Dialog
@@ -2309,7 +2333,7 @@ fun DashboardScreen(
                             Text(
                                 text = animatedCount(activeVolunteersCount.toDouble()).roundToInt().toString(),
                                 style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center
                             )
@@ -2361,7 +2385,7 @@ fun DashboardScreen(
                             Text(
                                 text = animatedCount(inactiveVolunteersCount.toDouble()).roundToInt().toString(),
                                 style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center
                             )
@@ -2545,7 +2569,7 @@ fun StatCardV2(
                     Text(
                         text = emoji,
                         style = if (isPhone) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                        fontSize = if (isPhone) 18.sp else 22.sp
+                        fontSize = if (isPhone) 18.sp else 22.sp // icon glyph
                     )
                 } else if (icon != null) {
                     Icon(
@@ -2565,7 +2589,7 @@ fun StatCardV2(
             Text(
                 text = if (number != null) counted.roundToInt().toString() else value,
                 style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )

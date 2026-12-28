@@ -138,29 +138,18 @@ fun isLargeTablet(): Boolean {
 
 @Composable
 fun getResponsiveTypography(): TextStyle {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp)
-        ScreenSize.MEDIUM -> MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp)
-        ScreenSize.EXPANDED -> MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp)
-    }
+    // Page title: the theme roles, phone size on compact screens.
+    return if (getScreenSize() == ScreenSize.COMPACT) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium
 }
 
 @Composable
 fun getResponsiveTitleTypography(): TextStyle {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp)
-        ScreenSize.MEDIUM -> MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp)
-        ScreenSize.EXPANDED -> MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)
-    }
+    return if (getScreenSize() == ScreenSize.COMPACT) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge
 }
 
 @Composable
 fun getResponsiveBodyTypography(): TextStyle {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)
-        ScreenSize.MEDIUM -> MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp)
-        ScreenSize.EXPANDED -> MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp)
-    }
+    return if (getScreenSize() == ScreenSize.COMPACT) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge
 }
 
 @Composable
@@ -212,38 +201,22 @@ fun getPhonePortraitCardPadding(): Dp {
 
 @Composable
 fun getPhonePortraitTypography(): TextStyle {
-    return if (isPhonePortrait()) {
-        MaterialTheme.typography.headlineSmall.copy(fontSize = 18.sp)
-    } else {
-        getResponsiveTypography()
-    }
+    return MaterialTheme.typography.titleMedium
 }
 
 @Composable
 fun getPhonePortraitBodyTypography(): TextStyle {
-    return if (isPhonePortrait()) {
-        MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)
-    } else {
-        getResponsiveBodyTypography()
-    }
+    return MaterialTheme.typography.bodySmall
 }
 
 @Composable
 fun getResponsiveSmallTypography(): TextStyle {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)
-        ScreenSize.MEDIUM -> MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)
-        ScreenSize.EXPANDED -> MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp)
-    }
+    return if (getScreenSize() == ScreenSize.COMPACT) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
 }
 
 @Composable
 fun getResponsiveLargeTypography(): TextStyle {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp)
-        ScreenSize.MEDIUM -> MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp)
-        ScreenSize.EXPANDED -> MaterialTheme.typography.headlineLarge.copy(fontSize = 40.sp)
-    }
+    return if (getScreenSize() == ScreenSize.COMPACT) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall
 }
 
 @Composable
@@ -378,11 +351,7 @@ fun getDialogHeightFraction(): Float {
  */
 @Composable
 fun getTabletConstrainedTitleTypography(): TextStyle {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp)
-        ScreenSize.MEDIUM -> MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp)  // Same as phone
-        ScreenSize.EXPANDED -> MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp) // Slightly larger
-    }
+    return MaterialTheme.typography.titleMedium
 }
 
 /**
@@ -392,11 +361,7 @@ fun getTabletConstrainedTitleTypography(): TextStyle {
  */
 @Composable
 fun getTabletConstrainedBodyTypography(): TextStyle {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)
-        ScreenSize.MEDIUM -> MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)  // Same as phone
-        ScreenSize.EXPANDED -> MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp) // Slightly larger
-    }
+    return MaterialTheme.typography.bodyMedium
 }
 
 /**

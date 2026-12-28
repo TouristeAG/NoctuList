@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.onboarding
 
+import com.eventmanager.app.ui.components.PageBackButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -430,9 +431,7 @@ private fun ArchivesHeader(compact: Boolean, query: String, onQuery: (String) ->
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (compact) {
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
-                }
+                PageBackButton(onDismiss)
                 Spacer(Modifier.width(4.dp))
             }
             Text(

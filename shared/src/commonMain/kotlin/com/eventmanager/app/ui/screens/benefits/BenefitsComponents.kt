@@ -177,7 +177,8 @@ internal fun Figure(
     val shown = animatedCount(value)
     val plusShown = animatedCount(plus.toDouble())
     val scheme = MaterialTheme.colorScheme
-    val size = if (big) 34.sp else 26.sp
+    val numberStyle = if (big) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall
+    val size = numberStyle.fontSize
     Column(modifier) {
         val text = buildAnnotatedString {
             withStyle(SpanStyle(color = if (value == 0.0 && plus == 0) adminMutedColor() else scheme.onSurface)) {
@@ -192,7 +193,7 @@ internal fun Figure(
                 }
             }
         }
-        Text(text, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = size * 1.1f)
+        Text(text, style = numberStyle, maxLines = 1)
         Text(label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

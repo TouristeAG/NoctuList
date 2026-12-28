@@ -145,7 +145,7 @@ fun BilleterieUniqueEntryBox(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(question, fontSize = 15.sp, color = text)
+            Text(question, style = MaterialTheme.typography.bodyLarge, color = text)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StepperButton("−", enabled = index > 0, onDark = onDark) { index-- }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -157,7 +157,7 @@ fun BilleterieUniqueEntryBox(
                                 people > 1 -> stringResource(Res.string.billetterie_extra_people)
                                 else -> stringResource(Res.string.billetterie_extra_person)
                             },
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = muted,
                         )
                     }
@@ -167,8 +167,7 @@ fun BilleterieUniqueEntryBox(
             if (covered > 0) {
                 Text(
                     stringResource(Res.string.billetterie_covered_by_plus, covered),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelLarge,
                     color = text,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -181,7 +180,7 @@ fun BilleterieUniqueEntryBox(
                     group.invites > 0 -> stringResource(Res.string.billetterie_unique_uses_plus, group.invites, leftAfter)
                     else -> stringResource(Res.string.billetterie_unique_uses, leftAfter)
                 },
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 color = muted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -224,7 +223,7 @@ private fun StepperButton(label: String, enabled: Boolean, onDark: Boolean, onCl
             .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = 28.sp, fontWeight = FontWeight.Medium, color = fg)
+        Text(label, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium, color = fg)
     }
 }
 
@@ -282,15 +281,15 @@ fun BilleterieFicheBanner(state: FicheState, title: String, subtitle: String?, m
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = look.fg)
-            if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 14.sp, color = look.fg.copy(alpha = 0.9f))
+            Text(title, style = MaterialTheme.typography.titleLarge, color = look.fg)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = look.fg.copy(alpha = 0.9f))
         }
     }
     if (chips.isNotEmpty()) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             chips.forEach { c ->
                 Box(Modifier.height(32.dp).clip(RoundedCornerShape(50)).background(look.fg.copy(alpha = 0.12f)).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                    Text(c, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = look.fg)
+                    Text(c, style = MaterialTheme.typography.labelLarge, color = look.fg)
                 }
             }
         }

@@ -482,7 +482,7 @@ private fun PortalCard(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
                 Text(
                     stringResource(Res.string.portal_create_access_toggle),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                 )
                 Text(
                     stringResource(Res.string.portal_create_access_toggle_desc),

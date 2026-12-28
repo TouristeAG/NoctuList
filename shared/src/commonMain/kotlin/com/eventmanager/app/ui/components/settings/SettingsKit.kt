@@ -822,7 +822,6 @@ fun CopyField(value: String) {
                     Text(
                         value,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = FontFamily.Monospace,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )

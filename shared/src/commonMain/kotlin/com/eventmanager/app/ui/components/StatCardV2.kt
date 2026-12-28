@@ -115,7 +115,7 @@ fun StatCardV2(
                 when {
                     emoji != null -> Text(
                         emoji,
-                        fontSize = when {
+                        fontSize = when { // icon glyph
                             compact && isPhone -> 14.sp
                             compact -> 18.sp
                             isPhone -> 18.sp
@@ -157,7 +157,7 @@ fun StatCardV2(
                     isPhone -> MaterialTheme.typography.headlineSmall
                     else -> MaterialTheme.typography.headlineMedium
                 },
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurface
             )

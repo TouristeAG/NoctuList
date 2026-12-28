@@ -485,12 +485,12 @@ private fun EmptyColumnSlot() {
  * would give it, so a pill or an avatar holds it in its middle.
  */
 @Composable
-internal fun centeredLabelStyle(fontSize: androidx.compose.ui.unit.TextUnit, lineHeight: androidx.compose.ui.unit.TextUnit) = MaterialTheme.typography.labelMedium.copy(
-    // From the theme, so the app's Nunito applies here too.
-    fontSize = fontSize,
-    lineHeight = lineHeight,
-    lineHeightStyle = LineHeightStyle(alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.Both),
-)
+internal fun centeredLabelStyle(fontSize: androidx.compose.ui.unit.TextUnit, lineHeight: androidx.compose.ui.unit.TextUnit) =
+    MaterialTheme.typography.labelMedium.merge(TextStyle(
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        lineHeightStyle = LineHeightStyle(alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.Both),
+    ))
 
 /** Small count next to a column name, as compact as in the mockup (12 sp, 1 by 8 dp padding). */
 @Composable

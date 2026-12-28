@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.cloakroom
 
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -357,14 +358,14 @@ private fun InventoryProgressCard(
                     Text(
                         summary.scanned.toString(),
                         style = if (phone) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displayLarge,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         color = scheme.primary,
                         modifier = Modifier.alignByBaseline(),
                     )
                     Text(
                         stringResource(Res.string.cloakroom_inventory_of, summary.expected),
                         style = if (phone) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.alignByBaseline(),
                     )
@@ -421,7 +422,7 @@ private fun InventorySection(
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.alignByBaseline().weight(1f, fill = false),
                 )
                 Text(
@@ -462,7 +463,7 @@ private fun NumberTile(number: Int, tone: NumberTone, big: Boolean, phone: Boole
         Text(
             number.toString(),
             style = if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.Bold,
             color = content,
             maxLines = 1,
         )
@@ -516,7 +517,7 @@ private fun InventoryBanner(verdict: CloakroomVerdict) {
             Text(
                 number.toString(),
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 color = Color.White,
             )
         }

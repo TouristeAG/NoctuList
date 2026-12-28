@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import com.eventmanager.app.ui.components.PageTitleText
+import com.eventmanager.app.ui.components.PageBackButton
 import com.eventmanager.app.resources.photobooth_appearance_unsaved_title
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomConfirmDialog
 import androidx.compose.foundation.Image
@@ -387,14 +389,12 @@ private fun Header(compact: Boolean, canEdit: Boolean, changed: Boolean, onBack:
             onBack,
             size = if (compact) 40.dp else 44.dp,
         )
-        Text(
-            text = stringResource(Res.string.photobooth_appearance_title),
-            // A phone has the save button beside the title: a smaller title that may take two lines.
-            style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Black,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+        // A phone has the save button beside the title: the title may take two lines.
+        com.eventmanager.app.ui.components.PageTitleText(
+            stringResource(Res.string.photobooth_appearance_title),
+            compact = compact,
             modifier = Modifier.weight(1f),
+            maxLines = 2,
         )
         if (canEdit) {
             com.eventmanager.app.ui.components.admin.AdminDialogButton(

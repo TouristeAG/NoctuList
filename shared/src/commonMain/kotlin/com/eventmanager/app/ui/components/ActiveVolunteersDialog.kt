@@ -123,7 +123,7 @@ private fun ActivityCountTile(count: Int, label: String, color: Color, modifier:
     Column(
         modifier = modifier.clip(AdminShapes.row).background(adminFieldColor()).padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        Text(count.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = color)
+        Text(count.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = color)
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -133,7 +133,7 @@ internal fun ActivityGroupLabel(text: String, top: Int = 0) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, top = top.dp),
     )
@@ -157,12 +157,12 @@ internal fun ActivityPeopleGroup(people: List<Pair<Volunteer, String>>) {
                     Text(
                         personInitials(volunteer.fullName),
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSecondary,
                     )
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(volunteer.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(volunteer.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }

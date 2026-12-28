@@ -1,5 +1,7 @@
 package com.eventmanager.app.ui.components.settings.nav
 
+import com.eventmanager.app.ui.components.PageTitleText
+import com.eventmanager.app.ui.components.PageBackButton
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -299,20 +301,12 @@ fun SettingsPageBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                }
+                com.eventmanager.app.ui.components.PageBackButton(onBack)
             } else {
                 SettingsIconTile(settingsPageIcon(page.id), size = 34.dp)
                 Spacer(Modifier.width(12.dp))
             }
-            Text(
-                text = settingsPageTitle(page.id),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            com.eventmanager.app.ui.components.PageTitleText(settingsPageTitle(page.id), compact = true, modifier = Modifier.weight(1f))
         }
         val chips = page.children.takeIf { page.expandable && it.none { c -> c.kind == SettingsChildKind.Link } }
         if (chips != null) {

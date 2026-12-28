@@ -118,7 +118,7 @@ fun CloakroomLostCardDialog(
                 supportingText = { Text(stringResource(Res.string.cloakroom_numbers_example)) },
                 isError = count == 0 && selection.skipped.isNotEmpty(),
                 maxLines = 3,
-                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
+                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 shape = com.eventmanager.app.ui.components.admin.AdminFieldShape,
                 colors = com.eventmanager.app.ui.components.admin.adminTextFieldColors(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -162,7 +162,7 @@ fun CloakroomLostCardDialog(
                 Text(
                     stringResource(Res.string.cloakroom_currently_lost),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                 )
                 lostCards.forEach { card ->
                     LostCardRow(card = card, onReactivate = { onReactivate(card) })
@@ -303,7 +303,7 @@ private fun CloakroomPickerTile(card: CloakroomCard, selected: Boolean, modifier
             Text(
                 card.number.toString(),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 modifier = Modifier.align(Alignment.Center),
             )
@@ -340,7 +340,7 @@ private fun LostCardRow(card: CloakroomCard, onReactivate: () -> Unit) {
                 Text(
                     card.number.toString(),
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.Bold,
                 )
                 val comment = card.lostComment.trim()
                 if (comment.isNotEmpty()) {

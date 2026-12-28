@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.desktop
 
+import com.eventmanager.app.ui.components.PageHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -42,13 +43,10 @@ fun DesktopAdminShell(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val topBar: @Composable () -> Unit = {
-        TopAppBar(
-            title = { Text(stringResource(Res.string.noctulist_admin_title)) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = stringResource(Res.string.settings_logout))
-                }
-            },
+        PageHeader(
+            title = stringResource(Res.string.noctulist_admin_title),
+            onBack = onBack,
+            backDescription = stringResource(Res.string.settings_logout),
             actions = {
                 if (viewModel != null) {
                     SyncStatusPill(

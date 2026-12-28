@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.heightIn
 import com.eventmanager.app.ui.screens.photobooth.linkEndParts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -112,7 +115,7 @@ internal fun PhotoBoothLinksTab(
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
-            modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth(),
+            modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
@@ -142,14 +145,22 @@ internal fun PhotoBoothLinksTab(
             }
             if (open.isNotEmpty()) {
                 item(key = "open") { SectionTitle(stringResource(Res.string.photobooth_admin_section_open), open.size, first = true) }
-                items(open, key = { it.id }) { link ->
-                    LinkCard(link, open = true, closing = run.closingId == link.id, enabled = !busy, thumbnails, zone, onClose = { state.closing = link })
+                item(key = "open-list") {
+                    LinkGroup {
+                        open.forEach { link ->
+                            LinkCard(link, open = true, closing = run.closingId == link.id, enabled = !busy, thumbnails, zone, onClose = { state.closing = link })
+                        }
+                    }
                 }
             }
             if (ended.isNotEmpty()) {
                 item(key = "ended") { SectionTitle(stringResource(Res.string.photobooth_admin_section_ended), ended.size, first = open.isEmpty()) }
-                items(ended, key = { it.id }) { link ->
-                    LinkCard(link, open = false, closing = false, enabled = false, thumbnails, zone, onClose = {})
+                item(key = "ended-list") {
+                    LinkGroup {
+                        ended.forEach { link ->
+                            LinkCard(link, open = false, closing = false, enabled = false, thumbnails, zone, onClose = {})
+                        }
+                    }
                 }
             }
         }
@@ -170,13 +181,28 @@ internal fun PhotoBoothLinksTab(
 
 @Composable
 private fun SectionTitle(text: String, count: Int, first: Boolean) {
-    Row(Modifier.padding(top = if (first) 0.dp else 14.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    // A quiet label above its group, as in the mockup.
+    Row(Modifier.padding(start = 4.dp, top = if (first) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
-            "  ·  $count",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            "  $count",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
         )
+    }
+}
+
+/** The card that holds one group of links: open ones, or closed and expired ones. */
+@Composable
+private fun LinkGroup(content: @Composable () -> Unit) {
+    Surface(
+        shape = com.eventmanager.app.ui.components.admin.AdminShapes.panel,
+        color = com.eventmanager.app.ui.components.admin.adminCardColor(),
+        border = BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 }
 
@@ -201,56 +227,54 @@ private fun LinkCard(
             stringResource(Res.string.photobooth_admin_link_closed_on, endDay, endTime)
         else -> stringResource(Res.string.photobooth_admin_link_expired_on, endDay, endTime)
     }
+    val created = stringResource(Res.string.photobooth_admin_link_created, createdDay, createdTime)
     val button: @Composable (Modifier) -> Unit = { m ->
-        OutlinedButton(
+        Surface(
             onClick = onClose,
             enabled = enabled,
-            modifier = m,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
-            border = BorderStroke(1.dp, colors.error.copy(alpha = if (enabled) 0.6f else 0.25f)),
+            shape = com.eventmanager.app.ui.components.admin.AdminShapes.pill,
+            color = Color.Transparent,
+            contentColor = colors.onSurface,
+            border = BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
+            modifier = m.heightIn(min = 40.dp).alpha(if (enabled) 1f else 0.5f),
         ) {
-            if (closing) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.error)
-            } else {
-                Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                if (closing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text(stringResource(Res.string.photobooth_admin_close_link), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.photobooth_admin_close_link), maxLines = 1)
         }
     }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        // Flat, in the admin cards' colour, like the rest of the PhotoBooth's admin screens.
-        shape = com.eventmanager.app.ui.components.admin.AdminShapes.row,
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.cardColors(containerColor = com.eventmanager.app.ui.components.admin.adminCardColor()),
-        border = androidx.compose.foundation.BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(com.eventmanager.app.ui.components.admin.AdminShapes.row)
+            .then(if (open) Modifier.background(com.eventmanager.app.ui.components.admin.adminFieldColor()) else Modifier)
+            .heightIn(min = if (open) 76.dp else 68.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(Modifier.padding(getResponsiveCardPadding())) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.alpha(if (open) 1f else 0.5f)) {
-                    PrintFan(link.photos.map { it.id }, thumbnails)
-                }
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f).alpha(if (open) 1f else 0.7f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(photoCountText(link.photos.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    IconLine(if (open) Icons.Outlined.Schedule else Icons.Outlined.History, statusLine, strong = open)
-                    Text(
-                        stringResource(Res.string.photobooth_admin_link_created, createdDay, createdTime),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 24.dp),
-                    )
-                }
-                if (open && !compact) {
-                    Spacer(Modifier.width(12.dp))
-                    button(Modifier)
-                }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.alpha(if (open) 1f else 0.5f)) {
+                PrintFan(link.photos.map { it.id }, thumbnails)
             }
-            if (open && compact) {
-                Spacer(Modifier.height(12.dp))
-                button(Modifier.fillMaxWidth())
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f).alpha(if (open) 1f else 0.75f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(photoCountText(link.photos.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "$created · $statusLine",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurfaceVariant,
+                )
             }
+            if (open && !compact) {
+                Spacer(Modifier.width(12.dp))
+                button(Modifier)
+            }
+        }
+        if (open && compact) {
+            Spacer(Modifier.height(10.dp))
+            button(Modifier.fillMaxWidth())
         }
     }
 }

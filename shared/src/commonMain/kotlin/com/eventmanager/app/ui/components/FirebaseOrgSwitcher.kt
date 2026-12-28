@@ -446,8 +446,8 @@ private fun WelcomeOrgSwitcherChip(
                 } else {
                     Text(
                         abbrev,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Black,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
                         color = if (badgeColor.luminance() > 0.5f) Color(0xFF1C1B1F) else Color.White,
                         maxLines = 1,
                     )
@@ -459,7 +459,7 @@ private fun WelcomeOrgSwitcherChip(
             } else {
                 Text(
                     label,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = scheme.onSurface,
                     maxLines = 1,
@@ -589,11 +589,7 @@ private fun PosStyleOrgSwitcher(
         orgAccent.luminance() > 0.55f -> MaterialTheme.colorScheme.onSurface
         else -> Color.White
     }
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(
-        fontSize = 13.sp,
-        lineHeight = 14.sp,
-        fontWeight = FontWeight.Bold,
-    )
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
 
     Box(modifier = modifier) {
         Column(

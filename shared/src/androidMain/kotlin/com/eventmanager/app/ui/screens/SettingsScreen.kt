@@ -2961,7 +2961,6 @@ actual fun SettingsScreen(
                     Text(
                         text = message,
                         style = MaterialTheme.typography.bodySmall,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                     )
                 },
                 confirmButton = {
@@ -4080,7 +4079,6 @@ actual fun SettingsScreen(
                                         text = selectedLogContent ?: context.getString(R.string.debug_logs_no_content),
                                         style = MaterialTheme.typography.bodySmall,
                                         modifier = Modifier.fillMaxWidth(),
-                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                                     )
                                 }
                             }

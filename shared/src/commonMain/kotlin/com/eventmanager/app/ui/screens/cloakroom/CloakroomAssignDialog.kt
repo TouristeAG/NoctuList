@@ -199,7 +199,7 @@ fun CloakroomAssignDialog(
         Text(
             text = stringResource(Res.string.cloakroom_scan_card_number, target.number),
             style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),

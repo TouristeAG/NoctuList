@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -155,45 +156,48 @@ fun SearchBarWithFilter(
                     expanded = showFilterDropdown,
                     onExpandedChange = { showFilterDropdown = !showFilterDropdown }
                 ) {
-                    OutlinedTextField(
-                        value = selectedFilter ?: allLabel,
-                        onValueChange = { },
-                        readOnly = true,
-                        textStyle = if (isPhone) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showFilterDropdown) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .width(if (isPhone) 120.dp else 160.dp)
-                            .background(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)
-                                    )
+                    Box {
+                        OutlinedTextField(
+                            value = selectedFilter ?: allLabel,
+                            onValueChange = { },
+                            readOnly = true,
+                            textStyle = if (isPhone) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showFilterDropdown) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .width(if (isPhone) 120.dp else 160.dp)
+                                .background(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)
+                                        )
+                                    ),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .border(
+                                    width = 1.5.dp,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                        )
+                                    ),
+                                    shape = RoundedCornerShape(12.dp)
                                 ),
-                                shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                             )
-                            .border(
-                                width = 1.5.dp,
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                                    )
-                                ),
-                                shape = RoundedCornerShape(12.dp)
-                            ),
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                         )
-                    )
+                        AdminDropdownTapArea { showFilterDropdown = !showFilterDropdown }
+                    }
 
                     ExposedDropdownMenu(
                         expanded = showFilterDropdown,

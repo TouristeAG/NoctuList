@@ -631,7 +631,7 @@ fun PeopleCounter(
                             Text(
                                 text = displayedCount.toString(),
                                 style = countTextStyle,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 color = if (canEdit) scheme.primary else scheme.onSurfaceVariant,
                                 modifier = Modifier.popOn(count),
                             )
@@ -798,7 +798,7 @@ fun PeopleCounter(
                         Text(
                             text = displayedCount.toString(),
                             style = countTextStyle,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             color = if (canEdit) scheme.primary else scheme.onSurfaceVariant,
                             modifier = Modifier.popOn(count)
                         )

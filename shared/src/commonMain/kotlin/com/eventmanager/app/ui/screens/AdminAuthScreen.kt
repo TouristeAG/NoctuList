@@ -293,7 +293,7 @@ fun AdminAuthScreen(
                             else -> stringResource(Res.string.admin_auth_title)
                         },
                         style = if (phone) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().semantics { heading() },
                     )
@@ -803,7 +803,7 @@ private fun AdminAuthButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

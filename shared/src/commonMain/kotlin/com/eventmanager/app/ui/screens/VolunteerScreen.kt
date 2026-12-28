@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import com.eventmanager.app.portal.PortalGrantResult
 import com.eventmanager.app.ui.components.PortalAccessToggleRow
 import com.eventmanager.app.ui.components.PortalGrantResultDialog

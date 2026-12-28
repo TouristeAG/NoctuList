@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.onboarding
 
+import com.eventmanager.app.ui.components.PageBackButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -465,9 +466,7 @@ private fun PersonSheet(
 
     Column(Modifier.fillMaxSize()) {
         if (!wide) {
-            IconButton(onClick = onClose, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
-            }
+            PageBackButton(onClose, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
         }
         SheetHeader(
             person = person,

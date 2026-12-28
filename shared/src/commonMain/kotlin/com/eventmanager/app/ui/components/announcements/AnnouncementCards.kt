@@ -148,7 +148,7 @@ private fun AnnouncementCard(
                 AnnouncementSpaceTile(a.senderSpace, 44.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     announcementSpaceLabel(a.senderSpace)?.let {
-                        Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                        Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Text(announcementTargetLabel(a), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 }
@@ -161,14 +161,11 @@ private fun AnnouncementCard(
             }
             Text(
                 a.title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontSize = if (compact) 24.sp else 28.sp,
-                lineHeight = if (compact) 28.sp else 32.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(top = 4.dp),
             )
             if (a.message.isNotBlank()) {
-                Text(a.message, style = MaterialTheme.typography.bodyLarge, fontSize = if (compact) 16.sp else 18.sp, lineHeight = if (compact) 22.sp else 26.sp)
+                Text(a.message, style = MaterialTheme.typography.bodyLarge)
             }
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -200,7 +197,7 @@ private fun AcknowledgeButton(text: String, onClick: () -> Unit) {
         interactionSource = interaction,
     ) {
         Box(Modifier.padding(horizontal = 30.dp), contentAlignment = Alignment.Center) {
-            Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -196,7 +196,7 @@ internal fun CounterBoard(
         )
     }
     val note: @Composable () -> Unit = {
-        state.note?.let { Text(it, fontSize = 12.sp, color = if (state.noteIsError) scheme.error else scheme.onSurfaceVariant) }
+        state.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (state.noteIsError) scheme.error else scheme.onSurfaceVariant) }
     }
     val frame: @Composable (RoundedCornerShape, Dp, Dp, Dp, @Composable ColumnScope.() -> Unit) -> Unit = { shape, h, v, gap, content ->
         Column(
@@ -211,7 +211,7 @@ internal fun CounterBoard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(Res.string.billetterie_counter_short, state.venue?.name.orEmpty()),
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).clickable(enabled = state.venues.size > 1) {
@@ -232,7 +232,7 @@ internal fun CounterBoard(
         }
         HomeSize.Tablet, HomeSize.Desktop -> frame(RoundedCornerShape(24.dp), 24.dp, 22.dp, 14.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(Res.string.billetterie_counter), fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(Res.string.billetterie_counter), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 VenuePicker(state, actions)
                 PriorityToggle(state.priority, actions)
             }
@@ -242,7 +242,7 @@ internal fun CounterBoard(
                 verticalArrangement = Arrangement.Center,
             ) {
                 number(if (size == HomeSize.Desktop) 96.sp else 88.sp)
-                Text(stringResource(Res.string.billetterie_people_in_room), fontSize = 15.sp, color = scheme.onSurfaceVariant)
+                Text(stringResource(Res.string.billetterie_people_in_room), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -251,7 +251,7 @@ internal fun CounterBoard(
                 }
                 Text(
                     stringResource(Res.string.billetterie_long_press_ten),
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -280,7 +280,7 @@ private fun VenuePicker(state: CounterBoardState, actions: CounterBoardActions) 
         ) {
             Text(
                 state.venue?.name ?: stringResource(Res.string.people_counter_no_venues),
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -317,7 +317,7 @@ private fun PriorityToggle(checked: Boolean, actions: CounterBoardActions) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(Res.string.people_counter_priority),
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             modifier = Modifier.clickable(interactionSource = labelInteraction, indication = null) { actions.setPriority(!checked) },
@@ -360,7 +360,7 @@ private fun CounterButton(
     ) {
         Text(
             label,
-            fontSize = if (height > 70.dp) 40.sp else 32.sp,
+            style = com.eventmanager.app.ui.theme.scaledDisplay(if (height > 70.dp) 40.sp else 32.sp),
             fontWeight = FontWeight.Medium,
             color = (if (primary) scheme.onPrimary else scheme.onSurface).copy(alpha = if (enabled) 1f else 0.45f),
             textAlign = TextAlign.Center,
@@ -407,7 +407,7 @@ private fun HoldToReset(enabled: Boolean, onReset: () -> Unit) {
         }
         Text(
             stringResource(Res.string.dashboard_counter_reset),
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = scheme.onSurface.copy(alpha = if (enabled) 1f else 0.45f),
         )

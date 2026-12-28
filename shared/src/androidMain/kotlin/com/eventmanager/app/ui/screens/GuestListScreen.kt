@@ -3,6 +3,7 @@ package com.eventmanager.app.ui.screens
 import com.eventmanager.app.ui.components.guestform.GuestAddDialog
 import com.eventmanager.app.ui.components.guestform.GuestEditDialog
 import com.eventmanager.app.data.models.fullName
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import com.eventmanager.app.resources.add_guest
 import com.eventmanager.app.resources.gi_new_list
 import com.eventmanager.app.resources.guest_form_create
