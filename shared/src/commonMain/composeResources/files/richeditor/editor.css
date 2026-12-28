@@ -72,7 +72,13 @@ body {
   user-select: text; -webkit-user-select: text;
 }
 @media (max-width: 640px) {
-  .toolbar { border-radius: 16px; margin-top: 8px; }
+  /* One line that scrolls sideways, like the Google Docs app. */
+  .toolbar {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    border-radius: 0; border-width: 0 0 1px; margin: 0; max-width: 100%; padding: 6px;
+  }
+  .toolbar::-webkit-scrollbar { display: none; }
+  .tool { flex: 0 0 auto; height: 40px; min-width: 40px; }
   .scroller { padding: 8px; }
   .page { padding: 20px 16px; border-radius: 12px; }
 }

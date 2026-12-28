@@ -80,12 +80,20 @@ let editor = null;
 let baseline = "";
 let maxChars = 400000;
 
-/** Cut, copy and paste from the right-click menu: done by the window itself when it can. */
+/**
+ * Cut, copy and paste from the right-click menu. The macOS window does all three natively. Elsewhere
+ * copy and cut work in the page, and paste asks the app, which reads the clipboard and answers with
+ * NoctuEditor.pasteHtml() (a page cannot read the clipboard by itself).
+ */
 function clipboard(name) {
   editor.commands.focus();
-  if (window.webkit?.messageHandlers?.noctu || window.NoctuAndroid || window.chrome?.webview) post({ type: "command", name });
+  if (window.webkit?.messageHandlers?.noctu) post({ type: "command", name });
+  else if (name === "paste" && (window.NoctuAndroid || window.chrome?.webview)) post({ type: "command", name });
   else document.execCommand(name);
 }
+
+/** Phones and tablets keep the system's own long-press menu (select, copy, paste). */
+const touch = window.matchMedia?.("(pointer: coarse)").matches === true;
 
 // ---------- small DOM helpers ----------
 
@@ -416,6 +424,7 @@ function tableMenu(x, y) {
 
 /** Right click: cut, copy, paste, and in a table the row, column and cell actions. */
 function contextMenu(e) {
+  if (touch) return;
   e.preventDefault();
   const inTable = !!e.target.closest?.("td, th");
   if (inTable) {
@@ -626,6 +635,13 @@ function start({ doc, strings, theme, maxJsonChars } = {}) {
 
 window.NoctuEditor = {
   load: (payload) => start(typeof payload === "string" ? JSON.parse(payload) : payload),
+  /** Clipboard content read by the app, pasted as if typed ⌘V: same cleaning, same formatting. */
+  pasteHtml: (html, text) => {
+    if (!editor) return;
+    editor.commands.focus();
+    if (html) editor.view.pasteHTML(html);
+    else if (text) editor.view.pasteText(text);
+  },
   /** The window's close button: same check as Cancel. */
   requestClose: () => cancel(),
   isDirty: () => (editor ? dirty() : false),
