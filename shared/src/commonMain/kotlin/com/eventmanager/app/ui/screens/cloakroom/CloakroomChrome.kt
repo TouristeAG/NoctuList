@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -96,15 +98,17 @@ internal fun CloakroomPillButton(
     icon: ImageVector? = null,
     primary: Boolean = false,
     height: Dp = 48.dp,
+    enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
+        enabled = enabled,
         shape = AdminShapes.pill,
         color = if (primary) scheme.primary else adminCardColor(),
         contentColor = if (primary) scheme.onPrimary else scheme.onSurface,
         border = if (primary) null else BorderStroke(1.dp, adminBorderColor()),
-        modifier = modifier.heightIn(min = height),
+        modifier = modifier.heightIn(min = height).alpha(if (enabled) 1f else 0.45f),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 20.dp),
@@ -255,6 +259,8 @@ internal fun CloakroomPageHeader(
     onBack: () -> Unit,
     phone: Boolean,
     subtitle: String? = null,
+    /** Drawn right after the title (tabs); the title then keeps its own width and [trailing] goes to the end. */
+    afterTitle: (@Composable RowScope.() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -265,7 +271,7 @@ internal fun CloakroomPageHeader(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         CloakroomRoundButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), onBack, size = if (phone) 40.dp else 44.dp)
-        Column(Modifier.weight(1f)) {
+        Column(if (afterTitle == null) Modifier.weight(1f) else Modifier.padding(end = 4.dp)) {
             Text(
                 title,
                 style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
@@ -283,6 +289,10 @@ internal fun CloakroomPageHeader(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (afterTitle != null) {
+            afterTitle()
+            Spacer(Modifier.weight(1f))
         }
         trailing()
     }

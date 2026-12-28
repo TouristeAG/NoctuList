@@ -34,6 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +69,8 @@ import com.eventmanager.app.resources.photobooth_admin_photo_count_one
 import com.eventmanager.app.resources.photobooth_admin_photo_count_other
 import com.eventmanager.app.resources.photobooth_admin_tab_links
 import com.eventmanager.app.resources.photobooth_admin_tab_photos
+import com.eventmanager.app.resources.photobooth_admin_delete_before
+import com.eventmanager.app.resources.photobooth_admin_select
 import com.eventmanager.app.resources.photobooth_admin_title
 import com.eventmanager.app.resources.photobooth_admin_unavailable_body
 import com.eventmanager.app.resources.photobooth_admin_unavailable_title
@@ -178,19 +184,58 @@ internal fun PhotoBoothManagementContent(
     linksState: PhotoBoothLinksState = remember { PhotoBoothLinksState() },
 ) {
     val thumbnails = remember(storage) { ThumbnailCache(storage) }
+    val run by (actions?.runner?.state ?: IdleAdminRunState).collectAsState()
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val phone = maxWidth < com.eventmanager.app.ui.screens.cloakroom.CloakroomPhoneMaxWidth
+    val granted = access == PhotoBoothAdminAccess.GRANTED
+    val tabs: @Composable (Modifier) -> Unit = { m ->
+        Row(
+            modifier = m
+                .selectableGroup()
+                .clip(com.eventmanager.app.ui.components.admin.AdminShapes.pill)
+                .background(com.eventmanager.app.ui.components.admin.adminCardColor())
+                .border(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor(), com.eventmanager.app.ui.components.admin.AdminShapes.pill)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val tabModifier = if (phone) Modifier.weight(1f) else Modifier
+            TabLabel(stringResource(Res.string.photobooth_admin_tab_photos), photos?.size, tab == 0, tabModifier) { tab = 0 }
+            TabLabel(stringResource(Res.string.photobooth_admin_tab_links), links?.size, tab == 1, tabModifier) { tab = 1 }
+        }
+    }
+    // As in the mockup: on a wide screen the photo actions sit at the end of the header.
+    val headerActions = !phone && granted && tab == 0 && !photos.isNullOrEmpty() && !galleryState.selecting
     Column(modifier = Modifier.fillMaxSize()) {
         com.eventmanager.app.ui.screens.cloakroom.CloakroomPageHeader(
             title = stringResource(Res.string.photobooth_admin_title),
             onBack = onBack,
             phone = phone,
+            afterTitle = if (granted && !phone) ({ tabs(Modifier) }) else null,
+            trailing = {
+                if (headerActions) {
+                    com.eventmanager.app.ui.screens.cloakroom.CloakroomPillButton(
+                        text = stringResource(Res.string.photobooth_admin_delete_before),
+                        onClick = { galleryState.pickingPurgeDate = true },
+                        icon = Icons.Outlined.DeleteSweep,
+                        height = 44.dp,
+                        enabled = !run.deleting,
+                    )
+                    com.eventmanager.app.ui.screens.cloakroom.CloakroomPillButton(
+                        text = stringResource(Res.string.photobooth_admin_select),
+                        onClick = { galleryState.selecting = true },
+                        icon = Icons.Outlined.CheckCircle,
+                        height = 44.dp,
+                        enabled = !run.deleting,
+                    )
+                }
+            },
         )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(start = if (phone) 16.dp else 24.dp, end = if (phone) 16.dp else 24.dp, bottom = if (phone) 12.dp else 20.dp),
+                .padding(start = if (phone) 16.dp else 24.dp, end = if (phone) 16.dp else 24.dp),
         ) {
         when (access) {
             PhotoBoothAdminAccess.CHECKING -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -200,21 +245,10 @@ internal fun PhotoBoothManagementContent(
                 UnavailableNotice()
             }
             PhotoBoothAdminAccess.GRANTED -> {
-                var tab by rememberSaveable { mutableIntStateOf(initialTab) }
-                Row(
-                    modifier = Modifier
-                        .then(if (phone) Modifier.fillMaxWidth() else Modifier)
-                        .selectableGroup()
-                        .clip(com.eventmanager.app.ui.components.admin.AdminShapes.pill)
-                        .background(com.eventmanager.app.ui.components.admin.adminFieldColor())
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    val tabModifier = if (phone) Modifier.weight(1f) else Modifier
-                    TabLabel(stringResource(Res.string.photobooth_admin_tab_photos), photos?.size, tab == 0, tabModifier) { tab = 0 }
-                    TabLabel(stringResource(Res.string.photobooth_admin_tab_links), links?.size, tab == 1, tabModifier) { tab = 1 }
+                if (phone) {
+                    tabs(Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(12.dp))
                 }
-                Spacer(Modifier.height(16.dp))
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     when {
                         tab == 0 && photos == null || tab == 1 && links == null ->
@@ -229,6 +263,7 @@ internal fun PhotoBoothManagementContent(
                             mailAvailable = mailAvailable,
                             onSendLink = onSendLink,
                             zone = zone,
+                            showActions = phone,
                         )
                         else -> PhotoBoothLinksTab(
                             links = links.orEmpty(),
@@ -255,7 +290,7 @@ private fun TabLabel(text: String, count: Int?, selected: Boolean, modifier: Mod
             .clip(com.eventmanager.app.ui.components.admin.AdminShapes.pill)
             .background(if (selected) colors.primary else Color.Transparent)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .heightIn(min = 40.dp)
+            .heightIn(min = 38.dp)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -264,18 +299,14 @@ private fun TabLabel(text: String, count: Int?, selected: Boolean, modifier: Mod
             text,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.ExtraBold,
-            color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+            color = if (selected) colors.onPrimary else colors.onSurface,
         )
         if (count != null && count > 0) {
             Text(
                 count.toString(),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = if (selected) colors.primary else colors.onSurfaceVariant,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (selected) colors.onPrimary else colors.surfaceContainerHighest)
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                color = (if (selected) colors.onPrimary else colors.onSurface).copy(alpha = 0.8f),
             )
         }
     }
