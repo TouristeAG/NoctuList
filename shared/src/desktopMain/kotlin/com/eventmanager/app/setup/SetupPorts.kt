@@ -16,6 +16,11 @@ interface SetupCli {
     suspend fun databases(projectId: String): List<DatabaseInfo>
     suspend fun firestoreLocations(projectId: String): List<String>
     suspend fun createDatabase(projectId: String, location: String, allowed: List<String>, onLine: (String) -> Unit)
+
+    /** Delete protection and point-in-time recovery (7 days of minute-by-minute history) on the (default) database. */
+    suspend fun protectDatabase(projectId: String, onLine: (String) -> Unit)
+    suspend fun backupSchedules(projectId: String): List<BackupRecurrence>
+    suspend fun createBackupSchedule(projectId: String, recurrence: BackupRecurrence, onLine: (String) -> Unit)
     suspend fun webApps(projectId: String): List<String>
     suspend fun createWebApp(projectId: String, onLine: (String) -> Unit): String
     suspend fun sdkConfig(projectId: String, appId: String): WebConfig

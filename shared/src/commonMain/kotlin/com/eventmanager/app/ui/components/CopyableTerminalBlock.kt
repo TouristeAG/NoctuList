@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.setup.BackupRecurrence
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -174,4 +175,16 @@ object ManualSetupCommands {
         "firebase firestore:databases:create \"(default)\" --location europe-west6 --project ${id(projectId)}"
 
     fun webConfig(projectId: String) = "firebase apps:sdkconfig WEB --project ${id(projectId)}"
+
+    /** Same as the Backups step: delete protection, point-in-time recovery, then a daily and a weekly backup. */
+    fun backups(projectId: String): String {
+        val p = id(projectId)
+        val schedules = BackupRecurrence.entries.map { r ->
+            val day = r.dayOfWeek?.let { " --day-of-week $it" }.orEmpty()
+            "firebase firestore:backups:schedules:create --recurrence ${r.name} --retention ${r.retention}$day --project $p"
+        }
+        return (listOf(
+            "firebase firestore:databases:update \"(default)\" --delete-protection ENABLED --point-in-time-recovery ENABLED --project $p",
+        ) + schedules).joinToString("\n")
+    }
 }

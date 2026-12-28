@@ -84,6 +84,16 @@ private class FakeCli : SetupCli {
     }
     override suspend fun firestoreLocations(projectId: String) = listOf("nam5", "eur3", "europe-west6")
     override suspend fun createDatabase(projectId: String, location: String, allowed: List<String>, onLine: (String) -> Unit) { calls += "createDatabase $location" }
+    var schedules = mutableListOf<BackupRecurrence>()
+    override suspend fun protectDatabase(projectId: String, onLine: (String) -> Unit) {
+        calls += "protectDatabase"
+        databases = databases.map { it.copy(pointInTimeRecovery = true, deleteProtection = true) }
+    }
+    override suspend fun backupSchedules(projectId: String): List<BackupRecurrence> = schedules.toList()
+    override suspend fun createBackupSchedule(projectId: String, recurrence: BackupRecurrence, onLine: (String) -> Unit) {
+        calls += "schedule $recurrence"
+        schedules += recurrence
+    }
     override suspend fun webApps(projectId: String) = apps
     override suspend fun createWebApp(projectId: String, onLine: (String) -> Unit): String { calls += "createWebApp"; return "1:1:web:ab" }
     override suspend fun sdkConfig(projectId: String, appId: String) = WebConfig("AIzaKey", appId, projectId).also { calls += "sdkConfig" }
@@ -712,6 +722,31 @@ class SetupRunnerTest {
         assertTrue(SetupStepId.PROVIDERS in restored.confirmed)
         val again = SetupRunner(scope, FakeTools(), { cli }, { ops }, workspace, settings, sleep = {})
         assertEquals(StepState.Done, again.states.value[SetupStepId.PROVIDERS])
+    }
+
+    @Test
+    fun backupsProtectTheDatabaseAndMakeOnlyMissingSchedules(): Unit = runBlocking {
+        ready()
+        cli.schedules += BackupRecurrence.DAILY
+        runner.run(SetupStepId.BACKUPS)
+        awaitState(SetupStepId.BACKUPS) { it == StepState.Done }
+        assertTrue("protectDatabase" in cli.calls)
+        assertEquals(listOf("schedule WEEKLY"), cli.calls.filter { it.startsWith("schedule") })
+        // Running it again changes nothing.
+        cli.calls.clear()
+        runner.run(SetupStepId.BACKUPS)
+        withTimeout(5_000) { while ("databases" !in cli.calls) kotlinx.coroutines.delay(10) }
+        awaitState(SetupStepId.BACKUPS) { it == StepState.Done }
+        assertTrue(cli.calls.none { it == "protectDatabase" || it.startsWith("schedule") })
+    }
+
+    @Test
+    fun backupsWaitForBlaze(): Unit = runBlocking {
+        ready()
+        ops.billing = BillingStatus(false, emptyList())
+        runner.run(SetupStepId.BACKUPS)
+        awaitState(SetupStepId.BACKUPS) { it is StepState.NeedsBilling }
+        assertTrue(cli.calls.none { it == "protectDatabase" || it.startsWith("schedule") })
     }
 
     @Test

@@ -64,7 +64,11 @@ fun settingsChildTitleRes(id: SettingsChildId): StringResource = when (id) {
     SettingsChildId.SyncBackup -> Res.string.sync_backup_page_title
     SettingsChildId.SyncSheets -> Res.string.sync_sheets_page_title
     SettingsChildId.OnlineSite -> Res.string.settings_child_site
-    SettingsChildId.OnlineFeatures -> Res.string.settings_child_features
+    SettingsChildId.OnlineGuests -> Res.string.settings_child_online_guests
+    SettingsChildId.OnlinePortal -> Res.string.settings_child_online_portal
+    SettingsChildId.OnlineGoogle -> Res.string.settings_child_online_google
+    SettingsChildId.OnlineDocuments -> Res.string.settings_child_online_documents
+    SettingsChildId.OnlineMedia -> Res.string.settings_child_online_media
     SettingsChildId.MaintenanceVolunteers -> Res.string.settings_child_volunteers
     SettingsChildId.MaintenanceUpdates -> Res.string.settings_child_updates
     SettingsChildId.MaintenanceReset -> Res.string.settings_child_reset

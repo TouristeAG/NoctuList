@@ -2,6 +2,7 @@ package com.eventmanager.app.ui.components.settings
 
 import com.eventmanager.app.ui.components.settings.nav.SettingsChildId
 import com.eventmanager.app.ui.components.settings.nav.settingsAnchor
+import com.eventmanager.app.ui.components.settings.nav.settingsChildTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,12 +39,14 @@ import kotlin.coroutines.cancellation.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Fonctions en ligne page (Firebase): the public site, then the org-wide online features (guest
- * list forms, volunteer portal, profile photos, Google Drive import). Every control here changes a
- * setting of the whole organization, so only org admins can use them; others see a read-only notice.
+ * Fonctions en ligne page (Firebase), one block per subject so each setting is easy to find:
+ * public site, guests, NoctuSpace, Google sign-in, NoctuSpace documents, photos and Drive.
+ * Every control here changes a setting of the whole organization, so only org admins can use
+ * them; others see a read-only notice. Blocks that only act through NoctuSpace say so while it is off.
  */
 @Composable
 fun SyncOnlinePage(b: SyncSettingsBindings, showTitle: Boolean = true) {
+    val canEdit = b.isOrgAdmin
     SettingsPage(
         showTitle = showTitle,
         title = stringResource(Res.string.sync_online_page_title),
@@ -51,9 +54,232 @@ fun SyncOnlinePage(b: SyncSettingsBindings, showTitle: Boolean = true) {
         readOnlyNotice = syncPageNoticeText(b),
     ) {
         Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.OnlineSite)) { PublicSiteBlock(b) }
-        Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.OnlineFeatures)) {
-            FeaturesBlock(b, canEdit = b.isOrgAdmin)
+        Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.OnlineGuests)) { GuestsBlock(b, canEdit) }
+        Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.OnlinePortal)) { PortalBlock(b, canEdit) }
+        Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.OnlineGoogle)) { GoogleBlock(b, canEdit) }
+        Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.OnlineDocuments)) { DocumentsBlock(b, canEdit) }
+        Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.OnlineMedia)) { MediaBlock(b, canEdit) }
+    }
+}
+
+/** Joins "name\nexplanation" pairs into one help text. */
+private fun helpOf(vararg parts: Pair<String, String>?): String =
+    parts.filterNotNull().joinToString("\n\n") { (name, body) -> "$name\n$body" }
+
+/** Shown in a block whose settings only work through NoctuSpace while NoctuSpace is off. */
+@Composable
+private fun NeedsPortalRow() {
+    Text(
+        stringResource(Res.string.sync_online_needs_portal),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(
+            horizontal = SettingsKitDefaults.RowHorizontalPadding,
+            vertical = SettingsKitDefaults.RowVerticalPadding,
+        ),
+    )
+}
+
+/** Guest list forms, how requests are validated, and the guest spaces of NoctuSpace. */
+@Composable
+private fun GuestsBlock(b: SyncSettingsBindings, canEdit: Boolean) {
+    val title = settingsChildTitle(SettingsChildId.OnlineGuests)
+    val guestForms = stringResource(Res.string.sync_online_guest_forms)
+    val tempCredits = stringResource(Res.string.temp_guest_credits_setting_title)
+    val help = helpOf(
+        guestForms to stringResource(Res.string.guest_form_settings_body),
+        if (b.temporaryGuestCreditsAvailable) tempCredits to stringResource(Res.string.temp_guest_credits_setting_description) else null,
+    )
+    val portalOn = b.volunteerPortalEnabled
+    SettingsBlock(title = title, help = HelpContent(title = title, body = help)) {
+        SettingsSwitchRow(
+            title = guestForms,
+            subtitle = null,
+            checked = b.guestFormsEnabled,
+            enabled = canEdit,
+            onCheckedChange = b.onGuestFormsEnabledChange,
+            expanded = {
+                if (b.ticketingSpaceEnabled) {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.sync_online_billeterie_validates),
+                        subtitle = null,
+                        checked = b.guestFormsBilleterieValidateEnabled,
+                        enabled = canEdit,
+                        onCheckedChange = b.onGuestFormsBilleterieValidateEnabledChange,
+                    )
+                }
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.sync_online_portal_validates),
+                    subtitle = null,
+                    checked = b.guestFormsPortalValidateEnabled,
+                    enabled = canEdit && b.temporaryGuestPortalEnabled,
+                    onCheckedChange = b.onGuestFormsPortalValidateEnabledChange,
+                )
+            },
+        )
+        if (b.temporaryGuestCreditsAvailable) {
+            SettingsDivider()
+            SettingsSwitchRow(
+                title = tempCredits,
+                subtitle = null,
+                checked = b.temporaryGuestCreditsEnabled,
+                enabled = canEdit,
+                onCheckedChange = b.onTemporaryGuestCreditsEnabledChange,
+            )
         }
+        SettingsDivider()
+        if (!portalOn) {
+            NeedsPortalRow()
+        } else {
+            SettingsSwitchRow(
+                title = stringResource(Res.string.portal_guest_space_enabled),
+                subtitle = null,
+                checked = b.guestPortalEnabled,
+                enabled = canEdit,
+                onCheckedChange = b.onGuestPortalEnabledChange,
+            )
+            if (b.temporaryGuestCreditsAvailable) {
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.portal_temp_guest_space_enabled),
+                    subtitle = null,
+                    checked = b.temporaryGuestPortalEnabled,
+                    enabled = canEdit,
+                    onCheckedChange = b.onTemporaryGuestPortalEnabledChange,
+                )
+            }
+        }
+    }
+}
+
+/** The volunteer portal itself: on or off, its link, what it shows, and who gets in. */
+@Composable
+private fun PortalBlock(b: SyncSettingsBindings, canEdit: Boolean) {
+    val title = settingsChildTitle(SettingsChildId.OnlinePortal)
+    val portal = stringResource(Res.string.portal_settings_title)
+    SettingsBlock(title = title, help = HelpContent(title = title, body = helpOf(portal to stringResource(Res.string.portal_settings_body)))) {
+        SettingsSwitchRow(
+            title = portal,
+            subtitle = null,
+            checked = b.volunteerPortalEnabled,
+            enabled = canEdit,
+            onCheckedChange = b.onVolunteerPortalEnabledChange,
+        )
+        if (b.volunteerPortalEnabled) PortalDetails(b, canEdit)
+    }
+}
+
+/** Shown under the portal switch once NoctuSpace is on. */
+@Composable
+private fun PortalDetails(b: SyncSettingsBindings, canEdit: Boolean) {
+    if (b.volunteerPortalUrl.isNotBlank()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(
+                horizontal = SettingsKitDefaults.RowHorizontalPadding,
+                vertical = SettingsKitDefaults.RowVerticalPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                stringResource(Res.string.sync_online_portal_link),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            CopyField(b.volunteerPortalUrl)
+        }
+    }
+    SettingsDivider()
+    SettingsSwitchRow(
+        title = stringResource(Res.string.portal_show_logo),
+        subtitle = stringResource(Res.string.sync_online_logo_hint),
+        checked = b.volunteerPortalShowLogo,
+        enabled = canEdit,
+        onCheckedChange = b.onVolunteerPortalShowLogoChange,
+    )
+    SettingsDivider()
+    SettingsSwitchRow(
+        title = stringResource(Res.string.volunteer_portal_qr_enabled),
+        subtitle = null,
+        checked = b.volunteerPortalQrEnabled,
+        enabled = canEdit,
+        onCheckedChange = b.onVolunteerPortalQrEnabledChange,
+    )
+    SettingsDivider()
+    SettingsSwitchRow(
+        title = stringResource(Res.string.portal_auto_access_title),
+        subtitle = null,
+        checked = b.volunteerPortalAutoAccess,
+        enabled = canEdit,
+        onCheckedChange = b.onVolunteerPortalAutoAccessChange,
+    )
+    SettingsDivider()
+    SignupReviewOption(b, canEdit)
+}
+
+@Composable
+private fun GoogleBlock(b: SyncSettingsBindings, canEdit: Boolean) {
+    val title = settingsChildTitle(SettingsChildId.OnlineGoogle)
+    SettingsBlock(title = title) {
+        if (!b.volunteerPortalEnabled) NeedsPortalRow() else PortalGoogleOptions(b, canEdit)
+    }
+}
+
+@Composable
+private fun DocumentsBlock(b: SyncSettingsBindings, canEdit: Boolean) {
+    val title = settingsChildTitle(SettingsChildId.OnlineDocuments)
+    SettingsBlock(title = title) {
+        if (!b.volunteerPortalEnabled) {
+            NeedsPortalRow()
+        } else {
+            CertificateOptions(b, canEdit)
+            SettingsDivider()
+            BenefitsInfoOptions(b, canEdit)
+        }
+    }
+}
+
+/** Profile photos and the Google Drive import. */
+@Composable
+private fun MediaBlock(b: SyncSettingsBindings, canEdit: Boolean) {
+    val title = settingsChildTitle(SettingsChildId.OnlineMedia)
+    val photos = stringResource(Res.string.sync_online_profile_photos)
+    val drive = stringResource(Res.string.sync_online_drive_import)
+    val help = helpOf(
+        photos to stringResource(Res.string.profile_photos_settings_body),
+        drive to stringResource(Res.string.drive_import_settings_description),
+    )
+    SettingsBlock(title = title, help = HelpContent(title = title, body = help)) {
+        SettingsSwitchRow(
+            title = photos,
+            subtitle = stringResource(Res.string.sync_online_photos_hint),
+            checked = b.profilePhotosEnabled,
+            enabled = canEdit,
+            onCheckedChange = b.onProfilePhotosEnabledChange,
+        )
+        SettingsDivider()
+        // Surfaced here rather than blocking sign-in: an organization whose Cloud project lacks the
+        // APIs still signs in, it just cannot import.
+        val scopeError = b.settingsManager.getDriveImportScopeError()
+        SettingsSwitchRow(
+            title = drive,
+            subtitle = null,
+            checked = b.driveImportEnabled,
+            enabled = canEdit,
+            onCheckedChange = b.onDriveImportEnabledChange,
+            expanded = if (scopeError.isBlank()) null else {
+                {
+                    Text(
+                        stringResource(Res.string.drive_import_settings_scope_error, scopeError),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(
+                            horizontal = SettingsKitDefaults.RowHorizontalPadding,
+                            vertical = 8.dp,
+                        ),
+                    )
+                }
+            },
+        )
     }
 }
 
@@ -90,168 +316,6 @@ private fun PublicSiteBlock(b: SyncSettingsBindings) {
             }
         }
     }
-}
-
-@Composable
-private fun FeaturesBlock(b: SyncSettingsBindings, canEdit: Boolean) {
-    val title = stringResource(Res.string.sync_online_features_title)
-    val guestForms = stringResource(Res.string.sync_online_guest_forms)
-    val portal = stringResource(Res.string.portal_settings_title)
-    val photos = stringResource(Res.string.sync_online_profile_photos)
-    val drive = stringResource(Res.string.sync_online_drive_import)
-    val tempCredits = stringResource(Res.string.temp_guest_credits_setting_title)
-    // One help for the block: each feature's former explanation, under its name.
-    val helpBody = listOfNotNull(
-        guestForms to stringResource(Res.string.guest_form_settings_body),
-        if (b.temporaryGuestCreditsAvailable) {
-            tempCredits to stringResource(Res.string.temp_guest_credits_setting_description)
-        } else {
-            null
-        },
-        portal to stringResource(Res.string.portal_settings_body),
-        photos to stringResource(Res.string.profile_photos_settings_body),
-        drive to stringResource(Res.string.drive_import_settings_description),
-    ).joinToString("\n\n") { (name, body) -> "$name\n$body" }
-
-    SettingsBlock(title = title, help = HelpContent(title = title, body = helpBody)) {
-        SettingsSwitchRow(
-            title = guestForms,
-            subtitle = null,
-            checked = b.guestFormsEnabled,
-            enabled = canEdit,
-            onCheckedChange = b.onGuestFormsEnabledChange,
-            expanded = {
-                if (b.ticketingSpaceEnabled) {
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.sync_online_billeterie_validates),
-                        subtitle = null,
-                        checked = b.guestFormsBilleterieValidateEnabled,
-                        enabled = canEdit,
-                        onCheckedChange = b.onGuestFormsBilleterieValidateEnabledChange,
-                    )
-                }
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.sync_online_portal_validates),
-                    subtitle = null,
-                    checked = b.guestFormsPortalValidateEnabled,
-                    enabled = canEdit && b.temporaryGuestPortalEnabled,
-                    onCheckedChange = b.onGuestFormsPortalValidateEnabledChange,
-                )
-            },
-        )
-        SettingsDivider()
-        if (b.temporaryGuestCreditsAvailable) {
-            SettingsSwitchRow(
-                title = tempCredits,
-                subtitle = null,
-                checked = b.temporaryGuestCreditsEnabled,
-                enabled = canEdit,
-                onCheckedChange = b.onTemporaryGuestCreditsEnabledChange,
-            )
-            SettingsDivider()
-        }
-        SettingsSwitchRow(
-            title = portal,
-            subtitle = null,
-            checked = b.volunteerPortalEnabled,
-            enabled = canEdit,
-            onCheckedChange = b.onVolunteerPortalEnabledChange,
-            expanded = { PortalOptions(b, canEdit) },
-        )
-        SettingsDivider()
-        SettingsSwitchRow(
-            title = photos,
-            subtitle = stringResource(Res.string.sync_online_photos_hint),
-            checked = b.profilePhotosEnabled,
-            enabled = canEdit,
-            onCheckedChange = b.onProfilePhotosEnabledChange,
-        )
-        SettingsDivider()
-        // Surfaced here rather than blocking sign-in: an organization whose Cloud project lacks the
-        // APIs still signs in, it just cannot import.
-        val scopeError = b.settingsManager.getDriveImportScopeError()
-        SettingsSwitchRow(
-            title = drive,
-            subtitle = null,
-            checked = b.driveImportEnabled,
-            enabled = canEdit,
-            onCheckedChange = b.onDriveImportEnabledChange,
-            expanded = if (scopeError.isBlank()) null else {
-                {
-                    Text(
-                        stringResource(Res.string.drive_import_settings_scope_error, scopeError),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(
-                            horizontal = SettingsKitDefaults.RowHorizontalPadding,
-                            vertical = 8.dp,
-                        ),
-                    )
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun PortalOptions(b: SyncSettingsBindings, canEdit: Boolean) {
-    if (b.volunteerPortalUrl.isNotBlank()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(
-                horizontal = SettingsKitDefaults.RowHorizontalPadding,
-                vertical = SettingsKitDefaults.RowVerticalPadding,
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                stringResource(Res.string.sync_online_portal_link),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            CopyField(b.volunteerPortalUrl)
-        }
-    }
-    SettingsSwitchRow(
-        title = stringResource(Res.string.portal_show_logo),
-        subtitle = stringResource(Res.string.sync_online_logo_hint),
-        checked = b.volunteerPortalShowLogo,
-        enabled = canEdit,
-        onCheckedChange = b.onVolunteerPortalShowLogoChange,
-    )
-    SettingsSwitchRow(
-        title = stringResource(Res.string.volunteer_portal_qr_enabled),
-        subtitle = null,
-        checked = b.volunteerPortalQrEnabled,
-        enabled = canEdit,
-        onCheckedChange = b.onVolunteerPortalQrEnabledChange,
-    )
-    CertificateOptions(b, canEdit)
-    BenefitsInfoOptions(b, canEdit)
-    SettingsSwitchRow(
-        title = stringResource(Res.string.portal_auto_access_title),
-        subtitle = null,
-        checked = b.volunteerPortalAutoAccess,
-        enabled = canEdit,
-        onCheckedChange = b.onVolunteerPortalAutoAccessChange,
-    )
-    SignupReviewOption(b, canEdit)
-    SettingsSwitchRow(
-        title = stringResource(Res.string.portal_guest_space_enabled),
-        subtitle = null,
-        checked = b.guestPortalEnabled,
-        enabled = canEdit,
-        onCheckedChange = b.onGuestPortalEnabledChange,
-    )
-    if (b.temporaryGuestCreditsAvailable) {
-        SettingsSwitchRow(
-            title = stringResource(Res.string.portal_temp_guest_space_enabled),
-            subtitle = null,
-            checked = b.temporaryGuestPortalEnabled,
-            enabled = canEdit,
-            onCheckedChange = b.onTemporaryGuestPortalEnabledChange,
-        )
-    }
-    PortalGoogleOptions(b, canEdit)
 }
 
 /**

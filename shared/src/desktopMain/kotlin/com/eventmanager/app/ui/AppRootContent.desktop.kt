@@ -1356,7 +1356,7 @@ androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.compon
 }
 
 @Composable
-private fun DesktopGuestListWithViewModel(
+internal fun DesktopGuestListWithViewModel(
     viewModel: EventManagerViewModel,
     searchFocusTick: Int = 0,
     readOnly: Boolean = false,

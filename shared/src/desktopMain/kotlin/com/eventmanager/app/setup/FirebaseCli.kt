@@ -10,7 +10,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
-data class DatabaseInfo(val name: String, val locationId: String)
+data class DatabaseInfo(
+    val name: String,
+    val locationId: String,
+    val pointInTimeRecovery: Boolean = false,
+    val deleteProtection: Boolean = false,
+)
 data class WebConfig(val apiKey: String, val appId: String, val projectId: String)
 data class FunctionInfo(val name: String, val region: String)
 
@@ -70,7 +75,12 @@ class FirebaseCli(
         result(readJson(listOf("firestore:databases:list") + project(projectId) + "--json", SetupStepId.DATABASE, projectId = projectId)).arr()
             .mapNotNull {
                 val o = it.obj() ?: return@mapNotNull null
-                DatabaseInfo(o.str("name")?.substringAfterLast('/') ?: return@mapNotNull null, o.str("locationId").orEmpty())
+                DatabaseInfo(
+                    o.str("name")?.substringAfterLast('/') ?: return@mapNotNull null,
+                    o.str("locationId").orEmpty(),
+                    pointInTimeRecovery = o.str("pointInTimeRecoveryEnablement") == "POINT_IN_TIME_RECOVERY_ENABLED",
+                    deleteProtection = o.str("deleteProtectionState") == "DELETE_PROTECTION_ENABLED",
+                )
             }
 
     override suspend fun firestoreLocations(projectId: String): List<String> =
@@ -82,6 +92,38 @@ class FirebaseCli(
         exec(
             listOf("firestore:databases:create", "(default)", "--location", location) + project(projectId),
             SetupStepId.DATABASE,
+            onLine = onLine,
+            projectId = projectId,
+        )
+    }
+
+    override suspend fun protectDatabase(projectId: String, onLine: (String) -> Unit) {
+        exec(
+            listOf("firestore:databases:update", "(default)", "--delete-protection", "ENABLED", "--point-in-time-recovery", "ENABLED") +
+                project(projectId),
+            SetupStepId.BACKUPS,
+            onLine = onLine,
+            projectId = projectId,
+        )
+    }
+
+    override suspend fun backupSchedules(projectId: String): List<BackupRecurrence> =
+        result(readJson(listOf("firestore:backups:schedules:list") + project(projectId) + "--json", SetupStepId.BACKUPS, projectId = projectId)).arr()
+            .mapNotNull {
+                val o = it.obj() ?: return@mapNotNull null
+                when {
+                    o["dailyRecurrence"] != null -> BackupRecurrence.DAILY
+                    o["weeklyRecurrence"] != null -> BackupRecurrence.WEEKLY
+                    else -> null
+                }
+            }
+
+    override suspend fun createBackupSchedule(projectId: String, recurrence: BackupRecurrence, onLine: (String) -> Unit) {
+        val day = recurrence.dayOfWeek?.let { listOf("--day-of-week", it) }.orEmpty()
+        exec(
+            listOf("firestore:backups:schedules:create", "--recurrence", recurrence.name, "--retention", recurrence.retention) + day +
+                project(projectId),
+            SetupStepId.BACKUPS,
             onLine = onLine,
             projectId = projectId,
         )

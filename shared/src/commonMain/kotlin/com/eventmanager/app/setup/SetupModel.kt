@@ -16,6 +16,16 @@ enum class SetupStepId(val number: Int, val optional: Boolean) {
     PHOTOS(8, true),
     SERVER(9, true),
     GOOGLE(10, true),
+    BACKUPS(11, true),
+}
+
+/**
+ * The two Firestore backup schedules the Backups step sets up. Retention is the longest Google allows for
+ * each: 7 days for daily backups, 14 weeks for weekly ones.
+ */
+enum class BackupRecurrence(val retention: String, val dayOfWeek: String?) {
+    DAILY("7d", null),
+    WEEKLY("14w", "SUNDAY"),
 }
 
 enum class StepKind { RUN, OPEN, RUN_THEN_OPEN, OPEN_THEN_RUN }

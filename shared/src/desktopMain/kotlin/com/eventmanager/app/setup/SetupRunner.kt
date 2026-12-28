@@ -153,6 +153,7 @@ class SetupRunner(
             // Rules and photos cannot be in place without Firestore.
             tick(SetupStepId.RULES, false)
             tick(SetupStepId.PHOTOS, false)
+            tick(SetupStepId.BACKUPS, false)
             val locations = orNull { c.firestoreLocations(pid) }.orEmpty()
             if (stale()) return
             _info.update { it.copy(locations = RegionMapper.orderLocations(locations)) }
@@ -170,6 +171,10 @@ class SetupRunner(
                 }
                 if (photos != null) tick(SetupStepId.PHOTOS, photos)
             }
+        }
+        if (stale()) return
+        if (db != null) {
+            check(SetupStepId.BACKUPS) { c.backupSchedules(pid) }?.let { tick(SetupStepId.BACKUPS, backupsInPlace(db, it)) }
         }
         if (stale()) return
         check(SetupStepId.SITE) { requireOps(SetupStepId.SITE).hostingLive(pid) }?.let { tick(SetupStepId.SITE, it) }
@@ -618,8 +623,25 @@ class SetupRunner(
                 markDone(step)
             }
             SetupStepId.SERVER -> runServer(input)
+            SetupStepId.BACKUPS -> {
+                if (!billingReady(step)) return
+                val c = requireCli()
+                val pid = projectId()
+                val db = c.databases(pid).firstOrNull { it.name == DEFAULT_DB } ?: throw IllegalStateException("no database")
+                if (!db.pointInTimeRecovery || !db.deleteProtection) c.protectDatabase(pid) { log(step, it) }
+                // Google allows one schedule of each kind: only the missing ones are made, so the step can run again.
+                val existing = c.backupSchedules(pid)
+                for (recurrence in BackupRecurrence.entries) {
+                    if (recurrence !in existing) c.createBackupSchedule(pid, recurrence) { log(step, it) }
+                }
+                markDone(step)
+            }
         }
     }
+
+    /** Protection, point-in-time recovery and both schedules: what the Backups step leaves behind. */
+    private fun backupsInPlace(db: DatabaseInfo, schedules: List<BackupRecurrence>): Boolean =
+        db.pointInTimeRecovery && db.deleteProtection && BackupRecurrence.entries.all { it in schedules }
 
     /**
      * Spec §4: region, params file, secret, install, deploy with retries, cleanup policy. In Workspace mode the
@@ -945,7 +967,7 @@ class SetupRunner(
         val ANSI = Regex("\u001B\\[[0-9;]*m")
         const val CODEBASE = "noctulist"
         const val STORAGE_MISSING = "Firebase Storage has not been set up on this project."
-        val BILLED_STEPS = setOf(SetupStepId.PHOTOS, SetupStepId.SERVER)
+        val BILLED_STEPS = setOf(SetupStepId.PHOTOS, SetupStepId.SERVER, SetupStepId.BACKUPS)
         val PERMISSION_STEPS = setOf(SetupStepId.RULES, SetupStepId.SITE, SetupStepId.PHOTOS)
         val CHECKED_PERMISSIONS = listOf("firebaserules.releases.create", "firebasehosting.sites.update", "firebasestorage.buckets.get")
         // Signing in again and reinstalling the tools need the admin; the Hosting site is made by deployTo.

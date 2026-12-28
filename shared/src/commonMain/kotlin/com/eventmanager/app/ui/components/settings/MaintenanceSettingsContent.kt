@@ -7,8 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.resources.Res
-import com.eventmanager.app.resources.change_update_sources
-import com.eventmanager.app.resources.check_for_updates
+import com.eventmanager.app.platform.AppBuildInfo
+import com.eventmanager.app.resources.update_check_button
+import com.eventmanager.app.resources.update_installed_title
 import com.eventmanager.app.resources.cleanup_inactive_volunteers
 import com.eventmanager.app.resources.clear_app_cache
 import com.eventmanager.app.resources.delete
@@ -35,7 +36,6 @@ fun MaintenanceSettingsContent(
     onShowActivity: () -> Unit,
     onCleanup: () -> Unit,
     onCheckUpdates: () -> Unit,
-    onUpdateSources: () -> Unit,
     onClearCache: () -> Unit,
     onFactoryReset: () -> Unit,
     onUninstall: (() -> Unit)? = null,
@@ -49,9 +49,13 @@ fun MaintenanceSettingsContent(
     }
     Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.MaintenanceUpdates)) {
         SettingsBlock(title = settingsChildTitle(SettingsChildId.MaintenanceUpdates)) {
-            SettingsRow(title = stringResource(Res.string.check_for_updates), onClick = onCheckUpdates)
-            SettingsDivider()
-            SettingsRow(title = stringResource(Res.string.change_update_sources), onClick = onUpdateSources)
+            SettingsRow(
+                title = stringResource(Res.string.update_installed_title),
+                subtitle = "NoctuList ${AppBuildInfo.VERSION_NAME}",
+                trailing = {
+                    AdminDialogButton(text = stringResource(Res.string.update_check_button), onClick = onCheckUpdates)
+                },
+            )
         }
     }
     Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.MaintenanceReset)) {

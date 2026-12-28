@@ -1,6 +1,22 @@
 package com.eventmanager.app.ui.setup
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.draw.clip
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.AdminTone
+import com.eventmanager.app.ui.components.admin.AdminToneIcon
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.isDarkScheme
+import com.eventmanager.app.ui.screens.catalog.CatalogSegmented
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -8,14 +24,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -61,38 +73,55 @@ fun FirebaseSetupAssistant(onDismiss: () -> Unit, projectId: String = "") {
     // Closing the page in any way (button, Esc, click outside) stops running commands.
     DisposableEffect(automation) { onDispose { automation.close() } }
 
+    val scheme = MaterialTheme.colorScheme
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth(0.95f).fillMaxHeight(0.92f),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.background,
+            shape = AdminShapes.panel,
+            color = scheme.surfaceContainerLow,
+            contentColor = scheme.onSurface,
+            shadowElevation = 16.dp,
+            border = if (isDarkScheme()) BorderStroke(1.dp, adminBorderColor()) else null,
         ) {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(Res.string.setup_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.setup_close)) }
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    AdminToneIcon(Icons.Default.CloudSync, AdminTone.Primary, size = 44.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            stringResource(Res.string.setup_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            if (automation.available) stringResource(Res.string.setup_progress, doneCount, counted.size)
+                            else stringResource(Res.string.setup_phone_note),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.setup_close))
+                    }
                 }
                 if (automation.available) {
-                    Text(
-                        stringResource(Res.string.setup_progress, doneCount, counted.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    val fraction by animateFloatAsState(
+                        if (counted.isEmpty()) 0f else doneCount.toFloat() / counted.size,
+                        tween(300),
+                        label = "setupProgress",
                     )
                     LinearProgressIndicator(
-                        progress = { if (counted.isEmpty()) 0f else doneCount.toFloat() / counted.size },
-                        modifier = Modifier.fillMaxWidth(),
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(AdminShapes.pill),
                     )
-                    TabRow(selectedTabIndex = tab) {
-                        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(Res.string.setup_tab_automatic)) })
-                        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(Res.string.setup_tab_manual)) })
-                    }
-                } else {
-                    Text(stringResource(Res.string.setup_phone_note), style = MaterialTheme.typography.bodyMedium)
+                    CatalogSegmented(
+                        options = listOf(
+                            0 to stringResource(Res.string.setup_tab_automatic),
+                            1 to stringResource(Res.string.setup_tab_manual),
+                        ),
+                        selected = tab,
+                        onSelect = { tab = it },
+                        modifier = Modifier.widthIn(max = 360.dp),
+                    )
                 }
                 if (tab == 0 && automation.available) {
                     AutomaticTab(

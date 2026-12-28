@@ -29,7 +29,11 @@ enum class SettingsChildId(val kind: SettingsChildKind) {
     SyncBackup(SettingsChildKind.SubPage),
     SyncSheets(SettingsChildKind.SubPage),
     OnlineSite(SettingsChildKind.Anchor),
-    OnlineFeatures(SettingsChildKind.Anchor),
+    OnlineGuests(SettingsChildKind.Anchor),
+    OnlinePortal(SettingsChildKind.Anchor),
+    OnlineGoogle(SettingsChildKind.Anchor),
+    OnlineDocuments(SettingsChildKind.Anchor),
+    OnlineMedia(SettingsChildKind.Anchor),
     MaintenanceVolunteers(SettingsChildKind.Anchor),
     MaintenanceUpdates(SettingsChildKind.Anchor),
     MaintenanceReset(SettingsChildKind.Anchor),
@@ -136,7 +140,14 @@ private fun fullNav(input: SettingsNavInput): List<SettingsNavGroup> {
             add(
                 SettingsNavPage(
                     SettingsPageId.Online,
-                    listOf(SettingsChildId.OnlineSite, SettingsChildId.OnlineFeatures),
+                    listOf(
+                        SettingsChildId.OnlineSite,
+                        SettingsChildId.OnlineGuests,
+                        SettingsChildId.OnlinePortal,
+                        SettingsChildId.OnlineGoogle,
+                        SettingsChildId.OnlineDocuments,
+                        SettingsChildId.OnlineMedia,
+                    ),
                 )
             )
         }

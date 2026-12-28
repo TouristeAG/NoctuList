@@ -62,6 +62,7 @@ private fun manualBody(step: SetupStepId): StringResource = when (step) {
     SetupStepId.PHOTOS -> Res.string.setup_manual_photos
     SetupStepId.SERVER -> Res.string.setup_manual_server
     SetupStepId.GOOGLE -> Res.string.setup_manual_google
+    SetupStepId.BACKUPS -> Res.string.setup_manual_backups
 }
 
 /** The same steps as the Automatic tab, written out for doing them by hand. */
@@ -77,15 +78,12 @@ fun ManualTab(projectId: String, scrollTo: SetupStepId?) {
             Text(stringResource(Res.string.setup_manual_intro), style = MaterialTheme.typography.bodyMedium)
         }
         itemsIndexed(steps, key = { _, s -> s.name }) { _, step ->
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            SetupCard(done = false) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        NumberBadge(step.number, done = false)
                         Text(
-                            "${step.number}. ${stringResource(stepTitle(step))}",
+                            stringResource(stepTitle(step)),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -133,6 +131,7 @@ private fun ManualExtras(step: SetupStepId, projectId: String) {
             Text(stringResource(Res.string.firebase_tutorial_server_optional_status), style = MaterialTheme.typography.bodySmall)
         }
         SetupStepId.GOOGLE -> PortalGoogleGuide(projectId, siteUrl = "")
+        SetupStepId.BACKUPS -> CopyableTerminalBlock(ManualSetupCommands.backups(projectId))
     }
 }
 

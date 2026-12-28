@@ -183,8 +183,6 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_PAGE_SCROLL_BEHAVIOR = "page_scroll_behavior"
         private const val KEY_DESKTOP_ADMIN_NAV_LAYOUT = "desktop_admin_nav_layout"
         private const val KEY_DESKTOP_ADMIN_NAV_RAIL_EXPANDED = "desktop_admin_nav_rail_expanded"
-        private const val KEY_UPDATE_MANIFEST_URL = "update_manifest_url"
-        private const val KEY_UPDATE_STORE_URL = "update_store_url"
         
         // Settings Category Expansion State Keys
         private const val KEY_CATEGORY_SYNC_EXPANDED = "category_sync_expanded"
@@ -3072,25 +3070,11 @@ class SettingsManager(private val storage: AppStorage) {
         storage.putBoolean(KEY_DESKTOP_ADMIN_NAV_RAIL_EXPANDED, expanded)
     }
     
-    // Update Manifest URL Configuration
-    fun getUpdateManifestUrl(): String {
-        return storage.getString(KEY_UPDATE_MANIFEST_URL, AppBuildInfo.UPDATE_MANIFEST_URL)
-            ?: AppBuildInfo.UPDATE_MANIFEST_URL
-    }
+    // Update sources: fixed since the settings dialog that changed them was removed. Values saved by
+    // older versions are ignored so no device stays stuck on a custom address.
+    fun getUpdateManifestUrl(): String = AppBuildInfo.UPDATE_MANIFEST_URL
 
-    fun saveUpdateManifestUrl(url: String) {
-        storage.putString(KEY_UPDATE_MANIFEST_URL, url)
-    }
-
-    // Update Store URL Configuration
-    fun getUpdateStoreUrl(): String {
-        return storage.getString(KEY_UPDATE_STORE_URL, AppBuildInfo.UPDATE_FALLBACK_STORE_URL)
-            ?: AppBuildInfo.UPDATE_FALLBACK_STORE_URL
-    }
-
-    fun saveUpdateStoreUrl(url: String) {
-        storage.putString(KEY_UPDATE_STORE_URL, url)
-    }
+    fun getUpdateStoreUrl(): String = AppBuildInfo.UPDATE_FALLBACK_STORE_URL
     
     /**
      * Returns animation intensity multiplier.

@@ -1,6 +1,12 @@
 package com.eventmanager.app.ui.setup
 
 import com.eventmanager.app.ui.components.admin.adminContentSize
+import com.eventmanager.app.ui.components.admin.AdminShapes
+import com.eventmanager.app.ui.components.admin.adminBorderColor
+import com.eventmanager.app.ui.components.admin.adminCardColor
+import com.eventmanager.app.ui.components.admin.isDarkScheme
+import com.eventmanager.app.ui.components.admin.positiveColor
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -80,15 +86,7 @@ fun StepCard(
 ) {
     val done = state == StepState.Done
     var reopened by remember(done) { mutableStateOf(false) }
-    Card(
-        modifier = modifier.fillMaxWidth().adminContentSize(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (done) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            else MaterialTheme.colorScheme.surface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (done) 0.dp else 2.dp),
-    ) {
+    SetupCard(done = done, modifier = modifier.adminContentSize()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 NumberBadge(step.number, done)
@@ -112,17 +110,30 @@ fun StepCard(
     }
 }
 
+/** A step's card, on the admin card colours; a finished step sinks into the page. */
 @Composable
-private fun NumberBadge(number: Int, done: Boolean) {
+internal fun SetupCard(done: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = AdminShapes.row,
+        color = if (done) scheme.onSurface.copy(alpha = if (isDarkScheme()) 0.05f else 0.03f) else adminCardColor(),
+        contentColor = scheme.onSurface,
+        border = BorderStroke(1.dp, adminBorderColor()),
+    ) { content() }
+}
+
+@Composable
+internal fun NumberBadge(number: Int, done: Boolean) {
     Box(
         Modifier.size(32.dp).clip(CircleShape).background(
-            if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
+            if (done) positiveColor() else MaterialTheme.colorScheme.primaryContainer,
         ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             if (done) "✓" else number.toString(),
-            color = if (done) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
+            color = if (done) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onPrimaryContainer,
             fontWeight = FontWeight.Bold,
         )
     }
@@ -131,7 +142,7 @@ private fun NumberBadge(number: Int, done: Boolean) {
 @Composable
 private fun StateChip(state: StepState) {
     val (label, color) = when (state) {
-        StepState.Done -> stringResource(Res.string.setup_state_done) to MaterialTheme.colorScheme.primary
+        StepState.Done -> stringResource(Res.string.setup_state_done) to positiveColor()
         is StepState.Running -> stringResource(Res.string.setup_state_running) to MaterialTheme.colorScheme.tertiary
         is StepState.WaitingRetry -> stringResource(
             Res.string.setup_state_waiting,
@@ -142,8 +153,8 @@ private fun StateChip(state: StepState) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (state is StepState.Running) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-        Surface(shape = RoundedCornerShape(50), color = color.copy(alpha = 0.12f)) {
-            Text(label, color = color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+        Surface(shape = AdminShapes.pill, color = color.copy(alpha = 0.12f)) {
+            Text(label, color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
         }
     }
 }

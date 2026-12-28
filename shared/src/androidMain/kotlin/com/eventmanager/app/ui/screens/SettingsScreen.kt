@@ -2009,7 +2009,6 @@ actual fun SettingsScreen(
     var pendingResolutionScale by remember { mutableStateOf(settingsManager.getResolutionScale()) }
     var hasUnsavedResolutionChanges by remember { mutableStateOf(false) }
     var showUpdateResultDialog by remember { mutableStateOf(false) }
-    var showUpdateSourcesDialog by remember { mutableStateOf(false) }
     var showFactoryResetDialog by remember { mutableStateOf(false) }
     var factoryResetInProgress by remember { mutableStateOf(false) }
     
@@ -4297,7 +4296,6 @@ actual fun SettingsScreen(
                     viewModel.checkForAppUpdates()
                     showUpdateResultDialog = true
                 },
-                onUpdateSources = { showUpdateSourcesDialog = true },
                 onClearCache = {
                     // Clear app data cache (database contents) but keep settings and key file
                     viewModel.clearAppData()
@@ -4308,13 +4306,6 @@ actual fun SettingsScreen(
                     ).show()
                 },
                 onFactoryReset = { showFactoryResetDialog = true },
-            )
-        }
-        
-        if (showUpdateSourcesDialog) {
-            UpdateSourcesDialog(
-                settingsManager = settingsManager,
-                onDismiss = { showUpdateSourcesDialog = false }
             )
         }
         
@@ -4843,198 +4834,6 @@ fun InstructionStep(
     }
 }
 
-@Composable
-fun UpdateSourcesDialog(
-    settingsManager: SettingsManager,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    
-    var githubUrl by remember { mutableStateOf(settingsManager.getUpdateManifestUrl()) }
-    var storeUrl by remember { mutableStateOf(settingsManager.getUpdateStoreUrl()) }
-    
-    val defaultGithubUrl = AppBuildInfo.UPDATE_MANIFEST_URL
-    val defaultStoreUrl = AppBuildInfo.UPDATE_FALLBACK_STORE_URL
-    
-    val isGithubUrlChanged = githubUrl != defaultGithubUrl
-    val isStoreUrlChanged = storeUrl != defaultStoreUrl
-    
-    SettingsAlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Default.Sync,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = context.getString(R.string.update_sources_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Warning card
-                SettingsCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            Icons.Default.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = context.getString(R.string.update_sources_warning),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer
-                        )
-                    }
-                }
-                
-                // GitHub URL field
-                Column {
-                    Text(
-                        text = context.getString(R.string.update_sources_github_label),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    SettingsTextField(
-                        value = githubUrl,
-                        onValueChange = { githubUrl = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { 
-                            Text(
-                                text = defaultGithubUrl,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Code,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            if (isGithubUrlChanged) {
-                                IconButton(
-                                    onClick = { githubUrl = defaultGithubUrl }
-                                ) {
-                                    Icon(
-                                        Icons.Default.Restore,
-                                        contentDescription = context.getString(R.string.update_sources_reset),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = false,
-                        maxLines = 2,
-                        textStyle = MaterialTheme.typography.bodySmall
-                    )
-                    if (isGithubUrlChanged) {
-                        Text(
-                            text = context.getString(R.string.update_sources_custom_url),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
-                        )
-                    }
-                }
-                
-                // Store URL field
-                Column {
-                    Text(
-                        text = context.getString(R.string.update_sources_store_label),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    SettingsTextField(
-                        value = storeUrl,
-                        onValueChange = { storeUrl = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { 
-                            Text(
-                                text = defaultStoreUrl,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Store,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            if (isStoreUrlChanged) {
-                                IconButton(
-                                    onClick = { storeUrl = defaultStoreUrl }
-                                ) {
-                                    Icon(
-                                        Icons.Default.Restore,
-                                        contentDescription = context.getString(R.string.update_sources_reset),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = false,
-                        maxLines = 2,
-                        textStyle = MaterialTheme.typography.bodySmall
-                    )
-                    if (isStoreUrlChanged) {
-                        Text(
-                            text = context.getString(R.string.update_sources_custom_url),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            SettingsButton(
-                onClick = {
-                    settingsManager.saveUpdateManifestUrl(githubUrl)
-                    settingsManager.saveUpdateStoreUrl(storeUrl)
-                    onDismiss()
-                }
-            ) {
-                Text(context.getString(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(context.getString(R.string.cancel))
-            }
-        }
-    )
-}
 
 // Lives outside SettingsScreen on purpose: that composable is so large that its compiled method
 // crashed on Android (null Composer in endReplaceGroup). Move blocks out of it rather than into it.
@@ -5043,168 +4842,16 @@ private fun UpdateResultDialog(
     viewModel: EventManagerViewModel,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val settingsManager = remember { settingsManagerFor(context) }
     val updateResult = viewModel.updateCheckState.collectAsState().value
     val downloadState = viewModel.updateDownloadState.collectAsState().value
-    
-    when (updateResult) {
-        is com.eventmanager.app.data.update.UpdateCheckResult.UpdateAvailable -> {
-            val manifest = updateResult.manifest
-            val isRequired = updateResult.isRequired
-            
-            // Show download progress if downloading
-            when (downloadState) {
-                is com.eventmanager.app.data.update.DownloadState.Downloading -> {
-                    SettingsAlertDialog(
-                        onDismissRequest = { },
-                        title = {
-                            Text(text = context.getString(R.string.downloading_update))
-                        },
-                        text = {
-                            Column {
-                                LinearProgressIndicator(
-                                    progress = { downloadState.progress / 100f },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = context.getString(R.string.download_progress, downloadState.progress),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        },
-                        confirmButton = {}
-                    )
-                }
-                is com.eventmanager.app.data.update.DownloadState.Downloaded -> {
-                    SettingsAlertDialog(
-                        onDismissRequest = if (isRequired) { {} } else { { onDismiss() } },
-                        properties = if (isRequired) {
-                            DialogProperties(
-                                dismissOnBackPress = false,
-                                dismissOnClickOutside = false
-                            )
-                        } else {
-                            DialogProperties()
-                        },
-                        title = {
-                            Text(text = context.getString(R.string.download_complete))
-                        },
-                        text = {
-                            Text(text = context.getString(R.string.update_available_message))
-                        },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                viewModel.installUpdate(downloadState.filePath)
-                                onDismiss()
-                            }) {
-                                Text(context.getString(R.string.install_update))
-                            }
-                        },
-                        dismissButton = if (!isRequired) {
-                            {
-                                TextButton(onClick = { onDismiss() }) {
-                                    Text(context.getString(R.string.later))
-                                }
-                            }
-                        } else null
-                    )
-                }
-                is com.eventmanager.app.data.update.DownloadState.Error -> {
-                    SettingsAlertDialog(
-                        onDismissRequest = if (isRequired) { {} } else { { onDismiss() } },
-                        title = {
-                            Text(text = context.getString(R.string.download_error_title))
-                        },
-                        text = {
-                            Text(text = context.getString(R.string.download_error_message, downloadState.message))
-                        },
-                        confirmButton = {
-                            TextButton(onClick = { onDismiss() }) {
-                                Text(context.getString(R.string.ok))
-                            }
-                        }
-                    )
-                }
-                else -> {
-                    com.eventmanager.app.ui.components.UpdateAvailableDialog(
-                        manifest = manifest,
-                        isRequired = isRequired,
-                        onUpdate = {
-                            val downloadUrl = manifest.downloadUrl
-                            if (downloadUrl != null) {
-                                viewModel.downloadUpdate(downloadUrl)
-                            } else {
-                                val targetUrl = manifest.storeUrl
-                                    ?: settingsManager.getUpdateStoreUrl()
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
-                                context.startActivity(intent)
-                                onDismiss()
-                            }
-                        },
-                        onLater = { onDismiss() },
-                    )
-                }
-            }
-        }
-        is com.eventmanager.app.data.update.UpdateCheckResult.NoUpdate -> {
-            SettingsAlertDialog(
-                onDismissRequest = { onDismiss() },
-                title = {
-                    Text(text = context.getString(R.string.up_to_date_title))
-                },
-                text = {
-                    Text(text = context.getString(R.string.up_to_date_message))
-                },
-                confirmButton = {
-                    TextButton(onClick = { onDismiss() }) {
-                        Text(context.getString(R.string.ok))
-                    }
-                }
-            )
-        }
-        is com.eventmanager.app.data.update.UpdateCheckResult.Error -> {
-            SettingsAlertDialog(
-                onDismissRequest = { onDismiss() },
-                title = {
-                    Text(text = context.getString(R.string.update_error_title))
-                },
-                text = {
-                    Text(text = context.getString(R.string.update_error_message, updateResult.message))
-                },
-                confirmButton = {
-                    TextButton(onClick = { onDismiss() }) {
-                        Text(context.getString(R.string.ok))
-                    }
-                }
-            )
-        }
-        else -> {
-            // Still loading or no result yet: simple loading dialog
-            SettingsAlertDialog(
-                onDismissRequest = { onDismiss() },
-                title = {
-                    Text(text = context.getString(R.string.checking_for_updates_title))
-                },
-                text = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(text = context.getString(R.string.checking_for_updates_message))
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { onDismiss() }) {
-                        Text(context.getString(R.string.cancel))
-                    }
-                }
-            )
-        }
-    }
+    com.eventmanager.app.ui.components.AppUpdateFlowDialog(
+        visible = true,
+        updateResult = updateResult,
+        downloadState = downloadState,
+        fallbackStoreUrl = com.eventmanager.app.platform.AppBuildInfo.UPDATE_FALLBACK_STORE_URL,
+        onDismiss = onDismiss,
+        onDownload = { url -> viewModel.downloadUpdate(url) },
+        onInstall = { path -> viewModel.installUpdate(path) },
+        onRetry = { viewModel.checkForAppUpdates() },
+    )
 }

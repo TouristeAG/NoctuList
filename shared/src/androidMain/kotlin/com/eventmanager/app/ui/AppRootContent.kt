@@ -1931,109 +1931,20 @@ if (pageAnimationsEnabled) {
 
             // Shown on every screen, main menu included; a mandatory update cannot be dismissed. An optional one
             // waits until the booth is left.
-            if ((updateRequired || (!showAdminAuth && !showPhotoBooth && showUpdateDialog)) && updateCheckResult is UpdateCheckResult.UpdateAvailable) {
-                val manifest = (updateCheckResult as UpdateCheckResult.UpdateAvailable).manifest
-                val isRequired = (updateCheckResult as UpdateCheckResult.UpdateAvailable).isRequired
-                val currentDownloadState = updateDownloadState
-
-                when (currentDownloadState) {
-                    is DownloadState.Downloading -> {
-                        AlertDialog(
-                            onDismissRequest = { },
-                            title = {
-                                Text(text = appContext.getString(R.string.downloading_update))
-                            },
-                            text = {
-                                Column {
-                                    LinearProgressIndicator(
-                                        progress = { currentDownloadState.progress / 100f },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = appContext.getString(R.string.download_progress, currentDownloadState.progress),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
-                            },
-                            confirmButton = {}
-                        )
-                    }
-                    is DownloadState.Downloaded -> {
-                        AlertDialog(
-                            onDismissRequest = if (isRequired) { {} } else { { showUpdateDialog = false; optionalUpdateDeferred = true } },
-                            properties = if (isRequired) {
-                                DialogProperties(
-                                    dismissOnBackPress = false,
-                                    dismissOnClickOutside = false
-                                )
-                            } else {
-                                DialogProperties()
-                            },
-                            title = {
-                                Text(text = appContext.getString(R.string.download_complete))
-                            },
-                            text = {
-                                Text(text = appContext.getString(R.string.update_available_message))
-                            },
-                            confirmButton = {
-                                TextButton(onClick = {
-                                    viewModel.installUpdate(currentDownloadState.filePath)
-                                    showUpdateDialog = false
-                                }) {
-                                    Text(appContext.getString(R.string.install_update))
-                                }
-                            },
-                            dismissButton = if (!isRequired) {
-                                {
-                                    TextButton(onClick = { showUpdateDialog = false; optionalUpdateDeferred = true }) {
-                                        Text(appContext.getString(R.string.later))
-                                    }
-                                }
-                            } else null
-                        )
-                    }
-                    is DownloadState.Error -> {
-                        AlertDialog(
-                            onDismissRequest = if (isRequired) { {} } else { { showUpdateDialog = false; optionalUpdateDeferred = true } },
-                            title = {
-                                Text(text = appContext.getString(R.string.download_error_title))
-                            },
-                            text = {
-                                Text(text = appContext.getString(R.string.download_error_message, currentDownloadState.message))
-                            },
-                            confirmButton = {
-                                TextButton(onClick = {
-                                    showUpdateDialog = false
-                                    optionalUpdateDeferred = true
-                                    viewModel.resetUpdateDownload()
-                                }) {
-                                    Text(appContext.getString(R.string.ok))
-                                }
-                            }
-                        )
-                    }
-                    else -> {
-                        com.eventmanager.app.ui.components.UpdateAvailableDialog(
-                            manifest = manifest,
-                            isRequired = isRequired,
-                            onUpdate = {
-                                val downloadUrl = manifest.downloadUrl
-                                if (downloadUrl != null) {
-                                    viewModel.downloadUpdate(downloadUrl)
-                                } else {
-                                    val targetUrl = manifest.storeUrl
-                                        ?: settingsManager.getUpdateStoreUrl()
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
-                                    appContext.startActivity(intent)
-                                    showUpdateDialog = false
-                                }
-                            },
-                            onLater = { showUpdateDialog = false; optionalUpdateDeferred = true },
-                        )
-                    }
-                }
-            }
+            com.eventmanager.app.ui.components.AppUpdateFlowDialog(
+                visible = (updateRequired || (!showAdminAuth && !showPhotoBooth && showUpdateDialog)) &&
+                    updateCheckResult is UpdateCheckResult.UpdateAvailable,
+                updateResult = updateCheckResult,
+                downloadState = updateDownloadState,
+                fallbackStoreUrl = settingsManager.getUpdateStoreUrl(),
+                onDismiss = {
+                    showUpdateDialog = false
+                    optionalUpdateDeferred = !updateRequired
+                    if (updateDownloadState is DownloadState.Error) viewModel.resetUpdateDownload()
+                },
+                onDownload = { url -> viewModel.downloadUpdate(url) },
+                onInstall = { path -> viewModel.installUpdate(path) },
+            )
         } // end database ready
     } // end setup wizard else
 }

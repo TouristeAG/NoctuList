@@ -69,7 +69,7 @@ import org.jetbrains.compose.resources.stringResource
 internal val requiredSteps = SetupStepId.entries.filterNot { it.optional }
 
 /** Steps worth running again later: rules and site change with NoctuList updates. */
-private val RERUNNABLE = setOf(SetupStepId.PROJECT, SetupStepId.RULES, SetupStepId.SITE, SetupStepId.PHOTOS, SetupStepId.SERVER)
+private val RERUNNABLE = setOf(SetupStepId.PROJECT, SetupStepId.RULES, SetupStepId.SITE, SetupStepId.PHOTOS, SetupStepId.SERVER, SetupStepId.BACKUPS)
 internal val optionalSteps = SetupStepId.entries.filter { it.optional }
 
 /** How long the sending address must stay unchanged before its domain suggests the mail mode. */
@@ -105,6 +105,7 @@ internal fun stepTitle(step: SetupStepId): StringResource = when (step) {
     SetupStepId.PHOTOS -> Res.string.setup_step_photos_title
     SetupStepId.SERVER -> Res.string.setup_step_server_title
     SetupStepId.GOOGLE -> Res.string.setup_step_google_title
+    SetupStepId.BACKUPS -> Res.string.setup_step_backups_title
 }
 
 private fun stepPurpose(step: SetupStepId): StringResource = when (step) {
@@ -119,6 +120,7 @@ private fun stepPurpose(step: SetupStepId): StringResource = when (step) {
     SetupStepId.PHOTOS -> Res.string.setup_step_photos_purpose
     SetupStepId.SERVER -> Res.string.setup_step_server_purpose
     SetupStepId.GOOGLE -> Res.string.setup_step_google_purpose
+    SetupStepId.BACKUPS -> Res.string.setup_step_backups_purpose
 }
 
 /** Console links for the steps only a person can do. */
@@ -128,6 +130,7 @@ internal object SetupLinks {
     fun blaze(id: String) = "https://console.firebase.google.com/project/$id/usage/details"
     fun budget(id: String) = "https://console.cloud.google.com/billing/budgets?project=$id"
     fun storage(id: String) = "https://console.firebase.google.com/project/$id/storage"
+    fun backups(id: String) = "https://console.cloud.google.com/firestore/databases?project=$id"
     const val APP_PASSWORDS = "https://myaccount.google.com/apppasswords"
 }
 
@@ -479,6 +482,14 @@ private fun StepControls(
             SetupStepId.GOOGLE -> {
                 PortalGoogleGuide(projectId, siteUrl)
                 Button(onClick = { automation.confirm(step) }) { Text(stringResource(Res.string.setup_btn_done)) }
+            }
+            SetupStepId.BACKUPS -> {
+                BillingOffer(step, automation, projectId, retryInputs, retryEnabled, open)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OpenButton(Res.string.setup_open_blaze, SetupLinks.blaze(projectId))
+                    OpenButton(Res.string.setup_open_backups, SetupLinks.backups(projectId))
+                }
+                RunButton()
             }
         }
     }

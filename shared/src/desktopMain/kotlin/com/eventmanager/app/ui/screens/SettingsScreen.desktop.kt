@@ -65,7 +65,6 @@ import com.eventmanager.app.ui.components.AppInformationPanel
 import com.eventmanager.app.ui.components.FactoryResetSettingsSection
 import com.eventmanager.app.ui.components.AppUpdateFlowDialog
 import com.eventmanager.app.ui.components.BackgroundAnimationSettingsSection
-import com.eventmanager.app.ui.components.UpdateSourcesDialog
 import com.eventmanager.app.ui.components.BackgroundAnimationSettingsTarget
 import com.eventmanager.app.ui.components.ColorThemePicker
 import com.eventmanager.app.ui.components.DesktopAdminNavLayoutPicker
@@ -203,7 +202,6 @@ actual fun SettingsScreen(
     val serviceAccountConfigured = platformFileManager.getServiceAccountFile() != null
 
     var showUpdateResultDialog by remember { mutableStateOf(false) }
-    var showUpdateSourcesDialog by remember { mutableStateOf(false) }
     var showBleReaderPicker by remember { mutableStateOf(false) }
     var externalBleReaderMac by remember { mutableStateOf(settingsManager.getExternalBleReaderMac()) }
     var externalBleReaderName by remember { mutableStateOf(settingsManager.getExternalBleReaderName()) }
@@ -680,7 +678,6 @@ actual fun SettingsScreen(
                         viewModel.checkForAppUpdates()
                         showUpdateResultDialog = true
                     },
-                    onUpdateSources = { showUpdateSourcesDialog = true },
                     onClearCache = {
                         viewModel.clearAppData()
                         showPlatformToast(platformContext, cacheClearedMsg)
@@ -1669,6 +1666,7 @@ actual fun SettingsScreen(
         downloadState = updateDownloadState,
         fallbackStoreUrl = settingsManager.getUpdateStoreUrl(),
         onDismiss = { showUpdateResultDialog = false },
+        onRetry = { viewModel.checkForAppUpdates() },
         onDownload = { url -> viewModel.downloadUpdate(url) },
         restartsToInstall = { com.eventmanager.app.data.update.DesktopSelfUpdater.canInstallInPlace(it) },
         onInstall = { path ->
@@ -1679,13 +1677,6 @@ actual fun SettingsScreen(
             }
         },
     )
-
-    if (showUpdateSourcesDialog) {
-        UpdateSourcesDialog(
-            settingsManager = settingsManager,
-            onDismiss = { showUpdateSourcesDialog = false },
-        )
-    }
 }
 
 @Composable
