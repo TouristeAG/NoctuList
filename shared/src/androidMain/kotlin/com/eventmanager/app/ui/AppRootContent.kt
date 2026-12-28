@@ -264,6 +264,7 @@ actual fun AppRootContent(
         if (selectedTab != 5) settingsStateHolder.removeState("settings")
     }
     var showVolunteerBenefits: Volunteer? by remember { mutableStateOf(null) }
+    var showVolunteerProfile: Volunteer? by remember { mutableStateOf(null) }
     var showScannedGuestDetail: Guest? by remember { mutableStateOf(null) }
     
     // Haptic feedback for page navigation - very subtle vibration
@@ -1553,7 +1554,7 @@ if (pageAnimationsEnabled) {
                             screenState == "tab:1" -> key("guest_list") { GuestListScreenWithViewModel(viewModel) }
                             screenState == "tab:2" -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                             screenState == "tab:3" -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
-                            screenState == "tab:4" -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerBenefits = it } }
+                            screenState == "tab:4" -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerProfile = it } }
                             screenState == "tab:6" -> key("onboarding") {
                                 OnboardingScreen(
                                 viewModel,
@@ -1685,7 +1686,7 @@ if (pageAnimationsEnabled) {
                         selectedTab == 1 -> key("guest_list") { GuestListScreenWithViewModel(viewModel) }
                         selectedTab == 2 -> key("volunteers") { VolunteerScreenWithViewModel(viewModel) }
                         selectedTab == 3 -> key("jobs") { JobTrackingScreenWithViewModel(viewModel) }
-                        selectedTab == 4 -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerBenefits = it } }
+                        selectedTab == 4 -> key("benefits") { BenefitsScreenWithViewModel(viewModel) { showVolunteerProfile = it } }
                         selectedTab == AdminTab.Onboarding.index && AdminTab.Onboarding in adminTabs -> key("onboarding") {
                             OnboardingScreen(
                                 viewModel,
@@ -1809,6 +1810,20 @@ if (pageAnimationsEnabled) {
             )
         }
         
+        // From the Benefits page: the same profile as the volunteers page. A scan keeps its own panel.
+        com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+            shown = showVolunteerProfile,
+            onShow = { showVolunteerProfile = it },
+            jobs = jobs,
+            venues = venues,
+            jobTypeConfigs = jobTypeConfigs,
+            currencyCode = remember { settingsManagerFor(appContext).getCurrencyCode() },
+            onUpdateVolunteer = { viewModel.updateVolunteer(it) },
+            onDeleteVolunteer = { volunteer, deleteShifts -> viewModel.deleteVolunteer(volunteer, deleteShifts) },
+            onConfirmFutureEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
+            viewModel = viewModel,
+        )
+
         // Volunteer Benefits Panel
         showVolunteerBenefits?.let { volunteer ->
             // Memoize to prevent unnecessary recompositions

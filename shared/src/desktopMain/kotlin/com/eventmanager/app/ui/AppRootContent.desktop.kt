@@ -173,6 +173,7 @@ actual fun AppRootContent(
             if (selectedTab != AdminTab.Settings.index) settingsStateHolder.removeState("settings")
         }
         var showVolunteerBenefits by remember { mutableStateOf<Volunteer?>(null) }
+        var showVolunteerProfile by remember { mutableStateOf<Volunteer?>(null) }
         var showScannedGuestDetail by remember { mutableStateOf<Guest?>(null) }
         var searchFocusTick by remember { mutableIntStateOf(0) }
         LaunchedEffect(openWelcomeAfterSetup) {
@@ -541,6 +542,10 @@ actual fun AppRootContent(
                             viewModel.dismissSyncErrorDialog()
                             dismissed = true
                         }
+                        if (showVolunteerProfile != null) {
+                            showVolunteerProfile = null
+                            dismissed = true
+                        }
                         if (showVolunteerBenefits != null) {
                             showVolunteerBenefits = null
                             dismissed = true
@@ -563,6 +568,7 @@ actual fun AppRootContent(
                             if (showQRScanner) showQRScanner = false
                             if (showSyncErrorDialog) viewModel.dismissSyncErrorDialog()
                             showVolunteerBenefits = null
+                            showVolunteerProfile = null
                             showScannedGuestDetail = null
                             val current = visibleAdminTab(selectedTab, adminTabs)
                             previousTab = selectedTab
@@ -845,7 +851,7 @@ actual fun AppRootContent(
                                             jobTypeConfigs = jobTypeConfigs,
                                             scrollBehavior = settingsManager.getScrollBehavior(),
                                             accountBalances = accountBalances,
-                                            onOpenVolunteer = { showVolunteerBenefits = it },
+                                            onOpenVolunteer = { showVolunteerProfile = it },
                                         )
                                     }
                                     AdminTab.Onboarding -> OnboardingScreen(
@@ -940,6 +946,20 @@ actual fun AppRootContent(
                         guests = guests
                     )
                 }
+
+                // From the Benefits page: the same profile as the volunteers page. A scan keeps its own panel.
+                com.eventmanager.app.ui.components.profile.VolunteerProfileWindow(
+                    shown = showVolunteerProfile,
+                    onShow = { showVolunteerProfile = it },
+                    jobs = jobs,
+                    venues = venues,
+                    jobTypeConfigs = jobTypeConfigs,
+                    currencyCode = remember { settingsManager.getCurrencyCode() },
+                    onUpdateVolunteer = { viewModel.updateVolunteer(it) },
+                    onDeleteVolunteer = { volunteer, deleteShifts -> viewModel.deleteVolunteer(volunteer, deleteShifts) },
+                    onConfirmFutureEntry = { job, invites -> viewModel.markBenefitAsUsed(job, invites) },
+                    viewModel = viewModel,
+                )
 
                 showVolunteerBenefits?.let { volunteer ->
                     val offsetHours = remember { settingsManager.getDateChangeOffsetHours() }
