@@ -4553,6 +4553,12 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_entered_one">1 entré·e</string>
     <string name="billetterie_blur_description">Adoucit l'animation derrière la Billetterie seulement</string>
     <string name="billetterie_ui_opacity_description">Opacité des cartes de la Billetterie, à part des pages admin</string>
+    <string name="pos_blur_description">Adoucit l'animation derrière le POS seulement</string>
+    <string name="pos_ui_opacity_description">Opacité des cartes du POS, à part des pages admin</string>
+    <string name="cloakroom_blur_description">Adoucit l'animation derrière le Vestiaire seulement</string>
+    <string name="cloakroom_ui_opacity_description">Opacité des cartes du Vestiaire, à part des pages admin</string>
+    <string name="photobooth_blur_description">Adoucit l'animation derrière le PhotoBooth seulement</string>
+    <string name="photobooth_ui_opacity_description">Opacité des cartes du PhotoBooth, à part des pages admin</string>
     <string name="billetterie_until_hour">Jusqu'à %1$d h</string>
     <string name="billetterie_cash_desk">Caisse</string>
     <string name="pos_cash_rest_title">Encaisser le reste</string>

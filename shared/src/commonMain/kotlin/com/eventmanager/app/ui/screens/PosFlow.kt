@@ -71,6 +71,8 @@ fun PosFlow(
 
     KeepScreenAwakeForSpace(KeepAwakeSpace.Pos)
 
+    // The POS has its own card opacity, also when it opens from the Billetterie or the Vestiaire.
+    androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.components.admin.LocalUiOpacityOverride provides com.eventmanager.app.ui.platform.AppAppearanceState.posUiOpacity) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -81,6 +83,7 @@ fun PosFlow(
             opacity = posBackgroundOpacity,
             settingsManager = settingsManager,
             isDesktop = platformContext.isDesktop,
+            blur = AppAppearanceState.posBlur,
         )
         if (showSettings) {
             PosSettingsScreen(
@@ -101,5 +104,6 @@ fun PosFlow(
                 )
             }
         }
+    }
     }
 }

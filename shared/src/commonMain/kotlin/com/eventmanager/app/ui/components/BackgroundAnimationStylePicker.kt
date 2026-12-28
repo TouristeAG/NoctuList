@@ -53,6 +53,12 @@ import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.billetterie_blur_description
 import com.eventmanager.app.resources.billetterie_ui_opacity_description
+import com.eventmanager.app.resources.pos_blur_description
+import com.eventmanager.app.resources.pos_ui_opacity_description
+import com.eventmanager.app.resources.cloakroom_blur_description
+import com.eventmanager.app.resources.cloakroom_ui_opacity_description
+import com.eventmanager.app.resources.photobooth_blur_description
+import com.eventmanager.app.resources.photobooth_ui_opacity_description
 import com.eventmanager.app.resources.animated_background_description
 import com.eventmanager.app.resources.animated_background_title
 import com.eventmanager.app.resources.billeterie_background_animation_description
@@ -310,34 +316,90 @@ fun BackgroundAnimationSettingsSection(
                 onDone = { settingsManager.setUiOpacity(AppAppearanceState.uiOpacity) },
             )
         }
-        if (target == BackgroundAnimationSettingsTarget.Billeterie) {
-            // The Billetterie's own blur and opacity, apart from the admin pages.
+        if (target != BackgroundAnimationSettingsTarget.Admin) {
+            // Each space has its own blur and card opacity, apart from the admin pages.
+            val look = spaceLook(target, settingsManager)
             if (backgroundBlurSupported) {
                 Spacer(Modifier.height(20.dp))
                 LiveAppearanceSlider(
                     title = stringResource(Res.string.background_blur_title),
-                    description = stringResource(Res.string.billetterie_blur_description),
+                    description = stringResource(look.blurDescription),
                     icon = Icons.Default.BlurOn,
-                    value = AppAppearanceState.billeterieBlur,
+                    value = look.blur(),
                     range = 0f..1f,
                     enabled = animationEnabled,
-                    onChange = { AppAppearanceState.billeterieBlur = it },
-                    onDone = { settingsManager.setBilleterieBackgroundBlur(AppAppearanceState.billeterieBlur) },
+                    onChange = look.setBlur,
+                    onDone = look.saveBlur,
                 )
             }
             Spacer(Modifier.height(20.dp))
             LiveAppearanceSlider(
                 title = stringResource(Res.string.ui_opacity_title),
-                description = stringResource(Res.string.billetterie_ui_opacity_description),
+                description = stringResource(look.opacityDescription),
                 icon = Icons.Default.Layers,
-                value = AppAppearanceState.billeterieUiOpacity,
+                value = look.opacity(),
                 range = SettingsManager.MIN_UI_OPACITY..1f,
                 enabled = true,
-                onChange = { AppAppearanceState.billeterieUiOpacity = it },
-                onDone = { settingsManager.setBilleterieUiOpacity(AppAppearanceState.billeterieUiOpacity) },
+                onChange = look.setOpacity,
+                onDone = look.saveOpacity,
             )
         }
     }
+}
+
+/** Live value, live setter and save for the blur and card opacity of one space. */
+private class SpaceLook(
+    val blur: () -> Float,
+    val setBlur: (Float) -> Unit,
+    val saveBlur: () -> Unit,
+    val opacity: () -> Float,
+    val setOpacity: (Float) -> Unit,
+    val saveOpacity: () -> Unit,
+    val blurDescription: org.jetbrains.compose.resources.StringResource,
+    val opacityDescription: org.jetbrains.compose.resources.StringResource,
+)
+
+private fun spaceLook(target: BackgroundAnimationSettingsTarget, settings: SettingsManager): SpaceLook = when (target) {
+    BackgroundAnimationSettingsTarget.Pos -> SpaceLook(
+        blur = { AppAppearanceState.posBlur },
+        setBlur = { AppAppearanceState.posBlur = it },
+        saveBlur = { settings.setPosBackgroundBlur(AppAppearanceState.posBlur) },
+        opacity = { AppAppearanceState.posUiOpacity },
+        setOpacity = { AppAppearanceState.posUiOpacity = it },
+        saveOpacity = { settings.setPosUiOpacity(AppAppearanceState.posUiOpacity) },
+        blurDescription = Res.string.pos_blur_description,
+        opacityDescription = Res.string.pos_ui_opacity_description,
+    )
+    BackgroundAnimationSettingsTarget.Cloakroom -> SpaceLook(
+        blur = { AppAppearanceState.cloakroomBlur },
+        setBlur = { AppAppearanceState.cloakroomBlur = it },
+        saveBlur = { settings.setCloakroomBackgroundBlur(AppAppearanceState.cloakroomBlur) },
+        opacity = { AppAppearanceState.cloakroomUiOpacity },
+        setOpacity = { AppAppearanceState.cloakroomUiOpacity = it },
+        saveOpacity = { settings.setCloakroomUiOpacity(AppAppearanceState.cloakroomUiOpacity) },
+        blurDescription = Res.string.cloakroom_blur_description,
+        opacityDescription = Res.string.cloakroom_ui_opacity_description,
+    )
+    BackgroundAnimationSettingsTarget.PhotoBooth -> SpaceLook(
+        blur = { AppAppearanceState.photoBoothBlur },
+        setBlur = { AppAppearanceState.photoBoothBlur = it },
+        saveBlur = { settings.setPhotoBoothBackgroundBlur(AppAppearanceState.photoBoothBlur) },
+        opacity = { AppAppearanceState.photoBoothUiOpacity },
+        setOpacity = { AppAppearanceState.photoBoothUiOpacity = it },
+        saveOpacity = { settings.setPhotoBoothUiOpacity(AppAppearanceState.photoBoothUiOpacity) },
+        blurDescription = Res.string.photobooth_blur_description,
+        opacityDescription = Res.string.photobooth_ui_opacity_description,
+    )
+    else -> SpaceLook(
+        blur = { AppAppearanceState.billeterieBlur },
+        setBlur = { AppAppearanceState.billeterieBlur = it },
+        saveBlur = { settings.setBilleterieBackgroundBlur(AppAppearanceState.billeterieBlur) },
+        opacity = { AppAppearanceState.billeterieUiOpacity },
+        setOpacity = { AppAppearanceState.billeterieUiOpacity = it },
+        saveOpacity = { settings.setBilleterieUiOpacity(AppAppearanceState.billeterieUiOpacity) },
+        blurDescription = Res.string.billetterie_blur_description,
+        opacityDescription = Res.string.billetterie_ui_opacity_description,
+    )
 }
 
 /** A setting slider in the style of the background intensity one, applied while dragging. */

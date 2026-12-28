@@ -138,6 +138,7 @@ internal fun PhotoBoothChrome(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.components.admin.LocalUiOpacityOverride provides com.eventmanager.app.ui.platform.AppAppearanceState.photoBoothUiOpacity) {
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         PhotoBoothBackground(settingsManager)
         Column(Modifier.fillMaxSize()) {
@@ -165,6 +166,7 @@ internal fun PhotoBoothChrome(
         // Drawn in the layer, so the 400 ms fade never recomposes the screen below.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = flashAlpha().coerceIn(0f, 1f) }.background(Color.White))
     }
+    }
 }
 
 /** The PhotoBooth's own background (Settings > Appearance), the admin one until it is set. */
@@ -177,6 +179,7 @@ internal fun PhotoBoothBackground(settingsManager: SettingsManager) {
         opacity = opacity,
         settingsManager = settingsManager,
         isDesktop = LocalPlatformContext.current.isDesktop,
+        blur = AppAppearanceState.photoBoothBlur,
     )
 }
 

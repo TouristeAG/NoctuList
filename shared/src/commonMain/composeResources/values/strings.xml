@@ -4556,6 +4556,12 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_entered_one">1 in</string>
     <string name="billetterie_blur_description">Softens the animation behind the Billetterie only</string>
     <string name="billetterie_ui_opacity_description">Opacity of the Billetterie cards, apart from the admin pages</string>
+    <string name="pos_blur_description">Softens the animation behind the POS only</string>
+    <string name="pos_ui_opacity_description">Opacity of the POS cards, apart from the admin pages</string>
+    <string name="cloakroom_blur_description">Softens the animation behind the Vestiaire only</string>
+    <string name="cloakroom_ui_opacity_description">Opacity of the Vestiaire cards, apart from the admin pages</string>
+    <string name="photobooth_blur_description">Softens the animation behind the PhotoBooth only</string>
+    <string name="photobooth_ui_opacity_description">Opacity of the PhotoBooth cards, apart from the admin pages</string>
     <string name="billetterie_until_hour">Until %1$d h</string>
     <string name="billetterie_cash_desk">Cash desk</string>
     <string name="pos_cash_rest_title">Collect the rest</string>

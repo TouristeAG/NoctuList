@@ -106,7 +106,15 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_BACKGROUND_ANIMATION_OPACITY = "background_animation_opacity"
         private const val KEY_BACKGROUND_BLUR = "background_blur"
         const val DEFAULT_BACKGROUND_BLUR = 0f
-        const val DEFAULT_UI_OPACITY = 0.95f
+        const val DEFAULT_UI_OPACITY = 0.65f
+        /** Set once the 4.0 look defaults were written on this device. */
+        private const val KEY_LOOK_DEFAULTS_V4 = "look_defaults_v4_applied"
+        private const val KEY_POS_BACKGROUND_BLUR = "pos_background_blur"
+        private const val KEY_POS_UI_OPACITY = "pos_ui_opacity"
+        private const val KEY_CLOAKROOM_BACKGROUND_BLUR = "cloakroom_background_blur"
+        private const val KEY_CLOAKROOM_UI_OPACITY = "cloakroom_ui_opacity"
+        private const val KEY_PHOTOBOOTH_BACKGROUND_BLUR = "photobooth_background_blur"
+        private const val KEY_PHOTOBOOTH_UI_OPACITY = "photobooth_ui_opacity"
         const val MIN_UI_OPACITY = 0.4f
         private const val KEY_UI_OPACITY = "ui_opacity"
         private const val KEY_BILLETTERIE_BACKGROUND_BLUR = "billeterie_background_blur"
@@ -2292,17 +2300,95 @@ class SettingsManager(private val storage: AppStorage) {
     }
 
     /** Blur behind the Billetterie, set apart from the admin one. */
-    fun getBilleterieBackgroundBlur(): Float = storage.getFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, 0f).coerceIn(0f, 1f)
+    fun getBilleterieBackgroundBlur(): Float = storage.getFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, DEFAULT_BACKGROUND_BLUR).coerceIn(0f, 1f)
 
     fun setBilleterieBackgroundBlur(blur: Float) {
         storage.putFloat(KEY_BILLETTERIE_BACKGROUND_BLUR, blur.coerceIn(0f, 1f))
     }
 
     /** Opacity of the Billetterie cards and fields, set apart from the admin one. */
-    fun getBilleterieUiOpacity(): Float = storage.getFloat(KEY_BILLETTERIE_UI_OPACITY, 0.95f).coerceIn(MIN_UI_OPACITY, 1f)
+    fun getBilleterieUiOpacity(): Float = storage.getFloat(KEY_BILLETTERIE_UI_OPACITY, DEFAULT_UI_OPACITY).coerceIn(MIN_UI_OPACITY, 1f)
 
     fun setBilleterieUiOpacity(opacity: Float) {
         storage.putFloat(KEY_BILLETTERIE_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
+    }
+
+    /** Blur and card opacity of the Pos space, set apart from the admin ones. */
+    fun getPosBackgroundBlur(): Float = storage.getFloat(KEY_POS_BACKGROUND_BLUR, DEFAULT_BACKGROUND_BLUR).coerceIn(0f, 1f)
+
+    fun setPosBackgroundBlur(blur: Float) {
+        storage.putFloat(KEY_POS_BACKGROUND_BLUR, blur.coerceIn(0f, 1f))
+    }
+
+    fun getPosUiOpacity(): Float = storage.getFloat(KEY_POS_UI_OPACITY, DEFAULT_UI_OPACITY).coerceIn(MIN_UI_OPACITY, 1f)
+
+    fun setPosUiOpacity(opacity: Float) {
+        storage.putFloat(KEY_POS_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
+    }
+
+    /** Blur and card opacity of the Cloakroom space, set apart from the admin ones. */
+    fun getCloakroomBackgroundBlur(): Float = storage.getFloat(KEY_CLOAKROOM_BACKGROUND_BLUR, DEFAULT_BACKGROUND_BLUR).coerceIn(0f, 1f)
+
+    fun setCloakroomBackgroundBlur(blur: Float) {
+        storage.putFloat(KEY_CLOAKROOM_BACKGROUND_BLUR, blur.coerceIn(0f, 1f))
+    }
+
+    fun getCloakroomUiOpacity(): Float = storage.getFloat(KEY_CLOAKROOM_UI_OPACITY, DEFAULT_UI_OPACITY).coerceIn(MIN_UI_OPACITY, 1f)
+
+    fun setCloakroomUiOpacity(opacity: Float) {
+        storage.putFloat(KEY_CLOAKROOM_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
+    }
+
+    /** Blur and card opacity of the PhotoBooth space, set apart from the admin ones. */
+    fun getPhotoBoothBackgroundBlur(): Float = storage.getFloat(KEY_PHOTOBOOTH_BACKGROUND_BLUR, DEFAULT_BACKGROUND_BLUR).coerceIn(0f, 1f)
+
+    fun setPhotoBoothBackgroundBlur(blur: Float) {
+        storage.putFloat(KEY_PHOTOBOOTH_BACKGROUND_BLUR, blur.coerceIn(0f, 1f))
+    }
+
+    fun getPhotoBoothUiOpacity(): Float = storage.getFloat(KEY_PHOTOBOOTH_UI_OPACITY, DEFAULT_UI_OPACITY).coerceIn(MIN_UI_OPACITY, 1f)
+
+    fun setPhotoBoothUiOpacity(opacity: Float) {
+        storage.putFloat(KEY_PHOTOBOOTH_UI_OPACITY, opacity.coerceIn(MIN_UI_OPACITY, 1f))
+    }
+
+    /**
+     * Once, on the first start of a 4.x version: puts the background and card look of every space
+     * back to the 4.0 defaults (animation on, POS off; Topographique at 50 %, no blur, cards 65 %).
+     * Changes made after that are kept. Returns true when the defaults were written.
+     */
+    fun applyVersion4LookDefaultsIfNeeded(versionName: String = AppBuildInfo.VERSION_NAME): Boolean {
+        val major = versionName.trim().substringBefore('.').toIntOrNull() ?: return false
+        if (major < 4 || storage.getBoolean(KEY_LOOK_DEFAULTS_V4, false)) return false
+        setBackgroundAnimationStyle("topographic")
+        setBilleterieBackgroundAnimationStyle("topographic")
+        setCloakroomBackgroundAnimationStyle("topographic")
+        setPhotoBoothBackgroundAnimationStyle("topographic")
+        setPosBackgroundAnimationStyle("none")
+        // Each style has its own intensity: Topographique 50 %, Arches 100 %.
+        listOf(
+            KEY_BACKGROUND_ANIMATION_OPACITY,
+            KEY_BILLETTERIE_BACKGROUND_ANIMATION_OPACITY,
+            KEY_CLOAKROOM_BACKGROUND_ANIMATION_OPACITY,
+            KEY_PHOTOBOOTH_BACKGROUND_ANIMATION_OPACITY,
+        ).forEach { storage.putFloat(it, BackgroundAnimationStyle.defaultOpacity("topographic")) }
+        storage.putFloat(KEY_POS_BACKGROUND_ANIMATION_OPACITY, BackgroundAnimationStyle.defaultOpacity("topographic"))
+        listOf(
+            KEY_BACKGROUND_BLUR,
+            KEY_BILLETTERIE_BACKGROUND_BLUR,
+            KEY_CLOAKROOM_BACKGROUND_BLUR,
+            KEY_PHOTOBOOTH_BACKGROUND_BLUR,
+            KEY_POS_BACKGROUND_BLUR,
+        ).forEach { storage.putFloat(it, DEFAULT_BACKGROUND_BLUR) }
+        listOf(
+            KEY_UI_OPACITY,
+            KEY_BILLETTERIE_UI_OPACITY,
+            KEY_CLOAKROOM_UI_OPACITY,
+            KEY_PHOTOBOOTH_UI_OPACITY,
+            KEY_POS_UI_OPACITY,
+        ).forEach { storage.putFloat(it, DEFAULT_UI_OPACITY) }
+        storage.putBoolean(KEY_LOOK_DEFAULTS_V4, true)
+        return true
     }
 
     fun getBilleterieBackgroundAnimationStyle(): String {
@@ -2310,7 +2396,7 @@ class SettingsManager(private val storage: AppStorage) {
         if (stored.isNotEmpty()) {
             return normalizeBackgroundAnimationStyle(stored, default = "none")
         }
-        return "none"
+        return "topographic"
     }
 
     fun setBilleterieBackgroundAnimationStyle(style: String) {

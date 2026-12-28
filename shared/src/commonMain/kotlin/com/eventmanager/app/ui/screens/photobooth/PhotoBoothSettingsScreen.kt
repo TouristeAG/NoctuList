@@ -25,6 +25,7 @@ fun PhotoBoothSettingsScreen(
 ) {
     PlatformBackHandler(onBack = onBack)
     val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
+    androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.components.admin.LocalUiOpacityOverride provides com.eventmanager.app.ui.platform.AppAppearanceState.photoBoothUiOpacity) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         PhotoBoothBackground(settingsManager)
         SpaceSettingsFrame(onBack = onBack) { frameModifier ->
@@ -37,5 +38,6 @@ fun PhotoBoothSettingsScreen(
                     .then(frameModifier),
             )
         }
+    }
     }
 }

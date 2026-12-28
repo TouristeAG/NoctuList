@@ -94,6 +94,7 @@ fun CloakroomFlow(
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.components.admin.LocalUiOpacityOverride provides com.eventmanager.app.ui.platform.AppAppearanceState.cloakroomUiOpacity) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -109,6 +110,7 @@ fun CloakroomFlow(
                 opacity = opacity,
                 settingsManager = settingsManager,
                 isDesktop = platformContext.isDesktop,
+                blur = com.eventmanager.app.ui.platform.AppAppearanceState.cloakroomBlur,
             )
         }
         when {
@@ -175,5 +177,6 @@ fun CloakroomFlow(
                 },
             )
         }
+    }
     }
 }

@@ -4535,6 +4535,12 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_entered_one">1 intus</string>
     <string name="billetterie_blur_description">Motum post tesserariam tantum lenit</string>
     <string name="billetterie_ui_opacity_description">Opacitas tabularum tesserariae, separata a paginis administrationis</string>
+    <string name="pos_blur_description">Motum post POS tantum lenit</string>
+    <string name="pos_ui_opacity_description">Opacitas tabularum POS, separata a paginis administrationis</string>
+    <string name="cloakroom_blur_description">Motum post vestiarium tantum lenit</string>
+    <string name="cloakroom_ui_opacity_description">Opacitas tabularum vestiarii, separata a paginis administrationis</string>
+    <string name="photobooth_blur_description">Motum post PhotoBooth tantum lenit</string>
+    <string name="photobooth_ui_opacity_description">Opacitas tabularum PhotoBooth, separata a paginis administrationis</string>
     <string name="billetterie_until_hour">Usque ad horam %1$d</string>
     <string name="billetterie_cash_desk">Arca</string>
     <string name="pos_cash_rest_title">Reliquum exige</string>

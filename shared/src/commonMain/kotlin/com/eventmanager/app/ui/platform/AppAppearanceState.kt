@@ -23,17 +23,31 @@ object AppAppearanceState {
     /** Opacity of the admin cards, pills and fields (MIN_UI_OPACITY to 1). */
     var uiOpacity by mutableFloatStateOf(SettingsManager.DEFAULT_UI_OPACITY)
     /** The same two for the Billetterie, which has its own look. */
-    var billeterieBlur by mutableFloatStateOf(0f)
-    var billeterieUiOpacity by mutableFloatStateOf(0.95f)
+    var billeterieBlur by mutableFloatStateOf(SettingsManager.DEFAULT_BACKGROUND_BLUR)
+    var billeterieUiOpacity by mutableFloatStateOf(SettingsManager.DEFAULT_UI_OPACITY)
+    /** And for the POS, the Vestiaire and the PhotoBooth, each with its own look. */
+    var posBlur by mutableFloatStateOf(SettingsManager.DEFAULT_BACKGROUND_BLUR)
+    var posUiOpacity by mutableFloatStateOf(SettingsManager.DEFAULT_UI_OPACITY)
+    var cloakroomBlur by mutableFloatStateOf(SettingsManager.DEFAULT_BACKGROUND_BLUR)
+    var cloakroomUiOpacity by mutableFloatStateOf(SettingsManager.DEFAULT_UI_OPACITY)
+    var photoBoothBlur by mutableFloatStateOf(SettingsManager.DEFAULT_BACKGROUND_BLUR)
+    var photoBoothUiOpacity by mutableFloatStateOf(SettingsManager.DEFAULT_UI_OPACITY)
     /** The "Animations" setting. Read by every animated piece of the app, so a change applies at once. */
     var animations by mutableStateOf(true)
 
-    /** Reads the background blur and UI opacity once at start, before the pages draw. */
+    /** Reads the background blur and UI opacity once at start, before the pages draw (4.0 defaults first). */
     fun loadAdminLook(settings: SettingsManager) {
+        settings.applyVersion4LookDefaultsIfNeeded()
         backgroundBlur = settings.getBackgroundBlur()
         uiOpacity = settings.getUiOpacity()
         billeterieBlur = settings.getBilleterieBackgroundBlur()
         billeterieUiOpacity = settings.getBilleterieUiOpacity()
+        posBlur = settings.getPosBackgroundBlur()
+        posUiOpacity = settings.getPosUiOpacity()
+        cloakroomBlur = settings.getCloakroomBackgroundBlur()
+        cloakroomUiOpacity = settings.getCloakroomUiOpacity()
+        photoBoothBlur = settings.getPhotoBoothBackgroundBlur()
+        photoBoothUiOpacity = settings.getPhotoBoothUiOpacity()
         animations = settings.isPageAnimationsEnabled()
     }
 

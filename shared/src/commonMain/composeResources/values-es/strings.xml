@@ -4530,6 +4530,12 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_entered_one">1 dentro</string>
     <string name="billetterie_blur_description">Suaviza la animación detrás de la taquilla solamente</string>
     <string name="billetterie_ui_opacity_description">Opacidad de las tarjetas de la taquilla, aparte de las páginas de administración</string>
+    <string name="pos_blur_description">Suaviza la animación detrás del TPV solamente</string>
+    <string name="pos_ui_opacity_description">Opacidad de las tarjetas del TPV, aparte de las páginas de administración</string>
+    <string name="cloakroom_blur_description">Suaviza la animación detrás del guardarropa solamente</string>
+    <string name="cloakroom_ui_opacity_description">Opacidad de las tarjetas del guardarropa, aparte de las páginas de administración</string>
+    <string name="photobooth_blur_description">Suaviza la animación detrás del PhotoBooth solamente</string>
+    <string name="photobooth_ui_opacity_description">Opacidad de las tarjetas del PhotoBooth, aparte de las páginas de administración</string>
     <string name="billetterie_until_hour">Hasta las %1$d h</string>
     <string name="billetterie_cash_desk">Caja</string>
     <string name="pos_cash_rest_title">Cobrar el resto</string>

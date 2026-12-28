@@ -4530,6 +4530,12 @@
     <string name="billetterie_entered_one">1 人已入場</string>
     <string name="billetterie_blur_description">僅柔化票務介面後面的動畫</string>
     <string name="billetterie_ui_opacity_description">票務卡片的不透明度，與管理頁面分開</string>
+    <string name="pos_blur_description">僅柔化 POS 介面後面的動畫</string>
+    <string name="pos_ui_opacity_description">POS 卡片的不透明度，與管理頁面分開</string>
+    <string name="cloakroom_blur_description">僅柔化衣帽間介面後面的動畫</string>
+    <string name="cloakroom_ui_opacity_description">衣帽間卡片的不透明度，與管理頁面分開</string>
+    <string name="photobooth_blur_description">僅柔化拍照亭介面後面的動畫</string>
+    <string name="photobooth_ui_opacity_description">拍照亭卡片的不透明度，與管理頁面分開</string>
     <string name="billetterie_until_hour">直到 %1$d 點</string>
     <string name="billetterie_cash_desk">收銀台</string>
     <string name="pos_cash_rest_title">收取差額</string>
