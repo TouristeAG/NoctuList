@@ -20,9 +20,9 @@ class BilleterieTonightEntriesTest {
             people = people, reason = EntryReason.GUEST_LIST, via = EntryVia.QR, repeat = repeat,
         )
 
-    private val benefitRow = Guest(name = "Luca", invitations = 1, isVolunteerBenefit = true, volunteerId = "vol1", firebaseOrgId = "o1")
-    private val permanent = Guest(nanoId = "g1", name = "Ana", invitations = 2, firebaseOrgId = "o1")
-    private val permanent2 = Guest(nanoId = "g2", name = "Bo", firebaseOrgId = "o1")
+    private val benefitRow = Guest(name = "Luca", invitations = 1, isVolunteerBenefit = true, volunteerId = "vol1", venueName = "Club", firebaseOrgId = "o1")
+    private val permanent = Guest(nanoId = "g1", name = "Ana", invitations = 2, venueName = "Club", firebaseOrgId = "o1")
+    private val permanent2 = Guest(nanoId = "g2", name = "Bo", invitations = 0, venueName = "Club", firebaseOrgId = "o1")
 
     @Test
     fun tonightEntriesAreNewestFirstAndOnlyTonight() {

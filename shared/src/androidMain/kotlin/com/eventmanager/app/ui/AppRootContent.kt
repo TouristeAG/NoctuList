@@ -178,6 +178,7 @@ import com.eventmanager.app.ui.components.ValentineAnimation
 import com.eventmanager.app.ui.components.WorkersDayAnimation
 import com.eventmanager.app.ui.components.PrideAnimation
 import com.eventmanager.app.R
+import com.eventmanager.app.resources.settings_logout
 import androidx.compose.ui.text.style.TextAlign
 import com.eventmanager.app.ui.components.AppStartupSplash
 import com.eventmanager.app.ui.components.StartupSplashStep
