@@ -191,7 +191,8 @@ private fun BoothStageLayout(
                     val radius = corner.toPx()
                     if (radius > 0.5f) {
                         val path = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(radius))) }
-                        clipPath(path) { drawContent() }
+                        val scope = this
+                        clipPath(path) { scope.drawContent() }
                     } else {
                         drawContent()
                     }
