@@ -159,6 +159,8 @@ private class DoorRowData(
     val accesses: List<VenueAccess>,
     val enteredAt: Long?,
     val uniqueLeft: Int = 0,
+    /** +1 of the allowed +n not in yet, for someone already in (entries record only). */
+    val plusLeft: Int = 0,
 )
 
 /**
@@ -182,8 +184,16 @@ internal fun volunteerUniqueEntryGroups(
  * Whether a row shows without a search. Someone already in leaves the list, except a volunteer who
  * still has single entries left: a friend may join later and staff open the fiche to let them in.
  */
-internal fun doorRowListed(entered: Boolean, uniqueLeft: Int, searching: Boolean): Boolean =
-    searching || !entered || uniqueLeft > 0
+internal fun doorRowListed(entered: Boolean, uniqueLeft: Int, searching: Boolean, plusLeft: Int = 0): Boolean =
+    searching || !entered || uniqueLeft > 0 || plusLeft > 0
+
+/**
+ * The +1 a person may still bring from their +n: none when their single entry brought its +n (the
+ * stepper) or when a temporary ticket is not for tonight; an entry of an older version (people above
+ * 1) already counted part of it.
+ */
+internal fun plusOnesAllowed(plus: Int, entryPeople: Int, uniqueEntry: Boolean, ticketTonight: Boolean): Int =
+    if (uniqueEntry || !ticketTonight) 0 else (plus - (entryPeople - 1).coerceAtLeast(0)).coerceAtLeast(0)
 
 /** The id the entries record keeps this person under. */
 private val FicheSubject.entryPersonId: String
@@ -243,22 +253,41 @@ fun BilleterieDoorGuestList(
     val entries by (viewModel?.entriesTonight?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
     val recordOn = viewModel?.isEntriesRecordEnabled() == true
     // Last entry tonight per person; what they brought along does not count as their own entry.
-    val enteredAtById = remember(entries, today) {
+    val ownEntryById = remember(entries, today) {
         val day = today.toString()
         entries.asSequence()
             .filter { it.day == day && it.kind != EntryKind.FRIEND }
             .groupBy { it.personId }
-            .mapValues { (_, list) -> list.maxOf { it.at } }
+            .mapValues { (_, list) -> list.maxBy { it.at } }
+    }
+    // The +1 of their +n each person let in tonight.
+    val plusOnesById = remember(entries, today) {
+        val day = today.toString()
+        entries.filter { it.day == day && it.isAllowancePlusOne }.groupingBy { it.personId }.eachCount()
     }
 
-    val tonight = remember(guests, volunteersById, today, venue, venues, allOrgsMode, accessesById, enteredAtById, jobs, jobTypeConfigs, offsetHours) {
+    val tonight = remember(guests, volunteersById, today, venue, venues, allOrgsMode, accessesById, ownEntryById, plusOnesById, jobs, jobTypeConfigs, offsetHours, recordOn) {
         guests.asSequence()
             .filter { g -> !g.isTemporaryGuest || g.isTonightTemporary(zone, today) }
             .filter { g -> MultiOrgMerge.matchesGuestVenueSelection(g, venue, venues, allOrgsMode) }
             .map { g ->
                 val volunteer = if (g.isVolunteerBenefit) g.volunteerId?.let { volunteersById[it] } else null
                 val subject = FicheSubject(g, volunteer)
-                val enteredAt = enteredAtById[subject.entryPersonId]
+                val own = ownEntryById[subject.entryPersonId]
+                val enteredAt = own?.at
+                val isIn = enteredAt != null || (g.isTemporaryGuest && g.temporaryEntryValidated)
+                // Someone in with +1 still to come stays listed (entries record only, the list is tonight's).
+                val plusLeft = if (recordOn && isIn) {
+                    val allowed = plusOnesAllowed(
+                        g.invitations.coerceAtLeast(0),
+                        own?.people ?: 1,
+                        own?.reason == com.eventmanager.app.data.models.EntryReason.UNIQUE_ENTRY,
+                        ticketTonight = true,
+                    )
+                    (allowed - (plusOnesById[subject.entryPersonId] ?: 0)).coerceAtLeast(0)
+                } else {
+                    0
+                }
                 DoorRowData(
                     subject,
                     volunteer?.billeterieName ?: g.billeterieName,
@@ -270,6 +299,7 @@ fun BilleterieDoorGuestList(
                     } else {
                         0
                     },
+                    plusLeft,
                 )
             }
             .sortedBy { it.name.lowercase() }
@@ -280,14 +310,14 @@ fun BilleterieDoorGuestList(
         if (q.isEmpty()) tonight else tonight.filter { it.name.contains(q, ignoreCase = true) }
     }
     // Someone already in leaves the list (a name search still finds them, to see when they came in),
-    // unless a volunteer still has single entries left for a friend who joins later.
+    // unless they still have a +1 to come or, for a volunteer, single entries left for a friend.
     val rows = remember(searched, category, query) {
         val searching = query.isNotBlank()
-        searched.filter { it.inCategory(category) && doorRowListed(it.entered, it.uniqueLeft, searching) }
+        searched.filter { it.inCategory(category) && doorRowListed(it.entered, it.uniqueLeft, searching, it.plusLeft) }
     }
     val counts = remember(searched, query) {
         val searching = query.isNotBlank()
-        DoorCategory.entries.associateWith { cat -> searched.count { it.inCategory(cat) && doorRowListed(it.entered, it.uniqueLeft, searching) } }
+        DoorCategory.entries.associateWith { cat -> searched.count { it.inCategory(cat) && doorRowListed(it.entered, it.uniqueLeft, searching, it.plusLeft) } }
     }
     val tempTotal = remember(tonight) { tonight.count { it.subject.guest?.isTemporaryGuest == true } }
     val tempIn = remember(tonight) { tonight.count { it.subject.guest?.isTemporaryGuest == true && it.entered } }
@@ -632,13 +662,15 @@ private fun TempFigures(entered: Int, total: Int, modifier: Modifier = Modifier)
  */
 @Composable
 private fun doorRowEnteredText(row: DoorRowData): String {
-    val at = row.enteredAt ?: return stringResource(Res.string.billetterie_entered_tag)
-    val base = stringResource(Res.string.billetterie_banner_entered_tonight, billeterieEntryTime(at))
-    return when {
-        row.uniqueLeft <= 0 -> base
-        row.uniqueLeft == 1 -> "$base · ${stringResource(Res.string.billetterie_unique_left_one)}"
-        else -> "$base · ${stringResource(Res.string.billetterie_unique_left, row.uniqueLeft)}"
+    val base = row.enteredAt?.let { stringResource(Res.string.billetterie_banner_entered_tonight, billeterieEntryTime(it)) }
+        ?: stringResource(Res.string.billetterie_entered_tag)
+    val plus = if (row.plusLeft > 0) stringResource(Res.string.billetterie_row_plus_left, row.plusLeft) else null
+    val unique = when {
+        row.uniqueLeft <= 0 -> null
+        row.uniqueLeft == 1 -> stringResource(Res.string.billetterie_unique_left_one)
+        else -> stringResource(Res.string.billetterie_unique_left, row.uniqueLeft)
     }
+    return listOfNotNull(base, plus, unique).joinToString(" · ")
 }
 
 /** In tonight: a temporary guest's own validation, or any entry of the record for every other type. */
@@ -975,8 +1007,11 @@ fun ColumnScope.BilleterieFiche(
     // volunteer can spend a single entry per extra friend (the button says so). One button for both.
     val friendGroup = uniqueGroups.filter { it.jobs.isNotEmpty() }.minByOrNull { it.invites }
     val personIn = state == FicheState.Entered || state == FicheState.JustValidated || state == FicheState.Used
-    // A single entry brought its +n with it (the stepper): no allowance is left for that night.
-    val allowed = if (entry?.unique == true) 0 else plus
+    // A single entry brought its +n with it (the stepper): no allowance is left for that night. An
+    // entry of an older version kept its +n in its people. A temporary ticket's +n is for its own night.
+    val ficheToday = com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday(offsetHours = offsetHours)
+    val ticketTonight = !isTemp || guest?.isTonightTemporary(com.eventmanager.app.ui.utils.GuestListDefaultZoneId, ficheToday) == true
+    val allowed = plusOnesAllowed(plus, entry?.people ?: 1, entry?.unique == true, ticketTonight)
     val uniqueForFriend = if (volunteer != null && onFriendEntry != null && friendGroup != null) uniqueLeft else 0
     val plusMode = if (personIn) plusOneModeOf(if (onPlusOne != null) allowed else 0, plusOnes, uniqueForFriend) else PlusOneMode.None
     val canAddFriend = plusMode != PlusOneMode.None
@@ -1116,7 +1151,7 @@ fun ColumnScope.BilleterieFiche(
             androidx.compose.runtime.key(subject.key) {
                 BilleterieUniqueEntryBox(
                     groups = uniqueGroups,
-                    question = stringResource(Res.string.billetterie_unique_how_many, billeterieFirstName(name)),
+                    question = stringResource(Res.string.billetterie_unique_how_many, name),
                     onConfirm = onConfirmUnique,
                     onDark = false,
                 )

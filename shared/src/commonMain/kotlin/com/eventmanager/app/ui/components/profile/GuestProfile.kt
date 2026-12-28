@@ -37,6 +37,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.eventmanager.app.ui.screens.billetterie.isTonightTemporary
 import com.eventmanager.app.ui.screens.billetterie.recordPlusOne
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -420,7 +421,10 @@ private fun TemporaryGuestProfile(
                 val entries by viewModel.entriesTonight.collectAsState()
                 val platformContext = com.eventmanager.app.platform.LocalPlatformContext.current
                 val offsetHours = remember(platformContext) { com.eventmanager.app.data.sync.settingsManagerFor(platformContext).getDateChangeOffsetHours() }
-                val day = com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday(offsetHours = offsetHours).toString()
+                val date = com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday(offsetHours = offsetHours)
+                val day = date.toString()
+                // A temporary ticket's +n belongs to its own night.
+                val tonight = guest.isTonightTemporary(com.eventmanager.app.ui.utils.GuestListDefaultZoneId, date)
                 val hostId = com.eventmanager.app.data.entries.entryPersonId(guest, null)
                 val plusOnes = remember(entries, day, hostId) { com.eventmanager.app.ui.screens.billetterie.plusOnesOf(entries, hostId, day) }
                 val paused = com.eventmanager.app.ui.screens.billetterie.billeterieWritesPaused()
@@ -428,7 +432,7 @@ private fun TemporaryGuestProfile(
                     guest,
                     onValidate = { viewModel.validateTemporaryGuestEntry(guest) },
                     plusOnes = plusOnes,
-                    onPlusOne = if (recordOn && !paused) {
+                    onPlusOne = if (recordOn && !paused && tonight) {
                         {
                             viewModel.recordPlusOne(guest, null, com.eventmanager.app.data.models.EntryVia.GUEST_LIST)
                         }

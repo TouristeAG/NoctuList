@@ -81,6 +81,17 @@ class FicheEntryTest {
         assertTrue(doorRowListed(entered = true, uniqueLeft = 2, searching = false))
         assertTrue(!doorRowListed(entered = true, uniqueLeft = 0, searching = false))
         assertTrue(doorRowListed(entered = true, uniqueLeft = 0, searching = true))
+        // Anyone in with a +1 still to come stays listed too.
+        assertTrue(doorRowListed(entered = true, uniqueLeft = 0, searching = false, plusLeft = 1))
+    }
+
+    @Test
+    fun plusOnesAllowedFollowTheEntryAndTheTicketNight() {
+        assertEquals(3, plusOnesAllowed(plus = 3, entryPeople = 1, uniqueEntry = false, ticketTonight = true))
+        // An older version recorded the person with 2 of their +n already.
+        assertEquals(1, plusOnesAllowed(plus = 3, entryPeople = 3, uniqueEntry = false, ticketTonight = true))
+        assertEquals(0, plusOnesAllowed(plus = 3, entryPeople = 1, uniqueEntry = true, ticketTonight = true))
+        assertEquals(0, plusOnesAllowed(plus = 3, entryPeople = 1, uniqueEntry = false, ticketTonight = false))
     }
 
     @Test

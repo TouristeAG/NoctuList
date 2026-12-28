@@ -79,9 +79,9 @@ fun temporaryGuestEntry(guest: Guest, via: EntryVia): EntryDraft = EntryDraft(
 )
 
 /**
- * A single-use entry spent: the volunteer and its +[invites], or with [friend] one extra person the
- * volunteer brings (kept under the volunteer's id). [fallbackName] is used when [volunteer] is unknown
- * or has no name, so an entry never keeps an empty name.
+ * A single-use entry spent: the volunteer and its +[invites], or with [friend] [friends] extra people
+ * the volunteer brings (kept under the volunteer's id). [fallbackName] is used when [volunteer] is
+ * unknown or has no name, so an entry never keeps an empty name.
  */
 fun benefitEntry(
     volunteer: Volunteer?,
@@ -90,13 +90,14 @@ fun benefitEntry(
     friend: Boolean,
     via: EntryVia,
     fallbackName: String = "",
+    friends: Int = 1,
 ): EntryDraft = EntryDraft(
     kind = if (friend) EntryKind.FRIEND else EntryKind.VOLUNTEER,
     personId = job.volunteerId,
     personName = volunteer?.fullName?.takeIf { it.isNotBlank() } ?: fallbackName,
     reason = if (friend) EntryReason.PLUS_ONE else EntryReason.UNIQUE_ENTRY,
     via = via,
-    people = if (friend) 1 else 1 + invites.coerceAtLeast(0),
+    people = if (friend) friends.coerceAtLeast(1) else 1 + invites.coerceAtLeast(0),
     orgId = volunteer?.firebaseOrgId?.ifBlank { null } ?: job.firebaseOrgId,
     jobId = job.jobNanoId,
 )

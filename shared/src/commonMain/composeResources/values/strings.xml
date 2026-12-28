@@ -4775,4 +4775,5 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="stats_entries_accompanied_per_night">Came with a +1, per night</string>
     <string name="stats_entries_accompanied_info">Share of the people let in (the +1 not counted) who came with at least one +1, in %. 100 % means everyone came with someone. The figure covers the whole period, the line shows each night.</string>
     <string name="stats_entries_accompanied_detail">%1$d of %2$d people · %3$s +1 on average</string>
+    <string name="billetterie_row_plus_left">+1 left: %1$d</string>
 </resources>

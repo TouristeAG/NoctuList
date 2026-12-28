@@ -310,6 +310,8 @@ class EntriesRecorderTest {
         assertEquals(EntryReason.PLUS_ONE, friend.reason)
         assertEquals(1, friend.people)
         assertEquals("vol1", friend.personId)
+        // A single entry spent for someone already in: its +n are friends, never a repeat.
+        assertEquals(2, benefitEntry(volunteer, job, invites = 2, friend = true, via = EntryVia.NFC, friends = 2).people)
     }
 
     @Test

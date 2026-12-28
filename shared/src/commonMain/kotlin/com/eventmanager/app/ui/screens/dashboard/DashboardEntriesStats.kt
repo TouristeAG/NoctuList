@@ -9,6 +9,7 @@ import com.eventmanager.app.data.utils.PosHourPoint
 import com.eventmanager.app.ui.components.TimePeriod
 import com.eventmanager.app.data.entries.entryPersonId
 import com.eventmanager.app.data.models.temporaryEntryValidated
+import com.eventmanager.app.ui.screens.billetterie.isAllowancePlusOne
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -173,7 +174,8 @@ internal fun computeEntriesStats(
     val hours = PosDashboardStats.PEAK_HOURS.map { PosHourPoint(it, hourCounts[it].toDouble()) }
 
     // Moyen d'entrée: every pass, only the ways that occur.
-    val viaCounts = byDay.groupingBy { it.second.via }.eachCount()
+    // A +1 of a person's +n was not looked up: it has the host's way in, so it is left out.
+    val viaCounts = byDay.filter { !it.second.isAllowancePlusOne }.groupingBy { it.second.via }.eachCount()
     val via = EntryVia.entries.mapNotNull { v -> viaCounts[v]?.takeIf { it > 0 }?.let { v to it } }
 
     // Habitué·e·s: nights with an entry per person; friends are not the volunteer who brought them.

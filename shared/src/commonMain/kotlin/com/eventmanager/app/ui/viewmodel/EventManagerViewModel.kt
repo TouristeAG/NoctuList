@@ -6975,17 +6975,41 @@ class EventManagerViewModel(
                     val rowName = _guests.value
                         .firstOrNull { it.isVolunteerBenefit && it.volunteerId == updatedJob.volunteerId }
                         ?.fullName.orEmpty()
-                    recordEntry(
-                        com.eventmanager.app.data.entries.benefitEntry(
-                            volunteer = entryVolunteer,
-                            job = updatedJob,
-                            invites = effectiveInvites,
-                            friend = friend,
-                            via = entryVia,
-                            fallbackName = rowName,
-                        ),
-                        entryId,
-                    )
+                    // A single entry spent for a volunteer already in tonight: their own pass is the repeat,
+                    // the +n it brings are friends, never repeats, so they still count in the figures.
+                    val previous = if (friend) null else lastEntryTonight(updatedJob.volunteerId)
+                    if (previous != null && effectiveInvites > 0) {
+                        entryVolunteer?.let { v ->
+                            recordEntry(
+                                com.eventmanager.app.data.entries.volunteerRepeatEntry(v, com.eventmanager.app.data.models.EntryReason.UNIQUE_ENTRY, entryVia),
+                                com.eventmanager.app.data.utils.NanoIdGenerator.generateEntryId(),
+                            )
+                        }
+                        recordEntry(
+                            com.eventmanager.app.data.entries.benefitEntry(
+                                volunteer = entryVolunteer,
+                                job = updatedJob,
+                                invites = effectiveInvites,
+                                friend = true,
+                                via = entryVia,
+                                fallbackName = rowName,
+                                friends = effectiveInvites,
+                            ),
+                            entryId,
+                        )
+                    } else {
+                        recordEntry(
+                            com.eventmanager.app.data.entries.benefitEntry(
+                                volunteer = entryVolunteer,
+                                job = updatedJob,
+                                invites = effectiveInvites,
+                                friend = friend,
+                                via = entryVia,
+                                fallbackName = rowName,
+                            ),
+                            entryId,
+                        )
+                    }
 
                     syncCoordinator?.afterBenefitEntryConsumed(updatedJob)
                         ?: if (updatedJob.sheetsId != null) {

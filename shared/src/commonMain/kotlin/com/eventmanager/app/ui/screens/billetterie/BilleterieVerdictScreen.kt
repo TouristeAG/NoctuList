@@ -185,12 +185,22 @@ private fun VerdictScreenBody(
     val friendEntry = rememberScannerFriendEntryState(friendJobs, jobTypeConfigs, offsetHours)
 
     // The +1 of the person let in: their allowed +n first, then (a volunteer) one single entry each.
+    val tonightDate = com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday(offsetHours = offsetHours)
+    val tonightDay = tonightDate.toString()
     val plusHost: Pair<Guest?, com.eventmanager.app.data.models.Volunteer?>? = when (result) {
         is BilleterieScanResult.FreeEntry -> null to result.volunteer
         is BilleterieScanResult.GuestFound -> result.guest to null
-        is BilleterieScanResult.TemporaryGuestFound -> if (validatedHere || result.alreadyValidated) result.guest to null else null
+        // A temporary ticket's +n belongs to its own night: none on a ticket of another night.
+        is BilleterieScanResult.TemporaryGuestFound ->
+            if ((validatedHere || result.alreadyValidated) && result.guest.isTonightTemporary(com.eventmanager.app.ui.utils.GuestListDefaultZoneId, tonightDate)) {
+                result.guest to null
+            } else {
+                null
+            }
         else -> null
     }
+    // Without the entries record (Sheets) no +1 can be counted: only single entries are offered.
+    val recordOn = viewModel?.isEntriesRecordEnabled() == true
     val plusAllowed = when (result) {
         is BilleterieScanResult.FreeEntry -> GuestListOccupancy.friendInvitesFromBenefit(result.benefitStatus.benefits)
         is BilleterieScanResult.GuestFound -> result.guest.invitations.coerceAtLeast(0)
@@ -198,7 +208,6 @@ private fun VerdictScreenBody(
         else -> 0
     }
     val tonightEntries by (viewModel?.entriesTonight?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
-    val tonightDay = com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday(offsetHours = offsetHours).toString()
     val plusHostId = plusHost?.let { (g, v) -> com.eventmanager.app.data.entries.entryPersonId(g, v) }.orEmpty()
     val plusOnes = remember(tonightEntries, tonightDay, plusHostId) { plusOnesOf(tonightEntries, plusHostId, tonightDay) }
     val friendGroup = friendEntry.groups.filter { it.jobs.isNotEmpty() }.minByOrNull { it.invites }
@@ -206,7 +215,7 @@ private fun VerdictScreenBody(
         PlusOneMode.None
     } else {
         plusOneModeOf(
-            allowed = if (onPlusOne != null) plusAllowed else 0,
+            allowed = if (onPlusOne != null && recordOn) plusAllowed else 0,
             entered = plusOnes,
             uniqueLeft = if (friendGroup != null) friendEntry.groups.sumOf { it.totalRemaining } else 0,
         )
@@ -281,7 +290,7 @@ private fun VerdictScreenBody(
                     uniqueGroups = uniqueGroups,
                     friendValidated = friendEntry.validatedCount,
                     plusMode = plusMode,
-                    plusAllowed = if (onPlusOne != null) plusAllowed else 0,
+                    plusAllowed = if (onPlusOne != null && recordOn) plusAllowed else 0,
                     plusOnes = plusOnes,
                     plusUniqueLeft = friendEntry.groups.sumOf { it.totalRemaining },
                     plusLocked = plusLocked,
@@ -850,7 +859,7 @@ private fun VerdictAction(
                 }
                 BilleterieUniqueEntryBox(
                     groups = uniqueGroups,
-                    question = stringResource(Res.string.billetterie_unique_how_many, billeterieFirstName(result.volunteer.billeterieName)),
+                    question = stringResource(Res.string.billetterie_unique_how_many, result.volunteer.billeterieName),
                     onConfirm = onConfirmUnique,
                 )
             }
@@ -887,7 +896,7 @@ private fun VerdictAction(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (plusMode != PlusOneMode.None) {
+        if (plusMode != PlusOneMode.None && !writesPaused) {
             BilleteriePlusOneButton(
                 enabled = !plusLocked,
                 uniqueLeft = if (plusMode == PlusOneMode.UniqueEntry) plusUniqueLeft else null,

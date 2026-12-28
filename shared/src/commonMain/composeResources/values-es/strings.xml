@@ -4749,4 +4749,5 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="stats_entries_accompanied_per_night">Acompañados·as por noche</string>
     <string name="stats_entries_accompanied_info">Parte de las personas que entraron (sin contar los +1) que vinieron con al menos un +1, en %. 100 % quiere decir que todos vinieron acompañados. La cifra cubre todo el periodo, la línea muestra cada noche.</string>
     <string name="stats_entries_accompanied_detail">%1$d de %2$d personas · %3$s +1 de media</string>
+    <string name="billetterie_row_plus_left">+1 restantes: %1$d</string>
 </resources>

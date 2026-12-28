@@ -4749,4 +4749,5 @@
     <string name="stats_entries_accompanied_per_night">每晚帶 +1 入場</string>
     <string name="stats_entries_accompanied_info">入場的人（不計 +1）中至少帶了一位 +1 的比例，以 % 表示。100 % 表示所有人都帶了人。數字涵蓋整個期間，曲線顯示每晚。</string>
     <string name="stats_entries_accompanied_detail">%2$d 人中 %1$d 人 · 平均 %3$s 位 +1</string>
+    <string name="billetterie_row_plus_left">剩餘 +1：%1$d</string>
 </resources>

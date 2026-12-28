@@ -4754,4 +4754,5 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="stats_entries_accompanied_per_night">हर रात +1 के साथ आए</string>
     <string name="stats_entries_accompanied_info">अंदर आए लोगों (+1 को छोड़कर) में से कितने % कम से कम एक +1 के साथ आए। 100 % का मतलब है कि सब किसी के साथ आए। संख्या पूरी अवधि की है, रेखा हर रात दिखाती है।</string>
     <string name="stats_entries_accompanied_detail">%2$d में से %1$d लोग · औसतन %3$s +1</string>
+    <string name="billetterie_row_plus_left">बचे +1: %1$d</string>
 </resources>

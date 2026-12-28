@@ -4754,4 +4754,5 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="stats_entries_accompanied_per_night">Comitati per noctem</string>
     <string name="stats_entries_accompanied_info">Pars eorum qui intraverunt (+1 non numeratis) qui cum uno +1 saltem venerunt, in %. 100 % significat omnes comitatos venisse. Numerus totum tempus tegit, linea singulas noctes ostendit.</string>
     <string name="stats_entries_accompanied_detail">%1$d ex %2$d · %3$s +1 in medio</string>
+    <string name="billetterie_row_plus_left">+1 manent: %1$d</string>
 </resources>
