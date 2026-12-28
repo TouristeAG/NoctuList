@@ -204,8 +204,8 @@ internal fun PhotoBoothManagementContent(
             TabLabel(stringResource(Res.string.photobooth_admin_tab_links), links?.size, tab == 1, tabModifier) { tab = 1 }
         }
     }
-    // As in the mockup: on a wide screen the photo actions sit at the end of the header.
-    val headerActions = !phone && granted && tab == 0 && !photos.isNullOrEmpty() && !galleryState.selecting
+    // The photo actions sit at the end of the header: pills on a wide screen, round buttons on a phone.
+    val headerActions = granted && tab == 0 && !photos.isNullOrEmpty() && !galleryState.selecting
     Column(modifier = Modifier.fillMaxSize()) {
         com.eventmanager.app.ui.screens.cloakroom.CloakroomPageHeader(
             title = stringResource(Res.string.photobooth_admin_title),
@@ -213,7 +213,22 @@ internal fun PhotoBoothManagementContent(
             phone = phone,
             afterTitle = if (granted && !phone) ({ tabs(Modifier) }) else null,
             trailing = {
-                if (headerActions) {
+                if (headerActions && phone) {
+                    val purgeLabel = stringResource(Res.string.photobooth_admin_delete_before)
+                    val selectLabel = stringResource(Res.string.photobooth_admin_select)
+                    com.eventmanager.app.ui.screens.cloakroom.CloakroomRoundButton(
+                        Icons.Outlined.DeleteSweep,
+                        purgeLabel,
+                        { if (!run.deleting) galleryState.pickingPurgeDate = true },
+                        size = 40.dp,
+                    )
+                    com.eventmanager.app.ui.screens.cloakroom.CloakroomRoundButton(
+                        Icons.Outlined.CheckCircle,
+                        selectLabel,
+                        { if (!run.deleting) galleryState.selecting = true },
+                        size = 40.dp,
+                    )
+                } else if (headerActions) {
                     com.eventmanager.app.ui.screens.cloakroom.CloakroomPillButton(
                         text = stringResource(Res.string.photobooth_admin_delete_before),
                         onClick = { galleryState.pickingPurgeDate = true },
@@ -263,7 +278,7 @@ internal fun PhotoBoothManagementContent(
                             mailAvailable = mailAvailable,
                             onSendLink = onSendLink,
                             zone = zone,
-                            showActions = phone,
+                            showActions = false,
                         )
                         else -> PhotoBoothLinksTab(
                             links = links.orEmpty(),

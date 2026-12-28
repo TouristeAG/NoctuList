@@ -14,3 +14,12 @@ internal actual fun adminDialogProperties(): DialogProperties = DialogProperties
 )
 
 internal actual val adminDialogDrawsScrim: Boolean = true
+
+internal actual fun fullScreenPageDialogProperties(dismissOnBackPress: Boolean): DialogProperties = DialogProperties(
+    dismissOnBackPress = dismissOnBackPress,
+    dismissOnClickOutside = false,
+    usePlatformDefaultWidth = false,
+)
+
+@androidx.compose.runtime.Composable
+internal actual fun FullScreenPageSystemBars() = Unit

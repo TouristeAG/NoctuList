@@ -83,7 +83,7 @@
     <string name="background_animation_none">None</string>
     <string name="background_animation_arches">Arches</string>
     <string name="background_animation_topographic">Topographic lines</string>
-    <string name="page_animations_title">Page Animations</string>
+    <string name="page_animations_title">Animations</string>
     <string name="page_animations_description">Enable slide animations when switching pages and tabs</string>
     <string name="clear_app_cache">Clear App Cache</string>
     <string name="app_cache_cleared">App data cache cleared. Settings and keys were kept.</string>
