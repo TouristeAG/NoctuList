@@ -399,7 +399,7 @@ private fun QrCard(onShow: (() -> Unit)?, onSend: (() -> Unit)?) {
 
 @Composable
 private fun IdLine(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

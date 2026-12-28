@@ -762,7 +762,6 @@ private fun CopyField(text: String, monospace: Boolean, sensitive: Boolean) {
         Text(
             displayBreaks(text),
             style = MaterialTheme.typography.bodyMedium,
-            fontFamily = if (monospace) FontFamily.Monospace else null,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = modifier,
         )

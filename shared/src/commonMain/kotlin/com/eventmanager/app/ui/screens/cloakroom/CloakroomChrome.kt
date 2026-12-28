@@ -114,7 +114,7 @@ internal fun CloakroomPillButton(
             if (icon != null) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (primary) scheme.onPrimary else scheme.primary)
             }
-            Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -269,7 +269,7 @@ internal fun CloakroomPageHeader(
             Text(
                 title,
                 style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },

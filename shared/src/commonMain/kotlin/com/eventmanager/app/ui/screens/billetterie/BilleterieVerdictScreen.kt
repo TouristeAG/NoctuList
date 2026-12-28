@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens.billetterie
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
 import com.eventmanager.app.data.models.entryVenueValue
 import com.eventmanager.app.data.models.listVenueValue
@@ -349,15 +350,14 @@ private fun VerdictHero(
             Box(Modifier.size(sizes.emblem * 0.8f).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                 Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, tint = Color.White, modifier = Modifier.size(sizes.emblem * 0.46f))
             }
-            Text(word.replace('\n', ' '), fontSize = sizes.word * 0.83f, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
+            Text(word.replace('\n', ' '), style = com.eventmanager.app.ui.theme.scaledDisplay(sizes.word * 0.83f), color = Color.White, textAlign = TextAlign.Center)
         }
         return
     }
     if (tone == VerdictTone.Pending && result !is BilleterieScanResult.ScanError) {
         Text(
             word.replace('\n', ' '),
-            fontSize = sizes.word * 0.83f,
-            fontWeight = FontWeight.ExtraBold,
+            style = com.eventmanager.app.ui.theme.scaledDisplay(sizes.word * 0.83f),
             color = Color.White,
             lineHeight = sizes.word * 0.9f,
             modifier = Modifier.adminEntrance(0, key = result),
@@ -376,8 +376,7 @@ private fun VerdictHero(
             }
             Text(
                 word.replace('\n', ' '),
-                fontSize = sizes.word,
-                fontWeight = FontWeight.ExtraBold,
+                style = com.eventmanager.app.ui.theme.scaledDisplay(sizes.word),
                 color = Color.White,
                 lineHeight = sizes.word * 1.05f,
                 letterSpacing = (-1).sp,
@@ -399,8 +398,7 @@ private fun VerdictHero(
         }
         Text(
             word,
-            fontSize = sizes.word,
-            fontWeight = FontWeight.ExtraBold,
+            style = com.eventmanager.app.ui.theme.scaledDisplay(sizes.word),
             color = Color.White,
             lineHeight = sizes.word * 1.05f,
             letterSpacing = (-1).sp,
@@ -497,7 +495,7 @@ private fun VerdictPersonBlock(result: BilleterieScanResult, sizes: VerdictSizes
         ) {
             photo()
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(person.name, fontSize = sizes.name, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(person.name, style = com.eventmanager.app.ui.theme.scaledDisplay(sizes.name), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 VerdictChips(person.chips, person.firstChipSolid, centered = false)
             }
         }
@@ -510,8 +508,7 @@ private fun VerdictPersonBlock(result: BilleterieScanResult, sizes: VerdictSizes
             photo()
             Text(
                 person.name,
-                fontSize = sizes.name,
-                fontWeight = FontWeight.ExtraBold,
+                style = com.eventmanager.app.ui.theme.scaledDisplay(sizes.name),
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
@@ -540,7 +537,7 @@ private fun VerdictChips(chips: List<String>, firstSolid: Boolean, centered: Boo
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(chip, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (solid) VerdictColors.Granted else Color.White, maxLines = 1)
+                Text(chip, style = MaterialTheme.typography.labelLarge, color = if (solid) VerdictColors.Granted else Color.White, maxLines = 1)
             }
         }
     }
@@ -592,8 +589,8 @@ private fun VerdictFacts(result: BilleterieScanResult, tone: VerdictTone, bullet
                     Box(Modifier.size(10.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.85f)))
                     Text(
                         listOfNotNull(line.label, line.value).joinToString(" : "),
-                        fontSize = if (line.big) 24.sp else 20.sp,
-                        fontWeight = if (line.strong) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        style = if (line.big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                        fontWeight = if (line.strong) FontWeight.Bold else FontWeight.SemiBold,
                         color = Color.White,
                     )
                 }
@@ -613,13 +610,13 @@ private fun VerdictFacts(result: BilleterieScanResult, tone: VerdictTone, bullet
         lines.forEach { line ->
             if (line.label != null) {
                 Row(Modifier.fillMaxWidth()) {
-                    Text(line.label, fontSize = 15.sp, color = Color.White, modifier = Modifier.weight(1f))
-                    Text(line.value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(line.label, style = MaterialTheme.typography.bodyLarge, color = Color.White, modifier = Modifier.weight(1f))
+                    Text(line.value, style = MaterialTheme.typography.titleSmall, color = Color.White)
                 }
             } else {
                 Text(
                     line.value,
-                    fontSize = if (line.big) 20.sp else 15.sp,
+                    style = if (line.big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
                     fontWeight = if (line.strong) FontWeight.Bold else FontWeight.Normal,
                     color = Color.White,
                 )
@@ -645,8 +642,8 @@ private fun TonightBanner(venue: String, modifier: Modifier = Modifier) {
             Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF0B2B18))
         }
         Column {
-            Text(stringResource(Res.string.billetterie_entry_tonight), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCDEFD9))
-            Text(stringResource(Res.string.billetterie_entry_tonight_venue, venue), fontSize = 14.sp, color = Color(0xFFCDEFD9))
+            Text(stringResource(Res.string.billetterie_entry_tonight), style = MaterialTheme.typography.titleMedium, color = Color(0xFFCDEFD9))
+            Text(stringResource(Res.string.billetterie_entry_tonight_venue, venue), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFCDEFD9))
         }
     }
 }
@@ -672,15 +669,13 @@ fun SpecialAccesses(accesses: List<VenueAccess>, onDark: Boolean = true) {
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     Text(
         stringResource(Res.string.temp_guest_access_person_label),
-        fontSize = 14.sp,
-        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.labelLarge,
         color = if (onDark) Color(0xFFCAC4D0) else scheme.onSurfaceVariant,
     )
     if (accesses.isEmpty()) {
         Text(
             stringResource(Res.string.temp_guest_no_access),
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleSmall,
             color = if (onDark) Color.White else scheme.onSurface,
         )
         return
@@ -695,7 +690,7 @@ fun SpecialAccesses(accesses: List<VenueAccess>, onDark: Boolean = true) {
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(access.name, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (onDark) Color(0xFF381E72) else scheme.onPrimary)
+                Text(access.name, style = MaterialTheme.typography.titleMedium, color = if (onDark) Color(0xFF381E72) else scheme.onPrimary)
             }
         }
     }
@@ -737,8 +732,7 @@ private fun VerdictAction(
                     val done = stringResource(Res.string.billeterie_scanner_friend_entry_validated)
                     Text(
                         if (friendValidated > 1) "$done ×$friendValidated" else done,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
@@ -800,7 +794,7 @@ private fun VerdictButtons(
             height = if (wide) 72.dp else if (waiting) 52.dp else 60.dp,
         )
         if (wide && keyboardHint != null) {
-            Text(keyboardHint, fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f))
+            Text(keyboardHint, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
         }
     }
 }
@@ -819,7 +813,7 @@ private fun VerdictWideButton(text: String, background: Color, content: Color, o
             .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = content)
+        Text(text, style = MaterialTheme.typography.titleMedium, color = content)
     }
 }
 
@@ -879,8 +873,7 @@ private fun ScanNextButton(
             Text(
                 if (countdownSeconds > 0) stringResource(Res.string.billetterie_scan_next_in, secondsLeft.coerceAtLeast(1))
                 else stringResource(Res.string.billetterie_scan_next),
-                fontSize = 17.sp,
-                fontWeight = if (solid) FontWeight.ExtraBold else FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
                 color = textColor,
             )
         }
@@ -907,8 +900,7 @@ private fun ValidatedSingle(
         Spacer(Modifier.height(18.dp))
         Text(
             stringResource(Res.string.billetterie_word_validated),
-            fontSize = if (wide) 56.sp else 44.sp,
-            fontWeight = FontWeight.ExtraBold,
+            style = com.eventmanager.app.ui.theme.scaledDisplay(if (wide) 56.sp else 44.sp),
             color = Color.White,
             textAlign = TextAlign.Center,
             letterSpacing = (-1).sp,
@@ -916,8 +908,7 @@ private fun ValidatedSingle(
         Spacer(Modifier.height(10.dp))
         Text(
             result.volunteer.billeterieName + if (people > 1) " + ${people - 1}" else "",
-            fontSize = if (wide) 30.sp else 24.sp,
-            fontWeight = FontWeight.ExtraBold,
+            style = if (wide) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
             color = Color.White,
             textAlign = TextAlign.Center,
         )
@@ -925,7 +916,7 @@ private fun ValidatedSingle(
         Text(
             if (people > 1) stringResource(Res.string.billetterie_unique_done, people, leftAfter.coerceAtLeast(0))
             else stringResource(Res.string.billetterie_unique_done_one, leftAfter.coerceAtLeast(0)),
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.bodyLarge,
             color = Color.White.copy(alpha = 0.92f),
             textAlign = TextAlign.Center,
         )

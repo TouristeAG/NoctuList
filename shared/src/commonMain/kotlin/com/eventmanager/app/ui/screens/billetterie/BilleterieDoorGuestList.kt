@@ -260,7 +260,7 @@ fun BilleterieDoorGuestList(
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             stringResource(Res.string.billetterie_pick_person),
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
@@ -324,7 +324,7 @@ fun BilleterieDoorGuestList(
                                 .border(1.dp, adminBorderColor(), RoundedCornerShape(22.dp)),
                         ) {
                             val head: @Composable (String, Modifier) -> Unit = { label, m ->
-                                Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = m)
+                                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = m)
                             }
                             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 head(stringResource(Res.string.billetterie_col_name), Modifier.weight(1f))
@@ -468,7 +468,7 @@ private fun HistoryPill(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(stringResource(Res.string.gl_history), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(Res.string.gl_history), style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -486,15 +486,15 @@ private fun TempFigures(entered: Int, total: Int, modifier: Modifier = Modifier)
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(Res.string.billetterie_filter_temporary), fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(stringResource(Res.string.billetterie_filter_temporary), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f), maxLines = 1)
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = ok, fontWeight = FontWeight.ExtraBold)) { append(stringResource(Res.string.billetterie_entered_n, entered)) }
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = ok, fontWeight = FontWeight.Bold)) { append(stringResource(Res.string.billetterie_entered_n, entered)) }
                 },
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
             )
-            Text(stringResource(Res.string.billetterie_not_yet_n, (total - entered).coerceAtLeast(0)), fontSize = 14.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+            Text(stringResource(Res.string.billetterie_not_yet_n, (total - entered).coerceAtLeast(0)), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1)
         }
         val progress = com.eventmanager.app.ui.components.admin.animatedProgress(if (total == 0) 0f else entered.toFloat() / total)
         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp)).background(scheme.outlineVariant.copy(alpha = 0.35f))) {
@@ -521,7 +521,7 @@ private fun DoorRowData.inCategory(cat: DoorCategory): Boolean {
 private fun EmptyLine() {
     Text(
         stringResource(Res.string.billetterie_search_empty),
-        fontSize = 15.sp,
+        style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(40.dp),
@@ -570,7 +570,7 @@ private fun VenueDropdown(options: List<Pair<String, String?>>, venue: String?, 
                 .padding(start = 14.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(current, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(current, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -666,19 +666,19 @@ private fun TableRow(row: DoorRowData, selected: Boolean, onClick: () -> Unit, a
                 RowAvatar(row.subject, row.name, 42.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(row.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (plus > 0) Text("+$plus", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
+                        Text(row.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (plus > 0) Text("+$plus", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Box(Modifier.size(9.dp).clip(CircleShape).background(dotOf(row.subject)))
-                        Text(viaOf(row.subject, null), fontSize = 14.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(viaOf(row.subject, null), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             if (accessWidth != null) {
                 Box(Modifier.width(accessWidth)) {
                     if (row.accesses.isEmpty()) {
-                        Text("–", fontSize = 15.sp, color = scheme.onSurfaceVariant.copy(alpha = 0.6f))
+                        Text("–", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant.copy(alpha = 0.6f))
                     } else {
                         AccessChips(row.accesses.map { it.name })
                     }
@@ -686,13 +686,13 @@ private fun TableRow(row: DoorRowData, selected: Boolean, onClick: () -> Unit, a
             }
             Column(Modifier.width(venueWidth), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 val venue = g?.let { if (it.isTemporaryGuest) it.listVenueValue() else it.entryVenueValue() }.orEmpty()
-                Text(billeterieVenueLabel(venue), fontSize = 15.sp, color = scheme.onSurface.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(billeterieVenueLabel(venue), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // Without the access column (fiche open) the accesses stay under the venue.
                 if (accessWidth == null && row.accesses.isNotEmpty()) {
-                    Text(row.accesses.joinToString(" · ") { it.name }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(row.accesses.joinToString(" · ") { it.name }, style = MaterialTheme.typography.labelMedium, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (row.entered) {
-                    Text(stringResource(Res.string.billetterie_entered_tag), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = com.eventmanager.app.ui.components.admin.positiveColor(), maxLines = 1)
+                    Text(stringResource(Res.string.billetterie_entered_tag), style = MaterialTheme.typography.labelMedium, color = com.eventmanager.app.ui.components.admin.positiveColor(), maxLines = 1)
                 }
             }
         }
@@ -707,7 +707,7 @@ private fun AccessChips(names: List<String>) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
         names.forEach { n ->
             Box(Modifier.height(28.dp).clip(RoundedCornerShape(50)).background(scheme.primaryContainer).padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
-                Text(n, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer, maxLines = 1)
+                Text(n, style = MaterialTheme.typography.labelMedium, color = scheme.onPrimaryContainer, maxLines = 1)
             }
         }
     }
@@ -733,12 +733,12 @@ private fun PhoneRow(row: DoorRowData, onClick: () -> Unit, modifier: Modifier =
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(row.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (plus > 0) Text("+$plus", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
+                Text(row.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (plus > 0) Text("+$plus", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Box(Modifier.size(9.dp).clip(CircleShape).background(dotOf(row.subject)))
-                Text(viaOf(row.subject, null, withVenue = true), fontSize = 13.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(viaOf(row.subject, null, withVenue = true), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = scheme.onSurfaceVariant)
@@ -852,15 +852,14 @@ fun ColumnScope.BilleterieFiche(
                     append(name)
                     if (plus > 0) withStyle(androidx.compose.ui.text.SpanStyle(color = scheme.primary)) { append(" +$plus") }
                 },
-                fontSize = 26.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(dotOf(subject)))
-                Text(via, fontSize = 14.sp, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Text(via, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         }
 
@@ -871,18 +870,18 @@ fun ColumnScope.BilleterieFiche(
         if (guest != null || venueRaw.isNotBlank()) {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FicheBox(Modifier.weight(1f).fillMaxHeight()) {
-                    Text(stringResource(Res.string.billetterie_venue), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurfaceVariant)
-                    Text(venueLabel, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(Res.string.billetterie_venue), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                    Text(venueLabel, style = MaterialTheme.typography.titleMedium)
                 }
                 FicheBox(Modifier.weight(1.4f).fillMaxHeight()) {
-                    Text(stringResource(Res.string.temp_guest_access_person_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.temp_guest_access_person_label), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                     if (accesses.isEmpty()) {
-                        Text(stringResource(Res.string.billetterie_none), fontSize = 15.sp, color = scheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.billetterie_none), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
                     } else {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             accesses.forEach { a ->
                                 Box(Modifier.height(30.dp).clip(RoundedCornerShape(50)).background(scheme.primaryContainer).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                                    Text(a.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer)
+                                    Text(a.name, style = MaterialTheme.typography.labelLarge, color = scheme.onPrimaryContainer)
                                 }
                             }
                         }

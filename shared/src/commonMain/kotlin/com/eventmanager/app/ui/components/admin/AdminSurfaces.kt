@@ -220,53 +220,25 @@ fun AdminPhoneHeader(
     actions: (@Composable RowScope.() -> Unit)? = null,
     below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(color = scheme.surface.copy(alpha = AdminSurfaceAlpha), contentColor = scheme.onSurface, modifier = modifier.fillMaxWidth()) {
-        Column(
-            Modifier.padding(start = if (onBack != null) 4.dp else 16.dp, end = 8.dp, top = 10.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (onBack != null) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backDescription)
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            title,
-                            style = if (onBack != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).semantics { heading() },
-                        )
-                        titleTrailing?.invoke(this)
-                    }
-                    if (subtitle != null) {
-                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                if (actions != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), content = actions)
-            }
-            if (below != null) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalInAdminPhoneHeader provides true) {
-                    Column(
-                        Modifier.padding(start = if (onBack != null) 12.dp else 0.dp, end = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        content = below,
-                    )
-                }
-            }
-        }
-    }
+    // Root pages keep the big title on phones; sub-screens (with a back arrow) use the phone size.
+    com.eventmanager.app.ui.components.PageHeader(
+        title = title,
+        modifier = modifier,
+        onBack = onBack,
+        subtitle = subtitle,
+        compact = onBack != null,
+        band = true,
+        backDescription = backDescription,
+        titleTrailing = titleTrailing,
+        actions = actions,
+        below = below,
+    )
 }
 
 /** Page title of a wide admin page. */
 @Composable
 fun AdminPageTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier.semantics { heading() })
+    com.eventmanager.app.ui.components.PageTitleText(text, compact = false, modifier = modifier)
 }
 
 /** Small heading above a group of rows ("Lundi 21 décembre", "Orion"). */

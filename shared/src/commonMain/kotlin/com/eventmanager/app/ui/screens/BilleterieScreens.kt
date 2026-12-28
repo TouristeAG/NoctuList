@@ -73,19 +73,15 @@ fun BilleterieHomeScreen(
         }
     }
 
-    val billeterieBackgroundStyle = rememberBilleterieBackgroundAnimationStyle(settingsManager)
-    val billeterieBackgroundEnabled = BackgroundAnimationStyle.isEnabled(billeterieBackgroundStyle)
 
     Scaffold(
         containerColor = billeterieBackgroundAwareContainerColor(settingsManager),
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.ticket_check_title), fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.setup_back))
-                    }
-                },
+            com.eventmanager.app.ui.components.PageHeader(
+                title = stringResource(Res.string.ticket_check_title),
+                onBack = onBack,
+                compact = isPhone,
+                modifier = Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets),
                 actions = {
                     if (!isPhone) {
                         FirebaseOrgSwitcher(
@@ -99,11 +95,6 @@ fun BilleterieHomeScreen(
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, contentDescription = stringResource(Res.string.settings_title))
                     }
-                },
-                colors = if (billeterieBackgroundEnabled) {
-                    billeterieBackgroundAwareTopAppBarColors()
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
                 },
             )
         }
@@ -156,8 +147,6 @@ fun BilleterieSettingsScreen(
 ) {
     val platformContext = LocalPlatformContext.current
     val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
-    val billeterieBackgroundStyle = rememberBilleterieBackgroundAnimationStyle(settingsManager)
-    val billeterieBackgroundEnabled = BackgroundAnimationStyle.isEnabled(billeterieBackgroundStyle)
 
     SpaceSettingsFrame(onBack = onBack) { frameModifier ->
         SettingsScreen(
@@ -180,8 +169,6 @@ fun PosSettingsScreen(
 ) {
     val platformContext = LocalPlatformContext.current
     val settingsManager = remember(platformContext) { settingsManagerFor(platformContext) }
-    val posBackgroundStyle = rememberPosBackgroundAnimationStyle(settingsManager)
-    val posBackgroundEnabled = BackgroundAnimationStyle.isEnabled(posBackgroundStyle)
 
     SpaceSettingsFrame(onBack = onBack) { frameModifier ->
         SettingsScreen(

@@ -193,7 +193,7 @@ fun AnnouncementsPanelContent(
             Text(
                 stringResource(Res.string.ann_panel_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
@@ -278,7 +278,7 @@ private fun AnnouncementRow(item: AnnouncementItem, timePattern: String, onRead:
                 ) {
                     AnnouncementSpaceTile(a.senderSpace, 30.dp)
                     announcementSpaceLabel(a.senderSpace)?.let {
-                        Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                        Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                     Text(
                         announcementTargetLabel(a),
@@ -305,7 +305,7 @@ private fun AnnouncementRow(item: AnnouncementItem, timePattern: String, onRead:
                     color = scheme.onSurfaceVariant,
                 )
             }
-            Text(a.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            Text(a.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (a.message.isNotBlank()) {
                 Text(a.message, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
@@ -343,7 +343,7 @@ private fun MakeAnnouncementButton(onClick: () -> Unit, modifier: Modifier) {
         Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Campaign, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text(stringResource(Res.string.ann_make), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text(stringResource(Res.string.ann_make), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
     }
 }

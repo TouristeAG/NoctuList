@@ -31,9 +31,9 @@ import com.eventmanager.app.ui.components.settings.nav.buildSettingsNav
 import com.eventmanager.app.ui.components.settings.nav.defaultTarget
 import com.eventmanager.app.ui.components.settings.nav.expandedAfterSelect
 import com.eventmanager.app.ui.components.settings.nav.settingsAnchor
+import com.eventmanager.app.ui.components.settings.nav.settingsPageIcon
 import com.eventmanager.app.ui.components.settings.nav.settingsAnchorContent
 import com.eventmanager.app.ui.components.settings.nav.settingsChildTitle
-import com.eventmanager.app.ui.components.settings.nav.settingsPageIcon
 import com.eventmanager.app.ui.components.settings.nav.settingsPageTitle
 import com.eventmanager.app.ui.components.settings.nav.toggleExpanded
 import androidx.compose.foundation.shape.CircleShape
@@ -795,7 +795,6 @@ actual fun SettingsScreen(
                                         Text(
                                             usbReaderName,
                                             style = MaterialTheme.typography.bodySmall,
-                                            fontFamily = FontFamily.Monospace,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -854,7 +853,6 @@ actual fun SettingsScreen(
                                     Text(
                                         text = externalBleReaderMac,
                                         style = MaterialTheme.typography.bodySmall,
-                                        fontFamily = FontFamily.Monospace,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     if (bleHint != null) {
@@ -1092,7 +1090,6 @@ actual fun SettingsScreen(
                         Text(
                             text = summary,
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1597,7 +1594,6 @@ actual fun SettingsScreen(
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace
                 )
             },
             confirmButton = {
@@ -1616,7 +1612,6 @@ actual fun SettingsScreen(
                 Text(
                     text = pcscReadersListing,
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace
                 )
             },
             confirmButton = {
@@ -2824,7 +2819,6 @@ private fun DesktopLogViewerDialog(content: String, onDismiss: () -> Unit) {
                     Text(
                         text = content,
                         style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -2850,11 +2844,7 @@ private fun DesktopSettingsDetailHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             com.eventmanager.app.ui.components.settings.nav.SettingsIconTile(icon, size = 42.dp)
             Spacer(Modifier.width(14.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
+            com.eventmanager.app.ui.components.PageTitleText(title, compact = false)
         }
         if (anchors.size >= 2) {
             Row(

@@ -2297,7 +2297,7 @@ fun DashboardScreen(
                             Text(
                                 text = animatedCount(activeVolunteersCount.toDouble()).roundToInt().toString(),
                                 style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center
                             )
@@ -2349,7 +2349,7 @@ fun DashboardScreen(
                             Text(
                                 text = animatedCount(inactiveVolunteersCount.toDouble()).roundToInt().toString(),
                                 style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center
                             )
@@ -2533,7 +2533,7 @@ fun StatCardV2(
                     Text(
                         text = emoji,
                         style = if (isPhone) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                        fontSize = if (isPhone) 18.sp else 22.sp
+                        fontSize = if (isPhone) 18.sp else 22.sp // icon glyph
                     )
                 } else if (icon != null) {
                     Icon(
@@ -2553,7 +2553,7 @@ fun StatCardV2(
             Text(
                 text = if (number != null) counted.roundToInt().toString() else value,
                 style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )

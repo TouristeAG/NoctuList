@@ -204,7 +204,7 @@ fun CloakroomScanScreen(
                 Text(
                     stringResource(Res.string.cloakroom_mode),
                     style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.Bold,
                     color = if (shown != null) Color.White else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -359,7 +359,7 @@ private fun CloakroomWaitingContent(
             Text(
                 stringResource(Res.string.cloakroom_present_card),
                 style = if (phone) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
         } else {

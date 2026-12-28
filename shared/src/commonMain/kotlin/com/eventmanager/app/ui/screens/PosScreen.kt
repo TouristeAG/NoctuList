@@ -1209,7 +1209,7 @@ internal fun PosResultOverlay(
         Text(
             title,
             style = if (onCard) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             color = textColor,
             textAlign = TextAlign.Center,
             modifier = Modifier.adminEntrance(1),
@@ -1719,94 +1719,19 @@ private fun PosTopBar(
     onBack: () -> Unit,
     onOpenSettings: (() -> Unit)?,
 ) {
-    val isDesktop = LocalPlatformContext.current.isDesktop
-
-    if (isDesktop) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
-                Icon(Icons.Default.ArrowBack, contentDescription = null)
-            }
-            Row(
-                modifier = Modifier.align(Alignment.Center),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    Icons.Default.PointOfSale,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    stringResource(Res.string.pos_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Row(
-                modifier = Modifier.align(Alignment.CenterEnd),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                KeepScreenAwakeToggle(KeepAwakeSpace.Pos)
-                SyncStatusPill(viewModel = viewModel)
-                if (onOpenSettings != null) {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = stringResource(Res.string.settings_title))
-                    }
-                } else {
-                    Spacer(Modifier.width(48.dp))
-                }
-            }
-        }
-        return
-    }
-
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.Default.ArrowBack, contentDescription = null)
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                Icons.Default.PointOfSale,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-            Text(
-                stringResource(Res.string.pos_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+    com.eventmanager.app.ui.components.PageHeader(
+        title = stringResource(Res.string.pos_title),
+        onBack = onBack,
+        actions = {
             KeepScreenAwakeToggle(KeepAwakeSpace.Pos)
             SyncStatusPill(viewModel = viewModel)
             if (onOpenSettings != null) {
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Default.Settings, contentDescription = stringResource(Res.string.settings_title))
                 }
-            } else {
-                Spacer(Modifier.width(48.dp))
             }
-        }
-    }
+        },
+    )
 }
 
 private fun categoryIcon(category: SalesCategory): ImageVector = when (category) {
@@ -2363,10 +2288,7 @@ private fun PosVenueFilterItem(
             isHovered -> MaterialTheme.colorScheme.onSecondaryContainer
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         }
-        val venueLabelStyle = MaterialTheme.typography.labelSmall.copy(
-            fontSize = MaterialTheme.typography.labelSmall.fontSize * 1.15f,
-            lineHeight = MaterialTheme.typography.labelSmall.fontSize * 1.15f,
-        )
+        val venueLabelStyle = MaterialTheme.typography.labelMedium
 
         Column(
             modifier = Modifier
@@ -2826,7 +2748,7 @@ private fun PosQuantityBadge(quantity: Int, modifier: Modifier = Modifier) {
             modifier = Modifier.popOn(shown),
         ) {
             Box(Modifier.defaultMinSize(minWidth = 26.dp, minHeight = 26.dp).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
-                Text("$shown", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text("$shown", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }

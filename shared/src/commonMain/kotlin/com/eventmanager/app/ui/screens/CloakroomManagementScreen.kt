@@ -572,7 +572,6 @@ internal fun CloakroomNumberDetails(
                     Text(
                         card.activeUid.chunked(2).joinToString(" "),
                         style = MaterialTheme.typography.bodyLarge,
-                        fontFamily = FontFamily.Monospace,
                     )
                 }
             }

@@ -252,7 +252,7 @@ internal fun ProfileMoney(
     signed: Boolean = false,
 ) {
     val suffixColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val suffixSize = if (style.fontSize.isSp) (style.fontSize.value * 0.55f).coerceAtLeast(11f).sp else 12.sp
+    val suffixSize = if (style.fontSize.isSp) (style.fontSize.value * 0.55f).coerceAtLeast(12f).sp else 12.sp
     Text(
         buildAnnotatedString {
             append(moneyNumber(amount, signed))
@@ -605,7 +605,7 @@ private fun BalanceFigure(balance: Double, currencyCode: String, modifier: Modif
         ProfileMoney(
             balance,
             currencyCode,
-            style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp),
+            style = MaterialTheme.typography.displaySmall,
             color = if (balance < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -907,7 +907,6 @@ private fun BlockText(text: String, color: Color = MaterialTheme.colorScheme.onS
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = color,
-        fontFamily = if (mono) FontFamily.Monospace else null,
     )
 }
 

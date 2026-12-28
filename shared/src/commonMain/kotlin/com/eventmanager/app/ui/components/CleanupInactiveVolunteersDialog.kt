@@ -79,13 +79,13 @@ fun CleanupInactiveVolunteersDialog(
                     Text(
                         text = stringResource(Res.string.cleanup_inactive_for).trimEnd(' ', ':'),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = stringResource(Res.string.cleanup_years_value, selectedYears),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }

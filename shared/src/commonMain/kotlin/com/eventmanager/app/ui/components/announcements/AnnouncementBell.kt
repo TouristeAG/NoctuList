@@ -135,9 +135,8 @@ fun AnnouncementBadge(count: Int, modifier: Modifier = Modifier) {
             Text(
                 if (shown > 9) "9+" else shown.toString(),
                 color = Color.White,
-                fontSize = 11.sp,
-                lineHeight = 13.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 13.sp),
+                fontWeight = FontWeight.Bold,
             )
         }
     }
