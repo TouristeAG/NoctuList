@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -616,14 +617,17 @@ private fun ReportVenueFilterCard(
                 onExpandedChange = { expanded = it },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = {},
-                    readOnly = true,
-                    modifier = Modifier.menuAnchor().fillMaxWidth(),
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-                    singleLine = true,
-                )
+                Box {
+                    OutlinedTextField(
+                        value = label,
+                        onValueChange = {},
+                        readOnly = true,
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                        singleLine = true,
+                    )
+                    AdminDropdownTapArea { expanded = !expanded }
+                }
                 ExposedDropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },

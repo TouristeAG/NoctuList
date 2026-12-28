@@ -23,6 +23,10 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -788,6 +792,21 @@ fun <T> AdminQuickChips(
 
 /** Corner of the text fields inside admin dialogs. */
 val AdminFieldShape = RoundedCornerShape(14.dp)
+
+/**
+ * Lies over a read-only drop-down field (inside a Box that holds the field) so that any click on
+ * it opens the menu. Without it the click lands on the field's text, shows a text cursor, and a
+ * click that moves by a pixel is lost.
+ */
+@Composable
+fun BoxScope.AdminDropdownTapArea(onClick: () -> Unit) {
+    Box(
+        Modifier
+            .matchParentSize()
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+    )
+}
 
 /** Colours of the text fields inside admin dialogs: visible border, accent ring when focused. */
 @Composable

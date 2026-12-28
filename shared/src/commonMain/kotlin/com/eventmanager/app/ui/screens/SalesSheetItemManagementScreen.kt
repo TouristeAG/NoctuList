@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import com.eventmanager.app.data.models.RankNames
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.resources.Res
@@ -787,14 +788,17 @@ private fun SalesSheetItemEditorDialog(
                 }
                 var rankExpanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(expanded = rankExpanded, onExpandedChange = { rankExpanded = it }) {
-                    OutlinedTextField(
-                        value = RankNames.customOrNull(rank) ?: rank?.name ?: stringResource(Res.string.sales_rank_none_required),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(stringResource(Res.string.sales_required_rank_label)) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(rankExpanded) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
-                    )
+                    Box {
+                        OutlinedTextField(
+                            value = RankNames.customOrNull(rank) ?: rank?.name ?: stringResource(Res.string.sales_rank_none_required),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(Res.string.sales_required_rank_label)) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(rankExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                        )
+                        AdminDropdownTapArea { rankExpanded = !rankExpanded }
+                    }
                     ExposedDropdownMenu(expanded = rankExpanded, onDismissRequest = { rankExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.sales_rank_none_required)) },

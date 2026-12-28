@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import com.eventmanager.app.resources.add_guest
 import com.eventmanager.app.resources.guest_form_create
 import com.eventmanager.app.resources.gl_menu_signup_link
@@ -2253,20 +2254,23 @@ fun AddGuestDialog(
                 expanded = showVenueDropdown,
                 onExpandedChange = { showVenueDropdown = !showVenueDropdown }
             ) {
-                OutlinedTextField(
-                    value = selectedVenueName ?: context.getString(R.string.venue),
-                    onValueChange = { },
-                    readOnly = true,
-                    label = { Text(context.getString(R.string.venue)) },
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = showVenueDropdown)
-                    },
-                    modifier = Modifier
-                        .menuAnchor()
-                        .fillMaxWidth(),
-                        shape = AdminFieldShape,
-                        colors = adminTextFieldColors()
-                )
+                Box {
+                    OutlinedTextField(
+                        value = selectedVenueName ?: context.getString(R.string.venue),
+                        onValueChange = { },
+                        readOnly = true,
+                        label = { Text(context.getString(R.string.venue)) },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = showVenueDropdown)
+                        },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth(),
+                            shape = AdminFieldShape,
+                            colors = adminTextFieldColors()
+                    )
+                    AdminDropdownTapArea { showVenueDropdown = !showVenueDropdown }
+                }
 
                 ExposedDropdownMenu(
                     expanded = showVenueDropdown,
@@ -2667,20 +2671,23 @@ fun EditGuestDialog(
                 expanded = showVenueDropdown,
                 onExpandedChange = { showVenueDropdown = !showVenueDropdown }
             ) {
-                OutlinedTextField(
-                    value = selectedVenueName ?: context.getString(R.string.venue),
-                    onValueChange = { },
-                    readOnly = true,
-                    label = { Text(context.getString(R.string.venue)) },
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = showVenueDropdown)
-                    },
-                    modifier = Modifier
-                        .menuAnchor()
-                        .fillMaxWidth(),
-                        shape = AdminFieldShape,
-                        colors = adminTextFieldColors()
-                )
+                Box {
+                    OutlinedTextField(
+                        value = selectedVenueName ?: context.getString(R.string.venue),
+                        onValueChange = { },
+                        readOnly = true,
+                        label = { Text(context.getString(R.string.venue)) },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = showVenueDropdown)
+                        },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth(),
+                            shape = AdminFieldShape,
+                            colors = adminTextFieldColors()
+                    )
+                    AdminDropdownTapArea { showVenueDropdown = !showVenueDropdown }
+                }
 
                 ExposedDropdownMenu(
                     expanded = showVenueDropdown,

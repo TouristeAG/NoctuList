@@ -1,5 +1,8 @@
 package com.eventmanager.app.ui.components
 
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
+import androidx.compose.foundation.layout.Box
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -194,17 +197,20 @@ fun TemporaryGuestVenueDropdown(
         onExpandedChange = { expanded = it },
         modifier = modifier,
     ) {
-        OutlinedTextField(
-            value = selectedVenueName.orEmpty(),
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(stringResource(Res.string.temp_guest_venue_label)) },
-            placeholder = { Text(stringResource(Res.string.temp_guest_venue_placeholder)) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
-                .menuAnchor()
-                .fillMaxWidth(),
-        )
+        Box {
+            OutlinedTextField(
+                value = selectedVenueName.orEmpty(),
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(Res.string.temp_guest_venue_label)) },
+                placeholder = { Text(stringResource(Res.string.temp_guest_venue_placeholder)) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier
+                    .menuAnchor()
+                    .fillMaxWidth(),
+            )
+            AdminDropdownTapArea { expanded = !expanded }
+        }
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },

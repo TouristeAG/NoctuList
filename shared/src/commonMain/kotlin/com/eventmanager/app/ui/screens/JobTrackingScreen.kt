@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.*
@@ -383,19 +384,22 @@ fun EditJobDialog(
                     expanded = showJobTypeDropdown,
                     onExpandedChange = { showJobTypeDropdown = it }
                 ) {
-                    OutlinedTextField(
-                        value = selectedJobTypeConfig?.name ?: "",
-                        onValueChange = { },
-                        readOnly = true,
-                        label = { Text(stringResource(Res.string.shift_type)) },
-                        placeholder = { Text(stringResource(Res.string.select_shift_type)) },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = showJobTypeDropdown)
-                        },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
+                    Box {
+                        OutlinedTextField(
+                            value = selectedJobTypeConfig?.name ?: "",
+                            onValueChange = { },
+                            readOnly = true,
+                            label = { Text(stringResource(Res.string.shift_type)) },
+                            placeholder = { Text(stringResource(Res.string.select_shift_type)) },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = showJobTypeDropdown)
+                            },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        AdminDropdownTapArea { showJobTypeDropdown = !showJobTypeDropdown }
+                    }
                     
                     ExposedDropdownMenu(
                         expanded = showJobTypeDropdown,
@@ -444,18 +448,21 @@ fun EditJobDialog(
                     expanded = showVenueDropdown,
                     onExpandedChange = { showVenueDropdown = it }
                 ) {
-                    OutlinedTextField(
-                        value = selectedVenueName,
-                        onValueChange = { },
-                        readOnly = true,
-                        label = { Text(stringResource(Res.string.venue)) },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = showVenueDropdown)
-                        },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
+                    Box {
+                        OutlinedTextField(
+                            value = selectedVenueName,
+                            onValueChange = { },
+                            readOnly = true,
+                            label = { Text(stringResource(Res.string.venue)) },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = showVenueDropdown)
+                            },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        AdminDropdownTapArea { showVenueDropdown = !showVenueDropdown }
+                    }
                     
                     ExposedDropdownMenu(
                         expanded = showVenueDropdown,
@@ -500,18 +507,21 @@ fun EditJobDialog(
                         expanded = showShiftTimeDropdown,
                         onExpandedChange = { showShiftTimeDropdown = it }
                     ) {
-                        OutlinedTextField(
-                            value = shiftTimeLabel(selectedShiftTime),
-                            onValueChange = { },
-                            readOnly = true,
-                            label = { Text(stringResource(Res.string.shift_time)) },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = showShiftTimeDropdown)
-                            },
-                            modifier = Modifier
-                                .menuAnchor()
-                                .fillMaxWidth()
-                        )
+                        Box {
+                            OutlinedTextField(
+                                value = shiftTimeLabel(selectedShiftTime),
+                                onValueChange = { },
+                                readOnly = true,
+                                label = { Text(stringResource(Res.string.shift_time)) },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = showShiftTimeDropdown)
+                                },
+                                modifier = Modifier
+                                    .menuAnchor()
+                                    .fillMaxWidth()
+                            )
+                            AdminDropdownTapArea { showShiftTimeDropdown = !showShiftTimeDropdown }
+                        }
                         
                         ExposedDropdownMenu(
                             expanded = showShiftTimeDropdown,

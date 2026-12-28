@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -643,14 +644,17 @@ private fun VenueSelector(
             onExpandedChange = { expanded = it },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            OutlinedTextField(
-                value = venueName.ifBlank { allVenuesText },
-                onValueChange = {},
-                readOnly = true,
-                modifier = Modifier.menuAnchor().fillMaxWidth(),
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-                singleLine = true,
-            )
+            Box {
+                OutlinedTextField(
+                    value = venueName.ifBlank { allVenuesText },
+                    onValueChange = {},
+                    readOnly = true,
+                    modifier = Modifier.menuAnchor().fillMaxWidth(),
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                    singleLine = true,
+                )
+                AdminDropdownTapArea { expanded = !expanded }
+            }
             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuItem(
                     text = { Text(allVenuesText) },

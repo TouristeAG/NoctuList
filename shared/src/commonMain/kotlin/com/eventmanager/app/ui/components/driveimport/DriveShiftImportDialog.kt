@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.components.driveimport
 
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.tween
@@ -277,15 +278,18 @@ internal fun SharedImportSettingsCard(
                 expanded = showVenueDropdown,
                 onExpandedChange = onVenueDropdownChange,
             ) {
-                OutlinedTextField(
-                    value = selectedVenueName,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(Res.string.venue)) },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showVenueDropdown) },
-                    modifier = Modifier.menuAnchor().fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                )
+                Box {
+                    OutlinedTextField(
+                        value = selectedVenueName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(Res.string.venue)) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showVenueDropdown) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    )
+                    AdminDropdownTapArea { onVenueDropdownChange(!showVenueDropdown) }
+                }
                 ExposedDropdownMenu(
                     expanded = showVenueDropdown,
                     onDismissRequest = { onVenueDropdownChange(false) },
@@ -463,17 +467,20 @@ internal fun DriveImportProfileCard(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
             ExposedDropdownMenuBox(expanded = showJobTypeDropdown, onExpandedChange = { showJobTypeDropdown = it }) {
-                OutlinedTextField(
-                    value = row.jobTypeConfig?.name.orEmpty(),
-                    onValueChange = {},
-                    readOnly = true,
-                    isError = row.jobTypeConfig == null,
-                    label = { Text(stringResource(Res.string.shift_type)) },
-                    placeholder = { Text(stringResource(Res.string.select_shift_type)) },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showJobTypeDropdown) },
-                    modifier = Modifier.menuAnchor().fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                )
+                Box {
+                    OutlinedTextField(
+                        value = row.jobTypeConfig?.name.orEmpty(),
+                        onValueChange = {},
+                        readOnly = true,
+                        isError = row.jobTypeConfig == null,
+                        label = { Text(stringResource(Res.string.shift_type)) },
+                        placeholder = { Text(stringResource(Res.string.select_shift_type)) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showJobTypeDropdown) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    )
+                    AdminDropdownTapArea { showJobTypeDropdown = !showJobTypeDropdown }
+                }
                 ExposedDropdownMenu(
                     expanded = showJobTypeDropdown,
                     onDismissRequest = { showJobTypeDropdown = false },
@@ -500,15 +507,18 @@ internal fun DriveImportProfileCard(
 
             if (row.showsShiftTime) {
                 ExposedDropdownMenuBox(expanded = showShiftTimeDropdown, onExpandedChange = { showShiftTimeDropdown = it }) {
-                    OutlinedTextField(
-                        value = shiftTimeLabel(row.shiftTime),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(stringResource(Res.string.shift_time)) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showShiftTimeDropdown) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                    )
+                    Box {
+                        OutlinedTextField(
+                            value = shiftTimeLabel(row.shiftTime),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(Res.string.shift_time)) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showShiftTimeDropdown) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                        AdminDropdownTapArea { showShiftTimeDropdown = !showShiftTimeDropdown }
+                    }
                     ExposedDropdownMenu(
                         expanded = showShiftTimeDropdown,
                         onDismissRequest = { showShiftTimeDropdown = false },
