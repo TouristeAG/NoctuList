@@ -243,7 +243,7 @@ static DWORD WINAPI EditorThread(LPVOID param) {
     WNDCLASSEXW wc = {sizeof(wc)};
     wc.lpfnWndProc = WindowProc;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
     wc.hbrBackground = CreateSolidBrush(e->bg);
     wc.lpszClassName = kClass;
     RegisterClassExW(&wc);
