@@ -54,18 +54,10 @@ import java.time.ZoneId
  * old figures.
  */
 
-/** Tonight from the record: [people] is every pass of the night counted with its companions. */
-data class BilleterieEntriesFigures(
-    val people: Int,
-    val onList: Int,
-    val volunteersIn: Int,
-    val volunteers: Int,
-    val permanentIn: Int,
-    val permanent: Int,
-    val temporaryIn: Int,
-    val temporary: Int,
-)
-
+/**
+ * Tonight from the record, every figure in people: [people] came in out of [onList] expected (each list
+ * row with its allowed companions). A side is never shown above its total: walk-ins raise the total.
+ */
 /** Entries of tonight's night key, newest first. */
 fun billeterieEntriesOfTonight(entries: List<EntryRecord>, today: LocalDate): List<EntryRecord> {
     val day = today.toString()
@@ -86,7 +78,9 @@ fun billeterieListPersonIds(guests: List<Guest>, zone: ZoneId, today: LocalDate)
 
 /**
  * [guests] is the list shown (one venue or all). [onlyListed] keeps only the entries of people on
- * that list (a venue is chosen); otherwise every pass of the night counts.
+ * that list (a venue is chosen); otherwise every pass of the night counts. Everything is counted in
+ * people: a list row expects itself and its +n; an entry brings its [EntryRecord.people]. Friends a
+ * volunteer brings count with the volunteers. A second pass (repeat) adds nobody.
  */
 fun billeterieEntriesFigures(
     guests: List<Guest>,
@@ -95,38 +89,50 @@ fun billeterieEntriesFigures(
     today: LocalDate,
     onlyListed: Boolean = false,
 ): BilleterieEntriesFigures {
-    val ids = billeterieEnteredIds(tonightEntries)
     var volunteers = 0
-    var volunteersIn = 0
     var permanent = 0
-    var permanentIn = 0
     var temporary = 0
-    var temporaryIn = 0
     val listed = mutableSetOf<String>()
+    val validatedTemporaries = mutableListOf<Pair<String, Int>>()
     guests.forEach { g ->
         if (g.isTemporaryGuest && !g.isTonightTemporary(zone, today)) return@forEach
         val id = entryPersonId(g, null)
         if (id.isNotBlank()) listed += id
-        val inside = (id.isNotBlank() && id in ids) || (g.isTemporaryGuest && g.temporaryEntryValidated)
+        val expected = 1 + g.invitations.coerceAtLeast(0)
         when {
-            g.isTemporaryGuest -> { temporary++; if (inside) temporaryIn++ }
-            g.isVolunteerBenefit -> { volunteers++; if (inside) volunteersIn++ }
-            else -> { permanent++; if (inside) permanentIn++ }
+            g.isTemporaryGuest -> {
+                temporary += expected
+                if (g.temporaryEntryValidated) validatedTemporaries += id to expected
+            }
+            g.isVolunteerBenefit -> volunteers += expected
+            else -> permanent += expected
         }
     }
-    val people = tonightEntries.asSequence()
-        .filter { !it.repeat }
-        .filter { !onlyListed || it.personId in listed }
-        .sumOf { it.people.coerceAtLeast(1) }
+    var volunteersIn = 0
+    var permanentIn = 0
+    var temporaryIn = 0
+    val passes = tonightEntries.filter { !it.repeat && (!onlyListed || it.personId in listed) }
+    passes.forEach { e ->
+        val n = e.people.coerceAtLeast(1)
+        when (e.kind) {
+            EntryKind.VOLUNTEER, EntryKind.VOLUNTEER_GUEST, EntryKind.FRIEND -> volunteersIn += n
+            EntryKind.PERMANENT_GUEST -> permanentIn += n
+            EntryKind.TEMPORARY_GUEST -> temporaryIn += n
+        }
+    }
+    // Temporaries validated by an old app version have no entry: they still came in.
+    val recordedTemporaries = passes.asSequence().filter { it.kind == EntryKind.TEMPORARY_GUEST }.map { it.personId }.toSet()
+    validatedTemporaries.forEach { (id, n) -> if (id !in recordedTemporaries) temporaryIn += n }
+    val people = volunteersIn + permanentIn + temporaryIn
     return BilleterieEntriesFigures(
         people = people,
-        onList = volunteers + permanent + temporary,
+        onList = maxOf(volunteers + permanent + temporary, people),
         volunteersIn = volunteersIn,
-        volunteers = volunteers,
+        volunteers = maxOf(volunteers, volunteersIn),
         permanentIn = permanentIn,
-        permanent = permanent,
+        permanent = maxOf(permanent, permanentIn),
         temporaryIn = temporaryIn,
-        temporary = temporary,
+        temporary = maxOf(temporary, temporaryIn),
     )
 }
 
@@ -324,7 +330,7 @@ fun BilleterieAccessChipsCard(accesses: List<BilleterieTonightAccess>, modifier:
                         Modifier.height(34.dp).clip(RoundedCornerShape(50)).background(scheme.primaryContainer).padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("${a.access.name} · ${a.people}", style = MaterialTheme.typography.labelLarge, color = scheme.onPrimaryContainer, maxLines = 1)
+                        Text("${a.access.name} · ${a.people}", style = MaterialTheme.typography.labelLarge, color = scheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

@@ -38,7 +38,7 @@ class BilleterieTonightEntriesTest {
     }
 
     @Test
-    fun figuresCountPeopleOncePerPassAndPersonsPerCategory() {
+    fun figuresAreCountedInPeopleOnBothSides() {
         val tonight = listOf(
             entry("a", "vol1", EntryKind.VOLUNTEER, 2, at = 40),
             entry("b", "vol1", EntryKind.FRIEND, 1, at = 30),
@@ -46,17 +46,22 @@ class BilleterieTonightEntriesTest {
             entry("d", "g1", EntryKind.PERMANENT_GUEST, 3, at = 10, repeat = true),
             entry("e", "someone-else", EntryKind.VOLUNTEER, 1, at = 5),
         )
+        // Expected: Luca + 1, Ana + 2, Bo = 6 people.
         val all = billeterieEntriesFigures(listOf(benefitRow, permanent, permanent2), tonight, zone, today)
         assertEquals(2 + 1 + 3 + 1, all.people)
-        assertEquals(3, all.onList)
-        assertEquals(1, all.volunteersIn)
-        assertEquals(1, all.volunteers)
-        assertEquals(1, all.permanentIn)
-        assertEquals(2, all.permanent)
+        // A walk-in raises the total: never more in than expected.
+        assertEquals(7, all.onList)
+        assertEquals(4, all.volunteersIn)
+        assertEquals(4, all.volunteers)
+        assertEquals(3, all.permanentIn)
+        assertEquals(4, all.permanent)
 
         // A chosen venue: only the people of that list count.
         val listed = billeterieEntriesFigures(listOf(benefitRow, permanent, permanent2), tonight, zone, today, onlyListed = true)
         assertEquals(2 + 1 + 3, listed.people)
+        assertEquals(6, listed.onList)
+        assertEquals(3, listed.volunteersIn)
+        assertEquals(3, listed.volunteers)
     }
 
     @Test

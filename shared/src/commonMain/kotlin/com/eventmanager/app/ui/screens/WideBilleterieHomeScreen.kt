@@ -231,8 +231,10 @@ fun WideBilleterieHomeScreen(
 
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 // Short windows and portrait tablets scroll with fixed heights; otherwise the panels
-                // below the figures and the counter take the free height.
-                val scroll = stackCounterBelowActions || maxHeight < 600.dp
+                // below the figures and the counter take the free height. With the entries record there
+                // are five panels: the page scrolls, so the counter stays whole and the last entries keep
+                // a few rows in view under "Ce soir".
+                val scroll = stackCounterBelowActions || maxHeight < 600.dp || recordOn
                 val listsHeight = Modifier.height(260.dp)
                 if (scroll) {
                     Column(
@@ -251,15 +253,15 @@ fun WideBilleterieHomeScreen(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Column(Modifier.weight(1.25f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                     figuresCard(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.weight(1f).then(listsHeight))
-                                        BilleterieTonightAccessesCard(accessesTonight, Modifier.weight(1f).then(listsHeight))
-                                    }
+                                    lastEntriesCard(Modifier.fillMaxWidth().height(300.dp).adminEntrance(4, entrance = entrance))
                                 }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    if (isPeopleCounterVisible) BilleterieCounterCard(viewModel, size, Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
-                                    lastEntriesCard(Modifier.fillMaxWidth().then(listsHeight))
+                                if (isPeopleCounterVisible) {
+                                    BilleterieCounterCard(viewModel, size, Modifier.weight(1f).adminEntrance(3, entrance = entrance))
                                 }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.weight(1f).then(listsHeight))
+                                BilleterieTonightAccessesCard(accessesTonight, Modifier.weight(1f).then(listsHeight))
                             }
                         } else {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -282,28 +284,13 @@ fun WideBilleterieHomeScreen(
                         clockAndSearch()
                         actions()
                         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            if (recordOn) {
-                                // Lists and accesses side by side under "Ce soir"; the last entries under the counter.
-                                Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    figuresCard(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
-                                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.weight(1f).fillMaxHeight().adminEntrance(4, entrance = entrance))
-                                        BilleterieTonightAccessesCard(accessesTonight, Modifier.weight(1f).fillMaxHeight().adminEntrance(5, entrance = entrance))
-                                    }
-                                }
-                                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    if (isPeopleCounterVisible) BilleterieCounterCard(viewModel, size, Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
-                                    lastEntriesCard(Modifier.fillMaxWidth().weight(1f).adminEntrance(6, entrance = entrance))
-                                }
-                            } else {
-                                Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    figuresCard(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
-                                    BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.fillMaxWidth().weight(1f).adminEntrance(4, entrance = entrance))
-                                }
-                                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    if (isPeopleCounterVisible) BilleterieCounterCard(viewModel, size, Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
-                                    BilleterieTonightAccessesCard(accessesTonight, Modifier.fillMaxWidth().weight(1f).adminEntrance(5, entrance = entrance))
-                                }
+                            Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                figuresCard(Modifier.fillMaxWidth().adminEntrance(2, entrance = entrance))
+                                BilleterieTonightListsCard(lists, onOpenGuestList, Modifier.fillMaxWidth().weight(1f).adminEntrance(4, entrance = entrance))
+                            }
+                            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                if (isPeopleCounterVisible) BilleterieCounterCard(viewModel, size, Modifier.fillMaxWidth().adminEntrance(3, entrance = entrance))
+                                BilleterieTonightAccessesCard(accessesTonight, Modifier.fillMaxWidth().weight(1f).adminEntrance(5, entrance = entrance))
                             }
                         }
                     }
