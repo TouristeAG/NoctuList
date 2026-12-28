@@ -4428,6 +4428,8 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_word_unique">Entrada única</string>
     <string name="billetterie_entry_tonight_venue">Lugar: %1$s</string>
     <string name="billetterie_validated_at">Validada a las %1$s</string>
+    <string name="billetterie_already_entered_at">Ya entró a las %1$s</string>
+    <string name="billetterie_mark_entered">Marcar la entrada</string>
     <string name="billetterie_already_used_text">Su entrada ya está usada.</string>
     <string name="billetterie_keeps">Conserva: %1$s</string>
     <string name="billetterie_no_entry_benefit">Esta persona no tiene ventaja de entrada</string>

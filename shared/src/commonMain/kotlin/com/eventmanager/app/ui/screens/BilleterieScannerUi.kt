@@ -60,10 +60,12 @@ internal val ScannerDark = Color(0xFF121212)
 internal val ScannerCardDark = Color(0xFF1E1E1E)
 
 sealed class BilleterieScanResult {
+    /** [previousEntryAt]: when this person already came in tonight (entries record), else null. */
     data class FreeEntry(
         val volunteer: Volunteer,
         val benefitStatus: VolunteerBenefitStatus,
         val perkTexts: List<String> = emptyList(),
+        val previousEntryAt: Long? = null,
     ) : BilleterieScanResult()
 
     data class TicketsAvailable(
@@ -78,7 +80,8 @@ sealed class BilleterieScanResult {
         val perkTexts: List<String> = emptyList(),
     ) : BilleterieScanResult()
 
-    data class GuestFound(val guest: Guest) : BilleterieScanResult()
+    /** [previousEntryAt]: when this guest already came in tonight (entries record), else null. */
+    data class GuestFound(val guest: Guest, val previousEntryAt: Long? = null) : BilleterieScanResult()
 
     /**
      * Firebase-only. A temporary guest holds one entry, so the screen shows their venue accesses

@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eventmanager.app.data.models.BenefitCalculator
+import com.eventmanager.app.data.models.EntryKind
+import com.eventmanager.app.data.models.EntryVia
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobTypeConfig
@@ -147,8 +149,12 @@ private fun dotOf(subject: FicheSubject): Color = when {
     else -> DotPermanent
 }
 
-/** One row of the list. */
-private class DoorRowData(val subject: FicheSubject, val name: String, val accesses: List<VenueAccess>)
+/** One row of the list. [enteredAt]: the person's last entry tonight in the entries record. */
+private class DoorRowData(val subject: FicheSubject, val name: String, val accesses: List<VenueAccess>, val enteredAt: Long?)
+
+/** The id the entries record keeps this person under. */
+private val FicheSubject.entryPersonId: String
+    get() = com.eventmanager.app.data.entries.entryPersonId(guest, volunteer)
 
 /**
  * The Guest List of the door, as the DesktopGuestList, TabletGuestList and PhoneGuestList boards:
@@ -195,17 +201,31 @@ fun BilleterieDoorGuestList(
     var historyOpen by remember { mutableStateOf(false) }
     // Entries validated from this screen, to say "Entrée validée à" rather than "Déjà entré·e à".
     val justValidated = remember { mutableStateMapOf<String, Boolean>() }
+    // A fiche opened from a name search records its entry as found by search, else from the list.
+    var ficheVia by remember { mutableStateOf(EntryVia.GUEST_LIST) }
+    val entries by (viewModel?.entriesTonight?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
+    val recordOn = viewModel?.isEntriesRecordEnabled() == true
+    // Last entry tonight per person; what they brought along does not count as their own entry.
+    val enteredAtById = remember(entries, today) {
+        val day = today.toString()
+        entries.asSequence()
+            .filter { it.day == day && it.kind != EntryKind.FRIEND }
+            .groupBy { it.personId }
+            .mapValues { (_, list) -> list.maxOf { it.at } }
+    }
 
-    val tonight = remember(guests, volunteersById, today, venue, venues, allOrgsMode, accessesById) {
+    val tonight = remember(guests, volunteersById, today, venue, venues, allOrgsMode, accessesById, enteredAtById) {
         guests.asSequence()
             .filter { g -> !g.isTemporaryGuest || g.isTonightTemporary(zone, today) }
             .filter { g -> MultiOrgMerge.matchesGuestVenueSelection(g, venue, venues, allOrgsMode) }
             .map { g ->
                 val volunteer = if (g.isVolunteerBenefit) g.volunteerId?.let { volunteersById[it] } else null
+                val subject = FicheSubject(g, volunteer)
                 DoorRowData(
-                    FicheSubject(g, volunteer),
+                    subject,
                     volunteer?.billeterieName ?: g.billeterieName,
                     g.temporaryAccessIdSet().mapNotNull { accessesById[it] },
+                    enteredAtById[subject.entryPersonId],
                 )
             }
             .sortedBy { it.name.lowercase() }
@@ -225,7 +245,7 @@ fun BilleterieDoorGuestList(
         DoorCategory.entries.associateWith { cat -> searched.count { it.inCategory(cat) && (searching || !it.entered) } }
     }
     val tempTotal = remember(tonight) { tonight.count { it.subject.guest?.isTemporaryGuest == true } }
-    val tempIn = remember(tonight) { tonight.count { it.subject.guest?.let { g -> g.isTemporaryGuest && g.temporaryEntryValidated } == true } }
+    val tempIn = remember(tonight) { tonight.count { it.subject.guest?.isTemporaryGuest == true && it.entered } }
 
     // Keep the open fiche on the live data (a validation updates the guest).
     val liveSelected = remember(selected, tonight) {
@@ -246,6 +266,7 @@ fun BilleterieDoorGuestList(
             val venueColumn = if (ficheShown) 180.dp else 220.dp
             LaunchedEffect(Unit) {
                 BilleteriePendingFiche.take()?.let { match ->
+                    ficheVia = EntryVia.SEARCH
                     val subject = FicheSubject.of(match)
                     selected = tonight.firstOrNull { row ->
                         row.subject.key == subject.key ||
@@ -277,9 +298,15 @@ fun BilleterieDoorGuestList(
                         sheet = sheet,
                         onValidateTemporary = { guest ->
                             justValidated[subject.key] = true
-                            viewModel?.validateTemporaryGuestEntry(guest)
+                            viewModel?.validateTemporaryGuestEntry(guest, via = ficheVia)
                         },
-                        onConfirmUnique = { job, invites -> viewModel?.markBenefitAsUsed(job, invites) },
+                        onConfirmUnique = { job, invites -> viewModel?.markBenefitAsUsed(job, invites, ficheVia) },
+                        enteredAt = enteredAtById[subject.entryPersonId],
+                        onMarkEntered = if (recordOn && viewModel != null) {
+                            { viewModel.recordGrantedFiche(subject, jobs, jobTypeConfigs, offsetHours, ficheVia) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -342,7 +369,10 @@ fun BilleterieDoorGuestList(
                                     TableRow(
                                         row = row,
                                         selected = row.subject.key == liveSelected?.key,
-                                        onClick = { selected = if (selected?.key == row.subject.key) null else row.subject },
+                                        onClick = {
+                                            ficheVia = if (query.isBlank()) EntryVia.GUEST_LIST else EntryVia.SEARCH
+                                            selected = if (selected?.key == row.subject.key) null else row.subject
+                                        },
                                         accessWidth = if (ficheShown) null else accessColumn,
                                         venueWidth = venueColumn,
                                         modifier = Modifier.adminEntrance(index.coerceAtMost(10), key = category to venue).animateItem(),
@@ -417,7 +447,11 @@ fun BilleterieDoorGuestList(
                             itemsIndexed(rows, key = { _, row -> row.subject.key }) { index, row ->
                                 PhoneRow(
                                     row = row,
-                                    onClick = { selected = row.subject; sheetOpen = true },
+                                    onClick = {
+                                        ficheVia = if (query.isBlank()) EntryVia.GUEST_LIST else EntryVia.SEARCH
+                                        selected = row.subject
+                                        sheetOpen = true
+                                    },
                                     modifier = Modifier.adminEntrance(index.coerceAtMost(10), key = category to venue).animateItem(),
                                 )
                             }
@@ -443,6 +477,7 @@ fun BilleterieDoorGuestList(
                     { guest ->
                         historyOpen = false
                         val volunteer = if (guest.isVolunteerBenefit) guest.volunteerId?.let { volunteersById[it] } else null
+                        ficheVia = EntryVia.SEARCH
                         selected = FicheSubject(guest, volunteer)
                         if (!wide) sheetOpen = true
                     },
@@ -505,8 +540,9 @@ private fun TempFigures(entered: Int, total: Int, modifier: Modifier = Modifier)
     }
 }
 
+/** In tonight: a temporary guest's own validation, or any entry of the record for every other type. */
 private val DoorRowData.entered: Boolean
-    get() = subject.guest?.let { it.isTemporaryGuest && it.temporaryEntryValidated } == true
+    get() = enteredAt != null || subject.guest?.let { it.isTemporaryGuest && it.temporaryEntryValidated } == true
 
 private fun DoorRowData.inCategory(cat: DoorCategory): Boolean {
     val g = subject.guest ?: return cat == DoorCategory.All || cat == DoorCategory.Volunteers
@@ -765,6 +801,10 @@ fun ColumnScope.BilleterieFiche(
     sheet: Boolean,
     onValidateTemporary: (Guest) -> Unit,
     onConfirmUnique: (Job, Int) -> Unit,
+    /** The person's last entry tonight in the entries record, null when none (or on Sheets). */
+    enteredAt: Long? = null,
+    /** Records the entry of a person let in (list, free entry); null hides the control (Sheets). */
+    onMarkEntered: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val guest = subject.guest
@@ -908,6 +948,27 @@ fun ColumnScope.BilleterieFiche(
             swipeText = stringResource(Res.string.billetterie_swipe_validate),
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+    if (state == FicheState.Granted && onMarkEntered != null) {
+        Spacer(Modifier.height(16.dp))
+        if (enteredAt != null) {
+            Text(
+                stringResource(Res.string.billetterie_already_entered_at, billeterieEntryTime(enteredAt)),
+                style = MaterialTheme.typography.titleSmall,
+                color = com.eventmanager.app.ui.components.admin.positiveColor(),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            )
+        }
+        // A new key per entry: the swipe comes back for a person who comes in again.
+        androidx.compose.runtime.key(subject.key, enteredAt) {
+            EntryConfirmControl(
+                onConfirm = onMarkEntered,
+                swipeText = stringResource(Res.string.billetterie_mark_entered),
+                buttonText = stringResource(Res.string.billetterie_mark_entered),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

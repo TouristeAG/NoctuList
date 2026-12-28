@@ -4433,6 +4433,8 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="billetterie_word_unique">एकल प्रवेश</string>
     <string name="billetterie_entry_tonight_venue">स्थान: %1$s</string>
     <string name="billetterie_validated_at">%1$s पर मान्य</string>
+    <string name="billetterie_already_entered_at">%1$s पर पहले ही प्रवेश किया</string>
+    <string name="billetterie_mark_entered">प्रवेश हुआ चिह्नित करें</string>
     <string name="billetterie_already_used_text">इनका प्रवेश पहले ही उपयोग हो चुका है।</string>
     <string name="billetterie_keeps">बनी रहती है: %1$s</string>
     <string name="billetterie_no_entry_benefit">इस व्यक्ति के पास प्रवेश लाभ नहीं है</string>

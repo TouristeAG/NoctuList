@@ -109,6 +109,28 @@ interface FirestoreGateway {
     ): AutoCloseable? = null
 
     /**
+     * Live view of the documents of `orgs/{orgId}/{collection}` whose string [field] lies between [from]
+     * and [to] (both included), for collections that grow forever. Null when Firestore is unavailable.
+     */
+    fun listenCollectionRange(
+        orgId: String,
+        collection: String,
+        field: String,
+        from: String,
+        to: String,
+        onSnapshot: suspend (List<Pair<String, Map<String, Any?>>>) -> Unit,
+    ): AutoCloseable? = null
+
+    /** One read of the same range as [listenCollectionRange]. Throws when the read fails. */
+    suspend fun queryCollectionRange(
+        orgId: String,
+        collection: String,
+        field: String,
+        from: String,
+        to: String,
+    ): List<Pair<String, Map<String, Any?>>> = emptyList()
+
+    /**
      * Transaction: when the document exists and [claimable] accepts its current data, merges
      * [claimFields] into it and returns the data as it was. Null otherwise — someone else won.
      * Lets several devices race for the same portal request without processing it twice.

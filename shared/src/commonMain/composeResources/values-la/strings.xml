@@ -4433,6 +4433,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_word_unique">Introitus singularis</string>
     <string name="billetterie_entry_tonight_venue">Locus: %1$s</string>
     <string name="billetterie_validated_at">Confirmatus hora %1$s</string>
+    <string name="billetterie_already_entered_at">Iam ingressus hora %1$s</string>
+    <string name="billetterie_mark_entered">Ingressum nota</string>
     <string name="billetterie_already_used_text">Introitus iam adhibitus est.</string>
     <string name="billetterie_keeps">Servat: %1$s</string>
     <string name="billetterie_no_entry_benefit">Haec persona nullum introitus beneficium habet</string>

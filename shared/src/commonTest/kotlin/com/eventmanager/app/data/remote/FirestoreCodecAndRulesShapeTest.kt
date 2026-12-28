@@ -253,6 +253,17 @@ class FirestoreCodecAndRulesShapeTest {
             "catch-all must exclude transfers writes",
         )
         assertTrue(
+            rules.contains("document[0] != 'entries'"),
+            "catch-all must not let anyone update the entries record",
+        )
+        val entriesBlock = Regex(
+            """match /orgs/\{orgId\}/entries/\{entryId\} \{([\s\S]*?)\n    \}""",
+        ).find(rules)?.groupValues?.get(1)
+            ?: error("entries match block missing")
+        assertTrue(entriesBlock.contains("allow update: if false;"), "an entry is never changed")
+        assertTrue(entriesBlock.contains("allow delete: if isOrgAdmin(orgId);"), "only an admin deletes an entry")
+        assertTrue(entriesBlock.contains("request.resource.data.people is int"), "people must be an int")
+        assertTrue(
             rules.contains("document[0] != 'institutionSettings'"),
             "catch-all must exclude institutionSettings writes (admin-only collection)",
         )

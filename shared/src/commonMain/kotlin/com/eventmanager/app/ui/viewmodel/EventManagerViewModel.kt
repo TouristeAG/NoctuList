@@ -2757,10 +2757,16 @@ class EventManagerViewModel(
 
     /**
      * Consumes a temporary guest's single entry. Idempotent, so two doors validating the same QR
-     * at once cannot double-count, and the guest drops off the day list either way.
+     * at once cannot double-count, and the guest drops off the day list either way. A validation
+     * made here is also kept in the entries record, found [via] the scan or the list.
      */
-    fun validateTemporaryGuestEntry(guest: Guest, validatedBy: String = "") {
+    fun validateTemporaryGuestEntry(
+        guest: Guest,
+        validatedBy: String = "",
+        via: com.eventmanager.app.data.models.EntryVia = com.eventmanager.app.data.models.EntryVia.GUEST_LIST,
+    ) {
         if (!isTemporaryGuestFeaturesEnabled()) return
+        val entryId = com.eventmanager.app.data.utils.NanoIdGenerator.generateEntryId()
         viewModelScope.launch {
             try {
                 val current = repository.getGuestByNanoId(guest.nanoId) ?: guest
@@ -2771,6 +2777,7 @@ class EventManagerViewModel(
                     lastModified = System.currentTimeMillis(),
                 )
                 repository.updateGuest(validated)
+                recordEntry(com.eventmanager.app.data.entries.temporaryGuestEntry(validated, via), entryId)
                 syncCoordinator?.afterGuestSaved(validated)
                 withContext(Dispatchers.Main) { refreshGuestData() }
             } catch (e: Exception) {
@@ -2894,6 +2901,8 @@ class EventManagerViewModel(
                 // Also the clock of the announcements: a card leaves after its keep time, the list at day change.
                 runCatching { ensureAnnouncementFeed() }
                 runCatching { refreshAnnouncementInbox() }
+                // Follows the organisations and moves to the next night at the date change.
+                runCatching { entriesRecorder.refresh() }
                 delay(VOLUNTEER_PORTAL_CHECK_MS)
             }
         }
@@ -6894,9 +6903,16 @@ class EventManagerViewModel(
 
     /**
      * Consumes one future event entry from a job (stellar after-midnight or manual single-use pool).
-     * Updates the job locally and via SyncCoordinator, then recalculates the guest list.
+     * Updates the job locally and via SyncCoordinator, then recalculates the guest list. The use is kept in
+     * the entries record: the volunteer and their +n, or with [friend] one extra person they brought.
      */
-    fun markBenefitAsUsed(job: Job, selectedInvitesOverride: Int? = null) {
+    fun markBenefitAsUsed(
+        job: Job,
+        selectedInvitesOverride: Int? = null,
+        entryVia: com.eventmanager.app.data.models.EntryVia = com.eventmanager.app.data.models.EntryVia.GUEST_LIST,
+        friend: Boolean = false,
+    ) {
+        val entryId = com.eventmanager.app.data.utils.NanoIdGenerator.generateEntryId()
         viewModelScope.launch {
             benefitConsumeMutex.withLock {
                 try {
@@ -6953,6 +6969,16 @@ class EventManagerViewModel(
                     )
 
                     repository.updateJob(updatedJob)
+                    recordEntry(
+                        com.eventmanager.app.data.entries.benefitEntry(
+                            volunteer = _volunteers.value.firstOrNull { it.id == updatedJob.volunteerId },
+                            job = updatedJob,
+                            invites = effectiveInvites,
+                            friend = friend,
+                            via = entryVia,
+                        ),
+                        entryId,
+                    )
 
                     syncCoordinator?.afterBenefitEntryConsumed(updatedJob)
                         ?: if (updatedJob.sheetsId != null) {
@@ -12042,6 +12068,49 @@ class EventManagerViewModel(
             }
         }
     }
+
+    // ===================== ENTRIES =====================
+
+    /** Every entry at the door, Firebase only. The people counter stays apart and manual. */
+    private val entriesRecorder by lazy {
+        com.eventmanager.app.data.entries.EntriesRecorder(
+            gateway = { photoRequestGateway() },
+            enabled = { platformContext != null && getActiveBackendType() == BackendType.FIREBASE },
+            orgIds = { settingsManagerCached?.let { com.eventmanager.app.data.remote.firebaseSyncOrgIds(it) }.orEmpty() },
+            fallbackOrgId = ::resolveActiveFirebaseOrgIdForWrites,
+            offsetHours = ::dateChangeOffsetHours,
+            deviceId = { settingsManagerCached?.getOrCreatePersistentDeviceId().orEmpty() },
+            email = { com.eventmanager.app.data.remote.FirebaseAuthBridge.currentUserEmail()?.trim().orEmpty() },
+            scope = kotlinx.coroutines.CoroutineScope(viewModelScope.coroutineContext + Dispatchers.IO),
+        )
+    }
+
+    /** Entries of the current and previous night (date change offset), newest first. Empty on Sheets. */
+    val entriesTonight: StateFlow<List<com.eventmanager.app.data.models.EntryRecord>>
+        get() = entriesRecorder.entriesTonight
+
+    /** False on Google Sheets: nothing is recorded and no screen should show the record. */
+    fun isEntriesRecordEnabled(): Boolean = entriesRecorder.isEnabled
+
+    /**
+     * Records one entry and returns it at once (with its repeat flag); null on Sheets. Make [id] once per
+     * door action. Never call it from a composition: only from the action that lets the person in.
+     */
+    fun recordEntry(
+        draft: com.eventmanager.app.data.entries.EntryDraft,
+        id: String = com.eventmanager.app.data.utils.NanoIdGenerator.generateEntryId(),
+    ): com.eventmanager.app.data.models.EntryRecord? {
+        entriesRecorder.refresh()
+        return entriesRecorder.record(draft, id)
+    }
+
+    /** This person's last entry tonight (companions they brought left out), or null. */
+    fun lastEntryTonight(personId: String): com.eventmanager.app.data.models.EntryRecord? =
+        entriesRecorder.lastEntryTonight(personId)
+
+    /** Entries of the nights [fromDay]..[toDay] ("yyyy-MM-dd"), oldest first, cached per range. Throws on a failed read. */
+    suspend fun loadEntries(fromDay: String, toDay: String): List<com.eventmanager.app.data.models.EntryRecord> =
+        entriesRecorder.loadEntries(fromDay, toDay)
 
     // ===================== ANNOUNCEMENTS =====================
 

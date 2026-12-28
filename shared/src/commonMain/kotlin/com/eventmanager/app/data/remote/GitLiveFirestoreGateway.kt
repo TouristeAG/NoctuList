@@ -286,6 +286,55 @@ class GitLiveFirestoreGateway(
         return AutoCloseable { job.cancel() }
     }
 
+    override fun listenCollectionRange(
+        orgId: String,
+        collection: String,
+        field: String,
+        from: String,
+        to: String,
+        onSnapshot: suspend (List<Pair<String, Map<String, Any?>>>) -> Unit,
+    ): AutoCloseable? {
+        val firestore = db() ?: return null
+        if (orgId.isBlank() || collection.isBlank() || field.isBlank()) return null
+        val job = scope.launch {
+            // Same retry as listenCollection: a refused or dropped listener comes back by itself.
+            while (true) {
+                firestore.collection("orgs").document(orgId).collection(collection)
+                    .where { all(field greaterThanOrEqualTo from, field lessThanOrEqualTo to) }
+                    .snapshots
+                    .catch { e -> println("Firestore range listen failed for $collection in $orgId: ${e.message}") }
+                    .collect { snapshot ->
+                        val docs = snapshot.documents.map { it.id to decodeSnapshot(it) }
+                        try {
+                            onSnapshot(docs)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            println("Firestore range handler failed for $collection: ${e.message}")
+                        }
+                    }
+                kotlinx.coroutines.delay(30_000)
+            }
+        }
+        return AutoCloseable { job.cancel() }
+    }
+
+    override suspend fun queryCollectionRange(
+        orgId: String,
+        collection: String,
+        field: String,
+        from: String,
+        to: String,
+    ): List<Pair<String, Map<String, Any?>>> {
+        val firestore = db() ?: throw IllegalStateException("Firestore is not initialized")
+        require(orgId.isNotBlank() && collection.isNotBlank() && field.isNotBlank()) { "Blank query path" }
+        return firestore.collection("orgs").document(orgId).collection(collection)
+            .where { all(field greaterThanOrEqualTo from, field lessThanOrEqualTo to) }
+            .get()
+            .documents
+            .map { it.id to decodeSnapshot(it) }
+    }
+
     override suspend fun claimDocument(
         orgId: String,
         collection: String,

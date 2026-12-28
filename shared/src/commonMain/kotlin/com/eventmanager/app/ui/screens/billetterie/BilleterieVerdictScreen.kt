@@ -553,8 +553,12 @@ private class BoxLine(val label: String?, val value: String, val strong: Boolean
 @Composable
 private fun VerdictFacts(result: BilleterieScanResult, tone: VerdictTone, bullets: Boolean) {
     val lines: List<BoxLine> = when (result) {
-        is BilleterieScanResult.FreeEntry -> billeteriePerkLines(result.benefitStatus.benefits).map { BoxLine(null, it) }
+        is BilleterieScanResult.FreeEntry -> buildList {
+            result.previousEntryAt?.let { add(BoxLine(null, stringResource(Res.string.billetterie_already_entered_at, billeterieEntryTime(it)), strong = true)) }
+            billeteriePerkLines(result.benefitStatus.benefits).forEach { add(BoxLine(null, it)) }
+        }
         is BilleterieScanResult.GuestFound -> buildList {
+            result.previousEntryAt?.let { add(BoxLine(null, stringResource(Res.string.billetterie_already_entered_at, billeterieEntryTime(it)), strong = true)) }
             val bar = result.guest.barDiscountPercent.coerceIn(0, 100)
             if (bar > 0) add(BoxLine(stringResource(Res.string.billetterie_fact_discount), "$bar %"))
             add(BoxLine(stringResource(Res.string.billetterie_col_venue), billeterieVenueLabel(result.guest.entryVenueValue())))

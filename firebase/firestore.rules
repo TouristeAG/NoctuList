@@ -1,5 +1,5 @@
 rules_version = '2';
-// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 28
+// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 29
 // Republish this exact file in Firebase Console → Firestore → Rules after every app update,
 // otherwise members that already exist cannot re-join their organization.
 service cloud.firestore {
@@ -375,6 +375,25 @@ service cloud.firestore {
       allow read: if isMember(orgId);
       allow create: if isMember(orgId);
       allow update, delete: if false;
+    }
+
+    // Door entries, kept forever: written once by a team device and never changed. Only an admin
+    // may delete one. The people counter is apart and never follows them.
+    match /orgs/{orgId}/entries/{entryId} {
+      allow read: if isMember(orgId);
+      allow create: if isMember(orgId)
+        && request.resource.data.people is int
+        && request.resource.data.people >= 1
+        && request.resource.data.people <= 50
+        && request.resource.data.personId is string
+        && request.resource.data.personId.size() > 0
+        && request.resource.data.day is string
+        && request.resource.data.kind is string
+        && request.resource.data.reason is string
+        && request.resource.data.via is string
+        && request.resource.data.at is number;
+      allow update: if false;
+      allow delete: if isOrgAdmin(orgId);
     }
 
     match /orgs/{orgId}/accounts/{holderKey} {
@@ -1087,6 +1106,7 @@ service cloud.firestore {
         && document[0] != 'photoBoothPhotos'
         && document[0] != 'photoBoothLinks'
         && document[0] != 'transfers'
+        && document[0] != 'entries'
         && document[0] != 'members'
         && document[0] != 'metadata'
         && document[0] != 'institutionSettings'

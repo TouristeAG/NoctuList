@@ -3,6 +3,7 @@ package com.eventmanager.app.ui.screens
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import com.eventmanager.app.data.models.*
+import com.eventmanager.app.ui.screens.billetterie.recordGrantedVerdict
 import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.data.utils.groupFutureEntriesByInvites
 import com.eventmanager.app.platform.LocalPlatformContext
@@ -40,6 +41,8 @@ actual fun BilleterieScannerScreen(
     val cardReader = remember(platformContext) { createCardReaderService(platformContext) }
 
     var scanResult by remember { mutableStateOf<BilleterieScanResult?>(null) }
+    // How the person on screen was found, kept with the entry when the door lets them in.
+    var scanVia by remember { mutableStateOf(EntryVia.QR) }
     var ticketConfirmed by remember { mutableStateOf(false) }
     // The webcam stays on between scans and when coming back to the scanner, until turned off.
     var cameraEnabled by remember { mutableStateOf(com.eventmanager.app.ui.screens.billetterie.BilleterieCameraMemory.on) }
@@ -70,8 +73,9 @@ actual fun BilleterieScannerScreen(
         }
     }
 
-    fun resolveScanMatch(match: ScannerMatch) {
+    fun resolveScanMatch(match: ScannerMatch, via: EntryVia) {
         errorMessage = null
+        scanVia = via
         when (match) {
             is ScannerMatch.VolunteerMatch -> {
                 val volunteer = match.volunteer
@@ -99,7 +103,7 @@ actual fun BilleterieScannerScreen(
                     benefit.freeEntry -> BilleterieScanResult.FreeEntry(
                         volunteer = volunteer,
                         benefitStatus = benefitStatus,
-                    )
+                    ).let { viewModel?.recordGrantedVerdict(it, via) ?: it }
                     hasFutureEntries -> BilleterieScanResult.TicketsAvailable(
                         volunteer = volunteer,
                         benefitStatus = benefitStatus,
@@ -128,7 +132,7 @@ actual fun BilleterieScannerScreen(
                     }
                     guest.isTemporaryGuest -> errorMessage = noMatchMsg
                     else -> {
-                        scanResult = BilleterieScanResult.GuestFound(guest)
+                        scanResult = BilleterieScanResult.GuestFound(guest).let { viewModel?.recordGrantedVerdict(it, via) ?: it }
                     }
                 }
             }
@@ -137,10 +141,10 @@ actual fun BilleterieScannerScreen(
 
     // A name chosen on the home screen or in the Guest List opens here as if scanned.
     LaunchedEffect(Unit) {
-        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.take()?.let { resolveScanMatch(it) }
+        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.take()?.let { resolveScanMatch(it, EntryVia.SEARCH) }
     }
 
-    fun handlePayload(raw: String) {
+    fun handlePayload(raw: String, via: EntryVia) {
         if (scanResult != null) return
         val (match, duplicates) = resolveDesktopScannerPayload(
             raw = raw,
@@ -149,7 +153,7 @@ actual fun BilleterieScannerScreen(
             includeTemporaryGuests = temporaryFeatures.enabled,
         )
         when {
-            match != null -> resolveScanMatch(match)
+            match != null -> resolveScanMatch(match, via)
             duplicates.isNotEmpty() -> duplicateUidMatches = duplicates
             else -> errorMessage = noMatchMsg
         }
@@ -175,7 +179,7 @@ actual fun BilleterieScannerScreen(
             when (val uid = cardReader.readUid()) {
                 is UidReadResult.Success -> {
                     isReaderBusy = false
-                    handlePayload(uid.uid)
+                    handlePayload(uid.uid, EntryVia.NFC)
                     break
                 }
                 is UidReadResult.Fatal -> {
@@ -215,15 +219,17 @@ actual fun BilleterieScannerScreen(
             jobTypeConfigs = jobTypeConfigs,
             offsetHours = offsetHours,
             onConfirmEntry = { job, invites ->
-                onConfirmEntry(job, invites)
+                if (viewModel != null) viewModel.markBenefitAsUsed(job, invites, scanVia) else onConfirmEntry(job, invites)
                 ticketConfirmed = true
             },
             onScanNext = ::resetForNextScan,
             onCloseToMenu = onBack,
             viewModel = viewModel,
-            onValidateTemporaryGuest = { guest -> viewModel?.validateTemporaryGuestEntry(guest) },
+            onValidateTemporaryGuest = { guest -> viewModel?.validateTemporaryGuestEntry(guest, via = scanVia) },
             liveJobs = jobs,
-            onConfirmFriendEntry = { job, invites -> onConfirmEntry(job, invites) },
+            onConfirmFriendEntry = { job, invites ->
+                if (viewModel != null) viewModel.markBenefitAsUsed(job, invites, scanVia, friend = true) else onConfirmEntry(job, invites)
+            },
         )
     } else {
         DesktopBilleterieScanningScreen(
@@ -232,7 +238,7 @@ actual fun BilleterieScannerScreen(
             volunteers = volunteers,
             guests = guests,
             includeTemporaryGuests = temporaryFeatures.enabled,
-            onPickName = { match -> onOpenFiche?.invoke(match) ?: resolveScanMatch(match) },
+            onPickName = { match -> onOpenFiche?.invoke(match) ?: resolveScanMatch(match, EntryVia.SEARCH) },
             cameraEnabled = cameraEnabled,
             onToggleCamera = { cameraEnabled = !cameraEnabled },
             errorMessage = errorMessage,
@@ -246,7 +252,7 @@ actual fun BilleterieScannerScreen(
                     fill = true,
                     showControls = false,
                     onQrDetected = { payload ->
-                        handlePayload(payload)
+                        handlePayload(payload, EntryVia.QR)
                         // An unknown code: scan again with the camera still on.
                         if (scanResult == null) cameraSession++
                     },
@@ -266,7 +272,7 @@ actual fun BilleterieScannerScreen(
             matches = duplicateUidMatches,
             viewModel = viewModel ?: return,
             onSelect = { match ->
-                resolveScanMatch(match)
+                resolveScanMatch(match, EntryVia.NFC)
                 duplicateUidMatches = emptyList()
             },
             onDismiss = { duplicateUidMatches = emptyList() },

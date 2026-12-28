@@ -4428,6 +4428,8 @@
     <string name="billetterie_word_unique">單次入場</string>
     <string name="billetterie_entry_tonight_venue">場地：%1$s</string>
     <string name="billetterie_validated_at">%1$s 已確認</string>
+    <string name="billetterie_already_entered_at">已於 %1$s 入場</string>
+    <string name="billetterie_mark_entered">標記為已入場</string>
     <string name="billetterie_already_used_text">其入場已使用。</string>
     <string name="billetterie_keeps">保留：%1$s</string>
     <string name="billetterie_no_entry_benefit">此人沒有入場權益</string>

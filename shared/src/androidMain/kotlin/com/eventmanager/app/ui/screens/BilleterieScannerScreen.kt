@@ -25,6 +25,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.eventmanager.app.R
 import com.eventmanager.app.data.models.*
+import com.eventmanager.app.ui.screens.billetterie.recordGrantedVerdict
 import com.eventmanager.app.data.nfc.NfcUid
 import com.eventmanager.app.data.security.crypto.SensitiveFieldCodec
 import com.eventmanager.app.data.sync.settingsManagerFor
@@ -82,6 +83,8 @@ actual fun BilleterieScannerScreen(
     }
 
     var scanResult by remember { mutableStateOf<BilleterieScanResult?>(null) }
+    // How the person on screen was found, kept with the entry when the door lets them in.
+    var scanVia by remember { mutableStateOf(EntryVia.QR) }
     var ticketConfirmed by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -94,7 +97,8 @@ actual fun BilleterieScannerScreen(
         if (temporaryFeatures.enabled) guests.filter { it.isTemporaryGuest } else emptyList()
     }
 
-    val processMatch: (ScannerMatch) -> Unit = { match ->
+    val processMatch: (ScannerMatch, EntryVia) -> Unit = { match, via ->
+        scanVia = via
         when (match) {
             is ScannerMatch.VolunteerMatch -> {
                 val volunteer = match.volunteer
@@ -118,9 +122,8 @@ actual fun BilleterieScannerScreen(
 
                 when {
                     benefit.freeEntry -> {
-                        scanResult = BilleterieScanResult.FreeEntry(
-                            volunteer, benefitStatus,
-                        )
+                        val verdict = BilleterieScanResult.FreeEntry(volunteer, benefitStatus)
+                        scanResult = viewModel?.recordGrantedVerdict(verdict, via) ?: verdict
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         bleReaderFxScope.launch {
                             ExternalAcsUidReader.feedbackBleAccessOutcome(context, granted = true)
@@ -159,7 +162,7 @@ actual fun BilleterieScannerScreen(
                         alreadyValidated = guest.temporaryEntryValidated,
                     )
                 } else {
-                    BilleterieScanResult.GuestFound(guest)
+                    BilleterieScanResult.GuestFound(guest).let { viewModel?.recordGrantedVerdict(it, via) ?: it }
                 }
                 cameraEnabled = false
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -176,7 +179,7 @@ actual fun BilleterieScannerScreen(
 
     // A name chosen on the home screen opens here as if scanned.
     LaunchedEffect(Unit) {
-        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.take()?.let { processMatch(it) }
+        com.eventmanager.app.ui.screens.billetterie.BilleteriePendingMatch.take()?.let { processMatch(it, EntryVia.SEARCH) }
     }
 
     val resolveUidMatch: (String) -> Unit = { rawUid ->
@@ -213,7 +216,7 @@ actual fun BilleterieScannerScreen(
                         }
                     }
                     allMatches.size == 1 ->
-                        processMatch(allMatches.first().match)
+                        processMatch(allMatches.first().match, EntryVia.NFC)
                     else -> {
                         duplicateUid = uid
                         duplicateUidMatches = allMatches
@@ -230,12 +233,12 @@ actual fun BilleterieScannerScreen(
                     "nanoid" -> {
                         val volunteer = volunteers.find { it.id == qrData.id }
                         if (volunteer != null) {
-                            processMatch(ScannerMatch.VolunteerMatch(volunteer))
+                            processMatch(ScannerMatch.VolunteerMatch(volunteer), EntryVia.QR)
                         } else {
                             val guest = permanentGuests.find { it.nanoId == qrData.id }
                                 ?: scannableTemporaryGuests.find { it.nanoId == qrData.id }
                             if (guest != null) {
-                                processMatch(ScannerMatch.GuestMatch(guest))
+                                processMatch(ScannerMatch.GuestMatch(guest), EntryVia.QR)
                             } else {
                                 errorMessage = context.getString(R.string.invalid_qr_or_nfc_data)
                             }
@@ -245,7 +248,7 @@ actual fun BilleterieScannerScreen(
                         val volunteer = volunteers.find { it.id == qrData.id }
                             ?: volunteers.find { it.name.equals(qrData.name, ignoreCase = true) }
                         if (volunteer != null) {
-                            processMatch(ScannerMatch.VolunteerMatch(volunteer))
+                            processMatch(ScannerMatch.VolunteerMatch(volunteer), EntryVia.QR)
                         } else {
                             errorMessage = context.getString(
                                 R.string.volunteer_not_found, qrData.name, qrData.id
@@ -263,7 +266,7 @@ actual fun BilleterieScannerScreen(
                                 qrData.name.contains(it.name, ignoreCase = true)
                         }
                         if (guest != null) {
-                            processMatch(ScannerMatch.GuestMatch(guest))
+                            processMatch(ScannerMatch.GuestMatch(guest), EntryVia.QR)
                         } else {
                             errorMessage = context.getString(R.string.guest_not_found, qrData.name)
                         }
@@ -442,11 +445,11 @@ actual fun BilleterieScannerScreen(
             jobTypeConfigs = jobTypeConfigs,
             offsetHours = offsetHours,
             onConfirmEntry = { job, invites ->
-                onConfirmEntry(job, invites)
+                if (viewModel != null) viewModel.markBenefitAsUsed(job, invites, scanVia) else onConfirmEntry(job, invites)
                 ticketConfirmed = true
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             },
-            onValidateTemporaryGuest = { guest -> viewModel?.validateTemporaryGuestEntry(guest) },
+            onValidateTemporaryGuest = { guest -> viewModel?.validateTemporaryGuestEntry(guest, via = scanVia) },
             onScanNext = {
                 scanResult = null
                 ticketConfirmed = false
@@ -457,7 +460,7 @@ actual fun BilleterieScannerScreen(
             viewModel = viewModel,
             liveJobs = jobs,
             onConfirmFriendEntry = { job, invites ->
-                onConfirmEntry(job, invites)
+                if (viewModel != null) viewModel.markBenefitAsUsed(job, invites, scanVia, friend = true) else onConfirmEntry(job, invites)
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             },
         )
@@ -468,7 +471,7 @@ actual fun BilleterieScannerScreen(
             volunteers = volunteers,
             guests = guests,
             includeTemporaryGuests = temporaryFeatures.enabled,
-            onPickName = { match -> onOpenFiche?.invoke(match) ?: processMatch(match) },
+            onPickName = { match -> onOpenFiche?.invoke(match) ?: processMatch(match, EntryVia.SEARCH) },
             cameraEnabled = cameraEnabled,
             onToggleCamera = { cameraEnabled = !cameraEnabled },
             hasCameraPermission = hasPermission,
@@ -509,7 +512,7 @@ actual fun BilleterieScannerScreen(
             matches = duplicateUidMatches,
             viewModel = viewModel ?: return,
             onSelect = { match ->
-                processMatch(match)
+                processMatch(match, EntryVia.NFC)
                 duplicateUidMatches = emptyList()
                 duplicateUid = null
             },
