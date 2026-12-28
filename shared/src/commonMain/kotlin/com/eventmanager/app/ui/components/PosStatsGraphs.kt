@@ -760,6 +760,8 @@ internal fun PosHighlightCard(
     value: String?,
     subtitle: String?,
     emptyText: String,
+    /** What the figure is, behind the "i". */
+    info: String? = null,
 ) {
     StatsCard(
         modifier = Modifier
@@ -774,6 +776,7 @@ internal fun PosHighlightCard(
             },
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 2.dp else 4.dp),
+        info = info,
     ) {
         Row(
             modifier = Modifier

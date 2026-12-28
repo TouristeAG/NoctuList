@@ -151,6 +151,8 @@ fun DesktopBilleterieResultScreen(
     onConfirmFriendEntry: (Job, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     onLetInAgain: ((com.eventmanager.app.data.models.Volunteer) -> Unit)? = null,
+    /** Records one +1 of the allowed +n of the person let in; null hides it. */
+    onPlusOne: ((com.eventmanager.app.data.models.Guest?, com.eventmanager.app.data.models.Volunteer?) -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val platformContext = com.eventmanager.app.platform.LocalPlatformContext.current
@@ -208,6 +210,7 @@ fun DesktopBilleterieResultScreen(
                     record(volunteer)
                 }
             },
+            onPlusOne = onPlusOne,
         )
     }
 }

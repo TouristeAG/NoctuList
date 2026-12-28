@@ -53,11 +53,15 @@ class DashboardEntriesStatsTest {
         assertEquals(EntriesStep.Night, s.step)
         assertEquals(listOf(night.minusDays(1), night), s.buckets.map { it.start })
         val tonight = s.buckets.last()
-        assertEquals(3, tonight.people[EntryGroup.Volunteers])
-        assertEquals(1, tonight.people[EntryGroup.Friends])
-        assertEquals(3, tonight.people[EntryGroup.Permanent])
+        // The main person in their group, every companion as +1: v1 with 2 people is 1 + 1, the
+        // friend is +1, g1 with 3 people is 1 Permanent·e and 2 +1.
+        assertEquals(2, tonight.people[EntryGroup.Volunteers])
+        assertEquals(4, tonight.people[EntryGroup.PlusOne])
+        assertEquals(1, tonight.people[EntryGroup.Permanent])
         assertEquals(7, tonight.total)
-        assertEquals(2, s.buckets.first().people[EntryGroup.Temporary])
+        assertEquals(1, s.buckets.first().people[EntryGroup.Temporary])
+        assertEquals(1, s.buckets.first().people[EntryGroup.PlusOne])
+        assertEquals(2, s.buckets.first().total)
         assertEquals(6, s.passes)
         assertEquals(2, s.nights)
     }
@@ -203,6 +207,44 @@ class DashboardEntriesStatsTest {
     @Test
     fun volunteerGuestCountsWithVolunteers() {
         assertEquals(EntryGroup.Volunteers, entryGroup(EntryKind.VOLUNTEER_GUEST))
-        assertEquals(EntryGroup.Friends, entryGroup(EntryKind.FRIEND))
+        assertEquals(EntryGroup.PlusOne, entryGroup(EntryKind.FRIEND))
+    }
+
+    @Test
+    fun anEntrySplitsIntoItsPersonAndItsPlusOnes() {
+        assertEquals(listOf(EntryGroup.Permanent to 1, EntryGroup.PlusOne to 2), entryGroupSplit(entry(night, EntryKind.PERMANENT_GUEST, "g1", people = 3)))
+        assertEquals(listOf(EntryGroup.Temporary to 1), entryGroupSplit(entry(night, EntryKind.TEMPORARY_GUEST, "t1")))
+        assertEquals(listOf(EntryGroup.PlusOne to 1), entryGroupSplit(entry(night, EntryKind.FRIEND, "v1")))
+    }
+
+    @Test
+    fun plusOnesAndAccompaniedPeoplePerNight() {
+        val s = stats(
+            listOf(
+                entry(night, EntryKind.VOLUNTEER, "v1"),
+                entry(night, EntryKind.FRIEND, "v1"),
+                entry(night, EntryKind.FRIEND, "v1"),
+                entry(night, EntryKind.PERMANENT_GUEST, "g1", people = 2),
+                entry(night, EntryKind.PERMANENT_GUEST, "g2"),
+                entry(night, EntryKind.PERMANENT_GUEST, "g3"),
+                entry(night, EntryKind.PERMANENT_GUEST, "g3", repeat = true),
+                entry(night.minusDays(1), EntryKind.TEMPORARY_GUEST, "t1"),
+            ),
+        )
+        assertEquals(listOf(night.minusDays(1), night), s.companions.map { it.day })
+        val tonight = s.companions.last()
+        assertEquals(4, tonight.hosts)
+        assertEquals(2, tonight.accompanied)
+        assertEquals(3, tonight.plusOnes)
+        assertEquals(50f, tonight.percent)
+        val before = s.companions.first()
+        assertEquals(1, before.hosts)
+        assertEquals(0, before.accompanied)
+        assertEquals(0f, before.percent)
+        val total = s.companions.summary()
+        assertEquals(5, total.hosts)
+        assertEquals(2, total.accompanied)
+        assertEquals(1.5f, total.average)
+        assertEquals(40f, total.percent)
     }
 }

@@ -17,9 +17,10 @@ class FicheEntryTest {
         person: String = "v1",
         day: String = "2026-12-28",
         people: Int = 1,
+        jobId: String? = null,
     ) = EntryRecord(
         id = "e$at", orgId = "o", day = day, at = at, kind = kind, personId = person, personName = "Léa Martin",
-        people = people, reason = reason, via = EntryVia.GUEST_LIST,
+        people = people, reason = reason, via = EntryVia.GUEST_LIST, jobId = jobId,
     )
 
     @Test
@@ -42,12 +43,44 @@ class FicheEntryTest {
     @Test
     fun friendsAreListedOldestFirst() {
         val entries = listOf(
-            rec(300, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE),
+            rec(300, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE, jobId = "job1"),
             rec(100),
-            rec(250, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE),
-            rec(260, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE, day = "2026-12-27"),
+            rec(250, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE, jobId = "job1"),
+            rec(260, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE, day = "2026-12-27", jobId = "job1"),
+            // A +1 of the allowed +n has no job: not a friend let in with a single entry.
+            rec(270, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE),
         )
         assertEquals(listOf(250L, 300L), ficheFriendsOf(entries, "v1", "2026-12-28"))
+    }
+
+    @Test
+    fun plusOnesOfTheAllowanceAreCountedApart() {
+        val entries = listOf(
+            rec(100),
+            rec(200, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE),
+            rec(210, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE),
+            rec(220, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE, jobId = "job1"),
+            rec(230, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE, day = "2026-12-27"),
+            rec(240, kind = EntryKind.FRIEND, reason = EntryReason.PLUS_ONE, person = "other"),
+        )
+        assertEquals(2, plusOnesOf(entries, "v1", "2026-12-28"))
+        assertEquals(0, plusOnesOf(entries, "", "2026-12-28"))
+    }
+
+    @Test
+    fun thePlusOneButtonUsesTheAllowanceFirstThenASingleEntry() {
+        assertEquals(PlusOneMode.Allowance, plusOneModeOf(allowed = 2, entered = 1, uniqueLeft = 3))
+        assertEquals(PlusOneMode.UniqueEntry, plusOneModeOf(allowed = 2, entered = 2, uniqueLeft = 3))
+        assertEquals(PlusOneMode.UniqueEntry, plusOneModeOf(allowed = 0, entered = 0, uniqueLeft = 1))
+        assertEquals(PlusOneMode.None, plusOneModeOf(allowed = 1, entered = 1, uniqueLeft = 0))
+    }
+
+    @Test
+    fun anEnteredVolunteerStaysListedWhileSingleEntriesAreLeft() {
+        assertTrue(doorRowListed(entered = false, uniqueLeft = 0, searching = false))
+        assertTrue(doorRowListed(entered = true, uniqueLeft = 2, searching = false))
+        assertTrue(!doorRowListed(entered = true, uniqueLeft = 0, searching = false))
+        assertTrue(doorRowListed(entered = true, uniqueLeft = 0, searching = true))
     }
 
     @Test

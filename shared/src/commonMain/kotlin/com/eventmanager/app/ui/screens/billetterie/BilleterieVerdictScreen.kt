@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -133,6 +134,8 @@ fun BilleterieVerdictScreen(
     onSearchName: () -> Unit = onScanNext,
     /** Lets a volunteer already in tonight in again without spending a single entry; null hides it. */
     onLetInAgain: ((com.eventmanager.app.data.models.Volunteer) -> Unit)? = null,
+    /** Records one +1 of the allowed +n of the person let in (their row, or the volunteer); null hides it. */
+    onPlusOne: ((Guest?, com.eventmanager.app.data.models.Volunteer?) -> Unit)? = null,
 ) {
     val motionContext = com.eventmanager.app.platform.LocalPlatformContext.current
     val motionSettings = remember(motionContext) { com.eventmanager.app.data.sync.settingsManagerFor(motionContext) }
@@ -140,7 +143,7 @@ fun BilleterieVerdictScreen(
         VerdictScreenBody(
             result, ticketConfirmed, jobTypeConfigs, offsetHours, onConfirmEntry, onValidateTemporaryGuest, onScanNext, onClose,
             modifier, viewModel, liveJobs, onConfirmFriendEntry, autoReturnSeconds, keyboardHint, temporaryValidated, onTemporaryValidated, onSearchName,
-            onLetInAgain,
+            onLetInAgain, onPlusOne,
         )
     }
 }
@@ -166,6 +169,7 @@ private fun VerdictScreenBody(
     onTemporaryValidated: () -> Unit,
     onSearchName: () -> Unit,
     onLetInAgain: ((com.eventmanager.app.data.models.Volunteer) -> Unit)?,
+    onPlusOne: ((Guest?, com.eventmanager.app.data.models.Volunteer?) -> Unit)?,
 ) {
     var validatedHere by remember(result) { mutableStateOf(temporaryValidated) }
     var confirmedPeople by remember(result) { mutableIntStateOf(1) }
@@ -179,14 +183,49 @@ private fun VerdictScreenBody(
         if (result is BilleterieScanResult.FreeEntry) liveJobs.filter { it.volunteerId == result.volunteer.id } else emptyList()
     }
     val friendEntry = rememberScannerFriendEntryState(friendJobs, jobTypeConfigs, offsetHours)
-    var friendOpen by remember(result) { mutableStateOf(false) }
+
+    // The +1 of the person let in: their allowed +n first, then (a volunteer) one single entry each.
+    val plusHost: Pair<Guest?, com.eventmanager.app.data.models.Volunteer?>? = when (result) {
+        is BilleterieScanResult.FreeEntry -> null to result.volunteer
+        is BilleterieScanResult.GuestFound -> result.guest to null
+        is BilleterieScanResult.TemporaryGuestFound -> if (validatedHere || result.alreadyValidated) result.guest to null else null
+        else -> null
+    }
+    val plusAllowed = when (result) {
+        is BilleterieScanResult.FreeEntry -> GuestListOccupancy.friendInvitesFromBenefit(result.benefitStatus.benefits)
+        is BilleterieScanResult.GuestFound -> result.guest.invitations.coerceAtLeast(0)
+        is BilleterieScanResult.TemporaryGuestFound -> result.guest.invitations.coerceAtLeast(0)
+        else -> 0
+    }
+    val tonightEntries by (viewModel?.entriesTonight?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
+    val tonightDay = com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday(offsetHours = offsetHours).toString()
+    val plusHostId = plusHost?.let { (g, v) -> com.eventmanager.app.data.entries.entryPersonId(g, v) }.orEmpty()
+    val plusOnes = remember(tonightEntries, tonightDay, plusHostId) { plusOnesOf(tonightEntries, plusHostId, tonightDay) }
+    val friendGroup = friendEntry.groups.filter { it.jobs.isNotEmpty() }.minByOrNull { it.invites }
+    val plusMode = if (plusHost == null) {
+        PlusOneMode.None
+    } else {
+        plusOneModeOf(
+            allowed = if (onPlusOne != null) plusAllowed else 0,
+            entered = plusOnes,
+            uniqueLeft = if (friendGroup != null) friendEntry.groups.sumOf { it.totalRemaining } else 0,
+        )
+    }
+    // One +1 at a time: a double tap never lets two in.
+    var plusLocked by remember(result) { mutableStateOf(false) }
+    LaunchedEffect(plusLocked) {
+        if (plusLocked) {
+            kotlinx.coroutines.delay(1_000)
+            plusLocked = false
+        }
+    }
     // Each +1 validated replays the check.
     val playKey = remember(result) { Any() }
     val emblemKey = Triple(playKey, tone, friendEntry.validatedCount)
 
     var touched by remember(result) { mutableStateOf(false) }
     val needsAction = tone == VerdictTone.Pending
-    val countdownRuns = autoReturnSeconds > 0 && !needsAction && !touched && !friendOpen
+    val countdownRuns = autoReturnSeconds > 0 && !needsAction && !touched
 
     val uniqueGroups = remember(result, jobTypeConfigs, offsetHours) {
         if (result is BilleterieScanResult.TicketsAvailable) {
@@ -240,19 +279,29 @@ private fun VerdictScreenBody(
                         null
                     },
                     uniqueGroups = uniqueGroups,
-                    friendGroups = friendEntry.groups,
                     friendValidated = friendEntry.validatedCount,
-                    friendOpen = friendOpen,
-                    onToggleFriend = { friendOpen = !friendOpen },
+                    plusMode = plusMode,
+                    plusAllowed = if (onPlusOne != null) plusAllowed else 0,
+                    plusOnes = plusOnes,
+                    plusUniqueLeft = friendEntry.groups.sumOf { it.totalRemaining },
+                    plusLocked = plusLocked,
+                    onPlusOne = {
+                        if (!plusLocked) {
+                            plusLocked = true
+                            when (plusMode) {
+                                PlusOneMode.Allowance -> plusHost?.let { (g, v) -> onPlusOne?.invoke(g, v) }
+                                PlusOneMode.UniqueEntry -> friendGroup?.let { group ->
+                                    onConfirmFriendEntry(group.jobs.first(), group.invites)
+                                    friendEntry.validatedCount++
+                                }
+                                PlusOneMode.None -> Unit
+                            }
+                        }
+                    },
                     onConfirmUnique = { job, invites, people ->
                         confirmedPeople = people
                         (result as? BilleterieScanResult.TicketsAvailable)?.let { cover.play(it.volunteer.billeterieName, people) }
                         onConfirmEntry(job, invites)
-                    },
-                    onConfirmFriend = { job, invites ->
-                        onConfirmFriendEntry(job, invites)
-                        friendEntry.validatedCount++
-                        friendOpen = false
                     },
                     onValidateTemporary = { guest ->
                         cover.play(guest.billeterieName)
@@ -767,12 +816,14 @@ private fun VerdictAction(
     letInAgain: Boolean,
     onLetInAgain: (() -> Unit)?,
     uniqueGroups: List<FutureEntryGroup>,
-    friendGroups: List<FutureEntryGroup>,
     friendValidated: Int,
-    friendOpen: Boolean,
-    onToggleFriend: () -> Unit,
+    plusMode: PlusOneMode,
+    plusAllowed: Int,
+    plusOnes: Int,
+    plusUniqueLeft: Int,
+    plusLocked: Boolean,
+    onPlusOne: () -> Unit,
     onConfirmUnique: (Job, Int, Int) -> Unit,
-    onConfirmFriend: (Job, Int) -> Unit,
     onValidateTemporary: (Guest) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.adminEntrance(4, key = result)) {
@@ -813,37 +864,36 @@ private fun VerdictAction(
                     )
                 }
             }
-            is BilleterieScanResult.FreeEntry -> if (friendGroups.isNotEmpty() || friendValidated > 0) {
-                if (friendValidated > 0) {
-                    val done = stringResource(Res.string.billeterie_scanner_friend_entry_validated)
-                    Text(
-                        if (friendValidated > 1) "$done ×$friendValidated" else done,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (friendGroups.isNotEmpty()) {
-                    VerdictWideButton(
-                        text = stringResource(Res.string.billetterie_plus_one_unique),
-                        background = Color.White.copy(alpha = if (friendOpen) 0.24f else 0.16f),
-                        content = Color.White,
-                        border = Color.White.copy(alpha = 0.4f),
-                        onClick = onToggleFriend,
-                    )
-                    AnimatedVisibility(visible = friendOpen) {
-                        BilleterieUniqueEntryBox(
-                            groups = friendGroups,
-                            question = stringResource(Res.string.billetterie_unique_how_many_extra, billeterieFirstName(result.volunteer.billeterieName)),
-                            onConfirm = { job, invites, _ -> onConfirmFriend(job, invites) },
-                            extraPeople = true,
-                            included = GuestListOccupancy.friendInvitesFromBenefit(result.benefitStatus.benefits),
-                        )
-                    }
-                }
-            }
             else -> Unit
+        }
+        // The +1 of someone let in: "k / n +1 entré·e·s", then one button. Only a +1 that spends a
+        // single entry says so; one from the allowed +n says nothing more.
+        if (plusAllowed > 0 && (plusMode != PlusOneMode.None || plusOnes > 0)) {
+            Text(
+                stringResource(Res.string.billetterie_plus_ones_in, plusOnes.coerceAtMost(plusAllowed), plusAllowed),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (friendValidated > 0) {
+            val done = stringResource(Res.string.billeterie_scanner_friend_entry_validated)
+            Text(
+                if (friendValidated > 1) "$done ×$friendValidated" else done,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (plusMode != PlusOneMode.None) {
+            BilleteriePlusOneButton(
+                enabled = !plusLocked,
+                uniqueLeft = if (plusMode == PlusOneMode.UniqueEntry) plusUniqueLeft else null,
+                onDark = true,
+                onClick = onPlusOne,
+            )
         }
     }
 }

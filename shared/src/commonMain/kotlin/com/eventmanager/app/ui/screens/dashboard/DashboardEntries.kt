@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Percent
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -114,6 +115,12 @@ internal fun entriesChapters(load: EntriesLoad, isPhone: Boolean, now: Long): Li
                             EntriesPresenceCard(stats, isPhone, now)
                         }
                     },
+                    Chapter(Res.string.stats_entries_toc_plus_ones) {
+                        StatsGroup {
+                            EntriesPlusOnesCard(stats, isPhone, now)
+                            EntriesAccompaniedCard(stats, isPhone, now)
+                        }
+                    },
                     Chapter(Res.string.stats_entries_toc_arrivals) {
                         StatsGroup {
                             EntriesHoursCard(stats, isPhone)
@@ -134,7 +141,6 @@ private fun stepPeriod(step: EntriesStep): TimePeriod = when (step) {
 
 private fun dayMillis(day: java.time.LocalDate): Long = day.atTime(12, 0).atZone(GuestListDefaultZoneId).toInstant().toEpochMilli()
 
-private val FriendsColor = Color(0xFF5AD8A6)
 
 /** The groups in drawing order (bottom of the bar first), with their name and colour. */
 @Composable
@@ -142,7 +148,7 @@ private fun entryGroups(): List<Triple<EntryGroup, String, Color>> = listOf(
     Triple(EntryGroup.Volunteers, stringResource(Res.string.billetterie_filter_volunteers), BilleterieDotColors.Volunteer),
     Triple(EntryGroup.Permanent, stringResource(Res.string.billetterie_filter_permanent), BilleterieDotColors.Permanent),
     Triple(EntryGroup.Temporary, stringResource(Res.string.billetterie_filter_temporary), BilleterieDotColors.Temporary),
-    Triple(EntryGroup.Friends, stringResource(Res.string.stats_entries_friends), FriendsColor),
+    Triple(EntryGroup.PlusOne, stringResource(Res.string.stats_entries_plus_one), BilleterieDotColors.PlusOne),
 )
 
 @Composable
@@ -361,6 +367,7 @@ private fun EntriesPresenceCard(stats: EntriesStats, isPhone: Boolean, now: Long
             value = "${night.percent.roundToInt()}%",
             subtitle = "${night.entered} / ${night.expected}",
             emptyText = "",
+            info = description,
         )
         return
     }
@@ -377,6 +384,84 @@ private fun EntriesPresenceCard(stats: EntriesStats, isPhone: Boolean, now: Long
         isPhone = isPhone,
         valueFormatter = { "${it.roundToInt()}%" },
         description = description,
+        valueCap = 100f,
+    )
+}
+
+/** +1 par soirée: how many +1 came in each night; a single night is shown as its figure. */
+@Composable
+private fun EntriesPlusOnesCard(stats: EntriesStats, isPhone: Boolean, now: Long) {
+    val title = stringResource(Res.string.stats_entries_plus_ones)
+    val description = stringResource(Res.string.stats_entries_plus_ones_info)
+    val nights = stats.companions
+    if (nights.isEmpty()) return
+    if (nights.size == 1) {
+        PosHighlightCard(
+            title = title,
+            icon = Icons.Default.PersonAdd,
+            isPhone = isPhone,
+            value = nights.single().plusOnes.toString(),
+            subtitle = null,
+            emptyText = "",
+            info = description,
+        )
+        return
+    }
+    val points = remember(nights, now) {
+        val stamps = nights.map { dayMillis(it.day) }
+        val format = formatGraphDateLabel(TimePeriod.ONE_MONTH, stamps.first(), now)
+        nights.mapIndexed { i, n -> DataPoint(format(stamps[i]), n.plusOnes.toFloat(), stamps[i]) }
+    }
+    GraphCardWithExport(
+        title = title,
+        icon = Icons.Default.PersonAdd,
+        dataPoints = points,
+        timePeriod = TimePeriod.ONE_MONTH,
+        isPhone = isPhone,
+        description = description,
+    )
+}
+
+/**
+ * Accompagné·e·s: the share of people let in who came with at least one +1, over the period with the
+ * +1 per accompanied person, then per night when there are several.
+ */
+@Composable
+private fun EntriesAccompaniedCard(stats: EntriesStats, isPhone: Boolean, now: Long) {
+    val title = stringResource(Res.string.stats_entries_accompanied)
+    val description = stringResource(Res.string.stats_entries_accompanied_info)
+    val nights = stats.companions.filter { it.hosts > 0 }
+    if (nights.isEmpty()) return
+    val total = remember(nights) { nights.summary() }
+    PosHighlightCard(
+        title = title,
+        icon = Icons.Default.Percent,
+        isPhone = isPhone,
+        value = "${total.percent.roundToInt()}%",
+        subtitle = stringResource(
+            Res.string.stats_entries_accompanied_detail,
+            total.accompanied,
+            total.hosts,
+            String.format(java.util.Locale.getDefault(), "%.1f", total.average),
+        ),
+        emptyText = "",
+        info = description,
+    )
+    if (nights.size < 2) return
+    val points = remember(nights, now) {
+        val stamps = nights.map { dayMillis(it.day) }
+        val format = formatGraphDateLabel(TimePeriod.ONE_MONTH, stamps.first(), now)
+        nights.mapIndexed { i, n -> DataPoint(format(stamps[i]), n.percent, stamps[i]) }
+    }
+    GraphCardWithExport(
+        title = stringResource(Res.string.stats_entries_accompanied_per_night),
+        icon = Icons.Default.Percent,
+        dataPoints = points,
+        timePeriod = TimePeriod.ONE_MONTH,
+        isPhone = isPhone,
+        valueFormatter = { "${it.roundToInt()}%" },
+        description = description,
+        valueCap = 100f,
     )
 }
 

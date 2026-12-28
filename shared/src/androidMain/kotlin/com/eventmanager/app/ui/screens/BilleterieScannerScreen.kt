@@ -26,6 +26,7 @@ import androidx.core.content.ContextCompat
 import com.eventmanager.app.R
 import com.eventmanager.app.data.models.*
 import com.eventmanager.app.ui.screens.billetterie.recordGrantedVerdict
+import com.eventmanager.app.ui.screens.billetterie.recordPlusOne
 import com.eventmanager.app.ui.screens.billetterie.recordRepeatEntry
 import com.eventmanager.app.data.nfc.NfcUid
 import com.eventmanager.app.data.security.crypto.SensitiveFieldCodec
@@ -468,6 +469,12 @@ actual fun BilleterieScannerScreen(
             onLetInAgain = viewModel?.let { vm ->
                 { volunteer: com.eventmanager.app.data.models.Volunteer ->
                     vm.recordRepeatEntry(volunteer, scanVia)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+            },
+            onPlusOne = viewModel?.let { vm ->
+                { guest: com.eventmanager.app.data.models.Guest?, volunteer: com.eventmanager.app.data.models.Volunteer? ->
+                    vm.recordPlusOne(guest, volunteer, scanVia)
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 }
             },

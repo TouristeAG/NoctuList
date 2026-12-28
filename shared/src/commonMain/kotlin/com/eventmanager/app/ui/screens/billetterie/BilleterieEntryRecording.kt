@@ -23,18 +23,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.entries.entryPersonId
 import com.eventmanager.app.data.entries.guestListEntry
+import com.eventmanager.app.data.entries.plusOneEntry
 import com.eventmanager.app.data.entries.temporaryGuestEntry
 import com.eventmanager.app.data.entries.volunteerFreeEntry
 import com.eventmanager.app.data.entries.volunteerRepeatEntry
 import com.eventmanager.app.data.models.BenefitCalculator
 import com.eventmanager.app.data.models.EntryReason
 import com.eventmanager.app.data.models.EntryVia
+import com.eventmanager.app.data.models.Guest
+import com.eventmanager.app.data.models.entryVenueValue
+import com.eventmanager.app.data.models.fullName
+import com.eventmanager.app.data.models.listVenueValue
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobTypeConfig
 import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.update.RequiredUpdateLock
 import com.eventmanager.app.data.sync.settingsManagerFor
-import com.eventmanager.app.data.utils.GuestListOccupancy
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.update_required_message
@@ -55,8 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 fun EventManagerViewModel.recordGrantedVerdict(result: BilleterieScanResult, via: EntryVia): BilleterieScanResult = when (result) {
     is BilleterieScanResult.FreeEntry -> {
         val previous = lastEntryTonight(result.volunteer.id)
-        val invites = GuestListOccupancy.friendInvitesFromBenefit(result.benefitStatus.benefits)
-        recordEntry(volunteerFreeEntry(result.volunteer, invites, via))
+        recordEntry(volunteerFreeEntry(result.volunteer, via))
         result.copy(previousEntryAt = previous?.at)
     }
     is BilleterieScanResult.GuestFound -> {
@@ -139,10 +142,29 @@ fun EventManagerViewModel.recordGrantedFiche(
                 offsetHours = offsetHours,
             )
             if (status.benefits.freeEntry) {
-                recordEntry(volunteerFreeEntry(volunteer, GuestListOccupancy.friendInvitesFromBenefit(status.benefits), via))
+                recordEntry(volunteerFreeEntry(volunteer, via))
             }
         }
     }
+}
+
+/**
+ * One +1 of a person already in, from their allowed +n: [guest] is their Guest List row when they
+ * have one, else [volunteer]. Call it from the tap that lets the +1 in, never from a composition.
+ */
+fun EventManagerViewModel.recordPlusOne(guest: Guest?, volunteer: Volunteer?, via: EntryVia) {
+    val hostId = entryPersonId(guest, volunteer)
+    if (hostId.isBlank()) return
+    val venue = guest?.let { if (it.isTemporaryGuest) it.listVenueValue() else it.entryVenueValue() }.orEmpty()
+    recordEntry(
+        plusOneEntry(
+            hostId = hostId,
+            hostName = volunteer?.fullName?.takeIf { it.isNotBlank() } ?: guest?.fullName.orEmpty(),
+            orgId = guest?.firebaseOrgId?.ifBlank { null } ?: volunteer?.firebaseOrgId.orEmpty(),
+            via = via,
+            venueName = venue,
+        ),
+    )
 }
 
 /** [at] as a clock time in the time format of the settings. */

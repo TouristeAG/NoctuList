@@ -37,6 +37,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.eventmanager.app.ui.screens.billetterie.recordPlusOne
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,6 +67,7 @@ import com.eventmanager.app.data.utils.DateTimeUtils
 import com.eventmanager.app.data.utils.formatMoney
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.profile_discount
+import com.eventmanager.app.resources.billetterie_plus_ones_in
 import com.eventmanager.app.data.security.LocalAdminTargetKind
 import com.eventmanager.app.data.security.shouldShowLocalAdminRightsSection
 import com.eventmanager.app.ui.components.rememberVolunteerPortalEnabled
@@ -412,7 +414,29 @@ private fun TemporaryGuestProfile(
         actions = actions,
         menu = menu,
         banner = if (enabled && viewModel != null) {
-            { EntryCard(guest, onValidate = { viewModel.validateTemporaryGuestEntry(guest) }) }
+            {
+                // Once in, the guest's +1 come in one by one (Firebase record only).
+                val recordOn = viewModel.isEntriesRecordEnabled()
+                val entries by viewModel.entriesTonight.collectAsState()
+                val platformContext = com.eventmanager.app.platform.LocalPlatformContext.current
+                val offsetHours = remember(platformContext) { com.eventmanager.app.data.sync.settingsManagerFor(platformContext).getDateChangeOffsetHours() }
+                val day = com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday(offsetHours = offsetHours).toString()
+                val hostId = com.eventmanager.app.data.entries.entryPersonId(guest, null)
+                val plusOnes = remember(entries, day, hostId) { com.eventmanager.app.ui.screens.billetterie.plusOnesOf(entries, hostId, day) }
+                val paused = com.eventmanager.app.ui.screens.billetterie.billeterieWritesPaused()
+                EntryCard(
+                    guest,
+                    onValidate = { viewModel.validateTemporaryGuestEntry(guest) },
+                    plusOnes = plusOnes,
+                    onPlusOne = if (recordOn && !paused) {
+                        {
+                            viewModel.recordPlusOne(guest, null, com.eventmanager.app.data.models.EntryVia.GUEST_LIST)
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
         } else null,
     )
 }
@@ -422,7 +446,7 @@ private fun TemporaryGuestProfile(
  * turns green with a check that pops in and a ring that spreads out, so the door team feels it landed.
  */
 @Composable
-internal fun EntryCard(guest: Guest, onValidate: () -> Unit) {
+internal fun EntryCard(guest: Guest, plusOnes: Int = 0, onPlusOne: (() -> Unit)? = null, onValidate: () -> Unit) {
     val motion = adminMotionOn()
     val validated = guest.temporaryEntryValidated
     // Only a validation seen on this screen celebrates; opening an already validated profile stays calm.
@@ -449,13 +473,39 @@ internal fun EntryCard(guest: Guest, onValidate: () -> Unit) {
             },
             label = "entryState",
         ) { done ->
-            if (done) {
+            if (done) Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     PoppingCheck(animate = motion && celebrate.value)
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(Res.string.profile_entry_done), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = onPositiveContainerColor())
                         temporaryEntryValidatedLabel(guest)?.let {
                             Text(it, style = MaterialTheme.typography.bodyMedium, color = onPositiveContainerColor())
+                        }
+                    }
+                }
+                val allowed = guest.invitations.coerceAtLeast(0)
+                if (allowed > 0 && onPlusOne != null) {
+                    // One +1 at a time: a double tap never lets two in.
+                    var locked by remember { mutableStateOf(false) }
+                    androidx.compose.runtime.LaunchedEffect(locked) {
+                        if (locked) {
+                            kotlinx.coroutines.delay(1_000)
+                            locked = false
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            stringResource(Res.string.billetterie_plus_ones_in, plusOnes.coerceAtMost(allowed), allowed),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = onPositiveContainerColor(),
+                        )
+                        if (plusOnes < allowed) {
+                            com.eventmanager.app.ui.screens.billetterie.BilleteriePlusOneButton(enabled = !locked, uniqueLeft = null, onDark = false) {
+                                if (!locked) {
+                                    locked = true
+                                    onPlusOne()
+                                }
+                            }
                         }
                     }
                 }

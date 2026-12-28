@@ -441,6 +441,8 @@ object BilleterieDotColors {
     val Volunteer = Color(0xFF7FA8FF)
     val Permanent = Color(0xFFB79CFF)
     val Temporary = Color(0xFFF2A65A)
+    /** Companions: the +n and a volunteer's friends. */
+    val PlusOne = Color(0xFF5AD8A6)
 }
 
 /** The clock on one line: a big time, then the date and the evening's end beside it. */

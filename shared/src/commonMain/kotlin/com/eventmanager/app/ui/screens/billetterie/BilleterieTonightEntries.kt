@@ -56,7 +56,8 @@ import java.time.ZoneId
 
 /**
  * Tonight from the record, every figure in people: [people] came in out of [onList] expected (each list
- * row with its allowed companions). A side is never shown above its total: walk-ins raise the total.
+ * row with its allowed companions). Each row is one person of its category; its companions (+n, a
+ * volunteer's friends) are the +1. A side is never shown above its total: walk-ins raise the total.
  */
 data class BilleterieEntriesFigures(
     val people: Int,
@@ -67,6 +68,8 @@ data class BilleterieEntriesFigures(
     val permanent: Int,
     val temporaryIn: Int,
     val temporary: Int,
+    val plusOneIn: Int = 0,
+    val plusOne: Int = 0,
 )
 
 /** Entries of tonight's night key, newest first. */
@@ -90,8 +93,8 @@ fun billeterieListPersonIds(guests: List<Guest>, zone: ZoneId, today: LocalDate)
 /**
  * [guests] is the list shown (one venue or all). [onlyListed] keeps only the entries of people on
  * that list (a venue is chosen); otherwise every pass of the night counts. Everything is counted in
- * people: a list row expects itself and its +n; an entry brings its [EntryRecord.people]. Friends a
- * volunteer brings count with the volunteers. A second pass (repeat) adds nobody.
+ * people: a list row expects itself in its category and its +n as +1; an entry brings its main person
+ * and its other people as +1, and the friends a volunteer brings are +1 too. A second pass (repeat) adds nobody.
  */
 fun billeterieEntriesFigures(
     guests: List<Guest>,
@@ -103,47 +106,59 @@ fun billeterieEntriesFigures(
     var volunteers = 0
     var permanent = 0
     var temporary = 0
+    var plusOne = 0
     val listed = mutableSetOf<String>()
     val validatedTemporaries = mutableListOf<Pair<String, Int>>()
     guests.forEach { g ->
         if (g.isTemporaryGuest && !g.isTonightTemporary(zone, today)) return@forEach
         val id = entryPersonId(g, null)
         if (id.isNotBlank()) listed += id
-        val expected = 1 + g.invitations.coerceAtLeast(0)
+        val companions = g.invitations.coerceAtLeast(0)
+        plusOne += companions
         when {
             g.isTemporaryGuest -> {
-                temporary += expected
-                if (g.temporaryEntryValidated) validatedTemporaries += id to expected
+                temporary += 1
+                if (g.temporaryEntryValidated) validatedTemporaries += id to companions
             }
-            g.isVolunteerBenefit -> volunteers += expected
-            else -> permanent += expected
+            g.isVolunteerBenefit -> volunteers += 1
+            else -> permanent += 1
         }
     }
     var volunteersIn = 0
     var permanentIn = 0
     var temporaryIn = 0
+    var plusOneIn = 0
     val passes = tonightEntries.filter { !it.repeat && (!onlyListed || it.personId in listed) }
     passes.forEach { e ->
         val n = e.people.coerceAtLeast(1)
         when (e.kind) {
-            EntryKind.VOLUNTEER, EntryKind.VOLUNTEER_GUEST, EntryKind.FRIEND -> volunteersIn += n
-            EntryKind.PERMANENT_GUEST -> permanentIn += n
-            EntryKind.TEMPORARY_GUEST -> temporaryIn += n
+            EntryKind.VOLUNTEER, EntryKind.VOLUNTEER_GUEST -> volunteersIn += 1
+            EntryKind.PERMANENT_GUEST -> permanentIn += 1
+            EntryKind.TEMPORARY_GUEST -> temporaryIn += 1
+            EntryKind.FRIEND -> plusOneIn += 1
+        }
+        plusOneIn += n - 1
+    }
+    // Temporaries validated by an old app version have no entry: they still came in, with their +n.
+    val recordedTemporaries = passes.asSequence().filter { it.kind == EntryKind.TEMPORARY_GUEST }.map { it.personId }.toSet()
+    validatedTemporaries.forEach { (id, companions) ->
+        if (id !in recordedTemporaries) {
+            temporaryIn += 1
+            plusOneIn += companions
         }
     }
-    // Temporaries validated by an old app version have no entry: they still came in.
-    val recordedTemporaries = passes.asSequence().filter { it.kind == EntryKind.TEMPORARY_GUEST }.map { it.personId }.toSet()
-    validatedTemporaries.forEach { (id, n) -> if (id !in recordedTemporaries) temporaryIn += n }
-    val people = volunteersIn + permanentIn + temporaryIn
+    val people = volunteersIn + permanentIn + temporaryIn + plusOneIn
     return BilleterieEntriesFigures(
         people = people,
-        onList = maxOf(volunteers + permanent + temporary, people),
+        onList = maxOf(volunteers + permanent + temporary + plusOne, people),
         volunteersIn = volunteersIn,
         volunteers = maxOf(volunteers, volunteersIn),
         permanentIn = permanentIn,
         permanent = maxOf(permanent, permanentIn),
         temporaryIn = temporaryIn,
         temporary = maxOf(temporary, temporaryIn),
+        plusOneIn = plusOneIn,
+        plusOne = maxOf(plusOne, plusOneIn),
     )
 }
 
@@ -152,7 +167,7 @@ fun billeterieEntryDotColor(kind: EntryKind): Color = when (kind) {
     EntryKind.VOLUNTEER, EntryKind.VOLUNTEER_GUEST -> BilleterieDotColors.Volunteer
     EntryKind.PERMANENT_GUEST -> BilleterieDotColors.Permanent
     EntryKind.TEMPORARY_GUEST -> BilleterieDotColors.Temporary
-    EntryKind.FRIEND -> BilleterieDotColors.Volunteer.copy(alpha = 0.55f)
+    EntryKind.FRIEND -> BilleterieDotColors.PlusOne
 }
 
 @Composable
@@ -164,8 +179,8 @@ private fun EntriesTitle(title: String, trailing: (@Composable () -> Unit)? = nu
 }
 
 /**
- * "Ce soir": N people in out of M on the list, a bar in three colours (each part filled by who of
- * that category is in), then the three categories as "x / y".
+ * "Ce soir": N people in out of M on the list, a bar in four colours (each part filled by who of
+ * that group is in), then the four groups as "x / y" (two lines of two when narrow).
  */
 @Composable
 fun BilleterieTonightEntriesCard(figures: BilleterieEntriesFigures, size: HomeSize, modifier: Modifier = Modifier) {
@@ -196,6 +211,7 @@ fun BilleterieTonightEntriesCard(figures: BilleterieEntriesFigures, size: HomeSi
             Triple(figures.volunteersIn, figures.volunteers, BilleterieDotColors.Volunteer),
             Triple(figures.permanentIn, figures.permanent, BilleterieDotColors.Permanent),
             Triple(figures.temporaryIn, figures.temporary, BilleterieDotColors.Temporary),
+            Triple(figures.plusOneIn, figures.plusOne, BilleterieDotColors.PlusOne),
         )
         Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(8.dp)), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             if (figures.onList == 0) {
@@ -209,10 +225,23 @@ fun BilleterieTonightEntriesCard(figures: BilleterieEntriesFigures, size: HomeSi
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 10.dp)) {
-            EntriesFigure(figures.permanentIn, figures.permanent, stringResource(Res.string.billetterie_filter_permanent), BilleterieDotColors.Permanent, phone, Modifier.weight(1f))
-            EntriesFigure(figures.volunteersIn, figures.volunteers, stringResource(Res.string.billetterie_filter_volunteers), BilleterieDotColors.Volunteer, phone, Modifier.weight(1f))
-            EntriesFigure(figures.temporaryIn, figures.temporary, stringResource(Res.string.billetterie_filter_temporary), BilleterieDotColors.Temporary, phone, Modifier.weight(1f))
+        val gap = if (phone) 8.dp else 10.dp
+        val tiles: List<@Composable (Modifier) -> Unit> = listOf(
+            { m -> EntriesFigure(figures.volunteersIn, figures.volunteers, stringResource(Res.string.billetterie_filter_volunteers), BilleterieDotColors.Volunteer, phone, m) },
+            { m -> EntriesFigure(figures.permanentIn, figures.permanent, stringResource(Res.string.billetterie_filter_permanent), BilleterieDotColors.Permanent, phone, m) },
+            { m -> EntriesFigure(figures.temporaryIn, figures.temporary, stringResource(Res.string.billetterie_filter_temporary), BilleterieDotColors.Temporary, phone, m) },
+            { m -> EntriesFigure(figures.plusOneIn, figures.plusOne, stringResource(Res.string.stats_entries_plus_one), BilleterieDotColors.PlusOne, phone, m) },
+        )
+        // Four tiles on one line when they have room for their names, else two lines of two.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val perLine = if (!phone && maxWidth >= 520.dp) 4 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                tiles.chunked(perLine).forEach { line ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        line.forEach { tile -> tile(Modifier.weight(1f)) }
+                    }
+                }
+            }
         }
     }
 }
@@ -240,7 +269,11 @@ private fun EntriesFigure(inside: Int, total: Int, label: String, dot: Color, ph
 fun BilleterieEntryRow(entry: EntryRecord, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val name = entry.personName.trim().ifBlank { "?" }
-    val shown = if (entry.kind == EntryKind.FRIEND) stringResource(Res.string.billetterie_entry_friend_of, name) else name
+    val shown = when {
+        entry.isAllowancePlusOne -> stringResource(Res.string.billetterie_entry_plus_one_of, name)
+        entry.kind == EntryKind.FRIEND -> stringResource(Res.string.billetterie_entry_friend_of, name)
+        else -> name
+    }
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(billeterieHomeTileColor()).padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,

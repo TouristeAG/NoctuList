@@ -290,6 +290,8 @@ fun BilleterieScanResultOverlay(
     liveJobs: List<Job> = emptyList(),
     onConfirmFriendEntry: (Job, Int) -> Unit = { _, _ -> },
     onLetInAgain: ((Volunteer) -> Unit)? = null,
+    /** Records one +1 of the allowed +n of the person let in; null hides it. */
+    onPlusOne: ((com.eventmanager.app.data.models.Guest?, com.eventmanager.app.data.models.Volunteer?) -> Unit)? = null,
 ) {
     val platformContext = com.eventmanager.app.platform.LocalPlatformContext.current
     val autoReturn = remember(platformContext) {
@@ -309,6 +311,7 @@ fun BilleterieScanResultOverlay(
         onConfirmFriendEntry = onConfirmFriendEntry,
         autoReturnSeconds = autoReturn,
         onLetInAgain = onLetInAgain,
+        onPlusOne = onPlusOne,
     )
 }
 

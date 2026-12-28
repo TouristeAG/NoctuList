@@ -22,14 +22,19 @@ fun entryPersonId(guest: Guest?, volunteer: Volunteer?): String =
         ?: guest?.takeIf { it.isVolunteerBenefit }?.volunteerId?.takeIf { it.isNotBlank() }
         ?: guest?.nanoId.orEmpty()
 
-/** A volunteer with free entry tonight; [invites] is their +n. */
-fun volunteerFreeEntry(volunteer: Volunteer, invites: Int, via: EntryVia): EntryDraft = EntryDraft(
+/*
+ * Letting a person in records that person only (people = 1). Their +n are recorded one by one as they
+ * really come in, with [plusOneEntry]; only a single entry spent with its +n keeps its people count.
+ */
+
+/** A volunteer with free entry tonight. */
+fun volunteerFreeEntry(volunteer: Volunteer, via: EntryVia): EntryDraft = EntryDraft(
     kind = EntryKind.VOLUNTEER,
     personId = volunteer.id,
     personName = volunteer.fullName,
     reason = EntryReason.FREE_ENTRY,
     via = via,
-    people = 1 + invites.coerceAtLeast(0),
+    people = 1,
     orgId = volunteer.firebaseOrgId,
 )
 
@@ -43,7 +48,7 @@ fun guestListEntry(guest: Guest, volunteer: Volunteer?, via: EntryVia): EntryDra
     personName = volunteer?.fullName ?: guest.fullName,
     reason = EntryReason.GUEST_LIST,
     via = via,
-    people = 1 + guest.invitations.coerceAtLeast(0),
+    people = 1,
     orgId = guest.firebaseOrgId.ifBlank { volunteer?.firebaseOrgId.orEmpty() },
     venueName = guest.entryVenueValue(),
 )
@@ -68,7 +73,7 @@ fun temporaryGuestEntry(guest: Guest, via: EntryVia): EntryDraft = EntryDraft(
     personName = guest.fullName,
     reason = EntryReason.TEMPORARY,
     via = via,
-    people = 1 + guest.invitations.coerceAtLeast(0),
+    people = 1,
     orgId = guest.firebaseOrgId,
     venueName = guest.listVenueValue(),
 )
@@ -94,4 +99,21 @@ fun benefitEntry(
     people = if (friend) 1 else 1 + invites.coerceAtLeast(0),
     orgId = volunteer?.firebaseOrgId?.ifBlank { null } ?: job.firebaseOrgId,
     jobId = job.jobNanoId,
+)
+
+/**
+ * One +1 of a person already in, from their allowed +n (no single entry spent). Kept as a
+ * [EntryKind.FRIEND] under the host's id with no job, which tells it apart from a friend let in with
+ * a single entry (that one keeps its job). [hostName] is the host's full name.
+ */
+fun plusOneEntry(hostId: String, hostName: String, orgId: String, via: EntryVia, venueName: String = ""): EntryDraft = EntryDraft(
+    kind = EntryKind.FRIEND,
+    personId = hostId,
+    personName = hostName,
+    reason = EntryReason.PLUS_ONE,
+    via = via,
+    people = 1,
+    orgId = orgId,
+    venueName = venueName,
+    jobId = null,
 )

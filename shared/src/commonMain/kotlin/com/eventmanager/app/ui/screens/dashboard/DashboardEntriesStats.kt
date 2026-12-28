@@ -25,14 +25,30 @@ import java.time.temporal.TemporalAdjusters
 /**
  * The four groups of the charts. A [EntryKind.VOLUNTEER_GUEST] is the volunteer let in through
  * their benefit row of the Guest List (person id = the volunteer), so it counts with the volunteers.
+ * [PlusOne] is every companion: a volunteer's friend, and the +n who came in with anyone.
  */
-internal enum class EntryGroup { Volunteers, Permanent, Temporary, Friends }
+internal enum class EntryGroup { Volunteers, Permanent, Temporary, PlusOne }
 
+/** The group of the entry's main person; a [EntryKind.FRIEND] entry is all companions. */
 internal fun entryGroup(kind: EntryKind): EntryGroup = when (kind) {
     EntryKind.VOLUNTEER, EntryKind.VOLUNTEER_GUEST -> EntryGroup.Volunteers
     EntryKind.PERMANENT_GUEST -> EntryGroup.Permanent
     EntryKind.TEMPORARY_GUEST -> EntryGroup.Temporary
-    EntryKind.FRIEND -> EntryGroup.Friends
+    EntryKind.FRIEND -> EntryGroup.PlusOne
+}
+
+/**
+ * The people of one entry by group: the main person in their own group and the others (people - 1)
+ * as +1; a friend entry is all +1. A list guest in with 3 people is 1 Permanent·e and 2 +1.
+ */
+internal fun entryGroupSplit(entry: EntryRecord): List<Pair<EntryGroup, Int>> {
+    val people = entry.people.coerceAtLeast(1)
+    val main = entryGroup(entry.kind)
+    return if (main == EntryGroup.PlusOne || people == 1) {
+        listOf(main to people)
+    } else {
+        listOf(main to 1, EntryGroup.PlusOne to people - 1)
+    }
 }
 
 /** What one bar of "Entrées par soirée" covers: a night, or a week or a month on long periods. */
@@ -51,6 +67,29 @@ internal data class EntriesPresence(val day: LocalDate, val entered: Int, val ex
     val percent: Float get() = if (expected <= 0) 0f else (entered * 100f / expected).coerceIn(0f, 100f)
 }
 
+/**
+ * The +1 of one night: [hosts] people let in (the +1 left out), [accompanied] of them came with at
+ * least one +1, [plusOnes] +1 came in that night, [accompaniedPlusOnes] of them with those hosts.
+ */
+internal data class EntriesCompanions(
+    val day: LocalDate,
+    val hosts: Int,
+    val accompanied: Int,
+    val plusOnes: Int,
+    val accompaniedPlusOnes: Int,
+) {
+    val percent: Float get() = if (hosts <= 0) 0f else (accompanied * 100f / hosts).coerceIn(0f, 100f)
+}
+
+/** The +1 figures of the whole period: share of people accompanied and +1 per accompanied person. */
+internal class EntriesCompanionsSummary(val hosts: Int, val accompanied: Int, val plusOnes: Int, val accompaniedPlusOnes: Int) {
+    val percent: Float get() = if (hosts <= 0) 0f else (accompanied * 100f / hosts).coerceIn(0f, 100f)
+    val average: Float get() = if (accompanied <= 0) 0f else accompaniedPlusOnes.toFloat() / accompanied
+}
+
+internal fun List<EntriesCompanions>.summary(): EntriesCompanionsSummary =
+    EntriesCompanionsSummary(sumOf { it.hosts }, sumOf { it.accompanied }, sumOf { it.plusOnes }, sumOf { it.accompaniedPlusOnes })
+
 internal class EntriesStats(
     val passes: Int,
     /** Nights with at least one entry. */
@@ -61,6 +100,8 @@ internal class EntriesStats(
     val via: List<Pair<EntryVia, Int>>,
     val regulars: List<EntriesRegular>,
     val presence: List<EntriesPresence>,
+    /** Per night with an entry: the +1 and who brought them. */
+    val companions: List<EntriesCompanions> = emptyList(),
 ) {
     val isEmpty: Boolean get() = passes == 0
 }
@@ -115,7 +156,7 @@ internal fun computeEntriesStats(
 
     // Entrées par soirée: nights with an entry only; on weeks and months every bar between the first and the last.
     val sums = firstPasses.groupBy { bucketStart(it.first, step) }.mapValues { (_, list) ->
-        list.groupBy { entryGroup(it.second.kind) }.mapValues { (_, l) -> l.sumOf { it.second.people.coerceAtLeast(1) } }
+        list.flatMap { entryGroupSplit(it.second) }.groupBy({ it.first }, { it.second }).mapValues { (_, l) -> l.sum() }
     }
     val buckets = if (step == EntriesStep.Night) {
         sums.keys.sorted().map { EntriesBucket(it, sums.getValue(it)) }
@@ -164,5 +205,22 @@ internal fun computeEntriesStats(
             EntriesPresence(day, entered, list.size)
         }
 
-    return EntriesStats(byDay.size, byDay.map { it.first }.distinct().size, step, buckets, hours, via, regulars, presence)
+    // +1: per night, the companions (a friend entry, the people - 1 of an older entry) and the share of
+    // people let in who brought at least one, each +1 counted with the person who brought them.
+    val companions = firstPasses.groupBy({ it.first }, { it.second }).toSortedMap().map { (day, list) ->
+        val hostIds = list.asSequence().filter { it.kind != EntryKind.FRIEND && it.personId.isNotBlank() }.map { it.personId }.toSet()
+        val byHost = mutableMapOf<String, Int>()
+        var plusOnes = 0
+        list.forEach { e ->
+            val n = if (e.kind == EntryKind.FRIEND) e.people.coerceAtLeast(1) else e.people.coerceAtLeast(1) - 1
+            if (n > 0) {
+                plusOnes += n
+                byHost[e.personId] = (byHost[e.personId] ?: 0) + n
+            }
+        }
+        val accompanied = hostIds.filter { (byHost[it] ?: 0) > 0 }
+        EntriesCompanions(day, hostIds.size, accompanied.size, plusOnes, accompanied.sumOf { byHost.getValue(it) })
+    }
+
+    return EntriesStats(byDay.size, byDay.map { it.first }.distinct().size, step, buckets, hours, via, regulars, presence, companions)
 }

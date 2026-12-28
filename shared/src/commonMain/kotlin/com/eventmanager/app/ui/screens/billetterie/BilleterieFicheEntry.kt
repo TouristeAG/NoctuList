@@ -26,14 +26,39 @@ fun ficheEntryOf(entries: List<EntryRecord>, personId: String, day: String): Fic
         ?.let { FicheEntry(it.at, it.people, it.reason == EntryReason.UNIQUE_ENTRY) }
 }
 
+/**
+ * A +1 let in from the host's allowed +n: a [EntryKind.FRIEND] entry with no job. A friend let in
+ * with a single entry keeps the job of that entry.
+ */
+val EntryRecord.isAllowancePlusOne: Boolean
+    get() = kind == EntryKind.FRIEND && jobId == null
+
 /** Times of the friends this person let in on night [day] with a single entry each, oldest first. */
 fun ficheFriendsOf(entries: List<EntryRecord>, personId: String, day: String): List<Long> {
     if (personId.isBlank()) return emptyList()
     return entries.asSequence()
-        .filter { it.day == day && it.personId == personId && it.kind == EntryKind.FRIEND }
+        .filter { it.day == day && it.personId == personId && it.kind == EntryKind.FRIEND && !it.isAllowancePlusOne }
         .map { it.at }
         .sorted()
         .toList()
+}
+
+/** How many +1 of their allowed +n this person let in on night [day]. */
+fun plusOnesOf(entries: List<EntryRecord>, personId: String, day: String): Int {
+    if (personId.isBlank()) return 0
+    return entries.count { it.day == day && it.personId == personId && it.isAllowancePlusOne }
+}
+
+/**
+ * What the +1 button does now: let in a +1 of the allowed +n, spend a single entry for one more
+ * friend, or nothing. [allowed] is the person's +n (0 when their entry already brought its +n).
+ */
+enum class PlusOneMode { Allowance, UniqueEntry, None }
+
+fun plusOneModeOf(allowed: Int, entered: Int, uniqueLeft: Int): PlusOneMode = when {
+    entered < allowed -> PlusOneMode.Allowance
+    uniqueLeft > 0 -> PlusOneMode.UniqueEntry
+    else -> PlusOneMode.None
 }
 
 /**

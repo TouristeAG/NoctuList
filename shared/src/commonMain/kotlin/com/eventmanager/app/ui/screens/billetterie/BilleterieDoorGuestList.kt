@@ -149,8 +149,41 @@ private fun dotOf(subject: FicheSubject): Color = when {
     else -> DotPermanent
 }
 
-/** One row of the list. [enteredAt]: the person's last entry tonight in the entries record. */
-private class DoorRowData(val subject: FicheSubject, val name: String, val accesses: List<VenueAccess>, val enteredAt: Long?)
+/**
+ * One row of the list. [enteredAt]: the person's last entry tonight in the entries record.
+ * [uniqueLeft]: for a volunteer, the single entries still left for friends (as on the fiche).
+ */
+private class DoorRowData(
+    val subject: FicheSubject,
+    val name: String,
+    val accesses: List<VenueAccess>,
+    val enteredAt: Long?,
+    val uniqueLeft: Int = 0,
+)
+
+/**
+ * The single entries a volunteer still has, grouped by +n, as the fiche spends them (the unique
+ * entry box and the "+ Faire entrer un·e ami·e" button). Empty when nothing is left.
+ */
+internal fun volunteerUniqueEntryGroups(
+    volunteer: Volunteer,
+    jobs: List<Job>,
+    jobTypeConfigs: List<JobTypeConfig>,
+    offsetHours: Int,
+): List<FutureEntryGroup> {
+    val own = jobs.filter { it.volunteerId == volunteer.id }
+    if (own.isEmpty()) return emptyList()
+    val excluded = BenefitCalculator.isVolunteerOrionActive(own, jobTypeConfigs, System.currentTimeMillis(), offsetHours)
+    return groupFutureEntriesByInvites(own, jobTypeConfigs.associateBy { it.name }, offsetHours = offsetHours, meetingNovaBenefitsExcludedForOrion = excluded)
+        .filter { it.totalRemaining > 0 }
+}
+
+/**
+ * Whether a row shows without a search. Someone already in leaves the list, except a volunteer who
+ * still has single entries left: a friend may join later and staff open the fiche to let them in.
+ */
+internal fun doorRowListed(entered: Boolean, uniqueLeft: Int, searching: Boolean): Boolean =
+    searching || !entered || uniqueLeft > 0
 
 /** The id the entries record keeps this person under. */
 private val FicheSubject.entryPersonId: String
@@ -218,18 +251,25 @@ fun BilleterieDoorGuestList(
             .mapValues { (_, list) -> list.maxOf { it.at } }
     }
 
-    val tonight = remember(guests, volunteersById, today, venue, venues, allOrgsMode, accessesById, enteredAtById) {
+    val tonight = remember(guests, volunteersById, today, venue, venues, allOrgsMode, accessesById, enteredAtById, jobs, jobTypeConfigs, offsetHours) {
         guests.asSequence()
             .filter { g -> !g.isTemporaryGuest || g.isTonightTemporary(zone, today) }
             .filter { g -> MultiOrgMerge.matchesGuestVenueSelection(g, venue, venues, allOrgsMode) }
             .map { g ->
                 val volunteer = if (g.isVolunteerBenefit) g.volunteerId?.let { volunteersById[it] } else null
                 val subject = FicheSubject(g, volunteer)
+                val enteredAt = enteredAtById[subject.entryPersonId]
                 DoorRowData(
                     subject,
                     volunteer?.billeterieName ?: g.billeterieName,
                     g.temporaryAccessIdSet().mapNotNull { accessesById[it] },
-                    enteredAtById[subject.entryPersonId],
+                    enteredAt,
+                    // Only worth computing for a volunteer already in: it decides whether they stay listed.
+                    if (volunteer != null && enteredAt != null) {
+                        volunteerUniqueEntryGroups(volunteer, jobs, jobTypeConfigs, offsetHours).sumOf { it.totalRemaining }
+                    } else {
+                        0
+                    },
                 )
             }
             .sortedBy { it.name.lowercase() }
@@ -239,14 +279,15 @@ fun BilleterieDoorGuestList(
         val q = query.trim()
         if (q.isEmpty()) tonight else tonight.filter { it.name.contains(q, ignoreCase = true) }
     }
-    // Someone already in leaves the list; a name search still finds them, to see when they came in.
+    // Someone already in leaves the list (a name search still finds them, to see when they came in),
+    // unless a volunteer still has single entries left for a friend who joins later.
     val rows = remember(searched, category, query) {
         val searching = query.isNotBlank()
-        searched.filter { it.inCategory(category) && (searching || !it.entered) }
+        searched.filter { it.inCategory(category) && doorRowListed(it.entered, it.uniqueLeft, searching) }
     }
     val counts = remember(searched, query) {
         val searching = query.isNotBlank()
-        DoorCategory.entries.associateWith { cat -> searched.count { it.inCategory(cat) && (searching || !it.entered) } }
+        DoorCategory.entries.associateWith { cat -> searched.count { it.inCategory(cat) && doorRowListed(it.entered, it.uniqueLeft, searching) } }
     }
     val tempTotal = remember(tonight) { tonight.count { it.subject.guest?.isTemporaryGuest == true } }
     val tempIn = remember(tonight) { tonight.count { it.subject.guest?.isTemporaryGuest == true && it.entered } }
@@ -336,6 +377,12 @@ fun BilleterieDoorGuestList(
                             null
                         },
                         onFriendSpent = { localFriends[key] = localFriends[key].orEmpty() + System.currentTimeMillis() },
+                        plusOnes = remember(entries, today, personId) { plusOnesOf(entries, personId, today.toString()) },
+                        onPlusOne = if (recordOn && viewModel != null) {
+                            { viewModel.recordPlusOne(subject.guest, subject.volunteer, ficheVia) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -579,6 +626,21 @@ private fun TempFigures(entered: Int, total: Int, modifier: Modifier = Modifier)
     }
 }
 
+/**
+ * What a row says about a person already in: "Entré·e à 03:14", and for a volunteer who can still
+ * bring a friend, "Entré·e à 03:14 · 2 entrées uniques restantes".
+ */
+@Composable
+private fun doorRowEnteredText(row: DoorRowData): String {
+    val at = row.enteredAt ?: return stringResource(Res.string.billetterie_entered_tag)
+    val base = stringResource(Res.string.billetterie_banner_entered_tonight, billeterieEntryTime(at))
+    return when {
+        row.uniqueLeft <= 0 -> base
+        row.uniqueLeft == 1 -> "$base · ${stringResource(Res.string.billetterie_unique_left_one)}"
+        else -> "$base · ${stringResource(Res.string.billetterie_unique_left, row.uniqueLeft)}"
+    }
+}
+
 /** In tonight: a temporary guest's own validation, or any entry of the record for every other type. */
 private val DoorRowData.entered: Boolean
     get() = enteredAt != null || subject.guest?.let { it.isTemporaryGuest && it.temporaryEntryValidated } == true
@@ -769,7 +831,7 @@ private fun TableRow(row: DoorRowData, selected: Boolean, onClick: () -> Unit, a
                     Text(row.accesses.joinToString(" · ") { it.name }, style = MaterialTheme.typography.labelMedium, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (row.entered) {
-                    Text(stringResource(Res.string.billetterie_entered_tag), style = MaterialTheme.typography.labelMedium, color = com.eventmanager.app.ui.components.admin.positiveColor(), maxLines = 1)
+                    Text(doorRowEnteredText(row), style = MaterialTheme.typography.labelMedium, color = com.eventmanager.app.ui.components.admin.positiveColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -817,6 +879,9 @@ private fun PhoneRow(row: DoorRowData, onClick: () -> Unit, modifier: Modifier =
                 Box(Modifier.size(9.dp).clip(CircleShape).background(dotOf(row.subject)))
                 Text(viaOf(row.subject, null, withVenue = true), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (row.entered) {
+                Text(doorRowEnteredText(row), style = MaterialTheme.typography.labelMedium, color = com.eventmanager.app.ui.components.admin.positiveColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = scheme.onSurfaceVariant)
     }
@@ -851,6 +916,10 @@ fun ColumnScope.BilleterieFiche(
     onFriendEntry: ((Job, Int) -> Unit)? = null,
     /** A friend entry was really spent (the entries left went down): add its line. */
     onFriendSpent: () -> Unit = {},
+    /** How many +1 of their allowed +n the person let in tonight. */
+    plusOnes: Int = 0,
+    /** Records one +1 of the allowed +n; null hides that way (Sheets). */
+    onPlusOne: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val guest = subject.guest
@@ -863,14 +932,7 @@ fun ColumnScope.BilleterieFiche(
         volunteer?.let { BenefitCalculator.calculateVolunteerBenefitStatus(volunteer = it, jobs = jobs, jobTypeConfigs = jobTypeConfigs, offsetHours = offsetHours) }
     }
     val uniqueGroups: List<FutureEntryGroup> = remember(volunteer, jobs, jobTypeConfigs, offsetHours) {
-        if (volunteer == null) {
-            emptyList()
-        } else {
-            val own = jobs.filter { it.volunteerId == volunteer.id }
-            val excluded = BenefitCalculator.isVolunteerOrionActive(own, jobTypeConfigs, System.currentTimeMillis(), offsetHours)
-            groupFutureEntriesByInvites(own, jobTypeConfigs.associateBy { it.name }, offsetHours = offsetHours, meetingNovaBenefitsExcludedForOrion = excluded)
-                .filter { it.totalRemaining > 0 }
-        }
+        volunteer?.let { volunteerUniqueEntryGroups(it, jobs, jobTypeConfigs, offsetHours) }.orEmpty()
     }
     val rank = billeterieRankName(status?.rank)
     val isTemp = guest?.isTemporaryGuest == true
@@ -909,9 +971,15 @@ fun ColumnScope.BilleterieFiche(
         }
         else -> null
     }
-    // A volunteer already in can let friends in, one single entry each.
+    // Someone in brings their +1 one at a time: first from their allowed +n (nothing to say), then a
+    // volunteer can spend a single entry per extra friend (the button says so). One button for both.
     val friendGroup = uniqueGroups.filter { it.jobs.isNotEmpty() }.minByOrNull { it.invites }
-    val canAddFriend = state == FicheState.Entered && volunteer != null && onFriendEntry != null && friendGroup != null
+    val personIn = state == FicheState.Entered || state == FicheState.JustValidated || state == FicheState.Used
+    // A single entry brought its +n with it (the stepper): no allowance is left for that night.
+    val allowed = if (entry?.unique == true) 0 else plus
+    val uniqueForFriend = if (volunteer != null && onFriendEntry != null && friendGroup != null) uniqueLeft else 0
+    val plusMode = if (personIn) plusOneModeOf(if (onPlusOne != null) allowed else 0, plusOnes, uniqueForFriend) else PlusOneMode.None
+    val canAddFriend = plusMode != PlusOneMode.None
     // Writes paused by the update lock: no entry action is offered, the update message is shown instead.
     val writesPaused = billeterieWritesPaused()
     val entryActionBlocked = writesPaused && (
@@ -999,6 +1067,16 @@ fun ColumnScope.BilleterieFiche(
 
         BilleterieFicheBanner(state, bannerTitle, bannerSub, Modifier.adminEntrance(1, key = subject.key to state), chips = chips)
 
+        if (personIn && allowed > 0 && onPlusOne != null) {
+            Text(
+                stringResource(Res.string.billetterie_plus_ones_in, plusOnes.coerceAtMost(allowed), allowed),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (plusOnes > 0) com.eventmanager.app.ui.components.admin.positiveColor() else scheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+        }
+
         if (state == FicheState.Entered && friends.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 friends.forEach { at ->
@@ -1074,11 +1152,21 @@ fun ColumnScope.BilleterieFiche(
     }
     if (canAddFriend && !writesPaused) {
         Spacer(Modifier.height(16.dp))
-        AddFriendButton(enabled = !friendLocked) {
+        BilleteriePlusOneButton(
+            enabled = !friendLocked,
+            uniqueLeft = if (plusMode == PlusOneMode.UniqueEntry) uniqueLeft else null,
+            onDark = false,
+        ) {
             if (!friendLocked) {
                 friendLocked = true
-                friendSpendFrom = uniqueLeft
-                onFriendEntry!!(friendGroup!!.jobs.first(), friendGroup.invites)
+                when (plusMode) {
+                    PlusOneMode.Allowance -> onPlusOne?.invoke()
+                    PlusOneMode.UniqueEntry -> {
+                        friendSpendFrom = uniqueLeft
+                        onFriendEntry!!(friendGroup!!.jobs.first(), friendGroup.invites)
+                    }
+                    PlusOneMode.None -> Unit
+                }
             }
         }
     }
@@ -1103,27 +1191,47 @@ private fun FriendLine(text: String, animate: Boolean) {
 }
 
 /** "+ Faire entrer un·e ami·e": one more single entry each time. */
+/**
+ * "+ Faire entrer un +1". With [uniqueLeft] the +1 spends a single entry, and the button says so
+ * ("Utilise 1 entrée unique (2 restantes)"); a +1 of the allowed +n says nothing more. [onDark] is
+ * the coloured scanner verdict.
+ */
 @Composable
-private fun AddFriendButton(enabled: Boolean, onClick: () -> Unit) {
+internal fun BilleteriePlusOneButton(enabled: Boolean, uniqueLeft: Int?, onDark: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    Box(
+    val tint = if (onDark) Color.White else scheme.primary
+    Column(
         Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 56.dp)
             .adminPress(interaction, pressedScale = 0.97f, hoverScale = 1.01f)
-            .clip(RoundedCornerShape(50))
-            .background(scheme.primary.copy(alpha = if (enabled) 0.12f else 0.06f))
-            .border(1.dp, scheme.primary.copy(alpha = if (enabled) 0.45f else 0.2f), RoundedCornerShape(50))
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
+            .clip(RoundedCornerShape(28.dp))
+            .background(tint.copy(alpha = if (enabled) (if (onDark) 0.16f else 0.12f) else 0.06f))
+            .border(1.dp, tint.copy(alpha = if (enabled) 0.45f else 0.2f), RoundedCornerShape(28.dp))
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            stringResource(Res.string.billetterie_add_friend),
+            stringResource(Res.string.billetterie_add_plus_one),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = scheme.primary.copy(alpha = if (enabled) 1f else 0.45f),
+            color = tint.copy(alpha = if (enabled) 1f else 0.45f),
         )
+        if (uniqueLeft != null) {
+            Text(
+                if (uniqueLeft == 1) {
+                    stringResource(Res.string.billetterie_plus_one_uses_unique_last)
+                } else {
+                    stringResource(Res.string.billetterie_plus_one_uses_unique, uniqueLeft)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = tint.copy(alpha = if (enabled) 0.85f else 0.4f),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

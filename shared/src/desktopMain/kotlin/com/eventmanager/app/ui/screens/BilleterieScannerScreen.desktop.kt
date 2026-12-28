@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import com.eventmanager.app.data.models.*
 import com.eventmanager.app.ui.screens.billetterie.recordGrantedVerdict
+import com.eventmanager.app.ui.screens.billetterie.recordPlusOne
 import com.eventmanager.app.ui.screens.billetterie.recordRepeatEntry
 import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.data.utils.groupFutureEntriesByInvites
@@ -232,6 +233,11 @@ actual fun BilleterieScannerScreen(
                 if (viewModel != null) viewModel.markBenefitAsUsed(job, invites, scanVia, friend = true) else onConfirmEntry(job, invites)
             },
             onLetInAgain = viewModel?.let { vm -> { volunteer: com.eventmanager.app.data.models.Volunteer -> vm.recordRepeatEntry(volunteer, scanVia) } },
+            onPlusOne = viewModel?.let { vm ->
+                { guest: com.eventmanager.app.data.models.Guest?, volunteer: com.eventmanager.app.data.models.Volunteer? ->
+                    vm.recordPlusOne(guest, volunteer, scanVia)
+                }
+            },
         )
     } else {
         DesktopBilleterieScanningScreen(

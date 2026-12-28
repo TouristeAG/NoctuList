@@ -280,14 +280,25 @@ class EntriesRecorderTest {
         val viaRow = guestListEntry(benefitRow, null, EntryVia.GUEST_LIST)
         assertEquals(EntryKind.VOLUNTEER_GUEST, viaRow.kind)
         assertEquals("vol1", viaRow.personId)
-        assertEquals("vol1", volunteerFreeEntry(volunteer, 1, EntryVia.QR).personId)
-        assertEquals(2, volunteerFreeEntry(volunteer, 1, EntryVia.QR).people)
+        assertEquals("vol1", volunteerFreeEntry(volunteer, EntryVia.QR).personId)
+        // Letting a person in records that person only; their +n come in one by one.
+        assertEquals(1, volunteerFreeEntry(volunteer, EntryVia.QR).people)
+        assertEquals(1, viaRow.people)
 
         val guest = guestListEntry(permanent, null, EntryVia.SEARCH)
         assertEquals(EntryKind.PERMANENT_GUEST, guest.kind)
         assertEquals("g1", guest.personId)
-        assertEquals(3, guest.people)
+        assertEquals(1, guest.people)
         assertEquals("Groove", guest.venueName)
+        val temporary = Guest(nanoId = "t1", name = "Tom", invitations = 3, venueName = "Groove", isTemporaryGuest = true, firebaseOrgId = "o1")
+        assertEquals(1, temporaryGuestEntry(temporary, EntryVia.QR).people)
+
+        val plusOne = plusOneEntry("g1", "Ana D.", "o1", EntryVia.QR, "Groove")
+        assertEquals(EntryKind.FRIEND, plusOne.kind)
+        assertEquals(EntryReason.PLUS_ONE, plusOne.reason)
+        assertEquals(1, plusOne.people)
+        assertEquals("g1", plusOne.personId)
+        assertEquals(null, plusOne.jobId)
 
         val job = Job(volunteerId = "vol1", jobType = JobType.BAR, jobTypeName = "Bar", venueName = "Groove", date = 0L, shiftTime = ShiftTime.BEFORE_MIDNIGHT, jobNanoId = "job1")
         val unique = benefitEntry(volunteer, job, invites = 2, friend = false, via = EntryVia.NFC)
