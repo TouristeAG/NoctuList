@@ -49,6 +49,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
@@ -2924,14 +2928,19 @@ private fun PosCartLineRow(
     onIncrement: () -> Unit,
     onDecrement: () -> Unit,
     modifier: Modifier = Modifier,
+    solid: Boolean = false,
 ) {
     val line = entry.line
     val motion = adminMotionOn()
     val lastUnit = line.quantity <= 1
+    // On the phone bar a red "Supprimer" sits under the line for the swipe: the line must hide it.
+    val fill = if (solid) {
+        adminFieldColor().compositeOver(adminCardColor().compositeOver(MaterialTheme.colorScheme.surface))
+    } else adminFieldColor()
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = AdminShapes.tile,
-        color = adminFieldColor(),
+        color = fill,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(
@@ -3089,14 +3098,19 @@ internal fun PosCartPanel(
             } else {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(cart, key = { it.key }) { entry ->
-                        PosCartLineRow(
+                        PosLeavingCartLine(
                             entry = entry,
-                            currencyCode = currencyCode,
-                            enabled = !isProcessing,
-                            onIncrement = { onIncrement(entry) },
                             onDecrement = { onDecrement(entry) },
                             modifier = posAnimateItemModifier(),
-                        )
+                        ) { leaving, decrement, _ ->
+                            PosCartLineRow(
+                                entry = entry,
+                                currencyCode = currencyCode,
+                                enabled = !isProcessing && !leaving,
+                                onIncrement = { onIncrement(entry) },
+                                onDecrement = decrement,
+                            )
+                        }
                     }
                 }
             }
@@ -3231,14 +3245,21 @@ internal fun PosCartBar(
                 ) {
                     cart.forEach { entry ->
                         key(entry.key) {
-                            PosSwipeToRemove(enabled = !isProcessing, onRemove = { onRemove(entry) }) {
-                                PosCartLineRow(
-                                    entry = entry,
-                                    currencyCode = currencyCode,
-                                    enabled = !isProcessing,
-                                    onIncrement = { onIncrement(entry) },
-                                    onDecrement = { onDecrement(entry) },
-                                )
+                            PosLeavingCartLine(
+                                entry = entry,
+                                onDecrement = { onDecrement(entry) },
+                                onSwiped = { onRemove(entry) },
+                            ) { leaving, decrement, swiped ->
+                                PosSwipeToRemove(enabled = !isProcessing && !leaving, onSwiped = swiped) {
+                                    PosCartLineRow(
+                                        entry = entry,
+                                        currencyCode = currencyCode,
+                                        enabled = !isProcessing && !leaving,
+                                        onIncrement = { onIncrement(entry) },
+                                        onDecrement = decrement,
+                                        solid = true,
+                                    )
+                                }
                             }
                         }
                     }
@@ -3271,14 +3292,14 @@ internal fun PosCartBar(
 @Composable
 private fun PosSwipeToRemove(
     enabled: Boolean,
-    onRemove: () -> Unit,
+    onSwiped: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val latestRemove by rememberUpdatedState(onRemove)
+    val latestSwiped by rememberUpdatedState(onSwiped)
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             if (value == SwipeToDismissBoxValue.EndToStart) {
-                latestRemove()
+                latestSwiped()
                 true
             } else false
         },
@@ -3288,7 +3309,8 @@ private fun PosSwipeToRemove(
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = enabled,
         backgroundContent = {
-            Box(
+            // Only while the line is being dragged, so nothing shows behind it at rest.
+            if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(
                 Modifier
                     .fillMaxSize()
                     .clip(AdminShapes.tile)
@@ -3312,3 +3334,58 @@ private fun PosSwipeToRemove(
     }
 }
 
+/**
+ * Takes a cart line out like a dismissed Android notification. The bin on the last unit slides
+ * the line off to the left, then its height folds and the cart line is removed. A line swiped
+ * away on the phone bar only folds, since the finger already moved it out. With the animations
+ * off the line goes at once.
+ */
+@Composable
+private fun PosLeavingCartLine(
+    entry: PosCartEntry,
+    onDecrement: () -> Unit,
+    modifier: Modifier = Modifier,
+    onSwiped: (() -> Unit)? = null,
+    content: @Composable (leaving: Boolean, decrement: () -> Unit, swiped: () -> Unit) -> Unit,
+) {
+    val motion = adminMotionOn()
+    val latestDecrement by rememberUpdatedState(onDecrement)
+    val latestSwiped by rememberUpdatedState(onSwiped)
+    // 0 = slid out by the bin, 1 = swiped by the finger, null = in the cart.
+    var leaving by remember(entry.key) { mutableStateOf<Int?>(null) }
+    val slide = remember(entry.key) { Animatable(0f) }
+    val fold = remember(entry.key) { Animatable(1f) }
+    var width by remember { mutableIntStateOf(0) }
+    LaunchedEffect(leaving) {
+        val how = leaving ?: return@LaunchedEffect
+        if (how == 0) slide.animateTo(1f, tween(260, easing = FastOutLinearInEasing))
+        fold.animateTo(0f, tween(200, easing = AdminEasing))
+        if (how == 0) latestDecrement() else (latestSwiped ?: latestDecrement)()
+    }
+    val decrement: () -> Unit = {
+        if (leaving == null) {
+            if (motion && entry.line.quantity <= 1) leaving = 0 else onDecrement()
+        }
+    }
+    val swiped: () -> Unit = {
+        if (leaving == null) {
+            if (motion) leaving = 1 else (onSwiped ?: onDecrement)()
+        }
+    }
+    Box(
+        modifier
+            .onSizeChanged { width = it.width }
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val height = (placeable.height * fold.value).roundToInt()
+                layout(placeable.width, height) { placeable.placeRelative(0, 0) }
+            }
+            .clipToBounds()
+            .graphicsLayer {
+                translationX = -slide.value * width
+                alpha = 1f - slide.value * 0.7f
+            },
+    ) {
+        content(leaving != null, decrement, swiped)
+    }
+}

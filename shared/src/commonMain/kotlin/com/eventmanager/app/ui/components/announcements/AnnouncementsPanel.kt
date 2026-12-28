@@ -14,25 +14,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -84,8 +83,9 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Annonces window: a 480 dp panel sliding in from the right on computers and tablets, the whole
- * screen on phones ([asPage]). [content] gets the close action, which lets the panel slide out first.
+ * The Annonces window: a 480 dp panel sliding in from the right on computers and tablets, a sheet
+ * rising from the bottom on phones ([asPage]). [content] gets the close action, which lets the
+ * panel slide out first.
  */
 @Composable
 fun AnnouncementsPanelWindow(
@@ -93,6 +93,10 @@ fun AnnouncementsPanelWindow(
     asPage: Boolean,
     content: @Composable (close: () -> Unit) -> Unit,
 ) {
+    if (asPage) {
+        AnnouncementsSheet(onClose, content)
+        return
+    }
     val motion = adminMotionOn()
     val progress = remember { Animatable(if (motion) 0f else 1f) }
     val coroutines = rememberCoroutineScope()
@@ -111,21 +115,7 @@ fun AnnouncementsPanelWindow(
         }
     }
     Dialog(onDismissRequest = close, properties = adminDialogProperties()) {
-        if (asPage) {
-            Surface(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val p = progress.value
-                        alpha = p.coerceIn(0f, 1f)
-                        translationY = (1f - p) * 32.dp.toPx()
-                    },
-                color = MaterialTheme.colorScheme.background,
-                contentColor = MaterialTheme.colorScheme.onBackground,
-            ) {
-                Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) { content(close) }
-            }
-        } else {
+        run {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -165,6 +155,48 @@ fun AnnouncementsPanelWindow(
     }
 }
 
+/**
+ * The phone sheet: as tall as the announcements need, up to the top of the screen. Closing slides
+ * it down first, unless the animations are off.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AnnouncementsSheet(onClose: () -> Unit, content: @Composable (close: () -> Unit) -> Unit) {
+    val motion = adminMotionOn()
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutines = rememberCoroutineScope()
+    val latestClose by rememberUpdatedState(onClose)
+    var closing by remember { mutableStateOf(false) }
+    val close: () -> Unit = {
+        if (!closing) {
+            closing = true
+            coroutines.launch {
+                if (motion) runCatching { state.hide() }
+                latestClose()
+            }
+        }
+    }
+    val scheme = MaterialTheme.colorScheme
+    ModalBottomSheet(
+        onDismissRequest = { latestClose() },
+        sheetState = state,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = scheme.surface,
+        contentColor = scheme.onSurface,
+        tonalElevation = 0.dp,
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(top = 10.dp, bottom = 4.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .background(scheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape),
+            )
+        },
+    ) {
+        content(close)
+    }
+}
+
 /** Title, "Faire une annonce" when this space may send, then tonight's announcements. */
 @Composable
 fun AnnouncementsPanelContent(
@@ -180,16 +212,13 @@ fun AnnouncementsPanelContent(
 ) {
     val scheme = MaterialTheme.colorScheme
     val motion = adminMotionOn()
-    val side = if (asPage) 16.dp else 24.dp
-    Column(modifier.fillMaxSize().padding(top = if (asPage) 12.dp else 22.dp)) {
+    // asPage: the phone sheet, as tall as its content; otherwise the side panel's full height.
+    val side = if (asPage) 20.dp else 24.dp
+    Column(if (asPage) modifier.fillMaxWidth().padding(top = 6.dp) else modifier.fillMaxSize().padding(top = 22.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = side),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (asPage) {
-                PanelRoundButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.ann_close), onClose)
-                Spacer(Modifier.width(12.dp))
-            }
             Text(
                 stringResource(Res.string.ann_panel_title),
                 style = MaterialTheme.typography.headlineSmall,
@@ -197,9 +226,9 @@ fun AnnouncementsPanelContent(
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            if (!asPage) PanelRoundButton(Icons.Default.Close, stringResource(Res.string.ann_close), onClose)
+            PanelRoundButton(Icons.Default.Close, stringResource(Res.string.ann_close), onClose)
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(if (asPage) 14.dp else 18.dp))
         if (canSend) {
             MakeAnnouncementButton(onSend, Modifier.padding(horizontal = side).fillMaxWidth())
             Spacer(Modifier.height(20.dp))
@@ -227,7 +256,10 @@ fun AnnouncementsPanelContent(
         }
         Spacer(Modifier.height(10.dp))
         if (items.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Box(
+                if (asPage) Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 44.dp) else Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
                     stringResource(Res.string.ann_empty),
                     style = MaterialTheme.typography.bodyLarge,
@@ -236,7 +268,7 @@ fun AnnouncementsPanelContent(
             }
         } else {
             LazyColumn(
-                Modifier.fillMaxWidth().weight(1f),
+                Modifier.fillMaxWidth().weight(1f, fill = !asPage),
                 contentPadding = PaddingValues(start = side, end = side, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

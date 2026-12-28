@@ -93,7 +93,7 @@
     <string name="background_animation_none">Aucun</string>
     <string name="background_animation_arches">Arcs</string>
     <string name="background_animation_topographic">Lignes topographiques</string>
-    <string name="page_animations_title">Animations de pages</string>
+    <string name="page_animations_title">Animations</string>
     <string name="page_animations_description">Activer les animations de glissement lors du changement de page et d\'onglet</string>
     <string name="clear_app_cache">Vider le cache de l\'application</string>
     

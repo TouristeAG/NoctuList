@@ -286,15 +286,16 @@ internal fun PhotoBoothGalleryTab(
             )
         }
         GalleryDownloadStatus(download)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (compact) 6.dp else 16.dp))
 
         if (photos.isEmpty()) {
             EmptyState(Icons.Outlined.PhotoLibrary, stringResource(Res.string.photobooth_admin_no_photo))
         } else {
             val locale = appLocale()
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                // As many columns as fit: six on a wide window, three on a phone.
-                val columns = ((maxWidth - 40.dp) / (if (compact) 100.dp else 168.dp)).toInt().coerceIn(3, 8)
+                // As many columns as fit on a wide window. A phone shows two larger photos a row, straight on the
+                // page: a card around each day only took width there.
+                val columns = if (compact) 2 else ((maxWidth - 40.dp) / 168.dp).toInt().coerceIn(3, 8)
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = if (state.selecting) 112.dp else 24.dp),
@@ -308,6 +309,7 @@ internal fun PhotoBoothGalleryTab(
                                 count = day.photos.size,
                                 first = index == 0,
                                 selecting = state.selecting,
+                                flat = compact,
                                 allSelected = state.model.isDaySelected(day),
                                 onToggleDay = { state.model = state.model.selectDay(day) },
                             )
@@ -316,11 +318,15 @@ internal fun PhotoBoothGalleryTab(
                             item(key = "row-${day.date}-$rowIndex") {
                                 val last = rowIndex == rows.lastIndex
                                 Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .daySlice(if (last) DaySlice.Bottom else DaySlice.Middle)
-                                        .padding(start = 20.dp, end = 20.dp, bottom = if (last) 18.dp else 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    if (compact) {
+                                        Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                                    } else {
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .daySlice(if (last) DaySlice.Bottom else DaySlice.Middle)
+                                            .padding(start = 20.dp, end = 20.dp, bottom = if (last) 18.dp else 10.dp)
+                                    },
+                                    horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
                                 ) {
                                     row.forEach { photo ->
                                         PhotoTile(
@@ -590,16 +596,26 @@ private fun DayHeader(
     selecting: Boolean,
     allSelected: Boolean,
     onToggleDay: () -> Unit,
+    /** On a phone: no card, the title sits right on the page above its photos. */
+    flat: Boolean = false,
 ) {
     val countText = photoCountText(count)
     val countStyle = MaterialTheme.typography.bodyMedium.toSpanStyle().copy(color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = if (first) 0.dp else 14.dp)
-            .daySlice(DaySlice.Top)
-            .heightIn(min = 40.dp)
-            .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
+        modifier = if (flat) {
+            Modifier
+                .fillMaxWidth()
+                .padding(top = if (first) 0.dp else 18.dp)
+                .heightIn(min = 40.dp)
+                .padding(start = 4.dp, end = 0.dp, top = 4.dp, bottom = 10.dp)
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .padding(top = if (first) 0.dp else 14.dp)
+                .daySlice(DaySlice.Top)
+                .heightIn(min = 40.dp)
+                .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)
+        },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isCompactScreen()) {
