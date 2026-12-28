@@ -4718,4 +4718,26 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_entries_tonight_title">Introitus huius noctis</string>
     <string name="billetterie_entry_friend_of">Amicus: %1$s</string>
     <string name="billetterie_of_list_entered">/ %1$d intus</string>
+    <string name="stats_section_entries">Introitus</string>
+    <string name="stats_entries_toc_nights">Noctes</string>
+    <string name="stats_entries_toc_arrivals">Adventus</string>
+    <string name="stats_entries_toc_regulars">Assidui</string>
+    <string name="stats_entries_per_night">Introitus per noctem</string>
+    <string name="stats_entries_per_night_info">Homines qui singulis noctibus intraverunt, per genus. Iterum intrare non numeratur. Longo tempore, una columna hebdomadem aut mensem tegit.</string>
+    <string name="stats_entries_hours">Horae adventus</string>
+    <string name="stats_entries_hours_info">Homines qui singulis horis intraverunt, ab hora 18 ad horam 6. Iterum intrare non numeratur.</string>
+    <string name="stats_entries_via">Modus introitus</string>
+    <string name="stats_entries_via_info">Quomodo quisque ad portam inventus est, omnibus introitibus.</string>
+    <string name="stats_entries_regulars_info">Decem homines qui plurimis noctibus venerunt.</string>
+    <string name="stats_entries_presence">Ratio praesentiae</string>
+    <string name="stats_entries_presence_info">Pars hominum indicis hospitum qui singulis noctibus intraverunt. Index hodiernus est; temporarii in sua nocte manent.</string>
+    <string name="stats_entries_empty">Nullus introitus hoc tempore.</string>
+    <string name="stats_entries_failed">Introitus onerari non potuerunt.</string>
+    <string name="stats_entries_people">%1$d homines</string>
+    <string name="stats_entries_friends">Amici</string>
+    <string name="stats_entries_via_qr">QR</string>
+    <string name="stats_entries_via_nfc">Charta NFC</string>
+    <string name="stats_entries_via_portal">QR portae</string>
+    <string name="stats_entries_via_list">Index hospitum</string>
+    <string name="stats_entries_via_search">Quaestio</string>
 </resources>

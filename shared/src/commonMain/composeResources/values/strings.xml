@@ -4739,4 +4739,26 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_entries_tonight_title">Tonight's entries</string>
     <string name="billetterie_entry_friend_of">Friend of %1$s</string>
     <string name="billetterie_of_list_entered">/ %1$d in</string>
+    <string name="stats_section_entries">Entries</string>
+    <string name="stats_entries_toc_nights">Nights</string>
+    <string name="stats_entries_toc_arrivals">Arrivals</string>
+    <string name="stats_entries_toc_regulars">Regulars</string>
+    <string name="stats_entries_per_night">Entries per night</string>
+    <string name="stats_entries_per_night_info">People who came in each night, by category. A second pass does not count. Over a long period, one bar covers a week or a month.</string>
+    <string name="stats_entries_hours">Arrival times</string>
+    <string name="stats_entries_hours_info">People who came in per hour, from 6 pm to 6 am. A second pass does not count.</string>
+    <string name="stats_entries_via">Way in</string>
+    <string name="stats_entries_via_info">How each person was found at the door, over every pass.</string>
+    <string name="stats_entries_regulars_info">The 10 people who came on the most nights in the period.</string>
+    <string name="stats_entries_presence">Attendance rate</string>
+    <string name="stats_entries_presence_info">Share of the people on the Guest List who came in each night. The list is today's; temporary guests stay on their own night.</string>
+    <string name="stats_entries_empty">No entries in this period.</string>
+    <string name="stats_entries_failed">The entries could not be loaded.</string>
+    <string name="stats_entries_people">%1$d people</string>
+    <string name="stats_entries_friends">Friends</string>
+    <string name="stats_entries_via_qr">QR</string>
+    <string name="stats_entries_via_nfc">NFC card</string>
+    <string name="stats_entries_via_portal">Portal QR</string>
+    <string name="stats_entries_via_list">Guest List</string>
+    <string name="stats_entries_via_search">Search</string>
 </resources>

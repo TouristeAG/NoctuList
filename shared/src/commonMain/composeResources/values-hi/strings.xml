@@ -4718,4 +4718,26 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="billetterie_entries_tonight_title">आज रात की एंट्री</string>
     <string name="billetterie_entry_friend_of">%1$s के मित्र</string>
     <string name="billetterie_of_list_entered">/ %1$d अंदर</string>
+    <string name="stats_section_entries">प्रवेश</string>
+    <string name="stats_entries_toc_nights">रातें</string>
+    <string name="stats_entries_toc_arrivals">आगमन</string>
+    <string name="stats_entries_toc_regulars">नियमित लोग</string>
+    <string name="stats_entries_per_night">प्रति रात प्रवेश</string>
+    <string name="stats_entries_per_night_info">हर रात अंदर आए लोग, श्रेणी के अनुसार। दूसरी बार आना नहीं गिना जाता। लंबी अवधि में एक बार एक सप्ताह या एक महीने का होता है।</string>
+    <string name="stats_entries_hours">आगमन का समय</string>
+    <string name="stats_entries_hours_info">हर घंटे अंदर आए लोग, शाम 6 बजे से सुबह 6 बजे तक। दूसरी बार आना नहीं गिना जाता।</string>
+    <string name="stats_entries_via">प्रवेश का तरीका</string>
+    <string name="stats_entries_via_info">प्रवेश पर हर व्यक्ति को कैसे पाया गया, सभी प्रवेशों पर।</string>
+    <string name="stats_entries_regulars_info">अवधि में सबसे अधिक रातें आए 10 लोग।</string>
+    <string name="stats_entries_presence">उपस्थिति दर</string>
+    <string name="stats_entries_presence_info">हर रात अतिथि सूची के कितने लोग अंदर आए। सूची आज की है; अस्थायी अतिथि अपनी रात पर रहते हैं।</string>
+    <string name="stats_entries_empty">इस अवधि में कोई प्रवेश नहीं।</string>
+    <string name="stats_entries_failed">प्रवेश लोड नहीं हो सके।</string>
+    <string name="stats_entries_people">%1$d लोग</string>
+    <string name="stats_entries_friends">मित्र</string>
+    <string name="stats_entries_via_qr">QR</string>
+    <string name="stats_entries_via_nfc">NFC कार्ड</string>
+    <string name="stats_entries_via_portal">पोर्टल QR</string>
+    <string name="stats_entries_via_list">अतिथि सूची</string>
+    <string name="stats_entries_via_search">खोज</string>
 </resources>

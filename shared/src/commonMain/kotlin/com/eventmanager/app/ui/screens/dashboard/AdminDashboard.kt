@@ -186,7 +186,17 @@ internal fun AdminDashboardScreen(
                     val input = remember(guests, volunteers, jobs, venues, jobTypeConfigs, transfers, salesItems, offsetHours, currency) {
                         StatsInput(guests, volunteers, jobs, venues, jobTypeConfigs, transfers, salesItems, offsetHours, currency)
                     }
-                    StatisticsPage(input, showPos = spaces.pos, settings = settings, padding = padding, compact = phone)
+                    // The entries record exists for Firebase orgs only; Sheets orgs do not get the section.
+                    val recordOn = viewModel.isEntriesRecordEnabled()
+                    val loadEntries = remember(viewModel, recordOn) {
+                        if (recordOn) {
+                            val read: suspend (String, String) -> List<com.eventmanager.app.data.models.EntryRecord> = { from, to -> viewModel.loadEntries(from, to) }
+                            read
+                        } else {
+                            null
+                        }
+                    }
+                    StatisticsPage(input, showPos = spaces.pos, settings = settings, padding = padding, compact = phone, loadEntries = loadEntries)
                 },
             )
         }

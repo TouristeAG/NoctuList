@@ -4713,4 +4713,26 @@
     <string name="billetterie_entries_tonight_title">今晚的入场</string>
     <string name="billetterie_entry_friend_of">%1$s 的朋友</string>
     <string name="billetterie_of_list_entered">/ %1$d 已入场</string>
+    <string name="stats_section_entries">入场</string>
+    <string name="stats_entries_toc_nights">夜晚</string>
+    <string name="stats_entries_toc_arrivals">到场</string>
+    <string name="stats_entries_toc_regulars">常客</string>
+    <string name="stats_entries_per_night">每晚入场</string>
+    <string name="stats_entries_per_night_info">每晚入场的人数，按类别。第二次进入不计。较长时段中，一根柱代表一周或一个月。</string>
+    <string name="stats_entries_hours">到场时间</string>
+    <string name="stats_entries_hours_info">每小时入场的人数，从 18 点到 6 点。第二次进入不计。</string>
+    <string name="stats_entries_via">入场方式</string>
+    <string name="stats_entries_via_info">在入口处如何找到每个人，统计所有进入。</string>
+    <string name="stats_entries_regulars_info">本时段内来的晚上最多的 10 人。</string>
+    <string name="stats_entries_presence">到场率</string>
+    <string name="stats_entries_presence_info">每晚来宾名单上已入场的人所占比例。名单为今天的名单；临时来宾按其当晚计算。</string>
+    <string name="stats_entries_empty">本时段没有入场记录。</string>
+    <string name="stats_entries_failed">无法加载入场记录。</string>
+    <string name="stats_entries_people">%1$d 人</string>
+    <string name="stats_entries_friends">朋友</string>
+    <string name="stats_entries_via_qr">二维码</string>
+    <string name="stats_entries_via_nfc">NFC 卡</string>
+    <string name="stats_entries_via_portal">门户二维码</string>
+    <string name="stats_entries_via_list">来宾名单</string>
+    <string name="stats_entries_via_search">搜索</string>
 </resources>

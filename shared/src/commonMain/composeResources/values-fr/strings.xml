@@ -4736,4 +4736,26 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_entries_tonight_title">Entrées de ce soir</string>
     <string name="billetterie_entry_friend_of">Ami·e de %1$s</string>
     <string name="billetterie_of_list_entered">/ %1$d entré·e·s</string>
+    <string name="stats_section_entries">Entrées</string>
+    <string name="stats_entries_toc_nights">Soirées</string>
+    <string name="stats_entries_toc_arrivals">Arrivées</string>
+    <string name="stats_entries_toc_regulars">Habitué·e·s</string>
+    <string name="stats_entries_per_night">Entrées par soirée</string>
+    <string name="stats_entries_per_night_info">Personnes entrées chaque soirée, par catégorie. Un deuxième passage ne compte pas. Sur une longue période, une barre couvre une semaine ou un mois.</string>
+    <string name="stats_entries_hours">Heures d'arrivée</string>
+    <string name="stats_entries_hours_info">Personnes entrées par heure, de 18h à 6h. Un deuxième passage ne compte pas.</string>
+    <string name="stats_entries_via">Moyen d'entrée</string>
+    <string name="stats_entries_via_info">Comment chaque personne a été trouvée à l'entrée, sur tous les passages.</string>
+    <string name="stats_entries_regulars_info">Les 10 personnes venues le plus de soirées sur la période.</string>
+    <string name="stats_entries_presence">Taux de présence</string>
+    <string name="stats_entries_presence_info">Part des personnes de la Guest List entrées chaque soirée. La liste est celle d'aujourd'hui, les temporaires restent sur leur soirée.</string>
+    <string name="stats_entries_empty">Aucune entrée sur cette période.</string>
+    <string name="stats_entries_failed">Les entrées n'ont pas pu être chargées.</string>
+    <string name="stats_entries_people">%1$d personnes</string>
+    <string name="stats_entries_friends">Ami·e·s</string>
+    <string name="stats_entries_via_qr">QR</string>
+    <string name="stats_entries_via_nfc">Carte NFC</string>
+    <string name="stats_entries_via_portal">QR du portail</string>
+    <string name="stats_entries_via_list">Guest List</string>
+    <string name="stats_entries_via_search">Recherche</string>
 </resources>

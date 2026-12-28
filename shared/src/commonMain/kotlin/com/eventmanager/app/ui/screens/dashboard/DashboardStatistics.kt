@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.models.AccountTransfer
+import com.eventmanager.app.data.models.EntryRecord
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobTypeConfig
@@ -63,6 +64,9 @@ import com.eventmanager.app.ui.screens.shifts.MainSwitch
 import com.eventmanager.app.ui.screens.shifts.PillPicker
 import com.eventmanager.app.ui.screens.shifts.fadeThrough
 import com.eventmanager.app.ui.screens.shifts.rowHighlight
+import com.eventmanager.app.ui.utils.GuestListDefaultZoneId
+import com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,14 +81,16 @@ import org.jetbrains.compose.resources.stringResource
 internal enum class StatsSection(val label: StringResource) {
     Volunteers(Res.string.stats_section_volunteers),
     GuestList(Res.string.dashboard_guest_list),
+    Entries(Res.string.stats_section_entries),
     Pos(Res.string.stats_section_pos),
 }
 
-/** The sections this org can see: POS only when the POS space is on. */
-internal fun visibleSections(showPos: Boolean): List<StatsSection> =
+/** The sections this org can see: POS only when the POS space is on, Entries only with the entries record (Firebase). */
+internal fun visibleSections(showPos: Boolean, showEntries: Boolean = false): List<StatsSection> =
     StatsSection.entries.filter { section ->
         when (section) {
             StatsSection.Pos -> showPos
+            StatsSection.Entries -> showEntries
             StatsSection.Volunteers, StatsSection.GuestList -> true
         }
     }
@@ -119,12 +125,13 @@ private class StatsResult(
 
 private class Opened(val section: StatsSection, val chapter: Int, val stat: OpenedStat)
 
-private class Chapter(val title: StringResource, val charts: @Composable () -> Unit)
+internal class Chapter(val title: StringResource, val charts: @Composable () -> Unit)
 
 /**
  * Every statistic of the app, by section, with one period for all of them. [compact] is the phone
  * form: full width section switch, period chips that scroll sideways, one chart per row and the
- * enlarged chart on the whole screen.
+ * enlarged chart on the whole screen. [loadEntries] reads the entries record of a range of nights
+ * ("yyyy-MM-dd", both included); null (Sheets orgs) hides the Entries section.
  */
 @Composable
 internal fun StatisticsPage(
@@ -134,16 +141,31 @@ internal fun StatisticsPage(
     padding: Dp,
     initialSection: StatsSection = StatsSection.Volunteers,
     compact: Boolean = false,
+    loadEntries: (suspend (String, String) -> List<EntryRecord>)? = null,
 ) {
     val motion = adminMotionOn()
     var period by remember {
         mutableStateOf(TimePeriod.entries.firstOrNull { it.name == settings.getSelectedGraphTimePeriod() } ?: TimePeriod.ONE_MONTH)
     }
     var picked by remember { mutableStateOf(initialSection) }
-    val sections = visibleSections(showPos)
+    val sections = visibleSections(showPos, showEntries = loadEntries != null)
     val section = if (picked in sections) picked else sections.first()
     val result by produceState<StatsResult?>(null, input, period, showPos) {
         value = withContext(Dispatchers.Default) { computeStats(input, period, showPos) }
+    }
+    // The entries of the period, read again when the period, the night or the list changes; the last figures stay meanwhile.
+    val night = rememberGuestListEffectiveToday(zone = GuestListDefaultZoneId, offsetHours = input.offsetHours)
+    val entries by produceState<EntriesLoad>(EntriesLoad.Loading, loadEntries, period, night, input) {
+        val load = loadEntries ?: return@produceState
+        val from = entriesFromDay(period, night)
+        value = try {
+            val list = load(from.toString(), night.toString())
+            EntriesLoad.Ready(withContext(Dispatchers.Default) { computeEntriesStats(list, input.guests, GuestListDefaultZoneId, from, night) })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            EntriesLoad.Failed
+        }
     }
 
     var opened by remember { mutableStateOf<Opened?>(null) }
@@ -184,7 +206,7 @@ internal fun StatisticsPage(
                         segmentWidth = 124.dp,
                         height = 42.dp,
                     )
-                    periodPicker(this@BoxWithConstraints.maxWidth - 400.dp)
+                    periodPicker(this@BoxWithConstraints.maxWidth - (124.dp * sections.size + 28.dp))
                 }
             }
         }
@@ -195,7 +217,7 @@ internal fun StatisticsPage(
                 Box(Modifier.fillMaxSize().padding(horizontal = padding)) { GraphLoadingPlaceholder(isPhone = compact, cardCount = 2) }
             } else {
                 CompositionLocalProvider(LocalStatsLook provides remember(motion) { StatsLook(motion) }) {
-                    Chapters(chapters(shown, input, ready, compact), padding, compact) { chapter, stat -> opened = Opened(shown, chapter, stat) }
+                    Chapters(chapters(shown, input, ready, entries, compact), padding, compact) { chapter, stat -> opened = Opened(shown, chapter, stat) }
                 }
             }
         }
@@ -205,7 +227,7 @@ internal fun StatisticsPage(
     val ready = result
     if (zoom != null && ready != null) {
         StatZoom(zoom.stat, periodPicker, onClosed = { opened = null }, fullScreen = compact) {
-            chapters(zoom.section, input, ready, compact).getOrNull(zoom.chapter)?.charts?.invoke()
+            chapters(zoom.section, input, ready, entries, compact).getOrNull(zoom.chapter)?.charts?.invoke()
         }
     }
 }
@@ -239,7 +261,7 @@ private fun computeStats(input: StatsInput, period: TimePeriod, showPos: Boolean
 }
 
 /** The same charts as the classic dashboard, none left out. [isPhone] gives the charts their phone size. */
-private fun chapters(section: StatsSection, input: StatsInput, stats: StatsResult, isPhone: Boolean): List<Chapter> {
+private fun chapters(section: StatsSection, input: StatsInput, stats: StatsResult, entries: EntriesLoad, isPhone: Boolean): List<Chapter> {
     val period = stats.period
     val now = stats.now
     return when (section) {
@@ -267,6 +289,7 @@ private fun chapters(section: StatsSection, input: StatsInput, stats: StatsResul
                 GuestListExtraGraphs(stats = stats.volunteers, isPhone = isPhone)
             },
         )
+        StatsSection.Entries -> entriesChapters(entries, isPhone, now)
         StatsSection.Pos -> listOf(
             Chapter(Res.string.dashboard_credits_used) { PosSalesGraphs(stats = stats.pos, timePeriod = period, isPhone = isPhone, now = now) },
             Chapter(Res.string.pos_stats_credits_granted) { PosCreditsGraphs(stats = stats.pos, timePeriod = period, isPhone = isPhone, now = now) },
