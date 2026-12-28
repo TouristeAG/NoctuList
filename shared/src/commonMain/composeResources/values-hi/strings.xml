@@ -4442,7 +4442,6 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="billetterie_banner_not_yet">अभी अंदर नहीं</string>
     <string name="billetterie_banner_validate_below">नीचे प्रवेश मान्य करें</string>
     <string name="billetterie_banner_entered_at">%1$s से अंदर</string>
-    <string name="billetterie_banner_validated_at">%1$s पर प्रवेश मान्य</string>
     <string name="billetterie_banner_on_list">प्रवेश की अनुमति</string>
     <string name="billetterie_banner_unique">एकल प्रवेश उपयोग करें</string>
     <string name="billetterie_banner_no_entry">प्रवेश नहीं</string>
@@ -4533,7 +4532,6 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="billetterie_extra_people">और लोग</string>
     <string name="billetterie_validate_extra">अतिरिक्त व्यक्ति की पुष्टि करें</string>
     <string name="billetterie_validate_extras">%1$d अतिरिक्त लोगों की पुष्टि करें</string>
-    <string name="billetterie_how_many_people">%1$s सहित कितने लोग?</string>
     <string name="billetterie_unique_left">%1$d एकल प्रवेश बचे</string>
     <string name="billetterie_venue">स्थान</string>
     <string name="billetterie_none">कोई नहीं</string>
@@ -4705,4 +4703,13 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="sales_sort_venue">स्थान के अनुसार</string>
     <string name="sales_venue_everywhere">सभी स्थान</string>
     <string name="sales_discount_badge">छूट</string>
+    <string name="billetterie_cover_validated_n">%1$d प्रवेश मान्य</string>
+    <string name="billetterie_banner_entered_tonight">%1$s पर प्रवेश किया</string>
+    <string name="billetterie_banner_unique_at">%1$s पर प्रवेश</string>
+    <string name="billetterie_banner_unique_at_friend">%1$s पर 1 दोस्त के साथ प्रवेश</string>
+    <string name="billetterie_banner_unique_at_friends">%1$s पर %2$d दोस्तों के साथ प्रवेश</string>
+    <string name="billetterie_unique_left_one">1 एकल प्रवेश बाकी</string>
+    <string name="billetterie_add_friend">+ एक दोस्त को अंदर भेजें</string>
+    <string name="billetterie_friend_of">%1$s के दोस्त · %2$s</string>
+    <string name="billetterie_swipe_enter_n">%1$d लोगों को अंदर भेजने के लिए खिसकाएँ</string>
 </resources>

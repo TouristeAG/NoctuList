@@ -4437,7 +4437,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_banner_not_yet">Aún no ha entrado</string>
     <string name="billetterie_banner_validate_below">Valida la entrada abajo</string>
     <string name="billetterie_banner_entered_at">Entró a las %1$s</string>
-    <string name="billetterie_banner_validated_at">Entrada validada a las %1$s</string>
     <string name="billetterie_banner_on_list">Entrada autorizada</string>
     <string name="billetterie_banner_unique">Entrada única por usar</string>
     <string name="billetterie_banner_no_entry">Sin entrada</string>
@@ -4528,7 +4527,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_extra_people">personas más</string>
     <string name="billetterie_validate_extra">Validar la persona extra</string>
     <string name="billetterie_validate_extras">Validar las %1$d personas extra</string>
-    <string name="billetterie_how_many_people">¿Cuántas personas, %1$s incluido?</string>
     <string name="billetterie_unique_left">%1$d entradas únicas restantes</string>
     <string name="billetterie_venue">Lugar</string>
     <string name="billetterie_none">Ninguno</string>
@@ -4700,4 +4698,13 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="sales_sort_venue">Por lugar</string>
     <string name="sales_venue_everywhere">Todos los lugares</string>
     <string name="sales_discount_badge">Descuento</string>
+    <string name="billetterie_cover_validated_n">%1$d entradas validadas</string>
+    <string name="billetterie_banner_entered_tonight">Entró a las %1$s</string>
+    <string name="billetterie_banner_unique_at">Entrada a las %1$s</string>
+    <string name="billetterie_banner_unique_at_friend">Entrada a las %1$s con 1 amigo·a</string>
+    <string name="billetterie_banner_unique_at_friends">Entrada a las %1$s con %2$d amigos·as</string>
+    <string name="billetterie_unique_left_one">Queda 1 entrada única</string>
+    <string name="billetterie_add_friend">+ Dejar entrar a un·a amigo·a</string>
+    <string name="billetterie_friend_of">Amigo·a de %1$s · %2$s</string>
+    <string name="billetterie_swipe_enter_n">Desliza para dejar entrar a %1$d</string>
 </resources>

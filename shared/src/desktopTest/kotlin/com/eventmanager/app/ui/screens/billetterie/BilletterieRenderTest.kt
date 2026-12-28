@@ -122,6 +122,39 @@ class BilletterieRenderTest {
         render("granted-tablet", 1194, 834) { Verdict(BilleterieScanResult.FreeEntry(volunteer, status)) }
     }
 
+    /** The green cover of a validation, and the fiche it leaves behind: the banner, no swipe. */
+    @Test
+    fun entryConfirmation() {
+        val at = java.time.LocalDate.now().atTime(3, 14).atZone(com.eventmanager.app.ui.utils.GuestListDefaultZoneId).toInstant().toEpochMilli()
+        render("cover-sheet-phone", 400, 620, dark = false) {
+            EntrySuccessCover(EntrySuccess("Léa Martin", 1, at, 1), origin = null, onDark = false, onFinished = {}, modifier = Modifier.fillMaxSize(), durationMillis = 600_000)
+        }
+        render("cover-verdict-phone", 400, 860) {
+            Box(Modifier.fillMaxSize().background(VerdictColors.Scanner)) {
+                EntrySuccessCover(EntrySuccess("Léa Martin", 3, at, 1), origin = null, onDark = true, onFinished = {}, modifier = Modifier.fillMaxSize(), discSize = 140.dp, durationMillis = 600_000)
+            }
+        }
+        val guest = Guest(name = "Inès", lastNameAbbreviation = "Rossi", invitations = 2, venueName = "Groove")
+        fun fiche(subject: FicheSubject, entry: FicheEntry?, friends: List<Long> = emptyList()): @Composable () -> Unit = {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
+                BilleterieFiche(
+                    subject = subject, jobs = emptyList(), jobTypeConfigs = emptyList(), offsetHours = 0,
+                    accessesById = emptyMap(), allGuests = listOf(guest), justValidated = false, sheet = true,
+                    onValidateTemporary = {}, onConfirmUnique = { _, _, _ -> },
+                    entry = entry, friends = friends, onMarkEntered = {}, onFriendEntry = { _, _ -> },
+                )
+            }
+        }
+        render("fiche-granted-phone", 400, 860, content = fiche(FicheSubject(guest, null), entry = null))
+        render("fiche-entered-phone", 400, 860, content = fiche(FicheSubject(guest, null), entry = FicheEntry(at, 3, unique = false)))
+        render(
+            "fiche-unique-entered-phone", 400, 860,
+            content = fiche(FicheSubject(null, volunteer.copy(currentRank = VolunteerRank.NOVA)), entry = FicheEntry(at, 3, unique = true), friends = listOf(at + 6 * 60_000)),
+        )
+        render("verdict-repeat-phone", 400, 860) { Verdict(BilleterieScanResult.FreeEntry(volunteer, status, previousEntryAt = at)) }
+        render("verdict-repeat-desktop", 1280, 800) { Verdict(BilleterieScanResult.GuestFound(guest, previousEntryAt = at)) }
+    }
+
     @Test
     fun searchAndList() {
         val guests = listOf(

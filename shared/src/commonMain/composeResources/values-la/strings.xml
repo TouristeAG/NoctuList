@@ -4442,7 +4442,6 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_banner_not_yet">Nondum intravit</string>
     <string name="billetterie_banner_validate_below">Introitum infra confirma</string>
     <string name="billetterie_banner_entered_at">Intravit hora %1$s</string>
-    <string name="billetterie_banner_validated_at">Introitus confirmatus hora %1$s</string>
     <string name="billetterie_banner_on_list">Introitus permissus</string>
     <string name="billetterie_banner_unique">Introitus singularis adhibendus</string>
     <string name="billetterie_banner_no_entry">Nullus introitus</string>
@@ -4533,7 +4532,6 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_extra_people">homines additi</string>
     <string name="billetterie_validate_extra">Hominem additum proba</string>
     <string name="billetterie_validate_extras">%1$d homines additos proba</string>
-    <string name="billetterie_how_many_people">Quot homines, %1$s incluso?</string>
     <string name="billetterie_unique_left">%1$d introitus singuli manent</string>
     <string name="billetterie_venue">Locus</string>
     <string name="billetterie_none">Nullum</string>
@@ -4705,4 +4703,13 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="sales_sort_venue">Per locum</string>
     <string name="sales_venue_everywhere">Omnia loca</string>
     <string name="sales_discount_badge">Deminutio</string>
+    <string name="billetterie_cover_validated_n">%1$d ingressus probati</string>
+    <string name="billetterie_banner_entered_tonight">Ingressus hora %1$s</string>
+    <string name="billetterie_banner_unique_at">Ingressus hora %1$s</string>
+    <string name="billetterie_banner_unique_at_friend">Ingressus hora %1$s cum 1 amico</string>
+    <string name="billetterie_banner_unique_at_friends">Ingressus hora %1$s cum %2$d amicis</string>
+    <string name="billetterie_unique_left_one">1 ingressus singularis reliquus</string>
+    <string name="billetterie_add_friend">+ Amicum admitte</string>
+    <string name="billetterie_friend_of">Amicus %1$s · %2$s</string>
+    <string name="billetterie_swipe_enter_n">Trahe ut %1$d admittas</string>
 </resources>

@@ -198,7 +198,11 @@ fun BilleterieUniqueEntryBox(
                 }
             },
             onDark = onDark,
-            swipeText = stringResource(Res.string.billetterie_swipe_validate),
+            swipeText = if (!extraPeople && people > 1) {
+                stringResource(Res.string.billetterie_swipe_enter_n, people)
+            } else {
+                stringResource(Res.string.billetterie_swipe_validate)
+            },
             buttonText = when {
                 !extraPeople -> null
                 people > 1 -> stringResource(Res.string.billetterie_validate_extras, people)
@@ -227,8 +231,8 @@ private fun StepperButton(label: String, enabled: Boolean, onDark: Boolean, onCl
     }
 }
 
-/** The state of a person on a fiche, as on the Guest List boards. */
-enum class FicheState { Pending, Granted, JustValidated, Used, Refused, Unique }
+/** The state of a person on a fiche, as on the Guest List boards. [Entered]: came in tonight. */
+enum class FicheState { Pending, Granted, JustValidated, Used, Refused, Unique, Entered }
 
 /**
  * The banner at the top of a fiche: neutral with a door while the entry is still to validate,
@@ -248,7 +252,7 @@ fun BilleterieFicheBanner(state: FicheState, title: String, subtitle: String?, m
             scheme.surfaceVariant.copy(alpha = 0.55f), scheme.onSurface, scheme.outlineVariant,
             scheme.primaryContainer, scheme.onPrimaryContainer,
         )
-        FicheState.Granted, FicheState.JustValidated -> Look(okContainer, onOkContainer, ok, ok, okContainer)
+        FicheState.Granted, FicheState.JustValidated, FicheState.Entered -> Look(okContainer, onOkContainer, ok, ok, okContainer)
         FicheState.Used -> if (dark) Look(Color(0xFF4A3A00), Color(0xFFFFE08A), Color(0xFFC9A227), Color(0xFFF2CC5B), Color(0xFF3A2C00))
         else Look(Color(0xFFFFF1C7), Color(0xFF4A3A00), Color(0xFFC9A227), Color(0xFFC9A227), Color.White)
         FicheState.Refused -> if (dark) Look(Color(0xFF5C1A16), Color(0xFFFFDAD6), Color(0xFFFFB4AB), Color(0xFFFFB4AB), Color(0xFF5C1A16))
@@ -271,7 +275,7 @@ fun BilleterieFicheBanner(state: FicheState, title: String, subtitle: String?, m
                 when (state) {
                     FicheState.Pending -> Icons.AutoMirrored.Filled.Login
                     FicheState.Unique -> Icons.Default.ConfirmationNumber
-                    FicheState.Granted, FicheState.JustValidated -> Icons.Default.Check
+                    FicheState.Granted, FicheState.JustValidated, FicheState.Entered -> Icons.Default.Check
                     FicheState.Used -> Icons.Default.PriorityHigh
                     FicheState.Refused -> Icons.Default.Close
                 },

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -193,7 +194,10 @@ private fun VerdictScreenBody(
         }
     }
 
+    // The green cover of a validation made on this screen (single entry, temporary guest).
+    val cover = remember(result) { EntryCoverState() }
     VerdictStage(tone = tone, modifier = modifier) {
+      EntryCoverHost(cover, Modifier.fillMaxSize(), onDark = true, discSize = 140.dp) {
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
@@ -223,6 +227,7 @@ private fun VerdictScreenBody(
                     onToggleFriend = { friendOpen = !friendOpen },
                     onConfirmUnique = { job, invites, people ->
                         confirmedPeople = people
+                        (result as? BilleterieScanResult.TicketsAvailable)?.let { cover.play(it.volunteer.billeterieName, people) }
                         onConfirmEntry(job, invites)
                     },
                     onConfirmFriend = { job, invites ->
@@ -231,6 +236,7 @@ private fun VerdictScreenBody(
                         friendOpen = false
                     },
                     onValidateTemporary = { guest ->
+                        cover.play(guest.billeterieName)
                         validatedHere = true
                         onTemporaryValidated()
                         onValidateTemporaryGuest(guest)
@@ -272,6 +278,7 @@ private fun VerdictScreenBody(
                             verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
                         ) {
                             VerdictHero(result, tone, emblemKey, sizes, ticketConfirmed, validatedHere, stacked = true)
+                            result.previousEntryAt()?.let { RepeatEntryPill(it, Modifier.adminEntrance(1, key = result)) }
                             Column(
                                 Modifier
                                     .fillMaxWidth()
@@ -299,6 +306,7 @@ private fun VerdictScreenBody(
                         ) {
                             Spacer(Modifier.height(36.dp))
                             VerdictHero(result, tone, emblemKey, sizes, ticketConfirmed, validatedHere)
+                            result.previousEntryAt()?.let { RepeatEntryPill(it, Modifier.adminEntrance(1, key = result)) }
                             VerdictPersonBlock(result, sizes, wide = false)
                             VerdictFacts(result, tone, bullets = false)
                             action()
@@ -329,6 +337,7 @@ private fun VerdictScreenBody(
                 }
             }
         }
+      }
     }
 }
 
@@ -554,11 +563,9 @@ private class BoxLine(val label: String?, val value: String, val strong: Boolean
 private fun VerdictFacts(result: BilleterieScanResult, tone: VerdictTone, bullets: Boolean) {
     val lines: List<BoxLine> = when (result) {
         is BilleterieScanResult.FreeEntry -> buildList {
-            result.previousEntryAt?.let { add(BoxLine(null, stringResource(Res.string.billetterie_already_entered_at, billeterieEntryTime(it)), strong = true)) }
             billeteriePerkLines(result.benefitStatus.benefits).forEach { add(BoxLine(null, it)) }
         }
         is BilleterieScanResult.GuestFound -> buildList {
-            result.previousEntryAt?.let { add(BoxLine(null, stringResource(Res.string.billetterie_already_entered_at, billeterieEntryTime(it)), strong = true)) }
             val bar = result.guest.barDiscountPercent.coerceIn(0, 100)
             if (bar > 0) add(BoxLine(stringResource(Res.string.billetterie_fact_discount), "$bar %"))
             add(BoxLine(stringResource(Res.string.billetterie_col_venue), billeterieVenueLabel(result.guest.entryVenueValue())))
@@ -626,6 +633,37 @@ private fun VerdictFacts(result: BilleterieScanResult, tone: VerdictTone, bullet
                 )
             }
         }
+    }
+}
+
+/** When a person let in again was already in tonight (entries record); null otherwise. */
+private fun BilleterieScanResult.previousEntryAt(): Long? = when (this) {
+    is BilleterieScanResult.FreeEntry -> previousEntryAt
+    is BilleterieScanResult.GuestFound -> previousEntryAt
+    else -> null
+}
+
+/** "Déjà entré·e à 01:12" under the verdict title: a second pass, still let in. */
+@Composable
+private fun RepeatEntryPill(at: Long, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color.Black.copy(alpha = 0.22f))
+            .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .padding(start = 12.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Default.History, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Text(
+            stringResource(Res.string.billetterie_already_entered_at, billeterieEntryTime(at)),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+        )
     }
 }
 

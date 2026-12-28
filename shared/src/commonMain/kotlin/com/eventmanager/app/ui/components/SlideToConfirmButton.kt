@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** Green of a validated swipe on a dark verdict screen. */
-private val SwipeDoneOnDark = Color(0xFF2E9E5B)
+internal val SwipeDoneOnDark = Color(0xFF2E9E5B)
 
 /**
  * Swipe to validate an entry: a real gesture, not a tap, so a validation is always deliberate.

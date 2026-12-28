@@ -4437,7 +4437,6 @@
     <string name="billetterie_banner_not_yet">尚未入场</string>
     <string name="billetterie_banner_validate_below">在下方确认入场</string>
     <string name="billetterie_banner_entered_at">已于 %1$s 入场</string>
-    <string name="billetterie_banner_validated_at">已于 %1$s 确认入场</string>
     <string name="billetterie_banner_on_list">允许入场</string>
     <string name="billetterie_banner_unique">需使用单次入场</string>
     <string name="billetterie_banner_no_entry">无入场</string>
@@ -4528,7 +4527,6 @@
     <string name="billetterie_extra_people">额外人数</string>
     <string name="billetterie_validate_extra">确认额外人员</string>
     <string name="billetterie_validate_extras">确认 %1$d 位额外人员</string>
-    <string name="billetterie_how_many_people">包括 %1$s 共几人？</string>
     <string name="billetterie_unique_left">剩余 %1$d 次单次入场</string>
     <string name="billetterie_venue">场地</string>
     <string name="billetterie_none">无</string>
@@ -4700,4 +4698,13 @@
     <string name="sales_sort_venue">按场地</string>
     <string name="sales_venue_everywhere">所有场地</string>
     <string name="sales_discount_badge">折扣</string>
+    <string name="billetterie_cover_validated_n">已验证 %1$d 个入场</string>
+    <string name="billetterie_banner_entered_tonight">%1$s 已入场</string>
+    <string name="billetterie_banner_unique_at">%1$s 入场</string>
+    <string name="billetterie_banner_unique_at_friend">%1$s 入场，带 1 位朋友</string>
+    <string name="billetterie_banner_unique_at_friends">%1$s 入场，带 %2$d 位朋友</string>
+    <string name="billetterie_unique_left_one">剩余 1 次单次入场</string>
+    <string name="billetterie_add_friend">+ 让一位朋友入场</string>
+    <string name="billetterie_friend_of">%1$s 的朋友 · %2$s</string>
+    <string name="billetterie_swipe_enter_n">滑动让 %1$d 人入场</string>
 </resources>

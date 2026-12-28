@@ -4463,7 +4463,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_banner_not_yet">Not in yet</string>
     <string name="billetterie_banner_validate_below">Validate the entry at the bottom</string>
     <string name="billetterie_banner_entered_at">Already in since %1$s</string>
-    <string name="billetterie_banner_validated_at">Entry validated at %1$s</string>
     <string name="billetterie_banner_on_list">Entry allowed</string>
     <string name="billetterie_banner_unique">Single entry to use</string>
     <string name="billetterie_banner_no_entry">No entry</string>
@@ -4554,7 +4553,6 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_extra_people">extra people</string>
     <string name="billetterie_validate_extra">Validate the extra person</string>
     <string name="billetterie_validate_extras">Validate the %1$d extra people</string>
-    <string name="billetterie_how_many_people">How many people, %1$s included?</string>
     <string name="billetterie_unique_left">%1$d single entries left</string>
     <string name="billetterie_venue">Venue</string>
     <string name="billetterie_none">None</string>
@@ -4726,4 +4724,13 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="sales_sort_venue">By venue</string>
     <string name="sales_venue_everywhere">All venues</string>
     <string name="sales_discount_badge">Discount</string>
+    <string name="billetterie_cover_validated_n">%1$d entries validated</string>
+    <string name="billetterie_banner_entered_tonight">Entered at %1$s</string>
+    <string name="billetterie_banner_unique_at">Entry at %1$s</string>
+    <string name="billetterie_banner_unique_at_friend">Entry at %1$s with 1 friend</string>
+    <string name="billetterie_banner_unique_at_friends">Entry at %1$s with %2$d friends</string>
+    <string name="billetterie_unique_left_one">1 single entry left</string>
+    <string name="billetterie_add_friend">+ Let a friend in</string>
+    <string name="billetterie_friend_of">Friend of %1$s · %2$s</string>
+    <string name="billetterie_swipe_enter_n">Swipe to let %1$d in</string>
 </resources>
