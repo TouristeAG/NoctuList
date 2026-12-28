@@ -1,5 +1,11 @@
 package com.eventmanager.app.ui.screens.photobooth
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import com.eventmanager.app.ui.components.admin.noContentTransform
 import com.eventmanager.app.ui.components.admin.adminMotionOn
 import androidx.compose.animation.AnimatedContent
@@ -176,12 +182,21 @@ private fun BoothStageLayout(
         // developing screen dims it softly instead of at once.
         val corner = boothEnteringCorner(from = BoothPreviewCorner, to = 0.dp)
         val alpha = boothEnteringFloat(from = 1f, to = previewAlpha)
+        // Drawn, not layered: an animated clip or alpha layer crashes while the shared preview is still being sized.
         Box(
             Modifier
                 .aspectRatio(aw.toFloat() / ah)
                 .boothSharedPreview()
-                .clip(RoundedCornerShape(corner))
-                .alpha(alpha),
+                .drawWithContent {
+                    val radius = corner.toPx()
+                    if (radius > 0.5f) {
+                        val path = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(radius))) }
+                        clipPath(path) { drawContent() }
+                    } else {
+                        drawContent()
+                    }
+                    if (alpha < 1f) drawRect(BoothStage, alpha = 1f - alpha)
+                },
         ) {
             preview(Modifier.fillMaxSize())
         }
