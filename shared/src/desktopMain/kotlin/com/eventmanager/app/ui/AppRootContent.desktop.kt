@@ -324,10 +324,15 @@ actual fun AppRootContent(
             }
             val remaining = minSplashMs - (elapsedRealtimeMs() - splashStart)
             if (remaining > 0) delay(remaining)
+            // The admin pages load during this screen, so the first click on a tab does not freeze.
+            com.eventmanager.app.ui.desktop.awaitDesktopAdminPagesWarmup(splashStart)
             adminPrecheckComplete = true
             adminCheckDone = true
             startupReady = true
         }
+
+        // Loads every admin page once while the startup screen shows (see awaitDesktopAdminPagesWarmup).
+        com.eventmanager.app.ui.desktop.DesktopAdminPagesWarmup(viewModel, settingsManager, platformContext)
 
         if (!startupReady) {
             return@CompositionLocalProvider

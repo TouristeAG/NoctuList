@@ -269,11 +269,13 @@ actual fun GuestListScreen(
 
     // Keep temporary guests in sync when entering/re-entering this screen
     val refreshTemporaryGuestsLatest by rememberUpdatedState(onRefreshTemporaryGuests)
+    // The hidden copy drawn at startup (AndroidAdminPagesWarmup) must not reach the server.
+    val warmup = com.eventmanager.app.ui.platform.LocalPageWarmup.current
     LaunchedEffect(Unit) {
-        refreshTemporaryGuestsLatest()
+        if (!warmup) refreshTemporaryGuestsLatest()
     }
     LaunchedEffect(guestFormsEnabled, viewModel) {
-        if (!guestFormsEnabled || viewModel == null) return@LaunchedEffect
+        if (warmup || !guestFormsEnabled || viewModel == null) return@LaunchedEffect
         viewModel.refreshGuestFormsFromRemote()
         while (true) {
             kotlinx.coroutines.delay(12_000L)
@@ -282,7 +284,7 @@ actual fun GuestListScreen(
     }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
+            if (event == Lifecycle.Event.ON_RESUME && !warmup) {
                 refreshTemporaryGuestsLatest()
             }
         }

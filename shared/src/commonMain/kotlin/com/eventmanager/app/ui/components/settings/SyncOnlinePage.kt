@@ -605,7 +605,8 @@ private fun PortalGoogleAutoOptions(b: SyncSettingsBindings, canEdit: Boolean) {
 /** The validation switch, with the reason it is not active yet when the site or the rules cannot honour it. */
 @Composable
 private fun SignupReviewOption(b: SyncSettingsBindings, canEdit: Boolean) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { b.onSignupReviewShown() }
+    val warmup = com.eventmanager.app.ui.platform.LocalPageWarmup.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (!warmup) b.onSignupReviewShown() }
     SignupReviewRows(b.signupReviewEnabled, b.signupReviewNotice, canEdit, b.onSignupReviewEnabledChange)
 }
 

@@ -2033,7 +2033,10 @@ actual fun SettingsScreen(
     var showOnboardingSettings by remember { mutableStateOf(false) }
     // Another screen asked for a page (the Intégration board's « Relier un formulaire »): open it once.
     val pageRequest by viewModel.settingsPageRequest.collectAsState()
+    val warmup = com.eventmanager.app.ui.platform.LocalPageWarmup.current
     LaunchedEffect(pageRequest) {
+        // The hidden copy drawn at startup leaves the request to the real page.
+        if (warmup) return@LaunchedEffect
         val requested = pageRequest ?: return@LaunchedEffect
         viewModel.consumeSettingsPageRequest()
         if (requested != SettingsPageId.Onboarding || !enabledSpaces.onboarding) return@LaunchedEffect

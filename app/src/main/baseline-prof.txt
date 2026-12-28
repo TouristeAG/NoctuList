@@ -1,0 +1,10 @@
+# Startup profile for NoctuList's own code (the libraries ship their own).
+# Android compiles these classes ahead of time instead of running them slowly the first time,
+# so the first opening of a page does not freeze. The APK is installed outside the Play Store,
+# so the compilation happens at the device's next maintenance (usually at night while charging).
+# The screens and their components:
+Lcom/eventmanager/app/ui/**;
+HSPLcom/eventmanager/app/ui/**;->**(**)**
+# Texts, fonts and icons the pages read:
+Lcom/eventmanager/app/resources/**;
+HSPLcom/eventmanager/app/resources/**;->**(**)**

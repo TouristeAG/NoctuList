@@ -83,6 +83,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -381,6 +382,7 @@ actual fun AppRootContent(
             var adminPrecheckSucceeded by remember { mutableStateOf(false) }
             var startupReady by remember { mutableStateOf(false) }
             var startupStep by remember { mutableStateOf(StartupSplashStep.Syncing) }
+            var pagesWarmedUp by remember { mutableStateOf(false) }
 
             LaunchedEffect(db) {
                 val minSplashMs = 800L
@@ -409,13 +411,23 @@ actual fun AppRootContent(
                 }
                 val remaining = minSplashMs - (elapsedRealtimeMs() - splashStart)
                 if (remaining > 0) delay(remaining)
+                // The admin pages load behind this screen, so the first tap on a tab does not freeze.
+                val warmupLeft = com.eventmanager.app.ui.platform.PageWarmupMaxWaitMs - (elapsedRealtimeMs() - splashStart)
+                if (warmupLeft > 0) {
+                    kotlinx.coroutines.withTimeoutOrNull(warmupLeft) {
+                        androidx.compose.runtime.snapshotFlow { pagesWarmedUp }.first { it }
+                    }
+                }
                 adminPrecheckComplete = true
                 adminCheckDone = true
                 startupReady = true
             }
 
             if (!startupReady) {
-                AppStartupSplash(step = startupStep)
+                Box(Modifier.fillMaxSize()) {
+                    AndroidAdminPagesWarmup(viewModel) { pagesWarmedUp = true }
+                    AppStartupSplash(step = startupStep)
+                }
                 return
             }
 

@@ -304,7 +304,9 @@ actual fun SettingsScreen(
     }
     // Another screen asked for a page (the Intégration board's « Relier un formulaire »): open it once.
     val pageRequest by viewModel.settingsPageRequest.collectAsState()
+    val warmup = com.eventmanager.app.ui.platform.LocalPageWarmup.current
     LaunchedEffect(pageRequest, navGroups) {
+        if (warmup) return@LaunchedEffect
         val requested = pageRequest ?: return@LaunchedEffect
         viewModel.consumeSettingsPageRequest()
         navPages.firstOrNull { it.id == requested }?.let { openTarget(it.defaultTarget()) }

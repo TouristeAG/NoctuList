@@ -118,8 +118,11 @@ fun PeopleCounter(
     val peopleCounterPriorityFirebaseUnknown =
         stringResource(Res.string.people_counter_priority_firebase_account_unknown)
 
+    // The hidden copy drawn at startup (LocalPageWarmup) leaves the counter to the real page.
+    val warmup = com.eventmanager.app.ui.platform.LocalPageWarmup.current
+
     LaunchedEffect(hint) {
-        if (hint == null) return@LaunchedEffect
+        if (hint == null || warmup) return@LaunchedEffect
         delay(10_000L)
         viewModel.clearPeopleCounterUiHint()
     }
@@ -152,10 +155,11 @@ fun PeopleCounter(
     val canEdit = selectedVenue != null && priority && (writerId.isEmpty() || writerId == deviceId)
 
     LaunchedEffect(venues) {
-        viewModel.reconcilePeopleCounterAfterVenuesChanged()
+        if (!warmup) viewModel.reconcilePeopleCounterAfterVenuesChanged()
     }
 
     LaunchedEffect(Unit) {
+        if (warmup) return@LaunchedEffect
         while (true) {
             delay(15_000L)
             viewModel.refreshVenuesForPeopleCounterQuietly()

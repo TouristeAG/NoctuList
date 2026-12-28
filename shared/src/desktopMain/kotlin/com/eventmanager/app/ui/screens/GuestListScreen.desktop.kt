@@ -222,11 +222,12 @@ actual fun GuestListScreen(
     val totalInvitations = remember(filteredGuests) { filteredGuests.sumOf { it.invitations } }
 
     val refreshTemporaryGuestsLatest by rememberUpdatedState(onRefreshTemporaryGuests)
+    val warmup = com.eventmanager.app.ui.platform.LocalPageWarmup.current
     LaunchedEffect(Unit) {
-        refreshTemporaryGuestsLatest()
+        if (!warmup) refreshTemporaryGuestsLatest()
     }
     LaunchedEffect(guestFormsEnabled, viewModel) {
-        if (!guestFormsEnabled || viewModel == null) return@LaunchedEffect
+        if (!guestFormsEnabled || viewModel == null || warmup) return@LaunchedEffect
         viewModel.refreshGuestFormsFromRemote()
         while (true) {
             kotlinx.coroutines.delay(12_000L)
