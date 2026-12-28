@@ -60,7 +60,7 @@ import kotlin.math.max
 
 /** One validated entry to celebrate: who, how many people, when. */
 @Immutable
-class EntrySuccess(val name: String, val people: Int, val at: Long, internal val id: Long)
+class EntrySuccess(val name: String, val people: Int, val at: Long, internal val id: Long, internal val origin: Offset? = null)
 
 /**
  * Drives the green cover of a fiche or a verdict. [play] it right where the entry is confirmed; it
@@ -76,7 +76,9 @@ class EntryCoverState {
     private var seq = 0L
 
     fun play(name: String, people: Int = 1, at: Long = System.currentTimeMillis()) {
-        current = EntrySuccess(name, people.coerceAtLeast(1), at, ++seq)
+        // The touch that confirmed is used once: a later keyboard confirm grows from the bottom centre.
+        current = EntrySuccess(name, people.coerceAtLeast(1), at, ++seq, lastPointer)
+        lastPointer = null
     }
 
     fun dismiss() {
@@ -115,7 +117,7 @@ fun EntryCoverHost(
             key(shown.id) {
                 EntrySuccessCover(
                     success = shown,
-                    origin = state.lastPointer,
+                    origin = shown.origin,
                     onDark = onDark,
                     discSize = discSize,
                     onFinished = { if (state.current?.id == shown.id) state.dismiss() },

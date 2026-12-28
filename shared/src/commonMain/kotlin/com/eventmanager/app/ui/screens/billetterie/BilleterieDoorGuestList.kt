@@ -331,13 +331,11 @@ fun BilleterieDoorGuestList(
                             null
                         },
                         onFriendEntry = if (viewModel != null) {
-                            { job, invites ->
-                                localFriends[key] = localFriends[key].orEmpty() + System.currentTimeMillis()
-                                viewModel.markBenefitAsUsed(job, invites, ficheVia, friend = true)
-                            }
+                            { job, invites -> viewModel.markBenefitAsUsed(job, invites, ficheVia, friend = true) }
                         } else {
                             null
                         },
+                        onFriendSpent = { localFriends[key] = localFriends[key].orEmpty() + System.currentTimeMillis() },
                     )
                 }
             }
@@ -851,6 +849,8 @@ fun ColumnScope.BilleterieFiche(
     onMarkEntered: (() -> Unit)? = null,
     /** Spends one more single entry for a friend of a volunteer already in; null hides the button. */
     onFriendEntry: ((Job, Int) -> Unit)? = null,
+    /** A friend entry was really spent (the entries left went down): add its line. */
+    onFriendSpent: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val guest = subject.guest
@@ -910,8 +910,23 @@ fun ColumnScope.BilleterieFiche(
         else -> null
     }
     // A volunteer already in can let friends in, one single entry each.
-    val friendGroup = uniqueGroups.minByOrNull { it.invites }
+    val friendGroup = uniqueGroups.filter { it.jobs.isNotEmpty() }.minByOrNull { it.invites }
     val canAddFriend = state == FicheState.Entered && volunteer != null && onFriendEntry != null && friendGroup != null
+    // One friend at a time: the button waits until the spent entry shows in the entries left (the
+    // spend is asynchronous), so a double tap never spends two. Only a real spend adds a line; if
+    // nothing changes (no entry could be spent), the button comes back after a few seconds.
+    var friendSpendFrom by remember(subject.key) { mutableStateOf<Int?>(null) }
+    val latestFriendSpent by androidx.compose.runtime.rememberUpdatedState(onFriendSpent)
+    LaunchedEffect(uniqueLeft, friendSpendFrom) {
+        val from = friendSpendFrom ?: return@LaunchedEffect
+        if (uniqueLeft < from) {
+            latestFriendSpent()
+            friendSpendFrom = null
+        } else {
+            kotlinx.coroutines.delay(5_000)
+            friendSpendFrom = null
+        }
+    }
     val chips: List<String> = when {
         state != FicheState.Granted && state != FicheState.Entered -> emptyList()
         isVolunteerish -> buildList {
@@ -1036,7 +1051,12 @@ fun ColumnScope.BilleterieFiche(
     }
     if (canAddFriend) {
         Spacer(Modifier.height(16.dp))
-        AddFriendButton { onFriendEntry!!(friendGroup!!.jobs.first(), friendGroup.invites) }
+        AddFriendButton(enabled = friendSpendFrom == null) {
+            if (friendSpendFrom == null) {
+                friendSpendFrom = uniqueLeft
+                onFriendEntry!!(friendGroup!!.jobs.first(), friendGroup.invites)
+            }
+        }
     }
 }
 
@@ -1060,7 +1080,7 @@ private fun FriendLine(text: String, animate: Boolean) {
 
 /** "+ Faire entrer un·e ami·e": one more single entry each time. */
 @Composable
-private fun AddFriendButton(onClick: () -> Unit) {
+private fun AddFriendButton(enabled: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     Box(
@@ -1069,12 +1089,17 @@ private fun AddFriendButton(onClick: () -> Unit) {
             .height(56.dp)
             .adminPress(interaction, pressedScale = 0.97f, hoverScale = 1.01f)
             .clip(RoundedCornerShape(50))
-            .background(scheme.primary.copy(alpha = 0.12f))
-            .border(1.dp, scheme.primary.copy(alpha = 0.45f), RoundedCornerShape(50))
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick),
+            .background(scheme.primary.copy(alpha = if (enabled) 0.12f else 0.06f))
+            .border(1.dp, scheme.primary.copy(alpha = if (enabled) 0.45f else 0.2f), RoundedCornerShape(50))
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(stringResource(Res.string.billetterie_add_friend), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = scheme.primary)
+        Text(
+            stringResource(Res.string.billetterie_add_friend),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = scheme.primary.copy(alpha = if (enabled) 1f else 0.45f),
+        )
     }
 }
 
