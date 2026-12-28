@@ -1,8 +1,6 @@
 package com.eventmanager.app.ui.screens.photobooth
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -502,39 +500,34 @@ private fun BoothScreen.key(): BoothScreenKey = when (this) {
  * morphs from its place on one screen to its place on the next (the card grows into the full screen and back)
  * while the rest crossfades; the other screens come in with the fade and slight zoom of the admin pages.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun BoothScreenSwitch(screen: BoothScreen, content: @Composable (BoothScreen) -> Unit) {
     val motion = adminMotionOn()
-    SharedTransitionLayout(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalBoothSharedTransition provides this) {
-            AnimatedContent(
-                targetState = screen,
-                contentKey = { it.key() },
-                transitionSpec = {
-                    val from = initialState.key()
-                    val to = targetState.key()
-                    val stage = setOf(BoothScreenKey.Capture, BoothScreenKey.Countdown, BoothScreenKey.Developing)
-                    when {
-                        !motion -> noContentTransform()
-                        // The preview does the moving: the screens around it only crossfade.
-                        from in stage && to in stage ->
-                            (fadeIn(tween(320, easing = AdminEasing)) togetherWith fadeOut(tween(260, easing = AdminEasing)))
-                                .using(SizeTransform(clip = false) { _, _ -> snap() })
-                        // The new photo comes out of the dark developing screen.
-                        from == BoothScreenKey.Developing && to == BoothScreenKey.Result ->
-                            (fadeIn(tween(360, easing = AdminEasing)) + scaleIn(tween(420, easing = AdminEasing), initialScale = 1.04f)) togetherWith
-                                fadeOut(tween(220))
-                        else -> fadeThrough(true)
-                    }
-                },
-                label = "booth_screens",
-                modifier = Modifier.fillMaxSize(),
-            ) { shown ->
-                CompositionLocalProvider(LocalBoothScreenScope provides this) {
-                    content(shown)
-                }
+    AnimatedContent(
+        targetState = screen,
+        contentKey = { it.key() },
+        transitionSpec = {
+            val from = initialState.key()
+            val to = targetState.key()
+            val stage = setOf(BoothScreenKey.Capture, BoothScreenKey.Countdown, BoothScreenKey.Developing)
+            when {
+                !motion -> noContentTransform()
+                // The preview does the moving: the screens around it only crossfade.
+                from in stage && to in stage ->
+                    (fadeIn(tween(320, easing = AdminEasing)) togetherWith fadeOut(tween(260, easing = AdminEasing)))
+                        .using(SizeTransform(clip = false) { _, _ -> snap() })
+                // The new photo comes out of the dark developing screen.
+                from == BoothScreenKey.Developing && to == BoothScreenKey.Result ->
+                    (fadeIn(tween(360, easing = AdminEasing)) + scaleIn(tween(420, easing = AdminEasing), initialScale = 1.04f)) togetherWith
+                        fadeOut(tween(220))
+                else -> fadeThrough(true)
             }
+        },
+        label = "booth_screens",
+        modifier = Modifier.fillMaxSize(),
+    ) { shown ->
+        CompositionLocalProvider(LocalBoothScreenScope provides this) {
+            content(shown)
         }
     }
 }

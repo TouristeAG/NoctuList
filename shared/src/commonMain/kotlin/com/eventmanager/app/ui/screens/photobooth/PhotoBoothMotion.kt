@@ -1,14 +1,10 @@
 package com.eventmanager.app.ui.screens.photobooth
 
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
@@ -25,44 +21,99 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.ui.components.admin.adminMotionOn
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * Motion of the booth: the preview that morphs from one screen to the next, the format that morphs from one
  * shape to the other, and the small pops of the controls. Everything follows the "Animations" setting.
  */
 
-/** The shared transition of the booth's screens, null outside of it (tests, previews). */
-@OptIn(ExperimentalSharedTransitionApi::class)
-internal val LocalBoothSharedTransition = compositionLocalOf<SharedTransitionScope?> { null }
-
 /** The enter and exit of the booth screen being drawn, null outside of the screen switch. */
 internal val LocalBoothScreenScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
-private const val BOOTH_PREVIEW_KEY = "booth_preview"
+/**
+ * Where the camera preview was last drawn. Each screen's preview claims it when it appears: the newest one
+ * writes its place, and it starts from the place of the one before when that one is still on screen (or just
+ * left), so a preview only morphs between two screens of one session.
+ */
+private object BoothPreviewTracker {
+    var rect: Rect? = null
+    private var owner = 0
+    private var ownerAlive = false
+    private var releasedAt: TimeSource.Monotonic.ValueTimeMark? = null
 
-/** The preview flies to its new place with a soft landing, a touch of give at the end. */
-@OptIn(ExperimentalSharedTransitionApi::class)
-private val BoothPreviewBounds = BoundsTransform { _, _ ->
-    spring(dampingRatio = 0.84f, stiffness = 230f, visibilityThreshold = Rect.VisibilityThreshold)
+    /** A new preview takes over; true when it may morph from the place of the previous one. */
+    fun claim(id: Int): Boolean {
+        val recent = ownerAlive || (releasedAt?.elapsedNow()?.let { it < 1.seconds } ?: false)
+        owner = id
+        ownerAlive = true
+        releasedAt = null
+        return recent && rect != null
+    }
+
+    fun owns(id: Int) = owner == id
+
+    fun release(id: Int) {
+        if (owner != id) return
+        ownerAlive = false
+        releasedAt = TimeSource.Monotonic.markNow()
+    }
+
+    private var lastId = 0
+    fun nextId() = ++lastId
 }
 
 /**
- * Marks the camera preview of a screen: when the screen changes, the preview of the old screen morphs into the
- * one of the new screen (the card of the capture screen growing into the full screen of the countdown).
+ * Marks the camera preview of a screen: when the screen changes, the new screen's preview starts at the place
+ * and size of the old one and flies to its own (the card of the capture screen growing into the full screen of
+ * the countdown, and back). Drawn with a transform only, so the layout never changes while it moves.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun Modifier.boothSharedPreview(): Modifier {
-    val shared = LocalBoothSharedTransition.current ?: return this
-    val scope = LocalBoothScreenScope.current ?: return this
     if (!adminMotionOn()) return this
-    return with(shared) {
-        this@boothSharedPreview.sharedElement(
-            state = rememberSharedContentState(BOOTH_PREVIEW_KEY),
-            animatedVisibilityScope = scope,
-            boundsTransform = BoothPreviewBounds,
-        )
-    }
+    val id = remember { BoothPreviewTracker.nextId() }
+    val mayMorph = remember { BoothPreviewTracker.claim(id) }
+    DisposableEffect(id) { onDispose { BoothPreviewTracker.release(id) } }
+    val progress = remember { Animatable(1f) }
+    val from = remember { mutableStateOf<Rect?>(null) }
+    val to = remember { mutableStateOf<Rect?>(null) }
+    val started = remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    return this
+        .onGloballyPositioned { coordinates ->
+            val r = coordinates.boundsInRoot()
+            if (r.width <= 0f || r.height <= 0f) return@onGloballyPositioned
+            to.value = r
+            if (!started.value) {
+                started.value = true
+                val previous = BoothPreviewTracker.rect
+                if (mayMorph && previous != null && previous != r) {
+                    from.value = previous
+                    scope.launch {
+                        progress.snapTo(0f)
+                        progress.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 230f))
+                    }
+                }
+            }
+            if (BoothPreviewTracker.owns(id)) BoothPreviewTracker.rect = r
+        }
+        .graphicsLayer {
+            val start = from.value
+            val end = to.value
+            val p = progress.value
+            if (start == null || end == null || p >= 1f) return@graphicsLayer
+            val q = 1f - p
+            scaleX = 1f + (start.width / end.width - 1f) * q
+            scaleY = 1f + (start.height / end.height - 1f) * q
+            translationX = (start.center.x - end.center.x) * q
+            translationY = (start.center.y - end.center.y) * q
+        }
 }
 
 /** A corner radius that goes from [from] to [to] while the screen comes in, [to] at once outside of the switch. */

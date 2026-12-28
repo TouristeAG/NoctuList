@@ -104,6 +104,8 @@ internal fun PhotoBoothUseQuestionOverlay(texts: UseQuestionTexts, onAnswer: (al
         contentAlignment = Alignment.Center,
     ) {
         val compact = maxWidth < 600.dp
+        // Always fully opaque, whatever the interface opacity: the question must stay readable over the screen behind.
+        androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.components.admin.LocalUiOpacityOverride provides 1f) {
         Surface(
             shape = BoothCardShape,
             color = adminCardColor(),
@@ -137,6 +139,7 @@ internal fun PhotoBoothUseQuestionOverlay(texts: UseQuestionTexts, onAnswer: (al
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) { answers(Modifier.weight(1f)) }
                 }
             }
+        }
         }
     }
 }
