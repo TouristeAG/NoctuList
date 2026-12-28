@@ -514,11 +514,13 @@ fun ScannerSearchBar(
                         .width(with(density) { widthPx.toDp() }.coerceAtMost(if (pill) 2000.dp else 640.dp))
                         .shadow(18.dp, RoundedCornerShape(20.dp))
                         .clip(RoundedCornerShape(20.dp))
-                        .background(adminCardColor())
+                        .background(com.eventmanager.app.ui.components.admin.adminPopupColor())
                         .border(1.dp, adminBorderColor(), RoundedCornerShape(20.dp))
                         .padding(8.dp),
                 ) {
-                    BilleterieSearchResults(hits, query, stringResource(Res.string.billetterie_search_empty), onPick)
+                    com.eventmanager.app.ui.components.admin.OpaquePopupSurfaces {
+                        BilleterieSearchResults(hits, query, stringResource(Res.string.billetterie_search_empty), onPick)
+                    }
                 }
             }
         }

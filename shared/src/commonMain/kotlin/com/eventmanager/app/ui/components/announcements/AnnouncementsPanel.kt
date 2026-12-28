@@ -123,7 +123,7 @@ fun AnnouncementsPanelWindow(
                 color = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onBackground,
             ) {
-                Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) { content(close) }
+                Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) { com.eventmanager.app.ui.components.admin.OpaquePopupSurfaces { content(close) } }
             }
         } else {
             Box(
@@ -158,7 +158,7 @@ fun AnnouncementsPanelWindow(
                     shadowElevation = 16.dp,
                     border = if (isDarkScheme()) BorderStroke(1.dp, adminBorderColor()) else null,
                 ) {
-                    content(close)
+                    com.eventmanager.app.ui.components.admin.OpaquePopupSurfaces { content(close) }
                 }
             }
         }

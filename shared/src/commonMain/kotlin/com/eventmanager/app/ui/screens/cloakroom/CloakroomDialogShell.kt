@@ -113,7 +113,7 @@ internal fun CloakroomDialogCard(
     androidx.compose.material3.Surface(
         modifier = modifier,
         shape = com.eventmanager.app.ui.components.admin.AdminShapes.panel,
-        color = com.eventmanager.app.ui.components.admin.adminCardColor(),
+        color = com.eventmanager.app.ui.components.admin.adminPopupColor(),
         border = androidx.compose.foundation.BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
         shadowElevation = 12.dp,
     ) {

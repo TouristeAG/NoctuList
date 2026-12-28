@@ -322,7 +322,7 @@ private fun AdminCenteredWindow(
                 shadowElevation = 16.dp,
                 border = if (isDarkScheme()) BorderStroke(1.dp, adminBorderColor()) else null,
             ) {
-                body(scope)
+                OpaquePopupSurfaces { body(scope) }
             }
         }
     }
@@ -381,7 +381,7 @@ private fun AdminSheetWindow(
         tonalElevation = 0.dp,
         dragHandle = { AdminSheetHandle() },
     ) {
-        CompositionLocalProvider(LocalAdminInSheet provides true) {
+        CompositionLocalProvider(LocalAdminInSheet provides true, LocalUiOpacityOverride provides 1f) {
             Box(Modifier.graphicsLayer { translationX = shakeX.value.dp.toPx() }) {
                 body(scope)
             }
@@ -422,7 +422,7 @@ fun AdminBottomSheet(
         tonalElevation = 0.dp,
         dragHandle = { AdminSheetHandle() },
     ) {
-        CompositionLocalProvider(LocalAdminInSheet provides true) {
+        CompositionLocalProvider(LocalAdminInSheet provides true, LocalUiOpacityOverride provides 1f) {
             Column(Modifier.adminEntrance(0)) { content() }
         }
     }

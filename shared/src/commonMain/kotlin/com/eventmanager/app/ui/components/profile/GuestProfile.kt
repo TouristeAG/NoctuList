@@ -429,7 +429,7 @@ internal fun EntryCard(guest: Guest, onValidate: () -> Unit) {
     val celebrate = remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val container by androidx.compose.animation.animateColorAsState(
-        if (validated) positiveContainerColor() else adminCardColor(),
+        if (validated) positiveContainerColor() else adminCardColor().copy(alpha = 1f),
         adminTween(380),
         label = "entryCard",
     )

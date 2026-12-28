@@ -103,7 +103,7 @@ fun DialogFractionSizer(
             else -> availableHeight * heightFrac
         }
 
-        content(maxDialogWidth, maxDialogHeight)
+        com.eventmanager.app.ui.components.admin.OpaquePopupSurfaces { content(maxDialogWidth, maxDialogHeight) }
     }
 }
 

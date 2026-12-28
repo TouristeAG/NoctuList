@@ -247,56 +247,79 @@ private fun BandLayout(p: Parts) {
 
 // ---------- Phone ----------
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PhoneLayout(p: Parts) {
-    Column(Modifier.fillMaxSize()) {
-        // Who the person is, on a card so the name never sits on the moving background; the
-        // back, QR and menu buttons share its top corners.
-        GlassCard(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).adminEntrance(0)) {
-            Box(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    p.avatar(80.dp)
-                    Text(p.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), content = p.badges)
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { p.actions(this, true) }
-                }
-                Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CloseButton(p.onClose, back = true)
-                    Spacer(Modifier.weight(1f))
-                    if (p.onShowQr != null) {
-                        IconButton(onClick = p.onShowQr) { Icon(Icons.Default.QrCode2, contentDescription = stringResource(Res.string.qr_code)) }
+    // The whole page scrolls as one. What matters most right now (the entry of a temporary guest,
+    // otherwise the tab switch) rides up with it and then stays pinned at the top.
+    val ids = p.tabs.map { it.id }
+    val at = ids.indexOf(p.selected).coerceAtLeast(0)
+    val pinnedSwitch = p.banner == null && p.tabs.size > 1
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "identity") {
+            // Who the person is, on a card so the name never sits on the moving background; the
+            // back, QR and menu buttons share its top corners.
+            GlassCard(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp).adminEntrance(0)) {
+                Box(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        p.avatar(80.dp)
+                        Text(p.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), content = p.badges)
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { p.actions(this, true) }
                     }
-                    MoreMenu(p.menu, vertical = true)
+                    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CloseButton(p.onClose, back = true)
+                        Spacer(Modifier.weight(1f))
+                        if (p.onShowQr != null) {
+                            IconButton(onClick = p.onShowQr) { Icon(Icons.Default.QrCode2, contentDescription = stringResource(Res.string.qr_code)) }
+                        }
+                        MoreMenu(p.menu, vertical = true)
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        p.banner?.let { Column(Modifier.padding(horizontal = 16.dp).adminEntrance(1), verticalArrangement = Arrangement.spacedBy(12.dp), content = it) }
-        if (p.banner != null) Spacer(Modifier.height(12.dp))
-        if (p.tabs.size > 1) {
-            MainSwitch(
-                options = p.tabs.map { it.id to it.label },
-                selected = p.selected,
-                onSelect = p.onSelect,
-                segmentWidth = null,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).adminEntrance(1),
-            )
-            Spacer(Modifier.height(12.dp))
+        p.banner?.let { banner ->
+            stickyHeader(key = "banner") {
+                // Solid, so the cards scrolling under it never show through.
+                com.eventmanager.app.ui.components.admin.OpaquePopupSurfaces {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).adminEntrance(1),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = banner,
+                    )
+                }
+            }
         }
-        // A sideways swipe moves to the next or previous tab; vertical scrolling inside is untouched.
-        val ids = p.tabs.map { it.id }
-        val at = ids.indexOf(p.selected).coerceAtLeast(0)
-        val swipe = if (ids.size > 1) {
-            Modifier.swipeToPage(
-                onPrevious = { if (at > 0) p.onSelect(ids[at - 1]) },
-                onNext = { if (at < ids.lastIndex) p.onSelect(ids[at + 1]) },
-            )
-        } else Modifier
-        TabBody(p, Modifier.weight(1f).then(swipe).padding(horizontal = 16.dp).adminEntrance(2), facts = p.facts)
+        if (p.tabs.size > 1) {
+            val switch: @Composable () -> Unit = {
+                MainSwitch(
+                    options = p.tabs.map { it.id to it.label },
+                    selected = p.selected,
+                    onSelect = p.onSelect,
+                    segmentWidth = null,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).adminEntrance(1),
+                )
+            }
+            if (pinnedSwitch) {
+                stickyHeader(key = "tabs") { com.eventmanager.app.ui.components.admin.OpaquePopupSurfaces { switch() } }
+            } else {
+                item(key = "tabs") { switch() }
+            }
+        }
+        item(key = "body") {
+            // A sideways swipe moves to the next or previous tab; vertical scrolling is untouched.
+            val swipe = if (ids.size > 1) {
+                Modifier.swipeToPage(
+                    onPrevious = { if (at > 0) p.onSelect(ids[at - 1]) },
+                    onNext = { if (at < ids.lastIndex) p.onSelect(ids[at + 1]) },
+                )
+            } else Modifier
+            TabBody(p, Modifier.then(swipe).padding(start = 16.dp, end = 16.dp, top = 6.dp).adminEntrance(2), facts = p.facts, scrolls = false)
+        }
     }
 }
 
@@ -341,7 +364,7 @@ private fun TabsAndActions(p: Parts, modifier: Modifier = Modifier, trailing: @C
 
 /** The selected tab's content. Moving right slides in from the right, moving left from the left. */
 @Composable
-private fun TabBody(p: Parts, modifier: Modifier, facts: List<ProfileFact> = emptyList()) {
+private fun TabBody(p: Parts, modifier: Modifier, facts: List<ProfileFact> = emptyList(), scrolls: Boolean = true) {
     val motion = adminMotionOn()
     val ids = p.tabs.map { it.id }
     val current = p.tabs.firstOrNull { it.id == p.selected } ?: p.tabs.firstOrNull() ?: return
@@ -354,7 +377,7 @@ private fun TabBody(p: Parts, modifier: Modifier, facts: List<ProfileFact> = emp
     ) { id ->
         val tab = p.tabs.first { it.id == id }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+            (if (scrolls) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxWidth()).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             tab.content(this)

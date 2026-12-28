@@ -107,6 +107,22 @@ fun adminUiOpacity(): Float = LocalUiOpacityOverride.current ?: AppAppearanceSta
 val LocalUiOpacityOverride = androidx.compose.runtime.compositionLocalOf<Float?> { null }
 
 /**
+ * Popups (dialogs, sheets, suggestion lists) ignore the "UI opacity" setting: the page behind
+ * them must never show through, or the text on both mixes and nothing reads.
+ */
+@Composable
+fun OpaquePopupSurfaces(content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalUiOpacityOverride provides 1f, content = content)
+}
+
+/** Fill of a popup card: [adminCardColor] without any transparency. */
+@Composable
+fun adminPopupColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (isDarkScheme()) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest
+}
+
+/**
  * Soft shadow that lifts cards and controls off the background in light themes (dark themes rely
  * on tone). None once cards are see-through: the shadow would show through them as a grey patch.
  */

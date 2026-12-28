@@ -430,9 +430,11 @@ fun BilleterieDoorGuestList(
                         onDismissRequest = { sheetOpen = false },
                         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                        containerColor = adminCardColor(),
+                        containerColor = com.eventmanager.app.ui.components.admin.adminPopupColor(),
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 34.dp)) { this.fiche(true) }
+                        com.eventmanager.app.ui.components.admin.OpaquePopupSurfaces {
+                            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 34.dp)) { this.fiche(true) }
+                        }
                     }
                 }
             }

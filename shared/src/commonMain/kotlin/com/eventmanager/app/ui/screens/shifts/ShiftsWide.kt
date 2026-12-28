@@ -377,6 +377,7 @@ internal fun ShiftsWideLayout(
     if (selectedJob != null && !panelInline) {
         Dialog(onDismissRequest = { selectedJobId = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             AdminDialogMotion(onDismissed = { selectedJobId = null }) { close ->
+            com.eventmanager.app.ui.components.admin.OpaquePopupSurfaces {
             Card(Modifier.width(420.dp).heightIn(max = 760.dp), shape = RoundedCornerShape(16.dp)) {
                 ShiftDetailPanel(
                     job = selectedJob,
@@ -388,6 +389,7 @@ internal fun ShiftsWideLayout(
                     onOpenNight = { pickedDay = data.nightOf(selectedJob); view = ShiftsView.Nights; selectedJobId = null },
                     onDelete = { pendingDelete = listOf(selectedJob) },
                 )
+            }
             }
             }
         }

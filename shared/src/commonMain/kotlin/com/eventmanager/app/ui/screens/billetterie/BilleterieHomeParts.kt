@@ -278,10 +278,14 @@ fun BilleterieHomeSearch(
                     Modifier
                         .width(with(density) { widthPx.toDp() })
                         .shadow(18.dp, RoundedCornerShape(20.dp))
-                        .homeCard(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(com.eventmanager.app.ui.components.admin.adminPopupColor())
+                        .border(1.dp, adminBorderColor(), RoundedCornerShape(20.dp))
                         .padding(8.dp),
                 ) {
-                    BilleterieSearchResults(hits, query, stringResource(Res.string.billetterie_search_empty), pick)
+                    com.eventmanager.app.ui.components.admin.OpaquePopupSurfaces {
+                        BilleterieSearchResults(hits, query, stringResource(Res.string.billetterie_search_empty), pick)
+                    }
                 }
             }
         }
