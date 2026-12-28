@@ -52,8 +52,9 @@ class TopographicDarkPaletteTest {
         assertEquals(dark.onSurface.copy(alpha = 0.12f), colors.tertiary)
         assertEquals(dark.primary.copy(alpha = 0.21f), colors.surfaceVariant)
         val c = colors.primary.shaderComponents(colors.premultiplyInShader)
-        assertEquals(colors.primary.red * 0.34f, c[0], 1e-4f)
-        assertEquals(0.34f, c[3], 1e-4f)
+        // The colour stores alpha in 8 bits (0.34 becomes 87/255), so compare with what it holds.
+        assertEquals(colors.primary.red * colors.primary.alpha, c[0], 1e-4f)
+        assertEquals(colors.primary.alpha, c[3], 1e-4f)
     }
 
     @Test
