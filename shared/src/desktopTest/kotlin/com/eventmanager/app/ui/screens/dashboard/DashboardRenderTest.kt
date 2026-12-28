@@ -86,7 +86,7 @@ class DashboardRenderTest {
     private val data = todayData(today, now, guests, volunteers, jobs, configs, offset)
     private val reviews = listOf(ReviewItem("Comptes à valider", 2) {}, ReviewItem("Demandes Guest-List", 1) {})
 
-    private fun paint(name: String, width: Int, height: Int, dark: Boolean = false, motion: Boolean = true, tenths: Int = 40, last: Long = tenths * 100_000_000L + 50_000_000L, stats: StatsSection? = null, act: (ImageComposeScene) -> Unit = {}) {
+    private fun paint(name: String, width: Int, height: Int, dark: Boolean = false, motion: Boolean = true, tenths: Int = 40, last: Long = tenths * 100_000_000L + 50_000_000L, stats: StatsSection? = null, form: DashboardForm = DashboardForm.Desktop, act: (ImageComposeScene) -> Unit = {}) {
         val previous = Locale.getDefault()
         Locale.setDefault(Locale.FRENCH)
         ShiftsLocale.current = Locale.FRENCH
@@ -99,14 +99,18 @@ class DashboardRenderTest {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             Background(settings)
                             DashboardFrame(
-                                showStats = true, showPos = true, onOpenPosReport = {}, onOpenGuestListPdf = {}, announcements = {}, startOnStats = stats != null,
+                                showStats = true, showPos = true, onOpenPosReport = {}, onOpenGuestListPdf = {}, announcements = {}, startOnStats = stats != null, form = form,
                                 today = {
-                                    TodayPage(data, recentSales(transfers, today, offset), 412.5, "CHF", "23:42", "Prochain jour à 06:00", reviews, TodayActions()) {
+                                    val phone = form == DashboardForm.Phone
+                                    TodayPage(
+                                        data, recentSales(transfers, today, offset), 412.5, "CHF", "23:42", "Prochain jour à 06:00", reviews, TodayActions(),
+                                        creditDays = dailyCredits(transfers, today, offset), phoneColumn = form != DashboardForm.Desktop, phone = phone,
+                                    ) {
                                         DashboardCard(it) { CounterBoard(CounterBoardState(venues, venues[0], priority = true, canEdit = true), CounterBoardActions(), HomeSize.Desktop, framed = false) }
                                     }
                                 },
                                 statistics = {
-                                    StatisticsPage(StatsInput(guests, volunteers, jobs, venues, configs, transfers, emptyList(), offset, "CHF"), true, settings, 28.dp, stats ?: StatsSection.Volunteers)
+                                    StatisticsPage(StatsInput(guests, volunteers, jobs, venues, configs, transfers, emptyList(), offset, "CHF"), true, settings, if (form == DashboardForm.Phone) 8.dp else 28.dp, stats ?: StatsSection.Volunteers, compact = form == DashboardForm.Phone)
                                 },
                             )
                         }
@@ -173,6 +177,19 @@ class DashboardRenderTest {
         // A sale after midnight belongs to the evening before; six days back is in, seven is out.
         val sales = listOf(sale(evening(today)), sale(night), sale(nextEvening), sale(night, other), sale(evening(today.minusDays(6))), sale(evening(today.minusDays(7))))
         assertEquals(SalesSummary(30.0, 15.0, 3), recentSales(sales, today, offset))
+        // Same days for the small bars: today last, the evening six days back first.
+        val days = dailyCredits(sales, today, offset)
+        assertEquals(7, days.size)
+        assertEquals(listOf(5.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0), days)
+    }
+
+    @Test
+    fun phoneAndTablet() {
+        paint("phone-today", 390, 2600, form = DashboardForm.Phone)
+        paint("phone-stats", 390, 1600, stats = StatsSection.Volunteers, form = DashboardForm.Phone)
+        paint("phone-zoom", 390, 844, last = 8_100_000_000L, stats = StatsSection.Volunteers, form = DashboardForm.Phone) { it.click(195f, 420f) }
+        paint("tablet-portrait", 800, 2400, form = DashboardForm.Tablet)
+        paint("tablet-landscape", 1280, 1100, form = DashboardForm.Tablet)
     }
 
     @Test

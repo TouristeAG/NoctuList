@@ -120,3 +120,17 @@ internal fun recentSales(transfers: List<AccountTransfer>, today: LocalDate, off
 
 internal fun volunteerCredits(balances: Map<AccountHolderKey, Double>): Double =
     balances.entries.filter { it.key.holderType == AccountHolderType.VOLUNTEER }.sumOf { it.value }
+
+/**
+ * Credits used on each of the last [DashboardWindowDays] event days, the oldest first and today last,
+ * for the small bars of the phone card. Same days and same rule as [recentSales].
+ */
+internal fun dailyCredits(transfers: List<AccountTransfer>, today: LocalDate, offsetHours: Int): List<Double> {
+    val firstDay = today.minusDays(DashboardWindowDays - 1)
+    val byDay = transfers.asSequence()
+        .filter { it.type == AccountTransferType.POS_SALE && it.affectsAccountLedger() }
+        .map { ShiftNights.nightOf(it.createdAt, offsetHours) to (it.creditAmountPaid ?: 0.0) }
+        .filter { (day, _) -> !day.isBefore(firstDay) && !day.isAfter(today) }
+        .groupBy({ it.first }, { it.second })
+    return (0 until DashboardWindowDays.toInt()).map { i -> byDay[firstDay.plusDays(i.toLong())].orEmpty().sum() }
+}

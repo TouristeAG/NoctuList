@@ -4408,6 +4408,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="dashboard_period_six_months">6 months</string>
     <string name="dashboard_period_one_year">1 year</string>
     <string name="dashboard_period_max">Everything</string>
+    <string name="dashboard_go_to">Go to</string>
     <string name="dashboard_export_chart">Export</string>
     <string name="dashboard_about_chart">About this chart</string>
     <string name="dashboard_counter_add">Add a person</string>

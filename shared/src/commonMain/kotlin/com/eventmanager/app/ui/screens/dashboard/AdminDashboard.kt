@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,8 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.Job
@@ -64,15 +64,26 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import com.eventmanager.app.ui.components.admin.AdminMenu
 import com.eventmanager.app.ui.components.admin.AdminMenuItem
+import com.eventmanager.app.ui.components.admin.AdminHeaderAction
+import com.eventmanager.app.ui.components.admin.AdminPhoneHeader
+import com.eventmanager.app.ui.screens.billetterie.HomeSize
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.PointOfSale
 
 /**
- * The admin dashboard of the desktop app: what is happening today, and every statistic. It draws no
- * background, so the animated one of the admin area shows between the cards.
+ * Where the dashboard is shown. [Desktop] is the computer app; [Tablet] keeps the desktop layout
+ * when the screen is wide enough and the phone column otherwise; [Phone] is one column, a phone
+ * header and the statistics in their phone form.
+ */
+internal enum class DashboardForm { Desktop, Tablet, Phone }
+
+/**
+ * The admin dashboard of every app: what is happening today, and every statistic. It draws no
+ * background, so the animated one of the admin area shows between the cards. [extraActions] are
+ * header items of one platform only (the Android org switcher and log out).
  */
 @Composable
-internal fun DashboardDesktopScreen(
+internal fun AdminDashboardScreen(
     guests: List<Guest>,
     volunteers: List<Volunteer>,
     jobs: List<Job>,
@@ -84,7 +95,11 @@ internal fun DashboardDesktopScreen(
     onOpenTab: (AdminTab) -> Unit,
     onOpenPosReport: () -> Unit,
     onOpenGuestListPdf: () -> Unit,
+    form: DashboardForm = DashboardForm.Desktop,
+    extraActions: @Composable RowScope.() -> Unit = {},
 ) {
+    val phone = form == DashboardForm.Phone
+    val padding = pagePadding(form)
     val refresh = AppAppearanceState.refreshNonce
     val motion = AppAppearanceState.animations
     val showCounter = remember(settings, refresh) { settings.isPeopleCounterVisible() }
@@ -121,6 +136,7 @@ internal fun DashboardDesktopScreen(
         }
     }
     val sales = remember(transfers, today, offsetHours, spaces.pos) { if (spaces.pos) recentSales(transfers, today, offsetHours) else null }
+    val creditDays = remember(transfers, today, offsetHours, spaces.pos, phone) { if (spaces.pos && phone) dailyCredits(transfers, today, offsetHours) else emptyList() }
     val credits = remember(balances) { volunteerCredits(balances) }
 
     var reviewingAccounts by remember { mutableStateOf(false) }
@@ -134,6 +150,8 @@ internal fun DashboardDesktopScreen(
                 showPos = spaces.pos,
                 onOpenPosReport = onOpenPosReport,
                 onOpenGuestListPdf = onOpenGuestListPdf,
+                form = form,
+                extraActions = extraActions,
                 announcements = { com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.ADMIN, size = 44.dp) },
                 today = {
                     data?.let { ready ->
@@ -149,7 +167,10 @@ internal fun DashboardDesktopScreen(
                             ),
                             reviews = reviews,
                             actions = TodayActions(openTab = onOpenTab, addShift = { addingShift = true }),
-                            counter = if (showCounter) ({ DashboardCounter(viewModel, settings, it) }) else null,
+                            creditDays = creditDays,
+                            phoneColumn = form != DashboardForm.Desktop,
+                            phone = phone,
+                            counter = if (showCounter) ({ DashboardCounter(viewModel, settings, it, size = if (phone) HomeSize.Phone else HomeSize.Desktop) }) else null,
                         )
                     }
                 },
@@ -157,11 +178,11 @@ internal fun DashboardDesktopScreen(
                     val input = remember(guests, volunteers, jobs, venues, jobTypeConfigs, transfers, salesItems, offsetHours, currency) {
                         StatsInput(guests, volunteers, jobs, venues, jobTypeConfigs, transfers, salesItems, offsetHours, currency)
                     }
-                    StatisticsPage(input, showPos = spaces.pos, settings = settings, padding = PagePadding)
+                    StatisticsPage(input, showPos = spaces.pos, settings = settings, padding = padding, compact = phone)
                 },
             )
         }
-        if (reviewingAccounts) SignupReviewListDialog(viewModel, compact = false) { reviewingAccounts = false }
+        if (reviewingAccounts) SignupReviewListDialog(viewModel, compact = phone) { reviewingAccounts = false }
         if (addingShift) {
             ShiftsAddDialog(
                 data = remember(jobs, volunteers, jobTypeConfigs, venues, offsetHours) { ShiftsData(jobs, volunteers, jobTypeConfigs, venues, offsetHours) },
@@ -177,6 +198,13 @@ internal fun DashboardDesktopScreen(
 }
 
 private val PagePadding = 28.dp
+
+/** Side margin of the page; on Android the admin shell already adds its own around it. */
+private fun pagePadding(form: DashboardForm): Dp = when (form) {
+    DashboardForm.Desktop -> PagePadding
+    DashboardForm.Tablet -> 16.dp
+    DashboardForm.Phone -> 8.dp
+}
 
 /** What waits for an admin, each leading to the place where it is handled. Empty queues are left out. */
 @Composable
@@ -208,35 +236,47 @@ internal fun DashboardFrame(
     onOpenGuestListPdf: () -> Unit,
     announcements: @Composable () -> Unit,
     startOnStats: Boolean = false,
+    form: DashboardForm = DashboardForm.Desktop,
+    extraActions: @Composable RowScope.() -> Unit = {},
     today: @Composable () -> Unit,
     statistics: @Composable () -> Unit,
 ) {
     val motion = com.eventmanager.app.ui.components.admin.adminMotionOn()
     var stats by remember { mutableStateOf(startOnStats) }
     val onStats = stats && showStats
+    val padding = pagePadding(form)
+    val pages = listOf(false to stringResource(Res.string.dashboard_tab_today), true to stringResource(Res.string.dashboard_tab_stats))
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = PagePadding, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (showStats) {
-                MainSwitch(
-                    listOf(false to stringResource(Res.string.dashboard_tab_today), true to stringResource(Res.string.dashboard_tab_stats)),
-                    onStats,
-                    { stats = it },
-                    segmentWidth = 148.dp,
-                )
+        if (form == DashboardForm.Phone) {
+            // Phone: title and round actions on top, the two pages on a full width switch under them.
+            AdminPhoneHeader(
+                title = stringResource(Res.string.dashboard_title),
+                actions = {
+                    extraActions()
+                    PdfButton(showPos, onOpenGuestListPdf, onOpenPosReport, round = true)
+                    announcements()
+                },
+                below = if (showStats) ({ MainSwitch(pages, onStats, { stats = it }, modifier = Modifier.fillMaxWidth(), segmentWidth = null) }) else null,
+            )
+            Spacer(Modifier.height(8.dp))
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = padding, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (showStats) MainSwitch(pages, onStats, { stats = it }, segmentWidth = 148.dp)
+                Spacer(Modifier.weight(1f))
+                extraActions()
+                PdfButton(showPos, onOpenGuestListPdf, onOpenPosReport)
+                announcements()
             }
-            Spacer(Modifier.weight(1f))
-            PdfButton(showPos, onOpenGuestListPdf, onOpenPosReport)
-            announcements()
         }
         AnimatedContent(onStats, transitionSpec = { fadeThrough(motion) }, modifier = Modifier.weight(1f), label = "dashboardPage") { shown ->
             if (shown) {
                 statistics()
             } else {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PagePadding)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = padding)) {
                     today()
                     // Ends above the QR button at the bottom left.
                     Spacer(Modifier.height(com.eventmanager.app.ui.components.admin.adminBottomPadding(12.dp)))
@@ -246,12 +286,16 @@ internal fun DashboardFrame(
     }
 }
 
+/** "Créer un PDF": the Guest-List PDF, or a menu with the POS report too when the POS is on. [round] is the phone header form. */
 @Composable
-private fun PdfButton(showPos: Boolean, onGuestList: () -> Unit, onPos: () -> Unit) {
+private fun PdfButton(showPos: Boolean, onGuestList: () -> Unit, onPos: () -> Unit, round: Boolean = false) {
     var open by remember { mutableStateOf(false) }
+    val click: () -> Unit = { if (showPos) open = true else onGuestList() }
     Box {
-        PillButton(stringResource(Res.string.dashboard_create_pdf), Icons.Default.PictureAsPdf, primary = false, modifier = Modifier.height(44.dp)) {
-            if (showPos) open = true else onGuestList()
+        if (round) {
+            AdminHeaderAction(Icons.Default.PictureAsPdf, stringResource(Res.string.dashboard_create_pdf), onClick = click)
+        } else {
+            PillButton(stringResource(Res.string.dashboard_create_pdf), Icons.Default.PictureAsPdf, primary = false, modifier = Modifier.height(44.dp), onClick = click)
         }
         AdminMenu(expanded = open, onDismissRequest = { open = false }) {
             AdminMenuItem(text = stringResource(Res.string.dashboard_guest_list), onClick = { open = false; onGuestList() }, icon = Icons.Outlined.Groups)

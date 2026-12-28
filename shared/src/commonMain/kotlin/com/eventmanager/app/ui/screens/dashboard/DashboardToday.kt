@@ -30,6 +30,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +65,9 @@ import org.jetbrains.compose.resources.stringResource
 /** One queue waiting for an admin; [count] is never zero. */
 internal data class ReviewItem(val label: String, val count: Int, val open: () -> Unit)
 
+/** True on a phone: cards stack their headers, and a few of them take their phone form. */
+internal val LocalDashboardPhone = staticCompositionLocalOf { false }
+
 internal class TodayActions(
     val openTab: (AdminTab) -> Unit = {},
     val addShift: () -> Unit = {},
@@ -68,14 +75,24 @@ internal class TodayActions(
 
 @Composable
 internal fun DashboardCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    GlassCard(modifier.fillMaxWidth()) { Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp), content = content) }
+    val phone = LocalDashboardPhone.current
+    GlassCard(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = if (phone) 16.dp else 22.dp, vertical = if (phone) 14.dp else 18.dp), content = content)
+    }
 }
 
 @Composable
 internal fun CardTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // A phone card is narrow: a long title takes a second line rather than being cut.
+    val lines = if (LocalDashboardPhone.current) 2 else 1
+    Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = lines, overflow = TextOverflow.Ellipsis)
 }
 
+/**
+ * The "Aujourd'hui" page. Wide: two columns. Narrow: one column, the desktop order unless
+ * [phoneColumn] (Android) asks for the phone order, the counter and the figures before the shifts.
+ * [phone] gives the cards their phone form; [creditDays] feeds the small bars of the phone credits card.
+ */
 @Composable
 internal fun TodayPage(
     data: TodayData,
@@ -86,11 +103,28 @@ internal fun TodayPage(
     nextDayAt: String?,
     reviews: List<ReviewItem>,
     actions: TodayActions,
+    creditDays: List<Double> = emptyList(),
+    phoneColumn: Boolean = false,
+    phone: Boolean = false,
     counter: (@Composable (Modifier) -> Unit)?,
 ) {
     // The clock heads the left column, which is shorter than the right one without it.
     BoxWithConstraints {
-        val wide = maxWidth >= 920.dp
+        val wide = !phone && maxWidth >= 920.dp
+        if (!wide && phoneColumn) {
+            CompositionLocalProvider(LocalDashboardPhone provides phone) {
+                Column(verticalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 18.dp)) {
+                    DayHeader(data, clock, nextDayAt, reviews, Modifier.riseIn(0))
+                    counter?.invoke(Modifier.riseIn(1))
+                    GuestListCard(data, actions, Modifier.riseIn(2))
+                    sales?.let { SalesCard(it, currency, Modifier.riseIn(3), creditDays) }
+                    VolunteersCard(data, credits, currency, actions, Modifier.riseIn(4))
+                    ShiftsCard(data, actions, Modifier.riseIn(5))
+                    ComingCard(data, actions, Modifier.riseIn(6))
+                }
+            }
+            return@BoxWithConstraints
+        }
         val main: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 DayHeader(data, clock, nextDayAt, reviews, Modifier.riseIn(0))
@@ -124,6 +158,26 @@ internal fun TodayPage(
 @Composable
 private fun DayHeader(data: TodayData, clock: String, nextDayAt: String?, reviews: List<ReviewItem>, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
+    if (LocalDashboardPhone.current) {
+        // Phone: the clock on top, the day under it, then what waits for an admin.
+        GlassCard(modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                RollingText(clock, scaledDisplay(52.sp))
+                Text(nightTitle(data.today, data.today), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                nextDayAt?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
+                if (reviews.isNotEmpty()) {
+                    FlowRow(
+                        Modifier.padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        reviews.forEach { ReviewChip(it, Modifier) }
+                    }
+                }
+            }
+        }
+        return
+    }
     // As wide as the cards below it; what waits for an admin fills the right end.
     GlassCard(modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 26.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -175,7 +229,15 @@ private fun CardLink(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CardHeader(title: String, trailing: @Composable () -> Unit = {}) {
+private fun CardHeader(title: String, stackOnPhone: Boolean = false, trailing: @Composable () -> Unit = {}) {
+    if (stackOnPhone && LocalDashboardPhone.current) {
+        // Too long for one phone line: the actions go under the title.
+        Column(Modifier.fillMaxWidth()) {
+            CardTitle(title, Modifier.padding(vertical = 6.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { trailing() }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         CardTitle(title, Modifier.weight(1f))
         trailing()
@@ -193,7 +255,7 @@ private fun GuestListCard(data: TodayData, actions: TodayActions, modifier: Modi
     )
     val open = { actions.openTab(AdminTab.Guests) }
     DashboardCard(modifier) {
-        CardHeader(stringResource(Res.string.dashboard_guest_list_today)) { CardLink(stringResource(Res.string.dashboard_open_guest_list), open) }
+        CardHeader(stringResource(Res.string.dashboard_guest_list_today), stackOnPhone = true) { CardLink(stringResource(Res.string.dashboard_open_guest_list), open) }
         BoxWithConstraints(Modifier.padding(top = 6.dp)) {
             val figures: @Composable (Modifier) -> Unit = { m ->
                 Column(m) {
@@ -286,7 +348,7 @@ private fun Quiet(text: String) {
 private fun ShiftsCard(data: TodayData, actions: TodayActions, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     DashboardCard(modifier) {
-        CardHeader(stringResource(Res.string.dashboard_shifts_week)) {
+        CardHeader(stringResource(Res.string.dashboard_shifts_week), stackOnPhone = true) {
             CardLink(stringResource(Res.string.dashboard_open_shifts)) { actions.openTab(AdminTab.Shifts) }
             PillButton(stringResource(Res.string.shifts_add), Icons.Default.Add, primary = false, onClick = actions.addShift)
         }
@@ -415,10 +477,11 @@ private fun Fact(label: String, value: String) {
 }
 
 @Composable
-private fun SalesCard(sales: SalesSummary, currency: String, modifier: Modifier) {
+private fun SalesCard(sales: SalesSummary, currency: String, modifier: Modifier, days: List<Double> = emptyList()) {
     DashboardCard(modifier) {
         CardHeader(stringResource(Res.string.dashboard_credits_week))
         CountUp(sales.credit, MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold), Modifier.padding(bottom = 8.dp)) { formatMoney(it, currency) }
+        if (LocalDashboardPhone.current && days.isNotEmpty()) DayBars(days, Modifier.padding(bottom = 8.dp))
         Fact(stringResource(Res.string.dashboard_cash_card), formatMoney(sales.cash, currency))
         Fact(stringResource(Res.string.dashboard_purchases), sales.count.toString())
     }
@@ -430,6 +493,31 @@ private fun VolunteersCard(data: TodayData, credits: Double, currency: String, a
     val fill = rememberFill(if (data.volunteers == 0) 0f else data.activeVolunteers.toFloat() / data.volunteers)
     DashboardCard(modifier) {
         CardHeader(stringResource(Res.string.volunteers)) { CardLink(stringResource(Res.string.dashboard_open_volunteers)) { actions.openTab(AdminTab.Volunteers) } }
+        if (LocalDashboardPhone.current) {
+            // Phone: a ring for the share of active volunteers, then three tiles.
+            Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(64.dp).drawBehind {
+                        val stroke = 8.dp.toPx()
+                        val inset = stroke / 2
+                        val arc = Size(size.width - stroke, size.height - stroke)
+                        drawArc(scheme.onSurface.copy(alpha = 0.08f), 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
+                        val sweep = 360f * fill()
+                        if (sweep > 0f) drawArc(scheme.primary, -90f, sweep, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
+                    },
+                )
+                Column(Modifier.padding(start = 16.dp)) {
+                    CountUp(data.activeVolunteers.toDouble(), MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold))
+                    Text(stringResource(Res.string.dashboard_active_of, data.volunteers), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+            }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tile(stringResource(Res.string.dashboard_inactive), (data.volunteers - data.activeVolunteers).toString(), Modifier.weight(1f))
+                Tile(stringResource(Res.string.dashboard_credits_available), formatMoney(credits, currency), Modifier.weight(1f))
+                Tile(stringResource(Res.string.free_drinks_today), data.freeDrinks.toString(), Modifier.weight(1f))
+            }
+            return@DashboardCard
+        }
         Row {
             CountUp(data.activeVolunteers.toDouble(), MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold), Modifier.alignByBaseline())
             Text(stringResource(Res.string.dashboard_active_of, data.volunteers), Modifier.padding(start = 8.dp).alignByBaseline(), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
@@ -446,6 +534,39 @@ private fun VolunteersCard(data: TodayData, credits: Double, currency: String, a
         Fact(stringResource(Res.string.dashboard_credits_available), formatMoney(credits, currency))
         Fact(stringResource(Res.string.free_drinks_today), data.freeDrinks.toString())
     }
+}
+
+/** A figure over its label on a light tile, three side by side in the phone volunteers card. */
+@Composable
+private fun Tile(label: String, value: String, modifier: Modifier) {
+    Column(
+        modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f)).padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** One small bar per day, today last and in the accent colour: the credits of the phone card. */
+@Composable
+private fun DayBars(days: List<Double>, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val fill = rememberFill(1f)
+    val top = days.maxOrNull()?.takeIf { it > 0.0 } ?: 1.0
+    Box(
+        modifier.fillMaxWidth().height(44.dp).drawBehind {
+            val gap = 6.dp.toPx()
+            val w = (size.width - gap * (days.size - 1)) / days.size
+            val radius = CornerRadius(4.dp.toPx())
+            val floor = 3.dp.toPx()
+            days.forEachIndexed { i, value ->
+                val h = maxOf(floor, (size.height * (value / top).toFloat()) * fill())
+                val color = if (i == days.lastIndex) scheme.primary else scheme.primary.copy(alpha = 0.4f)
+                drawRoundRect(color, Offset(i * (w + gap), size.height - h), Size(w, h), radius)
+            }
+        },
+    )
 }
 
 @Composable

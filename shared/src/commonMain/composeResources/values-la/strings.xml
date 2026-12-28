@@ -4387,6 +4387,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="dashboard_period_six_months">6 menses</string>
     <string name="dashboard_period_one_year">1 annus</string>
     <string name="dashboard_period_max">Omnia</string>
+    <string name="dashboard_go_to">I ad</string>
     <string name="dashboard_export_chart">Exportare</string>
     <string name="dashboard_about_chart">De hac tabula</string>
     <string name="dashboard_counter_add">Hominem addere</string>

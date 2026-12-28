@@ -10,8 +10,8 @@ import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 /** The Dashboard shows the same people counter as the Billetterie, inside its own card. */
 @Composable
 @Suppress("UNUSED_PARAMETER")
-internal fun DashboardCounter(viewModel: EventManagerViewModel, settings: SettingsManager, modifier: Modifier = Modifier) {
+internal fun DashboardCounter(viewModel: EventManagerViewModel, settings: SettingsManager, modifier: Modifier = Modifier, size: HomeSize = HomeSize.Desktop) {
     DashboardCard(modifier) {
-        BilleterieCounterCard(viewModel, HomeSize.Desktop, framed = false)
+        BilleterieCounterCard(viewModel, size, framed = false)
     }
 }

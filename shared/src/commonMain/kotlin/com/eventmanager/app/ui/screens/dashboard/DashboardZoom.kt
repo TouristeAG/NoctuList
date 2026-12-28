@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,7 +63,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.eventmanager.app.resources.Res
 import com.eventmanager.app.resources.close
 import com.eventmanager.app.resources.not_enough_data
@@ -71,11 +73,17 @@ import com.eventmanager.app.ui.components.StatsLook
 import com.eventmanager.app.ui.components.admin.AdminEasing
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
 import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.FullScreenPageSystemBars
+import com.eventmanager.app.ui.components.admin.adminDialogDrawsScrim
+import com.eventmanager.app.ui.components.admin.adminDialogProperties
+import com.eventmanager.app.ui.components.admin.fullScreenPageDialogProperties
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 private val PanelShape = RoundedCornerShape(26.dp)
+
+private val SheetShape = RoundedCornerShape(0.dp)
 
 /** Text and strokes grow a little too, so the chart is easier to read and not only wider. */
 private const val ZOOM = 1.15f
@@ -85,11 +93,12 @@ private val AroundPlot = 130.dp
 
 /**
  * One statistic in large. The panel grows out of the card that was clicked and goes back into it when closed.
- * [chart] draws the charts of its chapter; only the one that was opened shows.
+ * [chart] draws the charts of its chapter; only the one that was opened shows. [fullScreen] is the phone
+ * form: the panel covers the whole screen like a sheet, the period sits on top and nothing is enlarged.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun StatZoom(stat: OpenedStat, periodPicker: @Composable (Dp) -> Unit, onClosed: () -> Unit, chart: @Composable () -> Unit) {
+internal fun StatZoom(stat: OpenedStat, periodPicker: @Composable (Dp) -> Unit, onClosed: () -> Unit, fullScreen: Boolean = false, chart: @Composable () -> Unit) {
     val motion = adminMotionOn()
     val density = LocalDensity.current
     val grown = remember { Animatable(if (motion) 0f else 1f) }
@@ -103,12 +112,17 @@ internal fun StatZoom(stat: OpenedStat, periodPicker: @Composable (Dp) -> Unit, 
         if (closing) onClosed()
     }
     val close = { closing = true }
-    Dialog(close, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, usePlatformInsets = false, scrimColor = Color.Transparent)) {
+    // Desktop: the panel paints its own scrim. Android: the window covers the system bars without the grey dim.
+    val properties = if (adminDialogDrawsScrim) adminDialogProperties() else fullScreenPageDialogProperties(dismissOnBackPress = true)
+    val zoom = if (fullScreen) 1f else ZOOM
+    val shape = if (fullScreen) SheetShape else PanelShape
+    Dialog(close, properties) {
+        if (!adminDialogDrawsScrim) FullScreenPageSystemBars()
         CompositionLocalProvider(LocalDensity provides density) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val scheme = MaterialTheme.colorScheme
-                val width = min(maxWidth - 48.dp, 1180.dp)
-                val height = min(maxHeight - 48.dp, 780.dp)
+                val width = if (fullScreen) maxWidth else min(maxWidth - 48.dp, 1180.dp)
+                val height = if (fullScreen) maxHeight else min(maxHeight - 48.dp, 780.dp)
                 val full = with(density) {
                     Rect(
                         Offset((maxWidth - width).toPx() / 2f, (maxHeight - height).toPx() / 2f),
@@ -129,10 +143,10 @@ internal fun StatZoom(stat: OpenedStat, periodPicker: @Composable (Dp) -> Unit, 
                         }
                         // The card itself shows through at the very start and end, which hides the swap.
                         .graphicsLayer { alpha = (grown.value / 0.12f).coerceIn(0f, 1f) }
-                        .shadow(18.dp, PanelShape)
-                        .clip(PanelShape)
+                        .shadow(18.dp, shape)
+                        .clip(shape)
                         .background(scheme.surface)
-                        .border(BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.4f)), PanelShape)
+                        .border(BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.4f)), shape)
                         .pointerInput(Unit) { detectTapGestures { } },
                 ) {
                     Column(
@@ -150,22 +164,28 @@ internal fun StatZoom(stat: OpenedStat, periodPicker: @Composable (Dp) -> Unit, 
                                     }
                                 }
                             }
-                            .padding(20.dp),
+                            .then(if (fullScreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
+                            .padding(if (fullScreen) 12.dp else 20.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                if (stat.timed) periodPicker(width - 100.dp)
-                                Spacer(Modifier.weight(1f))
+                                if (fullScreen) {
+                                    // The period chips scroll sideways in the room left by the close button.
+                                    Box(Modifier.weight(1f)) { if (stat.timed) periodPicker(width - 60.dp) }
+                                } else {
+                                    if (stat.timed) periodPicker(width - 100.dp)
+                                    Spacer(Modifier.weight(1f))
+                                }
                                 IconButton(onClick = close, modifier = Modifier.size(42.dp)) {
                                     Icon(Icons.Default.Close, stringResource(Res.string.close), tint = scheme.onSurfaceVariant)
                                 }
                             }
-                            val plot = ((height - 40.dp - 48.dp) / ZOOM - AroundPlot).coerceIn(180.dp, 600.dp)
+                            val plot = ((height - 40.dp - 48.dp) / zoom - AroundPlot).coerceIn(180.dp, 600.dp)
                             Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                                 CompositionLocalProvider(
                                     LocalStatsLook provides remember(motion, stat.title, plot) { StatsLook(motion, StatsFocus(stat.title, plot)) },
-                                    LocalDensity provides Density(density.density * ZOOM, density.fontScale),
+                                    LocalDensity provides Density(density.density * zoom, density.fontScale),
                                 ) {
                                     OrElse(chart) { NothingToDraw(stat.title, plot) }
                                 }

@@ -2,6 +2,8 @@ package com.eventmanager.app.ui.screens.dashboard
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +58,7 @@ import com.eventmanager.app.ui.components.*
 import com.eventmanager.app.ui.screens.shifts.GlassCard
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
 import com.eventmanager.app.ui.components.admin.adminMotionOn
+import com.eventmanager.app.ui.components.admin.AdminFilterPill
 import com.eventmanager.app.ui.screens.shifts.MainSwitch
 import com.eventmanager.app.ui.screens.shifts.PillPicker
 import com.eventmanager.app.ui.screens.shifts.fadeThrough
@@ -66,11 +69,25 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * The sections of the statistics switch, in switch order. A new section needs an entry here, its
+ * rule in [visibleSections] and its chapters in [chapters]; the switch, the phone layout and the
+ * enlarged chart follow by themselves.
+ */
 internal enum class StatsSection(val label: StringResource) {
     Volunteers(Res.string.stats_section_volunteers),
     GuestList(Res.string.dashboard_guest_list),
     Pos(Res.string.stats_section_pos),
 }
+
+/** The sections this org can see: POS only when the POS space is on. */
+internal fun visibleSections(showPos: Boolean): List<StatsSection> =
+    StatsSection.entries.filter { section ->
+        when (section) {
+            StatsSection.Pos -> showPos
+            StatsSection.Volunteers, StatsSection.GuestList -> true
+        }
+    }
 
 private fun periodLabel(period: TimePeriod): StringResource = when (period) {
     TimePeriod.ONE_WEEK -> Res.string.dashboard_period_one_week
@@ -104,15 +121,27 @@ private class Opened(val section: StatsSection, val chapter: Int, val stat: Open
 
 private class Chapter(val title: StringResource, val charts: @Composable () -> Unit)
 
-/** Every statistic of the app, by section, with one period for all of them. */
+/**
+ * Every statistic of the app, by section, with one period for all of them. [compact] is the phone
+ * form: full width section switch, period chips that scroll sideways, one chart per row and the
+ * enlarged chart on the whole screen.
+ */
 @Composable
-internal fun StatisticsPage(input: StatsInput, showPos: Boolean, settings: SettingsManager, padding: Dp, initialSection: StatsSection = StatsSection.Volunteers) {
+internal fun StatisticsPage(
+    input: StatsInput,
+    showPos: Boolean,
+    settings: SettingsManager,
+    padding: Dp,
+    initialSection: StatsSection = StatsSection.Volunteers,
+    compact: Boolean = false,
+) {
     val motion = adminMotionOn()
     var period by remember {
         mutableStateOf(TimePeriod.entries.firstOrNull { it.name == settings.getSelectedGraphTimePeriod() } ?: TimePeriod.ONE_MONTH)
     }
     var picked by remember { mutableStateOf(initialSection) }
-    val section = if (picked == StatsSection.Pos && !showPos) StatsSection.Volunteers else picked
+    val sections = visibleSections(showPos)
+    val section = if (picked in sections) picked else sections.first()
     val result by produceState<StatsResult?>(null, input, period, showPos) {
         value = withContext(Dispatchers.Default) { computeStats(input, period, showPos) }
     }
@@ -123,7 +152,9 @@ internal fun StatisticsPage(input: StatsInput, showPos: Boolean, settings: Setti
         settings.saveSelectedGraphTimePeriod(it.name)
     }
     val periodPicker: @Composable (Dp) -> Unit = { room ->
-        if (room >= 600.dp) {
+        if (compact) {
+            PeriodChips(period, pickPeriod)
+        } else if (room >= 600.dp) {
             MainSwitch(TimePeriod.entries.map { it to stringResource(periodLabel(it)) }, period, pickPeriod, segmentWidth = 98.dp, height = 42.dp)
         } else {
             PillPicker("", stringResource(periodLabel(period)), TimePeriod.entries, { stringResource(periodLabel(it)) }, pickPeriod, Modifier.width(170.dp))
@@ -131,29 +162,40 @@ internal fun StatisticsPage(input: StatsInput, showPos: Boolean, settings: Setti
     }
 
     Column(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = padding).riseIn(0)) {
-            val sections: @Composable () -> Unit = {
+        if (compact) {
+            Column(Modifier.fillMaxWidth().riseIn(0), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 MainSwitch(
-                    StatsSection.entries.filter { showPos || it != StatsSection.Pos }.map { it to stringResource(it.label) },
+                    sections.map { it to stringResource(it.label) },
                     section,
                     { picked = it },
-                    segmentWidth = 124.dp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = padding),
+                    segmentWidth = null,
                     height = 42.dp,
                 )
+                PeriodChips(period, pickPeriod, Modifier.padding(horizontal = padding))
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                sections()
-                periodPicker(this@BoxWithConstraints.maxWidth - 400.dp)
+        } else {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = padding).riseIn(0)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    MainSwitch(
+                        sections.map { it to stringResource(it.label) },
+                        section,
+                        { picked = it },
+                        segmentWidth = 124.dp,
+                        height = 42.dp,
+                    )
+                    periodPicker(this@BoxWithConstraints.maxWidth - 400.dp)
+                }
             }
         }
         Spacer(Modifier.height(14.dp))
         AnimatedContent(section, transitionSpec = { fadeThrough(motion) }, modifier = Modifier.weight(1f), label = "statsSection") { shown ->
             val ready = result
             if (ready == null) {
-                Box(Modifier.fillMaxSize().padding(horizontal = padding)) { GraphLoadingPlaceholder(isPhone = false, cardCount = 2) }
+                Box(Modifier.fillMaxSize().padding(horizontal = padding)) { GraphLoadingPlaceholder(isPhone = compact, cardCount = 2) }
             } else {
                 CompositionLocalProvider(LocalStatsLook provides remember(motion) { StatsLook(motion) }) {
-                    Chapters(chapters(shown, input, ready), padding) { chapter, stat -> opened = Opened(shown, chapter, stat) }
+                    Chapters(chapters(shown, input, ready, compact), padding, compact) { chapter, stat -> opened = Opened(shown, chapter, stat) }
                 }
             }
         }
@@ -162,8 +204,8 @@ internal fun StatisticsPage(input: StatsInput, showPos: Boolean, settings: Setti
     val zoom = opened
     val ready = result
     if (zoom != null && ready != null) {
-        StatZoom(zoom.stat, periodPicker, onClosed = { opened = null }) {
-            chapters(zoom.section, input, ready).getOrNull(zoom.chapter)?.charts?.invoke()
+        StatZoom(zoom.stat, periodPicker, onClosed = { opened = null }, fullScreen = compact) {
+            chapters(zoom.section, input, ready, compact).getOrNull(zoom.chapter)?.charts?.invoke()
         }
     }
 }
@@ -196,62 +238,79 @@ private fun computeStats(input: StatsInput, period: TimePeriod, showPos: Boolean
     )
 }
 
-/** The same charts as the classic dashboard, none left out. */
-private fun chapters(section: StatsSection, input: StatsInput, stats: StatsResult): List<Chapter> {
+/** The same charts as the classic dashboard, none left out. [isPhone] gives the charts their phone size. */
+private fun chapters(section: StatsSection, input: StatsInput, stats: StatsResult, isPhone: Boolean): List<Chapter> {
     val period = stats.period
     val now = stats.now
     return when (section) {
         StatsSection.Volunteers -> listOf(
             Chapter(Res.string.stats_category_toc_activity) {
-                ActiveVolunteersGraph(volunteers = input.volunteers, jobs = input.jobs, timePeriod = period, isPhone = false)
-                VolunteerActivityExtraGraphs(stats = stats.volunteers, isPhone = false)
+                ActiveVolunteersGraph(volunteers = input.volunteers, jobs = input.jobs, timePeriod = period, isPhone = isPhone)
+                VolunteerActivityExtraGraphs(stats = stats.volunteers, isPhone = isPhone)
             },
             Chapter(Res.string.stats_category_toc_shifts) {
-                ShiftStatisticsGraph(jobs = input.jobs, venues = input.venues, timePeriod = period, isPhone = false)
-                VolunteerShiftDetailGraphs(stats = stats.volunteers, timePeriod = period, isPhone = false, now = now)
+                ShiftStatisticsGraph(jobs = input.jobs, venues = input.venues, timePeriod = period, isPhone = isPhone)
+                VolunteerShiftDetailGraphs(stats = stats.volunteers, timePeriod = period, isPhone = isPhone, now = now)
             },
             Chapter(Res.string.stats_category_toc_ranks) {
-                VolunteerRankGraphs(stats = stats.volunteers, timePeriod = period, isPhone = false, now = now)
-                FreeDrinksGraph(volunteers = input.volunteers, jobs = input.jobs, jobTypeConfigs = input.configs, timePeriod = period, isPhone = false)
+                VolunteerRankGraphs(stats = stats.volunteers, timePeriod = period, isPhone = isPhone, now = now)
+                FreeDrinksGraph(volunteers = input.volunteers, jobs = input.jobs, jobTypeConfigs = input.configs, timePeriod = period, isPhone = isPhone)
             },
             Chapter(Res.string.stats_category_toc_profile) {
-                GenderParityGraph(volunteers = input.volunteers, jobs = input.jobs, isPhone = false)
-                AgeDistributionGraph(volunteers = input.volunteers, jobs = input.jobs, isPhone = false)
+                GenderParityGraph(volunteers = input.volunteers, jobs = input.jobs, isPhone = isPhone)
+                AgeDistributionGraph(volunteers = input.volunteers, jobs = input.jobs, isPhone = isPhone)
             },
         )
         StatsSection.GuestList -> listOf(
             Chapter(Res.string.stats_category_guest_list) {
-                GuestListStatisticsGraph(guests = input.guests, volunteers = input.volunteers, jobs = input.jobs, jobTypeConfigs = input.configs, timePeriod = period, isPhone = false)
-                GuestListExtraGraphs(stats = stats.volunteers, isPhone = false)
+                GuestListStatisticsGraph(guests = input.guests, volunteers = input.volunteers, jobs = input.jobs, jobTypeConfigs = input.configs, timePeriod = period, isPhone = isPhone)
+                GuestListExtraGraphs(stats = stats.volunteers, isPhone = isPhone)
             },
         )
         StatsSection.Pos -> listOf(
-            Chapter(Res.string.dashboard_credits_used) { PosSalesGraphs(stats = stats.pos, timePeriod = period, isPhone = false, now = now) },
-            Chapter(Res.string.pos_stats_credits_granted) { PosCreditsGraphs(stats = stats.pos, timePeriod = period, isPhone = false, now = now) },
-            Chapter(Res.string.stats_category_toc_mix) { PosMixGraphs(stats = stats.pos, isPhone = false, currencyCode = input.currency) },
-            Chapter(Res.string.stats_category_toc_customers) { PosCustomerGraphs(stats = stats.pos, isPhone = false, currencyCode = input.currency) },
+            Chapter(Res.string.dashboard_credits_used) { PosSalesGraphs(stats = stats.pos, timePeriod = period, isPhone = isPhone, now = now) },
+            Chapter(Res.string.pos_stats_credits_granted) { PosCreditsGraphs(stats = stats.pos, timePeriod = period, isPhone = isPhone, now = now) },
+            Chapter(Res.string.stats_category_toc_mix) { PosMixGraphs(stats = stats.pos, isPhone = isPhone, currencyCode = input.currency) },
+            Chapter(Res.string.stats_category_toc_customers) { PosCustomerGraphs(stats = stats.pos, isPhone = isPhone, currencyCode = input.currency) },
         )
     }
 }
 
 @Composable
-private fun Chapters(chapters: List<Chapter>, padding: Dp, onOpen: (Int, OpenedStat) -> Unit) {
+private fun Chapters(chapters: List<Chapter>, padding: Dp, compact: Boolean, onOpen: (Int, OpenedStat) -> Unit) {
     val scroll = remember { ScrollState(0) }
     val scope = rememberCoroutineScope()
     val motion = adminMotionOn()
     val tops = remember { mutableStateMapOf<Int, Int>() }
+    val goTo = { i: Int ->
+        val top = tops[i] ?: 0
+        scope.launch { if (motion) scroll.animateScrollTo(top) else scroll.scrollTo(top) }
+        Unit
+    }
     Column(Modifier.fillMaxSize()) {
-        if (chapters.size > 1) {
+        if (chapters.size > 1 && compact) {
+            val current = if (scroll.maxValue > 0 && scroll.value >= scroll.maxValue) chapters.lastIndex
+            else chapters.indices.lastOrNull { (tops[it] ?: Int.MAX_VALUE) <= scroll.value + 40 } ?: 0
+            // "Aller à" and one pill per chapter, in a row that scrolls sideways.
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = padding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(Res.string.dashboard_go_to), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                chapters.forEachIndexed { i, chapter ->
+                    AdminFilterPill(stringResource(chapter.title), selected = i == current, onClick = { goTo(i) }, height = 36.dp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        } else if (chapters.size > 1) {
             GlassCard(Modifier.padding(horizontal = padding), shape = CircleShape) {
                 val current = if (scroll.maxValue > 0 && scroll.value >= scroll.maxValue) chapters.lastIndex
                 else chapters.indices.lastOrNull { (tops[it] ?: Int.MAX_VALUE) <= scroll.value + 40 } ?: 0
                 Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     chapters.forEachIndexed { i, chapter ->
                         Box(
-                            Modifier.height(34.dp).rowHighlight(i == current, CircleShape) {
-                                val top = tops[i] ?: 0
-                                scope.launch { if (motion) scroll.animateScrollTo(top) else scroll.scrollTo(top) }
-                            }.padding(horizontal = 16.dp),
+                            Modifier.height(34.dp).rowHighlight(i == current, CircleShape) { goTo(i) }.padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center,
                         ) { Text(stringResource(chapter.title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                     }
@@ -276,7 +335,7 @@ private fun Chapters(chapters: List<Chapter>, padding: Dp, onOpen: (Int, OpenedS
                                 )
                             }
                         }
-                        CompositionLocalProvider(LocalStatsOpen provides { onOpen(i, it) }) { CardGrid(content = chapter.charts) }
+                        CompositionLocalProvider(LocalStatsOpen provides { onOpen(i, it) }) { CardGrid(maxColumns = if (compact) 1 else 3, content = chapter.charts) }
                     }
                 }
             }
@@ -286,15 +345,15 @@ private fun Chapters(chapters: List<Chapter>, padding: Dp, onOpen: (Int, OpenedS
     }
 }
 
-/** Cards in as many columns as fit; each goes to the shortest column, so uneven heights leave no holes. */
+/** Cards in as many columns as fit, [maxColumns] at most; each goes to the shortest column, so uneven heights leave no holes. */
 @Composable
-internal fun CardGrid(minColumn: Dp = 400.dp, gap: Dp = 10.dp, content: @Composable () -> Unit) {
+internal fun CardGrid(minColumn: Dp = 400.dp, gap: Dp = 10.dp, maxColumns: Int = 3, content: @Composable () -> Unit) {
     Layout(content, Modifier.fillMaxWidth()) { measurables, constraints ->
         val space = gap.roundToPx()
         // The chart cards keep a small margin of their own; the grid is widened by it so they line up with the page.
         val edge = 4.dp.roundToPx()
         val total = constraints.maxWidth + 2 * edge
-        val fitting = ((total + space) / (minColumn.roundToPx() + space)).coerceIn(1, 3)
+        val fitting = ((total + space) / (minColumn.roundToPx() + space)).coerceIn(1, maxColumns.coerceAtLeast(1))
         // Four cards read better two by two than three and one.
         val columns = if (measurables.size == 4) minOf(fitting, 2) else fitting.coerceAtMost(measurables.size.coerceAtLeast(1))
         val width = (total - space * (columns - 1)) / columns
@@ -309,6 +368,19 @@ internal fun CardGrid(minColumn: Dp = 400.dp, gap: Dp = 10.dp, content: @Composa
         }
         layout(constraints.maxWidth, ((heights.maxOrNull() ?: 0) - rowGap).coerceAtLeast(0)) {
             placed.forEach { (card, x, y) -> card.place(x, y) }
+        }
+    }
+}
+
+/** The six periods as pills in a row that scrolls sideways: the phone period picker. */
+@Composable
+private fun PeriodChips(period: TimePeriod, onPick: (TimePeriod) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).then(modifier),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TimePeriod.entries.forEach { option ->
+            AdminFilterPill(stringResource(periodLabel(option)), selected = option == period, onClick = { onPick(option) }, height = 36.dp)
         }
     }
 }

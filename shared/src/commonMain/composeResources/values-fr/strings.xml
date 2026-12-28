@@ -4405,6 +4405,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="dashboard_period_six_months">6 mois</string>
     <string name="dashboard_period_one_year">1 an</string>
     <string name="dashboard_period_max">Tout</string>
+    <string name="dashboard_go_to">Aller à</string>
     <string name="dashboard_export_chart">Exporter</string>
     <string name="dashboard_about_chart">À propos de ce graphique</string>
     <string name="dashboard_counter_add">Ajouter une personne</string>

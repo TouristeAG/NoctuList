@@ -4382,6 +4382,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="dashboard_period_six_months">6 meses</string>
     <string name="dashboard_period_one_year">1 año</string>
     <string name="dashboard_period_max">Todo</string>
+    <string name="dashboard_go_to">Ir a</string>
     <string name="dashboard_export_chart">Exportar</string>
     <string name="dashboard_about_chart">Sobre este gráfico</string>
     <string name="dashboard_counter_add">Añadir una persona</string>

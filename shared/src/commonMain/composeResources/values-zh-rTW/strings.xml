@@ -4382,6 +4382,7 @@
     <string name="dashboard_period_six_months">6 個月</string>
     <string name="dashboard_period_one_year">1 年</string>
     <string name="dashboard_period_max">全部</string>
+    <string name="dashboard_go_to">跳至</string>
     <string name="dashboard_export_chart">匯出</string>
     <string name="dashboard_about_chart">關於此圖表</string>
     <string name="dashboard_counter_add">增加一人</string>

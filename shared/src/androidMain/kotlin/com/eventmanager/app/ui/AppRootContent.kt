@@ -129,7 +129,6 @@ import com.eventmanager.app.data.sync.GoogleSheetsService
 import com.eventmanager.app.ui.screens.BenefitsScreen
 import com.eventmanager.app.ui.screens.GuestListScreen
 import com.eventmanager.app.ui.screens.JobTrackingScreen
-import com.eventmanager.app.ui.screens.LogoutCard
 import com.eventmanager.app.ui.screens.JobTypeManagementScreen
 import com.eventmanager.app.ui.screens.SettingsScreen
 import com.eventmanager.app.ui.screens.SetupWizardScreen
@@ -178,7 +177,6 @@ import com.eventmanager.app.ui.components.FireworksAnimation
 import com.eventmanager.app.ui.components.ValentineAnimation
 import com.eventmanager.app.ui.components.WorkersDayAnimation
 import com.eventmanager.app.ui.components.PrideAnimation
-import com.eventmanager.app.ui.components.BeerAnimation
 import com.eventmanager.app.R
 import androidx.compose.ui.text.style.TextAlign
 import com.eventmanager.app.ui.components.AppStartupSplash
@@ -1533,6 +1531,8 @@ if (pageAnimationsEnabled) {
                                     },
                                     onOpenPosReport = { showPosAccountingReport = true },
                                     onOpenGuestListPdf = { showGuestListPdf = true },
+                                    adminTabs = adminTabs,
+                                    onOpenTab = { selectedTab = it.index },
                                 )
                             }
                             screenState == "tab:1" -> key("guest_list") {
@@ -1668,6 +1668,8 @@ if (pageAnimationsEnabled) {
                                 },
                                 onOpenPosReport = { showPosAccountingReport = true },
                                 onOpenGuestListPdf = { showGuestListPdf = true },
+                                adminTabs = adminTabs,
+                                onOpenTab = { selectedTab = it.index },
                             )
                         }
                         selectedTab == 1 -> key("guest_list") {
@@ -2075,538 +2077,46 @@ fun DashboardScreenWithViewModel(
     onOpenPosReport: () -> Unit = {},
     onOpenGuestListPdf: () -> Unit = {},
     onAdminRequireReauth: (() -> Unit)? = null,
+    adminTabs: List<AdminTab> = emptyList(),
+    onOpenTab: (AdminTab) -> Unit = {},
 ) {
     val guests by viewModel.guests.collectAsState()
     val volunteers by viewModel.volunteers.collectAsState()
     val jobs by viewModel.jobs.collectAsState()
     val jobTypeConfigs by viewModel.jobTypeConfigs.collectAsState()
     val venues by viewModel.venues.collectAsState()
-    val isSyncing by viewModel.isSyncing.collectAsState()
     val context = LocalContext.current
     val settingsManager = remember { settingsManagerFor(context) }
-    
-    // OPTIMIZATION: Removed redundant sync triggers
-    // Initial sync is handled by LaunchedEffect(Unit) in EventManagerApp
-    // Tab-change sync is handled by LaunchedEffect(selectedTab) in EventManagerApp
-    // This reduces duplicate network calls and improves navigation smoothness
 
-    DashboardScreen(
+    // The same dashboard as the desktop app: phone form on phones, desktop layout on wide tablets.
+    com.eventmanager.app.ui.screens.dashboard.AdminDashboardScreen(
         guests = guests,
         volunteers = volunteers,
         jobs = jobs,
         venues = venues,
         jobTypeConfigs = jobTypeConfigs,
-        isSyncing = isSyncing,
-        lastSyncTime = settingsManager.getLastSyncTime(),
-        repository = viewModel.repository,
         viewModel = viewModel,
-        onLogout = onLogout,
+        settings = settingsManager,
+        adminTabs = adminTabs,
+        onOpenTab = onOpenTab,
         onOpenPosReport = onOpenPosReport,
         onOpenGuestListPdf = onOpenGuestListPdf,
-        onAdminRequireReauth = onAdminRequireReauth,
+        form = if (isTablet()) com.eventmanager.app.ui.screens.dashboard.DashboardForm.Tablet
+        else com.eventmanager.app.ui.screens.dashboard.DashboardForm.Phone,
+        extraActions = {
+            FirebaseOrgSwitcher(
+                viewModel = viewModel,
+                placement = FirebaseOrgSwitcherPlacement.DashboardClockRow,
+                onAdminRequireReauth = onAdminRequireReauth,
+            )
+            // The dashboard was the only way back to the home screen on Android, besides the back gesture.
+            com.eventmanager.app.ui.components.admin.AdminHeaderAction(
+                Icons.AutoMirrored.Filled.ExitToApp,
+                org.jetbrains.compose.resources.stringResource(com.eventmanager.app.resources.Res.string.settings_logout),
+                onClick = onLogout,
+            )
+        },
     )
-}
-
-@Composable
-fun DashboardScreen(
-    guests: List<Guest>,
-    volunteers: List<Volunteer>,
-    jobs: List<Job>,
-    venues: List<VenueEntity> = emptyList(),
-    jobTypeConfigs: List<JobTypeConfig> = emptyList(),
-    @Suppress("UNUSED_PARAMETER") isSyncing: Boolean = false,
-    @Suppress("UNUSED_PARAMETER") lastSyncTime: Long = 0L,
-    @Suppress("UNUSED_PARAMETER") repository: com.eventmanager.app.data.repository.EventManagerRepository? = null,
-    viewModel: com.eventmanager.app.ui.viewmodel.EventManagerViewModel? = null,
-    onLogout: () -> Unit = {},
-    onOpenPosReport: () -> Unit = {},
-    onOpenGuestListPdf: () -> Unit = {},
-    onAdminRequireReauth: (() -> Unit)? = null,
-) {
-    val context = LocalContext.current
-    val platformContext = remember(context) { createPlatformContext(context) }
-    val isPhone = !isTablet()
-    val responsivePadding = if (isPhone) getPhonePortraitPadding() else getResponsivePadding()
-    val settingsManager = remember { settingsManagerFor(context) }
-    
-    // State for beer animation
-    var showBeerAnimation by remember { mutableStateOf(false) }
-    
-    // Memoize seasonal fun setting to avoid repeated reads
-    val seasonalFunEnabled = remember { settingsManager.isSeasonalFunEnabled() }
-    
-    // Auto-hide beer animation after short duration
-    LaunchedEffect(showBeerAnimation) {
-        if (showBeerAnimation) {
-            kotlinx.coroutines.delay(1500) // Show for 1.5 seconds
-            showBeerAnimation = false
-        }
-    }
-    
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(responsivePadding)
-        ) {
-        // Visibility settings
-        val isPeopleCounterVisible = settingsManager.isPeopleCounterVisible()
-        val isStatisticsVisible = settingsManager.isStatisticsVisible()
-        val dateChangeOffsetHours = remember { settingsManager.getDateChangeOffsetHours() }
-        val guestListZone = GuestListDefaultZoneId
-        val guestListEffectiveToday = rememberGuestListEffectiveToday(
-            zone = guestListZone,
-            offsetHours = dateChangeOffsetHours
-        )
-
-        // Cards rise in one after the other, the entrance of every admin page.
-        Box(Modifier.adminEntrance(0)) {
-        if (viewModel != null) {
-            DashboardClockCard(
-                settingsManager = settingsManager,
-                isPhone = isPhone,
-                trailingContent = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FirebaseOrgSwitcher(
-                            viewModel = viewModel,
-                            placement = FirebaseOrgSwitcherPlacement.DashboardClockRow,
-                            onAdminRequireReauth = onAdminRequireReauth,
-                        )
-                        com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.ADMIN, size = if (isPhone) 40.dp else 44.dp)
-                    }
-                },
-            )
-        } else {
-            DashboardClockCard(settingsManager = settingsManager, isPhone = isPhone)
-        }
-        }
-        
-        Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-
-        val occupancy = remember(
-            guests,
-            volunteers,
-            jobs,
-            jobTypeConfigs,
-            dateChangeOffsetHours,
-            guestListEffectiveToday,
-        ) {
-            GuestListOccupancy.snapshot(
-                guests = guests,
-                volunteers = volunteers,
-                jobs = jobs,
-                jobTypeConfigs = jobTypeConfigs,
-                currentTime = System.currentTimeMillis(),
-                offsetHours = dateChangeOffsetHours,
-                zone = guestListZone,
-                isTemporaryOnList = { it == guestListEffectiveToday },
-            )
-        }
-        val permanentGuestCount = occupancy.permanentGuests
-        val temporaryGuestCount = occupancy.temporaryGuests
-        
-        // Volunteer stats: single pass through volunteers list
-        val (totalVolunteers, activeVolunteersCount, inactiveVolunteersCount) = remember(volunteers, jobs) {
-            var active = 0
-            var inactive = 0
-            val jobsByVolunteer = VolunteerActivityManager.groupJobsByVolunteerId(jobs)
-            volunteers.forEach { volunteer ->
-                if (VolunteerActivityManager.isVolunteerActive(volunteer, jobsByVolunteer[volunteer.id])) {
-                    active++
-                } else {
-                    inactive++
-                }
-            }
-            Triple(volunteers.size, active, inactive)
-        }
-        
-        val totalPeople = occupancy.totalList
-        // Move expensive calculation to background if needed
-        val totalFreeDrinks = remember(volunteers, jobs, jobTypeConfigs, dateChangeOffsetHours) {
-            com.eventmanager.app.data.models.BenefitCalculator.calculateTotalFreeDrinks(
-                volunteers = volunteers,
-                jobs = jobs,
-                jobTypeConfigs = jobTypeConfigs,
-                offsetHours = dateChangeOffsetHours
-            )
-        }
-        
-        // Statistics Grid - 2 columns (always visible)
-        Column(
-            verticalArrangement = Arrangement.spacedBy(if (isPhone) 12.dp else 16.dp)
-        ) {
-            // Row 1: Permanent Guests, Total Volunteers
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(if (isPhone) 12.dp else 16.dp)
-            ) {
-                StatCardV2(
-                    title = context.getString(R.string.permanent_guests),
-                    value = permanentGuestCount.toString(),
-                    icon = Icons.Default.Person,
-                    modifier = Modifier.weight(1f).adminEntrance(1),
-                    isPhone = isPhone
-                )
-                
-                StatCardV2(
-                    title = context.getString(R.string.volunteers_total),
-                    value = totalVolunteers.toString(),
-                    icon = Icons.Default.Group,
-                    modifier = Modifier.weight(1f).adminEntrance(2),
-                    isPhone = isPhone
-                )
-            }
-            
-            // Row 2: Temporary guests (on guest list), Total People
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(if (isPhone) 12.dp else 16.dp)
-            ) {
-                StatCardV2(
-                    title = context.getString(R.string.filter_temporary_guests),
-                    value = temporaryGuestCount.toString(),
-                    icon = Icons.Default.Event,
-                    modifier = Modifier.weight(1f).adminEntrance(3),
-                    isPhone = isPhone
-                )
-                
-                StatCardV2(
-                    title = context.getString(R.string.total_people),
-                    value = totalPeople.toString(),
-                    icon = Icons.Default.Star,
-                    modifier = Modifier.weight(1f).adminEntrance(4),
-                    isPhone = isPhone
-                )
-            }
-            
-            // Row 3: Active Volunteers and Inactive Volunteers in same box
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(if (isPhone) 12.dp else 16.dp)
-            ) {
-                Card(
-                    modifier = Modifier
-                        .weight(1f)
-                        .adminEntrance(5)
-                        .height(if (isPhone) 140.dp else 160.dp),
-                    shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    elevation = CardDefaults.cardElevation(
-                        defaultElevation = 2.dp,
-                        pressedElevation = 6.dp
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(if (isPhone) 14.dp else 16.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Active Volunteers (Left)
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(if (isPhone) 36.dp else 44.dp)
-                                    .background(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(if (isPhone) 8.dp else 12.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(if (isPhone) 18.dp else 22.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                            
-                            Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 10.dp))
-                            
-                            Text(
-                                text = animatedCount(activeVolunteersCount.toDouble()).roundToInt().toString(),
-                                style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center
-                            )
-                            
-                            Spacer(modifier = Modifier.height(if (isPhone) 4.dp else 6.dp))
-                            
-                            Text(
-                                text = context.getString(R.string.active_volunteers),
-                                style = if (isPhone) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        
-                        // Divider
-                        VerticalDivider(
-                            modifier = Modifier
-                                .height(if (isPhone) 80.dp else 100.dp)
-                                .width(1.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        )
-                        
-                        // Inactive Volunteers (Right)
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(if (isPhone) 36.dp else 44.dp)
-                                    .background(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(if (isPhone) 8.dp else 12.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Warning,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(if (isPhone) 18.dp else 22.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                            
-                            Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 10.dp))
-                            
-                            Text(
-                                text = animatedCount(inactiveVolunteersCount.toDouble()).roundToInt().toString(),
-                                style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center
-                            )
-                            
-                            Spacer(modifier = Modifier.height(if (isPhone) 4.dp else 6.dp))
-                            
-                            Text(
-                                text = context.getString(R.string.inactive_volunteers),
-                                style = if (isPhone) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-            
-            // Row 4: Free Drinks Today
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(if (isPhone) 12.dp else 16.dp)
-            ) {
-                StatCardV2(
-                    title = context.getString(R.string.free_drinks_today),
-                    value = totalFreeDrinks.toString(),
-                    icon = Icons.Default.LocalBar,
-                    modifier = Modifier.weight(1f).adminEntrance(6),
-                    isPhone = isPhone,
-                    onTripleTap = { 
-                        // Only show animation if seasonal fun is enabled
-                        if (seasonalFunEnabled) {
-                            showBeerAnimation = true
-                        }
-                    }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-
-        Box(Modifier.adminEntrance(7)) { LogoutCard(isPhone = isPhone, onLogout = onLogout) }
-
-        Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-        
-        // People Counter Component - only show if enabled
-        if (isPeopleCounterVisible) {
-            Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-            viewModel?.let { vm ->
-                Box(Modifier.adminEntrance(8)) { PeopleCounter(isPhone = isPhone, viewModel = vm) }
-            }
-        }
-
-        val dashboardPosEnabled = viewModel?.let { it.enabledSpaces.collectAsState().value.pos } ?: true
-        if (dashboardPosEnabled) {
-            Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-            Box(Modifier.adminEntrance(10)) {
-                PosAccountingReportEntryCard(
-                    onClick = onOpenPosReport,
-                    isPhone = isPhone,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-        Box(Modifier.adminEntrance(11)) {
-            GuestListPdfEntryCard(
-                onClick = onOpenGuestListPdf,
-                isPhone = isPhone,
-            )
-        }
-        
-        // Stats Graphs Panel - only show if statistics are enabled
-        if (isStatisticsVisible) {
-            Spacer(modifier = Modifier.height(if (isPhone) 16.dp else 24.dp))
-            StatsGraphsPanel(
-                platformContext = platformContext,
-                guests = guests,
-                volunteers = volunteers,
-                jobs = jobs,
-                venues = venues,
-                jobTypeConfigs = jobTypeConfigs,
-                isPhone = isPhone,
-                accountTransfers = viewModel?.let { it.accountTransfers.collectAsState().value } ?: emptyList(),
-                salesSheetItems = viewModel?.let { it.salesSheetItems.collectAsState().value } ?: emptyList(),
-                showPos = dashboardPosEnabled,
-            )
-        }
-        
-        // Bottom padding to ensure content is not cut off by navigation bar or sync widget
-        Spacer(modifier = Modifier.height(if (isPhone) 80.dp else 100.dp))
-        }
-        
-        // Beer Animation Overlay (only if seasonal fun is enabled)
-        if (showBeerAnimation && seasonalFunEnabled) {
-            BeerAnimation(
-                enabled = true,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    }
-}
-
-@Composable
-fun StatCardV2(
-    title: String,
-    value: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    emoji: String? = null,
-    modifier: Modifier = Modifier,
-    isPhone: Boolean = !isTablet(),
-    onTripleTap: (() -> Unit)? = null
-) {
-    // Triple tap detection
-    var tapCount by remember { mutableStateOf(0) }
-    var lastTapTime by remember { mutableStateOf(0L) }
-    
-    // Reset tap count after timeout
-    LaunchedEffect(tapCount, lastTapTime) {
-        if (tapCount > 0 && tapCount < 3) {
-            kotlinx.coroutines.delay(500)
-            val currentTime = System.currentTimeMillis()
-            if (currentTime - lastTapTime >= 500) {
-                tapCount = 0
-            }
-        }
-    }
-    
-    Card(
-        modifier = modifier
-            .height(if (isPhone) 140.dp else 160.dp)
-            .then(
-                if (onTripleTap != null) {
-                    Modifier.pointerInput(Unit) {
-                        detectTapGestures { _ ->
-                            val currentTime = System.currentTimeMillis()
-                            if (currentTime - lastTapTime < 500) { // Within 500ms of last tap
-                                tapCount++
-                                if (tapCount >= 3) {
-                                    onTripleTap()
-                                    tapCount = 0
-                                }
-                            } else {
-                                tapCount = 1
-                            }
-                            lastTapTime = currentTime
-                        }
-                    }
-                } else {
-                    Modifier
-                }
-            ),
-        shape = RoundedCornerShape(if (isPhone) 12.dp else 16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp,
-            pressedElevation = 6.dp
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(if (isPhone) 14.dp else 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            // Icon or Emoji with background
-            Box(
-                modifier = Modifier
-                    .size(if (isPhone) 36.dp else 44.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(if (isPhone) 8.dp else 12.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (emoji != null) {
-                    Text(
-                        text = emoji,
-                        style = if (isPhone) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                        fontSize = if (isPhone) 18.sp else 22.sp // icon glyph
-                    )
-                } else if (icon != null) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(if (isPhone) 18.dp else 22.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(if (isPhone) 8.dp else 10.dp))
-            
-            // Large value text: a count counts up from zero, then glides to new values.
-            val number = value.toIntOrNull()
-            val counted = animatedCount((number ?: 0).toDouble())
-            Text(
-                text = if (number != null) counted.roundToInt().toString() else value,
-                style = if (isPhone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-            
-            Spacer(modifier = Modifier.height(if (isPhone) 4.dp else 6.dp))
-            
-            // Title text - wrapped to handle long titles
-            Text(
-                text = title,
-                style = if (isPhone) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
 }
 
 // Wrapper composables that connect screens to ViewModel
