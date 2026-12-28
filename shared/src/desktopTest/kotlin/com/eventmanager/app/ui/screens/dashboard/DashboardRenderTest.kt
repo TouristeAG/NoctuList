@@ -106,7 +106,7 @@ class DashboardRenderTest {
                                         data, recentSales(transfers, today, offset), 412.5, "CHF", "23:42", "Prochain jour à 06:00", reviews, TodayActions(),
                                         creditDays = dailyCredits(transfers, today, offset), phoneColumn = form != DashboardForm.Desktop, phone = phone,
                                     ) {
-                                        DashboardCard(it) { CounterBoard(CounterBoardState(venues, venues[0], priority = true, canEdit = true), CounterBoardActions(), HomeSize.Desktop, framed = false) }
+                                        DashboardCard(it) { CounterBoard(CounterBoardState(venues, venues[0], priority = true, canEdit = true), CounterBoardActions(), if (phone) HomeSize.Phone else HomeSize.Desktop, framed = false) }
                                     }
                                 },
                                 statistics = {

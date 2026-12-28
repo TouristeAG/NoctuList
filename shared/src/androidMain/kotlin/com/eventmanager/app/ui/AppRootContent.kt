@@ -2103,19 +2103,29 @@ fun DashboardScreenWithViewModel(
         onOpenGuestListPdf = onOpenGuestListPdf,
         form = if (isTablet()) com.eventmanager.app.ui.screens.dashboard.DashboardForm.Tablet
         else com.eventmanager.app.ui.screens.dashboard.DashboardForm.Phone,
+        // Tablet header row: org switcher and log out. The dashboard was the only way back to the
+        // home screen on Android, besides the back gesture.
         extraActions = {
             FirebaseOrgSwitcher(
                 viewModel = viewModel,
                 placement = FirebaseOrgSwitcherPlacement.DashboardClockRow,
                 onAdminRequireReauth = onAdminRequireReauth,
             )
-            // The dashboard was the only way back to the home screen on Android, besides the back gesture.
             com.eventmanager.app.ui.components.admin.AdminHeaderAction(
                 Icons.AutoMirrored.Filled.ExitToApp,
                 org.jetbrains.compose.resources.stringResource(com.eventmanager.app.resources.Res.string.settings_logout),
                 onClick = onLogout,
             )
         },
+        // Phone: log out in the "more" menu, the org switcher on its own line when there are several orgs.
+        onLogout = onLogout,
+        phoneOrgSwitcher = if (isFirebaseOrgSwitcherVisible(viewModel)) ({
+            FirebaseOrgSwitcher(
+                viewModel = viewModel,
+                placement = FirebaseOrgSwitcherPlacement.DashboardClockRow,
+                onAdminRequireReauth = onAdminRequireReauth,
+            )
+        }) else null,
     )
 }
 

@@ -16,6 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -80,7 +82,9 @@ internal enum class DashboardForm { Desktop, Tablet, Phone }
 /**
  * The admin dashboard of every app: what is happening today, and every statistic. It draws no
  * background, so the animated one of the admin area shows between the cards. [extraActions] are
- * header items of one platform only (the Android org switcher and log out).
+ * header items of one platform only (the Android tablet org switcher and log out). On a phone the
+ * header keeps only the bell and a "more" menu (PDF, [onLogout]); [phoneOrgSwitcher] gets its own
+ * line under the title.
  */
 @Composable
 internal fun AdminDashboardScreen(
@@ -97,6 +101,8 @@ internal fun AdminDashboardScreen(
     onOpenGuestListPdf: () -> Unit,
     form: DashboardForm = DashboardForm.Desktop,
     extraActions: @Composable RowScope.() -> Unit = {},
+    onLogout: (() -> Unit)? = null,
+    phoneOrgSwitcher: (@Composable () -> Unit)? = null,
 ) {
     val phone = form == DashboardForm.Phone
     val padding = pagePadding(form)
@@ -152,6 +158,8 @@ internal fun AdminDashboardScreen(
                 onOpenGuestListPdf = onOpenGuestListPdf,
                 form = form,
                 extraActions = extraActions,
+                onLogout = onLogout,
+                phoneOrgSwitcher = phoneOrgSwitcher,
                 announcements = { com.eventmanager.app.ui.components.announcements.SpaceAnnouncementBell(viewModel, com.eventmanager.app.data.announcements.AnnouncementSpace.ADMIN, size = 44.dp) },
                 today = {
                     data?.let { ready ->
@@ -238,6 +246,8 @@ internal fun DashboardFrame(
     startOnStats: Boolean = false,
     form: DashboardForm = DashboardForm.Desktop,
     extraActions: @Composable RowScope.() -> Unit = {},
+    onLogout: (() -> Unit)? = null,
+    phoneOrgSwitcher: (@Composable () -> Unit)? = null,
     today: @Composable () -> Unit,
     statistics: @Composable () -> Unit,
 ) {
@@ -248,15 +258,20 @@ internal fun DashboardFrame(
     val pages = listOf(false to stringResource(Res.string.dashboard_tab_today), true to stringResource(Res.string.dashboard_tab_stats))
     Column(Modifier.fillMaxSize()) {
         if (form == DashboardForm.Phone) {
-            // Phone: title and round actions on top, the two pages on a full width switch under them.
+            // Phone: the title keeps the first row with only the bell and a "more" menu; the org
+            // switcher gets its own line, then the two pages on a full width switch.
+            val below: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? =
+                if (showStats || phoneOrgSwitcher != null) ({
+                    phoneOrgSwitcher?.invoke()
+                    if (showStats) MainSwitch(pages, onStats, { stats = it }, modifier = Modifier.fillMaxWidth(), segmentWidth = null)
+                }) else null
             AdminPhoneHeader(
                 title = stringResource(Res.string.dashboard_title),
                 actions = {
-                    extraActions()
-                    PdfButton(showPos, onOpenGuestListPdf, onOpenPosReport, round = true)
                     announcements()
+                    PhoneMoreButton(showPos, onOpenGuestListPdf, onOpenPosReport, onLogout)
                 },
-                below = if (showStats) ({ MainSwitch(pages, onStats, { stats = it }, modifier = Modifier.fillMaxWidth(), segmentWidth = null) }) else null,
+                below = below,
             )
             Spacer(Modifier.height(8.dp))
         } else {
@@ -280,6 +295,35 @@ internal fun DashboardFrame(
                     today()
                     // Ends above the QR button at the bottom left.
                     Spacer(Modifier.height(com.eventmanager.app.ui.components.admin.adminBottomPadding(12.dp)))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The "more" button of the phone header: "Créer un PDF" (straight to the Guest-List PDF, or to the
+ * Guest-List / POS choice when the POS is on) and "Se déconnecter".
+ */
+@Composable
+private fun PhoneMoreButton(showPos: Boolean, onGuestList: () -> Unit, onPos: () -> Unit, onLogout: (() -> Unit)?) {
+    var open by remember { mutableStateOf(false) }
+    var pdfChoice by remember { mutableStateOf(false) }
+    val close: () -> Unit = { open = false; pdfChoice = false }
+    Box {
+        AdminHeaderAction(Icons.Default.MoreVert, stringResource(Res.string.settings_more_options_cd), onClick = { open = true })
+        AdminMenu(expanded = open, onDismissRequest = close) {
+            if (pdfChoice) {
+                AdminMenuItem(text = stringResource(Res.string.dashboard_guest_list), onClick = { close(); onGuestList() }, icon = Icons.Outlined.Groups)
+                AdminMenuItem(text = stringResource(Res.string.pos_report_title), onClick = { close(); onPos() }, icon = Icons.Outlined.PointOfSale)
+            } else {
+                AdminMenuItem(
+                    text = stringResource(Res.string.dashboard_create_pdf),
+                    onClick = { if (showPos) pdfChoice = true else { close(); onGuestList() } },
+                    icon = Icons.Default.PictureAsPdf,
+                )
+                if (onLogout != null) {
+                    AdminMenuItem(text = stringResource(Res.string.settings_logout), onClick = { close(); onLogout() }, icon = Icons.AutoMirrored.Filled.ExitToApp, danger = true)
                 }
             }
         }
