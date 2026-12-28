@@ -58,6 +58,17 @@ import java.time.ZoneId
  * Tonight from the record, every figure in people: [people] came in out of [onList] expected (each list
  * row with its allowed companions). A side is never shown above its total: walk-ins raise the total.
  */
+data class BilleterieEntriesFigures(
+    val people: Int,
+    val onList: Int,
+    val volunteersIn: Int,
+    val volunteers: Int,
+    val permanentIn: Int,
+    val permanent: Int,
+    val temporaryIn: Int,
+    val temporary: Int,
+)
+
 /** Entries of tonight's night key, newest first. */
 fun billeterieEntriesOfTonight(entries: List<EntryRecord>, today: LocalDate): List<EntryRecord> {
     val day = today.toString()
