@@ -4729,8 +4729,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="stats_entries_via">Modus introitus</string>
     <string name="stats_entries_via_info">Quomodo quisque ad portam inventus est, omnibus introitibus.</string>
     <string name="stats_entries_regulars_info">Decem homines qui plurimis noctibus venerunt.</string>
-    <string name="stats_entries_presence">Ratio praesentiae</string>
-    <string name="stats_entries_presence_info">Pars hominum indicis hospitum qui singulis noctibus intraverunt. Index hodiernus est; temporarii in sua nocte manent.</string>
+    <string name="stats_entries_temporary_presence">Praesentia indicum temporariorum</string>
+    <string name="stats_entries_temporary_presence_info">Singulis noctibus, hospites temporarii qui intraverunt ex iis qui ad eam noctem invitati sunt. Noctes sine indice temporario omittuntur.</string>
     <string name="stats_entries_empty">Nullus introitus hoc tempore.</string>
     <string name="stats_entries_failed">Introitus onerari non potuerunt.</string>
     <string name="stats_entries_people">%1$d homines</string>

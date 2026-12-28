@@ -4729,8 +4729,8 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="stats_entries_via">प्रवेश का तरीका</string>
     <string name="stats_entries_via_info">प्रवेश पर हर व्यक्ति को कैसे पाया गया, सभी प्रवेशों पर।</string>
     <string name="stats_entries_regulars_info">अवधि में सबसे अधिक रातें आए 10 लोग।</string>
-    <string name="stats_entries_presence">उपस्थिति दर</string>
-    <string name="stats_entries_presence_info">हर रात अतिथि सूची के कितने लोग अंदर आए। सूची आज की है; अस्थायी अतिथि अपनी रात पर रहते हैं।</string>
+    <string name="stats_entries_temporary_presence">अस्थायी सूचियों की उपस्थिति</string>
+    <string name="stats_entries_temporary_presence_info">हर रात, उस रात के लिए आमंत्रित अस्थायी अतिथियों में से कितने अंदर आए। बिना अस्थायी सूची वाली रातें नहीं दिखाई जातीं।</string>
     <string name="stats_entries_empty">इस अवधि में कोई प्रवेश नहीं।</string>
     <string name="stats_entries_failed">प्रवेश लोड नहीं हो सके।</string>
     <string name="stats_entries_people">%1$d लोग</string>

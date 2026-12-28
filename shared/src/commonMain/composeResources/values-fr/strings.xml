@@ -4747,8 +4747,8 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="stats_entries_via">Moyen d'entrée</string>
     <string name="stats_entries_via_info">Comment chaque personne a été trouvée à l'entrée, sur tous les passages.</string>
     <string name="stats_entries_regulars_info">Les 10 personnes venues le plus de soirées sur la période.</string>
-    <string name="stats_entries_presence">Taux de présence</string>
-    <string name="stats_entries_presence_info">Part des personnes de la Guest List entrées chaque soirée. La liste est celle d'aujourd'hui, les temporaires restent sur leur soirée.</string>
+    <string name="stats_entries_temporary_presence">Présence des listes temporaires</string>
+    <string name="stats_entries_temporary_presence_info">Par soirée, les invité·e·s temporaires entré·e·s sur celles et ceux invité·e·s pour cette soirée. Les soirées sans liste temporaire ne sont pas affichées.</string>
     <string name="stats_entries_empty">Aucune entrée sur cette période.</string>
     <string name="stats_entries_failed">Les entrées n'ont pas pu être chargées.</string>
     <string name="stats_entries_people">%1$d personnes</string>

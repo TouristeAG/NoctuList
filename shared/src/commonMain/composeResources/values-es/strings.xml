@@ -4724,8 +4724,8 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="stats_entries_via">Medio de entrada</string>
     <string name="stats_entries_via_info">Cómo se encontró a cada persona en la entrada, en todos los pasos.</string>
     <string name="stats_entries_regulars_info">Las 10 personas que vinieron más noches en el periodo.</string>
-    <string name="stats_entries_presence">Tasa de asistencia</string>
-    <string name="stats_entries_presence_info">Parte de las personas de la Guest List que entraron cada noche. La lista es la de hoy; los temporales quedan en su noche.</string>
+    <string name="stats_entries_temporary_presence">Asistencia de las listas temporales</string>
+    <string name="stats_entries_temporary_presence_info">Por noche, los invitados temporales que entraron sobre los invitados para esa noche. Las noches sin lista temporal no se muestran.</string>
     <string name="stats_entries_empty">Ninguna entrada en este periodo.</string>
     <string name="stats_entries_failed">No se pudieron cargar las entradas.</string>
     <string name="stats_entries_people">%1$d personas</string>

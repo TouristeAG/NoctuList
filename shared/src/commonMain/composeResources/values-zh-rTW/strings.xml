@@ -4724,8 +4724,8 @@
     <string name="stats_entries_via">入場方式</string>
     <string name="stats_entries_via_info">在入口處如何找到每個人，統計所有進入。</string>
     <string name="stats_entries_regulars_info">本期間內來的晚上最多的 10 人。</string>
-    <string name="stats_entries_presence">到場率</string>
-    <string name="stats_entries_presence_info">每晚賓客名單上已入場的人所佔比例。名單為今天的名單；臨時賓客依其當晚計算。</string>
+    <string name="stats_entries_temporary_presence">臨時名單到場率</string>
+    <string name="stats_entries_temporary_presence_info">每晚，當晚受邀的臨時賓客中已入場的人數。沒有臨時名單的晚上不顯示。</string>
     <string name="stats_entries_empty">本期間沒有入場紀錄。</string>
     <string name="stats_entries_failed">無法載入入場紀錄。</string>
     <string name="stats_entries_people">%1$d 人</string>

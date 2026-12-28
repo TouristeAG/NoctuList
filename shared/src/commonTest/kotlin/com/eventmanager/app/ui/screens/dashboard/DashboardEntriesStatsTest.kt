@@ -121,30 +121,45 @@ class DashboardEntriesStatsTest {
         assertEquals("Léa Martin", s.regulars.single().name)
     }
 
+    private fun temporary(id: String, day: LocalDate, validated: Boolean = false) = Guest(
+        nanoId = id, name = "Temp $id", invitations = 1, venueName = "Groove", isTemporaryGuest = true,
+        temporaryEventDate = day.atTime(21, 0).atZone(zone).toInstant().toEpochMilli(),
+        temporaryEntryValidatedAt = if (validated) 1L else 0L,
+    )
+
     @Test
-    fun presenceIsTheListedPeopleInOutOfTheList() {
+    fun temporaryPresenceIsWhoCameInOutOfWhoWasInvitedThatNight() {
         val guests = listOf(
+            temporary("t1", night),
+            temporary("t2", night),
+            temporary("t3", night, validated = true),
+            temporary("t4", night),
+            temporary("t5", night.minusDays(2)),
+            temporary("old", night.minusDays(40), validated = true),
             Guest(nanoId = "g1", name = "Ana", invitations = 1, venueName = "Groove"),
-            Guest(nanoId = "g2", name = "Tom", invitations = 1, venueName = "Groove"),
         )
         val s = stats(
             listOf(
+                entry(night, EntryKind.TEMPORARY_GUEST, "t1", people = 2),
+                entry(night, EntryKind.TEMPORARY_GUEST, "t1", people = 2, repeat = true),
+                // An entry on another night does not count for this one.
+                entry(night.minusDays(1), EntryKind.TEMPORARY_GUEST, "t2"),
                 entry(night, EntryKind.PERMANENT_GUEST, "g1", people = 2),
-                entry(night, EntryKind.PERMANENT_GUEST, "g1", people = 2, repeat = true),
-                entry(night, EntryKind.PERMANENT_GUEST, "walk-in", people = 5),
             ),
             guests,
         )
-        val p = s.presence.single()
-        assertEquals(night, p.day)
-        assertEquals(2, p.entered)
-        assertEquals(4, p.expected)
-        assertEquals(50f, p.percent)
+        assertEquals(listOf(night.minusDays(2), night), s.presence.map { it.day })
+        val tonight = s.presence.last()
+        assertEquals(2, tonight.entered)
+        assertEquals(4, tonight.expected)
+        assertEquals(50f, tonight.percent)
+        assertEquals(0, s.presence.first().entered)
+        assertEquals(1, s.presence.first().expected)
     }
 
     @Test
-    fun presenceSkipsNightsWithAnEmptyList() {
-        val s = stats(listOf(entry(night, EntryKind.VOLUNTEER, "v1")))
+    fun temporaryPresenceSkipsNightsWithoutATemporaryList() {
+        val s = stats(listOf(entry(night, EntryKind.VOLUNTEER, "v1")), listOf(Guest(nanoId = "g1", name = "Ana", invitations = 1, venueName = "Groove")))
         assertTrue(s.presence.isEmpty())
     }
 

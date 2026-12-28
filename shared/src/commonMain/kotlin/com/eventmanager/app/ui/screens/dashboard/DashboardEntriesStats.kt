@@ -7,7 +7,8 @@ import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.utils.PosDashboardStats
 import com.eventmanager.app.data.utils.PosHourPoint
 import com.eventmanager.app.ui.components.TimePeriod
-import com.eventmanager.app.ui.screens.billetterie.billeterieEntriesFigures
+import com.eventmanager.app.data.entries.entryPersonId
+import com.eventmanager.app.data.models.temporaryEntryValidated
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -45,7 +46,7 @@ internal data class EntriesBucket(val start: LocalDate, val people: Map<EntryGro
 /** One of the "Habitué·e·s": [nights] with an entry in the period. */
 internal data class EntriesRegular(val personId: String, val name: String, val nights: Int)
 
-/** One night of "Taux de présence": [entered] people of the Guest List out of [expected]. */
+/** One night of "Présence des listes temporaires": [entered] temporary guests of that night out of the [expected] invited. */
 internal data class EntriesPresence(val day: LocalDate, val entered: Int, val expected: Int) {
     val percent: Float get() = if (expected <= 0) 0f else (entered * 100f / expected).coerceIn(0f, 100f)
 }
@@ -91,8 +92,8 @@ private fun nextBucket(start: LocalDate, step: EntriesStep): LocalDate = when (s
 }
 
 /**
- * Every figure of the section. [entries] are those of the nights [from] to [to]; [guests] is the
- * Guest List as the app has it now (temporaries keep their own night), used for "Taux de présence".
+ * Every figure of the section. [entries] are those of the nights [from] to [to]. From [guests] only
+ * the temporary guests are used: each is dated on its own night, so their presence is true history.
  */
 internal fun computeEntriesStats(
     entries: List<EntryRecord>,
@@ -146,11 +147,22 @@ internal fun computeEntriesStats(
         .sortedWith(compareByDescending<EntriesRegular> { it.nights }.thenBy { it.name.lowercase() })
         .take(10)
 
-    // Taux de présence: the people of the list who came in, out of the list, night by night (same count as "Ce soir").
-    val presence = byDay.groupBy({ it.first }, { it.second }).toSortedMap().mapNotNull { (day, list) ->
-        val figures = billeterieEntriesFigures(guests, list, zone, day, onlyListed = true)
-        if (figures.onList <= 0) null else EntriesPresence(day, figures.people, figures.onList)
-    }
+    // Présence des listes temporaires: per night, the temporary guests invited for it and those who came in
+    // (a TEMPORARY entry that night, or validated by an old app version). Nights without a temporary list are left out.
+    val temporaryIn = byDay.asSequence()
+        .filter { it.second.kind == EntryKind.TEMPORARY_GUEST && it.second.personId.isNotBlank() }
+        .map { it.first to it.second.personId }
+        .toSet()
+    val presence = guests.asSequence()
+        .filter { it.isTemporaryGuest }
+        .mapNotNull { g -> g.temporaryEventDate?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }?.let { it to g } }
+        .filter { (day, _) -> !day.isBefore(from) && !day.isAfter(to) }
+        .groupBy({ it.first }, { it.second })
+        .toSortedMap()
+        .map { (day, list) ->
+            val entered = list.count { g -> g.temporaryEntryValidated || (day to entryPersonId(g, null)) in temporaryIn }
+            EntriesPresence(day, entered, list.size)
+        }
 
     return EntriesStats(byDay.size, byDay.map { it.first }.distinct().size, step, buckets, hours, via, regulars, presence)
 }

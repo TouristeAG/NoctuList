@@ -57,7 +57,6 @@ import com.eventmanager.app.ui.components.GraphExportBridge
 import com.eventmanager.app.ui.components.GraphLoadingPlaceholder
 import com.eventmanager.app.ui.components.GraphExportType
 import com.eventmanager.app.ui.components.GraphSeriesExport
-import com.eventmanager.app.ui.components.LocalStatsLook
 import com.eventmanager.app.ui.components.PieSlice
 import com.eventmanager.app.ui.components.PosHighlightCard
 import com.eventmanager.app.ui.components.SlicePalette
@@ -122,7 +121,7 @@ internal fun entriesChapters(load: EntriesLoad, isPhone: Boolean, now: Long): Li
                         }
                     },
                     Chapter(Res.string.stats_entries_toc_regulars) { EntriesRegularsCard(stats, isPhone) },
-                )
+                ).filter { it.title.key != Res.string.stats_entries_toc_regulars.key || stats.regulars.isNotEmpty() }
             }
         }
     }
@@ -268,13 +267,13 @@ private fun EntriesNightsCard(stats: EntriesStats, isPhone: Boolean, now: Long) 
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.End,
                 ) {
-                    listOf(maxTotal, maxTotal / 2, 0).forEach {
-                        Text("$it", style = MaterialTheme.typography.labelSmall, color = statsAxisColor(), fontSize = statsAxisFont(), maxLines = 1)
+                    listOf(maxTotal.toString(), if (maxTotal % 2 == 0) "${maxTotal / 2}" else "", "0").forEach {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = statsAxisColor(), fontSize = statsAxisFont(), maxLines = 1)
                     }
                 }
                 val gap = if (buckets.size > 20) 2.dp else 5.dp
                 Row(
-                    Modifier.weight(1f).fillMaxHeight().pointerInput(buckets.size) {
+                    Modifier.weight(1f).fillMaxHeight().pointerInput(buckets) {
                         awaitPointerEventScope {
                             while (true) {
                                 val event = awaitPointerEvent()
@@ -346,11 +345,11 @@ private fun BarDates(labels: List<String>, modifier: Modifier) {
     }
 }
 
-/** Taux de présence: a line of one point per night; a single night is shown as its figure. */
+/** Présence des listes temporaires: a line of one point per night; a single night is shown as its figure. */
 @Composable
 private fun EntriesPresenceCard(stats: EntriesStats, isPhone: Boolean, now: Long) {
-    val title = stringResource(Res.string.stats_entries_presence)
-    val description = stringResource(Res.string.stats_entries_presence_info)
+    val title = stringResource(Res.string.stats_entries_temporary_presence)
+    val description = stringResource(Res.string.stats_entries_temporary_presence_info)
     val presence = stats.presence
     if (presence.isEmpty()) return
     if (presence.size == 1) {
