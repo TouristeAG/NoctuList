@@ -1,5 +1,6 @@
 package com.eventmanager.app.ui.screens
 
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import com.eventmanager.app.data.models.RankNames
 import com.eventmanager.app.platform.LocalPlatformContext
 import com.eventmanager.app.resources.Res

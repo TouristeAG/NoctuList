@@ -1,6 +1,7 @@
 package com.eventmanager.app.ui.screens.shifts
 
 import com.eventmanager.app.data.models.fullName
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import com.eventmanager.app.ui.components.admin.adminCardColor
 import com.eventmanager.app.ui.components.admin.animatedProgress
 import androidx.compose.foundation.background
@@ -307,16 +308,19 @@ internal fun <T> PickerField(
     }
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }, modifier = modifier) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            label = if (dense) null else ({ Text(label) }),
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
-            textStyle = if (dense) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.menuAnchor().fillMaxWidth().semantics { contentDescription = label },
-        )
+        Box {
+            OutlinedTextField(
+                value = value,
+                onValueChange = {},
+                readOnly = true,
+                singleLine = true,
+                label = if (dense) null else ({ Text(label) }),
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
+                textStyle = if (dense) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.menuAnchor().fillMaxWidth().semantics { contentDescription = label },
+            )
+            AdminDropdownTapArea { open = !open }
+        }
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
                 DropdownMenuItem(text = { Text(optionLabel(option)) }, onClick = { onPick(option); open = false })

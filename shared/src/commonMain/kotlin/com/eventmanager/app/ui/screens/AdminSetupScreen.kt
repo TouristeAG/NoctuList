@@ -3,6 +3,7 @@ package com.eventmanager.app.ui.screens
 import com.eventmanager.app.ui.components.admin.noContentTransform
 import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.data.models.fullName
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -674,15 +675,18 @@ private fun AdminVolunteerFormPage(
             onExpandedChange = { expandedGender = !expandedGender },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            OutlinedTextField(
-                value = selectedGender?.let { genderDisplayLabel(it) }.orEmpty(),
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(Res.string.gender)) },
-                placeholder = { Text(stringResource(Res.string.select_gender)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGender) },
-                modifier = Modifier.fillMaxWidth().menuAnchor(),
-            )
+            Box {
+                OutlinedTextField(
+                    value = selectedGender?.let { genderDisplayLabel(it) }.orEmpty(),
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(Res.string.gender)) },
+                    placeholder = { Text(stringResource(Res.string.select_gender)) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGender) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                )
+                AdminDropdownTapArea { expandedGender = !expandedGender }
+            }
             ExposedDropdownMenu(
                 expanded = expandedGender,
                 onDismissRequest = { expandedGender = false },

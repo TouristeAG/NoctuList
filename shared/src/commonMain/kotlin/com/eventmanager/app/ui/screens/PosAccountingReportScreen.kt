@@ -34,6 +34,7 @@ import com.eventmanager.app.ui.components.reportpage.ReportSwitchRow
 import com.eventmanager.app.data.utils.DateTimeUtils
 import java.util.Locale
 import kotlin.math.abs
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column

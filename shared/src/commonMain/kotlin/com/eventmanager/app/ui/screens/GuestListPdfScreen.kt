@@ -33,6 +33,7 @@ import com.eventmanager.app.ui.components.reportpage.ReportChoiceRow
 import com.eventmanager.app.ui.components.reportpage.ReportFieldButton
 import com.eventmanager.app.ui.components.reportpage.ReportPageScaffold
 import com.eventmanager.app.ui.components.reportpage.ReportSwitchRow
+import com.eventmanager.app.ui.components.admin.AdminDropdownTapArea
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
