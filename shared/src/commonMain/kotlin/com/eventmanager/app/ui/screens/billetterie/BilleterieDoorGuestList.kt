@@ -912,21 +912,38 @@ fun ColumnScope.BilleterieFiche(
     // A volunteer already in can let friends in, one single entry each.
     val friendGroup = uniqueGroups.filter { it.jobs.isNotEmpty() }.minByOrNull { it.invites }
     val canAddFriend = state == FicheState.Entered && volunteer != null && onFriendEntry != null && friendGroup != null
+    // Writes paused by the update lock: no entry action is offered, the update message is shown instead.
+    val writesPaused = billeterieWritesPaused()
+    val entryActionBlocked = writesPaused && (
+        state == FicheState.Unique ||
+            (state == FicheState.Pending && guest != null) ||
+            (state == FicheState.Granted && onMarkEntered != null) ||
+            canAddFriend
+        )
     // One friend at a time: the button waits until the spent entry shows in the entries left (the
-    // spend is asynchronous), so a double tap never spends two. Only a real spend adds a line; if
-    // nothing changes (no entry could be spent), the button comes back after a few seconds.
+    // spend is asynchronous), so a double tap never spends two. Only a real spend adds a line, and
+    // exactly one: the spend is cleared as soon as it is seen, so a later change of the entries left
+    // (another door, a second emission) adds nothing. If nothing changes (no entry could be spent),
+    // the button comes back after a few seconds.
     var friendSpendFrom by remember(subject.key) { mutableStateOf<Int?>(null) }
+    var friendLocked by remember(subject.key) { mutableStateOf(false) }
     val latestFriendSpent by androidx.compose.runtime.rememberUpdatedState(onFriendSpent)
     LaunchedEffect(uniqueLeft, friendSpendFrom) {
         val from = friendSpendFrom ?: return@LaunchedEffect
         if (uniqueLeft < from) {
-            latestFriendSpent()
-            // The local write can show before a second tap of a double tap lands: stay locked a moment.
-            kotlinx.coroutines.delay(1_000)
             friendSpendFrom = null
+            latestFriendSpent()
         } else {
             kotlinx.coroutines.delay(5_000)
             friendSpendFrom = null
+            friendLocked = false
+        }
+    }
+    // The local write can show before a second tap of a double tap lands: stay locked a moment.
+    LaunchedEffect(friendLocked, friendSpendFrom) {
+        if (friendLocked && friendSpendFrom == null) {
+            kotlinx.coroutines.delay(1_000)
+            friendLocked = false
         }
     }
     val chips: List<String> = when {
@@ -1017,7 +1034,7 @@ fun ColumnScope.BilleterieFiche(
             }
         }
 
-        if (state == FicheState.Unique) {
+        if (state == FicheState.Unique && !writesPaused) {
             androidx.compose.runtime.key(subject.key) {
                 BilleterieUniqueEntryBox(
                     groups = uniqueGroups,
@@ -1030,7 +1047,11 @@ fun ColumnScope.BilleterieFiche(
     }
     // Each control is keyed on the person, so another fiche never inherits a used swipe. Once the
     // person is in, the fiche shows the "Entré·e à" banner instead: a second pass is a new scan.
-    if (state == FicheState.Pending && guest != null) {
+    if (entryActionBlocked) {
+        Spacer(Modifier.height(16.dp))
+        BilleterieWritesPausedNote(onDark = false)
+    }
+    if (state == FicheState.Pending && guest != null && !writesPaused) {
         Spacer(Modifier.height(16.dp))
         androidx.compose.runtime.key(subject.key) {
             EntryConfirmControl(
@@ -1040,7 +1061,7 @@ fun ColumnScope.BilleterieFiche(
             )
         }
     }
-    if (state == FicheState.Granted && onMarkEntered != null) {
+    if (state == FicheState.Granted && onMarkEntered != null && !writesPaused) {
         Spacer(Modifier.height(16.dp))
         androidx.compose.runtime.key(subject.key) {
             EntryConfirmControl(
@@ -1051,10 +1072,11 @@ fun ColumnScope.BilleterieFiche(
             )
         }
     }
-    if (canAddFriend) {
+    if (canAddFriend && !writesPaused) {
         Spacer(Modifier.height(16.dp))
-        AddFriendButton(enabled = friendSpendFrom == null) {
-            if (friendSpendFrom == null) {
+        AddFriendButton(enabled = !friendLocked) {
+            if (!friendLocked) {
+                friendLocked = true
                 friendSpendFrom = uniqueLeft
                 onFriendEntry!!(friendGroup!!.jobs.first(), friendGroup.invites)
             }

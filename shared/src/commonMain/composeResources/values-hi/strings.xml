@@ -4435,6 +4435,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="billetterie_entry_tonight_venue">स्थान: %1$s</string>
     <string name="billetterie_validated_at">%1$s पर मान्य</string>
     <string name="billetterie_already_entered_at">%1$s पर पहले ही प्रवेश किया</string>
+    <string name="billetterie_let_in_again">प्रवेश खर्च किए बिना फिर से अंदर जाने दें</string>
     <string name="billetterie_mark_entered">प्रवेश हुआ चिह्नित करें</string>
     <string name="billetterie_already_used_text">इनका प्रवेश पहले ही उपयोग हो चुका है।</string>
     <string name="billetterie_keeps">बनी रहती है: %1$s</string>
@@ -4734,6 +4735,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="stats_entries_empty">इस अवधि में कोई प्रवेश नहीं।</string>
     <string name="stats_entries_failed">प्रवेश लोड नहीं हो सके।</string>
     <string name="stats_entries_people">%1$d लोग</string>
+    <string name="stats_entries_people_one">1 व्यक्ति</string>
     <string name="stats_entries_friends">मित्र</string>
     <string name="stats_entries_via_qr">QR</string>
     <string name="stats_entries_via_nfc">NFC कार्ड</string>

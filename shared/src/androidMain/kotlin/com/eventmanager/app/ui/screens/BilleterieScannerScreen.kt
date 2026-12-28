@@ -26,6 +26,7 @@ import androidx.core.content.ContextCompat
 import com.eventmanager.app.R
 import com.eventmanager.app.data.models.*
 import com.eventmanager.app.ui.screens.billetterie.recordGrantedVerdict
+import com.eventmanager.app.ui.screens.billetterie.recordRepeatEntry
 import com.eventmanager.app.data.nfc.NfcUid
 import com.eventmanager.app.data.security.crypto.SensitiveFieldCodec
 import com.eventmanager.app.data.sync.settingsManagerFor
@@ -130,9 +131,10 @@ actual fun BilleterieScannerScreen(
                         }
                     }
                     hasFutureEntries -> {
-                        scanResult = BilleterieScanResult.TicketsAvailable(
+                        val verdict = BilleterieScanResult.TicketsAvailable(
                             volunteer, benefitStatus, volunteerJobs
                         )
+                        scanResult = viewModel?.recordGrantedVerdict(verdict, via) ?: verdict
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         bleReaderFxScope.launch {
                             ExternalAcsUidReader.feedbackBleAccessOutcome(context, granted = true)
@@ -462,6 +464,12 @@ actual fun BilleterieScannerScreen(
             onConfirmFriendEntry = { job, invites ->
                 if (viewModel != null) viewModel.markBenefitAsUsed(job, invites, scanVia, friend = true) else onConfirmEntry(job, invites)
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            },
+            onLetInAgain = viewModel?.let { vm ->
+                { volunteer: com.eventmanager.app.data.models.Volunteer ->
+                    vm.recordRepeatEntry(volunteer, scanVia)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
             },
         )
     } else {

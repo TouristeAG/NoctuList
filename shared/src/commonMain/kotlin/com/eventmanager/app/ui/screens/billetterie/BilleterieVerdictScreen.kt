@@ -131,6 +131,8 @@ fun BilleterieVerdictScreen(
     temporaryValidated: Boolean = false,
     onTemporaryValidated: () -> Unit = {},
     onSearchName: () -> Unit = onScanNext,
+    /** Lets a volunteer already in tonight in again without spending a single entry; null hides it. */
+    onLetInAgain: ((com.eventmanager.app.data.models.Volunteer) -> Unit)? = null,
 ) {
     val motionContext = com.eventmanager.app.platform.LocalPlatformContext.current
     val motionSettings = remember(motionContext) { com.eventmanager.app.data.sync.settingsManagerFor(motionContext) }
@@ -138,6 +140,7 @@ fun BilleterieVerdictScreen(
         VerdictScreenBody(
             result, ticketConfirmed, jobTypeConfigs, offsetHours, onConfirmEntry, onValidateTemporaryGuest, onScanNext, onClose,
             modifier, viewModel, liveJobs, onConfirmFriendEntry, autoReturnSeconds, keyboardHint, temporaryValidated, onTemporaryValidated, onSearchName,
+            onLetInAgain,
         )
     }
 }
@@ -162,10 +165,15 @@ private fun VerdictScreenBody(
     temporaryValidated: Boolean,
     onTemporaryValidated: () -> Unit,
     onSearchName: () -> Unit,
+    onLetInAgain: ((com.eventmanager.app.data.models.Volunteer) -> Unit)?,
 ) {
     var validatedHere by remember(result) { mutableStateOf(temporaryValidated) }
     var confirmedPeople by remember(result) { mutableIntStateOf(1) }
-    val tone = result.verdictTone(ticketConfirmed, validatedHere)
+    // A volunteer already in, let in again without spending a single entry.
+    var letInAgain by remember(result) { mutableStateOf(false) }
+    val writesPaused = billeterieWritesPaused()
+    val tone = if (letInAgain) VerdictTone.Granted else result.verdictTone(ticketConfirmed, validatedHere)
+    val shownConfirmed = ticketConfirmed || letInAgain
 
     val friendJobs = remember(result, liveJobs) {
         if (result is BilleterieScanResult.FreeEntry) liveJobs.filter { it.volunteerId == result.volunteer.id } else emptyList()
@@ -220,6 +228,17 @@ private fun VerdictScreenBody(
                 VerdictAction(
                     result = result,
                     tone = tone,
+                    writesPaused = writesPaused,
+                    letInAgain = letInAgain,
+                    onLetInAgain = if (onLetInAgain != null && result is BilleterieScanResult.TicketsAvailable && result.previousEntryAt != null) {
+                        {
+                            cover.play(result.volunteer.billeterieName)
+                            letInAgain = true
+                            onLetInAgain(result.volunteer)
+                        }
+                    } else {
+                        null
+                    },
                     uniqueGroups = uniqueGroups,
                     friendGroups = friendEntry.groups,
                     friendValidated = friendEntry.validatedCount,
@@ -277,7 +296,7 @@ private fun VerdictScreenBody(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
                         ) {
-                            VerdictHero(result, tone, emblemKey, sizes, ticketConfirmed, validatedHere, stacked = true)
+                            VerdictHero(result, tone, emblemKey, sizes, shownConfirmed, validatedHere, stacked = true)
                             result.previousEntryAt()?.let { RepeatEntryPill(it, Modifier.adminEntrance(1, key = result)) }
                             Column(
                                 Modifier
@@ -305,7 +324,7 @@ private fun VerdictScreenBody(
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             Spacer(Modifier.height(36.dp))
-                            VerdictHero(result, tone, emblemKey, sizes, ticketConfirmed, validatedHere)
+                            VerdictHero(result, tone, emblemKey, sizes, shownConfirmed, validatedHere)
                             result.previousEntryAt()?.let { RepeatEntryPill(it, Modifier.adminEntrance(1, key = result)) }
                             VerdictPersonBlock(result, sizes, wide = false)
                             VerdictFacts(result, tone, bullets = false)
@@ -640,6 +659,7 @@ private fun VerdictFacts(result: BilleterieScanResult, tone: VerdictTone, bullet
 private fun BilleterieScanResult.previousEntryAt(): Long? = when (this) {
     is BilleterieScanResult.FreeEntry -> previousEntryAt
     is BilleterieScanResult.GuestFound -> previousEntryAt
+    is BilleterieScanResult.TicketsAvailable -> previousEntryAt
     else -> null
 }
 
@@ -743,6 +763,9 @@ fun SpecialAccesses(accesses: List<VenueAccess>, onDark: Boolean = true) {
 private fun VerdictAction(
     result: BilleterieScanResult,
     tone: VerdictTone,
+    writesPaused: Boolean,
+    letInAgain: Boolean,
+    onLetInAgain: (() -> Unit)?,
     uniqueGroups: List<FutureEntryGroup>,
     friendGroups: List<FutureEntryGroup>,
     friendValidated: Int,
@@ -753,12 +776,33 @@ private fun VerdictAction(
     onValidateTemporary: (Guest) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.adminEntrance(4, key = result)) {
+        // Writes paused by the update lock: nothing can be recorded, so nothing is offered as done.
+        val blocked = writesPaused && when (result) {
+            is BilleterieScanResult.FreeEntry, is BilleterieScanResult.GuestFound, is BilleterieScanResult.TicketsAvailable -> true
+            is BilleterieScanResult.TemporaryGuestFound -> !result.alreadyValidated
+            else -> false
+        }
+        if (blocked) {
+            BilleterieWritesPausedNote(onDark = true)
+            return@Column
+        }
         when (result) {
-            is BilleterieScanResult.TicketsAvailable -> BilleterieUniqueEntryBox(
-                groups = uniqueGroups,
-                question = stringResource(Res.string.billetterie_unique_how_many, billeterieFirstName(result.volunteer.billeterieName)),
-                onConfirm = onConfirmUnique,
-            )
+            is BilleterieScanResult.TicketsAvailable -> if (!letInAgain) {
+                // Already in tonight: let in again for free; a single entry stays possible for friends.
+                if (onLetInAgain != null) {
+                    VerdictWideButton(
+                        text = stringResource(Res.string.billetterie_let_in_again),
+                        background = Color(0xFFD0BCFF),
+                        content = Color(0xFF381E72),
+                        onClick = onLetInAgain,
+                    )
+                }
+                BilleterieUniqueEntryBox(
+                    groups = uniqueGroups,
+                    question = stringResource(Res.string.billetterie_unique_how_many, billeterieFirstName(result.volunteer.billeterieName)),
+                    onConfirm = onConfirmUnique,
+                )
+            }
             is BilleterieScanResult.TemporaryGuestFound -> if (!result.alreadyValidated) {
                 AnimatedVisibility(visible = tone == VerdictTone.Pending) {
                     com.eventmanager.app.ui.components.EntryConfirmControl(

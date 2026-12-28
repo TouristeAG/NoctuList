@@ -4430,6 +4430,7 @@
     <string name="billetterie_entry_tonight_venue">場地：%1$s</string>
     <string name="billetterie_validated_at">%1$s 已確認</string>
     <string name="billetterie_already_entered_at">已於 %1$s 入場</string>
+    <string name="billetterie_let_in_again">再次放行，不使用入場次數</string>
     <string name="billetterie_mark_entered">標記為已入場</string>
     <string name="billetterie_already_used_text">其入場已使用。</string>
     <string name="billetterie_keeps">保留：%1$s</string>
@@ -4729,6 +4730,7 @@
     <string name="stats_entries_empty">本期間沒有入場紀錄。</string>
     <string name="stats_entries_failed">無法載入入場紀錄。</string>
     <string name="stats_entries_people">%1$d 人</string>
+    <string name="stats_entries_people_one">1 人</string>
     <string name="stats_entries_friends">朋友</string>
     <string name="stats_entries_via_qr">QR 碼</string>
     <string name="stats_entries_via_nfc">NFC 卡</string>

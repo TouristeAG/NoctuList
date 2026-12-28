@@ -254,11 +254,11 @@ private fun EntriesNightsCard(stats: EntriesStats, isPhone: Boolean, now: Long) 
             CardHeader(title, description, isPhone)
             val index = hovered?.takeIf { it in buckets.indices }
             val readout = if (index == null) {
-                stringResource(Res.string.stats_entries_people, buckets.sumOf { it.total })
+                entriesPeopleText(buckets.sumOf { it.total })
             } else {
                 val pick = buckets[index]
                 val parts = shownGroups.mapNotNull { (g, name, _) -> (pick.people[g] ?: 0).takeIf { it > 0 }?.let { "$name $it" } }
-                (listOf(labels[index], stringResource(Res.string.stats_entries_people, pick.total)) + parts).joinToString(" · ")
+                (listOf(labels[index], entriesPeopleText(pick.total)) + parts).joinToString(" · ")
             }
             Text(readout, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(Modifier.fillMaxWidth().height(plot), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -493,3 +493,8 @@ private fun EntriesRegularsCard(stats: EntriesStats, isPhone: Boolean) {
         }
     }
 }
+
+/** "1 personne" or "N personnes". */
+@Composable
+private fun entriesPeopleText(count: Int): String =
+    if (count == 1) stringResource(Res.string.stats_entries_people_one) else stringResource(Res.string.stats_entries_people, count)

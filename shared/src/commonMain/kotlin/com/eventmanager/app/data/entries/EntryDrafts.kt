@@ -48,6 +48,20 @@ fun guestListEntry(guest: Guest, volunteer: Volunteer?, via: EntryVia): EntryDra
     venueName = guest.entryVenueValue(),
 )
 
+/**
+ * A volunteer already in tonight let in again without spending a single entry: one person, kept with
+ * the [reason] of their first pass. The recorder flags it as a repeat.
+ */
+fun volunteerRepeatEntry(volunteer: Volunteer, reason: EntryReason, via: EntryVia): EntryDraft = EntryDraft(
+    kind = EntryKind.VOLUNTEER,
+    personId = volunteer.id,
+    personName = volunteer.fullName,
+    reason = reason,
+    via = via,
+    people = 1,
+    orgId = volunteer.firebaseOrgId,
+)
+
 fun temporaryGuestEntry(guest: Guest, via: EntryVia): EntryDraft = EntryDraft(
     kind = EntryKind.TEMPORARY_GUEST,
     personId = guest.nanoId,
@@ -61,12 +75,20 @@ fun temporaryGuestEntry(guest: Guest, via: EntryVia): EntryDraft = EntryDraft(
 
 /**
  * A single-use entry spent: the volunteer and its +[invites], or with [friend] one extra person the
- * volunteer brings (kept under the volunteer's id).
+ * volunteer brings (kept under the volunteer's id). [fallbackName] is used when [volunteer] is unknown
+ * or has no name, so an entry never keeps an empty name.
  */
-fun benefitEntry(volunteer: Volunteer?, job: Job, invites: Int, friend: Boolean, via: EntryVia): EntryDraft = EntryDraft(
+fun benefitEntry(
+    volunteer: Volunteer?,
+    job: Job,
+    invites: Int,
+    friend: Boolean,
+    via: EntryVia,
+    fallbackName: String = "",
+): EntryDraft = EntryDraft(
     kind = if (friend) EntryKind.FRIEND else EntryKind.VOLUNTEER,
     personId = job.volunteerId,
-    personName = volunteer?.fullName.orEmpty(),
+    personName = volunteer?.fullName?.takeIf { it.isNotBlank() } ?: fallbackName,
     reason = if (friend) EntryReason.PLUS_ONE else EntryReason.UNIQUE_ENTRY,
     via = via,
     people = if (friend) 1 else 1 + invites.coerceAtLeast(0),

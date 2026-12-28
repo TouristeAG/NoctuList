@@ -4435,6 +4435,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_entry_tonight_venue">Locus: %1$s</string>
     <string name="billetterie_validated_at">Confirmatus hora %1$s</string>
     <string name="billetterie_already_entered_at">Iam ingressus hora %1$s</string>
+    <string name="billetterie_let_in_again">Iterum admitte sine ingressu consumpto</string>
     <string name="billetterie_mark_entered">Ingressum nota</string>
     <string name="billetterie_already_used_text">Introitus iam adhibitus est.</string>
     <string name="billetterie_keeps">Servat: %1$s</string>
@@ -4734,6 +4735,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="stats_entries_empty">Nullus introitus hoc tempore.</string>
     <string name="stats_entries_failed">Introitus onerari non potuerunt.</string>
     <string name="stats_entries_people">%1$d homines</string>
+    <string name="stats_entries_people_one">1 homo</string>
     <string name="stats_entries_friends">Amici</string>
     <string name="stats_entries_via_qr">QR</string>
     <string name="stats_entries_via_nfc">Charta NFC</string>

@@ -4453,6 +4453,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_entry_tonight_venue">Lieu : %1$s</string>
     <string name="billetterie_validated_at">Validée à %1$s</string>
     <string name="billetterie_already_entered_at">Déjà entré·e à %1$s</string>
+    <string name="billetterie_let_in_again">Faire entrer sans utiliser d'entrée</string>
     <string name="billetterie_mark_entered">Marquer comme entré·e</string>
     <string name="billetterie_already_used_text">Son entrée est déjà utilisée.</string>
     <string name="billetterie_keeps">Garde : %1$s</string>
@@ -4752,6 +4753,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="stats_entries_empty">Aucune entrée sur cette période.</string>
     <string name="stats_entries_failed">Les entrées n'ont pas pu être chargées.</string>
     <string name="stats_entries_people">%1$d personnes</string>
+    <string name="stats_entries_people_one">1 personne</string>
     <string name="stats_entries_friends">Ami·e·s</string>
     <string name="stats_entries_via_qr">QR</string>
     <string name="stats_entries_via_nfc">Carte NFC</string>

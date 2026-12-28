@@ -1,29 +1,56 @@
 package com.eventmanager.app.ui.screens.billetterie
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.entries.entryPersonId
 import com.eventmanager.app.data.entries.guestListEntry
 import com.eventmanager.app.data.entries.temporaryGuestEntry
 import com.eventmanager.app.data.entries.volunteerFreeEntry
+import com.eventmanager.app.data.entries.volunteerRepeatEntry
 import com.eventmanager.app.data.models.BenefitCalculator
+import com.eventmanager.app.data.models.EntryReason
 import com.eventmanager.app.data.models.EntryVia
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobTypeConfig
+import com.eventmanager.app.data.models.Volunteer
+import com.eventmanager.app.data.update.RequiredUpdateLock
 import com.eventmanager.app.data.sync.settingsManagerFor
 import com.eventmanager.app.data.utils.GuestListOccupancy
 import com.eventmanager.app.platform.LocalPlatformContext
+import com.eventmanager.app.resources.Res
+import com.eventmanager.app.resources.update_required_message
 import com.eventmanager.app.ui.screens.BilleterieScanResult
 import com.eventmanager.app.ui.utils.GuestListDefaultZoneId
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Records a verdict that lets the person in at once (free entry, guest on the list) and returns it with
  * the time this person already came in tonight, if they did. Call it once, where the scan produces the
- * verdict: never from a composition. Other verdicts come back unchanged (they record on their action).
+ * verdict: never from a composition. A single entry verdict only gets that time (it records when the
+ * entry is spent, or with [recordRepeatEntry]). Other verdicts come back unchanged.
  */
 fun EventManagerViewModel.recordGrantedVerdict(result: BilleterieScanResult, via: EntryVia): BilleterieScanResult = when (result) {
     is BilleterieScanResult.FreeEntry -> {
@@ -39,7 +66,52 @@ fun EventManagerViewModel.recordGrantedVerdict(result: BilleterieScanResult, via
         recordEntry(if (guest.isTemporaryGuest) temporaryGuestEntry(guest, via) else guestListEntry(guest, volunteer, via))
         result.copy(previousEntryAt = previous?.at)
     }
+    is BilleterieScanResult.TicketsAvailable ->
+        result.copy(previousEntryAt = lastEntryTonight(result.volunteer.id)?.at)
     else -> result
+}
+
+/**
+ * A volunteer already in tonight, back at the door: let in again without spending a single entry.
+ * Kept as one person, a repeat of their first pass.
+ */
+fun EventManagerViewModel.recordRepeatEntry(volunteer: Volunteer, via: EntryVia) {
+    val previous = lastEntryTonight(volunteer.id)
+    recordEntry(volunteerRepeatEntry(volunteer, previous?.reason ?: EntryReason.UNIQUE_ENTRY, via))
+}
+
+/** True while the mandatory-update lock pauses every write: the door must not show an entry as done. */
+@Composable
+fun billeterieWritesPaused(): Boolean {
+    val paused by RequiredUpdateLock.engaged.collectAsState()
+    return paused
+}
+
+/** Shown instead of an entry action while writes are paused: the app must be updated first. */
+@Composable
+fun BilleterieWritesPausedNote(onDark: Boolean, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (onDark) Color.Black.copy(alpha = 0.28f) else scheme.errorContainer)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            Icons.Default.SystemUpdate,
+            contentDescription = null,
+            tint = if (onDark) Color.White else scheme.onErrorContainer,
+            modifier = Modifier.size(24.dp),
+        )
+        Text(
+            stringResource(Res.string.update_required_message),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (onDark) Color.White else scheme.onErrorContainer,
+        )
+    }
 }
 
 /**

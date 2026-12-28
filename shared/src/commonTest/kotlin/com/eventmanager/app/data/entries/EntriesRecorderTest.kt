@@ -78,7 +78,12 @@ class EntriesRecorderTest {
 
     private var clock = millis("2026-12-28T23:30")
 
-    private fun recorder(gateway: EntriesGateway, enabled: Boolean = true, orgs: List<String> = listOf("o1")) = EntriesRecorder(
+    private fun recorder(
+        gateway: EntriesGateway,
+        enabled: Boolean = true,
+        orgs: List<String> = listOf("o1"),
+        writable: () -> Boolean = { true },
+    ) = EntriesRecorder(
         gateway = { gateway },
         enabled = { enabled },
         orgIds = { orgs },
@@ -89,6 +94,7 @@ class EntriesRecorderTest {
         scope = CoroutineScope(Dispatchers.Unconfined),
         zone = zone,
         now = { clock },
+        writable = writable,
     )
 
     private fun draft(personId: String = "vol1", kind: EntryKind = EntryKind.VOLUNTEER) = EntryDraft(
@@ -293,5 +299,38 @@ class EntriesRecorderTest {
         assertEquals(EntryReason.PLUS_ONE, friend.reason)
         assertEquals(1, friend.people)
         assertEquals("vol1", friend.personId)
+    }
+
+    @Test
+    fun pausedWritesRecordNothingAndShowNothing() {
+        val gateway = EntriesGateway()
+        var paused = true
+        val rec = recorder(gateway, writable = { !paused })
+        rec.refresh()
+        assertNull(rec.record(draft(), "e1"))
+        assertTrue(rec.entriesTonight.value.isEmpty())
+        assertTrue(gateway.docs.isEmpty())
+
+        // Paused between the record and its write: the entry is dropped, not left as done.
+        paused = false
+        gateway.refuse = com.eventmanager.app.data.update.RequiredUpdateLock.PausedException()
+        assertNotNull(rec.record(draft(), "e2"))
+        assertTrue(rec.entriesTonight.value.isEmpty())
+    }
+
+    @Test
+    fun repeatPassAndNameFallback() {
+        val gateway = EntriesGateway()
+        val rec = recorder(gateway)
+        rec.refresh()
+        val volunteer = Volunteer(id = "vol1", name = "Luca", lastNameAbbreviation = "R.", email = "", phoneNumber = "", dateOfBirth = "", firebaseOrgId = "o1")
+        assertNotNull(rec.record(draft(), "e1"))
+        val again = rec.record(volunteerRepeatEntry(volunteer, EntryReason.UNIQUE_ENTRY, EntryVia.QR), "e2")
+        assertNotNull(again)
+        assertTrue(again.repeat)
+        assertEquals(1, again.people)
+
+        val job = Job(volunteerId = "vol1", jobType = JobType.BAR, jobTypeName = "Bar", venueName = "Groove", date = 0L, shiftTime = ShiftTime.BEFORE_MIDNIGHT, jobNanoId = "job1")
+        assertEquals("Luca R.", benefitEntry(null, job, invites = 0, friend = false, via = EntryVia.NFC, fallbackName = "Luca R.").personName)
     }
 }

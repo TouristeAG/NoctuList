@@ -68,10 +68,12 @@ sealed class BilleterieScanResult {
         val previousEntryAt: Long? = null,
     ) : BilleterieScanResult()
 
+    /** [previousEntryAt]: when this volunteer already came in tonight (entries record), else null. */
     data class TicketsAvailable(
         val volunteer: Volunteer,
         val benefitStatus: VolunteerBenefitStatus,
         val volunteerJobs: List<Job>,
+        val previousEntryAt: Long? = null,
     ) : BilleterieScanResult()
 
     data class NoEntry(
@@ -287,6 +289,7 @@ fun BilleterieScanResultOverlay(
     onValidateTemporaryGuest: (Guest) -> Unit = {},
     liveJobs: List<Job> = emptyList(),
     onConfirmFriendEntry: (Job, Int) -> Unit = { _, _ -> },
+    onLetInAgain: ((Volunteer) -> Unit)? = null,
 ) {
     val platformContext = com.eventmanager.app.platform.LocalPlatformContext.current
     val autoReturn = remember(platformContext) {
@@ -305,6 +308,7 @@ fun BilleterieScanResultOverlay(
         liveJobs = liveJobs,
         onConfirmFriendEntry = onConfirmFriendEntry,
         autoReturnSeconds = autoReturn,
+        onLetInAgain = onLetInAgain,
     )
 }
 

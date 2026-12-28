@@ -6969,13 +6969,20 @@ class EventManagerViewModel(
                     )
 
                     repository.updateJob(updatedJob)
+                    // The name kept with the entry: the volunteer, else the stored copy, else their Guest List row.
+                    val entryVolunteer = _volunteers.value.firstOrNull { it.id == updatedJob.volunteerId }
+                        ?: runCatching { repository.getVolunteerById(updatedJob.volunteerId) }.getOrNull()
+                    val rowName = _guests.value
+                        .firstOrNull { it.isVolunteerBenefit && it.volunteerId == updatedJob.volunteerId }
+                        ?.fullName.orEmpty()
                     recordEntry(
                         com.eventmanager.app.data.entries.benefitEntry(
-                            volunteer = _volunteers.value.firstOrNull { it.id == updatedJob.volunteerId },
+                            volunteer = entryVolunteer,
                             job = updatedJob,
                             invites = effectiveInvites,
                             friend = friend,
                             via = entryVia,
+                            fallbackName = rowName,
                         ),
                         entryId,
                     )
@@ -12082,6 +12089,7 @@ class EventManagerViewModel(
             deviceId = { settingsManagerCached?.getOrCreatePersistentDeviceId().orEmpty() },
             email = { com.eventmanager.app.data.remote.FirebaseAuthBridge.currentUserEmail()?.trim().orEmpty() },
             scope = kotlinx.coroutines.CoroutineScope(viewModelScope.coroutineContext + Dispatchers.IO),
+            writable = { !RequiredUpdateLock.isEngaged },
         )
     }
 

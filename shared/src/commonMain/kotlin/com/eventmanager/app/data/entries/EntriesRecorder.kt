@@ -6,6 +6,7 @@ import com.eventmanager.app.data.models.EntryRecord
 import com.eventmanager.app.data.models.EntryVia
 import com.eventmanager.app.data.remote.FirestoreGateway
 import com.eventmanager.app.data.remote.isFirestorePermissionDenied
+import com.eventmanager.app.data.update.RequiredUpdateLock
 import com.eventmanager.app.data.utils.AppTimeZone
 import com.eventmanager.app.data.utils.NanoIdGenerator
 import java.time.LocalDate
@@ -48,6 +49,8 @@ class EntriesRecorder(
     private val scope: CoroutineScope,
     private val zone: ZoneId = AppTimeZone.zoneId,
     private val now: () -> Long = System::currentTimeMillis,
+    /** False while the mandatory-update lock pauses every write: nothing is recorded, nothing is shown as done. */
+    private val writable: () -> Boolean = { true },
 ) {
     private val lock = Any()
     private val byOrg = HashMap<String, List<EntryRecord>>()
@@ -126,6 +129,7 @@ class EntriesRecorder(
      */
     fun record(draft: EntryDraft, id: String = NanoIdGenerator.generateEntryId()): EntryRecord? {
         if (!enabled() || draft.personId.isBlank()) return null
+        if (!writable()) return null
         val orgId = draft.orgId.trim().ifEmpty { fallbackOrgId().trim() }
         if (orgId.isEmpty()) return null
         val at = now()
@@ -164,8 +168,9 @@ class EntriesRecorder(
             throw e
         } catch (e: Exception) {
             println("Entry write failed for ${entry.id}: ${e.message}")
-            // Refused by the rules (not republished yet): it will never land, so stop showing it.
-            if (isFirestorePermissionDenied(e)) {
+            // Refused by the rules (not republished yet) or paused by the update lock: it will never
+            // land, so stop showing it.
+            if (isFirestorePermissionDenied(e) || e is RequiredUpdateLock.PausedException) {
                 synchronized(lock) { sentHere.remove(entry.id) }
                 republish()
             }

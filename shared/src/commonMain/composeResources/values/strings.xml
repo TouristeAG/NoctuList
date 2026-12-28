@@ -4456,6 +4456,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_entry_tonight_venue">Venue: %1$s</string>
     <string name="billetterie_validated_at">Validated at %1$s</string>
     <string name="billetterie_already_entered_at">Already entered at %1$s</string>
+    <string name="billetterie_let_in_again">Let in again, no entry used</string>
     <string name="billetterie_mark_entered">Mark as entered</string>
     <string name="billetterie_already_used_text">Their entry is already used.</string>
     <string name="billetterie_keeps">Keeps: %1$s</string>
@@ -4755,6 +4756,7 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="stats_entries_empty">No entries in this period.</string>
     <string name="stats_entries_failed">The entries could not be loaded.</string>
     <string name="stats_entries_people">%1$d people</string>
+    <string name="stats_entries_people_one">1 person</string>
     <string name="stats_entries_friends">Friends</string>
     <string name="stats_entries_via_qr">QR</string>
     <string name="stats_entries_via_nfc">NFC card</string>
