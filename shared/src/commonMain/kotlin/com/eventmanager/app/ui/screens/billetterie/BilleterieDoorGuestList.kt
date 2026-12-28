@@ -921,6 +921,8 @@ fun ColumnScope.BilleterieFiche(
         val from = friendSpendFrom ?: return@LaunchedEffect
         if (uniqueLeft < from) {
             latestFriendSpent()
+            // The local write can show before a second tap of a double tap lands: stay locked a moment.
+            kotlinx.coroutines.delay(1_000)
             friendSpendFrom = null
         } else {
             kotlinx.coroutines.delay(5_000)
