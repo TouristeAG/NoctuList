@@ -88,6 +88,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -801,14 +807,34 @@ val AdminFieldShape = RoundedCornerShape(14.dp)
  * Lies over a read-only drop-down field (inside a Box that holds the field) so that any click on
  * it opens the menu. Without it the click lands on the field's text, shows a text cursor, and a
  * click that moves by a pixel is lost.
+ *
+ * It reads the gesture before its parents: in a bottom sheet the sheet takes any move as the start
+ * of a drag and would cancel a plain clickable. A press that stays within the touch slop opens the
+ * menu; a longer move is left to the sheet.
  */
 @Composable
 fun BoxScope.AdminDropdownTapArea(onClick: () -> Unit) {
+    val latestOnClick by rememberUpdatedState(onClick)
     Box(
         Modifier
             .matchParentSize()
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val slop = viewConfiguration.touchSlop
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                        if ((change.position - down.position).getDistance() > slop) break
+                        if (!change.pressed) {
+                            change.consume()
+                            latestOnClick()
+                            break
+                        }
+                    }
+                }
+            }
+            .semantics { role = Role.DropdownList; onClick { latestOnClick(); true } },
     )
 }
 
