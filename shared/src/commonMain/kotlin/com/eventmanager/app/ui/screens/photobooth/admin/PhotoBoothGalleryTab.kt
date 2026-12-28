@@ -1,5 +1,14 @@
 package com.eventmanager.app.ui.screens.photobooth.admin
 
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.alpha
 import com.eventmanager.app.photobooth.share.LinkMailResult
 import androidx.compose.material3.SelectableDates
 import androidx.compose.foundation.BorderStroke
@@ -22,10 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -206,6 +211,8 @@ internal fun PhotoBoothGalleryTab(
     mailAvailable: Boolean,
     onSendLink: (suspend (address: String, url: String, expiresAtMillis: Long) -> LinkMailResult)?,
     zone: ZoneId,
+    /** False on a wide screen, where the page header holds « Sélectionner » and « Supprimer avant le… ». */
+    showActions: Boolean = true,
 ) {
     val compact = isCompactScreen()
     val run by (actions?.runner?.state ?: IdleAdminRunState).collectAsState()
@@ -237,26 +244,9 @@ internal fun PhotoBoothGalleryTab(
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        if (state.selecting) {
-            SelectionBar(
-                count = state.model.selected.size,
-                // A closing changes the end time of the same photos: a new link waits for it.
-                canLink = state.model.canCreateLink && run.closingId == null,
-                tooMany = state.model.tooManyForLink,
-                enabled = !run.deleting,
-                compact = compact,
-                download = {
-                    SelectionDownloadButton(download, { photos.filter { it.id in state.model.selected } }, state.model.selected.size, compact)
-                },
-                onDelete = { state.confirmDelete = state.model.selected.toList() },
-                onLink = { state.linkPhotos = photos.filter { it.id in state.model.selected } },
-                onDone = {
-                    state.model = state.model.clear()
-                    state.selecting = false
-                },
-            )
-        } else if (photos.isNotEmpty()) {
+        if (!state.selecting && photos.isNotEmpty() && showActions) {
             // On a phone the second button takes the rest of the row, so its label stays on one line.
             val padding = if (compact) PaddingValues(horizontal = 12.dp, vertical = 8.dp) else ButtonDefaults.ContentPadding
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
@@ -302,39 +292,78 @@ internal fun PhotoBoothGalleryTab(
             EmptyState(Icons.Outlined.PhotoLibrary, stringResource(Res.string.photobooth_admin_no_photo))
         } else {
             val locale = appLocale()
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = if (compact) 104.dp else 148.dp),
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 24.dp),
-            ) {
-                days.forEachIndexed { index, day ->
-                    item(key = "day-${day.date}", span = { GridItemSpan(maxLineSpan) }) {
-                        DayHeader(
-                            title = dayTitle(day.date, locale),
-                            count = day.photos.size,
-                            first = index == 0,
-                            selecting = state.selecting,
-                            allSelected = state.model.isDaySelected(day),
-                            onToggleDay = { state.model = state.model.selectDay(day) },
-                        )
-                    }
-                    items(day.photos, key = { it.id }) { photo ->
-                        PhotoTile(
-                            thumb = rememberThumb(photo.id, thumbnails),
-                            time = timeOf(photo.takenAtMillis, locale, zone),
-                            selecting = state.selecting,
-                            selected = photo.id in state.model.selected,
-                            useAllowed = photo.useAllowed,
-                            onClick = {
-                                if (state.selecting) state.model = state.model.toggle(photo.id) else state.openedId = photo.id
-                            },
-                        )
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                // As many columns as fit: six on a wide window, three on a phone.
+                val columns = ((maxWidth - 40.dp) / (if (compact) 100.dp else 168.dp)).toInt().coerceIn(3, 8)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = if (state.selecting) 112.dp else 24.dp),
+                ) {
+                    days.forEachIndexed { index, day ->
+                        val rows = day.photos.chunked(columns)
+                        // Each day is one card, drawn in slices so the rows stay lazy.
+                        item(key = "day-${day.date}") {
+                            DayHeader(
+                                title = dayTitle(day.date, locale),
+                                count = day.photos.size,
+                                first = index == 0,
+                                selecting = state.selecting,
+                                allSelected = state.model.isDaySelected(day),
+                                onToggleDay = { state.model = state.model.selectDay(day) },
+                            )
+                        }
+                        rows.forEachIndexed { rowIndex, row ->
+                            item(key = "row-${day.date}-$rowIndex") {
+                                val last = rowIndex == rows.lastIndex
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .daySlice(if (last) DaySlice.Bottom else DaySlice.Middle)
+                                        .padding(start = 20.dp, end = 20.dp, bottom = if (last) 18.dp else 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    row.forEach { photo ->
+                                        PhotoTile(
+                                            thumb = rememberThumb(photo.id, thumbnails),
+                                            time = timeOf(photo.takenAtMillis, locale, zone),
+                                            selecting = state.selecting,
+                                            selected = photo.id in state.model.selected,
+                                            useAllowed = photo.useAllowed,
+                                            onClick = {
+                                                if (state.selecting) state.model = state.model.toggle(photo.id) else state.openedId = photo.id
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+    if (state.selecting) {
+        SelectionBar(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (compact) 12.dp else 24.dp),
+                count = state.model.selected.size,
+                // A closing changes the end time of the same photos: a new link waits for it.
+                canLink = state.model.canCreateLink && run.closingId == null,
+                tooMany = state.model.tooManyForLink,
+                enabled = !run.deleting,
+                compact = compact,
+                download = {
+                    SelectionDownloadButton(download, { photos.filter { it.id in state.model.selected } }, state.model.selected.size, compact)
+                },
+                onDelete = { state.confirmDelete = state.model.selected.toList() },
+                onLink = { state.linkPhotos = photos.filter { it.id in state.model.selected } },
+                onDone = {
+                    state.model = state.model.clear()
+                    state.selecting = false
+                },
+            )
+    }
     }
 
     state.openedId?.let { byId[it] }?.let { photo ->
@@ -437,6 +466,7 @@ internal fun PhotoBoothGalleryTab(
     }
 }
 
+/** The floating pill of the selection, as in the mockup: count, download, delete, create a link. */
 @Composable
 private fun SelectionBar(
     count: Int,
@@ -448,50 +478,63 @@ private fun SelectionBar(
     onDelete: () -> Unit,
     onLink: () -> Unit,
     onDone: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val canDelete = enabled && count > 0
     val delete: @Composable (Modifier) -> Unit = { m ->
-        OutlinedButton(
+        Surface(
             onClick = onDelete,
-            enabled = enabled && count > 0,
-            modifier = m,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
-            border = BorderStroke(1.dp, if (enabled && count > 0) colors.error.copy(alpha = 0.6f) else colors.outline.copy(alpha = 0.3f)),
+            enabled = canDelete,
+            shape = com.eventmanager.app.ui.components.admin.AdminShapes.pill,
+            color = Color.Transparent,
+            contentColor = colors.error,
+            border = BorderStroke(1.dp, colors.error.copy(alpha = if (canDelete) 1f else 0.3f)),
+            modifier = m.heightIn(min = 44.dp).alpha(if (canDelete) 1f else 0.5f),
         ) {
-            Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.delete), maxLines = 1)
+            Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(Res.string.delete), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            }
         }
     }
     val link: @Composable (Modifier) -> Unit = { m ->
-        Button(onClick = onLink, enabled = enabled && canLink, modifier = m) {
-            Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.photobooth_admin_create_link), maxLines = 1)
-        }
+        com.eventmanager.app.ui.screens.cloakroom.CloakroomPillButton(
+            text = stringResource(Res.string.photobooth_admin_create_link),
+            onClick = onLink,
+            modifier = m,
+            icon = Icons.Outlined.Link,
+            primary = true,
+            height = 44.dp,
+            enabled = enabled && canLink,
+        )
     }
-    Surface(shape = com.eventmanager.app.ui.components.admin.AdminShapes.row, color = colors.secondaryContainer, contentColor = colors.onSecondaryContainer, shadowElevation = com.eventmanager.app.ui.components.admin.adminLift()) {
-        Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = if (compact || tooMany) 12.dp else 6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    Surface(
+        shape = if (compact) com.eventmanager.app.ui.components.admin.AdminShapes.panel else com.eventmanager.app.ui.components.admin.AdminShapes.pill,
+        color = com.eventmanager.app.ui.components.admin.adminFieldColor(),
+        border = BorderStroke(1.dp, com.eventmanager.app.ui.components.admin.adminBorderColor()),
+        shadowElevation = 12.dp,
+        modifier = modifier.then(if (compact) Modifier.fillMaxWidth() else Modifier),
+    ) {
+        Column(Modifier.padding(start = 6.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IconButton(onClick = onDone) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
                 }
                 Text(
                     stringResource(Res.string.photobooth_selected_count, count),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = if (compact) Modifier.weight(1f) else Modifier.padding(end = 6.dp),
                 )
                 download()
                 if (!compact) {
-                    Spacer(Modifier.width(10.dp))
                     delete(Modifier)
-                    Spacer(Modifier.width(10.dp))
                     link(Modifier)
                 }
             }
             if (compact) {
-                Row(Modifier.fillMaxWidth().padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     delete(Modifier.weight(1f))
                     link(Modifier.weight(1f))
                 }
@@ -501,10 +544,40 @@ private fun SelectionBar(
                     stringResource(Res.string.photobooth_admin_too_many, PhotoBoothShare.MAX_PHOTOS_PER_LINK),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.error,
-                    textAlign = if (compact) TextAlign.Start else TextAlign.End,
-                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = if (compact) 8.dp else 0.dp),
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 4.dp),
                 )
             }
+        }
+    }
+}
+
+/** Which slice of a day's card an item draws: the header, a middle row, the last row. */
+private enum class DaySlice { Top, Middle, Bottom }
+
+/**
+ * Draws one slice of a day's card (fill and 1 dp border): a rounded card taller than the slice, cut to it, so the
+ * slices of one day join into a single card while the rows of the list stay lazy.
+ */
+@Composable
+private fun Modifier.daySlice(slice: DaySlice): Modifier {
+    val fill = com.eventmanager.app.ui.components.admin.adminCardColor()
+    val line = com.eventmanager.app.ui.components.admin.adminBorderColor()
+    return this.drawBehind {
+        val radius = 22.dp.toPx()
+        val stroke = 1.dp.toPx()
+        val extraTop = if (slice == DaySlice.Top) 0f else radius * 2
+        val extraBottom = if (slice == DaySlice.Bottom) 0f else radius * 2
+        clipRect {
+            val top = -extraTop + stroke / 2
+            val height = size.height + extraTop + extraBottom - stroke
+            drawRoundRect(fill, topLeft = Offset(0f, -extraTop), size = Size(size.width, size.height + extraTop + extraBottom), cornerRadius = CornerRadius(radius))
+            drawRoundRect(
+                line,
+                topLeft = Offset(stroke / 2, top),
+                size = Size(size.width - stroke, height),
+                cornerRadius = CornerRadius(radius - stroke / 2),
+                style = Stroke(width = stroke),
+            )
         }
     }
 }
@@ -519,9 +592,14 @@ private fun DayHeader(
     onToggleDay: () -> Unit,
 ) {
     val countText = photoCountText(count)
-    val countStyle = MaterialTheme.typography.bodyMedium.toSpanStyle().copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val countStyle = MaterialTheme.typography.bodyMedium.toSpanStyle().copy(color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(top = if (first) 0.dp else 16.dp, bottom = 2.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (first) 0.dp else 14.dp)
+            .daySlice(DaySlice.Top)
+            .heightIn(min = 40.dp)
+            .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isCompactScreen()) {
@@ -534,10 +612,10 @@ private fun DayHeader(
             Text(
                 buildAnnotatedString {
                     append(title)
-                    withStyle(countStyle) { append("  ·  $countText") }
+                    withStyle(countStyle) { append("   $countText") }
                 },
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -558,23 +636,39 @@ private fun DayHeader(
 }
 
 @Composable
-private fun PhotoTile(thumb: Thumb, time: String, selecting: Boolean, selected: Boolean, useAllowed: Boolean?, onClick: () -> Unit) {
+private fun PhotoTile(
+    thumb: Thumb,
+    time: String,
+    selecting: Boolean,
+    selected: Boolean,
+    useAllowed: Boolean?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(14.dp)
+    val useLabel = stringResource(
+        when (useAllowed) {
+            true -> Res.string.photobooth_admin_use_allowed
+            false -> Res.string.photobooth_admin_use_personal
+            null -> Res.string.photobooth_admin_use_unanswered
+        },
+    )
     Box(
-        Modifier
-            .aspectRatio(1f)
+        modifier
+            .aspectRatio(4f / 3f)
             .clip(shape)
-            .background(colors.surfaceContainerHigh)
+            .background(com.eventmanager.app.ui.components.admin.adminFieldColor())
             .clickable(onClick = onClick)
-            .then(if (selected) Modifier.border(3.dp, colors.primary, shape) else Modifier),
+            .border(if (selected) 3.dp else 1.dp, if (selected) colors.primary else com.eventmanager.app.ui.components.admin.adminBorderColor(), shape)
+            .semantics { contentDescription = "$time, $useLabel" },
     ) {
         when (thumb) {
             is Thumb.Ready -> Image(
                 thumb.bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().then(if (selected) Modifier.padding(3.dp).clip(RoundedCornerShape(9.dp)) else Modifier),
+                modifier = Modifier.fillMaxSize().then(if (selected) Modifier.padding(3.dp).clip(RoundedCornerShape(11.dp)) else Modifier),
             )
             Thumb.Failed -> Icon(
                 Icons.Outlined.BrokenImage,
@@ -584,46 +678,25 @@ private fun PhotoTile(thumb: Thumb, time: String, selecting: Boolean, selected: 
             )
             Thumb.Loading -> Unit
         }
-        Text(
-            time,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(6.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color.Black.copy(alpha = 0.45f))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+        TilePill(time, Color.White, Modifier.align(Alignment.TopStart))
+        // What the group answered about the use of the photo, written out as in the mockup.
+        TilePill(
+            useLabel,
+            when (useAllowed) {
+                true -> UseAllowedTint
+                false -> colors.primary
+                null -> Color.White.copy(alpha = 0.75f)
+            },
+            Modifier.align(Alignment.BottomStart),
         )
-        // What the group answered about the use of the photo; nothing when it was never asked.
-        if (useAllowed != null) {
-            val label = stringResource(if (useAllowed) Res.string.photobooth_admin_use_allowed else Res.string.photobooth_admin_use_personal)
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(if (useAllowed) UseAllowedGreen else Color.Black.copy(alpha = 0.6f))
-                    .semantics { contentDescription = label },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (useAllowed) Icons.Default.Check else Icons.Default.Lock,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
         if (selecting) {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(8.dp)
-                    .size(24.dp)
+                    .size(26.dp)
                     .clip(CircleShape)
-                    .background(if (selected) colors.primary else Color.Black.copy(alpha = 0.25f))
+                    .background(if (selected) colors.primary else Color.Black.copy(alpha = 0.3f))
                     .border(2.dp, if (selected) colors.primary else Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -632,6 +705,27 @@ private fun PhotoTile(thumb: Thumb, time: String, selecting: Boolean, selected: 
         }
     }
 }
+
+/** A small dark pill over a photo. */
+@Composable
+private fun TilePill(text: String, color: Color, modifier: Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.ExtraBold,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .padding(8.dp)
+            .clip(com.eventmanager.app.ui.components.admin.AdminShapes.pill)
+            .background(Color(0xFF0A1018).copy(alpha = 0.78f))
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+    )
+}
+
+/** Light blue on the dark pill, readable in every theme, as the mockup's "Usage autorisé". */
+private val UseAllowedTint = Color(0xFFA8D2F3)
 
 private val UseAllowedGreen = Color(0xFF2E7D32)
 
