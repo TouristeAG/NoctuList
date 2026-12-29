@@ -28,16 +28,12 @@ import com.eventmanager.app.resources.firebase_checklist_project
 import com.eventmanager.app.resources.firebase_checklist_title
 import com.eventmanager.app.resources.firebase_hide_project
 import com.eventmanager.app.resources.firebase_join_scan_body
-import com.eventmanager.app.resources.firebase_org_id_hint
-import com.eventmanager.app.resources.firebase_org_id_label
 import com.eventmanager.app.resources.firebase_project_configured_hidden
 import com.eventmanager.app.resources.firebase_project_id_label
 import com.eventmanager.app.resources.firebase_sign_in
 import com.eventmanager.app.resources.firebase_sign_out
 import com.eventmanager.app.resources.firebase_status_not_signed_in
 import com.eventmanager.app.resources.firebase_status_signed_in_as
-import com.eventmanager.app.resources.firebase_step_org_body
-import com.eventmanager.app.resources.firebase_step_org_title
 import com.eventmanager.app.resources.firebase_step_project_body
 import com.eventmanager.app.resources.firebase_step_project_title
 import com.eventmanager.app.resources.firebase_step_project_where
@@ -257,28 +253,6 @@ fun SettingsManager.hasFirebaseProjectOptions(): Boolean =
     getFirebaseProjectId().isNotBlank() &&
         getFirebaseApiKey().isNotBlank() &&
         getFirebaseApplicationId().isNotBlank()
-
-fun SettingsManager.persistFirebaseConnectionFields(
-    configuredOrgs: List<com.eventmanager.app.data.remote.FirebaseConfiguredOrg>,
-    projectId: String,
-    applicationId: String,
-    apiKey: String,
-    webClientId: String,
-    webClientSecret: String = "",
-) {
-    val previousProject = getFirebaseProjectId().trim()
-    val nextProject = projectId.trim()
-    val switchingProject = previousProject.isNotBlank() && previousProject != nextProject
-    setFirebaseConfiguredOrgs(configuredOrgs)
-    setFirebaseProjectId(nextProject)
-    setFirebaseApplicationId(applicationId.trim())
-    setFirebaseApiKey(apiKey.trim())
-    setFirebaseWebClientId(webClientId.trim())
-    when {
-        webClientSecret.isNotBlank() -> setFirebaseWebClientSecret(webClientSecret.trim())
-        switchingProject -> setFirebaseWebClientSecret("")
-    }
-}
 
 fun firebaseConnectionReady(
     configuredOrgs: List<com.eventmanager.app.data.remote.FirebaseConfiguredOrg>,

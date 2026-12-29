@@ -8,13 +8,10 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.eventmanager.app.data.models.VenueEntity
-import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.Venue
 
 enum class ScreenSize {
@@ -80,15 +77,6 @@ fun getResponsiveCardElevation(): Dp {
 }
 
 @Composable
-fun getResponsiveIconSize(): Dp {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> 16.dp
-        ScreenSize.MEDIUM -> 24.dp
-        ScreenSize.EXPANDED -> 32.dp
-    }
-}
-
-@Composable
 fun getResponsiveAvatarSize(): Dp {
     return when (getScreenSize()) {
         ScreenSize.COMPACT -> 32.dp
@@ -109,11 +97,6 @@ fun getResponsiveButtonHeight(): Dp {
 @Composable
 fun isCompactScreen(): Boolean {
     return getScreenSize() == ScreenSize.COMPACT
-}
-
-@Composable
-fun isMediumScreen(): Boolean {
-    return getScreenSize() == ScreenSize.MEDIUM
 }
 
 @Composable
@@ -162,29 +145,6 @@ fun getResponsiveCardPadding(): Dp {
 }
 
 @Composable
-fun getResponsiveDialogMaxHeight(): Dp {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> 400.dp
-        ScreenSize.MEDIUM -> 600.dp
-        ScreenSize.EXPANDED -> 800.dp
-    }
-}
-
-@Composable
-fun getPhonePortraitDialogMaxHeight(): Dp {
-    return if (isPhonePortrait()) 300.dp else getResponsiveDialogMaxHeight()
-}
-
-@Composable
-fun getResponsiveButtonPadding(): Dp {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> 8.dp
-        ScreenSize.MEDIUM -> 16.dp
-        ScreenSize.EXPANDED -> 24.dp
-    }
-}
-
-@Composable
 fun getPhonePortraitPadding(): Dp {
     return if (isPhonePortrait()) 4.dp else getResponsivePadding()
 }
@@ -207,34 +167,6 @@ fun getPhonePortraitTypography(): TextStyle {
 @Composable
 fun getPhonePortraitBodyTypography(): TextStyle {
     return MaterialTheme.typography.bodySmall
-}
-
-@Composable
-fun getResponsiveSmallTypography(): TextStyle {
-    return if (getScreenSize() == ScreenSize.COMPACT) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
-}
-
-@Composable
-fun getResponsiveLargeTypography(): TextStyle {
-    return if (getScreenSize() == ScreenSize.COMPACT) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall
-}
-
-@Composable
-fun getResponsiveListItemHeight(): Dp {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> 56.dp
-        ScreenSize.MEDIUM -> 72.dp
-        ScreenSize.EXPANDED -> 88.dp
-    }
-}
-
-@Composable
-fun getResponsiveMinTouchTarget(): Dp {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> 48.dp
-        ScreenSize.MEDIUM -> 56.dp
-        ScreenSize.EXPANDED -> 64.dp
-    }
 }
 
 // ============================================================================
@@ -378,32 +310,6 @@ fun getTabletConstrainedDialogPadding(): Dp {
 }
 
 /**
- * Returns constrained spacing for tablet dialogs.
- * On phones, uses standard spacing.
- * On tablets, uses similar spacing to phones to keep dialogs compact.
- */
-@Composable
-fun getTabletConstrainedDialogSpacing(): Dp {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> 12.dp
-        ScreenSize.MEDIUM -> 12.dp   // Same as phone
-        ScreenSize.EXPANDED -> 14.dp // Slightly larger
-    }
-}
-
-/**
- * Returns constrained button height for tablet dialogs.
- */
-@Composable
-fun getTabletConstrainedButtonHeight(): Dp {
-    return when (getScreenSize()) {
-        ScreenSize.COMPACT -> 48.dp
-        ScreenSize.MEDIUM -> 48.dp   // Same as phone
-        ScreenSize.EXPANDED -> 52.dp // Slightly larger
-    }
-}
-
-/**
  * Data class representing a venue option for dropdowns
  */
 data class VenueOption(
@@ -413,47 +319,6 @@ data class VenueOption(
     val venueEntityId: Long? = null,  // Track the actual VenueEntity ID for proper selection
     val venueName: String? = null     // Store the actual venue name for better matching
 )
-
-/**
- * Generates venue options for dropdowns, including the "ALL" option
- * @param venues List of active venues from database
- * @return List of VenueOption with proper display names and translations
- */
-@Composable
-fun generateVenueOptions(venues: List<VenueEntity>): List<VenueOption> {
-    val allOptionText = stringResource(Res.string.venue_all)
-
-    // Memoized: the body is pure, so rebuilding the list on every recomposition was wasted work.
-    // A stable list identity also keeps downstream remember() keys from invalidating.
-    return remember(venues, allOptionText) {
-        val activeVenues = venues.filter { it.isActive }
-
-        val options = mutableListOf<VenueOption>()
-
-        options.add(VenueOption(
-            venue = Venue.BOTH,
-            displayName = allOptionText,
-            isAllOption = true
-        ))
-
-        // Add individual venue options
-        activeVenues.forEach { venueEntity ->
-            // Use the flexible venue mapping function
-            val venueEnum = mapVenueNameToEnum(venueEntity.name, activeVenues)
-
-            val displayName = venueEntity.name.replace("_", " ")
-
-            options.add(VenueOption(
-                venue = venueEnum,
-                displayName = displayName,
-                isAllOption = false,
-                venueEntityId = venueEntity.id
-            ))
-        }
-
-        options
-    }
-}
 
 /**
  * Maps a venue entity name to a Venue enum value
@@ -490,57 +355,6 @@ private fun mapVenueNameToEnum(venueName: String, venues: List<VenueEntity> = em
             }
         }
     }
-}
-
-/**
- * Finds the venue entity that maps to the given Venue enum
- * This is needed for reverse lookup when displaying venue names
- */
-private fun findVenueEntityForEnum(venue: Venue, venues: List<VenueEntity>): VenueEntity? {
-    val activeVenues = venues.filter { it.isActive }
-    
-    // First try exact matches
-    val exactMatch = activeVenues.find { entity ->
-        when (venue) {
-            Venue.GROOVE -> entity.name.uppercase() == "GROOVE"
-            Venue.LE_TERREAU -> entity.name.uppercase() == "LE_TERREAU"
-            Venue.BOTH -> false // BOTH is not a real venue entity
-        }
-    }
-    
-    if (exactMatch != null) return exactMatch
-    
-    // If no exact match, find venues that map to this enum
-    return activeVenues.find { entity ->
-        mapVenueNameToEnum(entity.name) == venue
-    }
-}
-
-/**
- * Gets the display name for a venue
- * @param selectedVenue The currently selected venue enum
- * @param venues List of active venues from database
- * @return Display name for the venue (translated)
- */
-@Composable
-fun getVenueDisplayName(selectedVenue: Venue?, venues: List<VenueEntity>): String {
-    val platformContext = LocalPlatformContext.current
-    
-    // Handle null case - return empty string for dropdowns
-    if (selectedVenue == null) {
-        return ""
-    }
-    
-    if (selectedVenue == Venue.BOTH) {
-        return stringResource(Res.string.venue_all)
-    }
-    
-    // Handle individual venues using reverse mapping
-    val venueEntity = findVenueEntityForEnum(selectedVenue, venues)
-    
-    val result = venueEntity?.name?.replace("_", " ") ?: selectedVenue.name.replace("_", " ")
-    
-    return result
 }
 
 /**
@@ -601,32 +415,3 @@ fun generateVenueFilterOptions(venues: List<VenueEntity>): List<VenueOption> {
     }
 }
 
-/**
- * Checks if a guest matches the selected venue filter
- * @param guest The guest to check
- * @param selectedVenue The selected venue filter (null means no filter)
- * @param venues List of active venues from database
- * @return True if the guest matches the venue filter
- */
-fun matchesVenueFilter(guest: Guest, selectedVenue: Venue?, venues: List<VenueEntity>): Boolean {
-    // If no venue filter is selected, show all guests
-    if (selectedVenue == null) return true
-    
-    return when (selectedVenue) {
-        Venue.BOTH -> {
-            // Show only guests that are specifically marked as "Both"
-            guest.venueName == "BOTH"
-        }
-        else -> {
-            // Find the venue name for this enum
-            val selectedVenueName = venues.find { entity ->
-                when (selectedVenue) {
-                    Venue.GROOVE -> entity.name.uppercase() == "GROOVE"
-                    Venue.LE_TERREAU -> entity.name.uppercase() == "LE_TERREAU"
-                    Venue.BOTH -> false
-                }
-            }?.name
-            selectedVenueName != null && (guest.venueName == selectedVenueName || guest.venueName == "BOTH")
-        }
-    }
-}

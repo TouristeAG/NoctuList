@@ -4,8 +4,6 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.Spring
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -15,8 +13,6 @@ import com.eventmanager.app.ui.components.admin.AdminControlHeight
 import com.eventmanager.app.ui.components.admin.AdminShapes
 import com.eventmanager.app.ui.components.admin.AdminSurfaceAlpha
 import com.eventmanager.app.ui.components.admin.LocalAdminMotion
-import com.eventmanager.app.ui.components.admin.adminSpring
-import com.eventmanager.app.ui.components.admin.adminTween
 import com.eventmanager.app.ui.components.admin.pushPop as adminPushPop
 import com.eventmanager.app.ui.components.admin.rowHighlight as adminRowHighlight
 
@@ -24,12 +20,6 @@ import com.eventmanager.app.ui.components.admin.rowHighlight as adminRowHighligh
 // (and the pages that borrowed them) until each one imports the kit directly.
 
 internal val LocalShiftsMotion = LocalAdminMotion
-
-@Composable
-internal fun <T> shiftsSpring(stiffness: Float = Spring.StiffnessMediumLow): FiniteAnimationSpec<T> = adminSpring(stiffness)
-
-@Composable
-internal fun <T> shiftsTween(durationMillis: Int = 260): FiniteAnimationSpec<T> = adminTween(durationMillis)
 
 internal fun fadeThrough(enabled: Boolean): ContentTransform = com.eventmanager.app.ui.components.admin.fadeThrough(enabled)
 

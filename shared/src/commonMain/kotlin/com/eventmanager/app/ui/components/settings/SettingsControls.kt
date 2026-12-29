@@ -44,7 +44,6 @@ import com.eventmanager.app.ui.components.admin.AdminDialog
 import com.eventmanager.app.ui.components.admin.AdminShapes
 import com.eventmanager.app.ui.components.admin.adminBorderColor
 import com.eventmanager.app.ui.components.admin.adminCardColor
-import com.eventmanager.app.ui.components.admin.adminFieldColor
 import com.eventmanager.app.ui.components.admin.adminLift
 import com.eventmanager.app.ui.components.admin.adminPress
 import com.eventmanager.app.ui.components.admin.adminTextFieldColors
@@ -197,16 +196,6 @@ fun SettingsCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(modifier = modifier, shape = shape, colors = colors, elevation = elevation, border = border, content = content)
-}
-
-/** A tinted box inside a card (a hint, a status, a key that was read). */
-@Composable
-fun SettingsInsetCard(
-    modifier: Modifier = Modifier,
-    colors: CardColors = CardDefaults.cardColors(containerColor = adminFieldColor(), contentColor = MaterialTheme.colorScheme.onSurface),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Card(modifier = modifier, shape = AdminShapes.tile, colors = colors, elevation = CardDefaults.cardElevation(0.dp), content = content)
 }
 
 /**

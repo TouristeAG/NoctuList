@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
@@ -145,9 +144,6 @@ internal fun boothEnteringFloat(from: Float, to: Float): Float {
 @Composable
 internal fun boothMorphSpec(): FiniteAnimationSpec<Float> =
     if (adminMotionOn()) spring(dampingRatio = 0.72f, stiffness = 340f) else snap()
-
-/** A bouncy spring for the small things that pop (a chosen format, a check, a count). */
-internal fun <T> boothBounce(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)
 
 /**
  * Pops the content each time [selected] turns true: it shrinks a little, then springs back past its size, with a

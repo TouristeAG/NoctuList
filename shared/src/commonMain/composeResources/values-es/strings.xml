@@ -5,9 +5,7 @@
     
     <!-- Settings Screen -->
     <string name="settings_title">Configuración y Ajustes</string>
-    <string name="settings_subtitle">Configurar la sincronización de Google Sheets y ajustes de la aplicación</string>
     <string name="settings_logout">Cerrar sesión</string>
-    <string name="settings_logout_description">Volver a la pantalla de bienvenida. Deberás iniciar sesión de nuevo como administrador para acceder a la gestión.</string>
 
     <!-- Google Sheets Configuration -->
     <string name="view_setup_instructions">Ver instrucciones de configuración</string>
@@ -17,31 +15,15 @@
     <string name="volunteer_sheet_label">Hoja de voluntarios</string>
     <string name="shifts_sheet_label">Hoja de turnos</string>
     <string name="volunteer_guest_list_sheet_label">Hoja de lista de invitados voluntarios</string>
-    <string name="volunteer_guest_sheet_banner_title">NO EDITAR — Lista de invitados con beneficios de voluntarios (solo lectura)</string>
-    <string name="volunteer_guest_sheet_banner_l2">No modifique esta hoja.</string>
-    <string name="volunteer_guest_sheet_banner_l3">Los cambios realizados aquí no se guardan en la aplicación.</string>
-    <string name="volunteer_guest_sheet_banner_l4">Esta pestaña solo muestra voluntarios que tienen beneficios que les permiten estar en la lista de invitados.</string>
-    <string name="volunteer_guest_sheet_banner_l5">La aplicación actualiza esta vista; si no se usa la aplicación, esta página deja de estar al día.</string>
-    <string name="volunteer_guest_sheet_last_updated">Última actualización: %1$s</string>
-    <string name="sheet_epoch_calc_title_ms_to_date">Marca de tiempo (ms) → fecha/hora</string>
-    <string name="sheet_epoch_calc_title_date_to_ms">Fecha/hora → marca de tiempo (ms)</string>
-    <string name="sheet_epoch_calc_hint_ms">Escriba ms (ej. 1776711088094)</string>
-    <string name="sheet_epoch_calc_hint_datetime">Elija o escriba fecha/hora</string>
     <string name="temp_guest_list_sheet_label">Hoja de guest-list temporal</string>
     <string name="settings_sheet_label">Hoja de ajustes</string>
     <string name="shift_types_sheet_label">Hoja de tipos de turnos</string>
     <string name="venues_sheet_label">Hoja de lugares</string>
     <string name="sales_items_sheet_label">Hoja de artículos de venta</string>
-    <string name="admin_label">Administrador</string>
-    <string name="admin_yes">Sí</string>
-    <string name="admin_no">No</string>
-    <string name="test_connection">Probar conexión</string>
     
     <!-- Service Account Configuration -->
     <string name="service_account_key_found">Clave de cuenta de servicio encontrada</string>
     <string name="service_account_key_required">Se requiere clave de cuenta de servicio</string>
-    <string name="email_label">Email: %1$s</string>
-    <string name="project_label">Proyecto: %1$s</string>
     <string name="email_colon">Email: %1$s</string>
     <string name="project_colon">Proyecto: %1$s</string>
     <string name="upload_key_description">Sube tu archivo de clave JSON de cuenta de servicio de Google</string>
@@ -53,23 +35,14 @@
     <string name="test_sync_status">Probar estado de sincronización</string>
     <string name="sync_status_dialog_title">Estado de sincronización</string>
     <string name="sync_status_configured">Google Sheets está configurado y listo para sincronizar</string>
-    <string name="sync_status_not_configured">Google Sheets no está configurado. Por favor, verifica tu configuración.</string>
-    <string name="sync_status_error">Error al probar estado de sincronización: %1$s</string>
     <string name="manual_sync_now">Sincronizar manualmente ahora</string>
     <string name="view_active_volunteers">Ver voluntarios activos</string>
     <string name="cleanup_inactive_volunteers">Limpiar voluntarios inactivos</string>
-    <string name="cleanup_choose_duration">Elige cuánto tiempo deben estar inactivos los voluntarios para ser eliminados:</string>
     <string name="cleanup_inactive_for">Inactivo durante:</string>
     <string name="cleanup_years_value">%1$d años</string>
-    <string name="cleanup_hide_preview">Ocultar vista previa</string>
-    <string name="cleanup_preview_to_delete">Vista previa de voluntarios a eliminar (%1$d)</string>
-    <string name="cleanup_volunteers_to_be_deleted">Voluntarios que se eliminarán:</string>
     <string name="cleanup_no_volunteers_found">No se encontraron voluntarios inactivos durante %1$d años o más.</string>
     
     <!-- Advanced Settings -->
-    <string name="advanced_settings_title">Configuración avanzada</string>
-    <string name="show_advanced_settings">Mostrar configuración avanzada</string>
-    <string name="hide_advanced_settings">Ocultar configuración avanzada</string>
     <string name="debug_mode_title">Modo de depuración</string>
     <string name="debug_mode_description">Habilitar registro detallado para solución de problemas</string>
     <string name="debug_logs_title">Registros de depuración</string>
@@ -126,8 +99,6 @@
     <string name="uninstall_data_confirm_message">Esto borra para siempre todos los archivos que NoctuList ha escrito en este dispositivo (base de datos, ajustes, tokens de autenticación y credenciales) y cierra la app. La aplicación en sí no se desinstala. No se puede deshacer.</string>
     <string name="uninstall_data_confirm_button">Borrar todo y salir</string>
     <string name="uninstall_data_in_progress">Borrando datos…</string>
-    <string name="check_for_updates">Buscar actualizaciones</string>
-    <string name="update_available_title">Actualización disponible: %1$s</string>
     <string name="update_required_message">Se requiere una versión más reciente de esta aplicación para continuar. Por favor, actualiza a la última versión.</string>
     <string name="update_available_message">Hay una versión más reciente de esta aplicación disponible. ¿Quieres actualizar ahora?</string>
     <string name="update_now">Actualizar ahora</string>
@@ -152,13 +123,6 @@
     <string name="install_update">Instalar actualización</string>
     <string name="download_error_title">Error de descarga</string>
     <string name="download_error_message">No se pudo descargar la actualización: %1$s</string>
-    <string name="change_update_sources">Cambiar fuentes de actualización</string>
-    <string name="update_sources_title">Fuentes de Actualización</string>
-    <string name="update_sources_warning">La URL de GitHub debe apuntar a un archivo version.json válido para que las comprobaciones de actualización funcionen. Solo modifica estos ajustes si sabes lo que estás haciendo.</string>
-    <string name="update_sources_github_label">URL del Manifiesto de GitHub</string>
-    <string name="update_sources_store_label">URL de la Tienda de Apps (Respaldo)</string>
-    <string name="update_sources_reset">Restablecer a predeterminado</string>
-    <string name="update_sources_custom_url">URL personalizada</string>
 
     <!-- Language Settings -->
     <string name="language_title">Idioma</string>
@@ -188,14 +152,9 @@
     <string name="color_theme_neutral_purple">Púrpura</string>
     <string name="color_theme_rich_brown">Marrón</string>
     <string name="color_theme_sunset_mist">Niebla</string>
-    <string name="color_theme_feminist_violet">Violeta</string>
     <string name="color_theme_custom">Personalizado</string>
     <string name="color_theme_customize">Personalizar tema personalizado</string>    
     <!-- Restart Dialog -->
-    <string name="restart_required_title">Reinicio requerido</string>
-    <string name="restart_required_message">El tema de color ha sido cambiado. Por favor, reinicia la aplicación para ver el nuevo tema aplicado.</string>
-    <string name="restart_now">Reiniciar ahora</string>
-    <string name="restart_later">Más tarde</string>
     
     <!-- UI Size Settings -->
     <string name="resolution_scale_title">Escala de resolución</string>
@@ -224,32 +183,19 @@
     <string name="scroll_behavior_sticky_filters_description">La barra de filtros permanece fija en la parte superior una vez que alcanza la parte superior de la pantalla, mientras que el título y el botón de agregar se desplazan.</string>
 
     <!-- Shift Type Management -->
-    <string name="shift_type_management_title">Gestión de tipos de turnos</string>
     <string name="shift_type_management_description">Configurar tipos de turnos y su elegibilidad de rango</string>
-    <string name="manage_shift_types">Gestionar tipos de turnos</string>
     <string name="shift_types_title">Tipos de turnos</string>
     <string name="add_shift_type">Agregar tipo de turno</string>
     <string name="search_shift_types_placeholder">Buscar tipos de turnos...</string>
     <string name="filter_shift_types">Tipos de turnos</string>
     <string name="filter_orion_types">Tipos {orion|Orion}</string>
-    <string name="shift_types_count">%1$d de %2$d tipos de turnos</string>
     <string name="shift_job">Trabajo de turno</string>
     <string name="orion_job">Trabajo {orion|Orion}</string>
     <string name="requires_time">Requiere tiempo</string>
     <string name="stellar_benefits">Beneficios {stellar|Stellar}</string>
     <string name="manual_rewards">Recompensas manuales</string>
-    <string name="manual_rewards_details">Detalles de recompensas manuales</string>
-    <string name="days_n">%1$d días</string>
-    <string name="free_drinks_n">%1$d bebidas gratis</string>
-    <string name="bar_discount_n">%1$d% de descuento</string>
-    <string name="manual_discount_n">%1$d% de descuento</string>
-    <string name="invites_n">%1$d invitaciones</string>
-    <string name="no_rewards_configured">No hay recompensas configuradas</string>
     <!-- Shift Type Dialog -->
-    <string name="add_shift_type_title_compact">Añadir tipo de turno</string>
     <string name="add_shift_type_title_full">Añadir nuevo tipo de turno</string>
-    <string name="edit_shift_type_title_compact">Editar tipo de turno</string>
-    <string name="edit_shift_type_title_full">Editar configuración del tipo de turno</string>
     <string name="shift_type_name_label">Nombre del tipo de turno</string>
     <string name="shift_type_name_placeholder">ej.: Personal de barra</string>
     <string name="description_label">Descripción</string>
@@ -263,29 +209,22 @@
     <string name="orion_job_label">Trabajo {orion|Orion} (Comité / Coordinación)</string>
     <string name="requires_shift_time_label">Preguntar si la persona puede disfrutar de la velada</string>
     <string name="duration_days_label">Duración (días)</string>
-    <string name="free_drinks_label">Bebidas gratis</string>
     <string name="manual_account_credit_label">Crédito en la cuenta (CHF)</string>
     <string name="manual_account_credit_helper">Se abona a la cuenta de quien hace el turno, el día en que se realiza.</string>
-    <string name="manual_account_credit_summary">%1$s CHF en la cuenta</string>
     <string name="bar_discount_percent_label">Descuento (%)</string>
     <string name="manual_discount_percent_label">Descuento (%)</string>
     <string name="free_entry_label">Entrada gratuita</string>
-    <string name="number_of_invites_label">Número de invitaciones</string>
     <string name="duration_invites_label">Acompañantes durante la duración</string>
     <string name="duration_invites_helper">Personas extra que la persona voluntaria puede hacer entrar, desde el día del turno y durante los días indicados. Visible en la puerta.</string>
     <string name="future_single_use_entries_label">Entradas futuras a un solo uso</string>
     <string name="future_entry_invites_label">Invitaciones por entrada futura (amigos)</string>
     <string name="future_entry_invites_helper">Se usa para el « +n inv. » mostrado en las entradas futuras de un solo uso.</string>
-    <string name="future_single_use_entries_with_invites_summary">Entradas futuras de un solo uso: %1$d (+%2$d inv.)</string>
-    <string name="future_event_entries_remaining_n">🎟️ %1$d Entradas a evento (un solo uso)</string>
     <string name="future_entry_remaining_with_invites">🎟️ %1$d entrada restante (%2$s)</string>
     <string name="future_entries_remaining_with_invites">🎟️ %1$d entradas restantes (%2$s)</string>
     <string name="future_entry_solo">🎟️ %1$d entrada restante (solo)</string>
     <string name="future_entries_solo">🎟️ %1$d entradas restantes (solo)</string>
     <string name="other_notes_label">Otras notas</string>
     <string name="other_notes_placeholder">Notas adicionales…</string>
-    <string name="update_shift_type">Actualizar tipo de turno</string>
-    <string name="stellar_benefits_info_title">Resumen de perks</string>
     <string name="benefits_help_dialog_title">Resumen de perks</string>
     <string name="benefits_help_dialog_subtitle">Collectif Nocturne · 2026-27</string>
     <string name="benefits_help_intro">Elige lo que encaje con el turno real. {stellar|Stelar} = automático; Manual = lo pones tú.</string>
@@ -333,38 +272,25 @@
     <string name="nova_type_graphic_designer_association">Diseño gráfico (asociación)</string>
 
     <!-- Venue Management -->
-    <string name="venue_management_title">Gestión de lugares</string>
     <string name="venue_management_description">Configurar lugares y sus ajustes</string>
-    <string name="manage_venues">Gestionar lugares</string>
-    <string name="sales_items_management_title">Gestión de artículos de venta</string>
     <string name="sales_items_management_description">Configurar artículos de venta y sus ajustes</string>
-    <string name="manage_sales_items">Gestionar artículos de venta</string>
     <string name="sales_items_title">Artículos de venta</string>
     <string name="add_sales_item">Añadir artículo de venta</string>
-    <string name="edit_sales_item">Editar artículo de venta</string>
-    <string name="sales_update_item">Actualizar artículo de venta</string>
     <string name="search_sales_items_placeholder">Buscar artículos de venta...</string>
-    <string name="sales_items_count">Artículos de venta: %1$d/%2$d</string>
     <string name="sales_price_label">Precio (CHF)</string>
     <string name="sales_discount_label">Descuento aplicable</string>
     <string name="sales_required_rank_label">Rango mínimo requerido</string>
     <string name="sales_rank_none_required">Sin rango requerido</string>
-    <string name="sales_item_summary_line">CHF %1$.2f • Descuento: %2$s • Rango mín.: %3$s</string>
     <string name="venues_title">Lugares</string>
     <string name="add_venue">Agregar lugar</string>
     <string name="search_venues_placeholder">Buscar lugares...</string>
-    <string name="venues_count">%1$d de %2$d lugares</string>
     <string name="venue_name">Nombre del lugar</string>
     <string name="venue_description">Descripción</string>
     <string name="venue_active">Activo</string>
-    <string name="venue_inactive">Inactivo</string>
-    <string name="update_venue">Actualizar lugar</string>
     <string name="venue_name_placeholder">ej., Groove</string>
     <string name="venue_description_placeholder">Descripción opcional</string>
     <string name="add_new_venue">Agregar nuevo lugar</string>
-    <string name="edit_venue_configuration">Editar configuración del lugar</string>
     <string name="venue_all">TODOS</string>
-    <string name="venue_both">TODOS</string>
 
     <!-- Temporary Guest List -->
     <string name="temp_guest_artist_label">Nombre (artista, institución, amigos…)</string>
@@ -373,8 +299,6 @@
     <string name="temp_guest_chip_label">Temp</string>
     <string name="temp_guest_timeline_button">Hoy · Futuro · Historial</string>
     <string name="temp_guest_timeline_title">Hoy · Futuro · Historial</string>
-    <string name="temp_guest_tab_temp">Temporal</string>
-    <string name="temp_guest_tab_volunteer">Voluntariado</string>
     <string name="temp_guest_none_volunteers">Ningún voluntario para este filtro.</string>
     <string name="temp_guest_subsection_volunteers">Voluntarios</string>
     <string name="temp_guest_none_remaining">Toda la guestlist de hoy ha entrado.</string>
@@ -384,7 +308,6 @@
     <string name="temp_guest_tab_history">Historial</string>
     <string name="temp_guest_tab_future">Futuros</string>
     <string name="temp_guest_tab_tonight">Hoy</string>
-    <string name="temp_guest_range_label">Periodo</string>
     <string name="temp_guest_range_three_days">+/- 3 días</string>
     <string name="temp_guest_range_three_days_short">±3d</string>
     <string name="temp_guest_range_one_week">1 semana</string>
@@ -406,7 +329,6 @@
     
     <!-- App Information -->
     <string name="app_info_title">Información de la aplicación</string>
-    <string name="app_version">NoctuList 2.1.4</string>
     <string name="app_designed_for">Diseñado para lugares del Collectif Nocturne</string>
     <string name="app_developed_full">Desarrollado para el Collectif Nocturne por Leonardo Mondada</string>
     <string name="last_sync">Última actualización: %1$s</string>
@@ -439,17 +361,11 @@
     <string name="step_9_description">Ingresa el ID de hoja de cálculo y los nombres de las hojas en la configuración de arriba.</string>
     
     <!-- Test Connection Dialog -->
-    <string name="test_google_sheets_connection">Probar conexión de Google Sheets</string>
-    <string name="testing_connection">Probando conexión...</string>
-    <string name="test_connection_description">Esto probará la conexión a tu Google Sheets usando la configuración actual.</string>
     <string name="test">Probar</string>
     <string name="close">Cerrar</string>
     
     <!-- Active Volunteers Dialog -->
     <string name="volunteer_activity_status">Estado de actividad de voluntarios</string>
-    <string name="active_volunteers_count">Voluntarios activos: %1$d</string>
-    <string name="inactive_volunteers_count">Voluntarios inactivos: %1$d</string>
-    <string name="inactive_volunteers_label">Voluntarios inactivos:</string>
     <string name="active">Activo</string>
     <string name="inactive">Inactivo</string>
     
@@ -462,12 +378,7 @@
     <!-- Delete Volunteer Dialog -->
     <string name="delete_volunteer_title">Eliminar Voluntario</string>
     <string name="delete_volunteer_confirm">¿Estás seguro de que quieres eliminar a %1$s?</string>
-    <string name="delete_volunteer_shift_count_one">Este voluntario tiene %1$d turno registrado.</string>
-    <string name="delete_volunteer_shift_count_other">Este voluntario tiene %1$d turnos registrados.</string>
-    <string name="delete_volunteer_also_delete_shifts_one">También eliminar el %1$d turno</string>
     <string name="delete_volunteer_also_delete_shifts_other">También eliminar los %1$d turnos</string>
-    <string name="delete_volunteer_warning">⚠️ Advertencia: ¡Esta acción no se puede deshacer!</string>
-    <string name="delete_volunteer_graph_warning">Nota: Suspender a un voluntario afectará los gráficos de estadísticas de la página de inicio. Eliminar sus turnos tendrá un impacto aún mayor en la precisión de los gráficos.</string>
     
     <!-- Upload Status Messages -->
     <string name="validating_file">Validando archivo...</string>
@@ -475,7 +386,6 @@
     <string name="file_uploaded_successfully">¡Archivo subido exitosamente!</string>
     <string name="upload_failed">Error al subir: %1$s</string>
     <string name="validation_failed">Error al validar: %1$s</string>
-    <string name="key_file_found">Archivo de clave encontrado</string>
     <string name="unknown">Desconocido</string>
     
     <!-- Common Actions -->
@@ -499,39 +409,15 @@
     
     <!-- Dashboard -->
     <string name="dashboard_title">Panel de control</string>
-    <string name="dashboard_subtitle_phone">Resumen de gestión de eventos</string>
-    <string name="dashboard_subtitle_tablet">Resumen de tu sistema de gestión de eventos</string>
     <string name="active_volunteers">Voluntarios activos</string>
-    <string name="jobs_this_month">Trabajos este mes</string>
     <string name="venues">Lugares</string>
-    <string name="volunteers_total">Total de voluntarios</string>
-    <string name="plus_one_invites">Invitaciones +1</string>
-    <string name="total_people">Lista total</string>
-    <string name="shifts_past_month">Turnos el mes pasado</string>
-    <string name="inactive_volunteers">Voluntarios inactivos</string>
     <string name="free_drinks_today">Bebidas gratis hoy</string>
-    <string name="recent_activity">Actividad reciente</string>
-    <string name="recent_guests">Invitados recientes</string>
-    <string name="recent_volunteers">Voluntarios recientes</string>
-    <string name="recent_shifts">Turnos recientes</string>
-    <string name="latest_guest_phone">Invitado: %1$s</string>
-    <string name="latest_guest_tablet">Último invitado: %1$s</string>
-    <string name="latest_volunteer_phone">Voluntario: %1$s</string>
-    <string name="latest_volunteer_tablet">Último voluntario: %1$s</string>
-    <string name="latest_job_phone">Trabajo: %1$s</string>
-    <string name="latest_job_tablet">Último trabajo: %1$s</string>
     
     <!-- Stats and Graphs -->
     <string name="stats_and_graphs">Estadísticas y tendencias</string>
     
     <!-- Sync Status -->
     <string name="syncing">Sincronizando...</string>
-    <string name="last_update_just_now">ahora</string>
-    <string name="last_update_never_brief">—</string>
-    <string name="last_update_seconds_ago">hace %1$d s</string>
-    <string name="last_update_min_sec_ago">hace %1$d min %2$d s</string>
-    <string name="last_update_hour_min_ago">hace %1$d h %2$d min</string>
-    <string name="last_update_days_ago">hace %1$d d</string>
     <string name="last_update_line">Actualización · %1$s</string>
     <string name="last_update_none_line">Actualización · —</string>
     <string name="firebase_pill_live">Sincronizado</string>
@@ -542,16 +428,8 @@
     <string name="firebase_pill_offline">Sin conexión</string>
     <string name="firebase_pill_not_setup">No conectado</string>
     <string name="firebase_pill_refresh_cd">Sincronizar ahora</string>
-    <string name="sync_pill_minutes_ago">hace %1$d min</string>
-    <string name="sync_pill_hours_ago">hace %1$d h</string>
-    <string name="sync_pill_hours_minutes_ago">hace %1$d h %2$d min</string>
-    <string name="sync_pill_days_ago">hace %1$d d</string>
-    <string name="sync_pill_days_hours_ago">hace %1$d d %2$d h</string>
-    <string name="sync_pill_days_minutes_ago">hace %1$d d %2$d min</string>
-    <string name="sync_pill_days_hours_minutes_ago">hace %1$d d %2$d h %3$d min</string>
     
     <!-- Welcome Screen -->
-    <string name="start_admin">Iniciar Admin</string>
     <string name="admin_mode">Admin</string>
     <string name="ticket_check_mode">Taquilla</string>
     <string name="startup_splash_opening">Abriendo NoctuList…</string>
@@ -562,12 +440,9 @@
     <string name="welcome_pos_hint">Cobrar las ventas con créditos internos</string>
     <string name="welcome_cloakroom_hint">Gestión de las tarjetas del guardarropa</string>
     <string name="welcome_admin_sync_ready">Acceso de administrador listo</string>
-    <string name="welcome_background_sync_content_description">Sincronizando con Google Sheets para comprobar el acceso de administrador</string>
 
     <!-- Admin Auth Screen -->
     <string name="admin_auth_title">Autenticación de Admin</string>
-    <string name="admin_auth_description">Escanea tu credencial o código QR para verificar tu acceso de admin</string>
-    <string name="admin_auth_syncing">Cargando datos desde Google Sheets…</string>
     <string name="admin_auth_syncing_title">Preparando acceso de administrador</string>
     <string name="admin_auth_syncing_subtitle">Sincronizando con Google Sheets para verificar correctamente tu credencial o código QR.</string>
     <string name="admin_auth_sync_wait_hint">No escanees todavía — la autenticación se desbloqueará al terminar la sincronización</string>
@@ -575,14 +450,11 @@
     <string name="admin_auth_sync_step_download">Descargando los últimos datos de invitados y voluntarios</string>
     <string name="admin_auth_sync_step_verify">Actualizando los perfiles de administrador</string>
     <string name="admin_precheck_sync_loading">Preparando acceso de administrador: comprobando la hoja y sincronizando…</string>
-    <string name="admin_precheck_sync_failed_title">No se pudo preparar el acceso de administrador</string>
-    <string name="admin_precheck_sync_failed_message">No se pudo reparar ni sincronizar la hoja. Compruebe la conexión y la configuración de la hoja de cálculo e inténtelo de nuevo.</string>
     <string name="admin_precheck_sync_retry">Reintentar</string>
     <string name="admin_auth_incomplete_roster_title">Lista de miembros todavía cargando</string>
     <string name="admin_auth_incomplete_roster_message">Hay miembros, pero todavía no se ve ningún administrador. Normalmente la sincronización está incompleta. Vuelve a sincronizar antes de crear un administrador nuevo.</string>
     <string name="admin_auth_ready">Acerca tu credencial NFC o escanea tu código QR</string>
     <string name="admin_auth_scan_qr">Escanear código QR</string>
-    <string name="admin_auth_or">o</string>
     <string name="admin_auth_granted">¡Bienvenido, %1$s! Acceso de admin concedido</string>
     <string name="admin_auth_denied">%1$s no tiene acceso de admin</string>
     <string name="admin_auth_not_found">No se encontró un perfil coincidente</string>
@@ -590,17 +462,6 @@
 
     <!-- Taquilla / boletería -->
     <string name="ticket_check_title">Taquilla</string>
-    <string name="ticket_check_coming_soon">Esta función estará disponible pronto</string>
-    <string name="ticket_check_description">Acceso rápido a la lista de invitados y al escáner en la entrada.</string>
-    <string name="billeterie_stat_permanent_guests">Invitados permanentes</string>
-    <string name="billeterie_stat_temporary_guests_today">Invitados temporales</string>
-    <string name="billeterie_stat_volunteers_on_list">Voluntarios en la lista</string>
-    <string name="billeterie_stat_total_without_invites">En la lista (sin +1)</string>
-    <string name="billeterie_desktop_back">Inicio</string>
-    <string name="billeterie_desktop_actions_label">Acciones rápidas</string>
-    <string name="billeterie_desktop_overview_label">Resumen de hoy</string>
-    <string name="billeterie_desktop_guest_list_hint">Explorar, buscar y gestionar entradas</string>
-    <string name="billeterie_desktop_scanner_hint">Validar entradas y beneficios en la puerta</string>
     <string name="billeterie_button_guest_list">Lista de invitados</string>
     <string name="billeterie_button_scanner">Escáner</string>
 
@@ -616,8 +477,6 @@
     <string name="setup_phase_personalize">Personalizar</string>
     <string name="setup_phase_connect">Conectar</string>
     <string name="setup_phase_finish">Finalizar</string>
-    <string name="setup_google_sheets_title">Conectar Google Sheets</string>
-    <string name="setup_google_sheets_description">Vincula tu hoja de cálculo y sube la clave de cuenta de servicio para sincronizar los datos de tu evento.</string>
     <string name="setup_sheets_defaults_hint">Los nombres de hoja predeterminados funcionan para la mayoría de eventos. Expande abajo solo si tu hoja usa otros nombres.</string>
     <string name="setup_sheets_customize">Personalizar nombres de hojas</string>
     <string name="setup_start_sync">Iniciar sincronización</string>
@@ -632,17 +491,12 @@
     <string name="setup_layout_size_description">Ajusta el tamaño de la interfaz — puedes afinarlo cuando quieras en Configuración.</string>
     <string name="setup_layout_nvidia_hint">En tabletas NVIDIA, el 107% suele verse mejor en esta pantalla.</string>
     <string name="setup_layout_use_recommended">Usar 107%</string>
-    <string name="setup_spreadsheet_title">ID de Google Sheets</string>
-    <string name="setup_spreadsheet_description">Introduce el ID de la hoja de cálculo de Google para sincronizar los datos de tu evento</string>
     <string name="setup_spreadsheet_hint">Encuentra el ID en la URL de tu Google Sheets:\nhttps://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit</string>
-    <string name="setup_json_key_title">Clave de cuenta de servicio</string>
     <string name="setup_json_key_description">Sube el archivo de clave JSON de tu cuenta de servicio de Google para habilitar la sincronización</string>
     <string name="setup_sheets_title">Nombres de las hojas</string>
-    <string name="setup_sheets_description">Configura los nombres de cada hoja en tu Google Spreadsheet — los valores por defecto ya están rellenados</string>
     <string name="setup_wizard_first_sync_title">Primera sincronización</string>
     <string name="setup_wizard_first_sync_message">Descargando los datos del evento…</string>
     <string name="setup_wizard_first_sync_error_title">Error en la primera sincronización</string>
-    <string name="setup_wizard_first_sync_error_generic">No se pudo sincronizar. Comprueba la conexión y los datos introducidos, e inténtalo de nuevo.</string>
     <string name="setup_overview_1_title">Personalizar</string>
     <string name="setup_overview_1_body">Idioma, tema y tamaño</string>
     <string name="setup_overview_2_title">Conectar</string>
@@ -679,16 +533,11 @@
     
     <!-- Volunteer Screen -->
     <string name="volunteers_title">Voluntarios</string>
-    <string name="volunteer_manager">Gestión de voluntarios</string>
     <string name="add_volunteer">Agregar voluntario</string>
-    <string name="add_new_volunteer">Agregar nuevo voluntario</string>
     <string name="refresh">Actualizar</string>
-    <string name="search_volunteers_placeholder">Buscar voluntarios por nombre o email...</string>
     <string name="filter_all">Todos</string>
     <string name="filter_active">Activos</string>
     <string name="filter_inactive">Inactivos</string>
-    <string name="active_status">Activo</string>
-    <string name="inactive_status">Inactivo</string>
     <string name="view_details">Ver detalles</string>
     <string name="full_name">Nombre</string>
     <string name="last_name_abbreviation">Apellido</string>
@@ -705,19 +554,13 @@
     <string name="gender_non_binary">No binario</string>
     <string name="gender_other">Otro</string>
     <string name="gender_prefer_not_to_disclose">Prefiero no decir</string>
-    <string name="update_volunteer">Actualizar voluntario</string>
     <string name="edit_volunteer">Editar voluntario</string>
-    <string name="edit_volunteer_details">Editar detalles del voluntario</string>
     
     <!-- Guest List Screen -->
     <string name="guest_list_title">Lista de invitados</string>
     <string name="guest_list_management">Gestión de lista de invitados</string>
     <string name="guest_list_description">Gestionar invitados para todos los lugares configurados</string>
-    <string name="venue_groove">Groove</string>
-    <string name="venue_le_terreau">Le Terreau</string>
     <string name="add_guest">Agregar invitado</string>
-    <string name="add_new_guest">Agregar nuevo invitado</string>
-    <string name="add_guest_tab_permanent">Permanente</string>
     <string name="add_guest_tab_temporary">Temporal</string>
     <string name="ge_tab_permanent">Permanente</string>
     <string name="ge_tab_temporary">Lista temporal</string>
@@ -747,13 +590,6 @@
     <string name="ve_email_invalid">Esta dirección de correo no es válida.</string>
     <string name="ve_date_invalid">Fecha en formato dd.mm.aaaa</string>
     <string name="ve_gender_optional">Género (opcional)</string>
-    <string name="add_guest_add_another_name">Añadir otro nombre de invitado</string>
-    <string name="add_guest_additional_name_label">Nombre del invitado (%1$d)</string>
-    <string name="last_synced">Última actualización:</string>
-    <string name="just_now">Justo ahora</string>
-    <string name="minutes_ago">Hace %1$d minutos</string>
-    <string name="hours_ago">Hace %1$d horas</string>
-    <string name="days_ago">Hace %1$d días</string>
     <string name="search_guests_placeholder">Buscar por nombre, email o teléfono...</string>
     <string name="filter_volunteer_benefits">Beneficios de voluntarios</string>
     <string name="filter_permanent_guests">Invitados permanentes</string>
@@ -767,9 +603,6 @@
     <string name="view_benefits">Ver beneficios</string>
     <string name="delete_guest">Eliminar invitado</string>
     <string name="edit_guest">Editar invitado</string>
-    <string name="edit_guest_details">Editar detalles del invitado</string>
-    <string name="update_guest">Actualizar invitado</string>
-    <string name="guest_information">Información del invitado</string>
     <string name="guest_name">Nombre del invitado</string>
     <string name="guest_email">Correo electrónico</string>
     <string name="guest_email_placeholder">correo@ejemplo.com</string>
@@ -785,36 +618,22 @@
     <string name="benefits_upcoming_none">Ninguna ventaja nueva prevista</string>
     <string name="benefits_future_entries_one">1 entrada futura</string>
     <string name="benefits_future_entries_many">%1$d entradas futuras</string>
-    <string name="volunteer_benefits_overview">Resumen de beneficios de voluntarios</string>
-    <string name="benefits_description">Referencia del personal para verificar beneficios de voluntarios</string>
-    <string name="search_volunteers_benefits_placeholder">Buscar voluntarios por nombre o email...</string>
     <string name="no_rank">Sin rango</string>
-    <string name="high_rank">Rango alto</string>
     <string name="active_benefits">Beneficios activos</string>
     <string name="benefits_overview_info_button">Guía</string>
-    <string name="benefits_overview_totals_section">Totales</string>
-    <string name="benefits_overview_ranks_section">Por rango</string>
-    <string name="benefits_overview_line_50_bar">50% de descuento: %1$d</string>
-    <string name="benefits_overview_line_free_entry">Entrada: %1$d · %2$d inv.</string>
-    <string name="benefits_overview_line_extraordinary">Extra: %1$d</string>
-    <string name="benefits_overview_line_future_tickets">Entradas: %1$d · %2$d inv.</string>
-    <string name="current_benefits">✨ Beneficios actuales</string>
     <string name="days_left">%1$d días restantes</string>
     <string name="expires_soon">Expira pronto</string>
     <string name="free_entry">✅ Entrada gratis</string>
     <string name="companions_one">+1 acompañante</string>
     <string name="companions_many">+%1$d acompañantes</string>
-    <string name="friend_invitation">👥 Invitación de amigo</string>
     <string name="drink_tokens">🍺 %1$d fichas de bebida</string>
     <string name="bar_discount">💰 %1$d% de descuento</string>
     <string name="extraordinary_benefits">💎 Beneficios extraordinarios</string>
     
     <!-- Shifts Screen -->
     <string name="shifts_title">Turnos</string>
-    <string name="shift_tracking">Seguimiento de turnos</string>
     <string name="add_shift">Agregar turno</string>
     <string name="add_new_shift">Agregar nuevo turno</string>
-    <string name="search_shifts_placeholder">Buscar turnos por nombre de voluntario o notas...</string>
     <string name="unknown_volunteer">Voluntario desconocido</string>
     <string name="volunteer">Voluntario</string>
     <string name="search_volunteers_shift_placeholder">Buscar voluntarios...</string>
@@ -827,20 +646,15 @@
     <string name="shift_date_time">Fecha y hora del turno</string>
     <string name="notes_optional">Notas (opcional)</string>
     <string name="add_job">Agregar trabajo</string>
-    <string name="edit_shift">Editar turno</string>
-    <string name="edit_shift_details">Editar detalles del turno</string>
-    <string name="update_job">Actualizar trabajo</string>
     
     <!-- QR Code Related -->
     <string name="qr_code">Código QR</string>
     <string name="volunteer_qr_code">Código QR del voluntario</string>
-    <string name="qr_code_anonymized_label">Anonimizado</string>
     <string name="edit_volunteer_button">Editar voluntario</string>
     <string name="delete_volunteer_button">Eliminar voluntario</string>
     <string name="camera_permission_required">Se requiere permiso de cámara para escanear códigos QR</string>
     <string name="camera_permission_title">Permiso de cámara requerido</string>
     <string name="camera_permission_qr_nfc_body">Se requiere permiso de cámara para escanear códigos QR. El escaneo NFC permanece activo al mismo tiempo cuando está disponible.</string>
-    <string name="camera_error">Error de cámara</string>
     <string name="enter_id_manually">Ingresar ID manualmente</string>
     <string name="add_nfc_card">Agregar tarjeta NFC</string>
     <string name="add_profile_photo">Añadir foto</string>
@@ -852,24 +666,15 @@
     <string name="profile_photo_cd">Foto de perfil</string>
     <string name="profile_photo_preview_label">Vista previa de la foto de perfil</string>
     <string name="profile_photo_preview_hint">Así se verá la foto en el perfil. Toca el círculo o el botón de abajo para elegir una imagen.</string>
-    <string name="profile_photo_too_large">Esta imagen es demasiado grande (máx. 2 MB tras comprimir).</string>
-    <string name="profile_photo_upload_failed">No se pudo subir la foto de perfil. La persona se guardó sin foto.</string>
     <string name="profile_photos_settings_body">Usa Firebase Storage y puede exigir el plan Blaze (de pago). Déjelo desactivado para permanecer en el plan gratuito Spark. Omitir Storage no bloquea nunca el resto de la app. Si un administrador lo activa, se activa en todos los dispositivos de la organización.</string>
     <string name="add_nfc_card_uid_title">Agregar UID de tarjeta NFC</string>
-    <string name="enter_uid_manually">Ingresar UID manualmente</string>
-    <string name="read_uid_with_phone_nfc">Leer UID con el teléfono (NFC)</string>
-    <string name="read_uid_with_usb_reader">Leer UID con lector externo (ACR122U USB o ACR1255U-J1 Bluetooth)</string>
     <string name="usb_reader_not_connected">No se detectó un lector NFC USB externo.</string>
     <string name="usb_reader_waiting_card">Esperando una tarjeta NFC en el lector externo (USB o Bluetooth)…</string>
     <string name="enter_nfc_uid_title">Ingresar UID NFC</string>
-    <string name="uid_label">UID</string>
     <string name="scan_nfc_card_title">Escanear tarjeta NFC</string>
     <string name="place_nfc_card_on_phone">Coloca la tarjeta NFC en la parte trasera del teléfono.</string>
     <string name="nfc_card_detected">Tarjeta detectada.</string>
-    <string name="use_this_uid">Usar este UID</string>
     <string name="nfc_uid_label">UID NFC</string>
-    <string name="nfc_uid_copied">UID NFC copiado</string>
-    <string name="copy_nfc_uid">Copiar UID NFC</string>
     <string name="back">Volver</string>
     <string name="scan_qr_or_nfc_title">Escanear código QR o tarjeta NFC</string>
     <string name="scan_qr_or_nfc_subtitle_enabled">El escáner QR por cámara y el escáner NFC están activos. Puedes usar cualquiera de los dos.</string>
@@ -883,16 +688,13 @@
     <string name="scanner_ble_reader_footer_disconnected">Sin enlace activo — despierte el lector (botón) o espere la reconexión</string>
     <string name="scanner_ble_reader_footer_connecting">Reconectando tras el despertar…</string>
     <string name="scanner_ble_reader_footer_reading">Leyendo tarjeta…</string>
-    <string name="nfc_not_supported_device">Este dispositivo no admite escaneo NFC.</string>
     <string name="nfc_unavailable_no_usb_hint">Este dispositivo no tiene NFC y no hay ningún lector externo conectado (USB o Bluetooth).</string>
-    <string name="nfc_phone_unavailable_use_usb_reader">Este dispositivo no tiene NFC integrado. Usa la opción de lector externo abajo (ACR122U USB o ACR1255U-J1 Bluetooth).</string>
     <string name="nfc_disabled_enable">NFC está desactivado. Actívalo en la configuración del teléfono para escanear tarjetas.</string>
     <string name="nfc_uid_read_failed">No se pudo leer el UID NFC de la tarjeta. Inténtalo de nuevo.</string>
     <string name="nfc_uid_not_found">No se encontró ningún voluntario o invitado permanente para el UID NFC: %1$s</string>
     <string name="billeterie_nfc_no_match">Ningún voluntario ni invitado permanente coincide con esta tarjeta.</string>
     <string name="nfc_reader_error">Error del lector NFC: %1$s</string>
     <string name="external_reader_bt_blocked_hint">Se denegó el acceso Bluetooth para el lector externo. Toca abajo para abrir los ajustes de Android de la aplicación y permite Bluetooth o dispositivos cercanos para esta app. Si elegiste «No volver a preguntar», debes activarlo ahí.</string>
-    <string name="open_app_settings_for_reader">Abrir ajustes de la aplicación</string>
     <string name="last_nfc_uid_scanned">Último UID NFC escaneado: %1$s</string>
     <string name="invalid_qr_or_nfc_data">Datos QR/NFC inválidos.</string>
     <string name="permanent_guest_label">Invitado permanente</string>
@@ -908,7 +710,6 @@
     <string name="error_processing_qr_code">Error al procesar código QR: %1$s</string>
     <string name="invalid_qr_code_format">Formato de código QR inválido: %1$s</string>
     <string name="volunteer_not_found">Voluntario '%1$s' (ID: %2$s) no encontrado en la base de datos. Por favor, verifica si los datos del voluntario han sido sincronizados desde Google Sheets.</string>
-    <string name="qr_code_for_volunteer">Código QR para voluntario: %1$s</string>
     <string name="qr_code_subject">Código QR del voluntario - %1$s</string>
     <string name="share_qr_code">Compartir código QR</string>
     <string name="share">Compartir</string>
@@ -917,16 +718,8 @@
     
     <!-- Guest QR Code Related -->
     <string name="guest_qr_code">Código QR de invitado</string>
-    <string name="qr_code_for_guest">Código QR para invitado: %1$s</string>
     <string name="qr_code_subject_guest">Código QR de invitado - %1$s</string>
-    <string name="scan_guest_qr_code">Escanear código QR de invitado</string>
-    <string name="invalid_guest_qr_code">Código QR no válido. Este no es un código QR de invitado.</string>
     <string name="guest_not_found">Invitado '%1$s' no encontrado en la base de datos.</string>
-    <string name="enter_guest_name_manually">Introduce el nombre del invitado manualmente:</string>
-    <string name="manual_guest_input">Introducir nombre del invitado</string>
-    <string name="find_guest">Buscar invitado</string>
-    <string name="available_guests">Invitados disponibles:</string>
-    <string name="please_enter_guest_name">Por favor, introduce un nombre de invitado válido</string>
     <string name="invalid_input">Entrada no válida: %1$s</string>
     <string name="guest_email_input_title">Introducir correo electrónico</string>
     <string name="guest_email_input_message">Este invitado no tiene correo electrónico en la base de datos. Introduce un correo para enviar el código QR:</string>
@@ -970,74 +763,24 @@
     <string name="email_association_name_description">Firma los correos automáticos cuando la firma coincide con el nombre de la asociación. También se usa para la marca del Digital Wallet Pass.</string>
     <string name="email_include_digital_wallet_pass_label">Incluir Digital Wallet Pass</string>
     <string name="email_include_digital_wallet_pass_description">Adjuntar un Digital Wallet Pass (.pkpass) firmado para Apple Wallet y Google Pay cuando hay un certificado Pass Type ID configurado</string>
-    <string name="email_wallet_pass_cert_title">Certificado de firma Apple Wallet</string>
-    <string name="email_wallet_pass_cert_description">Apple Wallet requiere un certificado Pass Type ID (.p12) de tu cuenta Apple Developer. Google Pay funciona sin certificado.</string>
-    <string name="email_wallet_pass_cert_upload">Subir certificado Pass Type ID (.p12)</string>
-    <string name="email_wallet_pass_cert_password_label">Contraseña del certificado</string>
-    <string name="email_wallet_pass_cert_password_hint">Contraseña del archivo .p12</string>
-    <string name="email_wallet_pass_cert_configured">Firma Apple Wallet lista (%1$s · Equipo %2$s).</string>
-    <string name="email_wallet_pass_cert_missing">Sin certificado configurado — los passes funcionan con Google Pay pero no se abren en Apple Wallet.</string>
     <string name="email_include_logo_label">Incluir Logo de la Asociación</string>
     <string name="email_include_logo_description">Agregar el logo de tu organización al email</string>
     <string name="email_logo_upload">Subir Logo</string>
     <string name="email_logo_change">Cambiar Logo</string>
     <string name="email_logo_remove">Eliminar Logo</string>
     <string name="email_logo_preview">Vista Previa del Logo</string>
-    <string name="email_settings_saved">Configuración de email guardada</string>
     <string name="email_reset_to_defaults">Restablecer Valores por Defecto</string>
-    <string name="email_preview">Vista Previa del Email</string>
     
     <!-- Gmail OAuth -->
     <string name="email_gmail_auth_title">Autenticación API Gmail</string>
     <string name="email_gmail_auth_description">Conecta tu cuenta de Gmail para enviar correos automáticamente mediante la API de Gmail</string>
-    <string name="email_gmail_oauth_client_description">En desktop se requiere un JSON OAuth de Google (tipo aplicación de escritorio) con la API de Gmail activada. Descárgalo de Google Cloud Console e impórtalo aquí antes de iniciar sesión.</string>
-    <string name="email_gmail_oauth_client_upload">Importar JSON OAuth</string>
-    <string name="email_gmail_oauth_client_configured">Cliente OAuth configurado</string>
-    <string name="email_gmail_oauth_client_missing">Falta el JSON OAuth — impórtalo antes de iniciar sesión con Google</string>
     <string name="email_gmail_use_service_account">Usar la misma cuenta de servicio que Google Sheets</string>
-    <string name="email_gmail_use_service_account_description">Usa el JSON de cuenta de servicio de los ajustes de Sincronización. Requiere la API de Gmail activada y delegación de dominio (Google Workspace).</string>
-    <string name="email_gmail_service_account_sender_label">Dirección de correo del remitente</string>
-    <string name="email_gmail_service_account_sender_description">La dirección Gmail o Google Workspace que envía los correos en nombre de la cuenta de servicio.</string>
-    <string name="email_gmail_service_account_missing">Falta la clave de cuenta de servicio — impórtala primero en los ajustes de Sincronización</string>
-    <string name="email_gmail_service_account_configured">Clave de cuenta de servicio encontrada</string>
-    <string name="email_gmail_oauth_help_title">Ayuda API Gmail</string>
-    <string name="email_gmail_help_tab_oauth">Cliente OAuth</string>
-    <string name="email_gmail_help_tab_service_account">Cuenta de servicio</string>
-    <string name="email_gmail_oauth_help_intro">Sigue estos pasos para obtener y configurar el JSON OAuth para enviar correos con la API de Gmail en desktop.</string>
-    <string name="email_gmail_oauth_step_1_title">Abrir Google Cloud Console</string>
-    <string name="email_gmail_oauth_step_1_description">Ve a console.cloud.google.com y selecciona tu proyecto (o crea uno nuevo).</string>
-    <string name="email_gmail_oauth_step_2_title">Activar la API de Gmail</string>
-    <string name="email_gmail_oauth_step_2_description">En APIs y servicios &gt; Biblioteca, busca "Gmail API" y actívala.</string>
-    <string name="email_gmail_oauth_step_3_title">Configurar la pantalla de consentimiento OAuth</string>
-    <string name="email_gmail_oauth_step_3_description">En APIs y servicios &gt; Pantalla de consentimiento OAuth, completa los campos requeridos. Si la app está en modo Prueba, añade tu dirección Gmail como usuario de prueba.</string>
-    <string name="email_gmail_oauth_step_4_title">Crear un cliente OAuth de escritorio</string>
-    <string name="email_gmail_oauth_step_4_description">En APIs y servicios &gt; Credenciales, haz clic en Crear credenciales &gt; ID de cliente OAuth. Elige Tipo de aplicación: Aplicación de escritorio, luego crea y descarga el archivo JSON.</string>
-    <string name="email_gmail_oauth_step_5_title">Importar el archivo JSON</string>
-    <string name="email_gmail_oauth_step_5_description">Usa el botón "Importar JSON OAuth" en estos ajustes para importar el archivo descargado.</string>
-    <string name="email_gmail_oauth_step_6_title">Iniciar sesión con Google</string>
-    <string name="email_gmail_oauth_step_6_description">Haz clic en "Iniciar sesión con Google". Se abrirá el navegador para autorizar NoctuList. Tras aprobar, la app recibe el acceso automáticamente (puertos locales 8888, 8765 o 9090).</string>
-    <string name="email_gmail_service_account_help_intro">Con «Usar la misma cuenta de servicio que Google Sheets» activado, introduce la dirección de correo real que debe enviar los mensajes. La cuenta de servicio actúa en nombre de ese buzón mediante delegación de dominio en Google Workspace.</string>
-    <string name="email_gmail_service_account_help_sender_title">Qué introducir</string>
-    <string name="email_gmail_service_account_help_sender_body">La dirección de envío visible — un buzón Gmail o Google Workspace de tu dominio, por ejemplo contacto@tuasociacion.org o no-reply@tu-dominio.org.</string>
-    <string name="email_gmail_service_account_help_not_title">No usar</string>
-    <string name="email_gmail_service_account_help_not_body">El correo de la cuenta de servicio mostrado en Sincronización (terminado en .iam.gserviceaccount.com). Esa dirección solo sirve para autenticación API, no para enviar.</string>
-    <string name="email_gmail_service_account_help_requirements_title">Requisitos</string>
-    <string name="email_gmail_service_account_help_requirements_body">Este modo solo funciona con Google Workspace (no con una cuenta personal @gmail.com sola). La API de Gmail debe estar activada en el mismo proyecto de Google Cloud y debe configurarse la delegación de dominio.</string>
-    <string name="email_gmail_service_account_help_step_1_title">Activar la API de Gmail</string>
-    <string name="email_gmail_service_account_help_step_1_description">En Google Cloud Console, activa la API de Gmail en el mismo proyecto que tu cuenta de servicio.</string>
-    <string name="email_gmail_service_account_help_step_2_title">Configurar delegación de dominio</string>
-    <string name="email_gmail_service_account_help_step_2_description">En la consola Admin de Google Workspace: Seguridad &gt; Controles de API &gt; Delegación de dominio. Añade el Client ID de la cuenta de servicio con el scope https://www.googleapis.com/auth/gmail.send</string>
-    <string name="email_gmail_service_account_help_step_3_title">Introducir la dirección del remitente</string>
-    <string name="email_gmail_service_account_help_step_3_description">En los ajustes de Email, activa el toggle de cuenta de servicio, introduce la dirección Workspace que debe enviar los correos y haz clic en Iniciar sesión con Google para validar.</string>
-    <string name="email_gmail_service_account_help_no_workspace">¿Sin Google Workspace? Desactiva el toggle de cuenta de servicio y usa la pestaña Cliente OAuth.</string>
-    <string name="invalid_gmail_oauth_client_json">JSON OAuth de Gmail no válido. Usa un cliente OAuth de escritorio de Google Cloud Console.</string>
     <string name="email_gmail_sign_in">Iniciar sesión con Google</string>
     <string name="email_gmail_sign_out">Cerrar sesión</string>
     <string name="email_gmail_signed_in_as">Sesión iniciada como: %1$s</string>
     <string name="email_gmail_not_signed_in">No hay sesión iniciada</string>
     <string name="email_gmail_auth_success">Autenticación con Gmail exitosa</string>
     <string name="email_gmail_auth_error">Error al autenticar con Gmail: %1$s</string>
-    <string name="email_gmail_auth_revoked">Acceso a Gmail revocado</string>
     
     <!-- Email Send Dialog -->
     <string name="email_confirm_send_title">Enviar QR Code por Email</string>
@@ -1054,14 +797,11 @@
     <string name="email_no_email_title">Sin Dirección de Email</string>
     <string name="email_no_email_message">Este voluntario no tiene una dirección de email. Por favor, agrega una primero.</string>
     <string name="email_no_email_guest_staff_message">Este invitado no tiene correo registrado. Un administrador debe añadir uno antes de poder enviar el QR desde esta pantalla.</string>
-    <string name="email_send">Enviar</string>
     <string name="email_sending">Enviando…</string>
-    <string name="email_error_title">Error de Email</string>
     <string name="email_error_message">No se pudo abrir la aplicación de email: %1$s</string>
     <string name="email_api_error_message">Error al enviar email vía Gmail API: %1$s</string>
     <string name="email_api_success">Email enviado exitosamente vía Gmail API</string>
     <string name="email_api_not_authenticated">Gmail API no autenticado. Por favor, inicia sesión primero en Configuración.</string>
-    <string name="email_open_settings">Configurar Email</string>
     
     <!-- Email HTML Template -->
     <string name="email_html_header">Tu Código QR de Voluntario</string>
@@ -1071,7 +811,6 @@
     <string name="email_wallet_section_title">Añadir a la billetera</string>
     <string name="email_wallet_section_description">Tu Digital Wallet Pass está adjunto en este correo. Guárdalo en Apple Wallet o en una app de billetera Android compatible para un check-in más rápido.</string>
     <string name="email_wallet_section_compatibility">Digital Wallet Pass (.pkpass): Apple Wallet + apps Android compatibles.</string>
-    <string name="personal_information">Información personal</string>
     <string name="name">Nombre</string>
     <string name="abbreviation">Apellido</string>
     <string name="female">Femenino</string>
@@ -1083,20 +822,14 @@
     <string name="birthday">Cumpleaños</string>
     <string name="age">Edad</string>
     <string name="phone">Teléfono</string>
-    <string name="volunteer_information">Información del voluntario</string>
-    <string name="current_rank">Rango actual</string>
     <string name="status">Estado:</string>
-    <string name="total_shifts">Total de turnos</string>
-    <string name="last_shift">Último turno</string>
     <string name="shift_history">Historial de turnos (%1$d turnos)</string>
     <string name="no_shifts_recorded">Sin turnos registrados</string>
     <string name="actions">Acciones</string>
-    <string name="not_provided">No proporcionado</string>
     
     <!-- Additional Volunteer Panel Strings -->
     <string name="expired">Expirado</string>
     <string name="benefit_details">Detalles de beneficios</string>
-    <string name="access_details">Detalles de accesos</string>
     <string name="more_shifts">... y %1$d turnos más</string>
     <string name="years_old">%1$d años</string>
     
@@ -1127,8 +860,6 @@
     <!-- People Counter -->
     <string name="people_counter_title">Contador de personas</string>
     <string name="people_counter_hint">Rastrear asistencia de invitados</string>
-    <string name="people_counter_hint_tap_plus_minus">Toca +/- para ajustar el conteo</string>
-    <string name="people_counter_hint_long_press">Mantén presionado ±10 personas</string>
     <string name="people_counter_reset">Reiniciar contador</string>
     <string name="people_counter_priority">Prioridad</string>
     <string name="people_counter_sheet_synced">Última actualización del contador</string>
@@ -1146,10 +877,6 @@
     <string name="camera_not_available">El hardware de la cámara no está disponible o no funciona en este dispositivo</string>
     
     <!-- Statistics and Graphs Labels -->
-    <string name="terreau_average">Promedio Terreau</string>
-    <string name="groove_average">Promedio Groove</string>
-    <string name="total_average">Promedio total</string>
-    <string name="guest_metrics">Métricas de invitados</string>
     <string name="invitations">Invitaciones</string>
     <string name="volunteers">Voluntarios</string>
     <string name="permanent_guests">Invitados permanentes</string>
@@ -1187,12 +914,9 @@
     <string name="age_unknown">Edad desconocida</string>
     <string name="no_age_data">No hay datos de edad disponibles para voluntarios activos</string>
     <string name="not_enough_data">No hay suficientes datos</string>
-    <string name="stats_category_volunteers">Voluntarios</string>
     <string name="stats_category_guest_list">Lista de invitados</string>
-    <string name="stats_category_pos_activity">POS — Ventas y créditos</string>
     <string name="stats_category_pos_mix">POS — Mix</string>
     <string name="stats_section_volunteers">Voluntarios</string>
-    <string name="stats_section_guest_list">Lista de invitados</string>
     <string name="stats_section_pos">POS</string>
     <string name="stats_category_volunteer_activity">Voluntarios — actividad</string>
     <string name="stats_category_volunteer_shifts">Voluntarios — turnos</string>
@@ -1205,7 +929,6 @@
     <string name="stats_category_toc_shifts">Turnos</string>
     <string name="stats_category_toc_ranks">Rangos</string>
     <string name="stats_category_toc_profile">Perfil</string>
-    <string name="stats_category_toc_guest_list">Ocupación</string>
     <string name="stats_category_toc_sales">Ventas</string>
     <string name="stats_category_toc_credits">Créditos</string>
     <string name="stats_category_toc_mix">Mix</string>
@@ -1269,7 +992,6 @@
     <string name="stats_nfc_enrollment_subtitle">%1$d de %2$d voluntarios · %3$d de %4$d invitados</string>
     <string name="stats_nfc_enrollment_empty">No hay tarjetas NFC registradas</string>
     <string name="stats_future_entry_pool">Entradas futuras pendientes</string>
-    <string name="stats_future_entry_pool_description">Entradas de beneficio aún debidas una vez empezado el día del turno</string>
     <string name="stats_future_entry_pool_subtitle">Entradas aún debidas a los voluntarios</string>
     <string name="stats_future_entry_pool_empty">No quedan entradas futuras</string>
     <string name="stats_temporary_guests">Invitados temporales por artista</string>
@@ -1305,15 +1027,11 @@
     <string name="sync_error_occurred">Ocurrió un error durante la sincronización</string>
     <string name="sync_not_synced_title">Aplicación no sincronizada</string>
     <string name="sync_not_synced_message">La aplicación ya no está sincronizada. Por favor, usa el botón de resincronización para actualizar tus datos.</string>
-    <string name="sync_error_details">Error: %1$s</string>
     <string name="sync_error_retry">Reintentar sincronización</string>
     <string name="sync_error_dismiss">Descartar</string>
     <string name="sync_error_dont_tell_today">No volver a avisarme hoy</string>
     
     <!-- Sleep/Resume Sync Warning -->
-    <string name="sync_warning_sleep_resume_title">⚠️ Aplicación no sincronizada</string>
-    <string name="sync_warning_sleep_resume_message">La aplicación ya no está sincronizada. Sincronízala pulsando el botón de resincronización abajo.</string>
-    <string name="sync_error_sleep_resume_detail">📱 Tu dispositivo estaba en reposo, por lo que se necesita una nueva sincronización. Presiona el botón de resincronización en la parte inferior de la página.</string>
     
     <!-- Device Time/Date Error -->
     <string name="sync_error_device_time_title">⏰ Hora/Fecha del dispositivo incorrecta</string>
@@ -1322,25 +1040,8 @@
     <string name="sync_error_device_time_open_settings">Abrir configuración</string>
     
     <!-- Specific Sync Error Types -->
-    <string name="sync_error_rate_limit">Límite de velocidad excedido. Por favor, espera 1-2 minutos antes de intentar de nuevo.</string>
-    <string name="sync_error_authentication">Error de autenticación. Por favor, verifica tu configuración de Google Sheets.</string>
-    <string name="sync_error_permission">Permiso denegado. Asegúrate de que tu cuenta de servicio tenga acceso de editor a la hoja de cálculo.</string>
-    <string name="sync_error_network">Error de red. Por favor, verifica tu conexión a internet.</string>
-    <string name="sync_error_invalid_config">Configuración inválida. Por favor, verifica tu configuración.</string>
-    <string name="sync_error_spreadsheet_not_found">Hoja de cálculo no encontrada. Por favor, verifica el ID de la hoja de cálculo.</string>
-    <string name="sync_error_sheet_not_found">Hoja no encontrada. Por favor, verifica los nombres de las hojas en tu configuración.</string>
-    <string name="sync_error_invalid_data">Formato de datos inválido. Por favor, verifica la estructura de tu Google Sheets.</string>
-    <string name="sync_error_unknown">Ocurrió un error desconocido. Por favor, intenta de nuevo más tarde.</string>
     
     <!-- Full Sync Errors -->
-    <string name="sync_error_full_sync_failed">Error en sincronización completa</string>
-    <string name="sync_error_page_change_failed">Error en sincronización de cambio de página</string>
-    <string name="sync_error_volunteer_sync_failed">Error en sincronización de voluntarios</string>
-    <string name="sync_error_guest_sync_failed">Error en sincronización de invitados</string>
-    <string name="sync_error_job_sync_failed">Error en sincronización de trabajos</string>
-    <string name="sync_error_job_type_sync_failed">Error en sincronización de tipos de trabajos</string>
-    <string name="sync_error_venue_sync_failed">Error en sincronización de lugares</string>
-    <string name="sync_error_backup_failed">Error en respaldo</string>
     
     <!-- Sync Success Messages -->
     <string name="sync_success_title">Sincronización exitosa</string>
@@ -1365,13 +1066,6 @@
     <string name="seasonal_fun_description">Habilitar características y decoraciones estacionales especiales</string>
     
     <!-- Settings Categories -->
-    <string name="setup_choose_backend_title">¿Cómo se conectará este dispositivo?</string>
-    <string name="setup_choose_backend_description">Únase a una organización existente o configure Firebase o Google Sheets.</string>
-    <string name="setup_backend_sheets">Google Sheets (clásico)</string>
-    <string name="setup_backend_firebase">Firebase (tiempo real, recomendado para TPV)</string>
-    <string name="setup_firebase_title">Conectar a Firebase</string>
-    <string name="setup_firebase_description">Inicie sesión cuando la organización y el proyecto estén listos.</string>
-    <string name="setup_firebase_auth_hint">Inicie sesión antes de la primera sincronización.</string>
     <string name="firebase_org_id_label">ID de organización</string>
     <string name="firebase_org_id_hint">Nombre compartido de su institución (ejemplo: noctulist-club). Mismo ID en cada dispositivo.</string>
     <string name="firebase_org_id_invalid">De 4 a 64 caracteres: solo letras, números, - y _. Sin espacios ni acentos: escribe «collectif-nocturne», no «Collectif Nocturne».</string>
@@ -1389,12 +1083,8 @@
     <string name="firebase_org_all">Todas</string>
     <string name="admin_org_picker_title">Elegir organización para Admin</string>
     <string name="admin_org_picker_message">La vista combinada no está disponible en Admin. Seleccione la organización a gestionar.</string>
-    <string name="firebase_sync_title">Sincronización Firebase</string>
-    <string name="firebase_sync_subtitle">Sincronización en tiempo real para invitados, voluntarios, TPV y dispositivos de puerta.</string>
     <string name="firebase_status_signed_in_as">Sesión iniciada como %1$s</string>
     <string name="firebase_status_not_signed_in">Sin iniciar sesión</string>
-    <string name="firebase_step_org_title">1. Su organización</string>
-    <string name="firebase_step_org_body">Este ID agrupa todos los dispositivos de la misma institución en Firestore.</string>
     <string name="firebase_step_project_title">2. Proyecto de Google Cloud</string>
     <string name="firebase_step_project_body">Copie Project ID, Application ID, clave API, Web client ID y (Escritorio) el secreto del cliente Web. Abra la guía ? y elija Firebase Console o Google Cloud Console.</string>
     <string name="firebase_step_project_where">Solo el proyecto Firebase/Google Cloud de la institución. No use el JSON OAuth Gmail Desktop del desarrollador para el inicio de sesión.</string>
@@ -1428,52 +1118,32 @@
     <string name="firebase_join_error_invite_missing">A este código de unión le falta el código de invitación. Pide a tu administrador un QR completo nuevo o introduce abajo el código de invitación de 8 caracteres.</string>
     <string name="firebase_join_error_invalid">Esto no es un código de unión de NoctuList. Escanea el QR de unión desde un dispositivo administrador (Ajustes → Sincronización Firebase).</string>
     <string name="firebase_join_qr_need_config">Complete el ID de org y las opciones del proyecto para generar el QR de unión.</string>
-    <string name="firebase_join_copy_code">Copiar código de configuración</string>
-    <string name="firebase_join_code_copied">Código de configuración copiado</string>
     <string name="firebase_join_scan_title">Unirse a esta organización</string>
     <string name="firebase_join_scan_body">Escanee el QR del administrador (recomendado) o pegue el código de configuración. Un código completo ya incluye la invitación.</string>
     <string name="firebase_join_scan">Escanear QR</string>
-    <string name="firebase_join_paste_label">Código de configuración</string>
     <string name="firebase_join_paste_code">Aplicar código</string>
     <string name="firebase_join_received">Configuración recibida: inicie sesión con Google para terminar.</string>
-    <string name="firebase_join_wizard_option">Unirse a una organización</string>
-    <string name="firebase_join_wizard_option_body">Escanee el QR o pegue el código de configuración (incluye la invitación).</string>
     <string name="firebase_join_config_code_label">Código de configuración</string>
     <string name="firebase_join_config_code_hint">Código largo que empieza por noctulist-fb — el mismo contenido que el QR (incluye la invitación).</string>
     <string name="firebase_join_invite_code_label">Código de invitación (opcional)</string>
     <string name="firebase_join_invite_code_hint">Solo para QR antiguos que lo omiten. Los códigos completos ya lo incluyen.</string>
-    <string name="firebase_join_invite_copy">Copiar código de invitación</string>
-    <string name="firebase_join_invite_copied">Código de invitación copiado</string>
-    <string name="firebase_join_invite_admin_body">También está en el QR y el código de configuración. Se muestra aquí para verificar o compartir por separado si hace falta.</string>
-    <string name="firebase_join_invite_missing_body">No hay código de invitación en este dispositivo. Crea uno para activar el QR de unión (necesario para que otros dispositivos se sincronicen).</string>
-    <string name="firebase_join_invite_create">Crear código de invitación</string>
-    <string name="firebase_join_invite_rotate">Renovar código de invitación</string>
     <string name="firebase_join_or_enter_codes">O pegue el código de configuración</string>
-    <string name="firebase_create_new_option">Configurar Firebase nuevo (administrador)</string>
     <string name="firebase_project_configured_hidden">Proyecto Firebase configurado (detalles ocultos)</string>
     <string name="firebase_project_secrets_restricted">Los secretos del proyecto solo son visibles si es admin local y admin Firebase de la organización. Inicie sesión con una cuenta Google que tenga el rol admin de Firebase.</string>
     <string name="firebase_join_qr_restricted">Solo los admins locales que también son admins Firebase de la organización pueden mostrar el QR de unión y el código de invitación.</string>
     <string name="firebase_team_role_admin_desc">Administrador — ajustes completos, migración, invitar a otros, todos los datos.</string>
-    <string name="firebase_team_role_door_desc">Puerta / taquilla — lista de invitados, trabajos, locales (Billeterie).</string>
-    <string name="firebase_team_role_pos_desc">TPV — ventas, saldos de cuentas, transferencias (caja).</string>
-    <string name="firebase_team_show">Invitar a alguien / asignar rol</string>
     <string name="firebase_team_role_member_desc">Miembro — acceso de sync para dispositivos del equipo. Abrir el modo Admin sigue exigiendo una tarjeta admin local.</string>
     <string name="firebase_team_error_no_org">Seleccione primero una organización única (no «Todas»).</string>
     <string name="firebase_team_error_email_required">Esta organización restringe los dominios de correo. Introduzca también su correo de Google.</string>
     <string name="firebase_team_error_permission">Firestore rechazó este cambio. Inicie sesión con una cuenta de Google que ya tenga el rol admin de Firebase e inténtelo de nuevo.</string>
     <string name="firebase_team_load_error">No se pudo cargar la lista de miembros. Compruebe que ha iniciado sesión como miembro de la org.</string>
     <string name="firebase_team_error_not_ready">Firebase no está listo. Inicie sesión con Google y espere a que la conexión aparezca como lista.</string>
-    <string name="firebase_team_uid_short">UID %1$s</string>
     <string name="firebase_role_member">Miembro</string>
     <string name="firebase_email_domains_body">Solo las cuentas de Google cuya dirección termine en uno de estos dominios pueden iniciar sesión y acceder a los datos de la org. Déjelo vacío para permitir cualquier correo.</string>
     <string name="firebase_email_domains_label">Dominio</string>
     <string name="firebase_email_domains_hint">Ejemplo: algo.ch o @algo.ch</string>
     <string name="firebase_member_unknown_email">Cuenta de Google (correo desconocido)</string>
     <string name="firebase_role_admin">Administrador</string>
-    <string name="firebase_role_door">Puerta</string>
-    <string name="firebase_role_pos">TPV</string>
-    <string name="firebase_tools_title">Herramientas extra</string>
-    <string name="firebase_tools_body">Herramientas opcionales que no cambian su backend activo.</string>
     <string name="firebase_migrate_to_sheets">Cambiar a Google Sheets…</string>
     <string name="sheets_migrate_to_firebase">Cambiar a Firebase…</string>
     <string name="sheets_migrate_card_title">Actualizar a Firebase</string>
@@ -1516,11 +1186,6 @@
     <string name="follow_factory_reset_body">Borra todos los datos y ajustes de este dispositivo y vuelve a abrir el asistente de configuración. Úsalo solo si no puedes conectarte a la nueva base de datos. Los datos ya enviados a la base de datos de la institución no se ven afectados.</string>
     <string name="follow_factory_reset_confirm">Borrar y volver a configurar</string>
     <string name="backend_mismatch_title">Migración de base de datos detectada</string>
-    <string name="backend_mismatch_billeterie_message">Se realizó una migración de la institución. Un administrador debe abrir Admin en este dispositivo para reconfigurar la sincronización.</string>
-    <string name="backend_mismatch_welcome_title">Base de datos de la institución cambiada</string>
-    <string name="backend_mismatch_welcome_body">Otro dispositivo migró el backend de la institución. Abra Admin e introduzca los nuevos datos de conexión para desbloquear la edición.</string>
-    <string name="backend_mismatch_open_admin">Abrir Admin</string>
-    <string name="backend_mismatch_later">Más tarde</string>
     <string name="backend_mismatch_soft_lock">La edición está bloqueada mientras hay una migración de backend pendiente. Abra Admin para reconectar.</string>
     <string name="sheets_mirror_section_title">Espejo de Google Sheets</string>
     <string name="sheets_mirror_section_body">Exportación unidireccional opcional a una hoja de cálculo separada mientras Firebase es su backend activo.</string>
@@ -1537,14 +1202,9 @@
 <!-- App Icon Settings -->
     <string name="app_icon_title">Icono de la aplicación</string>
     <string name="app_icon_description">Selecciona tu estilo de icono preferido</string>
-    <string name="app_icon_selected">✓ Seleccionado</string>
     <string name="app_icon_auto_adapt_title">Adaptar automáticamente el icono según el tema del sistema</string>
     <string name="app_icon_auto_adapt_description">Cambiar automáticamente entre iconos claros y oscuros según tu tema del sistema</string>
     <string name="app_icon_auto_adapt_enabled">Adaptación automática habilitada. El icono se actualizará según el tema del sistema.</string>
-    <string name="app_icon_restart_title">Reiniciar aplicación</string>
-    <string name="app_icon_restart_message">Por favor, reinicia la aplicación para que el cambio de icono surta efecto.</string>
-    <string name="app_icon_restart_now">Reiniciar ahora</string>
-    <string name="app_icon_restart_later">Más tarde</string>
     
     <!-- Graph Export -->
     <string name="exporting">Exportando...</string>
@@ -1581,38 +1241,18 @@
     <string name="pos_report_generate">Generar PDF</string>
     <string name="pos_report_generating">Generando PDF…</string>
     <string name="pos_report_preview_title">Informe listo</string>
-    <string name="pos_report_preview_summary">%1$d ventas POS · %2$s efectivo/tarjeta · %3$d transferencias en total</string>
     <string name="pos_report_share">Compartir informe</string>
     <string name="pos_report_open">Abrir informe</string>
-    <string name="pos_report_file_size">Tamaño</string>
     <string name="pos_report_venue_scope_all">Total (todos los locales)</string>
     <string name="pos_report_venue_scope_global">Global</string>
-    <string name="pos_report_venue_label">Local</string>
     <string name="pos_venue_global">Global</string>
     <string name="pos_venue_selector_label">Local de venta</string>
-    <string name="pos_venue_current">Local actual: %1$s</string>
     <string name="sales_item_venues_label">Locales de venta</string>
-    <string name="sales_item_venues_hint">Elija en qué locales está disponible este artículo en el POS.</string>
     <string name="pos_report_preview_period">Periodo cubierto</string>
     <string name="pos_report_save_as">Guardar como…</string>
     <string name="open_with">Abrir con</string>
-    <string name="active_volunteers_graph">Gráfico de voluntarios activos</string>
     
     <!-- Tablet-specific strings (also in default locale for lint) -->
-    <string name="tablet_optimized">Optimizado para visualización en tableta</string>
-    <string name="large_screen_experience">Experiencia mejorada para pantallas grandes</string>
-    <string name="nav_dashboard_tablet">Resumen del panel</string>
-    <string name="nav_guests_tablet">Gestión de invitados</string>
-    <string name="nav_volunteers_tablet">Gestión de voluntarios</string>
-    <string name="nav_shifts_tablet">Seguimiento de turnos</string>
-    <string name="nav_benefits_tablet">Resumen de beneficios</string>
-    <string name="nav_settings_tablet">Configuración y ajustes</string>
-    <string name="volunteer_manager_tablet">Sistema integral de gestión de voluntarios</string>
-    <string name="guest_list_management_tablet">Gestión completa de la lista de invitados para todos los lugares configurados</string>
-    <string name="volunteer_benefits_overview_tablet">Seguimiento detallado de beneficios y estado de voluntarios</string>
-    <string name="shift_tracking_tablet">Seguimiento completo de turnos y gestión de trabajos</string>
-    <string name="shield_optimized">Optimizado para tabletas NVIDIA Shield</string>
-    <string name="enhanced_touch_targets">Áreas táctiles mejoradas para mejor interacción</string>
     
     <!-- Easter Egg Games -->
     <string name="easter_egg_hextris">Hextris</string>
@@ -1633,9 +1273,6 @@
     
     <!-- Entry Validation -->
     <string name="validate_entry">Validar entrada</string>
-    <string name="validate_entry_description">Este voluntario tiene una entrada gratuita no utilizada de un turno «no puede disfrutar la velada». Desliza para confirmar su entrada.</string>
-    <string name="validate_entry_description_one_future">Este voluntario tiene una entrada para un evento futuro restante (uso único). Desliza para confirmar esta entrada.</string>
-    <string name="validate_entry_description_n_remaining">Este voluntario tiene %1$d entradas para eventos futuros restantes (uso único). Desliza para confirmar una entrada.</string>
     <string name="validate_entry_description_with_invites">Entrada para el voluntario + %1$d invitado(s). Desliza para confirmar.</string>
     <string name="validate_entry_description_solo">Entrada individual (sin invitados). Desliza para confirmar.</string>
     <string name="slide_to_confirm">Deslizar para confirmar</string>
@@ -1656,29 +1293,14 @@
     <string name="activity_one_year_ago">Hace 1 año</string>
     <string name="activity_years_ago">Hace %1$d años</string>
     <string name="cleanup_to_delete_count">Se eliminarán (%1$d)</string>
-    <string name="activity_status_active_today">Activo (hoy)</string>
-    <string name="activity_status_active_days_ago">Activo (hace %1$d días)</string>
-    <string name="activity_status_active_months_ago">Activo (hace %1$d meses)</string>
-    <string name="activity_status_inactive_years_ago">Inactivo (hace %1$d años)</string>
     <string name="legend_badge_label">Leyenda</string>
 
     <!-- Billeterie Scanner -->
     <string name="billeterie_scanner_tap_to_activate">Toca para activar la cámara</string>
-    <string name="billeterie_scanner_tap_to_pause">Toca para pausar</string>
-    <string name="billeterie_scanner_entry_approved">Entrada Aprobada</string>
-    <string name="billeterie_scanner_entry_validated">¡Entrada Validada!</string>
     <string name="billeterie_scanner_friend_entry_button">Entrada única para un +1</string>
     <string name="billeterie_scanner_friend_entry_description_one">Usa una entrada única de este voluntario para que entre una persona más.</string>
     <string name="billeterie_scanner_friend_entry_description_many">Usa una entrada única de este voluntario para que entren %1$d personas más.</string>
     <string name="billeterie_scanner_friend_entry_validated">Entrada única validada para un +1</string>
-    <string name="billeterie_scanner_scan_next">Escanear Siguiente</string>
-    <string name="billeterie_scanner_no_entry">Sin Entrada</string>
-    <string name="billeterie_scanner_no_benefits">Esta persona no tiene beneficios de entrada</string>
-    <string name="billeterie_scanner_guest_found">Invitado Encontrado</string>
-    <string name="billeterie_scanner_validate_ticket">Validar Ticket</string>
-    <string name="billeterie_scanner_ready">Listo para escanear…</string>
-    <string name="billeterie_scanner_with_invites">+%1$d invitación(es)</string>
-    <string name="billeterie_scanner_error">Error</string>
     <string name="billeterie_scanner_scanned_org">Org: %1$s</string>
 
     <!-- Admin Setup (first admin creation) -->
@@ -1694,43 +1316,23 @@
     <string name="admin_setup_create_guest_desc">Completa los datos del nuevo invitado admin</string>
     <string name="admin_setup_create_volunteer_title">Crear Voluntario Admin</string>
     <string name="admin_setup_create_volunteer_desc">Completa los datos del nuevo voluntario admin</string>
-    <string name="admin_setup_access_title">¿Cómo iniciarás sesión?</string>
-    <string name="admin_setup_access_desc">¿Cómo deseas iniciar sesión como primer admin?</string>
-    <string name="admin_setup_access_explained">Elige una opción abajo.\n\n• Código QR — muestra un código para escanear desde la pantalla de bienvenida. Útil para compartir con otra persona u otro teléfono.\n\n• Tarjeta NFC — vincula una tarjeta o etiqueta que acercas al dispositivo para un acceso admin rápido.</string>
     <string name="admin_setup_created_line">%1$s se añadió como administrador.</string>
     <string name="admin_setup_done_title">Listo</string>
     <string name="admin_setup_done_message">%1$s puede abrir el modo admin desde la pantalla de bienvenida con la opción elegida. Podrás añadir o cambiar métodos más tarde en la app.</string>
     <string name="admin_setup_btn_skip">Omitir</string>
-    <string name="admin_setup_btn_qr">Código QR</string>
-    <string name="admin_setup_btn_nfc">Tarjeta NFC</string>
-    <string name="admin_setup_nfc_linked_title">NFC vinculado</string>
-    <string name="admin_setup_use_qr">Usar Código QR</string>
-    <string name="admin_setup_use_qr_desc">Genera y comparte un código QR para el acceso admin</string>
     <string name="admin_setup_use_nfc">Agregar Tarjeta NFC</string>
     <string name="admin_setup_use_nfc_desc">Asigna una tarjeta NFC para el acceso admin</string>
     <string name="admin_setup_creating">Creando admin…</string>
-    <string name="admin_setup_success">¡Admin creado exitosamente!</string>
-    <string name="admin_setup_error">Error al crear admin: %1$s</string>
     <string name="admin_setup_qr_title">Código QR Admin</string>
     <string name="admin_setup_qr_description">Comparte este código QR para el acceso admin. Puedes compartirlo con el botón o ingresar el correo manualmente.</string>
     <string name="admin_setup_qr_unavailable">No se pudo generar el código QR. Inténtalo de nuevo o usa NFC.</string>
-    <string name="admin_setup_qr_saved">He guardado mi código QR</string>
     <string name="admin_setup_qr_next_step_hint">Asigne una tarjeta NFC para un acceso rápido, o pulse Listo y escanee este código QR desde la pantalla anterior.</string>
-    <string name="admin_setup_access_required">Comparte o guarda el código QR, o asigna una tarjeta NFC, antes de continuar.</string>
-    <string name="admin_setup_nfc_assigned">¡Tarjeta NFC asignada! Ahora puedes usar esta tarjeta para el acceso admin.</string>
     <string name="admin_setup_done">Listo</string>
-    <string name="admin_setup_skip">Omitir por ahora</string>
     <string name="no_admin_recovery_title">Restaurar acceso de administrador</string>
     <string name="no_admin_recovery_description">Esta institución aún no tiene administrador. Cree uno abajo y luego inicie sesión con su tarjeta NFC o código QR.</string>
     <string name="no_admin_recovery_panel_hint">Escanee una tarjeta NFC o un código QR de administrador, o cree un nuevo administrador.</string>
     <string name="no_admin_recovery_create_admin">Crear administrador</string>
     <string name="admin_setup_no_admin_warning">Advertencia: Sin un admin, no podrás acceder al modo administrador.</string>
-    <string name="local_admin_section_title">Acceso de administrador de la app</string>
-    <string name="local_admin_section_body">Los derechos de admin local permiten abrir el modo Admin con la tarjeta NFC o el código QR de esta persona. Solo un admin de Firebase de la organización, tras escanear su propia tarjeta de admin, puede concederlos o revocarlos.</string>
-    <string name="local_admin_status_yes">%1$s ya tiene derechos de admin local</string>
-    <string name="local_admin_status_no">%1$s no tiene derechos de admin local</string>
-    <string name="local_admin_grant_button">Conceder admin local</string>
-    <string name="local_admin_revoke_button">Revocar admin local</string>
     <string name="local_admin_grant_title">Conceder admin local</string>
     <string name="local_admin_revoke_title">Revocar admin local</string>
     <string name="local_admin_grant_subtitle">Dar a %1$s el derecho de abrir el modo Admin con su tarjeta o código QR.</string>
@@ -1755,44 +1357,12 @@
 
     <!-- Announcements -->
     <string name="settings_category_announcements">Anuncios</string>
-    <string name="announcements_reception_title">Activar recepción</string>
-    <string name="announcements_reception_description">Mostrar u ocultar anuncios entrantes</string>
-    <string name="announcements_tracked_venues_title">Lugares seguidos</string>
-    <string name="announcements_tracked_venues_description">Seleccione los lugares de los que desea recibir anuncios</string>
-    <string name="announcements_tracked_venues_all">Todos los lugares</string>
-    <string name="announcements_validity_title">Duración de validez</string>
-    <string name="announcements_validity_description">Los mensajes más antiguos que esta duración no se mostrarán</string>
-    <string name="announcements_validity_15min">15 minutos</string>
-    <string name="announcements_validity_30min">30 minutos</string>
-    <string name="announcements_validity_1h">1 hora</string>
-    <string name="announcements_validity_2h">2 horas</string>
-    <string name="announcements_validity_4h">4 horas</string>
-    <string name="announcements_non_admin_send_title">Permitir envío no-admin</string>
-    <string name="announcements_non_admin_send_description">Permitir que la taquilla, el bar y el guardarropa envíen anuncios</string>
     <string name="announcement_button_label">Hacer un anuncio</string>
-    <string name="announcement_send_title">Enviar anuncio</string>
-    <string name="announcement_destination_label">Lugar(es) de destino</string>
-    <string name="announcement_all_venues">Todos los lugares</string>
-    <string name="announcement_title_label">Destinatario / Título</string>
-    <string name="announcement_title_placeholder">Asunto breve…</string>
-    <string name="announcement_message_label">Mensaje</string>
-    <string name="announcement_message_placeholder">Contenido del mensaje…</string>
-    <string name="announcement_send_button">Enviar</string>
-    <string name="announcement_cancel_button">Cancelar</string>
-    <string name="announcement_sending">Enviando…</string>
-    <string name="announcement_sent_success">¡Anuncio enviado!</string>
-    <string name="announcement_sent_error">Error al enviar el anuncio</string>
-    <string name="announcement_popup_title">Anuncio</string>
-    <string name="announcement_popup_close">Cerrar</string>
-    <string name="announcement_popup_from">De: %1$s</string>
 
     <!-- Lector NFC Bluetooth externo (ACR1255U-J1) -->
     <string name="settings_category_external_reader">Lector NFC</string>
-    <string name="settings_category_pcsc_reader">Lector NFC USB</string>
-    <string name="pcsc_reader_description">Conecte un lector NFC USB ACS ACR122U o compatible. macOS y Windows incluyen PC/SC; en Linux instale e inicie pcscd.</string>
     <string name="desktop_external_reader_description">Conecte un lector ACS por USB (recomendado) o configure Bluetooth en Windows. Coloque una tarjeta en el lado sin contacto y pulse Probar lector.</string>
     <string name="desktop_ble_reader_picker_subtitle">Empareje el ACR1255U-J1 en Bluetooth del sistema y elíjalo aquí. Los lectores ya visibles en PC/SC están listos de inmediato.</string>
-    <string name="desktop_ble_reader_not_found">No se encontró un ACR1255U-J1. Enciéndalo, empareje en Bluetooth e instale el controlador ACS PC/SC.</string>
     <string name="desktop_ble_reader_pcsc_ready">PC/SC listo</string>
     <string name="desktop_ble_reader_not_pcsc_ready">Emparejado · aún no en PC/SC (instale el controlador Bluetooth ACS)</string>
     <string name="external_reader_description">Seleccione aquí el lector NFC externo. Puede aparecer en los ajustes Bluetooth de Android, pero no es posible conectarse desde ahí para esta aplicación.</string>
@@ -1819,13 +1389,8 @@
     <string name="ble_reader_other_truncated">Mostrando %1$d de %2$d dispositivos (señal más fuerte primero)</string>
     <string name="ble_reader_rssi_label">%1$d dBm</string>
     <string name="ble_reader_scanning">Buscando dispositivos Bluetooth…</string>
-    <string name="ble_reader_scanning_hint">La búsqueda permanece activa mientras esta ventana esté abierta.</string>
-    <string name="ble_reader_show_all">Mostrar todos los dispositivos Bluetooth</string>
-    <string name="ble_reader_show_acr_only">Mostrar solo lectores ACR</string>
     <string name="ble_reader_unnamed">Dispositivo sin nombre</string>
     <string name="ble_reader_bonded_label">emparejado</string>
-    <string name="ble_reader_row_subtitle">%1$s · %2$s</string>
-    <string name="ble_reader_row_subtitle_bonded">%1$s · %2$s · ya emparejado</string>
     <string name="ble_reader_bluetooth_off">Bluetooth está desactivado. Actívalo para buscar lectores.</string>
     <string name="ble_reader_bluetooth_unavailable">Bluetooth no está disponible en este dispositivo.</string>
     <string name="ble_reader_scan_permission_denied">Se requiere permiso de escaneo Bluetooth.</string>
@@ -1834,8 +1399,6 @@
     <string name="ble_reader_scanner_unavailable">El escáner Bluetooth Low Energy no está disponible.</string>
     <string name="ble_reader_low_level_error">La búsqueda Bluetooth falló. Desactiva y activa Bluetooth, y vuelve a intentarlo.</string>
     <string name="ble_reader_enable_bluetooth">Activar Bluetooth</string>
-    <string name="ble_reader_not_acr1255">El dispositivo Bluetooth seleccionado no es un lector ACS ACR1255U-J1.</string>
-    <string name="ble_reader_verification_inconclusive_saved">La verificación del lector fue no concluyente. El dispositivo se guardó igualmente.</string>
 
     <!-- UI strings (shared components / desktop) -->
     <string name="noctulist_admin_title">NoctuList Admin</string>
@@ -1875,18 +1438,13 @@
     <string name="account_credit_tooltip">Añadir crédito</string>
     <string name="account_debit_tooltip">Retirar crédito</string>
     <string name="account_remove_money">Retirar dinero</string>
-    <string name="adjust_account_button">Ajustar cuenta</string>
-    <string name="adjust_account_title">Ajustar el saldo de la cuenta</string>
-    <string name="admin_auth_biometric_cancel">Usar QR / NFC en su lugar</string>
     <string name="admin_auth_biometric_error">Error de autenticación biométrica: %1$s</string>
     <string name="admin_auth_biometric_prompt_subtitle">Verifique su identidad con biometría</string>
     <string name="admin_auth_biometric_prompt_title">Autenticación de administrador</string>
-    <string name="admin_auth_fingerprint_description">Autentíquese con su huella digital para acceder al modo administrador</string>
     <string name="admin_auth_use_fingerprint">Usar huella digital</string>
     <string name="amount_label">Importe</string>
     <string name="biometric_admin_login_description">Permitir usar el sensor de huellas de este dispositivo para acceder al modo administrador</string>
     <string name="biometric_admin_login_disabled">Inicio de sesión admin por huella desactivado</string>
-    <string name="biometric_admin_login_enabled">Inicio de sesión admin por huella activado</string>
     <string name="biometric_admin_login_none_enrolled">No hay huellas registradas en este dispositivo. Añada primero una huella en la configuración del dispositivo.</string>
     <string name="biometric_admin_login_not_available">La autenticación biométrica no está disponible en este dispositivo</string>
     <string name="biometric_admin_login_title">Inicio de sesión admin por huella</string>
@@ -1912,13 +1470,10 @@
     <string name="pos_negative_balance_message">Se usó el margen de crédito de compra. El saldo de la cuenta es ahora %1$s.</string>
     <string name="currency_setting_label">Moneda</string>
     <string name="desktop_billeterie_camera_stop">Detener la webcam</string>
-    <string name="desktop_billeterie_nfc_connected">Lector conectado — listo para escanear</string>
     <string name="desktop_billeterie_nfc_disconnected">Ningún lector NFC — conecte un lector USB o Bluetooth en Ajustes</string>
     <string name="desktop_billeterie_nfc_reading">Leyendo la tarjeta…</string>
     <string name="desktop_billeterie_nfc_section">Lector NFC</string>
     <string name="desktop_billeterie_scan_next_shortcut">Intro ↵ para escanear a la siguiente persona</string>
-    <string name="desktop_billeterie_webcam_section">Código QR (webcam)</string>
-    <string name="desktop_nfc_no_reader">Ningún lector detectado. Conecte el USB, o abra Configuración inicial si es una instalación nueva.</string>
     <string name="desktop_nfc_usb_connected">USB conectado</string>
     <string name="desktop_nfc_ble_connected">Bluetooth listo</string>
     <string name="desktop_nfc_ble_not_ready">Bluetooth seleccionado · no listo</string>
@@ -1933,7 +1488,6 @@
     <string name="desktop_nfc_setup_ble">Bluetooth (solo Windows): instale ACS Bluetooth PC/SC → empareje en Bluetooth de Windows → ACS Bluetooth Device Management Tool → Install → elija el lector aquí. Emparejar no basta.</string>
     <string name="desktop_nfc_advanced_title">Avanzado / solución de problemas</string>
     <string name="desktop_nfc_advanced_hint">Solo si Probar lector falla: compruebe qué interfaces PC/SC ve Windows, o corrija la pila del controlador USB.</string>
-<string name="desktop_ble_supported_windows">Bluetooth (ACR1255U-J1): instale el controlador PC/SC Bluetooth ACS, empareje el lector en los ajustes Bluetooth de Windows y selecciónelo a continuación.</string>
     <string name="desktop_ble_unsupported_linux">Bluetooth no es compatible en Linux (sin controlador PC/SC BLE ACS). Use el modo USB con pcscd y el controlador USB ACS.</string>
     <string name="desktop_ble_unsupported_macos">Bluetooth no es compatible en macOS (sin controlador PC/SC BLE ACS). Use el modo USB con el controlador USB ACS.</string>
     <string name="desktop_list_pcsc_readers">Listar lectores PC/SC</string>
@@ -1943,7 +1497,6 @@
     <string name="desktop_qr_no_webcam_generic">No se detectó ninguna webcam. Compruebe los permisos de la cámara o abra una imagen QR.</string>
     <string name="desktop_qr_no_webcam_linux">No se detectó ninguna webcam. Compruebe los permisos de la cámara (V4L2/PipeWire) y su pertenencia al grupo video, o abra una imagen QR.</string>
     <string name="desktop_qr_no_webcam_mac">No se detectó ninguna webcam. Concede acceso a la cámara en Ajustes del sistema, o abra una imagen QR.</string>
-    <string name="desktop_qr_open_image">Abrir imagen QR…</string>
     <string name="desktop_qr_opening_camera">Abriendo la cámara…</string>
     <string name="desktop_qr_opening_file_picker">Elija un archivo de imagen…</string>
     <string name="desktop_qr_dialog_title">Escanear un código QR</string>
@@ -1953,15 +1506,8 @@
     <string name="desktop_qr_other_method">Elegir otro método</string>
     <string name="desktop_qr_point_at_code">Apunte el código QR a la cámara</string>
     <string name="desktop_qr_start_webcam">Iniciar webcam</string>
-    <string name="desktop_usb_reader_test_button">Probar lector USB</string>
     <string name="desktop_acs_prefer_usb">Recomendado: el modo USB (interruptor físico) es más fiable que Bluetooth para puerta y TPV.</string>
     <string name="desktop_acs_windows_usb_banner">Si el lector pita pero Probar lector no muestra UID: instale ACS USB PC/SC, confirme una interfaz PICC y active Escape Command si sigue con Microsoft CCID. Desconecte y vuelva a conectar después.</string>
-    <string name="desktop_acs_ble_setup_steps">Configuración Bluetooth (Windows):
-1. Instale el MSI PC/SC Bluetooth ACS
-2. Empareje el lector en los ajustes Bluetooth de Windows
-3. Ejecute ACS Bluetooth Device Management Tool → Install
-4. Verifique un lector BLE en Listar lectores PC/SC
-Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y luego cortarse.</string>
     <string name="desktop_acs_open_drivers">Descargar controladores ACS</string>
     <string name="desktop_acs_probe_drivers">Comprobar controlador USB</string>
     <string name="desktop_acs_enable_escape">Activar Escape Command (admin)</string>
@@ -1990,7 +1536,6 @@ Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y 
     <string name="emoji_section_merch">Merch</string>
     <string name="emoji_section_services">Pago y servicios</string>
     <string name="manual_adjustment_default_note">Ajuste manual</string>
-    <string name="note_label">Nota</string>
     <string name="numpad_add_to_cart">Añadir al carrito</string>
     <string name="numpad_backspace">Retroceso</string>
     <string name="numpad_clear">Borrar</string>
@@ -2005,25 +1550,16 @@ Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y 
     <string name="pos_bar_discount_cash_hint">En pago en efectivo o con tarjeta</string>
     <string name="pos_cart_empty">Carrito vacío — toque los productos para añadir</string>
     <string name="pos_cart_title">Carrito</string>
-    <string name="pos_cash_payment_bar_discount_applied">Descuento de %1$d\u0025 aplicado a la diferencia</string>
-    <string name="pos_cash_payment_cancel">Cancelar la venta</string>
     <string name="pos_cash_payment_confirm">Pagar y validar</string>
-    <string name="pos_cash_payment_credit_covers">La cuenta cubre %1$s.</string>
     <string name="pos_cash_payment_due_label">Pagar en efectivo o con tarjeta</string>
-    <string name="pos_cash_payment_message">La cuenta cubre %1$s. ¿Desea pagar %2$s en efectivo o con tarjeta para validar la venta?</string>
-    <string name="pos_cash_payment_title">Crédito insuficiente</string>
     <string name="pos_category_all">Todo</string>
     <string name="pos_clear_cart">Vaciar</string>
     <string name="pos_clear_customer">Cambiar de perfil</string>
-    <string name="pos_customer_balance">Saldo: %1$s</string>
     <string name="pos_customer_guest_label">Invitado/a</string>
-    <string name="pos_customer_recognized">%1$s reconocido/a</string>
-    <string name="pos_insufficient_funds">Crédito insuficiente</string>
     <string name="pos_items_count">%1$d artículos</string>
     <string name="pos_manual_amount">Importe manual</string>
     <string name="pos_manual_default_label">Manual</string>
     <string name="pos_pay_cash_card">Pagar %1$s en efectivo o con tarjeta</string>
-    <string name="pos_reader_active">Lector activo</string>
     <string name="pos_reader_not_connected">Ningún lector conectado</string>
     <string name="pos_reader_scanning">Lectura NFC en curso</string>
     <string name="pos_reader_waiting">Esperando tarjeta</string>
@@ -2031,14 +1567,8 @@ Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y 
     <string name="pos_sale_next">Siguiente</string>
     <string name="pos_sale_next_hint">Escanee la siguiente tarjeta</string>
     <string name="pos_sale_next_shortcut">Intro ↵</string>
-    <string name="pos_sale_remaining_credit">Crédito restante: %1$s</string>
     <string name="pos_sale_success">¡Venta completada!</string>
-    <string name="pos_scan_customer">Escanear tarjeta o QR</string>
-    <string name="pos_scan_next">Escanee la siguiente tarjeta</string>
     <string name="pos_select_customer_first">Escanee primero un perfil</string>
-    <string name="pos_step_add">Añadir artículos</string>
-    <string name="pos_step_scan">Escanear la tarjeta</string>
-    <string name="pos_step_validate">Validar</string>
     <string name="pos_title">POS</string>
     <string name="pos_total">Total: %1$s</string>
     <string name="pos_unknown_card">Tarjeta no reconocida</string>
@@ -2071,7 +1601,6 @@ Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y 
     <string name="sales_category_merch">Merch</string>
     <string name="sales_category_other">Otro</string>
     <string name="sales_category_vestiaire">Guardarropa</string>
-    <string name="sales_emoji_label">Emoji</string>
     <string name="show_all_transfers">Mostrar todas las transferencias</string>
     <string name="show_fewer_transfers">Mostrar menos transferencias</string>
     <string name="transfers_sheet_label">Hoja de transferencias</string>
@@ -2089,8 +1618,6 @@ Emparejar no basta: sin la herramienta Management, el enlace suele conectarse y 
     <string name="desktop_pcsc_library_unavailable">Biblioteca PC/SC no disponible</string>
     <string name="desktop_pcsc_no_ble_reader">No hay lector NFC Bluetooth en PC/SC.
 Empareje el ACR1255U-J1 en los ajustes Bluetooth del sistema e instale el controlador ACS.</string>
-    <string name="desktop_pcsc_no_card_on_reader">Ninguna tarjeta detectada en el lector</string>
-    <string name="desktop_pcsc_no_card_present">Ninguna tarjeta presente</string>
     <string name="desktop_pcsc_no_reader">Ningún lector PC/SC</string>
     <string name="desktop_pcsc_no_readers_found">No se encontraron lectores PC/SC.</string>
     <string name="desktop_pcsc_no_readers_hint">No se encontraron lectores PC/SC.
@@ -2110,35 +1637,12 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="desktop_pcsc_unavailable">PC/SC no disponible</string>
     <string name="desktop_pcsc_using_reader">Usando: %1$s</string>
     <string name="desktop_pcsc_waiting_card">Esperando tarjeta (hasta %1$d s)…</string>
-    <string name="desktop_pcsc_waiting_removal">Esperando la retirada de la tarjeta</string>
     <string name="desktop_usb_nfc_reader">Lector NFC USB</string>
     <string name="done">Listo</string>
     <string name="email_gmail_connect_activity_unavailable">No se puede conectar: contexto Activity no disponible</string>
     <string name="email_gmail_connect_api">Conectar API de Gmail</string>
     <string name="email_gmail_connect_api_hint">Tu cuenta de Google está guardada. En Android TV y dispositivos antiguos se necesita un paso de autorización adicional para conectar la API de Gmail.</string>
     <string name="pos_sale_complete_message">Venta completada</string>
-    <string name="rate_limit_action_auto_retry">La aplicación reintentará automáticamente con backoff</string>
-    <string name="rate_limit_action_check_quota">Comprueba si otras apps usan la misma cuota de la API</string>
-    <string name="rate_limit_action_reduce_freq">Reduce la frecuencia de sincronización en ajustes</string>
-    <string name="rate_limit_action_wait">Espera 1-2 minutos antes de intentarlo de nuevo</string>
-    <string name="rate_limit_current_limits">Límites actuales de la API:</string>
-    <string name="rate_limit_dialog_title">Límite de velocidad de la API excedido</string>
-    <string name="rate_limit_per_100_seconds">Por 100 segundos</string>
-    <string name="rate_limit_per_100_value">500 solicitudes por proyecto</string>
-    <string name="rate_limit_per_user_requests">Solicitudes por usuario</string>
-    <string name="rate_limit_per_user_value">60 por minuto por usuario</string>
-    <string name="rate_limit_read_requests">Solicitudes de lectura</string>
-    <string name="rate_limit_read_value">300 por minuto por proyecto</string>
-    <string name="rate_limit_retry_sync">Reintentar sincronización</string>
-    <string name="rate_limit_tips_body">• Usa sincronización manual en lugar de auto-sync en horas punta
-• Sincroniza con menos frecuencia si alcanzas los límites a menudo
-• Consulta Google Cloud Console para el uso de cuota</string>
-    <string name="rate_limit_tips_title">Consejos:</string>
-    <string name="rate_limit_too_many_requests">Demasiadas solicitudes</string>
-    <string name="rate_limit_wait_message">Has alcanzado el límite de la API de Google Sheets. Espera 1-2 minutos antes de intentarlo de nuevo.</string>
-    <string name="rate_limit_what_to_do">Qué hacer:</string>
-    <string name="rate_limit_write_requests">Solicitudes de escritura</string>
-    <string name="rate_limit_write_value">300 por minuto por proyecto</string>
     <string name="theme_hue_label">Tono (arcoíris): %1$d°</string>
     <string name="theme_luminosity_label">Brillo: %1$d%</string>
     <string name="theme_saturation_label">Saturación: %1$d%</string>
@@ -2150,9 +1654,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <!-- Temporary guests (Firebase) -->
     <string name="temp_guest_access_settings_title">Accesos de invitados temporales</string>
     <string name="temp_guest_access_settings_description">Accesos especiales (escenario, backstage, VIP…) que se pueden conceder a los invitados temporales en este local.</string>
-    <string name="temp_guest_access_no_venue">Aún no hay ningún local activo. Crea uno para definir sus accesos.</string>
     <string name="temp_guest_access_venue_empty">Ningún acceso especial para este local.</string>
-    <string name="temp_guest_access_venue_count">%1$d acceso(s) configurado(s).</string>
     <string name="temp_guest_access_add">Nuevo acceso</string>
     <string name="temp_guest_access_add_title">Nuevo acceso en %1$s</string>
     <string name="temp_guest_access_name_label">Nombre del acceso</string>
@@ -2162,7 +1664,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="temp_guest_credits_setting_title">Cuentas de crédito para invitados temporales</string>
     <string name="temp_guest_credits_setting_description">Permite que un invitado temporal tenga saldo en la barra, como un invitado permanente. Desactivado por defecto.</string>
     <string name="temp_guest_contact_email_label">Dirección de contacto</string>
-    <string name="temp_guest_contact_email_hint">Persona que recibe todos los códigos QR de esta lista de invitados.</string>
     <string name="temp_guest_venue_label">Local</string>
     <string name="temp_guest_venue_placeholder">Elegir un local</string>
     <string name="temp_guest_access_person_label">Accesos especiales</string>
@@ -2172,10 +1673,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="date_shortcut_this_saturday">Este sábado</string>
     <string name="temp_guest_accesses_title">Accesos autorizados</string>
     <string name="temp_guest_no_access">Sin acceso especial</string>
-    <string name="temp_guest_entry_status_label">Entrada</string>
     <string name="temp_guest_entry_validated_at">Entró a las %1$s</string>
-    <string name="temp_guest_entry_not_yet">Todavía no ha entrado</string>
-    <string name="temp_guest_validate_entry">Validar la entrada</string>
     <string name="temp_guest_entry_single_use_hint">Entrada de un solo uso: una vez validada, el invitado sale de la lista de hoy.</string>
     <string name="temp_guest_email_tab">Inv. temp</string>
     <string name="temp_guest_send_choice_title">¿Qué códigos QR quieres enviar?</string>
@@ -2183,9 +1681,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="temp_guest_send_choice_all_description">Un solo correo con los %1$d códigos QR de la noche.</string>
     <string name="temp_guest_send_choice_single">Solo esta persona</string>
     <string name="temp_guest_send_choice_single_description">Un solo código QR, a una dirección que introduces ahora.</string>
-    <string name="temp_guest_scan_title">Invitado temporal</string>
-    <string name="temp_guest_scan_already_used">Entrada ya utilizada a las %1$s</string>
-    <string name="temp_guest_scan_wrong_day">Esta lista no es para hoy.</string>
     <string name="temp_guest_section_validated">Ya han entrado</string>
     <string name="temp_guest_validated_count">%1$d / %2$d validados</string>
     <string name="temp_guest_none_validated">Todavía no ha entrado nadie hoy.</string>
@@ -2194,9 +1689,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="temp_guest_email_subject_default">Los códigos QR de tu lista de invitados</string>
     <string name="temp_guest_email_content_before_default">¡Hola!\n\nAquí están los códigos QR de tu lista de invitados. Reenvía cada uno a la persona correspondiente o muéstralos en la entrada.</string>
     <string name="temp_guest_email_content_after_default">Cada código sirve para una sola entrada. ¡Hasta pronto!</string>
-    <string name="temp_guest_send_choice_message">Esta lista de invitados tiene varias personas.</string>
-    <string name="temp_guest_scan_venue">Lugar</string>
-    <string name="temp_guest_scan_no_access">Sin acceso especial en este lugar.</string>
     <string name="temp_guest_entry_validated_short">Ha entrado</string>
     <string name="guest_form_create">Crear un formulario</string>
     <string name="guest_form_create_title">Formulario de guestlist de artista</string>
@@ -2227,7 +1719,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="guest_form_prefill_email">Correo prellenado</string>
     <string name="guest_form_prefill_phone">Teléfono de emergencia prellenado</string>
     <string name="guest_form_offered_access">Accesos que pueden pedir</string>
-    <string name="guest_form_offered_access_hint">Una petición nunca es una garantía: decidís vosotros esa noche.</string>
     <string name="guest_form_access_max_requests">Máx. solicitudes</string>
     <string name="guest_form_access_max_requests_hint">Vacío = sin límite extra (aparte del máximo de personas).</string>
     <string name="guest_form_create_action">Crear el formulario</string>
@@ -2238,7 +1729,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="guest_form_link_copied">Copiado</string>
     <string name="guest_form_pending_title">Guestlist por validar</string>
     <string name="guest_form_pending_one">%1$s envió su guestlist</string>
-    <string name="guest_form_pending_many">%1$d guestlists en espera</string>
     <string name="guest_form_pending_cta">Toca para revisar</string>
     <string name="guest_form_review_title">Revisión — %1$s</string>
     <string name="guest_form_review_response_hint">Una respuesta de un formulario multi-respuesta. Aceptar o rechazar cierra solo esta respuesta.</string>
@@ -2250,7 +1740,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="guest_form_export">Exportar el sitio de formularios</string>
     <string name="guest_form_export_done">Zip guardado. Descomprimidlo y ejecutad las órdenes de abajo.</string>
     <string name="guest_form_export_android">La publicación requiere un ordenador. Abrid esta guía en NoctuList en escritorio, exportad el zip y seguid desde el paso 3.</string>
-    <string name="guest_form_deploy_commands">npm install -g firebase-tools\nfirebase login\nfirebase deploy --only hosting --project YOUR_PROJECT_ID</string>
     <string name="firebase_tutorial_server_optional_status">Ajustes, En línea, Sitio público muestra entonces «El procesamiento automático está activo» en cuanto el servidor ha procesado un primer registro o solicitud.</string>
     <string name="guest_form_step1">1. En Ajustes → Firebase → opciones, activad los formularios de guestlist de artista o el portal de voluntarios.</string>
     <string name="guest_form_step2">2. En un ordenador, pulsad «Exportar el sitio de formularios», guardad el zip y descomprimidlo. La carpeta debe contener index.html y firebase.json.</string>
@@ -2285,7 +1774,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="guest_form_save_action">Guardar cambios</string>
     <string name="guest_form_management_title">Formularios de guestlist</string>
     <string name="guest_form_management_description">Formularios abiertos, respuestas pendientes de revisión y formularios cerrados en las últimas 48 horas.</string>
-    <string name="guest_form_manage">Gestionar formularios</string>
     <string name="guest_form_search_placeholder">Buscar artista, evento o lugar</string>
     <string name="guest_form_filter_open">Abiertos</string>
     <string name="guest_form_filter_pending">Pendientes</string>
@@ -2378,12 +1866,10 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="portal_google_other">Este dominio no usa Google Workspace</string>
     <string name="portal_google_not_found">Dominio no encontrado</string>
     <string name="portal_google_error">No se pudo verificar, inténtelo de nuevo</string>
-    <string name="portal_google_enable">Permitir a los voluntarios iniciar sesión con una cuenta de Google</string>
     <string name="portal_google_needs_domain">Añada al menos un dominio para que los voluntarios puedan iniciar sesión con Google</string>
     <string name="portal_google_scope_all">Todas las cuentas de Google</string>
     <string name="portal_google_scope_internal">Solo cuentas de Google de la asociación</string>
     <string name="portal_show_logo">Mostrar el logotipo de la asociación</string>
-    <string name="portal_show_logo_hint">Junto al nombre de la asociación, arriba en la plataforma de voluntarios. Es el logotipo definido en Ajustes, Correo.</string>
     <string name="volunteer_portal_qr_enabled">Mostrar el código QR en el espacio de voluntarios</string>
     <string name="certificate_enabled">Certificado de voluntariado</string>
     <string name="certificate_edit">Editar el certificado</string>
@@ -2485,8 +1971,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="certificate_too_large">El certificado pesa demasiado para guardarlo (más de 400 000 caracteres). Una imagen de firma más ligera o textos más cortos cabrán.</string>
     <string name="certificate_leave_unsaved">¿Salir sin guardar? Se perderán los cambios hechos aquí.</string>
     <string name="certificate_leave">Salir</string>
-    <string name="certificate_review_card_title">Certificados por validar (%1$d)</string>
-    <string name="certificate_review_requested_on">Solicitado el %1$s</string>
     <string name="certificate_review_period_value">del %1$s al %2$s</string>
     <string name="certificate_review_sending">Envío en curso</string>
     <string name="certificate_review_stuck">Envío bloqueado</string>
@@ -2534,11 +2018,8 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="setup_google_redirects">URI de redireccionamiento autorizados</string>
     <string name="setup_google_origins">Orígenes autorizados de JavaScript</string>
     <string name="setup_google_test">Para probar, inicie sesión en NoctuSpace con una cuenta de Google aceptada en Ajustes, En línea, Inicio de sesión con Google.</string>
-    <string name="portal_add_choice_title">Añadir un voluntario</string>
     <string name="portal_add_choice_fill">Rellenar el perfil yo mismo</string>
-    <string name="portal_add_choice_fill_desc">Introduce los datos ahora. Puedes abrir su acceso al portal al mismo tiempo.</string>
     <string name="portal_add_choice_link">Enviar un formulario de inscripción</string>
-    <string name="portal_add_choice_link_desc">El voluntario rellena sus propios datos y elige una contraseña.</string>
     <string name="portal_signup_link_title">Formulario de inscripción</string>
     <string name="portal_signup_link_body">Envía este enlace de un solo uso al nuevo voluntario. Es válido durante 7 días. Su perfil aparece aquí en cuanto lo envíe.</string>
     <string name="portal_signup_link_creating">Creando el enlace…</string>
@@ -2550,9 +2031,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="portal_create_access_toggle">Crear un acceso al portal de voluntarios</string>
     <string name="portal_create_access_toggle_desc">Se genera una contraseña que se muestra una sola vez; el voluntario también recibe un correo para elegir la suya.</string>
     <string name="portal_access_title">Portal de voluntarios</string>
-    <string name="portal_access_status_none">Sin acceso al portal</string>
-    <string name="portal_access_status_pending">Acceso abierto, esperando el primer inicio de sesión</string>
-    <string name="portal_access_status_active">Acceso activo</string>
     <string name="portal_access_create">Crear acceso</string>
     <string name="portal_access_reset">Enviar un enlace para restablecer la contraseña</string>
     <string name="portal_access_revoke">Quitar el acceso</string>
@@ -2564,7 +2042,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="portal_access_failed">No se pudo crear el acceso (%1$s).</string>
     <string name="portal_access_existing">Ya existe una cuenta para %1$s. El portal se abrirá en su próximo inicio de sesión. Usa el botón de abajo para enviar un enlace y elegir una nueva contraseña.</string>
     <string name="portal_access_admin_note">Los voluntarios administradores no pueden pedir su código QR desde el portal.</string>
-    <string name="portal_access_email_note">Cambiar el correo aquí no cambia la dirección usada para iniciar sesión.</string>
     <string name="portal_password_title">Acceso creado</string>
     <string name="portal_password_body">Entrega esta contraseña a %1$s. Solo se muestra una vez. Podrá cambiarla en el portal.</string>
     <string name="portal_password_copy">Copiar</string>
@@ -2774,7 +2251,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="sync_online_site_not_published">Sitio aún no publicado</string>
     <string name="sync_online_processing_active">Procesamiento automático activo, última ejecución %1$s</string>
     <string name="sync_online_processing_inactive">Procesamiento automático inactivo</string>
-    <string name="sync_online_features_title">Funciones</string>
     <string name="sync_online_guest_forms">Formularios de lista de invitados</string>
     <string name="sync_online_billeterie_validates">La taquilla valida los formularios</string>
     <string name="sync_online_portal_validates">La plataforma valida los formularios</string>
@@ -3034,7 +2510,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="sales_filter_status_all">Todos</string>
     <string name="sales_filter_status_active">Activos</string>
     <string name="sales_filter_status_inactive">Desactivados</string>
-    <string name="sales_filter_category_label">Categoría</string>
     <string name="sales_filter_uncategorized">Sin categoría</string>
     <string name="sales_filter_venue_label">Lugar</string>
     <string name="sales_filter_more">Más filtros</string>
@@ -3083,7 +2558,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="guest_list_pdf_empty">Nadie con estos ajustes</string>
     <string name="guest_list_pdf_name">Nombre</string>
     <string name="guest_list_pdf_plus_ones">+1</string>
-    <string name="guest_list_pdf_type">Tipo</string>
     <string name="guest_list_pdf_remark">Observación</string>
     <string name="guest_list_pdf_type_guest">Invitado</string>
     <string name="guest_list_pdf_type_volunteer">Voluntario</string>
@@ -3195,12 +2669,10 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="cloakroom_currently_lost">Tarjetas perdidas</string>
     <string name="cloakroom_choose_venue">Elige el lugar</string>
     <string name="cloakroom_no_cards_for_venue">No hay tarjetas para este lugar. Añádelas en Admin, Catálogo y lugares, Guardarropa.</string>
-    <string name="cloakroom_settings_title">Ajustes del guardarropa</string>
     <string name="cloakroom_setting_venue">Lugar</string>
     <string name="cloakroom_setting_sound">Sonido al escanear</string>
     <string name="cloakroom_setting_vibration">Vibración al escanear</string>
     <string name="cloakroom_inventory">Inventario</string>
-    <string name="cloakroom_inventory_progress">%1$d de %2$d</string>
     <string name="cloakroom_inventory_missing">Faltan</string>
     <string name="cloakroom_inventory_lost_or_empty">Ya perdidas o sin tarjeta</string>
     <string name="cloakroom_inventory_unexpected">Tarjetas inesperadas</string>
@@ -3208,7 +2680,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="cloakroom_inventory_finish_confirm">¿Terminar y borrar este inventario?</string>
     <string name="cloakroom_management_title">Guardarropa</string>
     <string name="cloakroom_management_description">Tarjetas NFC de cada lugar</string>
-    <string name="manage_cloakroom">Gestionar tarjetas</string>
     <string name="cloakroom_assign_new_card">Asociar una tarjeta nueva</string>
     <string name="cloakroom_reject_loss">No está perdida</string>
     <string name="cloakroom_add_numbers">Añadir números</string>
@@ -3665,7 +3136,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="settings_child_venues">Lugares</string>
     <string name="settings_child_guest_forms">Formularios de lista de invitados</string>
     <string name="settings_child_site">Sitio público</string>
-    <string name="settings_child_features">Funciones</string>
     <string name="settings_child_online_guests">Invitados</string>
     <string name="settings_child_online_portal">NoctuSpace</string>
     <string name="settings_child_online_google">Inicio de sesión con Google</string>
@@ -4221,11 +3691,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="profile_entry_done">Entrada validada</string>
     <string name="profile_same_list">Misma lista</string>
     <string name="profile_not_yet">Todavía no</string>
-    <string name="profile_contact_email">Dirección de contacto</string>
-    <string name="profile_contact_phone">Teléfono de contacto</string>
-    <string name="profile_list">Lista</string>
     <string name="profile_discount">Descuento</string>
-    <string name="profile_contact">Contacto</string>
     <string name="profile_card_remove_confirm">¿Quitar esta tarjeta del perfil?</string>
     <string name="profile_balance">Saldo</string>
     <string name="profile_transfers">Movimientos</string>
@@ -4327,11 +3793,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="gl_keep">Conservar</string>
     <string name="gl_menu_signup_link">Enviar el formulario de inscripción</string>
     <string name="gl_history">Historial</string>
-    <string name="gl_rail_can_enter">pueden entrar</string>
-    <string name="gl_rail_temporaries">temporales</string>
-    <string name="gl_rail_entered">Temporales dentro</string>
     <string name="gl_rail_entered_value">%1$d de %2$d</string>
-    <string name="gl_all_in">Todos han entrado</string>
     <string name="gl_rail_lists">Listas del día</string>
     <string name="gl_rail_no_list">Ninguna lista este día.</string>
     <string name="gl_rail_live">Ahora mismo</string>
@@ -4363,7 +3825,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="dashboard_nothing_planned">Nada previsto por ahora</string>
     <string name="dashboard_temporary_one">1 temporal</string>
     <string name="dashboard_temporary_other">%1$d temporales</string>
-    <string name="dashboard_counter">Contador</string>
     <string name="dashboard_credits_week">Créditos consumidos en los últimos 7 días</string>
     <string name="dashboard_cash_card">Efectivo y tarjeta</string>
     <string name="dashboard_credits_used">Créditos consumidos</string>
@@ -4385,8 +3846,6 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="dashboard_go_to">Ir a</string>
     <string name="dashboard_export_chart">Exportar</string>
     <string name="dashboard_about_chart">Sobre este gráfico</string>
-    <string name="dashboard_counter_add">Añadir una persona</string>
-    <string name="dashboard_counter_remove">Quitar una persona</string>
     <string name="dashboard_counter_reset">Mantener para reiniciar</string>
     <string name="dashboard_guest_list">Guest list</string>
     <string name="dashboard_enlarge_chart">Ampliar</string>
@@ -4402,13 +3861,10 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="dashboard_highest_purchase_empty">Ninguna compra pagada solo con créditos en este periodo</string>
     <string name="billetterie_chip_temporary">Invitado/a temporal</string>
     <string name="billetterie_entry_tonight">Entrada autorizada</string>
-    <string name="billetterie_already_entered">Ya entró</string>
     <string name="billetterie_scan_next_in">Escanear siguiente · %1$d s</string>
     <string name="billetterie_search_placeholder">¿Sin código? Buscar un nombre</string>
     <string name="billetterie_search_empty">Nadie coincide.</string>
-    <string name="billetterie_temp_entered_short">%1$d / %2$d temp.</string>
     <string name="billetterie_stat_temp_entered">Temporales dentro</string>
-    <string name="billetterie_stat_on_list">En la lista</string>
     <string name="billetterie_auto_return_title">Volver al escáner automáticamente</string>
     <string name="billetterie_auto_return_description">Tras un veredicto, vuelve solo al escáner. Tocar la pantalla lo detiene.</string>
     <string name="billetterie_auto_return_never">Nunca</string>
@@ -4437,17 +3893,11 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_no_entry_benefit">Esta persona no tiene ventaja de entrada</string>
     <string name="billetterie_scan_next">Escanear siguiente</string>
     <string name="billetterie_banner_not_yet">Aún no ha entrado</string>
-    <string name="billetterie_banner_validate_below">Valida la entrada abajo</string>
     <string name="billetterie_banner_entered_at">Entró a las %1$s</string>
     <string name="billetterie_banner_on_list">Entrada autorizada</string>
     <string name="billetterie_banner_unique">Entrada única por usar</string>
     <string name="billetterie_banner_no_entry">Sin entrada</string>
-    <string name="billetterie_fact_invitations">Invitaciones</string>
-    <string name="billetterie_fact_none">Ninguna</string>
     <string name="billetterie_fact_discount">Descuento</string>
-    <string name="billetterie_fact_list">Lista</string>
-    <string name="billetterie_fact_rank">Rango</string>
-    <string name="billetterie_fact_benefits">Ventajas</string>
     <string name="billetterie_list_of">Lista %1$s</string>
     <string name="billetterie_filter_everyone">Todos</string>
     <string name="billetterie_filter_volunteers">Voluntarios</string>
@@ -4458,28 +3908,14 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_col_venue">Lugar</string>
     <string name="billetterie_tonight">Hoy</string>
     <string name="billetterie_pick_person">Elige a alguien para ver qué hacer.</string>
-    <string name="billetterie_all_venues">Todos los lugares</string>
     <string name="billetterie_all_rooms">Todas las salas</string>
     <string name="billetterie_volunteer_rank">Voluntario/a · %1$s</string>
-    <string name="billetterie_counter_title">Contador de personas</string>
-    <string name="billetterie_counter_in_room">en la sala</string>
-    <string name="billetterie_counter_long_press">Pulsación larga ±10 personas</string>
-    <string name="billetterie_counter_short">Contador · %1$s</string>
     <string name="billetterie_stat_volunteers">Voluntarios</string>
     <string name="billetterie_stat_permanent">Permanentes</string>
-    <string name="billetterie_without_plus_one">sin los +1</string>
-    <string name="billetterie_evening_until">Noche del %1$d, hasta las %2$d h</string>
-    <string name="billetterie_on_list_count">%1$d en la lista</string>
-    <string name="billetterie_search_tonight">Buscar un nombre</string>
     <string name="billetterie_pos_subtitle">TPV</string>
-    <string name="billetterie_click_to_pause">Haz clic para pausar</string>
-    <string name="billetterie_tap_to_pause">Toca para pausar</string>
-    <string name="billetterie_present_code">Muestra el código QR o la tarjeta</string>
     <string name="billetterie_nfc_active">NFC activo</string>
     <string name="billetterie_nfc_hint">Acerca la tarjeta a la parte trasera del teléfono</string>
     <string name="billetterie_camera">Cámara</string>
-    <string name="billetterie_card_reader">Lector de tarjetas</string>
-    <string name="billetterie_pick_name_hint">Elige el nombre: el veredicto se abre como tras un escaneo.</string>
     <string name="billetterie_unique_how_many">¿Cuántas personas entran, %1$s incluido/a?</string>
     <string name="billetterie_unique_uses_plus">Usa 1 entrada +%1$d · quedarán %2$d</string>
     <string name="billetterie_unique_uses">Usa 1 entrada · quedarán %1$d</string>
@@ -4487,31 +3923,18 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_unique_done_one">1 persona · quedan %1$d entradas únicas</string>
     <string name="billetterie_chip_unique_one">1 entrada única</string>
     <string name="billetterie_chip_uniques">%1$d entradas únicas</string>
-    <string name="billetterie_plus_one_unique">+1 con una entrada única</string>
     <string name="billetterie_swipe_validate">Desliza para validar</string>
-    <string name="billetterie_validate_entry">Validar la entrada</string>
     <string name="billetterie_search_the_name">Buscar el nombre</string>
-    <string name="billetterie_fact_same_list">Misma lista</string>
     <string name="billetterie_fact_entered_of">%1$d / %2$d dentro</string>
-    <string name="billetterie_fact_date">Fecha</string>
-    <string name="billetterie_evening_view">Hoy de un vistazo</string>
-    <string name="billetterie_camera_ready">Cámara lista</string>
     <string name="billetterie_reader_connected">Lector NFC conectado</string>
-    <string name="billetterie_synced">Sincronizado</string>
     <string name="billetterie_scanner_subtitle">Código QR, tarjeta o nombre</string>
-    <string name="billetterie_guestlist_subtitle">Todos los esperados hoy</string>
     <string name="billetterie_tonight_count">%1$d en la lista</string>
     <string name="billetterie_temp_entered_lower">temp. dentro</string>
     <string name="billetterie_on_list_lower">en la lista</string>
     <string name="billetterie_volunteers_lower">voluntarios</string>
     <string name="billetterie_permanent_lower">permanentes</string>
-    <string name="billetterie_temp_short_label">Temp. dentro</string>
     <string name="billetterie_on_list_tonight">en la lista</string>
-    <string name="billetterie_temps_entered_lower">temporales dentro</string>
-    <string name="billetterie_unique_how_many_extra">¿Cuántas personas acompañan a %1$s en total?</string>
     <string name="billetterie_unique_uses_n">Usa %1$d entradas · quedarán %2$d</string>
-    <string name="billetterie_fact_companions">Acompañantes</string>
-    <string name="billetterie_companions_none">Ninguno</string>
     <string name="billetterie_companions_possible">+%1$d acompañantes posibles</string>
     <string name="billetterie_people_count">%1$d personas</string>
     <string name="billetterie_internal_credits">Créditos internos</string>
@@ -4706,14 +4129,12 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_banner_unique_at_friend">Entrada a las %1$s con 1 amigo·a</string>
     <string name="billetterie_banner_unique_at_friends">Entrada a las %1$s con %2$d amigos·as</string>
     <string name="billetterie_unique_left_one">Queda 1 entrada única</string>
-    <string name="billetterie_add_friend">+ Dejar entrar a un·a amigo·a</string>
     <string name="billetterie_friend_of">Amigo·a de %1$s · %2$s</string>
     <string name="billetterie_swipe_enter_n">Desliza para dejar entrar a %1$d</string>
     <string name="billetterie_last_entries">Últimas entradas</string>
     <string name="billetterie_no_entries_tonight">Nadie ha entrado todavía hoy</string>
     <string name="billetterie_entries_tonight_title">Entradas de hoy</string>
     <string name="billetterie_entry_friend_of">Amigo·a de %1$s</string>
-    <string name="billetterie_of_list_entered">dentro, de %1$d esperados</string>
     <string name="billetterie_people_in_one">dentro</string>
     <string name="billetterie_people_in">dentro</string>
     <string name="stats_section_entries">Entradas</string>
@@ -4863,4 +4284,35 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="entries_count">%1$d entradas</string>
     <string name="entries_count_one">1 entrada</string>
     <string name="entries_temp_ratio">%1$d / %2$d temporales</string>
+    <string name="benefits_active_title">Beneficios activos</string>
+    <string name="benefits_active_count">%1$d voluntarios de %2$d</string>
+    <string name="benefits_free_entries">entradas gratuitas</string>
+    <string name="benefits_credits_available">créditos disponibles</string>
+    <string name="benefits_with_discount">con descuento</string>
+    <string name="benefits_with_discount_count">%1$d con descuento</string>
+    <string name="benefits_discount_value">%1$d\u0025 de descuento</string>
+    <string name="benefits_extraordinary">extraordinarios</string>
+    <string name="benefits_extraordinary_one">extraordinario</string>
+    <string name="benefits_upcoming_title">Próximamente</string>
+    <string name="benefits_future_entries">entradas futuras</string>
+    <string name="benefits_by_rank">Por rango</string>
+    <string name="benefits_col_rank">Rango</string>
+    <string name="benefits_col_volunteers">Voluntarios</string>
+    <string name="benefits_col_entries">Entradas</string>
+    <string name="benefits_col_credits">Créditos</string>
+    <string name="benefits_col_discount">Descuento</string>
+    <string name="benefits_no_benefit">Sin beneficio</string>
+    <string name="benefits_total">Total</string>
+    <string name="benefits_volunteers_title">Voluntarios</string>
+    <string name="benefits_filter_active">Activos</string>
+    <string name="benefits_filter_all">Todos</string>
+    <string name="benefits_search">Buscar</string>
+    <string name="benefits_entry">Entrada</string>
+    <string name="benefits_entries_one">1 entrada</string>
+    <string name="benefits_entries_many">%1$d entradas</string>
+    <string name="benefits_show_volunteers">Ver voluntarios</string>
+    <string name="benefits_rank_special">Especial</string>
+    <string name="benefits_list_empty">Ningún voluntario aquí</string>
+    <string name="benefits_back">Volver</string>
+    <string name="benefits_upcoming_line">Próximamente: %1$s</string>
 </resources>

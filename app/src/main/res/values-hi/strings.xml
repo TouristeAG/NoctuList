@@ -5,9 +5,7 @@
     
     <!-- Settings Screen -->
     <string name="settings_title">सेटिंग्स &amp; विन्यास</string>
-    <string name="settings_subtitle">Google शीट सिंक्रोनाइज़ेशन और ऐप सेटिंग्स कॉन्फ़िगर करें</string>
     <string name="settings_logout">लॉग आउट करें</string>
-    <string name="settings_logout_description">स्वागत स्क्रीन पर लौटें. प्रबंधन सुविधाओं तक पहुँचने के लिए आपको व्यवस्थापक के रूप में फिर से साइन इन करना होगा।</string>
 
     <!-- Google Sheets Configuration -->
     <string name="guest_list_sheet_label">अतिथि सूची पत्रक</string>
@@ -15,54 +13,28 @@
     <string name="shifts_sheet_label">शिफ्ट शीट</string>
     <string name="volunteer_guest_list_sheet_label">स्वयंसेवक अतिथि सूची पत्रक</string>
     <!-- Read-only banner written to the volunteer benefit guest list Google Sheet (K1:M5, K6:M6); language follows app setting -->
-    <string name="volunteer_guest_sheet_banner_title">संपादित न करें - स्वयंसेवी लाभ अतिथि सूची (केवल पढ़ने के लिए)</string>
-    <string name="volunteer_guest_sheet_banner_l2">इस शीट को संशोधित न करें.</string>
-    <string name="volunteer_guest_sheet_banner_l3">यहां किए गए परिवर्तन ऐप द्वारा सहेजे नहीं जाते हैं.</string>
-    <string name="volunteer_guest_sheet_banner_l4">यह टैब केवल उन स्वयंसेवकों को सूचीबद्ध करता है जिनके पास वर्तमान में ऐप से अतिथि-सूची का लाभ है।</string>
-    <string name="volunteer_guest_sheet_banner_l5">ऐप इस टैब को रीफ़्रेश करता है—यदि ऐप का उपयोग नहीं किया गया है, तो यह अब अद्यतित नहीं है।</string>
-    <string name="volunteer_guest_sheet_last_updated">अंतिम अद्यतन: %1$s</string>
     <!-- Epoch helper panel written to Google Sheets (formulas + titles); language follows app setting -->
-    <string name="sheet_epoch_calc_title_ms_to_date">टाइमस्टैम्प (एमएस) → दिनांक/समय</string>
-    <string name="sheet_epoch_calc_title_date_to_ms">दिनांक/समय → टाइमस्टैम्प (एमएस)</string>
-    <string name="sheet_epoch_calc_hint_ms">यहां epoch ms टाइप करें (उदा. 1776711088094)</string>
-    <string name="sheet_epoch_calc_hint_datetime">दिनांक/समय सेल चुनें या टाइप करें</string>
     <string name="temp_guest_list_sheet_label">अस्थायी अतिथि सूची शीट</string>
     <string name="settings_sheet_label">सेटिंग शीट</string>
     <string name="shift_types_sheet_label">शिफ्ट प्रकार शीट</string>
     <string name="venues_sheet_label">स्थान पत्रक</string>
-    <string name="admin_label">व्यवस्थापक</string>
-    <string name="admin_yes">हाँ</string>
-    <string name="admin_no">नहीं</string>
-    <string name="test_connection">परीक्षण कनेक्शन</string>
     
     <!-- Service Account Configuration -->
-    <string name="email_label">ईमेल: %s</string>
-    <string name="project_label">प्रोजेक्ट: %s</string>
     <string name="email_colon">ईमेल: %s</string>
     <string name="project_colon">प्रोजेक्ट: %s</string>
-    <string name="upload_key_file_description">अपना Google सेवा खाता JSON कुंजी फ़ाइल अपलोड करें</string>
     <string name="replace_key_file">कुंजी फ़ाइल बदलें</string>
     <string name="upload_key_file">कुंजी फ़ाइल अपलोड करें</string>
     
     <!-- Sync Configuration -->
     <string name="sync_status_dialog_title">तुल्यकालन स्थिति</string>
     <string name="sync_status_configured">Google शीट कॉन्फ़िगर हो गई है और सिंक के लिए तैयार है</string>
-    <string name="sync_status_not_configured">Google शीट कॉन्फ़िगर नहीं है. कृपया अपनी सेटिंग जांचें.</string>
-    <string name="sync_status_error">सिंक स्थिति का परीक्षण करने में त्रुटि: %s</string>
     <string name="view_active_volunteers">सक्रिय स्वयंसेवकों को देखें</string>
     <string name="cleanup_inactive_volunteers">सफ़ाई निष्क्रिय स्वयंसेवक</string>
-    <string name="cleanup_choose_duration">चुनें कि हटाए जाने के लिए स्वयंसेवकों को कितने समय तक निष्क्रिय रहना होगा:</string>
     <string name="cleanup_inactive_for">इसके लिए निष्क्रिय:</string>
     <string name="cleanup_years_value">%d वर्ष</string>
-    <string name="cleanup_hide_preview">पूर्वावलोकन छिपाएँ</string>
-    <string name="cleanup_preview_to_delete">हटाने के लिए पूर्वावलोकन स्वयंसेवक (%d)</string>
-    <string name="cleanup_volunteers_to_be_deleted">हटाए जाने वाले स्वयंसेवक:</string>
     <string name="cleanup_no_volunteers_found">कोई भी स्वयंसेवक ऐसा नहीं मिला जो %d वर्ष या उससे अधिक समय से निष्क्रिय हो।</string>
     
     <!-- Advanced Settings -->
-    <string name="advanced_settings_title">उन्नत सेटिंग्स</string>
-    <string name="show_advanced_settings">उन्नत सेटिंग्स दिखाएँ</string>
-    <string name="hide_advanced_settings">उन्नत सेटिंग्स छिपाएँ</string>
     <string name="debug_mode_title">डिबग मोड</string>
     <string name="debug_mode_description">समस्या निवारण के लिए विस्तृत लॉगिंग सक्षम करें</string>
     <string name="debug_logs_title">डिबग लॉग</string>
@@ -93,8 +65,6 @@
     <string name="factory_reset_confirm_message">यह इस डिवाइस पर अतिथि, स्वयंसेवक, शिफ्ट, POS डेटा, सिंक सेटिंग्स और अपलोड की गई कुंजियाँ स्थायी रूप से हटा देता है। Google Sheets डेटा नहीं हटाया जाता। आपको ऐप फिर से कॉन्फ़िगर करना होगा।</string>
     <string name="factory_reset_confirm_button">सब मिटाएँ</string>
     <string name="factory_reset_in_progress">रीसेट हो रहा है…</string>
-    <string name="check_for_updates">अपडेट के लिए जांचें</string>
-    <string name="update_available_title">अद्यतन उपलब्ध: %s</string>
     <string name="update_required_message">जारी रखने के लिए इस ऐप का एक नया संस्करण आवश्यक है। कृपया नवीनतम संस्करण में अद्यतन करें.</string>
     <string name="update_available_message">इस ऐप का एक नया संस्करण उपलब्ध है। क्या आप अभी अपडेट करना चाहेंगे?</string>
     <string name="update_now">अभी अपडेट करें</string>
@@ -111,13 +81,6 @@
     <string name="install_update">अद्यतन स्थापित करें</string>
     <string name="download_error_title">डाउनलोड विफल रहा</string>
     <string name="download_error_message">अद्यतन डाउनलोड नहीं किया जा सका: %s</string>
-    <string name="change_update_sources">अद्यतन स्रोत बदलें</string>
-    <string name="update_sources_title">अद्यतन स्रोत</string>
-    <string name="update_sources_warning">अपडेट जांच के काम करने के लिए GitHub URL को एक वैध संस्करण.json फ़ाइल की ओर इंगित करना चाहिए। इन सेटिंग्स को केवल तभी संशोधित करें यदि आप जानते हैं कि आप क्या कर रहे हैं।</string>
-    <string name="update_sources_github_label">GitHub मेनिफेस्ट URL</string>
-    <string name="update_sources_store_label">ऐप स्टोर यूआरएल (फ़ॉलबैक)</string>
-    <string name="update_sources_reset">डिफ़ॉल्ट पर रीसेट करें</string>
-    <string name="update_sources_custom_url">कस्टम यूआरएल</string>
 
     <!-- Language Settings -->
     <string name="language_title">भाषा</string>
@@ -147,15 +110,10 @@
     <string name="color_theme_neutral_purple">बैंगनी</string>
     <string name="color_theme_rich_brown">भूरा</string>
     <string name="color_theme_sunset_mist">धुंध</string>
-    <string name="color_theme_feminist_violet">बैंगनी</string>
     <string name="color_theme_custom">कस्टम</string>
     <string name="color_theme_customize">कस्टम थीम अनुकूलित करें</string>
     
     <!-- Restart Dialog -->
-    <string name="restart_required_title">पुनरारंभ आवश्यक</string>
-    <string name="restart_required_message">कलर थीम बदल दी गई है. नई थीम लागू देखने के लिए कृपया ऐप को पुनः आरंभ करें।</string>
-    <string name="restart_now">अभी पुनः प्रारंभ करें</string>
-    <string name="restart_later">बाद में</string>
     
     <!-- UI Size Settings -->
     <string name="resolution_scale_title">संकल्प पैमाना</string>
@@ -184,31 +142,19 @@
     <string name="scroll_behavior_sticky_filters_description">फ़िल्टर बार स्क्रीन के शीर्ष पर पहुंचने के बाद शीर्ष पर स्थिर रहता है, जबकि शीर्षक और ऐड बटन दूर स्क्रॉल होते हैं।</string>
 
     <!-- Shift Type Management -->
-    <string name="shift_type_management_title">शिफ्ट प्रकार प्रबंधन</string>
     <string name="shift_type_management_description">शिफ्ट प्रकार और उनकी रैंक पात्रता कॉन्फ़िगर करें</string>
-    <string name="manage_shift_types">शिफ्ट प्रकार प्रबंधित करें</string>
     <string name="shift_types_title">शिफ्ट प्रकार</string>
     <string name="add_shift_type">शिफ्ट प्रकार जोड़ें</string>
     <string name="search_shift_types_placeholder">शिफ्ट प्रकार खोजें...</string>
     <string name="filter_shift_types">शिफ्ट प्रकार</string>
     <string name="filter_orion_types">ओरियन प्रकार</string>
-    <string name="shift_types_count">%1$d का %2$d शिफ्ट प्रकार</string>
     <string name="shift_job">नौकरी शिफ्ट करें</string>
     <string name="orion_job">ओरियन जॉब</string>
     <string name="requires_time">समय की आवश्यकता है</string>
     <string name="stellar_benefits">तारकीय लाभ</string>
     <string name="manual_rewards">मैनुअल पुरस्कार</string>
-    <string name="manual_rewards_details">मैनुअल पुरस्कार विवरण</string>
-    <string name="days_n">%1$d दिन</string>
-    <string name="free_drinks_n">%1$d निःशुल्क पेय</string>
-    <string name="bar_discount_n">%1$d%% छूट</string>
-    <string name="invites_n">%1$d आमंत्रण</string>
-    <string name="no_rewards_configured">कोई पुरस्कार कॉन्फ़िगर नहीं किया गया</string>
     <!-- Shift Type Dialog -->
-    <string name="add_shift_type_title_compact">शिफ्ट प्रकार जोड़ें</string>
     <string name="add_shift_type_title_full">नया शिफ्ट प्रकार जोड़ें</string>
-    <string name="edit_shift_type_title_compact">शिफ्ट प्रकार संपादित करें</string>
-    <string name="edit_shift_type_title_full">शिफ्ट प्रकार कॉन्फ़िगरेशन संपादित करें</string>
     <string name="shift_type_name_label">शिफ्ट प्रकार का नाम</string>
     <string name="shift_type_name_placeholder">उदाहरण के लिए, बार स्टाफ़</string>
     <string name="description_label">विवरण</string>
@@ -222,24 +168,18 @@
     <string name="orion_job_label">ओरियन जॉब (समिति/समन्वय)</string>
     <string name="requires_shift_time_label">आवश्यक कैन/कैन\'शाम की सेटिंग का आनंद लें</string>
     <string name="duration_days_label">अवधि (दिन)</string>
-    <string name="free_drinks_label">मुफ़्त पेय</string>
     <string name="bar_discount_percent_label">छूट (%)</string>
     <string name="free_entry_label">निःशुल्क प्रवेश</string>
-    <string name="number_of_invites_label">आमंत्रणों की संख्या</string>
     <string name="duration_invites_label">अवधि के दौरान साथ आने वाले अतिथि</string>
     <string name="future_single_use_entries_label">भविष्य की घटना प्रविष्टियाँ (एकल उपयोग)</string>
     <string name="future_entry_invites_label">प्रति भावी प्रविष्टि के लिए आमंत्रण (मित्र)</string>
     <string name="future_entry_invites_helper">भविष्य की एकल-उपयोग प्रविष्टियों पर दिखाए गए "+n inv." के लिए उपयोग किया जाता है।</string>
-    <string name="future_single_use_entries_with_invites_summary">भविष्य की एकल-उपयोग प्रविष्टियाँ: %1$d (+%2$d आमंत्रण)</string>
-    <string name="future_event_entries_remaining_n">🎟️ %d भविष्य की घटना प्रविष्टियाँ (एकल उपयोग)</string>
     <string name="future_entry_remaining_with_invites">🎟️ %1$d प्रविष्टि शेष (%2$s)</string>
     <string name="future_entries_remaining_with_invites">🎟️ %1$d प्रविष्टियाँ शेष (%2$s)</string>
     <string name="future_entry_solo">🎟️ %d प्रविष्टि बाएँ (एकल)</string>
     <string name="future_entries_solo">🎟️ %d प्रविष्टियाँ शेष (एकल)</string>
     <string name="other_notes_label">अन्य नोट्स</string>
     <string name="other_notes_placeholder">अतिरिक्त नोट्स...</string>
-    <string name="update_shift_type">शिफ्ट प्रकार अपडेट करें</string>
-    <string name="stellar_benefits_info_title">पर्क्स चीट शीट</string>
     <string name="benefits_help_dialog_title">पर्क्स चीट शीट</string>
     <string name="benefits_help_dialog_subtitle">कलेक्टिफ़ नॉक्टर्न · 2026-27</string>
     <string name="benefits_help_intro">बदलाव का मिलान वास्तव में जो हुआ उससे करें। तारकीय = ऑटो; मैनुअल = आप इसे टाइप करें।</string>
@@ -287,9 +227,7 @@
     <string name="nova_type_graphic_designer_association">ग्राफ़िक डिज़ाइनर (एसोसिएशन के लिए)</string>
 
     <!-- Venue Management -->
-    <string name="venue_management_title">स्थल प्रबंधन</string>
     <string name="venue_management_description">स्थल और उनकी सेटिंग्स कॉन्फ़िगर करें</string>
-    <string name="manage_venues">स्थानों का प्रबंधन करें</string>
     <string name="venues_title">स्थान</string>
     <string name="add_venue">स्थान जोड़ें</string>
     <string name="sales_items_sheet_label">बिक्री आइटम शीट</string>
@@ -304,33 +242,22 @@
     <string name="currency_setting_description">खाता शेष और पीओएस के लिए मुद्रा दिखाई गई</string>
     <string name="pos_welcome_button">पीओएस</string>
     <string name="cloakroom_mode">क्लोकरूम</string>
-    <string name="sales_items_management_title">बिक्री वस्तु प्रबंधन</string>
     <string name="sales_items_management_description">Google शीट्स से समन्वयित बिक्री आइटम कॉन्फ़िगर करें</string>
-    <string name="manage_sales_items">बिक्री आइटम प्रबंधित करें</string>
     <string name="sales_items_title">विक्रय वस्तुएँ</string>
     <string name="add_sales_item">विक्रय वस्तु जोड़ें</string>
-    <string name="edit_sales_item">विक्रय मद संपादित करें</string>
-    <string name="sales_update_item">विक्रय मद अद्यतन करें</string>
     <string name="search_sales_items_placeholder">बिक्री आइटम खोजें...</string>
-    <string name="sales_items_count">बिक्री आइटम: %1$d/%2$d</string>
     <string name="sales_price_label">मूल्य (सीएचएफ)</string>
     <string name="sales_discount_label">छूट लागू है</string>
     <string name="sales_required_rank_label">न्यूनतम आवश्यक रैंक</string>
     <string name="sales_rank_none_required">किसी पद की आवश्यकता नहीं</string>
-    <string name="sales_item_summary_line">CHF %1$.2f • छूट: %2$s • न्यूनतम रैंक: %3$s</string>
     <string name="search_venues_placeholder">स्थान खोजें...</string>
-    <string name="venues_count">%1$d का %2$d जगहों में</string>
     <string name="venue_name">स्थल का नाम</string>
     <string name="venue_description">विवरण</string>
     <string name="venue_active">सक्रिय</string>
-    <string name="venue_inactive">निष्क्रिय</string>
-    <string name="update_venue">स्थान अद्यतन करें</string>
     <string name="venue_name_placeholder">जैसे, ग्रूव</string>
     <string name="venue_description_placeholder">वैकल्पिक विवरण</string>
     <string name="add_new_venue">नया स्थान जोड़ें</string>
-    <string name="edit_venue_configuration">स्थान कॉन्फ़िगरेशन संपादित करें</string>
     <string name="venue_all">सब</string>
-    <string name="venue_both">सब</string>
 
     <!-- Temporary Guest List -->
     <string name="temp_guest_artist_label">कलाकार/समूह</string>
@@ -339,8 +266,6 @@
     <string name="temp_guest_chip_label">Temp</string>
     <string name="temp_guest_timeline_button">आज · भविष्य · इतिहास</string>
     <string name="temp_guest_timeline_title">आज · भविष्य · इतिहास</string>
-    <string name="temp_guest_tab_temp">अस्थायी</string>
-    <string name="temp_guest_tab_volunteer">स्वयंसेवक</string>
     <string name="temp_guest_none_volunteers">इस फ़िल्टर के लिए कोई स्वयंसेवक नहीं।</string>
     <string name="temp_guest_subsection_volunteers">स्वयंसेवक</string>
     <string name="temp_guest_none_remaining">आज की पूरी सूची प्रवेश कर चुकी है।</string>
@@ -350,7 +275,6 @@
     <string name="temp_guest_tab_history">इतिहास</string>
     <string name="temp_guest_tab_future">भविष्य</string>
     <string name="temp_guest_tab_tonight">आज</string>
-    <string name="temp_guest_range_label">रेंज</string>
     <string name="temp_guest_range_three_days">+/- 3 दिन</string>
     <string name="temp_guest_range_three_days_short">±3डी</string>
     <string name="temp_guest_range_one_week">1 सप्ताह</string>
@@ -372,7 +296,6 @@
     
     <!-- App Information -->
     <string name="app_info_title">ऐप की जानकारी</string>
-    <string name="app_version">NoctuList 2.1.4</string>
     <string name="app_designed_for">कलेक्टिफ़ नॉक्टर्न स्थानों के लिए डिज़ाइन किया गया</string>
     <!-- Single full sentence to avoid spacing issues across locales -->
     <string name="app_developed_full">लियोनार्डो मोंडाडा द्वारा कलेक्टिफ़ नॉक्टर्न के लिए विकसित किया गया</string>
@@ -406,17 +329,11 @@
     <string name="step_9_description">उपरोक्त सेटिंग में स्प्रेडशीट आईडी और शीट नाम दर्ज करें।</string>
     
     <!-- Test Connection Dialog -->
-    <string name="test_google_sheets_connection">Google शीट कनेक्शन का परीक्षण करें</string>
-    <string name="testing_connection">कनेक्शन का परीक्षण किया जा रहा है...</string>
-    <string name="test_connection_description">यह वर्तमान सेटिंग्स का उपयोग करके आपके Google शीट से कनेक्शन का परीक्षण करेगा।</string>
     <string name="test">परीक्षण</string>
     <string name="close">बंद करें</string>
     
     <!-- Active Volunteers Dialog -->
     <string name="volunteer_activity_status">स्वयंसेवी गतिविधि स्थिति</string>
-    <string name="active_volunteers_count">सक्रिय स्वयंसेवक: %d</string>
-    <string name="inactive_volunteers_count">निष्क्रिय स्वयंसेवक: %d</string>
-    <string name="inactive_volunteers_label">निष्क्रिय स्वयंसेवक:</string>
     <string name="active">सक्रिय</string>
     <string name="inactive">निष्क्रिय</string>
     
@@ -429,12 +346,7 @@
     <!-- Delete Volunteer Dialog -->
     <string name="delete_volunteer_title">स्वयंसेवक हटाएँ</string>
     <string name="delete_volunteer_confirm">क्या आप वाकई %s को हटाना चाहते हैं?</string>
-    <string name="delete_volunteer_shift_count_one">इस स्वयंसेवक के पास %d शिफ्ट दर्ज है।</string>
-    <string name="delete_volunteer_shift_count_other">इस स्वयंसेवक के पास %d शिफ्ट दर्ज हैं।</string>
-    <string name="delete_volunteer_also_delete_shifts_one">%d शिफ्ट को भी हटा दें</string>
     <string name="delete_volunteer_also_delete_shifts_other">सभी %d शिफ्ट भी हटा दें</string>
-    <string name="delete_volunteer_warning">⚠️ चेतावनी: इस क्रिया को पूर्ववत नहीं किया जा सकता!</string>
-    <string name="delete_volunteer_graph_warning">नोट: किसी स्वयंसेवक को निलंबित करने से होम पेज सांख्यिकी ग्राफ़ प्रभावित होंगे। उनकी पारियों को हटाने से ग्राफ़ की सटीकता पर और भी अधिक प्रभाव पड़ेगा।</string>
     
     <!-- Upload Status Messages -->
     <string name="validating_file">फ़ाइल सत्यापित हो रही है...</string>
@@ -442,7 +354,6 @@
     <string name="file_uploaded_successfully">फ़ाइल सफलतापूर्वक अपलोड हो गई!</string>
     <string name="upload_failed">अपलोड विफल: %s</string>
     <string name="validation_failed">सत्यापन विफल: %s</string>
-    <string name="key_file_found">कुंजी फ़ाइल मिली</string>
     <string name="unknown">अज्ञात</string>
     
     <!-- Common Actions -->
@@ -467,63 +378,26 @@
     
     <!-- Dashboard -->
     <string name="dashboard_title">डैशबोर्ड</string>
-    <string name="dashboard_subtitle_phone">इवेंट मैनेजमेंट सिंहावलोकन</string>
-    <string name="dashboard_subtitle_tablet">आपके इवेंट मैनेजमेंट सिस्टम का अवलोकन</string>
     <string name="active_volunteers">सक्रिय स्वयंसेवक</string>
-    <string name="jobs_this_month">इस माह नौकरियाँ</string>
     <string name="venues">स्थान</string>
-    <string name="volunteers_total">कुल स्वयंसेवक</string>
-    <string name="plus_one_invites">+1 आमंत्रण</string>
-    <string name="total_people">कुल सूची</string>
-    <string name="shifts_past_month">पिछले महीने में बदलाव</string>
-    <string name="inactive_volunteers">निष्क्रिय स्वयंसेवक</string>
     <string name="free_drinks_today">आज मुफ़्त पेय</string>
-    <string name="recent_activity">हाल की गतिविधि</string>
-    <string name="recent_guests">हाल के मेहमान</string>
-    <string name="recent_volunteers">हाल के स्वयंसेवक</string>
-    <string name="recent_shifts">हालिया बदलाव</string>
-    <string name="latest_guest_phone">अतिथि: %s</string>
-    <string name="latest_guest_tablet">नवीनतम अतिथि: %s</string>
-    <string name="latest_volunteer_phone">स्वयंसेवक: %s</string>
-    <string name="latest_volunteer_tablet">नवीनतम स्वयंसेवक: %s</string>
-    <string name="latest_job_phone">नौकरी: %s</string>
-    <string name="latest_job_tablet">नवीनतम नौकरी: %s</string>
     
     <!-- Stats and Graphs -->
     <string name="stats_and_graphs">सांख्यिकी &amp; रुझान</string>
     
     <!-- Sync Status -->
     <string name="syncing">सिंक हो रहा है...</string>
-    <string name="last_update_just_now">अभी अभी</string>
-    <string name="last_update_never_brief">—</string>
-    <string name="last_update_seconds_ago">%d सेकंड पहले</string>
-    <string name="last_update_min_sec_ago">%1$dमिनट %2$ds पहले</string>
-    <string name="last_update_hour_min_ago">%1$dh %2$dm पहले</string>
-    <string name="last_update_days_ago">%dd पहले</string>
     <string name="last_update_line">अद्यतन · %s</string>
     <string name="last_update_none_line">अद्यतन · —</string>
-    <string name="sync_pill_minutes_ago">%dमिनट पहले</string>
-    <string name="sync_pill_hours_ago">%dh पहले</string>
-    <string name="sync_pill_hours_minutes_ago">%1$dh %2$dमिनट पहले</string>
-    <string name="sync_pill_days_ago">%dd पहले</string>
-    <string name="sync_pill_days_hours_ago">%1$dd %2$dh पहले</string>
-    <string name="sync_pill_days_minutes_ago">%1$dd %2$dमिनट पहले</string>
-    <string name="sync_pill_days_hours_minutes_ago">%1$dd %2$dh %3$dमिनट पहले</string>
     
     <!-- Welcome Screen -->
-    <string name="start_admin">व्यवस्थापक प्रारंभ करें</string>
     <string name="admin_mode">व्यवस्थापक</string>
     <string name="ticket_check_mode">टिकटिंग</string>
-    <string name="welcome_background_sync_content_description">व्यवस्थापक पहुंच सत्यापित करने के लिए Google शीट के साथ समन्वयित किया जा रहा है</string>
 
     <!-- Admin Auth Screen -->
     <string name="admin_auth_title">व्यवस्थापक प्रमाणीकरण</string>
-    <string name="admin_auth_description">अपनी व्यवस्थापक पहुंच सत्यापित करने के लिए अपना बैज या क्यूआर कोड स्कैन करें</string>
-    <string name="admin_auth_syncing">Google शीट से डेटा लोड हो रहा है…</string>
     <!-- Admin pre-check: repair sheet + sync before NFC/QR gate -->
     <string name="admin_precheck_sync_loading">व्यवस्थापक पहुंच तैयार करना: शीट की जाँच करना और समन्वयन करना…</string>
-    <string name="admin_precheck_sync_failed_title">व्यवस्थापक पहुंच तैयार नहीं की जा सकी</string>
-    <string name="admin_precheck_sync_failed_message">शीट की मरम्मत या समन्वयन नहीं किया जा सका. अपना कनेक्शन और स्प्रेडशीट सेटिंग जांचें, फिर पुनः प्रयास करें।</string>
     <string name="admin_precheck_sync_retry">पुनः प्रयास करें</string>
     <string name="admin_auth_ready">अपने एनएफसी बैज को डिवाइस के पास रखें या अपना क्यूआर कोड स्कैन करें</string>
     <string name="admin_auth_scan_qr">QR कोड स्कैन करें</string>
@@ -532,10 +406,8 @@
     <string name="admin_auth_not_found">कोई मेल खाती प्रोफ़ाइल नहीं मिली</string>
     <string name="admin_auth_try_again">पुनः प्रयास करें</string>
     <string name="admin_auth_use_fingerprint">फ़िंगरप्रिंट का उपयोग करें</string>
-    <string name="admin_auth_fingerprint_description">एडमिन मोड तक पहुंचने के लिए अपने फिंगरप्रिंट से प्रमाणित करें</string>
     <string name="admin_auth_biometric_prompt_title">व्यवस्थापक प्रमाणीकरण</string>
     <string name="admin_auth_biometric_prompt_subtitle">बायोमेट्रिक्स से अपनी पहचान सत्यापित करें</string>
-    <string name="admin_auth_biometric_cancel">इसके बजाय क्यूआर/एनएफसी का प्रयोग करें</string>
     <string name="admin_auth_biometric_error">बायोमेट्रिक प्रमाणीकरण विफल: %s</string>
 
     <!-- Biometric Admin Login Settings -->
@@ -543,7 +415,6 @@
     <string name="biometric_admin_login_description">इस उपकरण का उपयोग करने की अनुमति दें\'एडमिन मोड तक पहुंचने के लिए फिंगरप्रिंट सेंसर</string>
     <string name="biometric_admin_login_not_available">इस डिवाइस पर बायोमेट्रिक प्रमाणीकरण उपलब्ध नहीं है</string>
     <string name="biometric_admin_login_none_enrolled">इस डिवाइस पर कोई फ़िंगरप्रिंट दर्ज नहीं किया गया है. कृपया पहले अपनी डिवाइस सेटिंग में फ़िंगरप्रिंट जोड़ें।</string>
-    <string name="biometric_admin_login_enabled">फ़िंगरप्रिंट व्यवस्थापक लॉगिन सक्षम</string>
     <string name="biometric_admin_login_disabled">फ़िंगरप्रिंट व्यवस्थापक लॉगिन अक्षम किया गया</string>
     <string name="biometric_warning_title">सुरक्षा चेतावनी</string>
     <string name="biometric_warning_message">इस डिवाइस के पासकोड वाला कोई भी व्यक्ति फिंगरप्रिंट जोड़ सकता है और इस प्रकार एडमिन पेज तक पहुंच प्राप्त कर सकता है।\n\nयह उन उपकरणों के लिए सख्ती से प्रतिबंधित है जो जनता के लिए सुलभ हैं या जिन लोगों के पास इस निजी जानकारी तक पहुंच नहीं होनी चाहिए।\n\nयह सुविधा केवल उन उपयोगकर्ताओं के लिए है जो संबंधित जोखिमों को समझते हैं और स्वीकार करते हैं।\n\nआगे बढ़ने के लिए, आपकी व्यवस्थापक पहचान को पहले QR कोड या NFC बैज के माध्यम से सत्यापित किया जाएगा।</string>
@@ -562,12 +433,6 @@
 
     <!-- Ticketing (Billeterie) hub -->
     <string name="ticket_check_title">टिकटिंग</string>
-    <string name="ticket_check_coming_soon">यह सुविधा जल्द ही आने वाली है</string>
-    <string name="ticket_check_description">अतिथि सूची तक त्वरित पहुंच और दरवाजे पर स्कैनर।</string>
-    <string name="billeterie_stat_permanent_guests">स्थायी अतिथि</string>
-    <string name="billeterie_stat_temporary_guests_today">अस्थायी मेहमान</string>
-    <string name="billeterie_stat_volunteers_on_list">सूची में स्वयंसेवक</string>
-    <string name="billeterie_stat_total_without_invites">सूची में (+1 को छोड़कर)</string>
     <string name="billeterie_button_guest_list">अतिथि सूची</string>
     <string name="billeterie_button_scanner">स्कैनर</string>
 
@@ -586,30 +451,20 @@
     <string name="setup_layout_size_description">समायोजित करें कि इंटरफ़ेस कितना बड़ा दिखाई दे - आप सेटिंग्स में इसे किसी भी समय ठीक कर सकते हैं।</string>
     <string name="setup_layout_nvidia_hint">NVIDIA टैबलेट पर, 107% अक्सर इस डिस्प्ले के लिए बेहतर फिट होता है।</string>
     <string name="setup_layout_use_recommended">107% उपयोग करें</string>
-    <string name="setup_spreadsheet_title">गूगल शीट्स आईडी</string>
-    <string name="setup_spreadsheet_description">अपने ईवेंट डेटा के साथ समन्वयित करने के लिए Google स्प्रेडशीट की आईडी दर्ज करें</string>
     <string name="setup_spreadsheet_hint">अपने Google शीट URL में आईडी ढूंढें:\nhttps://docs.google.com/spreadshields/d/SPREADSHEET_ID/edit</string>
-    <string name="setup_json_key_title">सेवा खाता कुंजी</string>
     <string name="setup_json_key_description">सिंक्रनाइज़ेशन सक्षम करने के लिए अपने Google सेवा खाते के लिए JSON कुंजी फ़ाइल अपलोड करें</string>
     <string name="setup_sheets_title">शीट नाम</string>
-    <string name="setup_sheets_description">अपनी Google स्प्रेडशीट में प्रत्येक शीट के नाम कॉन्फ़िगर करें - डिफ़ॉल्ट पहले से भरे हुए हैं</string>
     <string name="setup_wizard_first_sync_title">पहला सिंक</string>
     <string name="setup_wizard_first_sync_message">Google शीट से आपका ईवेंट डेटा डाउनलोड किया जा रहा है…</string>
     <string name="setup_wizard_first_sync_error_title">पहला सिंक विफल रहा</string>
-    <string name="setup_wizard_first_sync_error_generic">Google शीट के साथ समन्वयित नहीं किया जा सका. अपनी स्प्रैडशीट आईडी, JSON कुंजी और नेटवर्क जांचें, फिर पुनः प्रयास करें।</string>
     
     <!-- Volunteer Screen -->
     <string name="volunteers_title">स्वयंसेवक</string>
-    <string name="volunteer_manager">स्वयंसेवक प्रबंधक</string>
     <string name="add_volunteer">स्वयंसेवक जोड़ें</string>
-    <string name="add_new_volunteer">नये स्वयंसेवक जोड़ें</string>
     <string name="refresh">ताज़ा करें</string>
-    <string name="search_volunteers_placeholder">स्वयंसेवकों को नाम या ईमेल से खोजें...</string>
     <string name="filter_all">सब</string>
     <string name="filter_active">सक्रिय</string>
     <string name="filter_inactive">निष्क्रिय</string>
-    <string name="active_status">सक्रिय</string>
-    <string name="inactive_status">निष्क्रिय</string>
     <string name="view_details">विवरण देखें</string>
     <string name="full_name">प्रथम नाम</string>
     <string name="last_name_abbreviation">अंतिम नाम</string>
@@ -626,27 +481,14 @@
     <string name="gender_non_binary">गैर-बाइनरी</string>
     <string name="gender_other">अन्य</string>
     <string name="gender_prefer_not_to_disclose">खुलासा नहीं करना पसंद करते हैं</string>
-    <string name="update_volunteer">स्वयंसेवक को अद्यतन करें</string>
     <string name="edit_volunteer">स्वयंसेवक संपादित करें</string>
-    <string name="edit_volunteer_details">स्वयंसेवक विवरण संपादित करें</string>
     
     <!-- Guest List Screen -->
     <string name="guest_list_title">अतिथि सूची</string>
     <string name="guest_list_management">अतिथि सूची प्रबंधन</string>
     <string name="guest_list_description">सभी कॉन्फ़िगर स्थानों पर अतिथियों का प्रबंधन करें</string>
-    <string name="venue_groove">Groove</string>
-    <string name="venue_le_terreau">Le Terreau</string>
     <string name="add_guest">अतिथि जोड़ें</string>
-    <string name="add_new_guest">नया अतिथि जोड़ें</string>
-    <string name="add_guest_tab_permanent">स्थाई</string>
     <string name="add_guest_tab_temporary">अस्थायी</string>
-    <string name="add_guest_add_another_name">किसी अन्य अतिथि का नाम जोड़ें</string>
-    <string name="add_guest_additional_name_label">अतिथि का नाम (%1$d)</string>
-    <string name="last_synced">अंतिम अद्यतन:</string>
-    <string name="just_now">अभी अभी</string>
-    <string name="minutes_ago">%d मिनट पहले</string>
-    <string name="hours_ago">%d घंटे पहले</string>
-    <string name="days_ago">%d दिन पहले</string>
     <string name="search_guests_placeholder">मेहमानों को नाम, ईमेल या फ़ोन से खोजें...</string>
     <string name="filter_volunteer_benefits">स्वयंसेवक लाभ</string>
     <string name="filter_permanent_guests">स्थायी अतिथि</string>
@@ -660,9 +502,6 @@
     <string name="view_benefits">लाभ देखें</string>
     <string name="delete_guest">अतिथि हटाएँ</string>
     <string name="edit_guest">अतिथि संपादित करें</string>
-    <string name="edit_guest_details">अतिथि विवरण संपादित करें</string>
-    <string name="update_guest">अतिथि अद्यतन करें</string>
-    <string name="guest_information">अतिथि सूचना</string>
     <string name="guest_name">अतिथि का नाम</string>
     <string name="guest_email">ईमेल</string>
     <string name="guest_email_placeholder">email@example.com</string>
@@ -674,36 +513,22 @@
     
     <!-- Benefits Screen -->
     <string name="benefits_title">लाभ</string>
-    <string name="volunteer_benefits_overview">स्वयंसेवक लाभ अवलोकन</string>
-    <string name="benefits_description">स्वयंसेवी लाभों की जाँच के लिए स्टाफ संदर्भ</string>
-    <string name="search_volunteers_benefits_placeholder">स्वयंसेवकों को नाम या ईमेल से खोजें...</string>
     <string name="no_rank">कोई रैंक नहीं</string>
-    <string name="high_rank">उच्च पद</string>
     <string name="active_benefits">सक्रिय लाभ</string>
     <string name="benefits_overview_info_button">मार्गदर्शक</string>
-    <string name="benefits_overview_totals_section">कुल</string>
-    <string name="benefits_overview_ranks_section">रैंक के अनुसार</string>
-    <string name="benefits_overview_line_50_bar">50%% छूट: %d</string>
-    <string name="benefits_overview_line_free_entry">नि:शुल्क प्रवेश: %1$d · %2$d आमंत्रण।</string>
-    <string name="benefits_overview_line_extraordinary">अतिरिक्त: %d</string>
-    <string name="benefits_overview_line_future_tickets">टिकट: %1$d · %2$d आमंत्रण।</string>
-    <string name="current_benefits">✨ वर्तमान लाभ</string>
     <string name="days_left">%d दिन बचे हैं</string>
     <string name="expires_soon">जल्द ही समाप्त हो रहा है</string>
     <string name="free_entry">✅ निःशुल्क प्रवेश</string>
     <string name="companions_one">+1 साथी</string>
     <string name="companions_many">+%1$d साथी</string>
-    <string name="friend_invitation">👥मित्र निमंत्रण</string>
     <string name="drink_tokens">🍺 %d ड्रिंक टोकन</string>
     <string name="bar_discount">💰 %d%% छूट</string>
     <string name="extraordinary_benefits">💎असाधारण लाभ</string>
     
     <!-- Shifts Screen -->
     <string name="shifts_title">पाली</string>
-    <string name="shift_tracking">शिफ्ट ट्रैकिंग</string>
     <string name="add_shift">शिफ्ट जोड़ें</string>
     <string name="add_new_shift">नई शिफ्ट जोड़ें</string>
-    <string name="search_shifts_placeholder">स्वयंसेवक के नाम या नोट्स के आधार पर बदलाव खोजें...</string>
     <string name="unknown_volunteer">अज्ञात स्वयंसेवक</string>
     <string name="volunteer">स्वयंसेवक</string>
     <string name="search_volunteers_shift_placeholder">स्वयंसेवक खोजें...</string>
@@ -716,14 +541,10 @@
     <string name="shift_date_time">शिफ्ट दिनांक &amp; समय</string>
     <string name="notes_optional">नोट्स (वैकल्पिक)</string>
     <string name="add_job">नौकरी जोड़ें</string>
-    <string name="edit_shift">शिफ्ट संपादित करें</string>
-    <string name="edit_shift_details">शिफ्ट विवरण संपादित करें</string>
-    <string name="update_job">नौकरी अद्यतन करें</string>
     
     <!-- QR Code Related -->
     <string name="qr_code">क्यूआर कोड</string>
     <string name="volunteer_qr_code">स्वयंसेवक QR कोड</string>
-    <string name="qr_code_anonymized_label">अज्ञात</string>
     <string name="edit_volunteer_button">स्वयंसेवक संपादित करें</string>
     <string name="delete_volunteer_button">स्वयंसेवक हटाएँ</string>
     <string name="camera_permission_required">क्यूआर कोड को स्कैन करने के लिए कैमरे की अनुमति आवश्यक है</string>
@@ -731,7 +552,6 @@
     <string name="scanner_flashlight_turn_on">फ़्लैशलाइट चालू करें</string>
     <string name="scanner_flashlight_turn_off">फ़्लैशलाइट बंद करें</string>
     <string name="camera_permission_qr_nfc_body">Camera permission is required for QR scanning. उपलब्ध होने पर एनएफसी स्कैनिंग उसी समय सक्रिय रहती है।</string>
-    <string name="camera_error">कैमरा त्रुटि</string>
     <string name="enter_id_manually">आईडी मैन्युअल रूप से दर्ज करें</string>
     <string name="add_nfc_card">एनएफसी कार्ड जोड़ें</string>
     <string name="add_profile_photo">फ़ोटो जोड़ें</string>
@@ -743,23 +563,14 @@
     <string name="profile_photo_saved_downloads">फ़ोटो डाउनलोड में सहेजी गई</string>
     <string name="profile_photo_export_failed">फ़ोटो एक्सपोर्ट नहीं हो सकी</string>
     <string name="profile_photo_cd">प्रोफ़ाइल फ़ोटो</string>
-    <string name="profile_photo_too_large">यह छवि बहुत बड़ी है (संपीड़न के बाद अधिकतम 2 MB)।</string>
-    <string name="profile_photo_upload_failed">प्रोफ़ाइल फ़ोटो अपलोड नहीं हो सकी। व्यक्ति को बिना फ़ोटो सहेजा गया।</string>
     <string name="add_nfc_card_uid_title">एनएफसी कार्ड यूआईडी जोड़ें</string>
-    <string name="enter_uid_manually">यूआईडी मैन्युअल रूप से दर्ज करें</string>
-    <string name="read_uid_with_phone_nfc">फ़ोन (एनएफसी) के साथ यूआईडी पढ़ें</string>
-    <string name="read_uid_with_usb_reader">बाहरी रीडर के साथ यूआईडी पढ़ें (USB ACR122U या ब्लूटूथ ACR1255U-J1)</string>
     <string name="usb_reader_not_connected">कोई बाहरी USB NFC रीडर नहीं मिला।</string>
     <string name="usb_reader_waiting_card">बाहरी रीडर (यूएसबी या ब्लूटूथ) पर एनएफसी कार्ड की प्रतीक्षा की जा रही है...</string>
     <string name="enter_nfc_uid_title">एनएफसी यूआईडी दर्ज करें</string>
-    <string name="uid_label">UID</string>
     <string name="scan_nfc_card_title">एनएफसी कार्ड स्कैन करें</string>
     <string name="place_nfc_card_on_phone">एनएफसी कार्ड को अपने फोन के पीछे रखें।</string>
     <string name="nfc_card_detected">कार्ड का पता चला.</string>
-    <string name="use_this_uid">इस यूआईडी का प्रयोग करें</string>
     <string name="nfc_uid_label">NFC UID</string>
-    <string name="nfc_uid_copied">एनएफसी यूआईडी कॉपी किया गया</string>
-    <string name="copy_nfc_uid">एनएफसी यूआईडी कॉपी करें</string>
     <string name="back">वापस</string>
     <string name="scan_qr_or_nfc_title">क्यूआर कोड या एनएफसी कार्ड स्कैन करें</string>
     <string name="scan_qr_or_nfc_subtitle_enabled">कैमरा क्यूआर स्कैनर और एनएफसी कार्ड स्कैनर सक्रिय हैं। आप किसी एक का उपयोग कर सकते हैं.</string>
@@ -772,16 +583,13 @@
     <string name="scanner_ble_reader_footer_connected">सक्रिय लिंक - स्कैन करने के लिए तैयार</string>
     <string name="scanner_ble_reader_footer_disconnected">कोई सक्रिय लिंक नहीं - रीडर (बटन) को जगाएं या पुनः कनेक्ट होने की प्रतीक्षा करें</string>
     <string name="scanner_ble_reader_footer_reading">कार्ड पढ़ना...</string>
-    <string name="nfc_not_supported_device">यह डिवाइस एनएफसी स्कैनिंग का समर्थन नहीं करता है.</string>
     <string name="nfc_unavailable_no_usb_hint">इस डिवाइस में कोई एनएफसी नहीं है, और कोई बाहरी रीडर कनेक्ट नहीं है (यूएसबी या ब्लूटूथ)।</string>
-    <string name="nfc_phone_unavailable_use_usb_reader">इस डिवाइस में कोई अंतर्निहित एनएफसी नहीं है। नीचे दिए गए बाहरी रीडर विकल्प (USB ACR122U या ब्लूटूथ ACR1255U-J1) का उपयोग करें।</string>
     <string name="nfc_disabled_enable">एनएफसी अक्षम है. कार्ड स्कैन करने के लिए अपने फ़ोन सेटिंग में NFC सक्षम करें।</string>
     <string name="nfc_uid_read_failed">एनएफसी कार्ड यूआईडी पढ़ने में असमर्थ. पुनः प्रयास करें।</string>
     <string name="nfc_uid_not_found">एनएफसी यूआईडी के लिए कोई स्वयंसेवक या स्थायी अतिथि नहीं मिला: %s</string>
     <string name="billeterie_nfc_no_match">कोई भी स्वयंसेवक या स्थायी अतिथि इस कार्ड से मेल नहीं खाता।</string>
     <string name="nfc_reader_error">एनएफसी रीडर त्रुटि: %s</string>
     <string name="external_reader_bt_blocked_hint">बाहरी रीडर के लिए ब्लूटूथ एक्सेस अस्वीकृत कर दिया गया था। एंड्रॉइड ऐप सेटिंग खोलने के लिए नीचे टैप करें, फिर इस ऐप के लिए ब्लूटूथ/आस-पास डिवाइस को अनुमति दें। यदि आपने पहले ही \"Don\'फिर से न पूछें\" चुना है, तो आपको इसे वहां सक्षम करना होगा।</string>
-    <string name="open_app_settings_for_reader">ऐप सेटिंग खोलें</string>
     <string name="last_nfc_uid_scanned">अंतिम एनएफसी यूआईडी स्कैन: %s</string>
     <string name="invalid_qr_or_nfc_data">अमान्य क्यूआर/एनएफसी डेटा।</string>
     <string name="permanent_guest_label">स्थायी अतिथि</string>
@@ -797,7 +605,6 @@
     <string name="error_processing_qr_code">क्यूआर कोड को संसाधित करने में त्रुटि: %s</string>
     <string name="invalid_qr_code_format">अमान्य QR कोड प्रारूप: %s</string>
     <string name="volunteer_not_found">स्वयंसेवक \'%1$s\' (आईडी: %2$s) डेटाबेस में नहीं मिला। कृपया जांचें कि क्या स्वयंसेवक डेटा Google शीट से समन्वयित किया गया है।</string>
-    <string name="qr_code_for_volunteer">स्वयंसेवक के लिए क्यूआर कोड: %s</string>
     <string name="qr_code_subject">स्वयंसेवक क्यूआर कोड - %s</string>
     <string name="share_qr_code">QR कोड साझा करें</string>
     <string name="share">साझा करें</string>
@@ -806,16 +613,8 @@
     
     <!-- Guest QR Code Related -->
     <string name="guest_qr_code">अतिथि क्यूआर कोड</string>
-    <string name="qr_code_for_guest">अतिथि के लिए क्यूआर कोड: %s</string>
     <string name="qr_code_subject_guest">अतिथि क्यूआर कोड - %s</string>
-    <string name="scan_guest_qr_code">अतिथि क्यूआर कोड स्कैन करें</string>
-    <string name="invalid_guest_qr_code">अमान्य क्यूआर कोड. यह कोई अतिथि QR कोड नहीं है.</string>
     <string name="guest_not_found">अतिथि \'%s\' डेटाबेस में नहीं मिला।</string>
-    <string name="enter_guest_name_manually">अतिथि का नाम मैन्युअल रूप से दर्ज करें:</string>
-    <string name="manual_guest_input">अतिथि का नाम दर्ज करें</string>
-    <string name="find_guest">अतिथि खोजें</string>
-    <string name="available_guests">उपलब्ध अतिथि:</string>
-    <string name="please_enter_guest_name">कृपया एक मान्य अतिथि नाम दर्ज करें</string>
     <string name="invalid_input">अमान्य इनपुट: %s</string>
     <string name="guest_email_input_title">ईमेल पता दर्ज करें</string>
     <string name="guest_email_input_message">यह अतिथि नहीं है\'डेटाबेस में एक ईमेल पता नहीं है. क्यूआर कोड भेजने के लिए कृपया एक ईमेल पता दर्ज करें:</string>
@@ -865,9 +664,7 @@
     <string name="email_logo_change">लोगो बदलें</string>
     <string name="email_logo_remove">लोगो हटाएँ</string>
     <string name="email_logo_preview">लोगो पूर्वावलोकन</string>
-    <string name="email_settings_saved">ईमेल सेटिंग सहेजी गईं</string>
     <string name="email_reset_to_defaults">डिफ़ॉल्ट पर रीसेट करें</string>
-    <string name="email_preview">ईमेल का पूर्वावलोकन करें</string>
     
     <!-- Gmail OAuth -->
     <string name="email_gmail_auth_title">जीमेल एपीआई प्रमाणीकरण</string>
@@ -878,7 +675,6 @@
     <string name="email_gmail_not_signed_in">साइन इन नहीं है</string>
     <string name="email_gmail_auth_success">जीमेल से सफलतापूर्वक प्रमाणित किया गया</string>
     <string name="email_gmail_auth_error">जीमेल से प्रमाणित करने में विफल: %s</string>
-    <string name="email_gmail_auth_revoked">जीमेल एक्सेस निरस्त कर दिया गया</string>
     
     <!-- Email Send Dialog -->
     <string name="email_confirm_send_title">ईमेल द्वारा QR कोड भेजें</string>
@@ -895,14 +691,11 @@
     <string name="email_no_email_title">कोई ईमेल पता नहीं</string>
     <string name="email_no_email_message">यह स्वयंसेवक नहीं करता\'आपके पास एक ईमेल पता है. कृपया पहले एक जोड़ें.</string>
     <string name="email_no_email_guest_staff_message">इस अतिथि का फ़ाइल पर कोई ईमेल पता नहीं है। इस स्क्रीन से QR भेजने से पहले व्यवस्थापक को एक जोड़ना होगा।</string>
-    <string name="email_send">भेजें</string>
     <string name="email_sending">भेजा जा रहा है...</string>
-    <string name="email_error_title">ईमेल त्रुटि</string>
     <string name="email_error_message">ईमेल ऐप नहीं खुल सका: %s</string>
     <string name="email_api_error_message">जीमेल एपीआई के माध्यम से ईमेल भेजने में विफल: %s</string>
     <string name="email_api_success">जीमेल एपीआई के माध्यम से ईमेल सफलतापूर्वक भेजा गया</string>
     <string name="email_api_not_authenticated">जीमेल एपीआई प्रमाणित नहीं है। कृपया पहले सेटिंग्स में साइन इन करें।</string>
-    <string name="email_open_settings">ईमेल कॉन्फ़िगर करें</string>
     
     <!-- Email HTML Template -->
     <string name="email_html_header">आपका स्वयंसेवक क्यूआर कोड</string>
@@ -912,7 +705,6 @@
     <string name="email_wallet_section_title">वॉलेट में जोड़ें</string>
     <string name="email_wallet_section_description">आपका डिजिटल वॉलेट पास इस ईमेल के साथ संलग्न है। तेज़ चेक-इन के लिए इसे ऐप्पल वॉलेट या संगत एंड्रॉइड वॉलेट ऐप में सेव करें।</string>
     <string name="email_wallet_section_compatibility">डिजिटल वॉलेट पास (.pkpass): ऐप्पल वॉलेट + संगत एंड्रॉइड ऐप्स।</string>
-    <string name="personal_information">व्यक्तिगत जानकारी</string>
     <string name="name">नाम</string>
     <string name="abbreviation">अंतिम नाम</string>
     <string name="female">स्त्री</string>
@@ -924,20 +716,14 @@
     <string name="birthday">जन्मदिन</string>
     <string name="age">उम्र</string>
     <string name="phone">फ़ोन</string>
-    <string name="volunteer_information">स्वयंसेवक सूचना</string>
-    <string name="current_rank">वर्तमान रैंक</string>
     <string name="status">स्थिति:</string>
-    <string name="total_shifts">कुल बदलाव</string>
-    <string name="last_shift">अंतिम पाली</string>
     <string name="shift_history">शिफ्ट इतिहास (%d शिफ्ट)</string>
     <string name="no_shifts_recorded">कोई शिफ्ट रिकॉर्ड नहीं की गई</string>
     <string name="actions">क्रियाएँ</string>
-    <string name="not_provided">प्रदान नहीं किया गया</string>
     
     <!-- Additional Volunteer Panel Strings -->
     <string name="expired">समाप्त हो गया</string>
     <string name="benefit_details">लाभ विवरण</string>
-    <string name="access_details">पहुँच विवरण</string>
     <string name="more_shifts">… और %d अधिक बदलाव</string>
     <string name="years_old">%d वर्ष पुराना</string>
     
@@ -965,8 +751,6 @@
     <!-- People Counter -->
     <string name="people_counter_title">लोग काउंटर</string>
     <string name="people_counter_hint">अतिथि उपस्थिति को ट्रैक करें</string>
-    <string name="people_counter_hint_tap_plus_minus">गिनती समायोजित करने के लिए +/- टैप करें</string>
-    <string name="people_counter_hint_long_press">लंबे समय तक दबाएं ±10 लोग</string>
     <string name="people_counter_reset">काउंटर रीसेट करें</string>
     <string name="people_counter_priority">प्राथमिकता</string>
     <string name="people_counter_sheet_synced">काउंटर अंतिम बार अद्यतन किया गया</string>
@@ -981,10 +765,6 @@
     <string name="camera_not_available">इस डिवाइस पर कैमरा हार्डवेयर उपलब्ध नहीं है या काम नहीं कर रहा है</string>
     
     <!-- Statistics and Graphs Labels -->
-    <string name="terreau_average">टेरेउ औसत</string>
-    <string name="groove_average">नाली औसत</string>
-    <string name="total_average">कुल औसत</string>
-    <string name="guest_metrics">अतिथि मेट्रिक्स</string>
     <string name="invitations">निमंत्रण</string>
     <string name="volunteers">स्वयंसेवक</string>
     <string name="permanent_guests">स्थायी अतिथि</string>
@@ -1029,7 +809,6 @@
     <string name="sync_error_occurred">सिंक्रनाइज़ेशन के दौरान कोई त्रुटि उत्पन्न हुई</string>
     <string name="sync_not_synced_title">ऐप सिंक नहीं हुआ</string>
     <string name="sync_not_synced_message">एप्लिकेशन अब सिंक्रनाइज़ नहीं है. कृपया अपना डेटा अपडेट करने के लिए रीसिंक बटन का उपयोग करें।</string>
-    <string name="sync_error_details">त्रुटि: %s</string>
     <string name="sync_error_retry">पुनः समन्वयन का प्रयास करें</string>
     <string name="sync_error_dismiss">ख़ारिज करें</string>
     <string name="sync_error_dont_tell_today">अगुआ\'आज मुझे फिर से बताओ</string>
@@ -1041,30 +820,10 @@
     <string name="sync_error_device_time_open_settings">सेटिंग्स खोलें</string>
     
     <!-- Sleep/Resume Sync Warning -->
-    <string name="sync_warning_sleep_resume_title">⚠️ ऐप सिंक नहीं हुआ</string>
-    <string name="sync_warning_sleep_resume_message">ऐप अब सिंक नहीं है. कृपया नीचे दिए गए रीसिंक बटन को दबाकर इसे सिंक करें।</string>
-    <string name="sync_error_sleep_resume_detail">📱 आपका उपकरण निष्क्रिय था, इसलिए एक नए सिंक की आवश्यकता है। पेज के नीचे रीसिंक बटन दबाएँ।</string>
     
     <!-- Specific Sync Error Types -->
-    <string name="sync_error_rate_limit">दर सीमा पार हो गई. कृपया दोबारा प्रयास करने से पहले 1-2 मिनट प्रतीक्षा करें।</string>
-    <string name="sync_error_authentication">प्रमाणीकरण विफल रहा. कृपया अपना Google शीट कॉन्फ़िगरेशन जांचें।</string>
-    <string name="sync_error_permission">अनुमति नहीं मिली। सुनिश्चित करें कि आपके सेवा खाते के पास स्प्रेडशीट तक संपादक की पहुंच है।</string>
-    <string name="sync_error_network">नेटवर्क त्रुटि. कृपया अपने इंटरनेट कनेक्शन की जाँच करें।</string>
-    <string name="sync_error_invalid_config">अमान्य कॉन्फ़िगरेशन. कृपया अपनी सेटिंग जांचें.</string>
-    <string name="sync_error_spreadsheet_not_found">स्प्रेडशीट नहीं मिली. कृपया स्प्रेडशीट आईडी जांचें।</string>
-    <string name="sync_error_sheet_not_found">शीट नहीं मिली. कृपया अपने कॉन्फ़िगरेशन में शीट नामों की जाँच करें।</string>
-    <string name="sync_error_invalid_data">अमान्य डेटा प्रारूप. कृपया अपनी Google शीट संरचना की जाँच करें।</string>
-    <string name="sync_error_unknown">एक अज्ञात त्रुटि उत्पन्न हुई. कृपया बाद में पुन: प्रयास करें।</string>
     
     <!-- Full Sync Errors -->
-    <string name="sync_error_full_sync_failed">पूर्ण समन्वयन विफल</string>
-    <string name="sync_error_page_change_failed">पृष्ठ परिवर्तन समन्वयन विफल</string>
-    <string name="sync_error_volunteer_sync_failed">स्वयंसेवक सिंक विफल रहा</string>
-    <string name="sync_error_guest_sync_failed">अतिथि समन्वयन विफल</string>
-    <string name="sync_error_job_sync_failed">कार्य समन्वयन विफल</string>
-    <string name="sync_error_job_type_sync_failed">कार्य प्रकार समन्वयन विफल</string>
-    <string name="sync_error_venue_sync_failed">स्थान समन्वयन विफल</string>
-    <string name="sync_error_backup_failed">बैकअप विफल रहा</string>
     
     <!-- Sync Success Messages -->
     <string name="sync_success_title">सिंक सफल</string>
@@ -1097,14 +856,9 @@
     <!-- App Icon Settings -->
     <string name="app_icon_title">ऐप आइकन</string>
     <string name="app_icon_description">अपनी पसंदीदा आइकन शैली चुनें</string>
-    <string name="app_icon_selected">✓ चयनित</string>
     <string name="app_icon_auto_adapt_title">सिस्टम थीम पर आधारित ऑटो-एडाप्ट आइकन</string>
     <string name="app_icon_auto_adapt_description">आपके सिस्टम थीम के आधार पर प्रकाश और अंधेरे आइकन के बीच स्वचालित रूप से स्विच करें</string>
     <string name="app_icon_auto_adapt_enabled">स्वतः-अनुकूलन सक्षम। सिस्टम थीम के आधार पर आइकन अपडेट हो जाएगा.</string>
-    <string name="app_icon_restart_title">ऐप पुनः प्रारंभ करें</string>
-    <string name="app_icon_restart_message">आइकन परिवर्तन को प्रभावी बनाने के लिए कृपया ऐप को पुनरारंभ करें।</string>
-    <string name="app_icon_restart_now">अभी पुनः प्रारंभ करें</string>
-    <string name="app_icon_restart_later">बाद में</string>
     
     <!-- Graph Export -->
     <string name="exporting">निर्यात हो रहा है...</string>
@@ -1124,23 +878,8 @@
     <string name="pos_report_share">रिपोर्ट साझा करें</string>
     <string name="pos_report_open">रिपोर्ट खोलें</string>
     <string name="open_with">के साथ खोलें</string>
-    <string name="active_volunteers_graph">सक्रिय स्वयंसेवकों का ग्राफ़</string>
     
     <!-- Tablet-specific strings (also in default locale for lint) -->
-    <string name="tablet_optimized">टेबलेट देखने के लिए अनुकूलित</string>
-    <string name="large_screen_experience">बड़ी स्क्रीन के लिए बेहतर अनुभव</string>
-    <string name="nav_dashboard_tablet">डैशबोर्ड अवलोकन</string>
-    <string name="nav_guests_tablet">अतिथि सूची प्रबंधन</string>
-    <string name="nav_volunteers_tablet">स्वयंसेवी प्रबंधन</string>
-    <string name="nav_shifts_tablet">शिफ्ट ट्रैकिंग</string>
-    <string name="nav_benefits_tablet">लाभ अवलोकन</string>
-    <string name="nav_settings_tablet">सेटिंग्स &amp; कॉन्फ़िगरेशन</string>
-    <string name="volunteer_manager_tablet">व्यापक स्वयंसेवक प्रबंधन प्रणाली</string>
-    <string name="guest_list_management_tablet">सभी कॉन्फ़िगर स्थानों पर अतिथि सूची प्रबंधन पूरा करें</string>
-    <string name="volunteer_benefits_overview_tablet">विस्तृत स्वयंसेवक लाभ और स्थिति ट्रैकिंग</string>
-    <string name="shift_tracking_tablet">पूर्ण शिफ्ट ट्रैकिंग और कार्य प्रबंधन</string>
-    <string name="shield_optimized">NVIDIA शील्ड टैबलेट के लिए अनुकूलित</string>
-    <string name="enhanced_touch_targets">बेहतर इंटरैक्शन के लिए उन्नत स्पर्श लक्ष्य</string>
     
     <!-- Easter Egg Games -->
     <string name="easter_egg_hextris">Hextris</string>
@@ -1161,9 +900,6 @@
     
     <!-- Entry Validation -->
     <string name="validate_entry">प्रविष्टि मान्य करें</string>
-    <string name="validate_entry_description">इस स्वयंसेवक के पास एक कैन से अप्रयुक्त निःशुल्क प्रवेश लाभ है\'शाम की पाली का आनंद लें. उनकी प्रविष्टि की पुष्टि करने के लिए स्लाइड करें।</string>
-    <string name="validate_entry_description_one_future">इस स्वयंसेवक के पास भविष्य की एक ईवेंट प्रविष्टि शेष है (एकल उपयोग)। इस प्रविष्टि की पुष्टि करने के लिए स्लाइड करें।</string>
-    <string name="validate_entry_description_n_remaining">इस स्वयंसेवक के पास %d भविष्य की घटना प्रविष्टियाँ शेष हैं (एकल उपयोग)। एक प्रविष्टि की पुष्टि करने के लिए स्लाइड करें।</string>
     <string name="validate_entry_description_with_invites">स्वयंसेवक के लिए प्रवेश + %d अतिथि। पुष्टि करने के लिए स्लाइड करें.</string>
     <string name="validate_entry_description_solo">एकल प्रवेश (कोई अतिथि नहीं)। पुष्टि करने के लिए स्लाइड करें.</string>
     <string name="slide_to_confirm">प्रविष्टि की पुष्टि के लिए स्लाइड करें</string>
@@ -1174,25 +910,10 @@
     
     <!-- Activity Status -->
     <string name="activity_status_never_worked">कभी काम नहीं किया</string>
-    <string name="activity_status_active_today">सक्रिय (आज)</string>
-    <string name="activity_status_active_days_ago">सक्रिय (%d दिन पहले)</string>
-    <string name="activity_status_active_months_ago">सक्रिय (%d महीने पहले)</string>
-    <string name="activity_status_inactive_years_ago">निष्क्रिय (%d वर्ष पहले)</string>
     <string name="legend_badge_label">किंवदंती</string>
 
     <!-- Billeterie Scanner -->
     <string name="billeterie_scanner_tap_to_activate">कैमरा सक्रिय करने के लिए टैप करें</string>
-    <string name="billeterie_scanner_tap_to_pause">रोकने के लिए टैप करें</string>
-    <string name="billeterie_scanner_entry_approved">प्रवेश स्वीकृत</string>
-    <string name="billeterie_scanner_entry_validated">प्रवेश मान्य!</string>
-    <string name="billeterie_scanner_scan_next">अगला स्कैन करें</string>
-    <string name="billeterie_scanner_no_entry">कोई प्रवेश नहीं</string>
-    <string name="billeterie_scanner_no_benefits">इस व्यक्ति को प्रवेश लाभ नहीं है</string>
-    <string name="billeterie_scanner_guest_found">अतिथि मिला</string>
-    <string name="billeterie_scanner_validate_ticket">मान्य टिकट</string>
-    <string name="billeterie_scanner_ready">स्कैन करने के लिए तैयार...</string>
-    <string name="billeterie_scanner_with_invites">+%d निमंत्रण</string>
-    <string name="billeterie_scanner_error">त्रुटि</string>
 
     <!-- Admin Setup (first admin creation) -->
     <string name="admin_setup_title">पहला एडमिन बनाएं</string>
@@ -1207,62 +928,21 @@
     <string name="admin_setup_create_guest_desc">नए व्यवस्थापक अतिथि के लिए विवरण भरें</string>
     <string name="admin_setup_create_volunteer_title">एडमिन वालंटियर बनाएं</string>
     <string name="admin_setup_create_volunteer_desc">नए व्यवस्थापक स्वयंसेवक के लिए विवरण भरें</string>
-    <string name="admin_setup_access_title">आप कैसे साइन इन करेंगे?</string>
-    <string name="admin_setup_access_desc">आप प्रथम व्यवस्थापक के रूप में कैसे लॉग इन करना चाहेंगे?</string>
-    <string name="admin_setup_access_explained">नीचे एक विकल्प चुनें।\n\n• क्यूआर कोड - एक कोड दिखाता है जिसे आप स्वागत स्क्रीन से स्कैन करते हैं। किसी अन्य आयोजक या फोन के साथ साझा करने के लिए अच्छा है।\n\n• एनएफसी कार्ड - त्वरित व्यवस्थापक पहुंच के लिए इस डिवाइस पर आपके द्वारा टैप किए गए कार्ड या टैग को लिंक करता है।</string>
     <string name="admin_setup_created_line">%1$s को प्रशासक के रूप में जोड़ा गया।</string>
     <string name="admin_setup_done_title">आप\'आप सब तैयार हैं</string>
     <string name="admin_setup_done_message">%1$s आपके द्वारा चुने गए विकल्प का उपयोग करके स्वागत स्क्रीन से एडमिन मोड खोल सकते हैं। आप बाद में ऐप में तरीके जोड़ या बदल सकते हैं।</string>
     <string name="admin_setup_btn_skip">छोड़ें</string>
-    <string name="admin_setup_btn_qr">क्यूआर कोड</string>
-    <string name="admin_setup_btn_nfc">एनएफसी कार्ड</string>
-    <string name="admin_setup_nfc_linked_title">एनएफसी जुड़ा हुआ</string>
-    <string name="admin_setup_use_qr">क्यूआर कोड का प्रयोग करें</string>
-    <string name="admin_setup_use_qr_desc">व्यवस्थापक लॉगिन के लिए एक QR कोड बनाएं और साझा करें</string>
     <string name="admin_setup_use_nfc">एनएफसी कार्ड जोड़ें</string>
     <string name="admin_setup_use_nfc_desc">व्यवस्थापक लॉगिन के लिए एक एनएफसी कार्ड निर्दिष्ट करें</string>
     <string name="admin_setup_creating">व्यवस्थापक बनाया जा रहा है…</string>
-    <string name="admin_setup_success">व्यवस्थापक सफलतापूर्वक बनाया गया!</string>
-    <string name="admin_setup_error">व्यवस्थापक बनाने में विफल: %s</string>
     <string name="admin_setup_qr_title">व्यवस्थापक क्यूआर कोड</string>
     <string name="admin_setup_qr_description">व्यवस्थापक लॉगिन के लिए उपयोग करने के लिए इस QR कोड को साझा करें। आप इसे नीचे दिए गए बटन के माध्यम से साझा कर सकते हैं या मैन्युअल रूप से ईमेल दर्ज कर सकते हैं।</string>
-    <string name="admin_setup_nfc_assigned">एनएफसी कार्ड सौंपा गया! अब आप इस कार्ड का उपयोग एडमिन लॉगइन के लिए कर सकते हैं।</string>
     <string name="admin_setup_done">हो गया</string>
-    <string name="admin_setup_skip">अभी के लिए छोड़ें</string>
     <string name="admin_setup_no_admin_warning">चेतावनी: व्यवस्थापक के बिना, आप जीत गए\'यह एडमिन मोड तक पहुंचने में सक्षम नहीं है।</string>
 
     <!-- Announcements -->
     <string name="settings_category_announcements">घोषणाएँ</string>
-    <string name="announcements_reception_title">रिसेप्शन सक्षम करें</string>
-    <string name="announcements_reception_description">आने वाली घोषणाएँ दिखाएँ या छिपाएँ</string>
-    <string name="announcements_tracked_venues_title">ट्रैक किए गए स्थान</string>
-    <string name="announcements_tracked_venues_description">घोषणाएँ प्राप्त करने के लिए किन स्थानों से चयन करें</string>
-    <string name="announcements_tracked_venues_all">सभी स्थल</string>
-    <string name="announcements_validity_title">वैधता अवधि</string>
-    <string name="announcements_validity_description">इस अवधि से अधिक पुराने संदेश प्रदर्शित नहीं किये जायेंगे</string>
-    <string name="announcements_validity_15min">15 मिनट</string>
-    <string name="announcements_validity_30min">30 मिनट</string>
-    <string name="announcements_validity_1h">1 घंटा</string>
-    <string name="announcements_validity_2h">2 घंटे</string>
-    <string name="announcements_validity_4h">4 घंटे</string>
-    <string name="announcements_non_admin_send_title">गैर-व्यवस्थापक भेजने की अनुमति दें</string>
-    <string name="announcements_non_admin_send_description">टिकट जाँच इंटरफ़ेस को घोषणाएँ भेजने की अनुमति दें</string>
     <string name="announcement_button_label">एक घोषणा करें</string>
-    <string name="announcement_send_title">घोषणा भेजें</string>
-    <string name="announcement_destination_label">गंतव्य स्थान</string>
-    <string name="announcement_all_venues">सभी स्थल</string>
-    <string name="announcement_title_label">प्राप्तकर्ता/शीर्षक</string>
-    <string name="announcement_title_placeholder">लघु विषय…</string>
-    <string name="announcement_message_label">संदेश</string>
-    <string name="announcement_message_placeholder">संदेश सामग्री...</string>
-    <string name="announcement_send_button">भेजें</string>
-    <string name="announcement_cancel_button">रद्द करें</string>
-    <string name="announcement_sending">भेजा जा रहा है...</string>
-    <string name="announcement_sent_success">घोषणा भेजी गई!</string>
-    <string name="announcement_sent_error">घोषणा भेजने में विफल</string>
-    <string name="announcement_popup_title">घोषणा</string>
-    <string name="announcement_popup_close">बंद करें</string>
-    <string name="announcement_popup_from">प्रेषक: %s</string>
 
     <!-- External Bluetooth NFC reader (ACR1255U-J1) -->
     <string name="settings_category_external_reader">एनएफसी रीडर</string>
@@ -1281,13 +961,8 @@
     <string name="ble_reader_picker_title">ब्लूटूथ एनएफसी रीडर चुनें</string>
     <string name="ble_reader_picker_subtitle">सुनिश्चित करें कि ACR1255U-J1 चालू और पास में है। एसीआर-श्रेणी के पाठक पहले आते हैं।</string>
     <string name="ble_reader_scanning">ब्लूटूथ डिवाइस के लिए स्कैन किया जा रहा है...</string>
-    <string name="ble_reader_scanning_hint">यह संवाद खुला रहने पर स्कैन सक्रिय रहता है।</string>
-    <string name="ble_reader_show_all">सभी ब्लूटूथ डिवाइस दिखाएं</string>
-    <string name="ble_reader_show_acr_only">केवल एसीआर रीडर दिखाएं</string>
     <string name="ble_reader_unnamed">अनाम डिवाइस</string>
     <string name="ble_reader_bonded_label">बंधुआ</string>
-    <string name="ble_reader_row_subtitle">%1$s · %2$s</string>
-    <string name="ble_reader_row_subtitle_bonded">%1$s · %2$s · पहले से ही युग्मित है</string>
     <string name="ble_reader_bluetooth_off">ब्लूटूथ बंद है. पाठकों को स्कैन करने के लिए इसे चालू करें।</string>
     <string name="ble_reader_bluetooth_unavailable">इस डिवाइस पर ब्लूटूथ उपलब्ध नहीं है.</string>
     <string name="ble_reader_scan_permission_denied">ब्लूटूथ स्कैन अनुमति आवश्यक है.</string>
@@ -1296,8 +971,6 @@
     <string name="ble_reader_scanner_unavailable">ब्लूटूथ लो एनर्जी स्कैनर उपलब्ध नहीं है।</string>
     <string name="ble_reader_low_level_error">ब्लूटूथ स्कैन विफल रहा. ब्लूटूथ को बंद और चालू करें, फिर पुनः प्रयास करें।</string>
     <string name="ble_reader_enable_bluetooth">ब्लूटूथ सक्षम करें</string>
-    <string name="ble_reader_not_acr1255">चयनित ब्लूटूथ डिवाइस ACS ACR1255U-J1 रीडर नहीं है।</string>
-    <string name="ble_reader_verification_inconclusive_saved">रीडर की जांच बेनतीजा रही. डिवाइस फिर भी सहेजा गया.</string>
 
     <!-- Hardcoded UI strings (i18n) -->
     <string name="custom_theme_editor_title">कस्टम थीम संपादक</string>
@@ -1305,28 +978,6 @@
     <string name="email_gmail_connect_activity_unavailable">कनेक्ट नहीं हो सकता: गतिविधि संदर्भ उपलब्ध नहीं है</string>
     <string name="email_gmail_connect_api">जीमेल एपीआई कनेक्ट करें</string>
     <string name="email_gmail_connect_api_hint">आपका Google खाता सहेजा गया है. एंड्रॉइड टीवी और पुराने उपकरणों पर, जीमेल एपीआई को कनेक्ट करने के लिए एक अतिरिक्त प्राधिकरण चरण की आवश्यकता होती है।</string>
-    <string name="rate_limit_action_auto_retry">ऐप स्वचालित रूप से बैकऑफ़ के साथ पुनः प्रयास करेगा</string>
-    <string name="rate_limit_action_check_quota">जांचें कि क्या अन्य ऐप्स समान एपीआई कोटा का उपयोग कर रहे हैं</string>
-    <string name="rate_limit_action_reduce_freq">सेटिंग्स में सिंक आवृत्ति को कम करने पर विचार करें</string>
-    <string name="rate_limit_action_wait">दोबारा प्रयास करने से पहले 1-2 मिनट प्रतीक्षा करें</string>
-    <string name="rate_limit_current_limits">वर्तमान एपीआई सीमाएँ:</string>
-    <string name="rate_limit_dialog_title">एपीआई दर सीमा पार हो गई</string>
-    <string name="rate_limit_per_100_seconds">प्रति 100 सेकंड</string>
-    <string name="rate_limit_per_100_value">प्रति प्रोजेक्ट 500 अनुरोध</string>
-    <string name="rate_limit_per_user_requests">प्रति उपयोगकर्ता अनुरोध</string>
-    <string name="rate_limit_per_user_value">प्रति उपयोगकर्ता 60 प्रति मिनट</string>
-    <string name="rate_limit_read_requests">अनुरोध पढ़ें</string>
-    <string name="rate_limit_read_value">प्रति प्रोजेक्ट 300 प्रति मिनट</string>
-    <string name="rate_limit_retry_sync">पुनः समन्वयन का प्रयास करें</string>
-    <string name="rate_limit_tips_body">• चरम उपयोग के दौरान ऑटो-सिंक के बजाय मैन्युअल सिंक का उपयोग करें
-• यदि आप कम बार सिंक करते हैं\'बार-बार सीमा पार कर रहे हैं
-• कोटा उपयोग के लिए अपने Google क्लाउड कंसोल की जाँच करें</string>
-    <string name="rate_limit_tips_title">युक्तियाँ:</string>
-    <string name="rate_limit_too_many_requests">बहुत सारे अनुरोध</string>
-    <string name="rate_limit_wait_message">आप\'हम Google शीट API दर सीमा तक पहुंच गए हैं। कृपया दोबारा प्रयास करने से पहले 1-2 मिनट प्रतीक्षा करें।</string>
-    <string name="rate_limit_what_to_do">क्या करें:</string>
-    <string name="rate_limit_write_requests">अनुरोध लिखें</string>
-    <string name="rate_limit_write_value">प्रति प्रोजेक्ट 300 प्रति मिनट</string>
     <string name="theme_hue_label">रंग (इंद्रधनुष): %1$d°</string>
     <string name="theme_luminosity_label">चमक: %1$d%%</string>
     <string name="theme_saturation_label">संतृप्ति: %1$d%%</string>
@@ -1334,9 +985,7 @@
     <!-- Temporary guests (Firebase) -->
     <string name="temp_guest_access_settings_title">अस्थायी अतिथि पहुँच</string>
     <string name="temp_guest_access_settings_description">प्रत्येक स्थल के लिए दी जा सकने वाली विशेष पहुँच (स्टेज, बैकस्टेज, VIP…) निर्धारित करें। केवल Firebase बैकएंड पर उपलब्ध।</string>
-    <string name="temp_guest_access_no_venue">अभी कोई सक्रिय स्थल नहीं है। पहुँच निर्धारित करने के लिए एक बनाएँ।</string>
     <string name="temp_guest_access_venue_empty">इस स्थल के लिए कोई विशेष पहुँच नहीं।</string>
-    <string name="temp_guest_access_venue_count">%1$d पहुँच कॉन्फ़िगर की गई।</string>
     <string name="temp_guest_access_add">नई पहुँच</string>
     <string name="temp_guest_access_add_title">%1$s में नई पहुँच</string>
     <string name="temp_guest_access_name_label">पहुँच का नाम</string>
@@ -1346,7 +995,6 @@
     <string name="temp_guest_credits_setting_title">अस्थायी अतिथियों के लिए क्रेडिट खाते</string>
     <string name="temp_guest_credits_setting_description">अस्थायी अतिथि को स्थायी अतिथि की तरह बार बैलेंस रखने देता है। डिफ़ॉल्ट रूप से बंद।</string>
     <string name="temp_guest_contact_email_label">संपर्क ईमेल</string>
-    <string name="temp_guest_contact_email_hint">कलाकार या प्रबंधक जिसे इस सूची के सभी QR कोड मिलते हैं।</string>
     <string name="temp_guest_venue_label">स्थल</string>
     <string name="temp_guest_venue_placeholder">स्थल चुनें</string>
     <string name="temp_guest_access_person_label">विशेष पहुँच</string>
@@ -1356,10 +1004,7 @@
     <string name="date_shortcut_this_saturday">इस शनिवार</string>
     <string name="temp_guest_accesses_title">अधिकृत पहुँच</string>
     <string name="temp_guest_no_access">कोई विशेष पहुँच नहीं</string>
-    <string name="temp_guest_entry_status_label">प्रवेश</string>
     <string name="temp_guest_entry_validated_at">%1$s पर प्रवेश किया</string>
-    <string name="temp_guest_entry_not_yet">अभी तक प्रवेश नहीं</string>
-    <string name="temp_guest_validate_entry">प्रवेश सत्यापित करें</string>
     <string name="temp_guest_entry_single_use_hint">एक-बार प्रवेश: सत्यापित होने पर यह अतिथि आज की सूची से हट जाएगा।</string>
     <string name="temp_guest_email_tab">कलाकार सूची</string>
     <string name="temp_guest_send_choice_title">कौन से QR कोड भेजें?</string>
@@ -1367,9 +1012,6 @@
     <string name="temp_guest_send_choice_all_description">रात के %1$d QR कोड के साथ एक ईमेल।</string>
     <string name="temp_guest_send_choice_single">केवल यह व्यक्ति</string>
     <string name="temp_guest_send_choice_single_description">एक QR कोड, अभी दर्ज किए पते पर।</string>
-    <string name="temp_guest_scan_title">अस्थायी अतिथि</string>
-    <string name="temp_guest_scan_already_used">प्रवेश %1$s पर पहले ही उपयोग हो चुका</string>
-    <string name="temp_guest_scan_wrong_day">यह सूची आज के लिए नहीं है।</string>
     <string name="temp_guest_section_validated">पहले ही अंदर</string>
     <string name="temp_guest_validated_count">%1$d / %2$d सत्यापित</string>
     <string name="temp_guest_none_validated">आज अभी तक कोई अंदर नहीं आया।</string>
@@ -1378,9 +1020,6 @@
     <string name="temp_guest_email_subject_default">आपकी अतिथि सूची के क्यूआर कोड</string>
     <string name="temp_guest_email_content_before_default">नमस्ते!\n\nयहां आपकी अतिथि सूची के क्यूआर कोड हैं। हर कोड संबंधित व्यक्ति को भेजें, या प्रवेश द्वार पर दिखाएं।</string>
     <string name="temp_guest_email_content_after_default">हर कोड केवल एक बार प्रवेश के लिए मान्य है। जल्द मिलते हैं!</string>
-    <string name="temp_guest_send_choice_message">इस अतिथि सूची में कई लोग हैं।</string>
-    <string name="temp_guest_scan_venue">स्थल</string>
-    <string name="temp_guest_scan_no_access">इस स्थल पर कोई विशेष पहुंच नहीं।</string>
     <string name="temp_guest_entry_validated_short">प्रवेश हो गया</string>
     <string name="guest_form_create">फ़ॉर्म बनाएँ</string>
     <string name="guest_form_create_title">कलाकार गेस्टलिस्ट फ़ॉर्म</string>
@@ -1411,7 +1050,6 @@
     <string name="guest_form_prefill_email">पूर्व-भरा ईमेल</string>
     <string name="guest_form_prefill_phone">पूर्व-भरा आपातकालीन फ़ोन</string>
     <string name="guest_form_offered_access">वे जो एक्सेस मांग सकते हैं</string>
-    <string name="guest_form_offered_access_hint">अनुरोध गारंटी नहीं है — फैसला रात को आपका होगा।</string>
     <string name="guest_form_access_max_requests">अधिकतम अनुरोध</string>
     <string name="guest_form_access_max_requests_hint">खाली = कोई अतिरिक्त सीमा नहीं (लोगों की अधिकतम संख्या के अलावा)।</string>
     <string name="guest_form_create_action">फ़ॉर्म बनाएँ</string>
@@ -1422,7 +1060,6 @@
     <string name="guest_form_link_copied">कॉपी हो गया</string>
     <string name="guest_form_pending_title">समीक्षा के लिए गेस्टलिस्ट</string>
     <string name="guest_form_pending_one">%1$s ने अपनी गेस्टलिस्ट भेजी</string>
-    <string name="guest_form_pending_many">%1$d गेस्टलिस्ट प्रतीक्षा में</string>
     <string name="guest_form_pending_cta">समीक्षा के लिए टैप करें</string>
     <string name="guest_form_review_title">समीक्षा — %1$s</string>
     <string name="guest_form_review_response_hint">बहु-जवाब फ़ॉर्म से एक जवाब। स्वीकार या अस्वीकार केवल इसी जवाब को बंद करता है।</string>
@@ -1430,19 +1067,12 @@
     <string name="guest_form_review_reject">अस्वीकार करें</string>
     <string name="guest_form_review_empty">इस जवाब में कोई नाम नहीं।</string>
     <string name="guest_form_person_n">व्यक्ति %1$d</string>
-    <string name="guest_form_settings_title">कलाकार गेस्टलिस्ट फ़ॉर्म (वैकल्पिक)</string>
     <string name="guest_form_settings_body">कलाकार अपनी गेस्टलिस्ट एक सार्वजनिक पेज पर भेजते हैं (Firebase Hosting, मुफ़्त)। साइट एक बार Firebase सेटअप गाइड से प्रकाशित करें।</string>
     <string name="guest_form_management_title">गेस्टलिस्ट फ़ॉर्म</string>
     <string name="guest_form_management_description">खुले फ़ॉर्म, समीक्षा की प्रतीक्षा में उत्तर, और पिछले 48 घंटों में बंद फ़ॉर्म।</string>
-    <string name="guest_form_manage">फ़ॉर्म प्रबंधित करें</string>
-    <string name="guest_form_enable">कलाकार गेस्टलिस्ट फ़ॉर्म चालू करें</string>
-    <string name="guest_form_site_url">साइट: %1$s</string>
     <string name="guest_form_export">फ़ॉर्म साइट एक्सपोर्ट करें</string>
     <string name="guest_form_export_done">ज़िप सेव हो गया। अनज़िप करें, फिर नीचे की कमांड चलाएँ।</string>
     <string name="guest_form_export_android">प्रकाशित करने के लिए कंप्यूटर चाहिए। डेस्कटॉप पर NoctuList में यह गाइड खोलें, ज़िप एक्सपोर्ट करें, फिर चरण 3 से जारी रखें।</string>
-    <string name="guest_form_deploy_commands">npm install -g firebase-tools\nfirebase login\nfirebase deploy --only hosting --project YOUR_PROJECT_ID</string>
-    <string name="firebase_tutorial_forms_optional_title">वैकल्पिक: सार्वजनिक गेस्टलिस्ट फ़ॉर्म (Firebase Hosting)</string>
-    <string name="firebase_tutorial_forms_optional_body">इस Firebase प्रोजेक्ट पर फ़ॉर्म साइट एक बार प्रकाशित करें (मुफ़्त Hosting)। फिर NoctuList में हर फ़ॉर्म एक अनूठा लिंक है — Terminal दोबारा नहीं।</string>
     <string name="guest_form_step1">1. सेटिंग्स → Firebase → वैकल्पिक में कलाकार गेस्टलिस्ट फ़ॉर्म चालू करें।</string>
     <string name="guest_form_step2">2. कंप्यूटर पर “Export the form site” दबाएँ, ज़िप सेव करके अनज़िप करें। फ़ोल्डर में index.html और firebase.json होने चाहिए।</string>
     <string name="guest_form_step3">3. https://nodejs.org से Node.js LTS 22 या 24 इंस्टॉल करें (हरा LTS बटन, Current नहीं)। इंस्टॉल के बाद Terminal फिर खोलें।</string>
@@ -1462,6 +1092,5 @@
     <string name="email_logo_missing_hint">अभी कोई लोगो नहीं है। इसे सेटिंग्स, संस्था में जोड़ें।</string>
     <string name="cloakroom_management_title">क्लोकरूम</string>
     <string name="cloakroom_management_description">हर स्थान के NFC कार्ड</string>
-    <string name="manage_cloakroom">कार्ड प्रबंधित करें</string>
     <string name="nav_invites">मेहमान</string>
 </resources>

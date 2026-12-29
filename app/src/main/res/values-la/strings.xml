@@ -5,9 +5,7 @@
     
     <!-- Settings Screen -->
     <string name="settings_title">Optiones &amp; configuratio</string>
-    <string name="settings_subtitle">Configura synchronizationem Google Sheets et optioes l\'application</string>
     <string name="settings_logout">Exi</string>
-    <string name="settings_logout_description">Redi ad\'tentorium\'gratissimum. Vos mos postulo ut re-authenticas\'Admin administratione accedere.</string>
 
     <!-- Google Sheets Configuration -->
     <string name="guest_list_sheet_label">Scheda indici hospitum</string>
@@ -15,54 +13,28 @@
     <string name="shifts_sheet_label">Scheda ex Munera</string>
     <string name="volunteer_guest_list_sheet_label">Scheda indici hospitum voluntariorum</string>
     <!-- Read-only banner written to the volunteer benefit guest list Google Sheet (K1:M5, K6:M6); language follows app setting -->
-    <string name="volunteer_guest_sheet_banner_title">NE MUTA — Index hospitum beneficia voluntariorum</string>
-    <string name="volunteer_guest_sheet_banner_l2">Haec pagina non mutanda est.</string>
-    <string name="volunteer_guest_sheet_banner_l3">Omnis mutatio huius paginae ne sera pas servatume per l\'application.</string>
-    <string name="volunteer_guest_sheet_banner_l4">Haec scheda est eventus impositionis applicationis, post calculum commodorum voluntariorum. Haec scheda non mutanda est.</string>
-    <string name="volunteer_guest_sheet_banner_l5"></string>
-    <string name="volunteer_guest_sheet_last_updated">Ultima renovatio: %1$s</string>
     <!-- Epoch helper panel written to Google Sheets (formulas + titles); language follows app setting -->
-    <string name="sheet_epoch_calc_title_ms_to_date">Timestamp (ms) → dies/hora</string>
-    <string name="sheet_epoch_calc_title_date_to_ms">Dies/hora → timestamp (ms)</string>
-    <string name="sheet_epoch_calc_hint_ms">Saisir ms (ex. 1776711088094)</string>
-    <string name="sheet_epoch_calc_hint_datetime">Elige vel inscribe dies/horam</string>
     <string name="temp_guest_list_sheet_label">Scheda index-hospitum temporaire</string>
     <string name="settings_sheet_label">Scheda Occasus</string>
     <string name="shift_types_sheet_label">Scheda typorum munerum</string>
     <string name="venues_sheet_label">Scheda Loci</string>
-    <string name="admin_label">Administrator</string>
-    <string name="admin_yes">Ita</string>
-    <string name="admin_no">Non</string>
-    <string name="test_connection">Proba connexionem</string>
     
     <!-- Service Account Configuration -->
-    <string name="email_label">Epistula: %s</string>
-    <string name="project_label">Projectum: %s</string>
     <string name="email_colon">Epistula: %s</string>
     <string name="project_colon">Projectum: %s</string>
-    <string name="upload_key_file_description">Deprome fasciculum clavis JSON rationis ministerii Google tuum</string>
     <string name="replace_key_file">Substitue fasciculum clavis</string>
     <string name="upload_key_file">Deprome fasciculum clavis</string>
     
     <!-- Sync Configuration -->
     <string name="sync_status_dialog_title">Status synchronizationis</string>
     <string name="sync_status_configured">Google schedae ad syncm erecta et parata sunt</string>
-    <string name="sync_status_not_configured">Google Sheets non configuratum est. Quaeso optiones tuas inspice.</string>
-    <string name="sync_status_error">Error sync probatio status: %s</string>
     <string name="view_active_volunteers">Vide voluntarii actifves</string>
     <string name="cleanup_inactive_volunteers">Nettoyer voluntarii inactifves</string>
-    <string name="cleanup_choose_duration">Elige quam diu voluntarii torpescere debent deleri:</string>
     <string name="cleanup_inactive_for">Inactivusve ex:</string>
     <string name="cleanup_years_value">%d ans</string>
-    <string name="cleanup_hide_preview">Masquer l\'prospectus</string>
-    <string name="cleanup_preview_to_delete">Prospectus ex voluntarii ad supprimer (%d)</string>
-    <string name="cleanup_volunteers_to_be_deleted">Voluntarii qui seront deletums:</string>
     <string name="cleanup_no_volunteers_found">Nullus voluntarius inactivus ex %d annis vel plus inventus est.</string>
     
     <!-- Advanced Settings -->
-    <string name="advanced_settings_title">Provectus occasus</string>
-    <string name="show_advanced_settings">Monstra provectus occasus</string>
-    <string name="hide_advanced_settings">Provectus celare occasus</string>
     <string name="debug_mode_title">Modus debug</string>
     <string name="debug_mode_description">Activa diarium detaillatum ad problemata solvenda</string>
     <string name="debug_logs_title">Journaux debug</string>
@@ -93,8 +65,6 @@
     <string name="factory_reset_confirm_message">Hoc permanente delet hospites, voluntarios, munera, POS data, sync status et claves in hoc instrumento. Data Google Sheets non delentur. Applicationem denuo configurare debebis.</string>
     <string name="factory_reset_confirm_button">Omnia delere</string>
     <string name="factory_reset_in_progress">Reponitur…</string>
-    <string name="check_for_updates">Quaere ex mises ad dies</string>
-    <string name="update_available_title">Mise ad dies praesto: %s</string>
     <string name="update_required_message">Recentior versio\'applicationem requiritur pergere. Quaeso renovatio ad recentissimam versionem.</string>
     <string name="update_available_message">Nova versio huius applicationis praesto est. Visne nunc renovare?</string>
     <string name="update_now">Mettre ad dies</string>
@@ -111,13 +81,6 @@
     <string name="install_update">Installer renovatio</string>
     <string name="download_error_title">Download defecit</string>
     <string name="download_error_message">Non update download: %s</string>
-    <string name="change_update_sources">Modifier fontes renovatio</string>
-    <string name="update_sources_title">Sources renovatio</string>
-    <string name="update_sources_warning">L\'Domicilium GitHub monstrare debet ad versionem validam.json fasciculum renovationis ad operandum. Tantum muta hos occasus si quid agas scis.</string>
-    <string name="update_sources_github_label">URL ex manifestum GitHub</string>
-    <string name="update_sources_store_label">URL ex store (secours)</string>
-    <string name="update_sources_reset">Restitue ex consuetudine</string>
-    <string name="update_sources_custom_url">URL proprium</string>
 
     <!-- Language Settings -->
     <string name="language_title">Lingua</string>
@@ -147,15 +110,10 @@
     <string name="color_theme_neutral_purple">Violaceum</string>
     <string name="color_theme_rich_brown">Brun</string>
     <string name="color_theme_sunset_mist">Brume</string>
-    <string name="color_theme_feminist_violet">Violaceum</string>
     <string name="color_theme_custom">Consuetudinem</string>
     <string name="color_theme_customize">Mos thematis mos</string>
     
     <!-- Restart Dialog -->
-    <string name="restart_required_title">Sileo requiratur</string>
-    <string name="restart_required_message">Color thematis mutatus est. Quaeso sileo\'applicatio ad novum thema applicandum.</string>
-    <string name="restart_now">Reincipe nunc</string>
-    <string name="restart_later">Plus tard</string>
     
     <!-- UI Size Settings -->
     <string name="resolution_scale_title">Consilium scalae</string>
@@ -184,31 +142,19 @@
     <string name="scroll_behavior_sticky_filters_description">Colum talea in vertice semel fixa manet\'attingit verticem\'velum, cum titulo et d button\'librum add.</string>
 
     <!-- Shift Type Management -->
-    <string name="shift_type_management_title">Gestion ex typi Munera</string>
     <string name="shift_type_management_description">Configurare trabea genera et gradum eligibility</string>
-    <string name="manage_shift_types">Curo Shift Genera</string>
     <string name="shift_types_title">Types Munera</string>
     <string name="add_shift_type">Ajouter typus Munus</string>
     <string name="search_shift_types_placeholder">Quaere ex typi shifts...</string>
     <string name="filter_shift_types">Types Munera</string>
     <string name="filter_orion_types">Types Orion</string>
-    <string name="shift_types_count">%1$d in %2$d typi shifts</string>
     <string name="shift_job">Munus Job</string>
     <string name="orion_job">Orion Job</string>
     <string name="requires_time">Tempus requirit</string>
     <string name="stellar_benefits">Avantages Stellar</string>
     <string name="manual_rewards">Manual praemia</string>
-    <string name="manual_rewards_details">Manual Praemia Details</string>
-    <string name="days_n">%1$d dies</string>
-    <string name="free_drinks_n">%1$d boissonususs gratuites</string>
-    <string name="bar_discount_n">%1$d%% remissionis</string>
-    <string name="invites_n">%1$d invitations</string>
-    <string name="no_rewards_configured">Nulla felis pretium</string>
     <!-- Shift Type Dialog -->
-    <string name="add_shift_type_title_compact">Ajouter typus shift</string>
     <string name="add_shift_type_title_full">Ajouter novus typus shift</string>
-    <string name="edit_shift_type_title_compact">Modifier typus shift</string>
-    <string name="edit_shift_type_title_full">Modifier configuration ex typus shift</string>
     <string name="shift_type_name_label">Nomenen ex typus shift</string>
     <string name="shift_type_name_placeholder">ex.: Personususnel ex bar</string>
     <string name="description_label">Descriptio</string>
@@ -222,24 +168,18 @@
     <string name="orion_job_label">Orion Job (Committee / Coordination)</string>
     <string name="requires_shift_time_label">Requiritur parameter: potest / frui non potest ad vesperam</string>
     <string name="duration_days_label">Duratio (dies)</string>
-    <string name="free_drinks_label">Boissonususs gratuites</string>
     <string name="bar_discount_percent_label">Remissio (%)</string>
     <string name="free_entry_label">Introitus gratuite</string>
-    <string name="number_of_invites_label">Nomenenbre d\'invitations</string>
     <string name="duration_invites_label">Hospites comites per durationem</string>
     <string name="future_single_use_entries_label">Introituss futures ad usage unique</string>
     <string name="future_entry_invites_label">Invitatioes per introitus future (amis)</string>
     <string name="future_entry_invites_helper">Adhibitum ad &quot;+n inv.&quot; in futuris introitibus semel usurpandis ostendendum.</string>
-    <string name="future_single_use_entries_with_invites_summary">Introituss futures ad usage unique: %1$d (+%2$d inv.)</string>
-    <string name="future_event_entries_remaining_n">🎟️ %d Introituss eventus (usage unique)</string>
     <string name="future_entry_remaining_with_invites">🎟️ %1$d introitus restante (%2$s)</string>
     <string name="future_entries_remaining_with_invites">🎟️ %1$d introituss restantes (%2$s)</string>
     <string name="future_entry_solo">🎟️ %d introitus restante (seul)</string>
     <string name="future_entries_solo">🎟️ %d introituss restantes (seul)</string>
     <string name="other_notes_label">Aliuds remarques</string>
     <string name="other_notes_placeholder">Additae notae…</string>
-    <string name="update_shift_type">Mettre ad dies typus shift</string>
-    <string name="stellar_benefits_info_title">Guide ex commoda voluntarii</string>
     <string name="benefits_help_dialog_title">Guide ex commoda voluntarii</string>
     <string name="benefits_help_dialog_subtitle">Collectif Nocturne · 2026-27</string>
     <string name="benefits_help_intro">Trabea indicat genus, quod correspondet operi actu peracto. In stellare modus,\'applicatio utilitates computat; in modo Manualis, tu eas ipse definis.</string>
@@ -287,9 +227,7 @@
     <string name="nova_type_graphic_designer_association">Graphic excogitatoris (for *\'societas)</string>
 
     <!-- Venue Management -->
-    <string name="venue_management_title">Gestion ex lieux</string>
     <string name="venue_management_description">Configura lieux et leurs optioes</string>
-    <string name="manage_venues">Curo locis</string>
     <string name="venues_title">Loci</string>
     <string name="add_venue">Adde locum</string>
     <string name="sales_items_sheet_label">Scheda ex res vente</string>
@@ -304,33 +242,22 @@
     <string name="currency_setting_description">Currency ostendi venditionesque et POS</string>
     <string name="pos_welcome_button">POS</string>
     <string name="cloakroom_mode">Vestiarium</string>
-    <string name="sales_items_management_title">Gestion ex res vente</string>
     <string name="sales_items_management_description">Configura res vente et leurs optioes</string>
-    <string name="manage_sales_items">Curo venditio items</string>
     <string name="sales_items_title">Articles vente</string>
     <string name="add_sales_item">Ajouter res vente</string>
-    <string name="edit_sales_item">Modifier l’res vente</string>
-    <string name="sales_update_item">Mettre ad dies l’res vente</string>
     <string name="search_sales_items_placeholder">Quaere ex res vente...</string>
-    <string name="sales_items_count">Articles vente: %1$d/%2$d</string>
     <string name="sales_price_label">Prix (CHF)</string>
     <string name="sales_discount_label">Discountio applicatur</string>
     <string name="sales_required_rank_label">Rang minimum requiritur</string>
     <string name="sales_rank_none_required">Nullus ordo requiratur</string>
-    <string name="sales_item_summary_line">CHF %1$.2f • Reductio: %2$s • Rank min. : %3$s</string>
     <string name="search_venues_placeholder">Quaere ex lieux...</string>
-    <string name="venues_count">%1$d in %2$d lieux</string>
     <string name="venue_name">Nomenen ex lieu</string>
     <string name="venue_description">Descriptio</string>
     <string name="venue_active">Activus</string>
-    <string name="venue_inactive">Inactivus</string>
-    <string name="update_venue">Mettre ad dies lieu</string>
     <string name="venue_name_placeholder">par ex., Groove</string>
     <string name="venue_description_placeholder">Descriptio optioelle</string>
     <string name="add_new_venue">Ajouter novus lieu</string>
-    <string name="edit_venue_configuration">Modifier configuration ex lieu</string>
     <string name="venue_all">TOUS</string>
-    <string name="venue_both">TOUS</string>
 
     <!-- Temporary Guest List -->
     <string name="temp_guest_artist_label">Artiste / Groupe</string>
@@ -339,8 +266,6 @@
     <string name="temp_guest_chip_label">Temp</string>
     <string name="temp_guest_timeline_button">Hodie · Futura · Historia</string>
     <string name="temp_guest_timeline_title">Hodie · Futura · Historia</string>
-    <string name="temp_guest_tab_temp">Temporaire</string>
-    <string name="temp_guest_tab_volunteer">Voluntarius</string>
     <string name="temp_guest_none_volunteers">Nulli voluntarii pro hoc filtro.</string>
     <string name="temp_guest_subsection_volunteers">Voluntarii</string>
     <string name="temp_guest_none_remaining">Totus index hodiernus ingressus est.</string>
@@ -350,7 +275,6 @@
     <string name="temp_guest_tab_history">Historia</string>
     <string name="temp_guest_tab_future">Futura</string>
     <string name="temp_guest_tab_tonight">Hodie</string>
-    <string name="temp_guest_range_label">Tempus</string>
     <string name="temp_guest_range_three_days">+/- 3 dies</string>
     <string name="temp_guest_range_three_days_short">±3j</string>
     <string name="temp_guest_range_one_week">1 hebdomas</string>
@@ -372,7 +296,6 @@
     
     <!-- App Information -->
     <string name="app_info_title">Informations in l\'application</string>
-    <string name="app_version">NoctuList 2.1.4</string>
     <string name="app_designed_for">Nocturne Collective locis disposito</string>
     <!-- Single full sentence to avoid spacing issues across locales -->
     <string name="app_developed_full">Developed for Nocturne Collective by Leonardo Mondada</string>
@@ -406,17 +329,11 @@
     <string name="step_9_description">Intra in\'Officina ID et scheda nomina in uncinis supra.</string>
     
     <!-- Test Connection Dialog -->
-    <string name="test_google_sheets_connection">Proba connexionemem Google Sheets</string>
-    <string name="testing_connection">Test connexio in progressu...</string>
-    <string name="test_connection_description">Cela testera connexio ad tuum Google Sheets en utilisant optioes actualiss.</string>
     <string name="test">Proba</string>
     <string name="close">Claude</string>
     
     <!-- Active Volunteers Dialog -->
     <string name="volunteer_activity_status">Status\'Voluntarius actio</string>
-    <string name="active_volunteers_count">Voluntarii actifves: %d</string>
-    <string name="inactive_volunteers_count">Voluntarii inactifves: %d</string>
-    <string name="inactive_volunteers_label">Voluntarii inactifves:</string>
     <string name="active">Activus</string>
     <string name="inactive">Inactivusve</string>
     
@@ -429,12 +346,7 @@
     <!-- Delete Volunteer Dialog -->
     <string name="delete_volunteer_title">Dele lela voluntarius</string>
     <string name="delete_volunteer_confirm">Visne vero delere %s  ?</string>
-    <string name="delete_volunteer_shift_count_one">Haec voluntarius a %d shift servatum.</string>
-    <string name="delete_volunteer_shift_count_other">Haec voluntarius a %d shifts servatums.</string>
-    <string name="delete_volunteer_also_delete_shifts_one">Etiam delere %d trabea</string>
     <string name="delete_volunteer_also_delete_shifts_other">Etiam delere %d redolentque thymo fragrantia</string>
-    <string name="delete_volunteer_warning">⚠️ Admonitio: Haec actio cassari non potest!</string>
-    <string name="delete_volunteer_graph_warning">Nota: suspensio\'Voluntarius in pagina graphs mutant mutant\'gratissimum. Mutationes removentes maiorem etiam momentum in graphorum subtilitate habebunt.</string>
     
     <!-- Upload Status Messages -->
     <string name="validating_file">Validating tabella...</string>
@@ -442,7 +354,6 @@
     <string name="file_uploaded_successfully">File downloaded feliciter!</string>
     <string name="upload_failed">Download defecit: %s</string>
     <string name="validation_failed">Defecit sanatio: %s</string>
-    <string name="key_file_found">Clavis file inventae</string>
     <string name="unknown">Inconnu</string>
     
     <!-- Common Actions -->
@@ -467,63 +378,26 @@
     
     <!-- Dashboard -->
     <string name="dashboard_title">Tableau bord</string>
-    <string name="dashboard_subtitle_phone">Prospectus gestion d\'eventus</string>
-    <string name="dashboard_subtitle_tablet">Overview tui ratio administrationis\'events</string>
     <string name="active_volunteers">Voluntarii actifves</string>
-    <string name="jobs_this_month">Jobs ce menses</string>
     <string name="venues">Loci</string>
-    <string name="volunteers_total">Summa voluntarii</string>
-    <string name="plus_one_invites">Invitatioes +1</string>
-    <string name="total_people">Liste totale</string>
-    <string name="shifts_past_month">Munera menses novissimus</string>
-    <string name="inactive_volunteers">Voluntarii inactifves</string>
     <string name="free_drinks_today">Boissonususs gratuites audiesd\'hui</string>
-    <string name="recent_activity">Recent operatio</string>
-    <string name="recent_guests">Recentes hospites</string>
-    <string name="recent_volunteers">Recent volunteers</string>
-    <string name="recent_shifts">Recent Shifts</string>
-    <string name="latest_guest_phone">Hospes: %s</string>
-    <string name="latest_guest_tablet">Derniere hospese: %s</string>
-    <string name="latest_volunteer_phone">Voluntarius: %s</string>
-    <string name="latest_volunteer_tablet">Derniere voluntarius: %s</string>
-    <string name="latest_job_phone">Job: %s</string>
-    <string name="latest_job_tablet">Dernier job: %s</string>
     
     <!-- Stats and Graphs -->
     <string name="stats_and_graphs">Statistiques &amp; Tendances</string>
     
     <!-- Sync Status -->
     <string name="syncing">Synchronizatio...</string>
-    <string name="last_update_just_now">ad\'momentum</string>
-    <string name="last_update_never_brief">—</string>
-    <string name="last_update_seconds_ago">il y a %d s</string>
-    <string name="last_update_min_sec_ago">il y a %1$d min %2$d s</string>
-    <string name="last_update_hour_min_ago">il y a %1$d h %2$d min</string>
-    <string name="last_update_days_ago">il y a %d j</string>
     <string name="last_update_line">Mise ad dies %s</string>
     <string name="last_update_none_line">Mise ad dies —</string>
-    <string name="sync_pill_minutes_ago">il y a %d min</string>
-    <string name="sync_pill_hours_ago">il y a %d h</string>
-    <string name="sync_pill_hours_minutes_ago">il y a %1$d h %2$d min</string>
-    <string name="sync_pill_days_ago">il y a %d j</string>
-    <string name="sync_pill_days_hours_ago">il y a %1$d j %2$d h</string>
-    <string name="sync_pill_days_minutes_ago">il y a %1$d j %2$d min</string>
-    <string name="sync_pill_days_hours_minutes_ago">il y a %1$d j %2$d h %3$d min</string>
     
     <!-- Welcome Screen -->
-    <string name="start_admin">Initium Admin</string>
     <string name="admin_mode">Administrator</string>
     <string name="ticket_check_mode">Billetterie</string>
-    <string name="welcome_background_sync_content_description">Sync cum Google rudentis ut reprehendo\'Administrator accessum</string>
 
     <!-- Admin Auth Screen -->
     <string name="admin_auth_title">Authenticatio administratoris</string>
-    <string name="admin_auth_description">Scan tuum signum vel QR code ut quin admin accessum</string>
-    <string name="admin_auth_syncing">Loading notitia ex Google rudentis...</string>
     <!-- Admin pre-check: repair sheet + sync before NFC/QR gate -->
     <string name="admin_precheck_sync_loading">Praeparatio\'Admin access: sheet verificationis et synchronisation ...</string>
-    <string name="admin_precheck_sync_failed_title">Non parare Administrator accessum</string>
-    <string name="admin_precheck_sync_failed_message">In sheet n\'reparari non potuit vel synchronised. Compesce nexum et occasus workbook, deinde iterum conare.</string>
     <string name="admin_precheck_sync_retry">Iterum conare</string>
     <string name="admin_auth_ready">Ostende tibi NFC signum vel scan vestri QR code</string>
     <string name="admin_auth_scan_qr">Scanner codex QR</string>
@@ -532,10 +406,8 @@
     <string name="admin_auth_not_found">Non matching profiles invenerunt</string>
     <string name="admin_auth_try_again">Iterum conare</string>
     <string name="admin_auth_use_fingerprint">Utiliser l\'empreinte digitale</string>
-    <string name="admin_auth_fingerprint_description">Authenticare cum fingerprints accedere admin modus</string>
     <string name="admin_auth_biometric_prompt_title">Authenticatio administratoris</string>
     <string name="admin_auth_biometric_prompt_subtitle">Quin identitatem tuam cum biometricis</string>
-    <string name="admin_auth_biometric_cancel">Utere QR / NFC potius</string>
     <string name="admin_auth_biometric_error">Defectum\'biometric authenticas: %s</string>
 
     <!-- Biometric Admin Login Settings -->
@@ -543,7 +415,6 @@
     <string name="biometric_admin_login_description">Patitur "\'per sensorem\'fingerprints hanc fabricam accedere admin modus</string>
     <string name="biometric_admin_login_not_available">L\'biometric authenticas n\'is not available in hac fabrica</string>
     <string name="biometric_admin_login_none_enrolled">Non fingerprints\'in hac fabrica scriptum est. Quaeso\'primum addere fingerprints in occasus Dei\'notae.</string>
-    <string name="biometric_admin_login_enabled">Aditus administratoris per impressionem activata</string>
     <string name="biometric_admin_login_disabled">Aditus administratoris per impressionem deactivata</string>
     <string name="biometric_warning_title">Monitio securitatis</string>
     <string name="biometric_warning_message">Quilibet cum codice clausurae huius instrumenti impressionem digitalem addere potest et ita ad paginam Administratoris accedere.\n\nHoc vehementer vetitum est in instrumentis publico patentibus vel apud homines qui privata haec non debent videre.\n\nHaec functio TANTUM pro usoribus qui pericula intellegunt et accipiunt.\n\nUt procedas, identitas tua administratoris primum per codicem QR vel insignia NFC confirmabitur.</string>
@@ -562,12 +433,6 @@
 
     <!-- Ticketing (Billetterie) hub -->
     <string name="ticket_check_title">Billetterie</string>
-    <string name="ticket_check_coming_soon">Hoc pluma venit mox</string>
-    <string name="ticket_check_description">Velox accessum ad album hospitum et in-elit scanner\'introitus.</string>
-    <string name="billeterie_stat_permanent_guests">Hospess permanents</string>
-    <string name="billeterie_stat_temporary_guests_today">Hospess temporaires</string>
-    <string name="billeterie_stat_volunteers_on_list">Voluntarii in index</string>
-    <string name="billeterie_stat_total_without_invites">Sur index (sans +1)</string>
     <string name="billeterie_button_guest_list">Index hospitum</string>
     <string name="billeterie_button_scanner">Scanner</string>
 
@@ -586,30 +451,20 @@
     <string name="setup_layout_size_description">Ajustez magnitudo l\'interface — tu pourrez l\'affiner ad omnia moment in Optiones.</string>
     <string name="setup_layout_nvidia_hint">Sur tablettes NVIDIA, 107% convient souvent mieux ad cet tabula.</string>
     <string name="setup_layout_use_recommended">Utiliser 107%</string>
-    <string name="setup_spreadsheet_title">Google Sheets ID</string>
-    <string name="setup_spreadsheet_description">Intra in\'Google Spreadsheet ID ad sync vestri notitia\'eventus</string>
     <string name="setup_spreadsheet_hint">Trouvez l\'ID in l\'URL tuum Google Sheets:\nhttps://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit</string>
-    <string name="setup_json_key_title">Clavis rationis ministerii</string>
     <string name="setup_json_key_description">Download JSON clavem fasciculi ex Google muneris ratione ut syncing enable</string>
     <string name="setup_sheets_title">Nomenens ex feuilles</string>
-    <string name="setup_sheets_description">Configurare nomina cuiusque schedae in Google Spreadsheet - default bona prae hominum</string>
     <string name="setup_wizard_first_sync_title">Primum synchronisation</string>
     <string name="setup_wizard_first_sync_message">Notitia ex downloading\'eventum ex Google schedae…</string>
     <string name="setup_wizard_first_sync_error_title">Primum synchronisation defecit</string>
-    <string name="setup_wizard_first_sync_error_generic">Non sync cum Google rudentis. Reprehendo Opera ID, JSON clavis, et nexus, deinde iterum conare.</string>
     
     <!-- Volunteer Screen -->
     <string name="volunteers_title">Voluntarii</string>
-    <string name="volunteer_manager">Gestion ex voluntarii</string>
     <string name="add_volunteer">Ajouter voluntarius</string>
-    <string name="add_new_volunteer">Ajouter novuselle voluntarius</string>
     <string name="refresh">Actualiser</string>
-    <string name="search_volunteers_placeholder">Quaere ex voluntarii per nom vel email...</string>
     <string name="filter_all">Omnestes</string>
     <string name="filter_active">Activusves</string>
     <string name="filter_inactive">Inactivusves</string>
-    <string name="active_status">Activus</string>
-    <string name="inactive_status">Inactivusve</string>
     <string name="view_details">View details</string>
     <string name="full_name">Primum nomen</string>
     <string name="last_name_abbreviation">Nomenen famille</string>
@@ -626,27 +481,14 @@
     <string name="gender_non_binary">Non-binaire</string>
     <string name="gender_other">Aliud</string>
     <string name="gender_prefer_not_to_disclose">Malo non detegere</string>
-    <string name="update_volunteer">Mettre ad dies lela voluntarius</string>
     <string name="edit_volunteer">Modifier lela voluntarius</string>
-    <string name="edit_volunteer_details">Recensere Voluntarius details</string>
     
     <!-- Guest List Screen -->
     <string name="guest_list_title">Index hospitum</string>
     <string name="guest_list_management">Gestion index ex hospitum</string>
     <string name="guest_list_description">Curo convivis omnibus felis locis</string>
-    <string name="venue_groove">Groove</string>
-    <string name="venue_le_terreau">Le Terreau</string>
     <string name="add_guest">Ajouter hospese</string>
-    <string name="add_new_guest">Ajouter novuselle hospese</string>
-    <string name="add_guest_tab_permanent">Permanent</string>
     <string name="add_guest_tab_temporary">Temporaire</string>
-    <string name="add_guest_add_another_name">Ajouter aliud nom d’hospese</string>
-    <string name="add_guest_additional_name_label">Nomenen d’hospese (%1$d)</string>
-    <string name="last_synced">Ultima renovatio:</string>
-    <string name="just_now">In the\'momentum</string>
-    <string name="minutes_ago">Il y a %d minuta</string>
-    <string name="hours_ago">Il y a %d horae</string>
-    <string name="days_ago">Il y a %d dies</string>
     <string name="search_guests_placeholder">Quaere nominatim vel email vel telephonum...</string>
     <string name="filter_volunteer_benefits">Avantages voluntarii</string>
     <string name="filter_permanent_guests">Hospess permanents</string>
@@ -660,9 +502,6 @@
     <string name="view_benefits">Vide commoda</string>
     <string name="delete_guest">Dele l\'hospese</string>
     <string name="edit_guest">Modifier l\'hospese</string>
-    <string name="edit_guest_details">Singula recensere\'hospite</string>
-    <string name="update_guest">Mettre ad dies l\'hospese</string>
-    <string name="guest_information">Informations in l\'hospese</string>
     <string name="guest_name">Nomenen l\'hospese</string>
     <string name="guest_email">Epistula</string>
     <string name="guest_email_placeholder">email@example.com</string>
@@ -674,36 +513,22 @@
     
     <!-- Benefits Screen -->
     <string name="benefits_title">Avantages</string>
-    <string name="volunteer_benefits_overview">Prospectus ex commoda voluntarii</string>
-    <string name="benefits_description">Staff ad cognoscere beneficia Voluntarius</string>
-    <string name="search_volunteers_benefits_placeholder">Quaere ex voluntarii per nom vel email...</string>
     <string name="no_rank">Pas gradus</string>
-    <string name="high_rank">Rang altum</string>
     <string name="active_benefits">Avantages actifs</string>
     <string name="benefits_overview_info_button">Aide</string>
-    <string name="benefits_overview_totals_section">Totaux</string>
-    <string name="benefits_overview_ranks_section">Par gradus</string>
-    <string name="benefits_overview_line_50_bar">50%% remissionis: %d</string>
-    <string name="benefits_overview_line_free_entry">Introitus: %1$d %2$d inv.</string>
-    <string name="benefits_overview_line_extraordinary">Extra: %d</string>
-    <string name="benefits_overview_line_future_tickets">Billets: %1$d %2$d inv.</string>
-    <string name="current_benefits">✨ Avantages actualiss</string>
     <string name="days_left">%d dies restants</string>
     <string name="expires_soon">Exspirat mox</string>
     <string name="free_entry">✅ Introitus gratuite</string>
     <string name="companions_one">+1 comes</string>
     <string name="companions_many">+%1$d comites</string>
-    <string name="friend_invitation">👥 Invitatio d\'une amie</string>
     <string name="drink_tokens">🍺 %d jetons boissonusus</string>
     <string name="bar_discount">💰 %d%% remissionis</string>
     <string name="extraordinary_benefits">💎 Avantages extraordinaires</string>
     
     <!-- Shifts Screen -->
     <string name="shifts_title">Munera</string>
-    <string name="shift_tracking">Suivi ex Munera</string>
     <string name="add_shift">Ajouter Munus</string>
     <string name="add_new_shift">Adde novum munus</string>
-    <string name="search_shifts_placeholder">Quaere ex shifts per nom voluntarius vel notes...</string>
     <string name="unknown_volunteer">Voluntarius ignota</string>
     <string name="volunteer">Voluntarius</string>
     <string name="search_volunteers_shift_placeholder">Quaere ex voluntarii...</string>
@@ -716,14 +541,10 @@
     <string name="shift_date_time">Date &amp; tempus mutare</string>
     <string name="notes_optional">Notae (optioel)</string>
     <string name="add_job">Ajouter job</string>
-    <string name="edit_shift">Modifier Munus</string>
-    <string name="edit_shift_details">Recensere Shift Details</string>
-    <string name="update_job">Mettre ad dies job</string>
     
     <!-- QR Code Related -->
     <string name="qr_code">QR Code</string>
     <string name="volunteer_qr_code">QR Code voluntarius</string>
-    <string name="qr_code_anonymized_label">anonymized</string>
     <string name="edit_volunteer_button">Modifier lela voluntarius</string>
     <string name="delete_volunteer_button">Dele lela voluntarius</string>
     <string name="camera_permission_required">L\'Camera licentia requiritur ad scan QR codes</string>
@@ -731,7 +552,6 @@
     <string name="scanner_flashlight_turn_on">Lucernam accendere</string>
     <string name="scanner_flashlight_turn_off">Lucernam exstinguere</string>
     <string name="camera_permission_qr_nfc_body">L\'Camera licentia requiritur ad scan QR codes. NFC intuens activa in parallelis cum praesto manet.</string>
-    <string name="camera_error">Camera error</string>
     <string name="enter_id_manually">Entrer l\'ID manu</string>
     <string name="add_nfc_card">Ajouter carte NFC</string>
     <string name="add_profile_photo">Photographemma addere</string>
@@ -743,23 +563,14 @@
     <string name="profile_photo_saved_downloads">Photographema in Downloadings depositum</string>
     <string name="profile_photo_export_failed">Photographema exportari non potuit</string>
     <string name="profile_photo_cd">Photographemma profili</string>
-    <string name="profile_photo_too_large">Imago nimis magna est (max. 2 MB post compressionem).</string>
-    <string name="profile_photo_upload_failed">Photographemma profili mitti non potuit. Persona sine imagine servata est.</string>
     <string name="add_nfc_card_uid_title">Ajouter l\'UID carte NFC</string>
-    <string name="enter_uid_manually">Entrer l\'UID manu</string>
-    <string name="read_uid_with_phone_nfc">Read the\'UID cum telephono (NFC)</string>
-    <string name="read_uid_with_usb_reader">Lire l\'UID cum lector externus (ACR122U USB vel ACR1255U-J1 Bluetooth)</string>
     <string name="usb_reader_not_connected">Nullus externus USB NFC lectorem deprehendit.</string>
     <string name="usb_reader_waiting_card">En attente d\'une carte NFC in lector externus (USB vel Bluetooth)…</string>
     <string name="enter_nfc_uid_title">Entrer l\'UID NFC</string>
-    <string name="uid_label">UID</string>
     <string name="scan_nfc_card_title">Scanner carte NFC</string>
     <string name="place_nfc_card_on_phone">NFC card pone tergum telephonum.</string>
     <string name="nfc_card_detected">Deprehensa est Card.</string>
-    <string name="use_this_uid">Utiliser cet UID</string>
     <string name="nfc_uid_label">NFC UID</string>
-    <string name="nfc_uid_copied">Exscriptus NFC UID</string>
-    <string name="copy_nfc_uid">Copier l\'UID NFC</string>
     <string name="back">Retour</string>
     <string name="scan_qr_or_nfc_title">Scanner Codex QR vel carte NFC</string>
     <string name="scan_qr_or_nfc_subtitle_enabled">QR camera scanner et NFC card scanner sunt activae. Vos can utor\'vel l *\'alterum.</string>
@@ -772,16 +583,13 @@
     <string name="scanner_ble_reader_footer_connected">Active link - parati ad scan</string>
     <string name="scanner_ble_reader_footer_disconnected">Nulla activa link - excitare ludio (button) vel exspecta reconnection</string>
     <string name="scanner_ble_reader_footer_reading">Lecture carte…</string>
-    <string name="nfc_not_supported_device">Cet instrumentum ne prend pas en charge scan NFC.</string>
     <string name="nfc_unavailable_no_usb_hint">Cet instrumentum n\'a pas NFC et nullus lector externus n\'est coniunctum (USB vel Bluetooth).</string>
-    <string name="nfc_phone_unavailable_use_usb_reader">Haec machinam\'in NFC constructum non habet. utere\'externum optionis coegi infra (ACR122U USB vel ACR1255U-J1 Bluetooth).</string>
     <string name="nfc_disabled_enable">NFC est erret. Admitte NFC in phone occasus ut scan pecto.</string>
     <string name="nfc_uid_read_failed">Non legere NFC UID. Iterum tenta.</string>
     <string name="nfc_uid_not_found">Non voluntarii aut convivii permanent pro the\'NFC UID: %s</string>
     <string name="billeterie_nfc_no_match">Nullae voluntates permanentes vel hospites huic chartae congruit.</string>
     <string name="nfc_reader_error">Error ex lector NFC: %s</string>
     <string name="external_reader_bt_blocked_hint">L\'Bluetooth accessum ad coegi externa negavit. Tap infra aperire Android occasus est\'app, deinde Bluetooth vel prope machinas huius app. Si velles "Noli iterum quaerere", debetis\'da in his occasus.</string>
-    <string name="open_app_settings_for_reader">Aperi optioes l\'application</string>
     <string name="last_nfc_uid_scanned">Last NFC UID scanned: %s</string>
     <string name="invalid_qr_or_nfc_data">Aliquam QR / NFC data.</string>
     <string name="permanent_guest_label">Hospes permanente</string>
@@ -797,7 +605,6 @@
     <string name="error_processing_qr_code">Error traitement ex Codex QR: %s</string>
     <string name="invalid_qr_code_format">Forma codicis QR invalida: %s</string>
     <string name="volunteer_not_found">Voluntarius \'%1$s\' (ID: %2$s) not found in database. Quaeso reprehendo si notitia voluntarii e schedae Google synced est.</string>
-    <string name="qr_code_for_volunteer">QR Code pro lela voluntarius: %s</string>
     <string name="qr_code_subject">QR Code voluntarius - %s</string>
     <string name="share_qr_code">Communica QR Code</string>
     <string name="share">Communica</string>
@@ -806,16 +613,8 @@
     
     <!-- Guest QR Code Related -->
     <string name="guest_qr_code">QR Code Hospes</string>
-    <string name="qr_code_for_guest">QR Code pro l\'hospese: %s</string>
     <string name="qr_code_subject_guest">QR Code hospese - %s</string>
-    <string name="scan_guest_qr_code">Scanner QR Code Hospes</string>
-    <string name="invalid_guest_qr_code">Codex QR invalidum. Hic n\'est pas Codex QR d\'hospese.</string>
     <string name="guest_not_found">Hospes \'%s\' non inveni in database.</string>
-    <string name="enter_guest_name_manually">Entrez nom l\'hospese manu:</string>
-    <string name="manual_guest_input">Entrer Nomenen l\'Hospes</string>
-    <string name="find_guest">Trouver hospese</string>
-    <string name="available_guests">Hospess praestos:</string>
-    <string name="please_enter_guest_name">Quaeso entrer nom d\'hospese validum</string>
     <string name="invalid_input">Introitus invalidum: %s</string>
     <string name="guest_email_input_title">Entrer l\'Adresse Epistula</string>
     <string name="guest_email_input_message">Hic hospes\'non habet\'inscriptio electronica in database. Please enter inscriptionem electronicam mittere QR code</string>
@@ -865,9 +664,7 @@
     <string name="email_logo_change">Changer Logo</string>
     <string name="email_logo_remove">Dele Logo</string>
     <string name="email_logo_preview">Prospectus ex Logo</string>
-    <string name="email_settings_saved">Optiones email servatums</string>
     <string name="email_reset_to_defaults">Reset ad Defalte</string>
-    <string name="email_preview">Prospectus l\'Epistula</string>
     
     <!-- Gmail OAuth -->
     <string name="email_gmail_auth_title">Authentification API Gmail</string>
@@ -878,7 +675,6 @@
     <string name="email_gmail_not_signed_in">Non coniunctum</string>
     <string name="email_gmail_auth_success">Authentification Gmail successume</string>
     <string name="email_gmail_auth_error">Defectum\'Ascripticios Gmail authenticas: %s</string>
-    <string name="email_gmail_auth_revoked">Ascripticios Gmail accessum revocandum</string>
     
     <!-- Email Send Dialog -->
     <string name="email_confirm_send_title">Envoyer QR Code per Epistula</string>
@@ -895,14 +691,11 @@
     <string name="email_no_email_title">Nulla Email Address</string>
     <string name="email_no_email_message">Haec voluntarius n\'a pas d\'adresse email. Quaeso en ajouter d\'abord.</string>
     <string name="email_no_email_guest_staff_message">Haec hospese n\'a pas d\'adresse e-mail servatume. Une administrateurrice doit en ajouter avant l\'envoi ex QR ex cet tabula.</string>
-    <string name="email_send">Envoyer</string>
     <string name="email_sending">Envoi in progressu…</string>
-    <string name="email_error_title">Error Epistula</string>
     <string name="email_error_message">Impossibile d\'ouvrir l\'application email: %s</string>
     <string name="email_api_error_message">Defectum\'mittens\'inscriptio via Gmail API: %s</string>
     <string name="email_api_success">Inscriptio feliciter per Gmail API misit</string>
     <string name="email_api_not_authenticated">Grex API sine fide. Quaeso\'Primum log in in Occasus.</string>
-    <string name="email_open_settings">Configura l\'Epistula</string>
     
     <!-- Email HTML Template -->
     <string name="email_html_header">Votre QR Code Voluntarius</string>
@@ -912,7 +705,6 @@
     <string name="email_wallet_section_title">Ajouter au crumena</string>
     <string name="email_wallet_section_description">Votre Digital Wallet Pass est joint ad cet e-mail. Enregistrez- in Apple Wallet vel application crumena Android compatible pro check-in plus celer.</string>
     <string name="email_wallet_section_compatibility">Digital Wallet Pass (.pkpass): Apple Wallet + applications Android compatibles.</string>
-    <string name="personal_information">Informations personususnelles</string>
     <string name="name">Nomenen</string>
     <string name="abbreviation">Nomenen famille</string>
     <string name="female">Femme</string>
@@ -924,20 +716,14 @@
     <string name="birthday">Anniversaire</string>
     <string name="age">Aevum</string>
     <string name="phone">Telephonum</string>
-    <string name="volunteer_information">Informations in lela voluntarius</string>
-    <string name="current_rank">Rang actualis</string>
     <string name="status">Statut:</string>
-    <string name="total_shifts">Summa Munera</string>
-    <string name="last_shift">Dernier Munus</string>
     <string name="shift_history">Historique ex Munera (%d shifts)</string>
     <string name="no_shifts_recorded">Nulla vices salvus</string>
     <string name="actions">Actiones</string>
-    <string name="not_provided">Non fourni</string>
     
     <!-- Additional Volunteer Panel Strings -->
     <string name="expired">Expiratus</string>
     <string name="benefit_details">Beneficium Details</string>
-    <string name="access_details">Aditus details</string>
     <string name="more_shifts">... et %d shifts plus</string>
     <string name="years_old">%d ans</string>
     
@@ -965,8 +751,6 @@
     <!-- People Counter -->
     <string name="people_counter_title">Ratiour personususnes</string>
     <string name="people_counter_hint">Semita hospitum frequentia</string>
-    <string name="people_counter_hint_tap_plus_minus">Appuyez in +/- pro ajuster compte</string>
-    <string name="people_counter_hint_long_press">Appui long ±10 personususnes</string>
     <string name="people_counter_reset">Restitue compteur</string>
     <string name="people_counter_priority">Prioritas</string>
     <string name="people_counter_sheet_synced">Ultima renovatio ex compteur</string>
@@ -981,10 +765,6 @@
     <string name="camera_not_available">Camera hardware\'is not available vel non operatur in hac fabrica</string>
     
     <!-- Statistics and Graphs Labels -->
-    <string name="terreau_average">Moyenne Terreau</string>
-    <string name="groove_average">Moyenne Groove</string>
-    <string name="total_average">Moyenne totale</string>
-    <string name="guest_metrics">Hospes metrics</string>
     <string name="invitations">Invitatioes</string>
     <string name="volunteers">Voluntarii</string>
     <string name="permanent_guests">Hospess permanents</string>
@@ -1029,7 +809,6 @@
     <string name="sync_error_occurred">Error\'fit in synchronisation</string>
     <string name="sync_not_synced_title">Applicatio non synchronizatume</string>
     <string name="sync_not_synced_message">L\'applicationem n *\'plus synchronised. Quaeso uti resync puga ut update vestri notitia.</string>
-    <string name="sync_error_details">Error: %s</string>
     <string name="sync_error_retry">Iterum synchronizanisation</string>
     <string name="sync_error_dismiss">Ignorer</string>
     <string name="sync_error_dont_tell_today">Ne plus me dire audiesd\'hui</string>
@@ -1041,30 +820,10 @@
     <string name="sync_error_device_time_open_settings">Aperi optioes</string>
     
     <!-- Sleep/Resume Sync Warning -->
-    <string name="sync_warning_sleep_resume_title">⚠️ Applicatio non synchronizatume</string>
-    <string name="sync_warning_sleep_resume_message">L\'application n\'est plus synchronizatume. Quaeso synchroniser en appuyant in puga resynchronizatio en humile.</string>
-    <string name="sync_error_sleep_resume_detail">📱 Instrumentum tuum dormiebat, ut nova sync requiratur. Tap in resync conjunctionem in fundo paginae.</string>
     
     <!-- Specific Sync Error Types -->
-    <string name="sync_error_rate_limit">Terminus festinationis transgressus. Quaeso attendre 1-2 minuta avant iterum conare.</string>
-    <string name="sync_error_authentication">Defectum\'authenticas. Quaeso reprehendo Google schedae configurationem tuum.</string>
-    <string name="sync_error_permission">Licentia negavit. Fac opera tua rationi editori accessum ad spreadsheet.</string>
-    <string name="sync_error_network">Retis error. Quaeso reprehendo tuum conexio.</string>
-    <string name="sync_error_invalid_config">Configuratio invalidum. Quaeso verifica tua optioes.</string>
-    <string name="sync_error_spreadsheet_not_found">Scheda calcul introuvable. Quaeso verifica l\'ID schedae computensis.</string>
-    <string name="sync_error_sheet_not_found">Scheda introuvable. Quaeso verifica noms ex feuilles in tuum configuration.</string>
-    <string name="sync_error_invalid_data">Forma data invalida. Quaeso reprehendo structuram Google schedae tuae.</string>
-    <string name="sync_error_unknown">Error incognitus\'producitur. Mox iterum conare.</string>
     
     <!-- Full Sync Errors -->
-    <string name="sync_error_full_sync_failed">Deficio ad plene sync</string>
-    <string name="sync_error_page_change_failed">Defecit synchronize pagina mutatio</string>
-    <string name="sync_error_volunteer_sync_failed">Deficio ad sync volunteers</string>
-    <string name="sync_error_guest_sync_failed">Deficio ad sync convivis</string>
-    <string name="sync_error_job_sync_failed">Deficio synchronize jobs</string>
-    <string name="sync_error_job_type_sync_failed">Deficio synchronize Job types</string>
-    <string name="sync_error_venue_sync_failed">Deficio ad sync locis</string>
-    <string name="sync_error_backup_failed">Tergum defecit</string>
     
     <!-- Sync Success Messages -->
     <string name="sync_success_title">Synchronizatio successume</string>
@@ -1097,14 +856,9 @@
     <!-- App Icon Settings -->
     <string name="app_icon_title">Icon\'application</string>
     <string name="app_icon_description">Select tuum style\'ventus icon</string>
-    <string name="app_icon_selected">Lego</string>
     <string name="app_icon_auto_adapt_title">Automatice aptet\'ratio theme icon</string>
     <string name="app_icon_auto_adapt_description">Automatarie commutandum inter icones lucis et obscuras fundatur in systemate tuo</string>
     <string name="app_icon_auto_adapt_enabled">Accommodatio automatic enabled. L\'icon renovabitur secundum thematis systematis.</string>
-    <string name="app_icon_restart_title">Reincipe l\'application</string>
-    <string name="app_icon_restart_message">Quaeso restitue l\'application pro que changement d\'icon prenne effet.</string>
-    <string name="app_icon_restart_now">Reincipe nunc</string>
-    <string name="app_icon_restart_later">Plus tard</string>
     
     <!-- Graph Export -->
     <string name="exporting">Exportation...</string>
@@ -1124,23 +878,8 @@
     <string name="pos_report_share">Communicare relationem</string>
     <string name="pos_report_open">Aperire relationem</string>
     <string name="open_with">Aperire cum</string>
-    <string name="active_volunteers_graph">Graphique ex voluntarii actifves</string>
     
     <!-- Tablet-specific strings (also in default locale for lint) -->
-    <string name="tablet_optimized">Optimized for\'display in tabula</string>
-    <string name="large_screen_experience">Improved experientia pro magnis screens</string>
-    <string name="nav_dashboard_tablet">Prospectus ex tabula bord</string>
-    <string name="nav_guests_tablet">Gestion index d\'hospitum</string>
-    <string name="nav_volunteers_tablet">Gestion ex voluntarii</string>
-    <string name="nav_shifts_tablet">Suivi ex Munera</string>
-    <string name="nav_benefits_tablet">Prospectus ex commoda</string>
-    <string name="nav_settings_tablet">Optiones &amp; configuratio</string>
-    <string name="volunteer_manager_tablet">Systema complet gestion ex voluntarii</string>
-    <string name="guest_list_management_tablet">Procuratio hospitalis completum pro omnibus configurati locis</string>
-    <string name="volunteer_benefits_overview_tablet">Detailed tracking of beneficii ac status Voluntarius</string>
-    <string name="shift_tracking_tablet">Suivi complet ex shifts et gestion ex jobs</string>
-    <string name="shield_optimized">Optimized pro NVIDIA scutum tabulis</string>
-    <string name="enhanced_touch_targets">Melior tactus scuta melius commercium</string>
     
     <!-- Easter Egg Games -->
     <string name="easter_egg_hextris">Hextris</string>
@@ -1161,9 +900,6 @@
     
     <!-- Entry Validation -->
     <string name="validate_entry">Valider introitus</string>
-    <string name="validate_entry_description">Hoc voluntarius insuetum liberum ingressum egit ad "vesperarum" mutatione frui non potest. Tollenone confirmare introitum.</string>
-    <string name="validate_entry_description_one_future">Il reste introitus eventus (usage unique) ad ce voluntarius. Glissez pro validumr.</string>
-    <string name="validate_entry_description_n_remaining">Il reste %d introituss eventus (usage unique) ad ce voluntarius. Glissez pro en consommer une.</string>
     <string name="validate_entry_description_with_invites">Introitus pro voluntarius + %d hospes(s). Glissez pro confirma.</string>
     <string name="validate_entry_description_solo">Introitus seule (sans hospitum). Glissez pro confirma.</string>
     <string name="slide_to_confirm">Glisser pro confirma</string>
@@ -1174,25 +910,10 @@
     
     <!-- Activity Status -->
     <string name="activity_status_never_worked">Numquam laboravi</string>
-    <string name="activity_status_active_today">Activus (audiesd\'hui)</string>
-    <string name="activity_status_active_days_ago">Activus (il y a %d dies)</string>
-    <string name="activity_status_active_months_ago">Activus (il y a %d menses)</string>
-    <string name="activity_status_inactive_years_ago">Inactivus (il y a %d ans)</string>
     <string name="legend_badge_label">Legend</string>
 
     <!-- Billetterie Scanner -->
     <string name="billeterie_scanner_tap_to_activate">ICTUS movere camera</string>
-    <string name="billeterie_scanner_tap_to_pause">Appuyer pro suspendre</string>
-    <string name="billeterie_scanner_entry_approved">Probatus Entry</string>
-    <string name="billeterie_scanner_entry_validated">Ingressus Validated!</string>
-    <string name="billeterie_scanner_scan_next">Scanner Suivant</string>
-    <string name="billeterie_scanner_no_entry">Pas d\'Introitus</string>
-    <string name="billeterie_scanner_no_benefits">Haec personususne n\'a pas d\'commoda d\'introitus</string>
-    <string name="billeterie_scanner_guest_found">Hospes Found</string>
-    <string name="billeterie_scanner_validate_ticket">Valider Ticket</string>
-    <string name="billeterie_scanner_ready">Paratus ad scan…</string>
-    <string name="billeterie_scanner_with_invites">+%d invitation(s)</string>
-    <string name="billeterie_scanner_error">Error</string>
 
     <!-- Admin Setup (first admin creation) -->
     <string name="admin_setup_title">Primum creare Fusce</string>
@@ -1207,62 +928,21 @@
     <string name="admin_setup_create_guest_desc">Remplissez informatioes ex nouvel hospes admin</string>
     <string name="admin_setup_create_volunteer_title">Create an Maecenas et ipsum</string>
     <string name="admin_setup_create_volunteer_desc">Remplissez informatioes ex novus voluntarius admin</string>
-    <string name="admin_setup_access_title">Comment tu connecter?</string>
-    <string name="admin_setup_access_desc">Comment souhaitez-vous tu connecter en tant que premier admin?</string>
-    <string name="admin_setup_access_explained">Infra optio elige.\n\n• QR code - codicem ostendit ut scan a\'tentorium\'gratissimum. Commodum est communicare cum alio vel alio telephonio.\n\n• NFC card - socius a card vel insigne accedens\'admin velox ad machinam accessum.</string>
     <string name="admin_setup_created_line">%1$s addita est ad administratorem.</string>
     <string name="admin_setup_done_title">C\'paratus est</string>
     <string name="admin_setup_done_message">%1$s poterit aperire admin modus a\'tentorium\'receperint\'optio eligendi. Potes addere vel mutare modos postea in\'adhibitis.</string>
     <string name="admin_setup_btn_skip">Passer</string>
-    <string name="admin_setup_btn_qr">Code QR</string>
-    <string name="admin_setup_btn_nfc">Charta NFC</string>
-    <string name="admin_setup_nfc_linked_title">Consociata NFC</string>
-    <string name="admin_setup_use_qr">Utiliser QR Code</string>
-    <string name="admin_setup_use_qr_desc">Generare et communicare QR code pro admin login</string>
     <string name="admin_setup_use_nfc">Ajouter Charta NFC</string>
     <string name="admin_setup_use_nfc_desc">Assigner carte NFC pro connexio admin</string>
     <string name="admin_setup_creating">De creatione\'admin…</string>
-    <string name="admin_setup_success">Admin feliciter creatus est!</string>
-    <string name="admin_setup_error">Deficio creare\'admin: %s</string>
     <string name="admin_setup_qr_title">QR Code Administratoristrator</string>
     <string name="admin_setup_qr_description">Partagez ce Codex QR pro connexio admin. Vous pouvez partager via puga ci-dessous vel entrer l\'email manu.</string>
-    <string name="admin_setup_nfc_assigned">NFC card assignata! Hoc card uti iam potes pro login admin.</string>
     <string name="admin_setup_done">Factum</string>
-    <string name="admin_setup_skip">Passer pro l\'instant</string>
     <string name="admin_setup_no_admin_warning">Cave: Sine admin, modus administratoris accedere non poteris.</string>
 
     <!-- Announcements -->
     <string name="settings_category_announcements">Annonces</string>
-    <string name="announcements_reception_title">Admitte receptionem</string>
-    <string name="announcements_reception_description">Afficher vel Cela nuntii entrantes</string>
-    <string name="announcements_tracked_venues_title">Loci observati</string>
-    <string name="announcements_tracked_venues_description">Elige ex quibus locis nuntios accipere vis</string>
-    <string name="announcements_tracked_venues_all">Omnes loci</string>
-    <string name="announcements_validity_title">Validitatem tempus</string>
-    <string name="announcements_validity_description">Mandata maior quam haec duratio non amplius proponendum est</string>
-    <string name="announcements_validity_15min">15 minuta</string>
-    <string name="announcements_validity_30min">30 minuta</string>
-    <string name="announcements_validity_1h">I hora</string>
-    <string name="announcements_validity_2h">2 horae</string>
-    <string name="announcements_validity_4h">4 horae</string>
-    <string name="announcements_non_admin_send_title">Autoriser l\'envoi non-admin</string>
-    <string name="announcements_non_admin_send_description">Permettre aux interfaces billetterie d\'envoyer ex nuntii</string>
     <string name="announcement_button_label">Faire nuntius</string>
-    <string name="announcement_send_title">Envoyer nuntius</string>
-    <string name="announcement_destination_label">Locus(x) destination</string>
-    <string name="announcement_all_venues">Omnes lieux</string>
-    <string name="announcement_title_label">Destinataire / Titre</string>
-    <string name="announcement_title_placeholder">Sujet court…</string>
-    <string name="announcement_message_label">Message</string>
-    <string name="announcement_message_placeholder">Contentus nuntii…</string>
-    <string name="announcement_send_button">Envoyer</string>
-    <string name="announcement_cancel_button">Abrogare</string>
-    <string name="announcement_sending">Envoi in progressu…</string>
-    <string name="announcement_sent_success">Nuntius missus!</string>
-    <string name="announcement_sent_error">Defectum\'mittens\'denuntiatio</string>
-    <string name="announcement_popup_title">Annonce</string>
-    <string name="announcement_popup_close">Claude</string>
-    <string name="announcement_popup_from">: %s</string>
 
     <!-- External Bluetooth NFC reader (ACR1255U-J1) -->
     <string name="settings_category_external_reader">Lector NFC</string>
@@ -1281,13 +961,8 @@
     <string name="ble_reader_picker_title">Choisir lector NFC Bluetooth</string>
     <string name="ble_reader_picker_subtitle">Cognoscere quod coegi ACR1255U-J1 in et prope vertitur. ACR primo apparent fugat.</string>
     <string name="ble_reader_scanning">Recherche d\'instrumentums Bluetooth…</string>
-    <string name="ble_reader_scanning_hint">Quaestione activae manet dum haec fenestra aperta est.</string>
-    <string name="ble_reader_show_all">Afficher omnes instrumentums Bluetooth</string>
-    <string name="ble_reader_show_acr_only">Afficher uniquement lecteurs ACR</string>
     <string name="ble_reader_unnamed">Instrumentum sine nom</string>
     <string name="ble_reader_bonded_label">excipere</string>
-    <string name="ble_reader_row_subtitle">%1$s · %2$s</string>
-    <string name="ble_reader_row_subtitle_bonded">%1$s  ·  %2$s Iam paribus ·</string>
     <string name="ble_reader_bluetooth_off">Bluetooth est deactivatum. Activusz- pro quaerensr ex lecteurs.</string>
     <string name="ble_reader_bluetooth_unavailable">Bluetooth est non praesto in cet instrumentum.</string>
     <string name="ble_reader_scan_permission_denied">L\'autorisation d\'analyse Bluetooth est requiriture.</string>
@@ -1296,8 +971,6 @@
     <string name="ble_reader_scanner_unavailable">scanner Bluetooth Low Energy est non praesto.</string>
     <string name="ble_reader_low_level_error">Bluetooth quaerere defuit. Turn Bluetooth iterum inde, deinde iterum tenta.</string>
     <string name="ble_reader_enable_bluetooth">Activusr Bluetooth</string>
-    <string name="ble_reader_not_acr1255">L\'electus Bluetooth n fabrica\'non ACS ACR1255U-J1 lector.</string>
-    <string name="ble_reader_verification_inconclusive_saved">Coegi reprehendo concludunt. L\'fabrica adhuc descripserunt.</string>
 
     <!-- Hardcoded UI strings (i18n) -->
     <string name="custom_theme_editor_title">Custom Theme Editor</string>
@@ -1305,28 +978,6 @@
     <string name="email_gmail_connect_activity_unavailable">Connexio impossible: contexte Activity non praesto</string>
     <string name="email_gmail_connect_api">Connecter l\'API Gmail</string>
     <string name="email_gmail_connect_api_hint">Ratio tua descripserunt. In Android TV et machinis vetustis, unus gradus\'Additional permissio requiritur ad coniungere\'Grex API.</string>
-    <string name="rate_limit_action_auto_retry">L\'applicationem mos automatically retry cum backoff</string>
-    <string name="rate_limit_action_check_quota">reprehendo si\'aliis medicamentis idem API quota</string>
-    <string name="rate_limit_action_reduce_freq">Sync frequency minuere in Occasus</string>
-    <string name="rate_limit_action_wait">Attendez 1 ad 2 minuta avant iterum conare</string>
-    <string name="rate_limit_current_limits">Limites API actualiss:</string>
-    <string name="rate_limit_dialog_title">API rate modus exceditur</string>
-    <string name="rate_limit_per_100_seconds">Par 100 secondes</string>
-    <string name="rate_limit_per_100_value">D petitiones per project</string>
-    <string name="rate_limit_per_user_requests">Queries per user</string>
-    <string name="rate_limit_per_user_value">60 per minutum et per utilisateur</string>
-    <string name="rate_limit_read_requests">Read queries</string>
-    <string name="rate_limit_read_value">300 per minutum et per projet</string>
-    <string name="rate_limit_retry_sync">Iterum synchroniza</string>
-    <string name="rate_limit_tips_body">• uti manual pro synchronisation\'auto- sync in periodis onere
-• Sync rarius, si fines saepe perveneris
-• Reprehendo Google Cloud consolatorium\'quota usus</string>
-    <string name="rate_limit_tips_title">Astuces:</string>
-    <string name="rate_limit_too_many_requests">Nimiae petitiones</string>
-    <string name="rate_limit_wait_message">Vous avez atteint limite debitum l\'API Google Sheets. Quaeso attendre 1 ad 2 minuta avant iterum conare.</string>
-    <string name="rate_limit_what_to_do">Que faire:</string>
-    <string name="rate_limit_write_requests">Petitiones Write</string>
-    <string name="rate_limit_write_value">300 per minutum et per projet</string>
     <string name="theme_hue_label">Teinte (arc-en-ciel): %1$d°</string>
     <string name="theme_luminosity_label">Splendor: %1$d%%</string>
     <string name="theme_saturation_label">Saturation: %1$d%%</string>
@@ -1334,9 +985,7 @@
     <!-- Temporary guests (Firebase) -->
     <string name="temp_guest_access_settings_title">Aditus hospitum temporariorum</string>
     <string name="temp_guest_access_settings_description">Statue aditus speciales (scaenam, post scaenam, VIP…) pro singulis locis. Tantum in Firebase praesto sunt.</string>
-    <string name="temp_guest_access_no_venue">Nullus locus activus adhuc. Crea unum ut aditus statuas.</string>
     <string name="temp_guest_access_venue_empty">Nullus aditus specialis huic loco.</string>
-    <string name="temp_guest_access_venue_count">%1$d aditus constituti.</string>
     <string name="temp_guest_access_add">Aditus novus</string>
     <string name="temp_guest_access_add_title">Aditus novus apud %1$s</string>
     <string name="temp_guest_access_name_label">Nomen aditus</string>
@@ -1346,7 +995,6 @@
     <string name="temp_guest_credits_setting_title">Rationes creditorum hospitibus temporariis</string>
     <string name="temp_guest_credits_setting_description">Sinit hospitem temporarium saldum in taberna habere, ut hospes perpetuus. Praedefinite exstinctum.</string>
     <string name="temp_guest_contact_email_label">Epistula electronica contactus</string>
-    <string name="temp_guest_contact_email_hint">Artifex vel procurator qui omnes codices QR huius indicis accipit.</string>
     <string name="temp_guest_venue_label">Locus</string>
     <string name="temp_guest_venue_placeholder">Locum elige</string>
     <string name="temp_guest_access_person_label">Aditus speciales</string>
@@ -1356,10 +1004,7 @@
     <string name="date_shortcut_this_saturday">Hoc die Saturni</string>
     <string name="temp_guest_accesses_title">Aditus permissi</string>
     <string name="temp_guest_no_access">Nullus aditus specialis</string>
-    <string name="temp_guest_entry_status_label">Introitus</string>
     <string name="temp_guest_entry_validated_at">Ingressus hora %1$s</string>
-    <string name="temp_guest_entry_not_yet">Nondum ingressus</string>
-    <string name="temp_guest_validate_entry">Introitum confirma</string>
     <string name="temp_guest_entry_single_use_hint">Introitus unicus: probatus, hic hospes ex indice hodierno exit.</string>
     <string name="temp_guest_email_tab">Hosp. temp</string>
     <string name="temp_guest_send_choice_title">Qui codices QR mittendi sunt?</string>
@@ -1367,9 +1012,6 @@
     <string name="temp_guest_send_choice_all_description">Una epistula cum %1$d codicibus QR noctis.</string>
     <string name="temp_guest_send_choice_single">Haec persona tantum</string>
     <string name="temp_guest_send_choice_single_description">Unus codex QR, ad inscriptionem quam nunc scribis.</string>
-    <string name="temp_guest_scan_title">Hospes temporarius</string>
-    <string name="temp_guest_scan_already_used">Introitus iam adhibitus hora %1$s</string>
-    <string name="temp_guest_scan_wrong_day">Hic index non est pro hodie.</string>
     <string name="temp_guest_section_validated">Iam ingressi</string>
     <string name="temp_guest_validated_count">%1$d / %2$d confirmati</string>
     <string name="temp_guest_none_validated">Nemo hodie adhuc ingressus est.</string>
@@ -1378,9 +1020,6 @@
     <string name="temp_guest_email_subject_default">QR codices indicis tui hospitum</string>
     <string name="temp_guest_email_content_before_default">Salve!\n\nEcce QR codices indicis tui hospitum. Singulos ad personam suam mitte, aut in ostio praesenta.</string>
     <string name="temp_guest_email_content_after_default">Quisque codex uni introitui valet. Mox videbimus!</string>
-    <string name="temp_guest_send_choice_message">Hic index hospitum plures personas habet.</string>
-    <string name="temp_guest_scan_venue">Locus</string>
-    <string name="temp_guest_scan_no_access">Nullus accessus specialis in hoc loco.</string>
     <string name="temp_guest_entry_validated_short">Ingressus</string>
     <string name="guest_form_create">Formularum creare</string>
     <string name="guest_form_create_title">Formula invitatorum artistæ</string>
@@ -1411,7 +1050,6 @@
     <string name="guest_form_prefill_email">Inscriptio præscripta</string>
     <string name="guest_form_prefill_phone">Telephonum subsidiarium præscriptum</string>
     <string name="guest_form_offered_access">Aditus quos petere licet</string>
-    <string name="guest_form_offered_access_hint">Petitio numquam promissio est.</string>
     <string name="guest_form_access_max_requests">Max. petitiones</string>
     <string name="guest_form_access_max_requests_hint">Vacuum = nullus limes praeter numerum maximum personarum.</string>
     <string name="guest_form_create_action">Formularum condere</string>
@@ -1422,7 +1060,6 @@
     <string name="guest_form_link_copied">Exscriptum</string>
     <string name="guest_form_pending_title">Album invitatorum recensendum</string>
     <string name="guest_form_pending_one">%1$s album suum misit</string>
-    <string name="guest_form_pending_many">%1$d alba exspectant</string>
     <string name="guest_form_pending_cta">Tange ut recognoscas</string>
     <string name="guest_form_review_title">Recensio — %1$s</string>
     <string name="guest_form_review_response_hint">Una responsio e forma plurium responsionum. Acceptatio vel recusatio hanc solam claudit.</string>
@@ -1430,19 +1067,12 @@
     <string name="guest_form_review_reject">Recusare</string>
     <string name="guest_form_review_empty">Nulla nomina in hoc responso.</string>
     <string name="guest_form_person_n">Persona %1$d</string>
-    <string name="guest_form_settings_title">Formulæ invitatorum (optio)</string>
     <string name="guest_form_settings_body">Artifices album suum in pagina publica mittunt (Firebase Hosting, gratuitum). Situm semel per Firebase institutionis ducem prome.</string>
     <string name="guest_form_management_title">Formulæ invitatorum</string>
     <string name="guest_form_management_description">Formulæ apertæ, responsa recognoscenda, et formulæ intra 48 horas clausæ.</string>
-    <string name="guest_form_manage">Formulas gere</string>
-    <string name="guest_form_enable">Formulas invitatorum accendere</string>
-    <string name="guest_form_site_url">Situs: %1$s</string>
     <string name="guest_form_export">Situm formularum exportare</string>
     <string name="guest_form_export_done">Fasciculus servatus. Extrahe, deinde mandata infra exsequere.</string>
     <string name="guest_form_export_android">Promulgatio computatrum exigit. Hunc ducem in NoctuList in computatro aperi, fasciculum exporta, a gradu 3 perge.</string>
-    <string name="guest_form_deploy_commands">npm install -g firebase-tools\nfirebase login\nfirebase deploy --only hosting --project YOUR_PROJECT_ID</string>
-    <string name="firebase_tutorial_forms_optional_title">Optio: formulæ publicæ (Firebase Hosting)</string>
-    <string name="firebase_tutorial_forms_optional_body">Situm formularum semel in hoc Firebase incepto prome (Hosting gratuitum). Postea quaeque formula in NoctuList nexus unicus est — sine Terminale iterum.</string>
     <string name="guest_form_step1">1. In Optiones → Firebase → facultativa, formulas invitatorum artificum accende.</string>
     <string name="guest_form_step2">2. In computatro situm exporta, fasciculum serva et extrahe. Plica index.html et firebase.json continere debet.</string>
     <string name="guest_form_step3">3. Node.js LTS 22 aut 24 ex https://nodejs.org instaura (viridis LTS, non Current). Terminale post inaugurationem reaperi.</string>
@@ -1462,6 +1092,5 @@
     <string name="email_logo_missing_hint">Nullum signum adhuc. Adde in Optionibus, Societas.</string>
     <string name="cloakroom_management_title">Vestiarium</string>
     <string name="cloakroom_management_description">Chartae NFC cuiusque loci</string>
-    <string name="manage_cloakroom">Chartas administrare</string>
     <string name="nav_invites">Hospites</string>
 </resources>

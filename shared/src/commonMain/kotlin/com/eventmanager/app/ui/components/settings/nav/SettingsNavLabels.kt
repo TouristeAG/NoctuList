@@ -109,11 +109,6 @@ fun settingsPageTitle(id: SettingsPageId): String = stringResource(settingsPageT
 @Composable
 fun settingsChildTitle(id: SettingsChildId): String = stringResource(settingsChildTitleRes(id))
 
-/** Title of a page or of one of its children, as the search and the headers show it. */
-@Composable
-fun settingsTargetTitle(target: SettingsNavTarget): String =
-    target.child?.let { settingsChildTitle(it) } ?: settingsPageTitle(target.page)
-
 val SettingsNavTargetSaver: Saver<SettingsNavTarget, String> = Saver(
     save = { it.encode() },
     restore = { SettingsNavTarget.decode(it) },

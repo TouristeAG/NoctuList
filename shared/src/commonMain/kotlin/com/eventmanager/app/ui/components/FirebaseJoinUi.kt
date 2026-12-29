@@ -1,10 +1,8 @@
 package com.eventmanager.app.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -16,11 +14,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontWeight
@@ -43,26 +38,14 @@ import com.eventmanager.app.resources.firebase_config_paste_apply
 import com.eventmanager.app.resources.firebase_config_paste_hint
 import com.eventmanager.app.resources.firebase_config_paste_label
 import com.eventmanager.app.resources.firebase_hide_secrets
-import com.eventmanager.app.resources.firebase_join_code_copied
 import com.eventmanager.app.resources.firebase_join_config_code_hint
 import com.eventmanager.app.resources.firebase_join_config_code_label
-import com.eventmanager.app.resources.firebase_join_copy_code
 import com.eventmanager.app.resources.firebase_join_error_oauth_missing
 import com.eventmanager.app.resources.firebase_join_error_invite_missing
-import com.eventmanager.app.resources.firebase_join_invite_admin_body
 import com.eventmanager.app.resources.firebase_join_invite_code_hint
 import com.eventmanager.app.resources.firebase_join_invite_code_label
-import com.eventmanager.app.resources.firebase_join_invite_copied
-import com.eventmanager.app.resources.firebase_join_invite_copy
-import com.eventmanager.app.resources.firebase_join_invite_create
-import com.eventmanager.app.resources.firebase_join_invite_missing_body
-import com.eventmanager.app.resources.firebase_join_invite_rotate
 import com.eventmanager.app.resources.firebase_join_or_enter_codes
 import com.eventmanager.app.resources.firebase_join_paste_code
-import com.eventmanager.app.resources.firebase_join_qr_body
-import com.eventmanager.app.resources.firebase_join_qr_need_config
-import com.eventmanager.app.resources.firebase_join_qr_restricted
-import com.eventmanager.app.resources.firebase_join_qr_title
 import com.eventmanager.app.resources.firebase_join_received
 import com.eventmanager.app.resources.firebase_join_scan
 import com.eventmanager.app.resources.firebase_join_scan_body
@@ -78,8 +61,6 @@ import com.eventmanager.app.resources.firebase_advanced_project
 import com.eventmanager.app.resources.firebase_hide_project
 import com.eventmanager.app.resources.firebase_web_client_id_label
 import com.eventmanager.app.resources.firebase_web_client_secret_label
-import com.eventmanager.app.utils.QRCodeUtils
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -290,192 +271,6 @@ fun FirebaseAdminProjectConfigCard(
     }
 }
 
-@Composable
-fun FirebaseAdminJoinQrCard(
-    orgId: String,
-    projectId: String,
-    applicationId: String,
-    apiKey: String,
-    webClientId: String,
-    webClientSecret: String,
-    bootstrapCode: String = "",
-    allowProjectSecrets: Boolean = true,
-    onBootstrapCodeChange: (String) -> Unit = {},
-    onRotateBootstrapCode: (suspend () -> String)? = null,
-) {
-    val clipboard = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
-    var copiedHint by remember { mutableStateOf(false) }
-    var copiedInvite by remember { mutableStateOf(false) }
-    var rotating by remember { mutableStateOf(false) }
-    var rotateError by remember { mutableStateOf<String?>(null) }
-    var revealInvite by remember { mutableStateOf(false) }
-
-    val encoded = remember(
-        allowProjectSecrets,
-        orgId,
-        projectId,
-        applicationId,
-        apiKey,
-        webClientId,
-        webClientSecret,
-        bootstrapCode,
-    ) {
-        if (!allowProjectSecrets) return@remember null
-        firebaseJoinConfigCode(
-            orgId = orgId,
-            projectId = projectId,
-            applicationId = applicationId,
-            apiKey = apiKey,
-            webClientId = webClientId,
-            webClientSecret = webClientSecret,
-            bootstrapCode = bootstrapCode,
-        )
-    }
-    val qrBitmap = remember(encoded) {
-        encoded?.let { QRCodeUtils.generateQrImageBitmap(it, 512) }
-    }
-
-    GuidedStepCard(
-        title = stringResource(Res.string.firebase_join_qr_title),
-        body = if (allowProjectSecrets) {
-            stringResource(Res.string.firebase_join_qr_body)
-        } else {
-            stringResource(Res.string.firebase_join_qr_restricted)
-        },
-    ) {
-        if (!allowProjectSecrets) {
-            return@GuidedStepCard
-        }
-        if (bootstrapCode.isBlank()) {
-            Text(
-                stringResource(Res.string.firebase_join_invite_missing_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (onRotateBootstrapCode != null) {
-                Button(
-                    onClick = {
-                        rotating = true
-                        rotateError = null
-                        scope.launch {
-                            runCatching { onRotateBootstrapCode() }
-                                .onSuccess { code ->
-                                    onBootstrapCodeChange(code)
-                                    rotating = false
-                                }
-                                .onFailure { e ->
-                                    rotateError = e.message ?: "Failed to create invitation code"
-                                    rotating = false
-                                }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !rotating,
-                ) {
-                    Text(stringResource(Res.string.firebase_join_invite_create))
-                }
-            }
-            rotateError?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-            return@GuidedStepCard
-        }
-        if (encoded == null || qrBitmap == null) {
-            Text(
-                stringResource(Res.string.firebase_join_qr_need_config),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            Image(
-                bitmap = qrBitmap,
-                contentDescription = stringResource(Res.string.firebase_join_qr_title),
-                modifier = Modifier.size(220.dp).fillMaxWidth(),
-            )
-            OutlinedButton(
-                onClick = {
-                    clipboard.setText(AnnotatedString(encoded))
-                    copiedHint = true
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(Res.string.firebase_join_copy_code))
-            }
-            if (copiedHint) {
-                Text(
-                    stringResource(Res.string.firebase_join_code_copied),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Text(
-                stringResource(Res.string.firebase_join_invite_admin_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            // Hidden by default: anyone reading this code over the admin's shoulder can join.
-            TextButton(onClick = { revealInvite = !revealInvite }) {
-                Text(
-                    stringResource(
-                        if (revealInvite) Res.string.firebase_hide_secrets
-                        else Res.string.firebase_reveal_secrets,
-                    ),
-                )
-            }
-            if (revealInvite) {
-                Text(
-                    bootstrapCode,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            OutlinedButton(
-                onClick = {
-                    clipboard.setText(AnnotatedString(bootstrapCode))
-                    copiedInvite = true
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(Res.string.firebase_join_invite_copy))
-            }
-            if (copiedInvite) {
-                Text(
-                    stringResource(Res.string.firebase_join_invite_copied),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            if (onRotateBootstrapCode != null) {
-                TextButton(
-                    onClick = {
-                        rotating = true
-                        rotateError = null
-                        scope.launch {
-                            runCatching { onRotateBootstrapCode() }
-                                .onSuccess { code ->
-                                    onBootstrapCodeChange(code)
-                                    rotating = false
-                                }
-                                .onFailure { e ->
-                                    rotateError = e.message ?: "Failed to rotate invitation code"
-                                    rotating = false
-                                }
-                        }
-                    },
-                    enabled = !rotating,
-                ) {
-                    Text(stringResource(Res.string.firebase_join_invite_rotate))
-                }
-            }
-            rotateError?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-}
-
 /**
  * The join configuration code (what the QR holds) for these project values, or null when the
  * project, the Google Sign-In credentials or the invitation code are incomplete.
@@ -537,56 +332,6 @@ internal suspend fun rotateFirebaseInvitationCode(
     )
     settingsManager.setFirebaseBootstrapCode(code)
     return code
-}
-
-/** Wizard helper: project config + join QR in one block. */
-@Composable
-fun FirebaseAdminConfigAndJoinQrSection(
-    settingsManager: SettingsManager,
-    orgId: String,
-    projectId: String,
-    applicationId: String,
-    apiKey: String,
-    webClientId: String,
-    webClientSecret: String,
-    onOrgIdChange: (String) -> Unit = {},
-    onProjectIdChange: (String) -> Unit,
-    onApplicationIdChange: (String) -> Unit,
-    onApiKeyChange: (String) -> Unit,
-    onWebClientIdChange: (String) -> Unit,
-    onWebClientSecretChange: (String) -> Unit,
-    onAppliedFromPaste: () -> Unit = {},
-) {
-    var bootstrapCode by remember { mutableStateOf(settingsManager.getFirebaseBootstrapCode()) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        FirebaseAdminProjectConfigCard(
-            settingsManager = settingsManager,
-            projectId = projectId,
-            applicationId = applicationId,
-            apiKey = apiKey,
-            webClientId = webClientId,
-            webClientSecret = webClientSecret,
-            onProjectIdChange = onProjectIdChange,
-            onApplicationIdChange = onApplicationIdChange,
-            onApiKeyChange = onApiKeyChange,
-            onWebClientIdChange = onWebClientIdChange,
-            onWebClientSecretChange = onWebClientSecretChange,
-            onAppliedFromPaste = onAppliedFromPaste,
-        )
-        FirebaseAdminJoinQrCard(
-            orgId = orgId,
-            projectId = projectId,
-            applicationId = applicationId,
-            apiKey = apiKey,
-            webClientId = webClientId,
-            webClientSecret = webClientSecret,
-            bootstrapCode = bootstrapCode,
-            onBootstrapCodeChange = { code ->
-                bootstrapCode = code
-                settingsManager.setFirebaseBootstrapCode(code)
-            },
-        )
-    }
 }
 
 /**

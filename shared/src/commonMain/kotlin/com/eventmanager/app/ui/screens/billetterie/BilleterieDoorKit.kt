@@ -2,7 +2,6 @@ package com.eventmanager.app.ui.screens.billetterie
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.eventmanager.app.data.models.Benefit
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.RankNames
@@ -101,9 +99,6 @@ fun billeterieUniqueChip(count: Int): String? = when {
     count == 1 -> stringResource(Res.string.billetterie_chip_unique_one)
     else -> stringResource(Res.string.billetterie_chip_uniques, count)
 }
-
-/** First name for the questions of the door ("Zoé comprise ?"). */
-fun billeterieFirstName(name: String): String = name.trim().substringBefore(' ').ifBlank { name }
 
 /**
  * The single-entry picker of the mockup: how many people come in, a −/+ stepper over the sizes the

@@ -4,7 +4,6 @@ import com.eventmanager.app.data.models.venuesText
 import com.eventmanager.app.data.models.allowedVenues
 import com.eventmanager.app.data.models.fullName
 import com.eventmanager.app.ui.components.admin.ConfettiBurst
-import com.eventmanager.app.ui.components.admin.adminChevronRotation
 import com.eventmanager.app.ui.components.admin.adminScrollRow
 
 import androidx.compose.animation.AnimatedContent
@@ -14,24 +13,19 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.material.icons.filled.Add
@@ -75,7 +69,6 @@ import com.eventmanager.app.ui.components.admin.adminMutedColor
 import com.eventmanager.app.ui.components.admin.adminFieldColor
 import com.eventmanager.app.ui.components.admin.adminMotionOn
 import com.eventmanager.app.ui.components.admin.adminSpring
-import com.eventmanager.app.ui.components.admin.adminTween
 import com.eventmanager.app.ui.components.admin.barEnter
 import com.eventmanager.app.ui.components.admin.barExit
 import com.eventmanager.app.ui.components.admin.popOn
@@ -102,7 +95,6 @@ import com.eventmanager.app.ui.components.admin.AdminFieldShape
 import com.eventmanager.app.ui.components.admin.adminTextFieldColors
 import com.eventmanager.app.ui.components.admin.AdminMenu
 import com.eventmanager.app.ui.components.admin.AdminMenuItem
-import com.eventmanager.app.ui.components.admin.AdminMenuDivider
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.getValue
@@ -966,43 +958,6 @@ internal fun GuestBulkBar(count: Int, actions: GuestListActions, onDiscount: () 
 }
 
 // ---------------------------------------------------------------- requests
-
-/** Requests waiting for an answer: one quiet line, which opens on the list of requests. */
-@Composable
-internal fun PendingCard(pending: List<PendingItem>, actions: GuestListActions, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val motion = adminMotionOn()
-    var open by remember { mutableStateOf(false) }
-    var burst by remember { mutableStateOf(0) }
-    val turn = adminChevronRotation(open)
-    Box(modifier) {
-        GlassCard(shape = AdminShapes.row) {
-            Column {
-                Row(
-                    Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 48.dp).padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        pending.size.toString(),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.onTertiary,
-                        modifier = Modifier.popOn(pending.size).background(scheme.tertiary, AdminShapes.pill).padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                    Text(stringResource(Res.string.gl_rail_requests), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.graphicsLayer { rotationZ = turn })
-                }
-                AnimatedVisibility(visible = open, enter = barEnter(motion), exit = barExit(motion)) {
-                    Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
-                        pending.forEach { PendingRow(it, actions, onAccepted = { burst++ }) }
-                    }
-                }
-            }
-        }
-        ConfettiBurst(burst, Modifier.matchParentSize())
-    }
-}
 
 @Composable
 internal fun PendingRow(item: PendingItem, actions: GuestListActions, onAccepted: () -> Unit) {

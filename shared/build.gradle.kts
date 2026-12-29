@@ -58,7 +58,6 @@ kotlin {
                 implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
                 implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
                 implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.8.4")
-                implementation("org.jetbrains.androidx.navigation:navigation-compose:2.8.0-alpha10")
                 // GitLive Firebase — optional until google-services / FirebaseOptions are provisioned.
                 // Class.forName in GitLiveFirestoreGateway still no-ops if App is not initialized.
                 implementation(libs.gitlive.firebase.app)
@@ -85,8 +84,6 @@ kotlin {
                 implementation(libs.camerax.camera2)
                 implementation(libs.camerax.lifecycle)
                 implementation("io.coil-kt:coil-compose:2.5.0")
-                implementation("com.patrykandpatrick.vico:compose:2.0.0-alpha.20")
-                implementation("com.patrykandpatrick.vico:compose-m3:2.0.0-alpha.20")
                 implementation("androidx.browser:browser:1.8.0")
                 // Gmail API on Android (UserRecoverableAuthException / GoogleAuthException) — not used for Firebase Sign-In.
                 implementation("com.google.android.gms:play-services-auth:20.7.0")

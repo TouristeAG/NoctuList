@@ -404,7 +404,6 @@ class TwoWaySyncService(
     }
     
     // Helper class for parallel downloads (destructuring 4 values)
-    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
     
     /**
      * DIFFERENTIAL SYNC MODE: Download from Google Sheets and update only what changed

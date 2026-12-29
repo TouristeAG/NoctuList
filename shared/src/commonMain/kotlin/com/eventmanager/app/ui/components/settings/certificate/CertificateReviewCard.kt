@@ -1,25 +1,18 @@
 package com.eventmanager.app.ui.components.settings.certificate
 
-import com.eventmanager.app.ui.components.settings.SettingsOutlinedButton
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -27,13 +20,10 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,9 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -274,23 +262,3 @@ private fun FailedRow(send: FailedDirectSend, onDismiss: (FailedDirectSend) -> U
     }
 }
 
-/** "Generate a certificate" on a volunteer's panel: while the option is on and the volunteer has a past job. */
-@Composable
-fun VolunteerCertificateButton(viewModel: EventManagerViewModel?, volunteer: Volunteer, modifier: Modifier = Modifier) {
-    if (viewModel == null || !rememberCertificateReviewActive(viewModel)) return
-    val jobs by viewModel.jobs.collectAsState()
-    if (!remember(volunteer.id, jobs) { CertificateReviewModel.hasPastJob(volunteer, jobs) }) return
-    var open by remember { mutableStateOf(false) }
-    SettingsOutlinedButton(onClick = { open = true }, modifier = modifier) {
-        Icon(Icons.Default.WorkspacePremium, contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(Res.string.certificate_generate))
-    }
-    if (open) {
-        CertificateReviewDialog(
-            target = CertificateReviewTarget.Direct(volunteer),
-            viewModel = viewModel,
-            onDismiss = { open = false },
-        )
-    }
-}

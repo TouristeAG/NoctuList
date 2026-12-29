@@ -92,9 +92,6 @@
 -dontwarn com.ctc.wstx.**
 -dontwarn org.codehaus.stax2.**
 
-# Keep Vico chart library
--keep class com.patrykandpatrick.vico.** { *; }
-
 # Remove logging in release builds (optional optimization)
 -assumenosideeffects class android.util.Log {
     public static *** d(...);

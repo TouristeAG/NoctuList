@@ -4,9 +4,7 @@ import com.eventmanager.app.data.models.RankNames
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
@@ -18,13 +16,8 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import com.eventmanager.app.data.models.Gender
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobTypeConfig
 import com.eventmanager.app.data.models.VenueEntity
@@ -96,84 +89,6 @@ fun DesktopSectionCard(
 }
 
 @Composable
-fun DesktopDetailField(label: String, value: String, modifier: Modifier = Modifier) {
-    if (value.isBlank()) return
-    Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
-fun DesktopInfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("$label:", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-            textAlign = TextAlign.End
-        )
-    }
-}
-
-@Composable
-fun DesktopNanoIdRow(label: String, value: String) {
-    val clipboard = LocalClipboardManager.current
-    var copied by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("$label:", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(end = 4.dp)
-            )
-            IconButton(
-                onClick = {
-                    clipboard.setText(AnnotatedString(value))
-                    copied = true
-                    scope.launch {
-                        kotlinx.coroutines.delay(2000)
-                        copied = false
-                    }
-                },
-                modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun desktopGenderLabel(gender: Gender?): String = when (gender) {
-    Gender.FEMALE -> stringResource(Res.string.female)
-    Gender.MALE -> stringResource(Res.string.male)
-    Gender.NON_BINARY -> stringResource(Res.string.non_binary)
-    Gender.OTHER -> stringResource(Res.string.other)
-    Gender.PREFER_NOT_TO_DISCLOSE -> stringResource(Res.string.prefer_not_to_disclose)
-    null -> stringResource(Res.string.not_specified)
-}
-
-@Composable
 fun desktopRankDisplayName(rank: VolunteerRank?): String = when (rank) {
     VolunteerRank.SPECIAL -> RankNames.display(rank, "✨SPECIAL✨")
     else -> RankNames.customOrNull(rank) ?: rank?.name ?: stringResource(Res.string.no_rank)
@@ -189,14 +104,6 @@ fun desktopCalculateAge(dateOfBirth: String): Int? {
         if (today.get(Calendar.DAY_OF_YEAR) < birth.get(Calendar.DAY_OF_YEAR)) age--
         age
     }.getOrNull()
-}
-
-fun desktopFormatBirthday(dateOfBirth: String, platformContext: PlatformContext): String {
-    if (dateOfBirth.isBlank()) return ""
-    return runCatching {
-        val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(dateOfBirth) ?: return dateOfBirth
-        DateFormatUtils.formatDate(parsed.time, platformContext)
-    }.getOrElse { dateOfBirth }
 }
 
 @Composable

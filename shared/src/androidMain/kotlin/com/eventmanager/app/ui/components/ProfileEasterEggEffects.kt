@@ -141,12 +141,6 @@ fun ProfileEasterEggBackground(enabled: Boolean, modifier: Modifier = Modifier) 
     }
 }
 
-/** @deprecated Use [ProfileEasterEggHost] — kept for call sites being migrated. */
-@Composable
-fun ProfileEasterEggConfetti(enabled: Boolean, modifier: Modifier = Modifier) {
-    if (!enabled) return
-}
-
 @Composable
 fun StaffObfuscatedQrPreview(
     qrPayload: String,

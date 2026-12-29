@@ -110,14 +110,6 @@ fun slideThrough(enabled: Boolean, forward: Boolean): ContentTransform {
 /** No movement at all, size included: what every content swap becomes with the animations off. */
 fun noContentTransform(): ContentTransform = ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
 
-/**
- * The default swap of AnimatedContent (a short fade and zoom), or nothing when [enabled] is
- * false. For the swaps that kept Compose's default look.
- */
-fun defaultContentSwap(enabled: Boolean): ContentTransform =
-    if (!enabled) noContentTransform()
-    else (fadeIn(tween(220, delayMillis = 90)) + scaleIn(tween(220, delayMillis = 90), initialScale = 0.92f)) togetherWith fadeOut(tween(90))
-
 /** The default AnimatedVisibility of a column (fade and unfold), or nothing when [enabled] is false. */
 fun defaultEnter(enabled: Boolean): EnterTransition =
     if (enabled) fadeIn() + expandVertically() else EnterTransition.None

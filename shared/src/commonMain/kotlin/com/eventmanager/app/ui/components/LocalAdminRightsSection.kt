@@ -3,34 +3,16 @@ package com.eventmanager.app.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,13 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import com.eventmanager.app.data.models.Guest
-import com.eventmanager.app.data.models.Volunteer
 import com.eventmanager.app.data.security.LocalAdminAccessResult
 import com.eventmanager.app.data.security.LocalAdminGrantResult
 import com.eventmanager.app.data.security.LocalAdminTargetKind
-import com.eventmanager.app.data.security.shouldShowLocalAdminRightsSection
 import com.eventmanager.app.data.security.crypto.SensitiveFieldCodec
 import com.eventmanager.app.data.nfc.NfcUid
 import com.eventmanager.app.platform.LocalPlatformContext
@@ -77,123 +55,6 @@ private enum class GrantLocalAdminUiStep {
     SCAN,
     CHECKING,
     DONE,
-}
-
-@Composable
-fun LocalAdminRightsSection(
-    viewModel: EventManagerViewModel,
-    isAdmin: Boolean,
-    displayName: String,
-    kind: LocalAdminTargetKind,
-    targetId: String,
-    modifier: Modifier = Modifier,
-    guest: Guest? = null,
-    volunteer: Volunteer? = null,
-    readOnly: Boolean = false,
-) {
-    if (!shouldShowLocalAdminRightsSection(
-            backendType = viewModel.getActiveBackendType(),
-            readOnly = readOnly,
-            guest = guest,
-            volunteer = volunteer,
-        )
-    ) {
-        return
-    }
-
-    var showDialog by remember { mutableStateOf(false) }
-    var grantMakeAdmin by remember { mutableStateOf(true) }
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    Icons.Default.AdminPanelSettings,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = stringResource(Res.string.local_admin_section_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-            Text(
-                text = stringResource(Res.string.local_admin_section_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    if (isAdmin) Icons.Default.VerifiedUser else Icons.Default.Security,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = if (isAdmin) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-                Text(
-                    text = if (isAdmin) {
-                        stringResource(Res.string.local_admin_status_yes, displayName)
-                    } else {
-                        stringResource(Res.string.local_admin_status_no, displayName)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            if (isAdmin) {
-                OutlinedButton(
-                    onClick = {
-                        grantMakeAdmin = false
-                        showDialog = true
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(Res.string.local_admin_revoke_button))
-                }
-            } else {
-                Button(
-                    onClick = {
-                        grantMakeAdmin = true
-                        showDialog = true
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(Res.string.local_admin_grant_button))
-                }
-            }
-        }
-    }
-
-    if (showDialog) {
-        GrantLocalAdminDialog(
-            viewModel = viewModel,
-            targetName = displayName,
-            kind = kind,
-            targetId = targetId,
-            makeAdmin = grantMakeAdmin,
-            onDismiss = { showDialog = false }
-        )
-    }
 }
 
 @Composable

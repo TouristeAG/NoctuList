@@ -1,6 +1,5 @@
 package com.eventmanager.app.ui.components.driveimport
 
-import com.eventmanager.app.data.drive.MatchConfidence
 import com.eventmanager.app.data.drive.MentionMatch
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobType
@@ -98,6 +97,3 @@ object DriveImportRowFactory {
 internal fun volunteerSearchText(volunteer: Volunteer): String =
     "${volunteer.name} ${volunteer.lastNameAbbreviation} ${volunteer.email} ${volunteer.nfcCardUid}".trim()
 
-/** Drives the colour and wording of the badge next to each matched volunteer. */
-fun MatchConfidence.isActionRequired(): Boolean =
-    this == MatchConfidence.AMBIGUOUS || this == MatchConfidence.UNMATCHED
