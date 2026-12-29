@@ -39,7 +39,7 @@ class FirebaseOrgBootstrapProbeTest {
             settings = settings,
             orgId = orgId,
             signedInUid = uid,
-            signedInEmail = "cntablettes@gmail.com",
+            signedInEmail = "tablettes.asso@gmail.com",
         )
 
         assertTrue(gateway.writes.isEmpty(), "a confirmed member must not be re-written")

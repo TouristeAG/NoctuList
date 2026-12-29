@@ -25,7 +25,7 @@ class RegionMapperTest {
 class SetupValidatorsTest {
     @Test
     fun projectIds() {
-        assertTrue(SetupValidators.projectId("noctuliste---lethal-tempo"))
+        assertTrue(SetupValidators.projectId("noctuliste---mon-asso"))
         assertFalse(SetupValidators.projectId("Bad_ID"))
         assertFalse(SetupValidators.projectId("ab"))
         assertFalse(SetupValidators.projectId("x; rm -rf /"))
@@ -33,7 +33,7 @@ class SetupValidatorsTest {
 
     @Test
     fun gmailAndNames() {
-        assertTrue(SetupValidators.gmail("info.lethaltempo@gmail.com"))
+        assertTrue(SetupValidators.gmail("info.mon-asso@gmail.com"))
         assertFalse(SetupValidators.gmail("a@b"))
         assertFalse(SetupValidators.gmail("a b@gmail.com"))
         assertTrue(SetupValidators.displayName("Lethal Tempo"))
