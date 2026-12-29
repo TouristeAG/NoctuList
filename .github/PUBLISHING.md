@@ -3,15 +3,15 @@
 ## TL;DR — release in 3 commands
 
 ```bash
-# 1. Bump version.json, commit, push
+# 1. Bump version.json and commit, but do NOT push main yet: main's version.json is the live
+#    manifest, and desktops refuse (and delete) an update whose files are not signed.
 git add version.json && git commit -m "chore: bump to X.Y.Z"
-git push origin main
 
-# 2. Create & push the version tag
+# 2. Create & push the version tag, wait for the release to be published
 git tag X.Y.Z
 git push origin X.Y.Z
 
-# 3. Once the release is published: sign the desktop files (step 5b), commit, push
+# 3. Sign the desktop files (step 5b), commit, then push main
 ./gradlew :desktopApp:signRelease -PsigningKey=$HOME/.noctulist-release/primary.key
 git add version.json && git commit -m "chore: sign X.Y.Z desktop files" && git push origin main
 ```

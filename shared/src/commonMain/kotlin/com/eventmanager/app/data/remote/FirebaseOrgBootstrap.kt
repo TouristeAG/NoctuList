@@ -141,28 +141,41 @@ object FirebaseOrgBootstrap {
             )
         }
 
+        suspend fun createAsFirstAdmin() {
+            val code = MemberRoleAdmin.bootstrapOrgAdmin(
+                gateway = gateway,
+                orgId = trimmed,
+                uid = uid,
+                email = email,
+                allowedEmailDomains = settings.getAllowedEmailDomains(),
+                sourceOrgId = adminSourceOrg(gateway, settings, trimmed, uid),
+            )
+            if (settings.getFirebaseOrgId().trim() == trimmed) {
+                settings.setFirebaseBootstrapCode(code)
+            }
+        }
+
         try {
             if (invitationCode.isNotBlank()) {
-                MemberRoleAdmin.joinOrgAsMember(
-                    gateway = gateway,
-                    orgId = trimmed,
-                    uid = uid,
-                    email = email,
-                    bootstrapCode = invitationCode,
-                    allowedEmailDomains = settings.getAllowedEmailDomains(),
-                )
-            } else {
-                val code = MemberRoleAdmin.bootstrapOrgAdmin(
-                    gateway = gateway,
-                    orgId = trimmed,
-                    uid = uid,
-                    email = email,
-                    allowedEmailDomains = settings.getAllowedEmailDomains(),
-                    sourceOrgId = adminSourceOrg(gateway, settings, trimmed, uid),
-                )
-                if (settings.getFirebaseOrgId().trim() == trimmed) {
-                    settings.setFirebaseBootstrapCode(code)
+                try {
+                    MemberRoleAdmin.joinOrgAsMember(
+                        gateway = gateway,
+                        orgId = trimmed,
+                        uid = uid,
+                        email = email,
+                        bootstrapCode = invitationCode,
+                        allowedEmailDomains = settings.getAllowedEmailDomains(),
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Admin devices keep their own org's code for the join QR. A brand-new org has
+                    // no config and refuses it, so an explicit "create" goes on to create the org.
+                    if (intent != OrgBootstrapIntent.CREATE_IF_MISSING || !isFirestorePermissionDenied(e)) throw e
+                    createAsFirstAdmin()
                 }
+            } else {
+                createAsFirstAdmin()
             }
         } catch (e: CancellationException) {
             throw e

@@ -100,12 +100,14 @@ class ReleaseSignerTest {
 
     @Test
     fun theLocalReleaseKeysMatchTheBuiltInOnes() {
-        // Only on the release computer: the keys made for 4.0.1 live outside the repository.
+        // Only on the release computer. Public files only: the private backup key may be kept
+        // elsewhere, and tests never need to read a private key.
         val dir = File(System.getProperty("user.home"), ".noctulist-release")
-        if (!File(dir, "primary.key").isFile) return
         listOf("primary", "backup").forEachIndexed { index, name ->
-            val public = ReleaseSigner.readKey(File(dir, "$name.key")).generatePublicKey().encoded
-            assertTrue(public.contentEquals(UpdateSignatureVerifier.RELEASE_KEYS[index]), "$name.key")
+            val file = File(dir, "$name.pub")
+            if (!file.isFile) return@forEachIndexed
+            val public = Base64.getDecoder().decode(file.readText().trim())
+            assertTrue(public.contentEquals(UpdateSignatureVerifier.RELEASE_KEYS[index]), "$name.pub")
         }
     }
 }

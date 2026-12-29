@@ -5,7 +5,7 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, setDoc, updateDoc } from "firebase/firestore";
+import { deleteField, doc, setDoc, updateDoc } from "firebase/firestore";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const ORG = "o1";
@@ -52,7 +52,49 @@ function profile(isAdmin) {
   return data;
 }
 
+// The app also reads a profile from its "json" envelope, and a top-level field wins only when it is
+// present (FirestoreJsonCodec.snapshotToMap). An envelope sent without the top-level flag could
+// carry admin rights the rules never see.
+function withEnvelope(isAdmin, envelopeIsAdmin) {
+  const data = profile(isAdmin);
+  data.json = JSON.stringify({ name: "Luca", lastNameAbbreviation: "ROSSI", isAdmin: envelopeIsAdmin });
+  return data;
+}
+
 for (const collection of ["volunteers", "guests"]) {
+  describe(`${collection} isAdmin in the json envelope`, () => {
+    test("memberCannotCreateWithAdminOnlyInTheEnvelope", async () => {
+      const db = staff("member1").firestore();
+      await assertFails(setDoc(doc(db, path(`${collection}/p1`)), withEnvelope(undefined, true)));
+    });
+    test("memberCreatesWithEnvelopeAndTopLevelFalse", async () => {
+      const db = staff("member1").firestore();
+      await assertSucceeds(setDoc(doc(db, path(`${collection}/p1`)), withEnvelope(false, false)));
+    });
+    test("memberCannotReplaceProfileWithAdminOnlyInTheEnvelope", async () => {
+      await seed(async (db) => setDoc(doc(db, path(`${collection}/p1`)), withEnvelope(false, false)));
+      const db = staff("member1").firestore();
+      await assertFails(setDoc(doc(db, path(`${collection}/p1`)), withEnvelope(undefined, true)));
+    });
+    test("memberCannotDeleteTheTopLevelFlagUnderAnEnvelope", async () => {
+      await seed(async (db) => setDoc(doc(db, path(`${collection}/p1`)), withEnvelope(false, false)));
+      const db = staff("member1").firestore();
+      await assertFails(updateDoc(doc(db, path(`${collection}/p1`)), {
+        isAdmin: deleteField(),
+        json: JSON.stringify({ name: "Luca", isAdmin: true }),
+      }));
+    });
+    test("memberSavesAdminProfileWithEnvelopeKeepingTheFlag", async () => {
+      await seed(async (db) => setDoc(doc(db, path(`${collection}/p1`)), withEnvelope(true, true)));
+      const db = staff("member1").firestore();
+      await assertSucceeds(setDoc(doc(db, path(`${collection}/p1`)), withEnvelope(true, true)));
+    });
+    test("adminCreatesWithAdminOnlyInTheEnvelope", async () => {
+      const db = staff("admin1").firestore();
+      await assertSucceeds(setDoc(doc(db, path(`${collection}/p1`)), withEnvelope(undefined, true)));
+    });
+  });
+
   describe(`${collection} isAdmin on create`, () => {
     for (const [label, value] of truthy) {
       test(`memberCannotCreateWithIsAdmin ${label}`, async () => {

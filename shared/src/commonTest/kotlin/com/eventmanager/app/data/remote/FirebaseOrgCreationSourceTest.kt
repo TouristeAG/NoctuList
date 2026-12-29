@@ -69,6 +69,44 @@ class FirebaseOrgCreationSourceTest {
         assertEquals("Le-Bar", memberWrite(gateway).data["sourceOrgId"])
     }
 
+    // Admin devices keep their org's invitation code to show the join QR. Joining the new org with
+    // it is refused (the new org has no config yet), so the device must create the org instead.
+    @Test
+    fun adminDeviceHoldingItsInvitationCode_createsTheOrg() = runBlocking {
+        val gateway = RolesGateway(mapOf("Collectif" to "admin"), refuseJoins = true)
+        val settings = settings(active = "Collectif", configured = listOf("Collectif", newOrg))
+        settings.setFirebaseBootstrapCode("ABCD2345")
+
+        create(gateway, settings)
+
+        val write = memberWrite(gateway)
+        assertEquals("admin", write.data["role"])
+        assertEquals("Collectif", write.data["sourceOrgId"])
+    }
+
+    @Test
+    fun acceptedInvitationCode_joinsWithoutCreating() = runBlocking {
+        val gateway = RolesGateway(mapOf("Collectif" to "admin"))
+        val settings = settings(active = "Collectif", configured = listOf("Collectif", newOrg))
+        settings.setFirebaseBootstrapCode("ABCD2345")
+
+        create(gateway, settings)
+
+        assertEquals("member", memberWrite(gateway).data["role"])
+    }
+
+    @Test
+    fun refusedJoinAndRefusedCreation_pointToProjectOwners() = runBlocking {
+        val gateway = RolesGateway(emptyMap(), refuseJoins = true, refuseWrites = true)
+        val settings = settings(active = "Collectif", configured = listOf("Collectif", newOrg))
+        settings.setFirebaseBootstrapCode("ABCD2345")
+
+        val error = runCatching { create(gateway, settings) }.exceptionOrNull()
+
+        assertNotNull(error)
+        assertTrue(isOrgCreationDenial(error.message), error.message.orEmpty())
+    }
+
     @Test
     fun refusedCreation_pointsToProjectOwners() = runBlocking {
         val gateway = RolesGateway(emptyMap(), refuseWrites = true)
@@ -119,6 +157,7 @@ private class RolesGateway(
     private val roles: Map<String, String>,
     private val failingOrgs: Set<String> = emptySet(),
     private val refuseWrites: Boolean = false,
+    private val refuseJoins: Boolean = false,
 ) : NoOpFirestoreGateway() {
     val writes = mutableListOf<Pair<String, Map<String, Any?>>>()
 
@@ -134,7 +173,10 @@ private class RolesGateway(
     }
 
     override suspend fun upsertDocument(orgId: String, collection: String, docId: String, data: Map<String, Any?>) {
-        if (refuseWrites) throw IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
+        val join = collection == "members" && data["role"] == "member"
+        if (refuseWrites || (refuseJoins && join)) {
+            throw IllegalStateException("PERMISSION_DENIED: Missing or insufficient permissions.")
+        }
         writes += collection to data
     }
 }
