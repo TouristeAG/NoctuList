@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,7 +25,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -57,13 +55,16 @@ import androidx.compose.ui.unit.dp
 import com.eventmanager.app.data.remote.FirebaseEmailDomainPolicy
 import com.eventmanager.app.data.remote.FirebaseTeamActions
 import com.eventmanager.app.data.remote.FirebaseTeamMemberListing
+import com.eventmanager.app.data.remote.MemberRemoval
 import com.eventmanager.app.data.remote.MemberRole
+import com.eventmanager.app.data.remote.createFirestoreGateway
 import com.eventmanager.app.data.remote.removeMemberByEmail
 import com.eventmanager.app.data.remote.setRoleByEmail
 import com.eventmanager.app.resources.*
 import com.eventmanager.app.ui.components.firebaseJoinConfigCode
 import com.eventmanager.app.ui.components.orgHasInvitationCodeOnServer
 import com.eventmanager.app.ui.components.rotateFirebaseInvitationCode
+import com.eventmanager.app.ui.components.settings.certificate.formatCertificateMillis
 import com.eventmanager.app.utils.QRCodeUtils
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -79,6 +80,12 @@ import org.jetbrains.compose.resources.stringResource
 fun SyncTeamPage(b: SyncSettingsBindings, showTitle: Boolean = true) {
     var showAddPerson by remember { mutableStateOf(false) }
     val invitation = remember(b.settingsManager) { InvitationCodeState(b.settingsManager.getFirebaseBootstrapCode()) }
+    val writableOrgId = b.settingsManager.resolveWritableFirebaseOrgId()
+
+    // Read again after every new code, so the date under "Show QR code" follows a removal.
+    LaunchedEffect(writableOrgId, invitation.code, b.isOrgAdmin) {
+        invitation.changedAt = if (b.isOrgAdmin) invitationCodeChangedAtOnServer(b) else null
+    }
 
     SettingsPage(
         showTitle = showTitle,
@@ -86,7 +93,7 @@ fun SyncTeamPage(b: SyncSettingsBindings, showTitle: Boolean = true) {
         subtitle = stringResource(Res.string.sync_team_page_subtitle),
         readOnlyNotice = syncPageNoticeText(b),
     ) {
-        AddPersonBlock(b = b, onOpen = { showAddPerson = true })
+        AddPersonBlock(b = b, codeChangedAt = invitation.changedAt, onOpen = { showAddPerson = true })
         WhoCanJoinBlock(b = b)
         MembersBlock(b = b, invitation = invitation)
     }
@@ -99,14 +106,18 @@ fun SyncTeamPage(b: SyncSettingsBindings, showTitle: Boolean = true) {
 // region Ajouter une personne
 
 @Composable
-private fun AddPersonBlock(b: SyncSettingsBindings, onOpen: () -> Unit) {
+private fun AddPersonBlock(b: SyncSettingsBindings, codeChangedAt: Long?, onOpen: () -> Unit) {
     val title = stringResource(Res.string.sync_team_add_person)
     SettingsBlock(
         title = title,
         help = HelpContent(title = title, body = stringResource(Res.string.firebase_join_qr_body)),
     ) {
         if (b.isOrgAdmin) {
-            SettingsRow(title = stringResource(Res.string.sync_team_show_qr), onClick = onOpen)
+            SettingsRow(
+                title = stringResource(Res.string.sync_team_show_qr),
+                subtitle = codeChangedAt?.let { stringResource(Res.string.sync_team_code_changed_at, formatCertificateMillis(it)) },
+                onClick = onOpen,
+            )
         } else {
             // Only org admins may see the QR: it carries the project secrets and the invitation code.
             SettingsRow(
@@ -127,6 +138,21 @@ private class InvitationCodeState(initialCode: String) {
 
     /** True once the server said the org already has a code that this device does not hold. */
     var orgHasCode by mutableStateOf(false)
+
+    /** When the org's code last changed (`metadata/config.createdAt`), null until read or unknown. */
+    var changedAt by mutableStateOf<Long?>(null)
+}
+
+/** The date of the org's current invitation code, read from the server; null when it cannot be read. */
+private suspend fun invitationCodeChangedAtOnServer(b: SyncSettingsBindings): Long? = try {
+    val org = b.settingsManager.resolveWritableFirebaseOrgId()
+    val gateway = createFirestoreGateway(b.platformContext, b.settingsManager)
+    if (org.isBlank() || !gateway.isAvailable()) null
+    else invitationCodeChangedAt(gateway.getDocumentFromServer(org, "metadata", "config"))
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    null
 }
 
 /**
@@ -170,7 +196,8 @@ private fun ensureInvitation(
 
 /**
  * Replaces the org's invitation code (older QR codes stop working) and keeps [invitation] in step.
- * Callers have already had the user confirm; see [rotateInvitation] and the member removal.
+ * The caller has already had the user confirm; see [rotateInvitation]. A member removal changes
+ * the code itself (removeMemberByEmail).
  */
 private suspend fun replaceInvitationCode(b: SyncSettingsBindings, invitation: InvitationCodeState): Result<String> {
     invitation.busy = true
@@ -505,6 +532,9 @@ private class TeamMembersState {
     /** Shown above the list: a removal went through but the old QR codes could not be disabled. */
     var rotationError by mutableStateOf<String?>(null)
 
+    /** Shown above the list: a removal went through and the invitation code changed. */
+    var notice by mutableStateOf<String?>(null)
+
     /** The load in flight; a new load cancels it so an older result never overwrites a newer one. */
     var job: Job? = null
     var generation = 0
@@ -549,6 +579,7 @@ private fun MembersBlock(b: SyncSettingsBindings, invitation: InvitationCodeStat
     val loadError = stringResource(Res.string.firebase_team_load_error)
     // "%1$s" placeholder kept so the error can be filled in later.
     val rotateFailed = stringResource(Res.string.sync_team_remove_rotate_failed, "%1\$s")
+    val codeChanged = stringResource(Res.string.sync_team_code_changed)
     val writableOrgId = b.settingsManager.resolveWritableFirebaseOrgId()
     val state = remember(writableOrgId) { TeamMembersState() }
     val action = remember(writableOrgId) { MemberActionState() }
@@ -558,15 +589,16 @@ private fun MembersBlock(b: SyncSettingsBindings, invitation: InvitationCodeStat
     }
 
     /** [afterSuccess] runs once [block] succeeded, before the dialog closes and the list reloads. */
-    fun runAction(email: String, afterSuccess: suspend () -> Unit = {}, block: suspend () -> Result<Unit>) {
+    fun <T> runAction(email: String, afterSuccess: suspend (T) -> Unit = {}, block: suspend () -> Result<T>) {
         if (action.busy) return
         action.busy = true
         action.error = null
         state.rotationError = null
+        state.notice = null
         b.scope.launch {
             block().fold(
-                onSuccess = {
-                    afterSuccess()
+                onSuccess = { value ->
+                    afterSuccess(value)
                     action.busy = false
                     action.email = null
                     reloadMembers(b, state, texts, loadError)
@@ -598,6 +630,7 @@ private fun MembersBlock(b: SyncSettingsBindings, invitation: InvitationCodeStat
                 .thenBy { it.email?.lowercase().orEmpty() },
         )
         state.rotationError?.let { MembersMessage(it, isError = true) }
+        state.notice?.let { MembersMessage(it, isError = false) }
         when {
             state.loading && sorted.isEmpty() -> Box(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
@@ -638,16 +671,21 @@ private fun MembersBlock(b: SyncSettingsBindings, invitation: InvitationCodeStat
             onSetRole = { role ->
                 runAction(openEmail) { FirebaseTeamActions.setRoleByEmail(b.platformContext, b.settingsManager, openEmail, role) }
             },
-            onRemove = { rotate ->
+            onRemove = {
                 runAction(
                     openEmail,
-                    afterSuccess = {
-                        // Without a new code the removed device can rejoin with the code it holds.
-                        if (rotate) {
-                            replaceInvitationCode(b, invitation).onFailure {
-                                val detail = mapTeamError(it, texts, email = null, allowedDomains = emptyList())
-                                state.rotationError = rotateFailed.replace("%1\$s", detail)
-                            }
+                    afterSuccess = { removal: MemberRemoval ->
+                        // The removal changed the code (the removed device holds the old one).
+                        val newCode = removal.newCode
+                        if (removal.codeRotated && newCode != null) {
+                            invitation.code = newCode
+                            invitation.orgHasCode = false
+                            state.notice = codeChanged
+                        } else {
+                            val detail = removal.rotationError
+                                ?.let { mapTeamError(it, texts, email = null, allowedDomains = emptyList()) }
+                                .orEmpty()
+                            state.rotationError = rotateFailed.replace("%1\$s", detail)
                         }
                     },
                 ) { FirebaseTeamActions.removeMemberByEmail(b.platformContext, b.settingsManager, openEmail) }
@@ -768,13 +806,12 @@ private fun MemberDialog(
     busy: Boolean,
     error: String?,
     onSetRole: (MemberRole) -> Unit,
-    /** Called with whether to disable the old QR codes once the person is removed. */
-    onRemove: (rotate: Boolean) -> Unit,
+    /** Removes the person; the invitation code changes with it. */
+    onRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var confirmAdmin by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
-    var rotateChecked by remember { mutableStateOf(true) }
 
     SettingsAlertDialog(
         onDismissRequest = onDismiss,
@@ -805,10 +842,7 @@ private fun MemberDialog(
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
                 TextButton(
-                    onClick = {
-                        rotateChecked = true
-                        confirmRemove = true
-                    },
+                    onClick = { confirmRemove = true },
                     enabled = !busy,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text(stringResource(Res.string.sync_team_remove)) }
@@ -839,39 +873,12 @@ private fun MemberDialog(
         SettingsAlertDialog(
             onDismissRequest = { confirmRemove = false },
             title = { Text(stringResource(Res.string.sync_team_remove_title, email)) },
-            text = {
-                val forced = removalRotationForced(isAdmin)
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(Res.string.sync_team_remove_body))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = forced || rotateChecked,
-                                enabled = !forced,
-                                role = Role.Checkbox,
-                                onValueChange = { rotateChecked = it },
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = forced || rotateChecked, onCheckedChange = null, enabled = !forced)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(Res.string.sync_team_remove_also_rotate), style = MaterialTheme.typography.bodyLarge)
-                    }
-                    if (forced) {
-                        Text(
-                            stringResource(Res.string.sync_team_remove_rotate_admin),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            },
+            text = { Text(stringResource(Res.string.sync_team_remove_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         confirmRemove = false
-                        onRemove(rotateAfterRemoval(boxChecked = rotateChecked, memberIsAdmin = isAdmin))
+                        onRemove()
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text(stringResource(Res.string.remove)) }

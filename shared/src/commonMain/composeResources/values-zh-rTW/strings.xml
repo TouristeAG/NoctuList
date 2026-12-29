@@ -123,6 +123,7 @@
     <string name="install_update">安裝更新</string>
     <string name="download_error_title">下載失敗</string>
     <string name="download_error_message">無法下載更新：%1$s</string>
+    <string name="update_verification_failed">檔案未通過安全檢查，已被刪除。請從 %1$s 下載 NoctuList（%2$s）</string>
 
     <!-- Language Settings -->
     <string name="language_title">語言</string>
@@ -794,6 +795,7 @@
     <string name="email_site_no_answer">網站沒有回應。請檢查入口網站伺服器是否已部署，或使用 Gmail 登入。</string>
     <string name="email_site_too_large">此郵件太大，無法透過網站傳送。請關閉標誌或電子錢包卡，或使用 Gmail 登入。</string>
     <string name="email_site_rejected">網站無法傳送此郵件。請檢查地址和協會的 Gmail 帳戶。</string>
+    <string name="email_site_rate">網站目前傳送的郵件過多。請一小時後再試。</string>
     <string name="email_no_email_title">無電子郵件地址</string>
     <string name="email_no_email_message">此志工沒有電子郵件地址。請先新增一個。</string>
     <string name="email_no_email_guest_staff_message">此賓客沒有存檔的電子郵件地址。須由管理員新增後，才能從此畫面傳送 QR 碼。</string>
@@ -1057,6 +1059,7 @@
     <string name="sync_advice_authentication">• 檢查您的服務帳戶金鑰檔案\n• 確認金鑰已在設定中上傳\n• 如需要請重新上傳金鑰</string>
     <string name="sync_advice_permission">• 與服務帳戶電子郵件共享您的試算表\n• 授予服務帳戶編輯者權限\n• 在金鑰檔案中檢查帳戶電子郵件</string>
     <string name="sync_advice_firebase_permission">• 在 Firebase 設定中使用 Google 登入（每台裝置使用同一帳號）\n• 每個 org 都需要 Firestore 中的 `orgs/{orgId}/members/{your-uid}` — 切換時會自動建立新 org\n• 若 org 已存在，請管理員邀請您或使用邀請碼\n• 請從應用內教學發佈最新的 firestore.rules</string>
+    <string name="sync_advice_org_creation">• 要建立組織，此 Google 帳號必須是本專案另一個組織的管理員，或已登記為專案擁有者（設定，Firebase 設定指南，專案擁有者）\n• 如果該組織已存在，請用其某台管理員裝置上的 QR 碼加入</string>
     <string name="sync_advice_network">• 檢查您的網路連線\n• 確認Wi-Fi或行動數據已啟用\n• 連線穩定後再試\n• 確保未開啟飛航模式</string>
     <string name="sync_advice_not_found">• 在設定中檢查試算表ID\n• 確認工作表名稱存在\n• 確保試算表可存取</string>
     <string name="sync_advice_generic">• 再次嘗試同步\n• 檢查您的Google試算表設定\n• 前往設定以驗證您的配置</string>
@@ -2023,7 +2026,7 @@
     <string name="portal_signup_link_title">註冊表單</string>
     <string name="portal_signup_link_body">將此一次性連結傳送給新志工，7 天內有效。對方送出後，其資料會立即顯示在這裡。</string>
     <string name="portal_signup_link_creating">正在建立連結…</string>
-    <string name="portal_signup_link_failed">無法建立連結。請檢查網路連線，並確認最新規則已發布（Firebase 設定頁面，第 4 步）。</string>
+    <string name="portal_signup_link_failed">無法建立連結。請檢查網路連線，並確認最新規則已發布（Firebase 設定頁面，第 5 步）。</string>
     <string name="portal_signup_link_waiting">等待註冊…</string>
     <string name="portal_signup_link_received">已收到註冊，正在新增志工…</string>
     <string name="portal_signup_link_done">新志工已新增。</string>
@@ -2076,6 +2079,8 @@
     <string name="setup_step_project_purpose">選擇您的 Firebase 專案，或輸入新的專案 ID 來建立。</string>
     <string name="setup_step_database_title">建立資料庫</string>
     <string name="setup_step_database_purpose">選擇資料存放位置。蘇黎世會把資料保存在瑞士。</string>
+    <string name="setup_step_owners_title">專案擁有者</string>
+    <string name="setup_step_owners_purpose">列出可以建立組織的 Google 帳號：在這裡登入的帳號和應用程式使用的帳號。</string>
     <string name="setup_step_rules_title">發布安全規則</string>
     <string name="setup_step_rules_purpose">規則用來保護資料。應用程式會為您發布最新規則。</string>
     <string name="setup_step_providers_title">開啟登入方式</string>
@@ -2116,6 +2121,7 @@
     <string name="setup_manual_login">瀏覽器會開啟。請選擇擁有協會 Firebase 專案的 Google 帳戶。</string>
     <string name="setup_manual_project">使用現有專案，或在 https://console.firebase.google.com（Add project）中新建，或使用這條指令（替換 ID：小寫字母、數字和連字號）。然後在 NoctuList 設定 → 同步 → 連線 中輸入專案 ID。</string>
     <string name="setup_manual_database">Firebase 控制台 → Build → Firestore Database → Create database。選擇 production 模式和位置：europe-west6（蘇黎世）會把資料保存在瑞士。或使用這條指令。</string>
+    <string name="setup_manual_owners">Firebase 控制台，Build，Firestore Database，資料。新增名為 projectConfig 的集合，其中包含名為 owners 的文件。新增類型為 array 的欄位 emails，每個可以建立組織的 Google 地址作為一個文字值，全部小寫。只有這些地址，以及現有組織的管理員，才能建立組織。</string>
     <string name="setup_manual_rules">Firebase 控制台 → Firestore Database → Rules。全選，貼上規則（下方按鈕），然後發布。每次 NoctuList 更新後都要重新發布。</string>
     <string name="setup_manual_providers">Firebase 控制台 → Authentication → Sign-in method。開啟 Google。如果使用NoctuSpace，也開啟 Email/Password，並保持「Email link」關閉。</string>
     <string name="setup_manual_connect">1. 這條指令會顯示網頁設定（apiKey、appId、projectId）。把它們貼到 NoctuList 設定 → 同步 → 連線。還沒有網頁應用程式？先在 Project settings → General → Your apps 中新增一個 Web 應用程式。\n2. Google Cloud Console → APIs &amp; Services → Credentials → OAuth 2.0 Client IDs → Web 用戶端：把它的 Client ID 和 Client secret 複製到 NoctuList。\n3. 在 設定 → 同步 → 連線 中用 Google 登入。</string>
@@ -2230,10 +2236,10 @@
     <string name="sync_team_make_admin_action">設為管理員</string>
     <string name="sync_team_remove">從團隊中移除</string>
     <string name="sync_team_remove_title">將 %1$s 從團隊中移除？</string>
-    <string name="sync_team_remove_body">此人將無法再存取資料。如果不停用舊 QR 碼，其裝置可以用已有的代碼重新加入團隊。</string>
-    <string name="sync_team_remove_also_rotate">同時停用舊 QR 碼</string>
-    <string name="sync_team_remove_rotate_admin">管理員必須停用，因為其裝置會保留邀請碼。</string>
+    <string name="sync_team_remove_body">此人將無法再存取資料。邀請碼也會更換：舊 QR 碼和已傳送的邀請將無法再使用。</string>
     <string name="sync_team_remove_rotate_failed">已移除此人，但舊 QR 碼未能停用。請在「新增人員」中操作。錯誤：%1$s</string>
+    <string name="sync_team_code_changed">邀請碼已更換：舊 QR 碼和已傳送的邀請已無法使用。</string>
+    <string name="sync_team_code_changed_at">邀請碼更換於 %1$s</string>
     <string name="sync_team_domains_publish_failed">無法為團隊儲存這些網域。錯誤：%1$s</string>
     <string name="sync_team_error_not_found">此人已不在團隊中。請重新整理清單。</string>
     <string name="sync_team_error_ambiguous">團隊中有多個帳號使用此地址。請在 Firebase 主控台中修改。</string>

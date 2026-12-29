@@ -124,6 +124,7 @@
     <string name="install_update">Installer renovatio</string>
     <string name="download_error_title">Download defecit</string>
     <string name="download_error_message">Non update download: %1$s</string>
+    <string name="update_verification_failed">fasciculus probationem securitatis non superavit et deletus est. Deprome NoctuList ex %1$s (%2$s)</string>
 
     <!-- Language Settings -->
     <string name="language_title">Lingua</string>
@@ -934,6 +935,7 @@
     <string name="email_site_no_answer">Situs non respondit. Inspice num server portae paratus sit, aut per Gmail intra.</string>
     <string name="email_site_too_large">Haec epistula nimis magna est ut per situm eat. Signum aut tesseram Wallet remove, aut per Gmail intra.</string>
     <string name="email_site_rejected">Situs hanc epistulam mittere non potuit. Inscriptionem et rationem Gmail societatis inspice.</string>
+    <string name="email_site_rate">Nimis multae epistulae a situ nunc missae sunt. Post horam iterum tempta.</string>
     <string name="email_no_email_title">Nulla Email Address</string>
     <string name="email_no_email_message">Haec voluntarius n'a pasde adresse email. Quaeso en ajouterde abord.</string>
     <string name="email_no_email_guest_staff_message">Haec hospese n'a pasde adresse e-mail servatume. Une administrateurrice doit en ajouter avantenvoi ex QR ex cet tabula.</string>
@@ -1197,6 +1199,7 @@
     <string name="sync_advice_authentication">• Reprehendo vestri muneris ratio clavem lima\n• Vide key quod in Occasus downloaded\n• Recharge clavis, si opus est</string>
     <string name="sync_advice_permission">• Share your spreadsheet cum servitio propter inscriptio\n• dona Editor aditus ad rationem muneris\n• Reprehendo rationem inscriptio in key lima</string>
     <string name="sync_advice_firebase_permission">• Sign in cum Google in optionibus Firebase (eadem ratio in omni instrumento)\n• Quaeque org eget `orgs/{orgId}/members/{your-uid}` in Firestore — mutatio novas orgs automatice creat\n• Si org iam existit, pete admin ut te invitet vel utere codice invitationis\n• Publica recentissimas firestore.rules ex tutorial in app</string>
+    <string name="sync_advice_org_creation">• Ut organisationem condas, haec ratio Google administrator alius organisationis huius projecti esse debet, aut inter dominos projecti scripta (Optiones, Dux configurationis Firebase, Domini projecti)\n• Si organisatio iam exstat, ei te adiunge codice QR alicuius instrumenti administratoris</string>
     <string name="sync_advice_network">• Reprehendo vestri conexio\n• Reprehendo quod Wi-FI seu mobile data est on\n• Conare iterum cum nexu stabilis\n• Vide Vivamus modus est off</string>
     <string name="sync_advice_not_found">• Reprehendo in spreadsheet id est in Occasus\n• sheet Quin nomina quae sunt\n• Vide in spreadsheet est facilis</string>
     <string name="sync_advice_generic">• Try syncing iterum\n• Reprehendo vestri Google rudentis occasus\n• Visit Occasus ut reprehendo tuum configuratione</string>
@@ -2028,7 +2031,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="portal_signup_link_title">Formula inscriptionis</string>
     <string name="portal_signup_link_body">Hunc nexum semel utendum novo voluntario mitte. Septem dies valet. Profilum hic apparet simul ac miserit.</string>
     <string name="portal_signup_link_creating">Nexus creatur…</string>
-    <string name="portal_signup_link_failed">Nexus creari non potuit. Conexionem inspice et regulas novissimas divulgatas esse (pagina configurationis Firebase, gradus 4).</string>
+    <string name="portal_signup_link_failed">Nexus creari non potuit. Conexionem inspice et regulas novissimas divulgatas esse (pagina configurationis Firebase, gradus 5).</string>
     <string name="portal_signup_link_waiting">Inscriptionem exspectamus…</string>
     <string name="portal_signup_link_received">Inscriptio accepta. Voluntarius additur…</string>
     <string name="portal_signup_link_done">Novus voluntarius additus est.</string>
@@ -2081,6 +2084,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="setup_step_project_purpose">Projectum Firebase elige, aut novum ID scribe ut novum crees.</string>
     <string name="setup_step_database_title">Basim datorum crea</string>
     <string name="setup_step_database_purpose">Elige ubi data serventur. Turicum ea in Helvetia servat.</string>
+    <string name="setup_step_owners_title">Domini projecti</string>
+    <string name="setup_step_owners_purpose">Rationes Google scribit quae organisationem condere possunt: eam quae hic intravit et eam quam app adhibet.</string>
     <string name="setup_step_rules_title">Regulas securitatis divulga</string>
     <string name="setup_step_rules_purpose">Data tuentur. Applicatio regulas novissimas pro te divulgat.</string>
     <string name="setup_step_providers_title">Aditum accende</string>
@@ -2121,6 +2126,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="setup_manual_login">Navigatrum aperitur. Rationem Google elige quae projectum Firebase societatis possidet.</string>
     <string name="setup_manual_project">Projectum exstans adhibe, aut novum crea in https://console.firebase.google.com (Add project), aut hoc iusso (ID muta: litterae minusculae, numeri, lineolae). Deinde ID projecti in Optiones, Synchronizatio, Conexio scribe.</string>
     <string name="setup_manual_database">Firebase Console, Build, Firestore Database, Create database. Modum production et locum elige: europe-west6 (Turicum) data in Helvetia servat. Aut hoc iussum adhibe.</string>
+    <string name="setup_manual_owners">Firebase Console, Build, Firestore Database, Data. Collectionem projectConfig nomine cum documento owners crea. Campum emails generis array adde, cum uno valore textus pro quaque inscriptione Google quae organisationem condere potest, litteris minusculis. Solae hae inscriptiones, et administratores organisationis exstantis, novam condere possunt.</string>
     <string name="setup_manual_rules">Firebase Console, Firestore Database, Rules. Omnia selige, regulas insere (globulus infra), deinde Publish. Post quamque renovationem NoctuList iterum fac.</string>
     <string name="setup_manual_providers">Firebase Console, Authentication, Sign-in method. Google accende. Si NoctuSpace adhibes, etiam Email/Password accende et «Email link» exstinctum relinque.</string>
     <string name="setup_manual_connect">1. Hoc iussum configurationem web ostendit (apiKey, appId, projectId). Eam in Optiones, Synchronizatio, Conexio insere. Nulla adhuc applicatio web? Project settings, General, Your apps, primum Web app adde.\n2. Google Cloud Console, APIs &amp; Services, Credentials, OAuth 2.0 Client IDs, Web client: ID clientis et secretum in NoctuList copia.\n3. In Optiones, Synchronizatio, Conexio per Google intra.</string>
@@ -2235,10 +2241,10 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="sync_team_make_admin_action">Administratorem fac</string>
     <string name="sync_team_remove">E turma remove</string>
     <string name="sync_team_remove_title">%1$s e turma removere?</string>
-    <string name="sync_team_remove_body">Haec persona aditum ad data amittet. Nisi veteres QR exstinguis, eius instrumentum cum codice quem iam habet turmae iterum se adiungere potest.</string>
-    <string name="sync_team_remove_also_rotate">Veteres QR quoque exstingue</string>
-    <string name="sync_team_remove_rotate_admin">Administratori necessarium, nam eius instrumentum codicem invitationis servat.</string>
+    <string name="sync_team_remove_body">Haec persona aditum ad data amittet. Codex invitationis quoque mutatur: veteres QR et invitationes iam missae non iam valebunt.</string>
     <string name="sync_team_remove_rotate_failed">Persona remota est, sed veteres QR non exstincti sunt. Fac hoc ex Personam adde. Error: %1$s</string>
+    <string name="sync_team_code_changed">Codex invitationis mutatus est: veteres QR et invitationes iam missae non iam valent.</string>
+    <string name="sync_team_code_changed_at">Codex invitationis mutatus die %1$s</string>
     <string name="sync_team_domains_publish_failed">Dominia pro turma servari non potuerunt. Error: %1$s</string>
     <string name="sync_team_error_not_found">Haec persona iam in turma non est. Indicem renova.</string>
     <string name="sync_team_error_ambiguous">Plures rationes turmae hac inscriptione utuntur. Eas in console Firebase muta.</string>

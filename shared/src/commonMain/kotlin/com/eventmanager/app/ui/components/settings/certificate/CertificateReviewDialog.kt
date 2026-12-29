@@ -151,6 +151,8 @@ internal fun reasonText(reason: String): String = when (reason) {
     "INVALID" -> stringResource(Res.string.certificate_reason_invalid)
     "NO_ACCESS" -> stringResource(Res.string.certificate_reason_no_access)
     "NO_EMAIL" -> stringResource(Res.string.certificate_reason_no_email)
+    // The project-wide mail cap of the Cloud Functions is reached.
+    "RATE" -> stringResource(Res.string.email_site_rate)
     else -> stringResource(Res.string.certificate_reason_send_failed)
 }
 

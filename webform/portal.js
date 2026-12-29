@@ -1315,7 +1315,7 @@ function accountTile() {
     } else if (r?.status === "DONE" && millisOf(r.requestedAt) > Date.now() - 15 * 60_000) {
       notes.append(el("p", { class: "success", text: t("qrSent") }));
     } else if (r?.status === "REJECTED" && millisOf(r.requestedAt) > Date.now() - 86_400_000) {
-      notes.append(el("p", { class: "error", text: t("qrRejected") }));
+      notes.append(el("p", { class: "error", text: t(r.reason === "RATE" ? "mailRate" : "qrRejected") }));
     }
     if (cooldown > 0 && !waiting) notes.append(el("p", { class: "small-note", text: t("qrWait", { n: cooldown }) }));
     if (notes.childNodes.length) list.append(notes);
@@ -2980,6 +2980,8 @@ const CERTIFICATE_REASONS = {
   NO_EMAIL: "certReasonNoEmail",
   NOTHING_TO_CERTIFY: "certReasonNothing",
   SEND_FAILED: "certReasonSendFailed",
+  // The project-wide mail cap is reached (Cloud Functions MAIL_PER_HOUR, MAIL_PER_DAY).
+  RATE: "mailRate",
   INVALID: "certReasonInvalid",
 };
 

@@ -65,14 +65,28 @@ fun firebaseMigrationAdminDenialMessage(orgId: String, probe: MembershipProbe): 
                 "Rules — publishing needs Owner, Editor or Firebase Rules Admin on the Google " +
                 "Cloud project — and check that your Google account domain is in the " +
                 "organization's allowed email domains."
-        else ->
-            "Organization \"$orgId\" already exists in Firestore and was set up by another " +
-                "account, so this one cannot claim admin. Migrate from the account that created " +
-                "it, or ask that account to promote you in Admin → Firebase team first."
+        else -> firebaseOrgCreationDenialMessage(orgId)
     }
+
+/** Where the refusal below sends the user; also how the error dialog recognises it. */
+internal const val ORG_CREATION_OWNERS_STEP = "Settings, Firebase setup guide, Project owners"
+
+/**
+ * Why a new organization could not be created (rules 30). The first admin of an org must be an
+ * admin of another org of the project, or an address listed in `projectConfig/owners`. The org may
+ * also exist already, set up by another account: then this account cannot claim admin there.
+ */
+fun firebaseOrgCreationDenialMessage(orgId: String): String =
+    "Organization \"$orgId\" could not be created. To create an organization, this account must " +
+        "be an admin of another organization of this project, or its address must be listed as a " +
+        "project owner ($ORG_CREATION_OWNERS_STEP). If the organization already exists, join it " +
+        "with the QR code of one of its admin devices, or ask one of its admins to add you."
+
+fun isOrgCreationDenial(message: String?): Boolean =
+    message?.contains(ORG_CREATION_OWNERS_STEP) == true
 
 /**
  * Rules revision this build expects to be published. Must match `NOCTULIST_RULES_VERSION` in
  * [firebase/firestore.rules] — a mismatch is the most common cause of PERMISSION_DENIED.
  */
-const val NOCTULIST_FIRESTORE_RULES_VERSION: Int = 29
+const val NOCTULIST_FIRESTORE_RULES_VERSION: Int = 30

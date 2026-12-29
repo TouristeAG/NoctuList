@@ -85,7 +85,7 @@ class SiteWorkspace(
         require(if (workspace) SetupValidators.gmail(sa) else sa.isEmpty() || SetupValidators.gmail(sa)) { "invalid service account" }
         val file = dir.resolve("functions/.env.$projectId")
         file.parentFile.mkdirs()
-        file.writeText("GMAIL_USER=$gmailUser\nREGION=$region\nMAIL_MODE=${mode.param}\nMAIL_FROM=$from\nMAIL_SA=$sa\n")
+        file.writeText("GMAIL_USER=$gmailUser\nREGION=$region\nMAIL_MODE=${mode.param}\nMAIL_FROM=$from\nMAIL_SA=$sa\nMAIL_PER_HOUR=100\nMAIL_PER_DAY=400\n")
     }
 
     private companion object {

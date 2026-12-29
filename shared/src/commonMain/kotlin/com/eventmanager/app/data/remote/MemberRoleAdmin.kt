@@ -2,7 +2,7 @@ package com.eventmanager.app.data.remote
 
 import com.eventmanager.app.data.security.crypto.BootstrapCodeHash
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.random.Random
+import java.security.SecureRandom
 
 /**
  * Admin-only helper to invite / assign org member roles in Firestore.
@@ -17,6 +17,7 @@ object MemberRoleAdmin {
         email: String?,
         allowedEmailDomains: List<String> = emptyList(),
         bootstrapCode: String? = null,
+        sourceOrgId: String? = null,
     ) {
         if (orgId.isBlank() || uid.isBlank()) return
         if (!FirebaseEmailDomainPolicy.isEmailAllowed(email, allowedEmailDomains)) {
@@ -32,6 +33,10 @@ object MemberRoleAdmin {
         email?.trim()?.takeIf { it.isNotBlank() }?.let { memberData["email"] = it }
         bootstrapCode?.takeIf { it.isNotBlank() }?.let {
             memberData["bootstrapCode"] = BootstrapCodeHash.hash(it)
+        }
+        // Rules 30: the first admin of a new org names an org where this account is already admin.
+        sourceOrgId?.trim()?.takeIf { it.isNotBlank() && it != orgId }?.let {
+            memberData["sourceOrgId"] = it
         }
         gateway.upsertDocument(orgId, "members", uid, memberData)
         if (role == MemberRole.ADMIN && bootstrapCode != null) {
@@ -92,24 +97,40 @@ object MemberRoleAdmin {
         println("Firebase team: assign succeeded for $memberUid")
     }
 
-    /** First org setup (wizard / migration): admin + metadata with join bootstrap code. */
+    /**
+     * First org setup (wizard / migration / new org): admin + metadata with join bootstrap code.
+     *
+     * The rules accept it only from an admin of [sourceOrgId] (another org of the project) or from
+     * an address listed in `projectConfig/owners`. A refusal comes back with that explanation.
+     */
     suspend fun bootstrapOrgAdmin(
         gateway: FirestoreGateway,
         orgId: String,
         uid: String,
         email: String?,
         allowedEmailDomains: List<String> = emptyList(),
+        sourceOrgId: String? = null,
     ): String {
         val code = generateBootstrapCode()
-        upsertMember(
-            gateway = gateway,
-            orgId = orgId,
-            uid = uid,
-            role = MemberRole.ADMIN,
-            email = email,
-            allowedEmailDomains = allowedEmailDomains,
-            bootstrapCode = BootstrapCodeHash.hash(code),
-        )
+        try {
+            upsertMember(
+                gateway = gateway,
+                orgId = orgId,
+                uid = uid,
+                role = MemberRole.ADMIN,
+                email = email,
+                allowedEmailDomains = allowedEmailDomains,
+                bootstrapCode = BootstrapCodeHash.hash(code),
+                sourceOrgId = sourceOrgId,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (isFirestorePermissionDenied(e)) {
+                throw IllegalStateException(firebaseOrgCreationDenialMessage(orgId), e)
+            }
+            throw e
+        }
         return code
     }
 
@@ -186,9 +207,12 @@ object MemberRoleAdmin {
         return code
     }
 
+    private val codeRandom = SecureRandom()
+
+    /** 8 characters without 0/O/1/I, from the system's secure random source. */
     fun generateBootstrapCode(): String {
         val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        return (1..8).map { alphabet[Random.nextInt(alphabet.length)] }.joinToString("")
+        return (1..8).map { alphabet[codeRandom.nextInt(alphabet.length)] }.joinToString("")
     }
 
     /**

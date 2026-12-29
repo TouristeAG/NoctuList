@@ -41,6 +41,21 @@ class GoogleOpsTest {
     }
 
     @Test
+    fun setProjectOwnersSendsLowerCasedAddressesAndValidates() = runBlocking {
+        val runner = FakeProcessRunner { ok("""{"changed":true,"emails":["a@b.ch","c@d.org"]}""") }
+        val o = ops(runner)
+        assertTrue(o.setProjectOwners(pid, listOf("A@B.ch", "c@d.org")))
+        assertEquals(
+            listOf(tools.node.path, helper.path, libDir, "set-project-owners", "--project", pid, "--emails", "a@b.ch,c@d.org"),
+            runner.calls.single(),
+        )
+        assertFailsWith<IllegalArgumentException> { o.setProjectOwners(pid, listOf("x; rm -rf /")) }
+        assertFailsWith<IllegalArgumentException> { o.setProjectOwners(pid, listOf("a@b.ch,c@d.org")) }
+        assertFailsWith<IllegalArgumentException> { o.setProjectOwners(pid, emptyList()) }
+        assertEquals(1, runner.calls.size)
+    }
+
+    @Test
     fun invalidArgumentsNeverReachTheCommandLine() = runBlocking {
         val runner = FakeProcessRunner { ok("{}") }
         val o = ops(runner)

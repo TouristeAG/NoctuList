@@ -652,6 +652,7 @@
     <string name="email_site_no_answer">网站没有响应。请检查门户服务器是否已部署，或使用 Gmail 登录。</string>
     <string name="email_site_too_large">此邮件太大，无法通过网站发送。请关闭标志或电子钱包卡，或使用 Gmail 登录。</string>
     <string name="email_site_rejected">网站无法发送此邮件。请检查地址和协会的 Gmail 帐户。</string>
+    <string name="email_site_rate">网站目前发送的邮件过多。请一小时后再试。</string>
     <string name="email_no_email_title">无电子邮件地址</string>
     <string name="email_no_email_message">此志愿者没有电子邮件地址。请先添加一个。</string>
     <string name="email_no_email_guest_staff_message">此来宾没有存档的电子邮件地址。须由管理员添加后，才能从此界面发送二维码。</string>

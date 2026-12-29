@@ -535,6 +535,10 @@ fun SyncErrorDialog(
  */
 private fun getErrorAdviceResId(errorMessage: String): StringResource {
     return when {
+        // Before "permission": this refusal has its own way out (project owners, or join with a QR code).
+        com.eventmanager.app.data.remote.isOrgCreationDenial(errorMessage) -> {
+            Res.string.sync_advice_org_creation
+        }
         errorMessage.contains("429", ignoreCase = true) || 
         errorMessage.contains("rate limit", ignoreCase = true) ||
         errorMessage.contains("Rate limit", ignoreCase = true) -> {

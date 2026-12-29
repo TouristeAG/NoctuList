@@ -9,7 +9,7 @@ import { FieldValue, type DocumentReference, type Firestore } from "firebase-adm
 import { associationName, STATUS_PROCESSING, stringOf } from "./common";
 import { parseTemplate, type ResolvedParagraph } from "./certificate";
 import { renderCertificatePdf } from "./certificatePdf";
-import { buildCertificateMail, certificateFileName, isCapture, logoBytes, safeRecipient, sendMail, type MailTransport } from "./mail";
+import { buildCertificateMail, certificateFileName, isCapture, logoBytes, RATE_FAILURE, safeRecipient, sendMail, type MailTransport, type SendResult } from "./mail";
 import { isOwner } from "./requests";
 import { kotlinTrim } from "./validate";
 
@@ -81,7 +81,11 @@ export function parseApproval(raw: unknown): Approval | null {
   return null;
 }
 
-type Reason = "INVALID" | "NO_ACCESS" | "NO_EMAIL" | "SEND_FAILED";
+/** RATE: the project-wide mail cap is reached; the certificate can be sent again later. */
+type Reason = "INVALID" | "NO_ACCESS" | "NO_EMAIL" | "SEND_FAILED" | "RATE";
+
+const NOT_SENT: SendResult = { sent: false, failure: "" };
+const failureReason = (result: SendResult): Reason => (result.failure === RATE_FAILURE ? "RATE" : "SEND_FAILED");
 
 const DEFAULT_MAIL: Record<string, { subject: string; body: string }> = {
   fr: { subject: "Ton attestation de bénévolat", body: "Bonjour {firstName}, voici ton attestation de bénévolat pour {association}. Elle est jointe à cet e-mail." },
@@ -112,7 +116,7 @@ async function renderAndSend(
   to: string,
   firstName: string,
   lastName: string,
-): Promise<boolean> {
+): Promise<SendResult> {
   const published = (await db.doc(`orgs/${orgId}/portalMail/certificate`).get()).data();
   const rawTemplate = published?.template;
   const template = rawTemplate !== null && typeof rawTemplate === "object" ? parseTemplate(rawTemplate) : null;
@@ -134,7 +138,7 @@ async function renderAndSend(
     });
   } catch (e) {
     logger.error("certificate not rendered", { reason: "RENDER_FAILED", code: errorCode(e) });
-    return false;
+    return NOT_SENT;
   }
   if (isCapture()) {
     // Emulator tests only (same gate as the mail capture): what was handed to the renderer, since
@@ -154,7 +158,7 @@ async function renderAndSend(
     fileName: certificateFileName(firstName, lastName, language),
     logoPng,
   });
-  return (await sendMail(message, mail)).sent;
+  return sendMail(message, mail);
 }
 
 /** Handles the creation of `orgs/{orgId}/certificateApprovals/{approvalId}`. */
@@ -192,13 +196,13 @@ async function sendDirect(db: Firestore, mail: MailTransport, orgId: string, ref
   if (approval === null || approval.kind !== "DIRECT") return fail("INVALID");
   const to = safeRecipient(kotlinTrim(approval.email));
   if (to === null) return fail("NO_EMAIL");
-  let sent = false;
+  let result = NOT_SENT;
   try {
-    sent = await renderAndSend(db, mail, orgId, approval, to, approval.firstName, approval.lastName);
+    result = await renderAndSend(db, mail, orgId, approval, to, approval.firstName, approval.lastName);
   } catch (e) {
     logger.error("certificate not sent", { orgId, reason: "SEND_FAILED", code: errorCode(e) });
   }
-  if (!sent) return fail("SEND_FAILED");
+  if (!result.sent) return fail(failureReason(result));
   await ref.delete();
 }
 
@@ -249,13 +253,13 @@ async function sendForRequest(
     if (owner === undefined) return back("NO_ACCESS");
     const to = safeRecipient(kotlinTrim(stringOf(owner.get("email"))));
     if (to === null) return back("NO_EMAIL");
-    let sent = false;
+    let result = NOT_SENT;
     try {
-      sent = await renderAndSend(db, mail, orgId, approval, to, stringOf(owner.get("name")), stringOf(owner.get("lastNameAbbreviation")));
+      result = await renderAndSend(db, mail, orgId, approval, to, stringOf(owner.get("name")), stringOf(owner.get("lastNameAbbreviation")));
     } catch (e) {
       logger.error("certificate not sent", { orgId, uid, reason: "SEND_FAILED", code: errorCode(e) });
     }
-    if (!sent) return back("SEND_FAILED");
+    if (!result.sent) return back(failureReason(result));
     logger.info("certificate sent", { orgId, uid, type: "REQUEST" });
     await requestRef.update({ status: "DONE", reason: "", processedAt: Date.now(), approvalId: FieldValue.delete() });
   } finally {

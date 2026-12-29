@@ -1,15 +1,16 @@
 rules_version = '2';
-// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 29
+// NoctuList Firestore rules — NOCTULIST_RULES_VERSION = 30
 // Republish this exact file in Firebase Console → Firestore → Rules after every app update,
 // otherwise members that already exist cannot re-join their organization.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Team devices sign in with Google. Volunteer-portal accounts (e-mail + password) must never
-    // count as signed-in staff: they cannot join, bootstrap or read an organization.
+    // Team devices sign in with Google, and only a Google session counts as signed-in staff.
+    // Volunteer-portal accounts (e-mail + password), anonymous, phone or custom-token sessions cannot
+    // join, bootstrap or read an organization.
     function isSignedIn() {
       return request.auth != null
-        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password';
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'google.com';
     }
 
     function isPasswordAccount() {
@@ -173,6 +174,26 @@ service cloud.firestore {
       return isMember(orgId) && memberRole(orgId) == 'admin';
     }
 
+    // The project owner lists, in projectConfig/owners.emails (lower case), the Google addresses that
+    // may create an organization from scratch. Clients can neither read nor write that document.
+    function ownerListed() {
+      return request.auth.token.email is string
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/projectConfig/owners)
+        && request.auth.token.email.lower()
+             in get(/databases/$(database)/documents/projectConfig/owners).data.emails;
+    }
+
+    // Who may write the first admin of a new organization: an admin of another organization of
+    // the project, named in sourceOrgId (adding an organization from the app), or a listed owner.
+    function orgCreatorAllowed(orgId) {
+      return (request.resource.data.get('sourceOrgId', null) is string
+          && request.resource.data.sourceOrgId.size() > 0
+          && request.resource.data.sourceOrgId != orgId
+          && isOrgAdmin(request.resource.data.sourceOrgId))
+        || ownerListed();
+    }
+
     function isAdminOrMember(orgId) {
       return isMember(orgId) && memberRole(orgId) in ['admin', 'member'];
     }
@@ -317,8 +338,38 @@ service cloud.firestore {
         (value is string && value.matches('^-?[0-9]+([.][0-9]+)?$') ? float(value) : 0.0);
     }
 
-    function isAdminFieldUnchanged() {
-      return !('isAdmin' in request.resource.data.diff(resource.data).affectedKeys());
+    // What the app reads as an admin flag (FirestoreChangeApplier.boolOf): true, "true" in any case,
+    // or a non-zero number. Anything else, a missing field included, is not admin.
+    function truthyFlag(value) {
+      return value == true
+        || (value is string && value.lower() == 'true')
+        || (value is number && value != 0);
+    }
+
+    // The app also reads a profile from its "json" envelope, where a top-level field wins only when
+    // it is present. The rules cannot look inside the envelope, so a write that carries one must also
+    // carry the top-level flag. Every app version with Firebase writes both.
+    function adminFlagIsTopLevel() {
+      return !('json' in request.resource.data) || ('isAdmin' in request.resource.data);
+    }
+
+    // A non-admin device may create a profile only without admin rights.
+    function createsNoAdmin() {
+      return adminFlagIsTopLevel()
+        && !truthyFlag(request.resource.data.get('isAdmin', false));
+    }
+
+    // A non-admin device may save a profile only with the admin rights it already had. Only the value
+    // the app reads counts: an old profile without the flag, or with "false", may be saved with false.
+    function isAdminFlagKept() {
+      return adminFlagIsTopLevel()
+        && truthyFlag(resource.data.get('isAdmin', false))
+          == truthyFlag(request.resource.data.get('isAdmin', false));
+    }
+
+    // Project-wide settings: written with the project owner's rights only (setup helper, console).
+    match /projectConfig/{docId} {
+      allow read, write: if false;
     }
 
     match /orgs/{orgId}/metadata/{docId} {
@@ -344,7 +395,8 @@ service cloud.firestore {
           // self-promote to admin, even without an existing member doc.
           (request.auth.uid == uid
             && request.resource.data.role == 'admin'
-            && !exists(configPath(orgId)))
+            && !exists(configPath(orgId))
+            && orgCreatorAllowed(orgId))
           || (request.auth.uid == uid
             && legacyMemberRole(request.resource.data.role)
             && configBootstrapSecret(orgId).size() > 0
@@ -405,9 +457,9 @@ service cloud.firestore {
     match /orgs/{orgId}/guests/{docId} {
       allow read: if isMember(orgId);
       allow create: if isMember(orgId)
-        && (isOrgAdmin(orgId) || request.resource.data.isAdmin != true);
+        && (isOrgAdmin(orgId) || createsNoAdmin());
       allow update: if isMember(orgId)
-        && (isOrgAdmin(orgId) || isAdminFieldUnchanged());
+        && (isOrgAdmin(orgId) || isAdminFlagKept());
       allow delete: if isMember(orgId);
     }
 
@@ -424,9 +476,9 @@ service cloud.firestore {
     match /orgs/{orgId}/volunteers/{docId} {
       allow read: if isMember(orgId);
       allow create: if isMember(orgId)
-        && (isOrgAdmin(orgId) || request.resource.data.isAdmin != true);
+        && (isOrgAdmin(orgId) || createsNoAdmin());
       allow update: if isMember(orgId)
-        && (isOrgAdmin(orgId) || isAdminFieldUnchanged());
+        && (isOrgAdmin(orgId) || isAdminFlagKept());
       allow delete: if isMember(orgId);
     }
 
@@ -1103,6 +1155,9 @@ service cloud.firestore {
       allow read: if isMember(orgId)
         && !string(request.path).matches('(?s).*/orgs/[^/]+/(photoBooth(Photos|Links)|mailOutbox|onboarding(People|Config|Private))(/.*)?');
       allow write: if isMember(orgId)
+        // Guests and volunteers have their own rules (admin flag): overlapping matches are OR-ed.
+        && document[0] != 'guests'
+        && document[0] != 'volunteers'
         && document[0] != 'photoBoothPhotos'
         && document[0] != 'photoBoothLinks'
         && document[0] != 'transfers'

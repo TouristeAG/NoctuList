@@ -7,8 +7,9 @@ import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import * as logger from "firebase-functions/logger";
 import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
-import { defineSecret, defineString } from "firebase-functions/params";
+import { defineInt, defineSecret, defineString } from "firebase-functions/params";
 import type { MailTransport } from "./mail";
+import { DEFAULT_MAIL_LIMITS, mailLimitsOf } from "./mailQuota";
 import { onRequestDocument } from "./requests";
 import { onSignupDocument } from "./signup";
 import { adminAccounts } from "./signupReview";
@@ -36,6 +37,8 @@ export type { Approval, ApprovalCommon } from "./approvals";
 export { domainAllowed, parseDomains } from "./google";
 export { parseAutoDelete, autoDeleteCutoff, mailIsConfigured, runPhotoBoothMaintenance, maintainPhotoBoothOrganisation, removeDownloadTokens } from "./photobooth";
 export { touchStatus } from "./common";
+export { DEFAULT_MAIL_LIMITS, MAIL_QUOTA_PATH, mailLimitsOf, takeMailSlot } from "./mailQuota";
+export type { MailLimits } from "./mailQuota";
 export { adminAccounts, activePatch, refusedPatch, noteCard, refusedAccountVerdict, refusedFacts, onRefusedForm } from "./signupReview";
 export type { AccountInfo, AccountAdmin, RefusedFacts, AccountVerdict } from "./signupReview";
 export {
@@ -76,6 +79,9 @@ const MAIL_MODE = defineString("MAIL_MODE", { default: "app_password" });
 const MAIL_FROM = defineString("MAIL_FROM", { default: "" });
 /** Workspace mode: the delegated noctulist-mail@<project>.iam.gserviceaccount.com. */
 const MAIL_SA = defineString("MAIL_SA", { default: "" });
+/** Project-wide cap on the mails the functions send (outbox, portal QR codes, certificates). */
+const MAIL_PER_HOUR = defineInt("MAIL_PER_HOUR", { default: DEFAULT_MAIL_LIMITS.perHour });
+const MAIL_PER_DAY = defineInt("MAIL_PER_DAY", { default: DEFAULT_MAIL_LIMITS.perDay });
 /** App password of that account (Secret Manager), bound to the request function only. */
 const GMAIL_APP_PASSWORD = defineSecret("GMAIL_APP_PASSWORD");
 
@@ -93,6 +99,7 @@ function transport(db: Firestore): MailTransport {
     sa: () => MAIL_SA.value(),
     // Not read in workspace mode, where the app writes "unused".
     password: () => GMAIL_APP_PASSWORD.value(),
+    limits: () => mailLimitsOf(MAIL_PER_HOUR.value(), MAIL_PER_DAY.value()),
   };
 }
 

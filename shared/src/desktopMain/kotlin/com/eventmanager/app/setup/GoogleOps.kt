@@ -38,6 +38,12 @@ interface GoogleOps {
     /** Lets the public pages of [origins] download the bucket's files; other CORS entries are kept. */
     suspend fun setBucketCors(projectId: String, bucket: String, origins: List<String>): Boolean
     suspend fun rulesReleased(projectId: String): Pair<Boolean, Boolean>
+
+    /**
+     * Adds [emails] to `projectConfig/owners`: the addresses that may create an organization from scratch
+     * (Firestore rules 30). Addresses already listed stay. True when the list changed.
+     */
+    suspend fun setProjectOwners(projectId: String, emails: List<String>): Boolean
     suspend fun hostingLive(projectId: String): Boolean
     suspend fun ensureMailServiceAccount(projectId: String): MailServiceAccount
 
@@ -122,6 +128,12 @@ class HelperGoogleOps(
 
     override suspend fun hostingLive(projectId: String): Boolean =
         call("hosting-status", projectId, emptyList()).bool("live")
+
+    override suspend fun setProjectOwners(projectId: String, emails: List<String>): Boolean {
+        val lower = emails.map { it.trim().lowercase() }
+        require(lower.isNotEmpty() && lower.all { SetupValidators.ownerEmail(it) }) { "invalid email" }
+        return call("set-project-owners", projectId, listOf("--emails", lower.joinToString(","))).bool("changed")
+    }
 
     override suspend fun ensureMailServiceAccount(projectId: String): MailServiceAccount {
         val d = call("ensure-mail-sa", projectId, emptyList(), LONG)

@@ -9,6 +9,7 @@ import QRCode from "qrcode";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { cleanEmail } from "./validate";
 import { delegatedToken, gmailSendRaw, MailSendError } from "./workspace";
+import { takeMailSlot, type MailLimits } from "./mailQuota";
 
 /** PORTAL_FIRST_NAME_TOKEN (Kotlin): replaced by the volunteer's first name. */
 export const PORTAL_FIRST_NAME_TOKEN = "%%NOCTULIST_FIRST_NAME%%";
@@ -84,7 +85,12 @@ export interface MailTransport {
   timeoutMs?: number;
   /** SMTP client for these credentials; the Gmail one when absent (tests pass a fake). */
   smtp?: (user: string, password: string) => SmtpClient;
+  /** Project-wide cap on sent mails; no cap when absent (unit tests). */
+  limits?: () => MailLimits;
 }
+
+/** The failure of a mail refused by the project-wide cap: callers answer it as RATE. */
+export const RATE_FAILURE = "rate";
 
 /**
  * Gmail SMTP with bounded waits: a stalled connection fails within seconds, well inside the
@@ -269,6 +275,14 @@ export interface RawOutgoingMail {
 const SENT: SendResult = { sent: true, failure: "" };
 const failed = (failure: string): SendResult => ({ sent: false, failure });
 
+/** False once the project sent its share for this hour or day. Checked in capture mode too (tests). */
+async function slotTaken(transport: MailTransport): Promise<boolean> {
+  if (transport.limits === undefined) return true;
+  if (await takeMailSlot(transport.db, Date.now(), transport.limits())) return true;
+  logger.warn("mail not sent", { reason: "RATE" });
+  return false;
+}
+
 /** The address in the From header: MAIL_FROM in workspace mode when set, else the sending user. */
 function fromAddress(transport: MailTransport, user: string): string {
   if (transport.mode() !== "workspace") return user;
@@ -322,6 +336,7 @@ export async function sendRawMail(msg: RawOutgoingMail, transport: MailTransport
       logger.error("mail not sent", { reason: "BAD_ADDRESS" });
       return failed("bad_address");
     }
+    if (!(await slotTaken(transport))) return failed(RATE_FAILURE);
     const raw = msg.build(from, new Date());
     if (isCapture()) {
       await transport.db.collection("_testMail").add({
@@ -364,6 +379,7 @@ export async function sendMail(msg: OutgoingMail, transport: MailTransport): Pro
       logger.error("mail not sent", { reason: "BAD_ADDRESS" });
       return failed("bad_address");
     }
+    if (!(await slotTaken(transport))) return failed(RATE_FAILURE);
     const fromName = msg.fromName.replace(CONTROL, " ").trim();
     // The header address is the message's own when it is a plain mailbox; the envelope stays on [user].
     const header = msg.fromAddress === undefined ? null : safeRecipient(msg.fromAddress);

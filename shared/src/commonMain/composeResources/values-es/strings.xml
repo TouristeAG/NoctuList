@@ -123,6 +123,7 @@
     <string name="install_update">Instalar actualización</string>
     <string name="download_error_title">Error de descarga</string>
     <string name="download_error_message">No se pudo descargar la actualización: %1$s</string>
+    <string name="update_verification_failed">el archivo no superó el control de seguridad y se ha eliminado. Descargue NoctuList desde %1$s (%2$s)</string>
 
     <!-- Language Settings -->
     <string name="language_title">Idioma</string>
@@ -794,6 +795,7 @@
     <string name="email_site_no_answer">El sitio no respondió. Comprueba que el servidor del portal esté instalado o inicia sesión con Gmail.</string>
     <string name="email_site_too_large">Este correo es demasiado grande para enviarlo por el sitio. Desactiva el logo o el pase de Wallet, o inicia sesión con Gmail.</string>
     <string name="email_site_rejected">El sitio no pudo enviar este correo. Revisa la dirección y la cuenta Gmail de la asociación.</string>
+    <string name="email_site_rate">Demasiados correos enviados por el sitio por ahora. Inténtelo de nuevo dentro de una hora.</string>
     <string name="email_no_email_title">Sin Dirección de Email</string>
     <string name="email_no_email_message">Este voluntario no tiene una dirección de email. Por favor, agrega una primero.</string>
     <string name="email_no_email_guest_staff_message">Este invitado no tiene correo registrado. Un administrador debe añadir uno antes de poder enviar el QR desde esta pantalla.</string>
@@ -1057,6 +1059,7 @@
     <string name="sync_advice_authentication">• Verifica tu archivo de clave de cuenta de servicio\n• Asegúrate de que la clave esté cargada en Ajustes\n• Vuelve a cargar la clave si es necesario</string>
     <string name="sync_advice_permission">• Comparte tu hoja de cálculo con el correo de la cuenta de servicio\n• Otorga acceso de Editor a la cuenta de servicio\n• Verifica el correo de la cuenta en tu archivo de clave</string>
     <string name="sync_advice_firebase_permission">• Inicie sesión con Google en los ajustes de Firebase (la misma cuenta en cada dispositivo)\n• Cada org necesita `orgs/{orgId}/members/{your-uid}` en Firestore — el cambio arranca las orgs nuevas automáticamente\n• Si la org ya existe, pida a un admin que le invite o use el código de invitación\n• Publique las últimas firestore.rules desde el tutorial de la app</string>
+    <string name="sync_advice_org_creation">• Para crear una organización, esta cuenta de Google debe ser admin de otra organización de este proyecto, o figurar como propietaria del proyecto (Ajustes, Guía de configuración de Firebase, Propietarios del proyecto)\n• Si la organización ya existe, únase con el código QR de uno de sus dispositivos admin</string>
     <string name="sync_advice_network">• Verifica tu conexión a internet\n• Verifica que el Wi-Fi o datos móviles estén activados\n• Intenta de nuevo cuando la conexión sea estable\n• Asegúrate de no estar en modo avión</string>
     <string name="sync_advice_not_found">• Verifica el ID de la hoja de cálculo en Ajustes\n• Verifica que los nombres de las hojas existan\n• Asegúrate de que la hoja de cálculo sea accesible</string>
     <string name="sync_advice_generic">• Intenta sincronizar de nuevo\n• Verifica tus ajustes de Google Sheets\n• Visita Ajustes para verificar tu configuración</string>
@@ -2023,7 +2026,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="portal_signup_link_title">Formulario de inscripción</string>
     <string name="portal_signup_link_body">Envía este enlace de un solo uso al nuevo voluntario. Es válido durante 7 días. Su perfil aparece aquí en cuanto lo envíe.</string>
     <string name="portal_signup_link_creating">Creando el enlace…</string>
-    <string name="portal_signup_link_failed">No se pudo crear el enlace. Compruebe la conexión y que las últimas reglas estén publicadas (página de configuración de Firebase, paso 4).</string>
+    <string name="portal_signup_link_failed">No se pudo crear el enlace. Compruebe la conexión y que las últimas reglas estén publicadas (página de configuración de Firebase, paso 5).</string>
     <string name="portal_signup_link_waiting">Esperando la inscripción…</string>
     <string name="portal_signup_link_received">Inscripción recibida. Añadiendo al voluntario…</string>
     <string name="portal_signup_link_done">Se ha añadido el nuevo voluntario.</string>
@@ -2076,6 +2079,8 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="setup_step_project_purpose">Elija su proyecto Firebase, o escriba un ID nuevo para crear uno.</string>
     <string name="setup_step_database_title">Crear la base de datos</string>
     <string name="setup_step_database_purpose">Elija dónde se guardan los datos. Zúrich los mantiene en Suiza.</string>
+    <string name="setup_step_owners_title">Propietarios del proyecto</string>
+    <string name="setup_step_owners_purpose">Indica las cuentas de Google que pueden crear una organización: la conectada aquí y la que usa la app.</string>
     <string name="setup_step_rules_title">Publicar las reglas de seguridad</string>
     <string name="setup_step_rules_purpose">Protegen los datos. La app publica las últimas reglas por usted.</string>
     <string name="setup_step_providers_title">Activar el inicio de sesión</string>
@@ -2116,6 +2121,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="setup_manual_login">Se abre su navegador. Elija la cuenta de Google propietaria del proyecto Firebase de la asociación.</string>
     <string name="setup_manual_project">Use un proyecto existente, cree uno en https://console.firebase.google.com (Añadir proyecto) o con este comando (cambie el ID: minúsculas, números y guiones). Luego escriba el ID del proyecto en Ajustes, Sincronización, Conexión.</string>
     <string name="setup_manual_database">Consola de Firebase, Build, Firestore Database, Crear base de datos. Elija el modo producción y una ubicación: europe-west6 (Zúrich) mantiene los datos en Suiza. O use este comando.</string>
+    <string name="setup_manual_owners">Consola de Firebase, Build, Firestore Database, Datos. Cree una colección llamada projectConfig con un documento llamado owners. Añada un campo emails de tipo array, con un valor de texto por cada dirección de Google que pueda crear una organización, en minúsculas. Solo estas direcciones, y los admins de una organización existente, pueden crear una.</string>
     <string name="setup_manual_rules">Consola de Firebase, Firestore Database, Rules. Seleccione todo, pegue las reglas (botón abajo) y pulse Publicar. Repítalo después de cada actualización de NoctuList.</string>
     <string name="setup_manual_providers">Consola de Firebase, Authentication, Sign-in method. Active Google. Si usa NoctuSpace, active también Correo/Contraseña y deje «Email link» desactivado.</string>
     <string name="setup_manual_connect">1. Este comando muestra la configuración web (apiKey, appId, projectId). Péguela en Ajustes, Sincronización, Conexión. ¿Aún no hay app web? Configuración del proyecto, General, Sus apps, añada primero una app Web.\n2. Google Cloud Console, API y servicios, Credenciales, ID de cliente OAuth 2.0, cliente Web: copie su ID de cliente y su secreto en NoctuList.\n3. Inicie sesión con Google en Ajustes, Sincronización, Conexión.</string>
@@ -2230,10 +2236,10 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="sync_team_make_admin_action">Hacer administrador</string>
     <string name="sync_team_remove">Quitar del equipo</string>
     <string name="sync_team_remove_title">¿Quitar a %1$s del equipo?</string>
-    <string name="sync_team_remove_body">Esta persona perderá el acceso a los datos. Si no desactiva los QR antiguos, su dispositivo puede volver a unirse al equipo con el código que ya tiene.</string>
-    <string name="sync_team_remove_also_rotate">Desactivar también los QR antiguos</string>
-    <string name="sync_team_remove_rotate_admin">Obligatorio para un administrador, porque su dispositivo conserva el código de invitación.</string>
+    <string name="sync_team_remove_body">Esta persona perderá el acceso a los datos. El código de invitación también cambia: los QR antiguos y las invitaciones ya enviadas dejarán de funcionar.</string>
     <string name="sync_team_remove_rotate_failed">La persona se ha quitado, pero los QR antiguos no se han desactivado. Hágalo desde Añadir una persona. Error: %1$s</string>
+    <string name="sync_team_code_changed">El código de invitación ha cambiado: los QR antiguos y las invitaciones ya enviadas ya no funcionan.</string>
+    <string name="sync_team_code_changed_at">Código de invitación cambiado el %1$s</string>
     <string name="sync_team_domains_publish_failed">No se pudieron guardar los dominios para el equipo. Error: %1$s</string>
     <string name="sync_team_error_not_found">Esta persona ya no está en el equipo. Actualice la lista.</string>
     <string name="sync_team_error_ambiguous">Varias cuentas del equipo usan esta dirección. Cámbielas en la consola de Firebase.</string>

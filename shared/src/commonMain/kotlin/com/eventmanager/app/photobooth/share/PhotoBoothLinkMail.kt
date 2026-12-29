@@ -163,7 +163,7 @@ class PhotoBoothLinkMail(
                     SiteMailResult.Unavailable -> LinkMailResult.UNAVAILABLE
                     SiteMailResult.Rejected ->
                         if (outcome.failure.isEmpty()) LinkMailResult.REJECTED_ADDRESS else LinkMailResult.FAILED
-                    SiteMailResult.NoAnswer, SiteMailResult.TooLarge -> LinkMailResult.FAILED
+                    SiteMailResult.NoAnswer, SiteMailResult.TooLarge, SiteMailResult.RateLimited -> LinkMailResult.FAILED
                 }
             } finally {
                 if (!left) cap.giveBack()

@@ -12,13 +12,20 @@ The setup page has two tabs:
 - **Automatic** (computer app only): step cards with a **Run** button. The app downloads Node.js
   and the Firebase tool for this computer only when you ask (about 100 MB, once, into
   `~/.noctulist/tools`), then signs in, picks or creates the project, creates the database,
-  publishes the rules, fetches the web settings, publishes the forms site, profile photo rules and
+  lists the project owners, publishes the rules, fetches the web settings, publishes the forms site, profile photo rules and
   the automatic processing functions. It retries by itself while Google finishes setting up
   (Eventarc), and saves the Gmail app password before deploying so Secret Manager is on in time.
   What only a person can do (Blaze plan, budget alert, Gmail app password, turning on sign-in
   methods, copying the Web client ID and secret) gets an **Open** button to the exact page.
-- **Manual**: the same steps 0 to 9 with every command to copy. The sections below are the same
+- **Manual**: the same steps 0 to 12 with every command to copy. The sections below are the same
   instructions in more detail.
+
+**Project owners.** Since rules version 30, the first admin of a new organization must be either an
+admin of another organization of the project, or a Google address listed in the Firestore document
+`projectConfig/owners`, field `emails` (array of lower-case strings). Clients can neither read nor
+write that document: the assistant writes it with your Firebase CLI sign-in (step 4 lists the CLI
+account and the Google account the app signs in with), or you create it by hand in the console.
+Without it, **Create organization** on a brand-new project is refused.
 
 The Gmail app password is never stored by NoctuList: it goes straight to Google Secret Manager.
 
@@ -52,6 +59,8 @@ Both need a short visit to the **other** console once:
 1. Open [console.firebase.google.com](https://console.firebase.google.com) → Add project  
    (or **Use an existing Google Cloud project** if Sheets already uses one).
 2. **Build → Firestore** → Create database (production, region near you / EU if required).
+   Then **Data** → Start collection `projectConfig` → document `owners` → field `emails`, type
+   **array**, one string per Google address that may create the first organization, in lower case.
 3. **Firestore → Rules** → paste [`firebase/firestore.rules`](firebase/firestore.rules) → **Publish**.
 4. **Authentication → Sign-in method → Google** → Enable. Note the **Web client ID**.
 5. **Project settings → General → Your apps → Web** → add a Web app if needed → copy  
@@ -76,7 +85,8 @@ Both need a short visit to the **other** console once:
 ### Method B — Google Cloud Console
 
 1. Open [console.cloud.google.com](https://console.cloud.google.com) → institution project (Sheets project if any).
-2. Enable **Cloud Firestore API** → create Firestore database if needed.
+2. Enable **Cloud Firestore API** → create Firestore database if needed, then add the
+   `projectConfig/owners` document (see Method A, step 2).
 3. **Firestore → Rules** → paste rules → Publish  
    (or Firebase → Firestore → Rules if Cloud has no editor).
 4. [Firebase Console](https://console.firebase.google.com) → same project → **Authentication → Google** → Enable.
@@ -293,6 +303,10 @@ volunteer portal above.
    The first deploy then asks:
    - `GMAIL_USER`: the association's Gmail address.
    - `REGION`: press Enter to keep `europe-west1`, or type the region from step 3.
+   - `MAIL_PER_HOUR` and `MAIL_PER_DAY`: press Enter to keep 100 and 400. They cap the e-mails the
+     server sends for the whole project (QR codes, certificates, mails sent for devices without
+     Gmail). Over the cap a mail is refused and the app or the portal says to try again in an hour.
+     A device with its own Gmail account is not counted.
 
    Answer `Y` if it asks to enable Google Cloud services. If it ends with an Eventarc or
    permission error, wait 5 minutes and run the last line again.

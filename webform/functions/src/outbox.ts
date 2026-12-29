@@ -7,7 +7,7 @@ import * as logger from "firebase-functions/logger";
 import { randomUUID } from "node:crypto";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { claim, touchStatus } from "./common";
-import { safeRecipient, sendRawMail, type MailTransport } from "./mail";
+import { RATE_FAILURE, safeRecipient, sendRawMail, type MailTransport } from "./mail";
 
 type Data = Record<string, unknown>;
 
@@ -16,7 +16,8 @@ export const OUTBOX_SCHEMA = 1;
 export const MAX_RAW_LENGTH = 900_000;
 const MAX_LABEL = 80;
 
-export type OutboxReason = "" | "INVALID" | "BAD_ADDRESS" | "SEND_FAILED";
+/** RATE: the project-wide mail cap is reached; the device may try again later. */
+export type OutboxReason = "" | "INVALID" | "BAD_ADDRESS" | "SEND_FAILED" | "RATE";
 
 /** The answer written to the document: `failure` is a short non-secret code of a failed send. */
 interface OutboxAnswer {
@@ -150,5 +151,6 @@ async function sendClaimed(mail: MailTransport, claimed: Data): Promise<OutboxAn
     { to, fromName: parsed.fromName, build: (from, now) => rewriteHeaders(parsed.raw, from, parsed.fromName, to, now) },
     mail,
   );
-  return result.sent ? { reason: "", failure: "" } : { reason: "SEND_FAILED", failure: result.failure };
+  if (result.sent) return { reason: "", failure: "" };
+  return result.failure === RATE_FAILURE ? { reason: "RATE", failure: "" } : { reason: "SEND_FAILED", failure: result.failure };
 }

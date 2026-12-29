@@ -118,6 +118,8 @@ class SettingsManagerSetupSettings(private val s: SettingsManager) : SetupSettin
     override fun hasWebClient(): Boolean =
         s.getFirebaseWebClientId().isNotBlank() && s.getFirebaseWebClientSecret().isNotBlank()
 
+    override val appAccountEmail: String get() = s.getFirebaseAuthEmail()
+
     override fun loadProgress(): String = s.getSetupProgressJson()
     override fun saveProgress(json: String) = s.saveSetupProgressJson(json)
     override fun enableProfilePhotos() = s.setProfilePhotosEnabled(true)

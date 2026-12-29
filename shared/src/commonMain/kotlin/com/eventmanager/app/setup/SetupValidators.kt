@@ -11,6 +11,9 @@ object SetupValidators {
 
     fun gmail(v: String): Boolean = EMAIL.matches(v)
 
+    /** A Google address for the project owners list (any domain, one address, no separators). */
+    fun ownerEmail(v: String): Boolean = EMAIL.matches(v)
+
     fun location(v: String, allowed: List<String>): Boolean = v.isNotBlank() && v in allowed
 
     fun displayName(v: String): Boolean =

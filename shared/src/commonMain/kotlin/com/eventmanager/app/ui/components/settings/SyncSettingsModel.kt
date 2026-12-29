@@ -66,14 +66,11 @@ fun memberActionsAllowed(isOrgAdmin: Boolean, memberEmail: String?, selfEmail: S
 }
 
 /**
- * The removal confirmation's "also disable old QR codes" box cannot be unchecked for an admin:
- * an admin's device always keeps the invitation code, so it would rejoin on its next sync.
+ * When the org's invitation code was last set: `metadata/config.createdAt`, written with every new
+ * code (first admin, rotation, member removal). Null when absent or not a positive number.
  */
-fun removalRotationForced(memberIsAdmin: Boolean): Boolean = memberIsAdmin
-
-/** Whether the invitation code is replaced after a successful removal. */
-fun rotateAfterRemoval(boxChecked: Boolean, memberIsAdmin: Boolean): Boolean =
-    boxChecked || removalRotationForced(memberIsAdmin)
+fun invitationCodeChangedAt(config: Map<String, Any?>?): Long? =
+    (config?.get("createdAt") as? Number)?.toLong()?.takeIf { it > 0 }
 
 /** The notice at the top of a Firebase org page (Équipe, Fonctions en ligne, Sauvegarde). */
 enum class SyncPageNotice { SIGNED_OUT, READ_ONLY }

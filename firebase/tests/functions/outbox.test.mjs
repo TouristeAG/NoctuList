@@ -112,6 +112,31 @@ describe("mailOutbox", () => {
     assert.equal(answer.raw, undefined);
   });
 
+  // The emulator runs with MAIL_PER_HOUR=1000 and MAIL_PER_DAY=5000 (sync-config.mjs), high enough
+  // for the whole suite: the counter is filled by hand here, then removed.
+  test("refuses a mail over the project cap with RATE and keeps nothing", async () => {
+    const quota = db.doc("projectConfig/mailQuota");
+    const now = Date.now();
+    const hourStart = Math.floor(now / 3_600_000) * 3_600_000;
+    const dayStart = Math.floor(now / 86_400_000) * 86_400_000;
+    await quota.set({ hourStart, hourCount: 1000, dayStart, dayCount: 5000 });
+    try {
+      const org = unique("org-ob");
+      const { answer } = await handOver(org);
+      assert.equal(answer.status, "REJECTED");
+      assert.equal(answer.reason, "RATE");
+      assert.equal(answer.raw, undefined);
+      assert.equal(answer.to, undefined);
+      const left = await quota.get();
+      assert.equal(left.get("hourCount"), 1000, "a refused mail is not counted");
+    } finally {
+      await quota.delete();
+    }
+    const again = await handOver(unique("org-ob"));
+    assert.equal(again.answer.status, "DONE");
+    assert.equal((await quota.get()).get("hourCount"), 1, "a sent mail is counted");
+  });
+
   test("rejects an unknown schema", async () => {
     const org = unique("org-ob");
     const { answer } = await handOver(org, { schema: 2 });

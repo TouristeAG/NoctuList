@@ -9,14 +9,15 @@ enum class SetupStepId(val number: Int, val optional: Boolean) {
     LOGIN(1, false),
     PROJECT(2, false),
     DATABASE(3, false),
-    RULES(4, false),
-    PROVIDERS(5, false),
-    CONNECT(6, false),
-    SITE(7, true),
-    PHOTOS(8, true),
-    SERVER(9, true),
-    GOOGLE(10, true),
-    BACKUPS(11, true),
+    OWNERS(4, false),
+    RULES(5, false),
+    PROVIDERS(6, false),
+    CONNECT(7, false),
+    SITE(8, true),
+    PHOTOS(9, true),
+    SERVER(10, true),
+    GOOGLE(11, true),
+    BACKUPS(12, true),
 }
 
 /**

@@ -72,7 +72,7 @@ import org.jetbrains.compose.resources.stringResource
 internal val requiredSteps = SetupStepId.entries.filterNot { it.optional }
 
 /** Steps worth running again later: rules and site change with NoctuList updates. */
-private val RERUNNABLE = setOf(SetupStepId.PROJECT, SetupStepId.RULES, SetupStepId.SITE, SetupStepId.PHOTOS, SetupStepId.SERVER, SetupStepId.BACKUPS)
+private val RERUNNABLE = setOf(SetupStepId.PROJECT, SetupStepId.OWNERS, SetupStepId.RULES, SetupStepId.SITE, SetupStepId.PHOTOS, SetupStepId.SERVER, SetupStepId.BACKUPS)
 internal val optionalSteps = SetupStepId.entries.filter { it.optional }
 
 /** How long the sending address must stay unchanged before its domain suggests the mail mode. */
@@ -101,6 +101,7 @@ internal fun stepTitle(step: SetupStepId): StringResource = when (step) {
     SetupStepId.LOGIN -> Res.string.setup_step_login_title
     SetupStepId.PROJECT -> Res.string.setup_step_project_title
     SetupStepId.DATABASE -> Res.string.setup_step_database_title
+    SetupStepId.OWNERS -> Res.string.setup_step_owners_title
     SetupStepId.RULES -> Res.string.setup_step_rules_title
     SetupStepId.PROVIDERS -> Res.string.setup_step_providers_title
     SetupStepId.CONNECT -> Res.string.setup_step_connect_title
@@ -116,6 +117,7 @@ private fun stepPurpose(step: SetupStepId): StringResource = when (step) {
     SetupStepId.LOGIN -> Res.string.setup_step_login_purpose
     SetupStepId.PROJECT -> Res.string.setup_step_project_purpose
     SetupStepId.DATABASE -> Res.string.setup_step_database_purpose
+    SetupStepId.OWNERS -> Res.string.setup_step_owners_purpose
     SetupStepId.RULES -> Res.string.setup_step_rules_purpose
     SetupStepId.PROVIDERS -> Res.string.setup_step_providers_purpose
     SetupStepId.CONNECT -> Res.string.setup_step_connect_purpose
@@ -345,7 +347,7 @@ private fun StepControls(
                 if (locations.isNotEmpty()) Picker(stringResource(Res.string.setup_location), locations, location) { location = it }
                 RunButton { StepInput(location = location.ifBlank { null }) }
             }
-            SetupStepId.RULES -> RunButton()
+            SetupStepId.OWNERS, SetupStepId.RULES -> RunButton()
             SetupStepId.PROVIDERS -> {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OpenButton(Res.string.setup_btn_open, SetupLinks.providers(projectId))

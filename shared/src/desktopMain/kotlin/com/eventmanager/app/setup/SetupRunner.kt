@@ -150,7 +150,8 @@ class SetupRunner(
             _info.update { it.copy(region = RegionMapper.functionsRegion(db.locationId)) }
         } else if (listed != null) {
             tick(SetupStepId.DATABASE, false)
-            // Rules and photos cannot be in place without Firestore.
+            // The owners list, rules and photos cannot be in place without Firestore.
+            tick(SetupStepId.OWNERS, false)
             tick(SetupStepId.RULES, false)
             tick(SetupStepId.PHOTOS, false)
             tick(SetupStepId.BACKUPS, false)
@@ -587,6 +588,17 @@ class SetupRunner(
                 }
                 markDone(step)
             }
+            SetupStepId.OWNERS -> {
+                // Who may create the first organization (rules 30): the account that runs this assistant and,
+                // when it is another one, the Google account the app signs in with.
+                val emails = listOfNotNull(requireCli().loginList().firstOrNull(), settings.appAccountEmail)
+                    .map { it.trim().lowercase() }
+                    .filter { SetupValidators.ownerEmail(it) }
+                    .distinct()
+                require(emails.isNotEmpty()) { "no Google account" }
+                requireOps(step).setProjectOwners(projectId(), emails)
+                markDone(step)
+            }
             SetupStepId.RULES -> {
                 deploy(step, "firestore:rules")
                 markDone(step)
@@ -713,6 +725,7 @@ class SetupRunner(
         val (id, headline) = when (outcome.result) {
             SiteMailResult.Unavailable -> SetupErrorId.MAIL_TEST_NO_ORGANIZATION to "No organization or signed-in team account on this device"
             SiteMailResult.NoAnswer -> SetupErrorId.MAIL_TEST_UNAVAILABLE to "The server did not answer in time"
+            SiteMailResult.RateLimited -> SetupErrorId.MAIL_TEST_UNAVAILABLE to "The project reached its e-mail cap (MAIL_PER_HOUR, MAIL_PER_DAY): try again in an hour"
             else -> {
                 val code = outcome.failure.trim()
                 MailSetup.failureToError(code) to if (code.isEmpty()) "Refused by the server" else "Mail failure: $code"

@@ -291,6 +291,7 @@ fun DesktopEmailConfirmDialog(
     val siteNoAnswerMsg = stringResource(Res.string.email_site_no_answer)
     val siteTooLargeMsg = stringResource(Res.string.email_site_too_large)
     val siteRejectedMsg = stringResource(Res.string.email_site_rejected)
+    val siteRateMsg = stringResource(Res.string.email_site_rate)
     val template = DesktopQrEmailTemplateStrings(
         volunteerHeader = stringResource(Res.string.email_html_header),
         guestHeader = stringResource(Res.string.guest_email_html_header),
@@ -397,6 +398,7 @@ fun DesktopEmailConfirmDialog(
                                         SiteMailResult.Sent -> sent = true
                                         SiteMailResult.TooLarge -> showPlatformToast(platformContext, siteTooLargeMsg)
                                         SiteMailResult.Rejected -> showPlatformToast(platformContext, siteRejectedMsg)
+                                        SiteMailResult.RateLimited -> showPlatformToast(platformContext, siteRateMsg)
                                         SiteMailResult.NoAnswer,
                                         SiteMailResult.Unavailable -> showPlatformToast(platformContext, siteNoAnswerMsg)
                                     }

@@ -688,6 +688,7 @@
     <string name="email_site_no_answer">The site did not answer. Check that the portal server is set up, or sign in with Gmail.</string>
     <string name="email_site_too_large">This e-mail is too large to go through the site. Turn off the logo or the wallet pass, or sign in with Gmail.</string>
     <string name="email_site_rejected">The site could not send this e-mail. Check the address and the association\'s Gmail account.</string>
+    <string name="email_site_rate">Too many e-mails sent by the site for now. Try again in an hour.</string>
     <string name="email_no_email_title">No Email Address</string>
     <string name="email_no_email_message">This volunteer doesn\'t have an email address. Please add one first.</string>
     <string name="email_no_email_guest_staff_message">This guest has no email address on file. An administrator must add one before the QR can be sent from this screen.</string>

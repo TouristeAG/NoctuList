@@ -5,7 +5,32 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import * as logger12 from "firebase-functions/logger";
 import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
-import { defineSecret, defineString } from "firebase-functions/params";
+import { defineInt, defineSecret, defineString } from "firebase-functions/params";
+
+// src/mailQuota.ts
+var DEFAULT_MAIL_LIMITS = { perHour: 100, perDay: 400 };
+var MAIL_QUOTA_PATH = "projectConfig/mailQuota";
+var HOUR = 36e5;
+var DAY = 24 * HOUR;
+function mailLimitsOf(perHour, perDay) {
+  const valid = (v, fallback) => Number.isFinite(v) && v >= 1 ? Math.floor(v) : fallback;
+  return { perHour: valid(perHour, DEFAULT_MAIL_LIMITS.perHour), perDay: valid(perDay, DEFAULT_MAIL_LIMITS.perDay) };
+}
+var count = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0;
+async function takeMailSlot(db, now, limits) {
+  const ref = db.doc(MAIL_QUOTA_PATH);
+  const hourStart = Math.floor(now / HOUR) * HOUR;
+  const dayStart = Math.floor(now / DAY) * DAY;
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const d = (snap.exists ? snap.data() : void 0) ?? {};
+    const hourCount = d.hourStart === hourStart ? count(d.hourCount) : 0;
+    const dayCount = d.dayStart === dayStart ? count(d.dayCount) : 0;
+    if (hourCount >= limits.perHour || dayCount >= limits.perDay) return false;
+    tx.set(ref, { hourStart, hourCount: hourCount + 1, dayStart, dayCount: dayCount + 1 });
+    return true;
+  });
+}
 
 // src/requests.ts
 import * as logger5 from "firebase-functions/logger";
@@ -833,6 +858,7 @@ var QR_WIDTH = 600;
 var QR_FILE = "qr_code.png";
 var MAX_LOGO_BYTES = 512 * 1024;
 var MAX_SUBJECT = 200;
+var RATE_FAILURE = "rate";
 function smtpOptions(user, password) {
   return {
     service: "gmail",
@@ -951,6 +977,12 @@ ${password}`;
 }
 var SENT = { sent: true, failure: "" };
 var failed = (failure) => ({ sent: false, failure });
+async function slotTaken(transport2) {
+  if (transport2.limits === void 0) return true;
+  if (await takeMailSlot(transport2.db, Date.now(), transport2.limits())) return true;
+  logger2.warn("mail not sent", { reason: "RATE" });
+  return false;
+}
 function fromAddress(transport2, user) {
   if (transport2.mode() !== "workspace") return user;
   const from = transport2.from().trim();
@@ -992,6 +1024,7 @@ async function sendRawMail(msg, transport2) {
       logger2.error("mail not sent", { reason: "BAD_ADDRESS" });
       return failed("bad_address");
     }
+    if (!await slotTaken(transport2)) return failed(RATE_FAILURE);
     const raw = msg.build(from, /* @__PURE__ */ new Date());
     if (isCapture()) {
       await transport2.db.collection("_testMail").add({
@@ -1029,6 +1062,7 @@ async function sendMail(msg, transport2) {
       logger2.error("mail not sent", { reason: "BAD_ADDRESS" });
       return failed("bad_address");
     }
+    if (!await slotTaken(transport2)) return failed(RATE_FAILURE);
     const fromName = msg.fromName.replace(CONTROL, " ").trim();
     const header = msg.fromAddress === void 0 ? null : safeRecipient(msg.fromAddress);
     const shown = header ?? from;
@@ -1896,7 +1930,7 @@ async function sendQr(db, mail, orgId, request) {
   ]);
   const message = await buildQrMail(parseMailTemplate(template.data()), stringOf(owner.get("name")), owner.id);
   const result = await sendMail({ ...message, to, fromName: association.trim().slice(0, MAX_LABEL2) }, mail);
-  return result.sent ? DONE2 : rejected2("SEND_FAILED");
+  return result.sent ? DONE2 : rejected2(result.failure === RATE_FAILURE ? "RATE" : "SEND_FAILED");
 }
 async function sendGuestQr(db, mail, orgId, request) {
   const linked = await guests(db, orgId).where("portalUid", "==", request.uid).get();
@@ -1911,7 +1945,7 @@ async function sendGuestQr(db, mail, orgId, request) {
   if (template === null) throw new Deferred("NO_TEMPLATE");
   const message = await buildQrMail(template, stringOf(owner.get("name")), owner.id);
   const result = await sendMail({ ...message, to, fromName: association.trim().slice(0, MAX_LABEL2) }, mail);
-  return result.sent ? DONE2 : rejected2("SEND_FAILED");
+  return result.sent ? DONE2 : rejected2(result.failure === RATE_FAILURE ? "RATE" : "SEND_FAILED");
 }
 var zurich = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" });
 function dayOf(millis) {
@@ -2042,7 +2076,8 @@ async function sendClaimed(mail, claimed) {
     { to, fromName: parsed.fromName, build: (from, now) => rewriteHeaders(parsed.raw, from, parsed.fromName, to, now) },
     mail
   );
-  return result.sent ? { reason: "", failure: "" } : { reason: "SEND_FAILED", failure: result.failure };
+  if (result.sent) return { reason: "", failure: "" };
+  return result.failure === RATE_FAILURE ? { reason: "RATE", failure: "" } : { reason: "SEND_FAILED", failure: result.failure };
 }
 
 // src/approvals.ts
@@ -2445,6 +2480,8 @@ function parseApproval(raw) {
   }
   return null;
 }
+var NOT_SENT = { sent: false, failure: "" };
+var failureReason = (result) => result.failure === RATE_FAILURE ? "RATE" : "SEND_FAILED";
 var DEFAULT_MAIL = {
   fr: { subject: "Ton attestation de b\xE9n\xE9volat", body: "Bonjour {firstName}, voici ton attestation de b\xE9n\xE9volat pour {association}. Elle est jointe \xE0 cet e-mail." },
   en: { subject: "Your volunteer certificate", body: "Hello {firstName}, here is your volunteer certificate for {association}. It is attached to this e-mail." },
@@ -2479,7 +2516,7 @@ async function renderAndSend(db, mail, orgId, approval, to, firstName, lastName)
     });
   } catch (e) {
     logger7.error("certificate not rendered", { reason: "RENDER_FAILED", code: errorCode6(e) });
-    return false;
+    return NOT_SENT;
   }
   if (isCapture()) {
     await db.collection("_testCertificate").add({ to, title: approval.title, body: approval.body, footer: approval.footer, capturedAt: Date.now() });
@@ -2497,7 +2534,7 @@ async function renderAndSend(db, mail, orgId, approval, to, firstName, lastName)
     fileName: certificateFileName(firstName, lastName, language),
     logoPng
   });
-  return (await sendMail(message, mail)).sent;
+  return sendMail(message, mail);
 }
 async function onApprovalCreated(db, mail, orgId, approvalId, raw) {
   if (raw === void 0) return;
@@ -2525,13 +2562,13 @@ async function sendDirect(db, mail, orgId, ref, raw) {
   if (approval === null || approval.kind !== "DIRECT") return fail("INVALID");
   const to = safeRecipient(kotlinTrim(approval.email));
   if (to === null) return fail("NO_EMAIL");
-  let sent = false;
+  let result = NOT_SENT;
   try {
-    sent = await renderAndSend(db, mail, orgId, approval, to, approval.firstName, approval.lastName);
+    result = await renderAndSend(db, mail, orgId, approval, to, approval.firstName, approval.lastName);
   } catch (e) {
     logger7.error("certificate not sent", { orgId, reason: "SEND_FAILED", code: errorCode6(e) });
   }
-  if (!sent) return fail("SEND_FAILED");
+  if (!result.sent) return fail(failureReason(result));
   await ref.delete();
 }
 async function sendForRequest(db, mail, orgId, ref, approvalId, raw) {
@@ -2572,13 +2609,13 @@ async function sendForRequest(db, mail, orgId, ref, approvalId, raw) {
     if (owner === void 0) return back("NO_ACCESS");
     const to = safeRecipient(kotlinTrim(stringOf(owner.get("email"))));
     if (to === null) return back("NO_EMAIL");
-    let sent = false;
+    let result = NOT_SENT;
     try {
-      sent = await renderAndSend(db, mail, orgId, approval, to, stringOf(owner.get("name")), stringOf(owner.get("lastNameAbbreviation")));
+      result = await renderAndSend(db, mail, orgId, approval, to, stringOf(owner.get("name")), stringOf(owner.get("lastNameAbbreviation")));
     } catch (e) {
       logger7.error("certificate not sent", { orgId, uid, reason: "SEND_FAILED", code: errorCode6(e) });
     }
-    if (!sent) return back("SEND_FAILED");
+    if (!result.sent) return back(failureReason(result));
     logger7.info("certificate sent", { orgId, uid, type: "REQUEST" });
     await requestRef.update({ status: "DONE", reason: "", processedAt: Date.now(), approvalId: FieldValue3.delete() });
   } finally {
@@ -2588,9 +2625,9 @@ async function sendForRequest(db, mail, orgId, ref, approvalId, raw) {
 
 // src/photobooth.ts
 import * as logger8 from "firebase-functions/logger";
-var HOUR = 36e5;
-var DAY = 864e5;
-var LINK_GRACE = 7 * DAY;
+var HOUR2 = 36e5;
+var DAY2 = 864e5;
+var LINK_GRACE = 7 * DAY2;
 var MAX_DELETIONS = 500;
 var RUN_BUDGET_MS = 24e4;
 var RULE2 = /^([1-9][0-9]{0,2}):([DMY])$/;
@@ -2603,7 +2640,7 @@ function parseAutoDelete(raw) {
   return m === null ? null : { amount: Number(m[1]), unit: m[2] };
 }
 function autoDeleteCutoff(nowMillis, rule) {
-  if (rule.unit === "D") return nowMillis - rule.amount * DAY;
+  if (rule.unit === "D") return nowMillis - rule.amount * DAY2;
   const d = new Date(nowMillis);
   const months = rule.unit === "M" ? rule.amount : rule.amount * 12;
   const total = d.getUTCFullYear() * 12 + d.getUTCMonth() - months;
@@ -2666,7 +2703,7 @@ async function cleanLinks(r) {
   }
 }
 function linkIsDead(r, data, createdMillis, records) {
-  const young = createdMillis >= r.now - HOUR;
+  const young = createdMillis >= r.now - HOUR2;
   if (data.probe === true) return !young;
   const expires = num(data.expiresAtMillis);
   if (expires !== null && expires + LINK_GRACE < r.now) return true;
@@ -2708,7 +2745,7 @@ async function seal(r) {
   }
 }
 async function orphans(r) {
-  const recent = r.now - HOUR;
+  const recent = r.now - HOUR2;
   const snap = await photos(r).select("filesCheckedAtMillis").get();
   const known = new Set(snap.docs.map((d) => d.id));
   for (const doc of snap.docs) {
@@ -2758,7 +2795,7 @@ async function oldOutbox(r) {
   const snap = await outbox(r).select().get();
   for (const doc of snap.docs) {
     if (!hasTime(r)) return;
-    if (doc.createTime.toMillis() >= r.now - HOUR) continue;
+    if (doc.createTime.toMillis() >= r.now - HOUR2) continue;
     try {
       await doc.ref.delete();
       r.result.outboxDeleted++;
@@ -2889,13 +2926,13 @@ function offsetAt(f, ms) {
   local.setUTCHours(Number(parts.hour) % 24, Number(parts.minute), Number(parts.second), 0);
   return local.getTime() - second;
 }
-var DAY2 = 864e5;
+var DAY3 = 864e5;
 function localToEpoch(local, zone) {
   const z = zoneOf(zone) ?? UTC;
   if ("offset" in z) return local - z.offset;
   const f = formatter(z.region);
-  const before = offsetAt(f, local - DAY2);
-  const after = offsetAt(f, local + DAY2);
+  const before = offsetAt(f, local - DAY3);
+  const after = offsetAt(f, local + DAY3);
   const candidates = /* @__PURE__ */ new Set([before, after, offsetAt(f, local - before), offsetAt(f, local - after)]);
   const valid = [...candidates].filter((o) => offsetAt(f, local - o) === o);
   if (valid.length > 0) return local - Math.max(...valid);
@@ -3141,10 +3178,10 @@ function responsesAfterCursor(batch, cursor) {
   const rows = responseRows(batch);
   const m = TABLE_CURSOR.exec(cursor);
   if (rows === null || m === null) return all;
-  const count = Number(m[1]);
+  const count2 = Number(m[1]);
   const id = cursor.slice(m[0].length);
-  if (count < 1 || count > batch.rows.length || batch.rows[count - 1] !== id) return all;
-  return all.filter((r) => (rows.get(r) ?? -1) >= count);
+  if (count2 < 1 || count2 > batch.rows.length || batch.rows[count2 - 1] !== id) return all;
+  return all.filter((r) => (rows.get(r) ?? -1) >= count2);
 }
 function cursorAfter(batch, processed, previous) {
   if (processed.length === 0) return previous;
@@ -3709,10 +3746,10 @@ function multipartPairs(raw, contentType) {
   let pos = text.indexOf(delimiter);
   if (pos < 0) return null;
   const pairs = [];
-  for (let count = 0; ; count++) {
+  for (let count2 = 0; ; count2++) {
     pos += delimiter.length;
     if (text.startsWith("--", pos)) return pairs;
-    if (count >= MULTIPART_PARTS_MAX || !text.startsWith("\r\n", pos)) return null;
+    if (count2 >= MULTIPART_PARTS_MAX || !text.startsWith("\r\n", pos)) return null;
     const start = pos + 2;
     const next = text.indexOf(`\r
 ${delimiter}`, start);
@@ -3945,18 +3982,18 @@ async function takeHookSlot(db, orgId, now) {
   const hour = Math.floor(now / HOUR_MS);
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
-    let count = 0;
+    let count2 = 0;
     let questions = 0;
     if (snap.exists) {
       const d = snap.data() ?? {};
       if (!rateReadable(d)) return false;
       if (d.hour === hour) {
-        count = d.count;
+        count2 = d.count;
         questions = d.questions ?? 0;
       }
     }
-    if (count >= HOOK_PER_HOUR) return false;
-    tx.set(ref, { schema: SCHEMA2, lastModified: now, hour, count: count + 1, questions });
+    if (count2 >= HOOK_PER_HOUR) return false;
+    tx.set(ref, { schema: SCHEMA2, lastModified: now, hour, count: count2 + 1, questions });
     return true;
   });
 }
@@ -4917,6 +4954,8 @@ var GMAIL_USER = defineString("GMAIL_USER");
 var MAIL_MODE = defineString("MAIL_MODE", { default: "app_password" });
 var MAIL_FROM = defineString("MAIL_FROM", { default: "" });
 var MAIL_SA = defineString("MAIL_SA", { default: "" });
+var MAIL_PER_HOUR = defineInt("MAIL_PER_HOUR", { default: DEFAULT_MAIL_LIMITS.perHour });
+var MAIL_PER_DAY = defineInt("MAIL_PER_DAY", { default: DEFAULT_MAIL_LIMITS.perDay });
 var GMAIL_APP_PASSWORD = defineSecret("GMAIL_APP_PASSWORD");
 function transport(db) {
   return {
@@ -4931,7 +4970,8 @@ function transport(db) {
     from: () => MAIL_FROM.value(),
     sa: () => MAIL_SA.value(),
     // Not read in workspace mode, where the app writes "unused".
-    password: () => GMAIL_APP_PASSWORD.value()
+    password: () => GMAIL_APP_PASSWORD.value(),
+    limits: () => mailLimitsOf(MAIL_PER_HOUR.value(), MAIL_PER_DAY.value())
   };
 }
 function admin() {
@@ -5064,6 +5104,7 @@ export {
   CHECK_BUDGET_MS,
   CHECK_CONCURRENCY,
   CHECK_HARD_STOP_MS,
+  DEFAULT_MAIL_LIMITS,
   FORMS_CURSOR_MARGIN_MS,
   FORMS_READ_MAX_CHARS,
   FORMS_READ_MAX_PAGES,
@@ -5075,6 +5116,7 @@ export {
   HOOK_PROBE_PATH,
   HOOK_PROBE_TIMEOUT_MS,
   JsonNumber,
+  MAIL_QUOTA_PATH,
   MAX_RAW_LENGTH,
   MAX_SIGNER_IMAGE,
   MAX_TEXT_JSON,
@@ -5130,6 +5172,7 @@ export {
   layoutParagraphs,
   localToEpoch,
   mailIsConfigured,
+  mailLimitsOf,
   maintainPhotoBoothOrganisation,
   noteCard,
   onApprovalCreated,
@@ -5200,6 +5243,7 @@ export {
   tableIsTimestamped,
   tableResponseIds,
   takeHookSlot,
+  takeMailSlot,
   tokenMatches,
   touchStatus,
   usableCursor,
