@@ -686,6 +686,7 @@ actual fun SettingsScreen(
                     },
                     onFactoryReset = { showFactoryResetDialog = true },
                     onUninstall = { showUninstallDataDialog = true },
+                    entriesBlock = { com.eventmanager.app.ui.components.entries.EntriesSettingsBlock() },
                 )
             }
 

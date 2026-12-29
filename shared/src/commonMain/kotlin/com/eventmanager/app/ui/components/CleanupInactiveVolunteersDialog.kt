@@ -60,6 +60,9 @@ fun CleanupInactiveVolunteersDialog(
         }
     }
     
+    var deleteEntries by remember { mutableStateOf(true) }
+    val historyIds = remember(volunteersToDelete) { volunteersToDelete.map { it.id } }
+
     AdminDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.cleanup_inactive_volunteers),
@@ -70,7 +73,12 @@ fun CleanupInactiveVolunteersDialog(
             CancelAction(text = stringResource(Res.string.cancel))
             Action(text = stringResource(Res.string.delete_volunteers, volunteersToDelete.size,
                                     if (volunteersToDelete.size != 1) "s" else ""
-                                ), onClick = { close { onConfirm(selectedYears) } }, kind = AdminButtonKind.Danger, enabled = volunteersToDelete.isNotEmpty())
+                                ), onClick = {
+                close {
+                    onConfirm(selectedYears)
+                    if (deleteEntries) com.eventmanager.app.ui.components.entries.deleteEntryHistoryOf(historyIds)
+                }
+            }, kind = AdminButtonKind.Danger, enabled = volunteersToDelete.isNotEmpty())
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -120,6 +128,10 @@ fun CleanupInactiveVolunteersDialog(
                         .background(adminFieldColor())
                         .padding(14.dp),
                 )
+            }
+
+            if (volunteersToDelete.isNotEmpty()) {
+                com.eventmanager.app.ui.components.entries.EntryHistoryCheckbox(historyIds, deleteEntries, { deleteEntries = it }, several = true)
             }
 
             if (volunteersToDelete.isNotEmpty()) {

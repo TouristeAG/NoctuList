@@ -529,6 +529,8 @@ actual fun GuestListScreen(
     }
 
     guestToDelete?.let { guest ->
+        var deleteEntries by remember(guest.nanoId) { mutableStateOf(false) }
+        val historyIds = remember(guest.nanoId) { com.eventmanager.app.ui.components.entries.guestEntryHistoryIds(guest) }
         AdminConfirmDialog(
             title = stringResource(Res.string.delete_guest),
             items = listOf(guest.name),
@@ -536,9 +538,11 @@ actual fun GuestListScreen(
             danger = true,
             onConfirm = {
                 onDeleteGuest(guest)
+                if (deleteEntries) com.eventmanager.app.ui.components.entries.deleteEntryHistoryOf(historyIds)
                 guestToDelete = null
             },
             onDismiss = { guestToDelete = null },
+            extra = { com.eventmanager.app.ui.components.entries.EntryHistoryCheckbox(historyIds, deleteEntries, { deleteEntries = it }) },
         )
     }
 

@@ -201,6 +201,34 @@ class EntriesRecorder(
             .sortedBy { it.at }
     }
 
+    /** Every stored entry, oldest first (see [loadEntries]). */
+    suspend fun loadAllEntries(): List<EntryRecord> = loadEntries(EARLIEST_DAY, LATEST_DAY)
+
+    /**
+     * Deletes these entries for good (admins only, by the rules) and forgets them here. Stops at the
+     * first failed delete and throws, after forgetting the ones already gone; returns the count deleted.
+     */
+    suspend fun deleteEntries(entries: List<EntryRecord>): Int {
+        val source = gateway()
+        if (!enabled() || source == null || entries.isEmpty()) return 0
+        var deleted = 0
+        try {
+            for (entry in entries) {
+                source.deleteDocument(entry.orgId, EntryDocs.COLLECTION, entry.id)
+                deleted++
+            }
+        } finally {
+            val gone = entries.take(deleted).map { "${it.orgId}/${it.id}" }.toSet()
+            synchronized(lock) {
+                sentHere.values.removeAll { "${it.orgId}/${it.id}" in gone }
+                byOrg.replaceAll { _, list -> list.filter { "${it.orgId}/${it.id}" !in gone } }
+                rangeCache.clear()
+            }
+            republish()
+        }
+        return deleted
+    }
+
     /** Drops the cached ranges, e.g. after an organisation switch. */
     fun clearCache() {
         synchronized(lock) { rangeCache.clear() }
@@ -215,5 +243,11 @@ class EntriesRecorder(
             sentHere.values.removeAll { it.day < keepFrom }
             (fromServer + sentHere.values.filter { it.id !in seen }).sortedByDescending { it.at }
         }
+    }
+
+    companion object {
+        /** Bounds of "every night" for a range read: any "yyyy-MM-dd" sorts between them. */
+        const val EARLIEST_DAY = "0000-01-01"
+        const val LATEST_DAY = "9999-12-31"
     }
 }

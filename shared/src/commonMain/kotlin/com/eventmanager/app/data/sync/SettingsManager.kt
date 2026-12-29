@@ -210,6 +210,8 @@ class SettingsManager(private val storage: AppStorage) {
         private const val KEY_ANNOUNCEMENTS_TRACKED_VENUE_IDS = "announcements_tracked_venue_ids"
         private const val KEY_ANNOUNCEMENTS_VALIDITY_MINUTES = "announcements_validity_minutes"
         private const val KEY_ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED = "announcements_non_admin_send_enabled"
+        private const val KEY_ENTRIES_RETENTION = "entries_retention"
+        private const val KEY_ENTRIES_RETENTION_LAST_RUN = "entries_retention_last_run"
         private const val KEY_CATEGORY_ANNOUNCEMENTS_EXPANDED = "category_announcements_expanded"
         private const val KEY_ANNOUNCEMENTS_LAST_SEEN_TIMESTAMPS = "announcements_last_seen_timestamps"
         private const val KEY_ANNOUNCEMENTS_SOUND_ENABLED = "announcements_sound_enabled"
@@ -1773,6 +1775,7 @@ class SettingsManager(private val storage: AppStorage) {
             InstitutionSettingsKeys.DRIVE_IMPORT_ENABLED -> isDriveImportEnabled().toString()
             InstitutionSettingsKeys.ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED ->
                 isAnnouncementsNonAdminSendEnabled().toString()
+            InstitutionSettingsKeys.ENTRIES_RETENTION -> getEntriesRetention()
             InstitutionSettingsKeys.SPACE_TICKETING_ENABLED -> isTicketingSpaceEnabled().toString()
             InstitutionSettingsKeys.SPACE_POS_ENABLED -> isPosSpaceEnabled().toString()
             InstitutionSettingsKeys.SPACE_CLOAKROOM_ENABLED -> isCloakroomSpaceEnabled().toString()
@@ -1960,6 +1963,8 @@ class SettingsManager(private val storage: AppStorage) {
                 // Scopes are per-device: a remote "on" does not mean this device ever consented.
                 if (!enabled) setDriveImportGrantedScopes(emptySet())
             }
+            InstitutionSettingsKeys.ENTRIES_RETENTION ->
+                storage.putString(KEY_ENTRIES_RETENTION, value.trim().ifEmpty { "FOREVER" })
             InstitutionSettingsKeys.ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED ->
                 storage.putBoolean(
                     KEY_ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED,
@@ -3569,4 +3574,20 @@ class SettingsManager(private val storage: AppStorage) {
     fun shouldShowSetupWizard(): Boolean {
         return !isSetupWizardCompleted() && !isConfigured()
     }
+
+    /** How long door entries are kept, for the whole organisation: an EntriesAge name, or "FOREVER". */
+    fun getEntriesRetention(): String = storage.getString(KEY_ENTRIES_RETENTION, "FOREVER")?.trim()?.ifEmpty { "FOREVER" } ?: "FOREVER"
+
+    fun saveEntriesRetention(value: String) {
+        storage.putString(KEY_ENTRIES_RETENTION, value.trim().ifEmpty { "FOREVER" })
+        touchInstitutionSettingLastModified(InstitutionSettingsKeys.ENTRIES_RETENTION)
+    }
+
+    /** The night ("yyyy-MM-dd") this device last removed entries past the retention; once a night is enough. */
+    fun getEntriesRetentionLastRun(): String = storage.getString(KEY_ENTRIES_RETENTION_LAST_RUN, "").orEmpty()
+
+    fun setEntriesRetentionLastRun(day: String) {
+        storage.putString(KEY_ENTRIES_RETENTION_LAST_RUN, day)
+    }
+
 }

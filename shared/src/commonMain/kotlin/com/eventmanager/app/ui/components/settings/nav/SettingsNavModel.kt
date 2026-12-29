@@ -35,6 +35,7 @@ enum class SettingsChildId(val kind: SettingsChildKind) {
     OnlineDocuments(SettingsChildKind.Anchor),
     OnlineMedia(SettingsChildKind.Anchor),
     MaintenanceVolunteers(SettingsChildKind.Anchor),
+    MaintenanceEntries(SettingsChildKind.Anchor),
     MaintenanceUpdates(SettingsChildKind.Anchor),
     MaintenanceReset(SettingsChildKind.Anchor),
     AppearanceTheme(SettingsChildKind.Anchor),
@@ -154,8 +155,9 @@ private fun fullNav(input: SettingsNavInput): List<SettingsNavGroup> {
         add(
             SettingsNavPage(
                 SettingsPageId.Maintenance,
-                listOf(
+                listOfNotNull(
                     SettingsChildId.MaintenanceVolunteers,
+                    SettingsChildId.MaintenanceEntries.takeIf { input.isFirebase },
                     SettingsChildId.MaintenanceUpdates,
                     SettingsChildId.MaintenanceReset,
                 ),

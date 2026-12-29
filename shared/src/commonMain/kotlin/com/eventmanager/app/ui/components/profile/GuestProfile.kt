@@ -300,13 +300,20 @@ fun GuestProfile(
         )
     }
     if (confirmDelete) {
+        var deleteEntries by remember(guest.nanoId) { mutableStateOf(false) }
+        val historyIds = remember(guest.nanoId) { com.eventmanager.app.ui.components.entries.guestEntryHistoryIds(guest) }
         AdminConfirmDialog(
             title = stringResource(Res.string.delete_guest),
             items = listOf(guest.fullName),
             confirmLabel = stringResource(Res.string.delete),
-            onConfirm = { confirmDelete = false; onDelete(guest) },
+            onConfirm = {
+                confirmDelete = false
+                onDelete(guest)
+                if (deleteEntries) com.eventmanager.app.ui.components.entries.deleteEntryHistoryOf(historyIds)
+            },
             onDismiss = { confirmDelete = false },
             danger = true,
+            extra = { com.eventmanager.app.ui.components.entries.EntryHistoryCheckbox(historyIds, deleteEntries, { deleteEntries = it }) },
         )
     }
     if (removeCard) {

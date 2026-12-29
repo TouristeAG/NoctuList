@@ -25,6 +25,15 @@ internal expect object GraphExportBridge {
         rows: List<DistributionExportRow>
     ): File
 
+    /** A plain table: a header row then one row per line, every cell as text. */
+    suspend fun exportTableXlsx(
+        platformContext: PlatformContext,
+        fileNamePrefix: String,
+        sheetName: String,
+        headers: List<String>,
+        rows: List<List<String>>,
+    ): File
+
     suspend fun exportLineGraph(
         platformContext: PlatformContext,
         title: String,

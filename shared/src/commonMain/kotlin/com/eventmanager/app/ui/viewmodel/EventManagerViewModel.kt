@@ -2903,10 +2903,13 @@ class EventManagerViewModel(
                 runCatching { refreshAnnouncementInbox() }
                 // Follows the organisations and moves to the next night at the date change.
                 runCatching { entriesRecorder.refresh() }
+                // Entries past "Conserver les entrées": once a night, from an admin device.
+                try { applyEntriesRetention() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { println("Entries retention failed: ${e.message}") }
                 delay(VOLUNTEER_PORTAL_CHECK_MS)
             }
         }
         com.eventmanager.app.email.SiteMailRelay.install { siteMailTarget() }
+        registerEntryHistory()
         platformContext?.let { ctx ->
             val sm = SettingsManager(ctx)
             val savedVenue = sm.getPeopleCounterSelectedVenueId()
@@ -12143,6 +12146,77 @@ class EventManagerViewModel(
     /** Entries of the nights [fromDay]..[toDay] ("yyyy-MM-dd"), oldest first, cached per range. Throws on a failed read. */
     suspend fun loadEntries(fromDay: String, toDay: String): List<com.eventmanager.app.data.models.EntryRecord> =
         entriesRecorder.loadEntries(fromDay, toDay)
+
+
+    /** The entries history for the settings and the delete windows (Firebase only), registered at start. */
+    /** Called from the init block, which runs before this property's line. */
+    private fun registerEntryHistory() {
+        com.eventmanager.app.ui.components.entries.EntryHistoryRegistry.access = entryHistoryAccess
+    }
+
+    private val entryHistoryAccess: com.eventmanager.app.ui.components.entries.EntryHistoryAccess by lazy { object : com.eventmanager.app.ui.components.entries.EntryHistoryAccess {
+        override val enabled: Boolean get() = entriesRecorder.isEnabled
+
+        override suspend fun loadAll(fresh: Boolean): List<com.eventmanager.app.data.models.EntryRecord> = withContext(Dispatchers.IO) {
+            if (fresh) entriesRecorder.clearCache()
+            entriesRecorder.loadAllEntries()
+        }
+
+        override suspend fun delete(entries: List<com.eventmanager.app.data.models.EntryRecord>): Int = withContext(Dispatchers.IO) {
+            entriesRecorder.deleteEntries(entries)
+        }
+
+        override fun deletePeopleHistory(personIds: Collection<String>) {
+            val ids = personIds.toList()
+            if (ids.isEmpty() || !entriesRecorder.isEnabled) return
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    val history = com.eventmanager.app.data.entries.entriesOfPeople(entriesRecorder.loadAllEntries(), ids)
+                    entriesRecorder.deleteEntries(history)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    println("Entry history delete failed: ${e.message}")
+                    _syncError.value = "Failed to delete the entry history: ${e.message}"
+                }
+            }
+        }
+
+        override fun retention(): com.eventmanager.app.data.entries.EntriesAge? =
+            com.eventmanager.app.data.entries.EntriesAge.parse(settingsManagerCached?.getEntriesRetention())
+
+        override fun setRetention(age: com.eventmanager.app.data.entries.EntriesAge?) {
+            val settings = settingsManagerCached ?: return
+            settings.saveEntriesRetention(age?.name ?: com.eventmanager.app.data.entries.EntriesAge.FOREVER)
+            settings.setEntriesRetentionLastRun("")
+            backupInstitutionSettingsToSheets()
+            viewModelScope.launch { runCatching { applyEntriesRetention() } }
+        }
+
+        override fun today(): java.time.LocalDate = java.time.LocalDate.parse(entriesRecorder.today())
+    } }
+
+    /**
+     * Removes the entries past "Conserver les entrées", once a night, from an admin's device only
+     * (the rules let only admins delete entries). Nothing happens while the setting is "Pour toujours".
+     */
+    private suspend fun applyEntriesRetention() {
+        val settings = settingsManagerCached ?: return
+        if (!entriesRecorder.isEnabled) return
+        val age = com.eventmanager.app.data.entries.EntriesAge.parse(settings.getEntriesRetention()) ?: return
+        val today = entriesRecorder.today()
+        if (settings.getEntriesRetentionLastRun() == today) return
+        withContext(Dispatchers.IO) {
+            val admin = runCatching {
+                com.eventmanager.app.data.remote.FirebaseOrgAdminAccess.currentUserIsOrgAdmin(platformContext, settings)
+            }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else false }
+            if (!admin) return@withContext
+            val lastOld = age.firstKeptDay(java.time.LocalDate.parse(today)).minusDays(1).toString()
+            val old = entriesRecorder.loadEntries(com.eventmanager.app.data.entries.EntriesRecorder.EARLIEST_DAY, lastOld)
+            entriesRecorder.deleteEntries(old)
+            settings.setEntriesRetentionLastRun(today)
+        }
+    }
 
     // ===================== ANNOUNCEMENTS =====================
 
