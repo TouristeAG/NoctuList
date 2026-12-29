@@ -170,6 +170,14 @@ private fun serviceAccountEmailFromJson(json: String?): String? {
     return Regex(""""client_email"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.get(1)
 }
 
+/**
+ * The app root is keyed on the language, so picking a language rebuilds the wizard
+ * and its remembered state. This keeps the page to reopen on across that rebuild.
+ */
+private object SetupWizardResume {
+    var pendingPage: Int? = null
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupWizardScreen(
@@ -220,7 +228,10 @@ fun SetupWizardScreen(
         }
     }
 
-    val pagerState = rememberPagerState(pageCount = { steps.size })
+    val pagerState = rememberPagerState(
+        initialPage = remember { SetupWizardResume.pendingPage.also { SetupWizardResume.pendingPage = null } ?: 0 },
+        pageCount = { steps.size },
+    )
     var selectedLanguage by remember { mutableStateOf(settingsManager.getLanguage()) }
     var selectedTheme by remember { mutableStateOf(ThemeMode.fromString(settingsManager.getThemeMode())) }
     var selectedColorTheme by remember { mutableStateOf(settingsManager.getColorTheme()) }
@@ -595,6 +606,9 @@ fun SetupWizardScreen(
                                 when (step) {
                                     SetupStep.WELCOME -> WelcomePage()
                                     SetupStep.LANGUAGE -> LanguagePage(selectedLanguage) { code ->
+                                        if (code != selectedLanguage) {
+                                            SetupWizardResume.pendingPage = steps.indexOf(SetupStep.LANGUAGE)
+                                        }
                                         selectedLanguage = code
                                         settingsManager.saveLanguage(code)
                                         settingsManager.markSkipNextStartupSync()
