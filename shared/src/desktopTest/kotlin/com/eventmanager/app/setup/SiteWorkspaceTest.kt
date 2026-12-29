@@ -79,7 +79,7 @@ class SiteWorkspaceTest {
         val dir = workspace.prepare("demo-project", withStorage = false)
         workspace.writeFunctionParams(dir, "demo-project", "info@example.org", "europe-west6", MailMode.APP_PASSWORD, "", "")
         assertEquals(
-            "GMAIL_USER=info@example.org\nREGION=europe-west6\nMAIL_MODE=app_password\nMAIL_FROM=\nMAIL_SA=\n",
+            "GMAIL_USER=info@example.org\nREGION=europe-west6\nMAIL_MODE=app_password\nMAIL_FROM=\nMAIL_SA=\nMAIL_PER_HOUR=100\nMAIL_PER_DAY=400\n",
             dir.resolve("functions/.env.demo-project").readText(),
         )
     }
@@ -90,7 +90,7 @@ class SiteWorkspaceTest {
         val sa = "noctulist-mail@demo-project.iam.gserviceaccount.com"
         workspace.writeFunctionParams(dir, "demo-project", "info@example.org", "europe-west6", MailMode.WORKSPACE, "no-reply@example.org", sa)
         assertEquals(
-            "GMAIL_USER=info@example.org\nREGION=europe-west6\nMAIL_MODE=workspace\nMAIL_FROM=no-reply@example.org\nMAIL_SA=$sa\n",
+            "GMAIL_USER=info@example.org\nREGION=europe-west6\nMAIL_MODE=workspace\nMAIL_FROM=no-reply@example.org\nMAIL_SA=$sa\nMAIL_PER_HOUR=100\nMAIL_PER_DAY=400\n",
             dir.resolve("functions/.env.demo-project").readText(),
         )
     }

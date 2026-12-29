@@ -316,7 +316,7 @@ class SetupRunnerTest {
             cli.calls,
         )
         assertEquals(
-            "GMAIL_USER=info@example.org\nREGION=europe-west6\nMAIL_MODE=app_password\nMAIL_FROM=\nMAIL_SA=\n",
+            "GMAIL_USER=info@example.org\nREGION=europe-west6\nMAIL_MODE=app_password\nMAIL_FROM=\nMAIL_SA=\nMAIL_PER_HOUR=100\nMAIL_PER_DAY=400\n",
             base.resolve("demo-project/functions/.env.demo-project").readText(),
         )
         assertEquals("abcd efgh ijkl mnop", cli.passwordSeen)
