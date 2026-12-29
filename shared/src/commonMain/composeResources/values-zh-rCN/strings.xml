@@ -1356,6 +1356,7 @@
     <string name="sync_advice_authentication">• 检查您的服务账户密钥文件\n• 确认密钥已在设置中上传\n• 如需要请重新上传密钥</string>
     <string name="sync_advice_permission">• 与服务账户邮箱共享您的电子表格\n• 授予服务账户编辑者权限\n• 在密钥文件中检查账户邮箱</string>
     <string name="sync_advice_firebase_permission">• 在 Firebase 设置中使用 Google 登录（每台设备使用同一账号）\n• 每个 org 都需要 Firestore 中的 `orgs/{orgId}/members/{your-uid}` — 切换时会自动创建新 org\n• 若 org 已存在，请管理员邀请您或使用邀请码\n• 请从应用内教程发布最新的 firestore.rules</string>
+    <string name="sync_advice_org_creation">• 要创建组织，此 Google 账号必须是本项目另一个组织的管理员，或已登记为项目所有者（设置，Firebase 配置指南，项目所有者）\n• 如果该组织已存在，请用其某台管理员设备上的二维码加入</string>
     <string name="sync_advice_network">• 检查您的网络连接\n• 确认Wi-Fi或移动数据已启用\n• 连接稳定后再试\n• 确保未开启飞行模式</string>
     <string name="sync_advice_not_found">• 在设置中检查电子表格ID\n• 确认工作表名称存在\n• 确保电子表格可访问</string>
     <string name="sync_advice_generic">• 再次尝试同步\n• 检查您的Google表格设置\n• 访问设置以验证您的配置</string>
@@ -2599,6 +2600,8 @@
     <string name="setup_step_project_purpose">选择您的 Firebase 项目，或输入新的项目 ID 来创建。</string>
     <string name="setup_step_database_title">创建数据库</string>
     <string name="setup_step_database_purpose">选择数据存放位置。苏黎世会把数据保存在瑞士。</string>
+    <string name="setup_step_owners_title">项目所有者</string>
+    <string name="setup_step_owners_purpose">列出可以创建组织的 Google 账号：在这里登录的账号和应用使用的账号。</string>
     <string name="setup_step_rules_title">发布安全规则</string>
     <string name="setup_step_rules_purpose">规则用来保护数据。应用会为您发布最新规则。</string>
     <string name="setup_step_providers_title">开启登录方式</string>
@@ -2639,6 +2642,7 @@
     <string name="setup_manual_login">浏览器会打开。请选择拥有协会 Firebase 项目的 Google 账户。</string>
     <string name="setup_manual_project">使用现有项目，或在 https://console.firebase.google.com（Add project）中新建，或使用这条命令（替换 ID：小写字母、数字和连字符）。然后在 NoctuList 设置 → 同步 → 连接 中输入项目 ID。</string>
     <string name="setup_manual_database">Firebase 控制台 → Build → Firestore Database → Create database。选择 production 模式和位置：europe-west6（苏黎世）会把数据保存在瑞士。或使用这条命令。</string>
+    <string name="setup_manual_owners">Firebase 控制台，Build，Firestore Database，数据。新建名为 projectConfig 的集合，其中包含名为 owners 的文档。添加类型为 array 的字段 emails，每个可以创建组织的 Google 地址作为一个文本值，全部小写。只有这些地址，以及现有组织的管理员，才能创建组织。</string>
     <string name="setup_manual_rules">Firebase 控制台 → Firestore Database → Rules。全选，粘贴规则（下方按钮），然后发布。每次 NoctuList 更新后都要重新发布。</string>
     <string name="setup_manual_providers">Firebase 控制台 → Authentication → Sign-in method。开启 Google。如果使用NoctuSpace，也开启 Email/Password，并保持「Email link」关闭。</string>
     <string name="setup_manual_connect">1. 这条命令会显示网页配置（apiKey、appId、projectId）。把它们粘贴到 NoctuList 设置 → 同步 → 连接。还没有网页应用？先在 Project settings → General → Your apps 中添加一个 Web 应用。\n2. Google Cloud Console → APIs &amp; Services → Credentials → OAuth 2.0 Client IDs → Web 客户端：把它的 Client ID 和 Client secret 复制到 NoctuList。\n3. 在 设置 → 同步 → 连接 中用 Google 登录。</string>

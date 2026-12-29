@@ -1518,6 +1518,7 @@
     <string name="sync_advice_authentication">• अपनी सेवा खाता कुंजी फ़ाइल जांचें\n• सत्यापित करें कि कुंजी सेटिंग्स में अपलोड की गई है\n• यदि आवश्यक हो तो कुंजी पुनः अपलोड करें</string>
     <string name="sync_advice_permission">• अपनी स्प्रेडशीट को सेवा खाते के ईमेल के साथ साझा करें\n• संपादक को सेवा खाते तक पहुंच प्रदान करें\n• अपनी सेवा कुंजी फ़ाइल में खाता ईमेल की जांच करें</string>
     <string name="sync_advice_firebase_permission">• Firebase सेटिंग्स में Google से साइन इन करें (हर उपकरण पर वही खाता)\n• प्रत्येक org को Firestore में `orgs/{orgId}/members/{your-uid}` चाहिए — स्विच नई orgs अपने आप बनाता है\n• यदि org पहले से है, एडमिन से आमंत्रण माँगें या आमंत्रण कोड उपयोग करें\n• ऐप के ट्यूटोरियल से नवीनतम firestore.rules प्रकाशित करें</string>
+    <string name="sync_advice_org_creation">• संगठन बनाने के लिए यह Google खाता इस प्रोजेक्ट के किसी दूसरे संगठन का एडमिन होना चाहिए, या प्रोजेक्ट के मालिक के रूप में दर्ज होना चाहिए (सेटिंग्स, Firebase सेटअप गाइड, प्रोजेक्ट के मालिक)\n• अगर संगठन पहले से मौजूद है, तो उसके किसी एडमिन उपकरण के QR कोड से जुड़ें</string>
     <string name="sync_advice_network">• अपना इंटरनेट कनेक्शन जांचें\n• सत्यापित करें कि वाई-फाई या मोबाइल डेटा सक्षम है\n• कनेक्शन स्थिर होने पर पुनः प्रयास करें\n• सुनिश्चित करें कि आप हवाई जहाज मोड में नहीं हैं</string>
     <string name="sync_advice_not_found">• सेटिंग्स में स्प्रेडशीट आईडी की जांच करें\n• सत्यापित करें कि शीट नाम मौजूद हैं\n• सुनिश्चित करें कि स्प्रेडशीट पहुंच योग्य है</string>
     <string name="sync_advice_generic">• फिर से सिंक करने का प्रयास करें\n• अपनी Google शीट सेटिंग्स जांचें\n• अपनी कॉन्फ़िगरेशन सत्यापित करने के लिए सेटिंग्स पर जाएं</string>
@@ -2604,6 +2605,8 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="setup_step_project_purpose">अपना Firebase प्रोजेक्ट चुनें, या नया बनाने के लिए नया प्रोजेक्ट ID लिखें।</string>
     <string name="setup_step_database_title">डेटाबेस बनाएँ</string>
     <string name="setup_step_database_purpose">चुनें कि डेटा कहाँ रखा जाए। ज़्यूरिख़ इसे स्विट्ज़रलैंड में रखता है।</string>
+    <string name="setup_step_owners_title">प्रोजेक्ट के मालिक</string>
+    <string name="setup_step_owners_purpose">वे Google खाते दर्ज करता है जो संगठन बना सकते हैं: यहाँ साइन इन किया खाता और ऐप वाला खाता।</string>
     <string name="setup_step_rules_title">सुरक्षा नियम प्रकाशित करें</string>
     <string name="setup_step_rules_purpose">ये डेटा की रक्षा करते हैं। ऐप आपके लिए नवीनतम नियम प्रकाशित करता है।</string>
     <string name="setup_step_providers_title">साइन-इन चालू करें</string>
@@ -2644,6 +2647,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="setup_manual_login">आपका ब्राउज़र खुलेगा। संस्था के Firebase प्रोजेक्ट वाला Google खाता चुनें।</string>
     <string name="setup_manual_project">मौजूदा प्रोजेक्ट इस्तेमाल करें, या https://console.firebase.google.com (Add project) में नया बनाएँ, या इस कमांड से (ID बदलें: छोटे अक्षर, अंक और डैश)। फिर NoctuList में सेटिंग्स, सिंक, कनेक्शन में प्रोजेक्ट ID लिखें।</string>
     <string name="setup_manual_database">Firebase Console, Build, Firestore Database, Create database। production mode और एक स्थान चुनें: europe-west6 (ज़्यूरिख़) डेटा स्विट्ज़रलैंड में रखता है। या यह कमांड इस्तेमाल करें।</string>
+    <string name="setup_manual_owners">Firebase Console, Build, Firestore Database, Data। projectConfig नाम का collection बनाएँ, जिसमें owners नाम का document हो। emails नाम का array प्रकार का field जोड़ें, जिसमें हर उस Google पते का एक text मान हो जो संगठन बना सकता है, छोटे अक्षरों में। केवल ये पते, और किसी मौजूदा संगठन के एडमिन, नया संगठन बना सकते हैं।</string>
     <string name="setup_manual_rules">Firebase Console, Firestore Database, Rules। सब चुनें, नियम चिपकाएँ (नीचे बटन), फिर Publish। हर NoctuList अपडेट के बाद यह फिर करें।</string>
     <string name="setup_manual_providers">Firebase Console, Authentication, Sign-in method। Google चालू करें। अगर आप NoctuSpace इस्तेमाल करते हैं, तो Email/Password भी चालू करें और «Email link» बंद रखें।</string>
     <string name="setup_manual_connect">1. यह कमांड वेब सेटिंग्स (apiKey, appId, projectId) दिखाता है। इन्हें NoctuList में सेटिंग्स, सिंक, कनेक्शन में चिपकाएँ। अभी कोई वेब ऐप नहीं? Project settings, General, Your apps में पहले Web app जोड़ें।\n2. Google Cloud Console, APIs &amp; Services, Credentials, OAuth 2.0 Client IDs, Web client: उसका Client ID और Client secret NoctuList में कॉपी करें।\n3. सेटिंग्स, सिंक, कनेक्शन में Google से साइन इन करें।</string>

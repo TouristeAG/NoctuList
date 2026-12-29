@@ -55,6 +55,7 @@ private fun manualBody(step: SetupStepId): StringResource = when (step) {
     SetupStepId.LOGIN -> Res.string.setup_manual_login
     SetupStepId.PROJECT -> Res.string.setup_manual_project
     SetupStepId.DATABASE -> Res.string.setup_manual_database
+    SetupStepId.OWNERS -> Res.string.setup_manual_owners
     SetupStepId.RULES -> Res.string.setup_manual_rules
     SetupStepId.PROVIDERS -> Res.string.setup_manual_providers
     SetupStepId.CONNECT -> Res.string.setup_manual_connect
@@ -108,7 +109,7 @@ private fun ManualExtras(step: SetupStepId, projectId: String) {
             done = Res.string.firebase_tutorial_copy_rules_done,
             error = Res.string.firebase_tutorial_copy_rules_error,
         ) { FirestoreRulesClipboardContent.load() }
-        SetupStepId.PROVIDERS -> Unit
+        SetupStepId.OWNERS, SetupStepId.PROVIDERS -> Unit
         SetupStepId.CONNECT -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             CopyableTerminalBlock(ManualSetupCommands.webConfig(projectId))
             RedirectUris()

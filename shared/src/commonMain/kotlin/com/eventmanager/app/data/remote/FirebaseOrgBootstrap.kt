@@ -158,6 +158,7 @@ object FirebaseOrgBootstrap {
                     uid = uid,
                     email = email,
                     allowedEmailDomains = settings.getAllowedEmailDomains(),
+                    sourceOrgId = adminSourceOrg(gateway, settings, trimmed, uid),
                 )
                 if (settings.getFirebaseOrgId().trim() == trimmed) {
                     settings.setFirebaseBootstrapCode(code)
@@ -166,6 +167,8 @@ object FirebaseOrgBootstrap {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // Already explains who may create an organization.
+            if (isOrgCreationDenial(e.message)) throw e
             if (isFirestorePermissionDenied(e)) {
                 throw IllegalStateException(
                     firebaseMemberWriteDenialMessage(
@@ -186,6 +189,34 @@ object FirebaseOrgBootstrap {
         if (gateway.probeMembership(trimmed, uid) is MembershipProbe.Member) {
             forgetInvitationCodeAfterJoin(settings, trimmed)
         }
+    }
+
+    /**
+     * An org where [uid] is admin, to name as the origin of a new org [newOrgId] (rules 30): the
+     * active org first, then the other configured orgs. Null when it is admin nowhere; the rules then
+     * fall back to the project owners list. A role that cannot be read is skipped.
+     */
+    private suspend fun adminSourceOrg(
+        gateway: FirestoreGateway,
+        settings: SettingsManager,
+        newOrgId: String,
+        uid: String,
+    ): String? {
+        val candidates = (listOf(settings.getFirebaseOrgId()) + settings.getFirebaseConfiguredOrgs().map { it.orgId })
+            .map { it.trim() }
+            .filter { it != newOrgId && isValidOrgId(it) && !isFirebaseOrgAllSentinel(it) }
+            .distinct()
+        for (orgId in candidates) {
+            val role = try {
+                gateway.readMemberRole(orgId, uid)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (role != null && MemberRole.fromStorage(role) == MemberRole.ADMIN) return orgId
+        }
+        return null
     }
 
     /**

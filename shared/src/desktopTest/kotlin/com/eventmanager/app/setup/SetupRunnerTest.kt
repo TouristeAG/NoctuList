@@ -30,6 +30,7 @@ private class FakeSettings : SetupSettings {
     override var mailTestProject = ""
     override var mailWorkspaceProject = ""
     override var siteBaseUrl = ""
+    override var appAccountEmail = ""
     override fun setWebConfig(apiKey: String, appId: String) { this.apiKey = apiKey; this.appId = appId }
     override fun setWebClient(id: String, secret: String) { clientId = id; clientSecret = secret }
     override fun hasWebClient() = clientId.isNotBlank() && clientSecret.isNotBlank()
@@ -204,6 +205,12 @@ private class FakeOps : GoogleOps {
         rec("rulesReleased")
         rulesError?.let { throw it }
         return rules
+    }
+    var ownersError: Exception? = null
+    override suspend fun setProjectOwners(projectId: String, emails: List<String>): Boolean {
+        rec("setProjectOwners ${emails.joinToString(",")}")
+        ownersError?.let { throw it }
+        return true
     }
     override suspend fun hostingLive(projectId: String): Boolean {
         rec("hostingLive")
@@ -669,6 +676,38 @@ class SetupRunnerTest {
         awaitState(SetupStepId.SITE) { it == StepState.Done }
         assertEquals(listOf("deploy hosting", "createHostingSite", "deploy hosting"), cli.calls)
         assertEquals("https://site-for-demo-project.web.app", runner.info.value.siteUrl)
+    }
+
+    @Test
+    fun ownersStepListsTheCliAccountAndTheAppAccount(): Unit = runBlocking {
+        ready()
+        settings.appAccountEmail = "Team.Device@Gmail.com"
+        runner.run(SetupStepId.OWNERS)
+        awaitState(SetupStepId.OWNERS) { it == StepState.Done }
+        assertEquals(
+            listOf("setProjectOwners admin@example.org,team.device@gmail.com"),
+            ops.calls.filter { it.startsWith("setProjectOwners") },
+        )
+        assertEquals(SetupStepId.OWNERS, ops.steps[ops.calls.indexOfFirst { it.startsWith("setProjectOwners") }])
+    }
+
+    @Test
+    fun ownersStepWithTheSameAccountListsItOnce(): Unit = runBlocking {
+        ready()
+        settings.appAccountEmail = "ADMIN@example.org"
+        runner.run(SetupStepId.OWNERS)
+        awaitState(SetupStepId.OWNERS) { it == StepState.Done }
+        assertEquals(listOf("setProjectOwners admin@example.org"), ops.calls.filter { it.startsWith("setProjectOwners") })
+    }
+
+    @Test
+    fun ownersStepCanRunAgain(): Unit = runBlocking {
+        ready()
+        runner.run(SetupStepId.OWNERS)
+        awaitState(SetupStepId.OWNERS) { it == StepState.Done }
+        runner.run(SetupStepId.OWNERS)
+        withTimeout(5_000) { while (ops.calls.count { it.startsWith("setProjectOwners") } < 2) kotlinx.coroutines.delay(10) }
+        awaitState(SetupStepId.OWNERS) { it == StepState.Done }
     }
 
     @Test

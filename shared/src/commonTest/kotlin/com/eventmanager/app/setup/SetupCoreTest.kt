@@ -105,7 +105,10 @@ class SetupProgressTest {
         assertEquals(StepKind.RUN_THEN_OPEN, SetupStepId.CONNECT.kind)
         assertEquals(StepKind.OPEN_THEN_RUN, SetupStepId.SERVER.kind)
         assertEquals(StepKind.RUN, SetupStepId.TOOLS.kind)
-        assertEquals(9, SetupStepId.SERVER.number)
+        // The project owners list comes right after the database (rules 30).
+        assertEquals(4, SetupStepId.OWNERS.number)
+        assertEquals(10, SetupStepId.SERVER.number)
+        assertTrue(!SetupStepId.OWNERS.optional)
         assertTrue(SetupStepId.SITE.optional)
     }
 }

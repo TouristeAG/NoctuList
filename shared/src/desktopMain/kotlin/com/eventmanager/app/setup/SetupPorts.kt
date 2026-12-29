@@ -53,6 +53,9 @@ interface SetupTools {
 /** The few app settings the assistant reads and fills. */
 interface SetupSettings {
     var projectId: String
+
+    /** The Google account the app signs in with, listed as a project owner next to the CLI account. */
+    val appAccountEmail: String get() = ""
     fun setWebConfig(apiKey: String, appId: String)
     fun setWebClient(id: String, secret: String)
     fun hasWebClient(): Boolean

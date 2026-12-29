@@ -173,6 +173,26 @@ service cloud.firestore {
       return isMember(orgId) && memberRole(orgId) == 'admin';
     }
 
+    // The project owner lists, in projectConfig/owners.emails (lower case), the Google addresses that
+    // may create an organization from scratch. Clients can neither read nor write that document.
+    function ownerListed() {
+      return request.auth.token.email is string
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/projectConfig/owners)
+        && request.auth.token.email.lower()
+             in get(/databases/$(database)/documents/projectConfig/owners).data.emails;
+    }
+
+    // Who may write the first admin of a new organization: an admin of another organization of
+    // the project, named in sourceOrgId (adding an organization from the app), or a listed owner.
+    function orgCreatorAllowed(orgId) {
+      return (request.resource.data.get('sourceOrgId', null) is string
+          && request.resource.data.sourceOrgId.size() > 0
+          && request.resource.data.sourceOrgId != orgId
+          && isOrgAdmin(request.resource.data.sourceOrgId))
+        || ownerListed();
+    }
+
     function isAdminOrMember(orgId) {
       return isMember(orgId) && memberRole(orgId) in ['admin', 'member'];
     }
@@ -337,6 +357,11 @@ service cloud.firestore {
         == truthyFlag(request.resource.data.get('isAdmin', false));
     }
 
+    // Project-wide settings: written with the project owner's rights only (setup helper, console).
+    match /projectConfig/{docId} {
+      allow read, write: if false;
+    }
+
     match /orgs/{orgId}/metadata/{docId} {
       allow read: if isMember(orgId);
       // Only the first admin (who already created their own member doc) may seed the config.
@@ -360,7 +385,8 @@ service cloud.firestore {
           // self-promote to admin, even without an existing member doc.
           (request.auth.uid == uid
             && request.resource.data.role == 'admin'
-            && !exists(configPath(orgId)))
+            && !exists(configPath(orgId))
+            && orgCreatorAllowed(orgId))
           || (request.auth.uid == uid
             && legacyMemberRole(request.resource.data.role)
             && configBootstrapSecret(orgId).size() > 0

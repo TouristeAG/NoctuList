@@ -11,6 +11,7 @@ const RE = {
   billing: /^billingAccounts\/[A-Z0-9-]+$/,
   bucket: /^[a-z0-9][a-z0-9._-]{1,220}$/,
   origin: /^https:\/\/[a-z0-9.-]+$/,
+  email: /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/,
 };
 const MAIL_ACCOUNT_ID = "noctulist-mail";
 const POLL_MS = 2000;
@@ -79,6 +80,7 @@ async function dispatch(argv, deps) {
     "check-auth": null, "project-number": 1, "test-permissions": 1, "enable-apis": 1, "ensure-role": 1,
     "billing-status": 1, "link-billing": 1, "functions-status": 1, "storage-status": 1,
     "rules-status": 1, "hosting-status": 1, "ensure-mail-sa": 1, "get-mail-sa": 1, "set-bucket-cors": 1,
+    "set-project-owners": 1,
   };
   if (!Object.hasOwn(commands, command)) throw new GoogleError(0, "UNKNOWN_COMMAND", "Unknown command", "");
   if (command === "check-auth") {
@@ -217,6 +219,21 @@ async function dispatch(argv, deps) {
       };
       await okCall("PATCH", url, { cors: [...current.filter((e) => !same(e)), entry] });
       return { changed: true };
+    }
+    case "set-project-owners": {
+      // The addresses that may create an organization (Firestore rules 30). Kept in lower case, merged with
+      // the ones already listed: running the step again never drops an owner added by hand.
+      const emails = list(a.emails && a.emails.toLowerCase(), RE.email, "emails");
+      const url = `https://firestore.googleapis.com/v1/${P}/databases/(default)/documents/projectConfig/owners`;
+      const got = await call("GET", url);
+      if (got.status !== 404 && (got.status < 200 || got.status >= 300)) throw fromResponse(got);
+      const values = got.status === 404 ? [] : ((((got.body || {}).fields || {}).emails || {}).arrayValue || {}).values || [];
+      const current = values.map((v) => String((v && v.stringValue) || "").toLowerCase()).filter(Boolean);
+      const merged = [...new Set([...current, ...emails])];
+      if (merged.length === current.length) return { changed: false, emails: merged };
+      const body = { fields: { emails: { arrayValue: { values: merged.map((e) => ({ stringValue: e })) } } } };
+      await okCall("PATCH", `${url}?updateMask.fieldPaths=emails`, body);
+      return { changed: true, emails: merged };
     }
     case "rules-status": {
       const r = await okCall("GET", `https://firebaserules.googleapis.com/v1/${P}/releases`);

@@ -317,3 +317,50 @@ test("setBucketCorsRejectsBadInput", async () => {
     assert.strictEqual(calls.length, 0);
   }
 });
+
+// Firestore REST document holding the addresses that may create an organization (rules 30).
+const OWNERS_URL = `https://firestore.googleapis.com/v1/projects/${P}/databases/(default)/documents/projectConfig/owners`;
+const ownersDoc = (emails) => ({ fields: { emails: { arrayValue: { values: emails.map((e) => ({ stringValue: e })) } } } });
+
+test("setProjectOwnersAddsLowerCasedAddressesToTheList", async () => {
+  const { deps, calls } = make((r) => (r.method === "GET" ? ok(ownersDoc(["old@x.ch"])) : ok({})));
+  const out = JSON.parse(await run(["lib", "set-project-owners", "--project", P, "--emails", "New@Team.Example,old@x.ch"], deps));
+  assert.deepStrictEqual(out, { ok: true, data: { changed: true, emails: ["old@x.ch", "new@team.example"] } });
+  assert.strictEqual(calls[0].url, OWNERS_URL);
+  const patch = calls.find((c) => c.method === "PATCH");
+  assert.strictEqual(patch.url, `${OWNERS_URL}?updateMask.fieldPaths=emails`);
+  assert.deepStrictEqual(patch.body, ownersDoc(["old@x.ch", "new@team.example"]));
+  assert.strictEqual(patch.headers["x-goog-user-project"], P);
+});
+
+test("setProjectOwnersCreatesTheMissingDocument", async () => {
+  const { deps, calls } = make((r) => (r.method === "GET" ? { status: 404, body: { error: { code: 404, status: "NOT_FOUND" } } } : ok({})));
+  const out = JSON.parse(await run(["lib", "set-project-owners", "--project", P, "--emails", "a@b.ch"], deps));
+  assert.deepStrictEqual(out, { ok: true, data: { changed: true, emails: ["a@b.ch"] } });
+  assert.deepStrictEqual(calls.find((c) => c.method === "PATCH").body, ownersDoc(["a@b.ch"]));
+});
+
+test("setProjectOwnersWritesNothingWhenAlreadyListed", async () => {
+  const { deps, calls } = make(() => ok(ownersDoc(["a@b.ch"])));
+  const out = JSON.parse(await run(["lib", "set-project-owners", "--project", P, "--emails", "A@B.ch"], deps));
+  assert.deepStrictEqual(out, { ok: true, data: { changed: false, emails: ["a@b.ch"] } });
+  assert.ok(calls.every((c) => c.method === "GET"));
+});
+
+test("setProjectOwnersReportsARefusedRead", async () => {
+  const { deps, calls } = make(() => ({ status: 403, body: { error: { code: 403, status: "PERMISSION_DENIED", message: "denied" } } }));
+  const out = JSON.parse(await run(["lib", "set-project-owners", "--project", P, "--emails", "a@b.ch"], deps));
+  assert.strictEqual(out.ok, false);
+  assert.strictEqual(out.error.status, 403);
+  assert.ok(calls.every((c) => c.method === "GET"));
+});
+
+test("setProjectOwnersRejectsBadInput", async () => {
+  for (const emails of ["", "not-an-email", "a@b.ch;rm", "a b@c.ch", "a@b", "a@b.ch,\"x\"@y.ch"]) {
+    const { deps, calls } = make(() => ok({}));
+    const out = JSON.parse(await run(["lib", "set-project-owners", "--project", P, "--emails", emails], deps));
+    assert.strictEqual(out.ok, false, emails);
+    assert.strictEqual(out.error.reason, "INVALID_ARGUMENT", emails);
+    assert.strictEqual(calls.length, 0, emails);
+  }
+});

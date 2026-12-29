@@ -17,6 +17,7 @@ object MemberRoleAdmin {
         email: String?,
         allowedEmailDomains: List<String> = emptyList(),
         bootstrapCode: String? = null,
+        sourceOrgId: String? = null,
     ) {
         if (orgId.isBlank() || uid.isBlank()) return
         if (!FirebaseEmailDomainPolicy.isEmailAllowed(email, allowedEmailDomains)) {
@@ -32,6 +33,10 @@ object MemberRoleAdmin {
         email?.trim()?.takeIf { it.isNotBlank() }?.let { memberData["email"] = it }
         bootstrapCode?.takeIf { it.isNotBlank() }?.let {
             memberData["bootstrapCode"] = BootstrapCodeHash.hash(it)
+        }
+        // Rules 30: the first admin of a new org names an org where this account is already admin.
+        sourceOrgId?.trim()?.takeIf { it.isNotBlank() && it != orgId }?.let {
+            memberData["sourceOrgId"] = it
         }
         gateway.upsertDocument(orgId, "members", uid, memberData)
         if (role == MemberRole.ADMIN && bootstrapCode != null) {
@@ -92,24 +97,40 @@ object MemberRoleAdmin {
         println("Firebase team: assign succeeded for $memberUid")
     }
 
-    /** First org setup (wizard / migration): admin + metadata with join bootstrap code. */
+    /**
+     * First org setup (wizard / migration / new org): admin + metadata with join bootstrap code.
+     *
+     * The rules accept it only from an admin of [sourceOrgId] (another org of the project) or from
+     * an address listed in `projectConfig/owners`. A refusal comes back with that explanation.
+     */
     suspend fun bootstrapOrgAdmin(
         gateway: FirestoreGateway,
         orgId: String,
         uid: String,
         email: String?,
         allowedEmailDomains: List<String> = emptyList(),
+        sourceOrgId: String? = null,
     ): String {
         val code = generateBootstrapCode()
-        upsertMember(
-            gateway = gateway,
-            orgId = orgId,
-            uid = uid,
-            role = MemberRole.ADMIN,
-            email = email,
-            allowedEmailDomains = allowedEmailDomains,
-            bootstrapCode = BootstrapCodeHash.hash(code),
-        )
+        try {
+            upsertMember(
+                gateway = gateway,
+                orgId = orgId,
+                uid = uid,
+                role = MemberRole.ADMIN,
+                email = email,
+                allowedEmailDomains = allowedEmailDomains,
+                bootstrapCode = BootstrapCodeHash.hash(code),
+                sourceOrgId = sourceOrgId,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (isFirestorePermissionDenied(e)) {
+                throw IllegalStateException(firebaseOrgCreationDenialMessage(orgId), e)
+            }
+            throw e
+        }
         return code
     }
 

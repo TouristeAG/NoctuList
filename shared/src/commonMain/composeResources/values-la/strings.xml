@@ -1518,6 +1518,7 @@
     <string name="sync_advice_authentication">• Reprehendo vestri muneris ratio clavem lima\n• Vide key quod in Occasus downloaded\n• Recharge clavis, si opus est</string>
     <string name="sync_advice_permission">• Share your spreadsheet cum servitio propter inscriptio\n• dona Editor aditus ad rationem muneris\n• Reprehendo rationem inscriptio in key lima</string>
     <string name="sync_advice_firebase_permission">• Sign in cum Google in optionibus Firebase (eadem ratio in omni instrumento)\n• Quaeque org eget `orgs/{orgId}/members/{your-uid}` in Firestore — mutatio novas orgs automatice creat\n• Si org iam existit, pete admin ut te invitet vel utere codice invitationis\n• Publica recentissimas firestore.rules ex tutorial in app</string>
+    <string name="sync_advice_org_creation">• Ut organisationem condas, haec ratio Google administrator alius organisationis huius projecti esse debet, aut inter dominos projecti scripta (Optiones, Dux configurationis Firebase, Domini projecti)\n• Si organisatio iam exstat, ei te adiunge codice QR alicuius instrumenti administratoris</string>
     <string name="sync_advice_network">• Reprehendo vestri conexio\n• Reprehendo quod Wi-FI seu mobile data est on\n• Conare iterum cum nexu stabilis\n• Vide Vivamus modus est off</string>
     <string name="sync_advice_not_found">• Reprehendo in spreadsheet id est in Occasus\n• sheet Quin nomina quae sunt\n• Vide in spreadsheet est facilis</string>
     <string name="sync_advice_generic">• Try syncing iterum\n• Reprehendo vestri Google rudentis occasus\n• Visit Occasus ut reprehendo tuum configuratione</string>
@@ -2604,6 +2605,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="setup_step_project_purpose">Projectum Firebase elige, aut novum ID scribe ut novum crees.</string>
     <string name="setup_step_database_title">Basim datorum crea</string>
     <string name="setup_step_database_purpose">Elige ubi data serventur. Turicum ea in Helvetia servat.</string>
+    <string name="setup_step_owners_title">Domini projecti</string>
+    <string name="setup_step_owners_purpose">Rationes Google scribit quae organisationem condere possunt: eam quae hic intravit et eam quam app adhibet.</string>
     <string name="setup_step_rules_title">Regulas securitatis divulga</string>
     <string name="setup_step_rules_purpose">Data tuentur. Applicatio regulas novissimas pro te divulgat.</string>
     <string name="setup_step_providers_title">Aditum accende</string>
@@ -2644,6 +2647,7 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="setup_manual_login">Navigatrum aperitur. Rationem Google elige quae projectum Firebase societatis possidet.</string>
     <string name="setup_manual_project">Projectum exstans adhibe, aut novum crea in https://console.firebase.google.com (Add project), aut hoc iusso (ID muta: litterae minusculae, numeri, lineolae). Deinde ID projecti in Optiones, Synchronizatio, Conexio scribe.</string>
     <string name="setup_manual_database">Firebase Console, Build, Firestore Database, Create database. Modum production et locum elige: europe-west6 (Turicum) data in Helvetia servat. Aut hoc iussum adhibe.</string>
+    <string name="setup_manual_owners">Firebase Console, Build, Firestore Database, Data. Collectionem projectConfig nomine cum documento owners crea. Campum emails generis array adde, cum uno valore textus pro quaque inscriptione Google quae organisationem condere potest, litteris minusculis. Solae hae inscriptiones, et administratores organisationis exstantis, novam condere possunt.</string>
     <string name="setup_manual_rules">Firebase Console, Firestore Database, Rules. Omnia selige, regulas insere (globulus infra), deinde Publish. Post quamque renovationem NoctuList iterum fac.</string>
     <string name="setup_manual_providers">Firebase Console, Authentication, Sign-in method. Google accende. Si NoctuSpace adhibes, etiam Email/Password accende et «Email link» exstinctum relinque.</string>
     <string name="setup_manual_connect">1. Hoc iussum configurationem web ostendit (apiKey, appId, projectId). Eam in Optiones, Synchronizatio, Conexio insere. Nulla adhuc applicatio web? Project settings, General, Your apps, primum Web app adde.\n2. Google Cloud Console, APIs &amp; Services, Credentials, OAuth 2.0 Client IDs, Web client: ID clientis et secretum in NoctuList copia.\n3. In Optiones, Synchronizatio, Conexio per Google intra.</string>

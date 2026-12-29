@@ -150,7 +150,8 @@ class SetupRunner(
             _info.update { it.copy(region = RegionMapper.functionsRegion(db.locationId)) }
         } else if (listed != null) {
             tick(SetupStepId.DATABASE, false)
-            // Rules and photos cannot be in place without Firestore.
+            // The owners list, rules and photos cannot be in place without Firestore.
+            tick(SetupStepId.OWNERS, false)
             tick(SetupStepId.RULES, false)
             tick(SetupStepId.PHOTOS, false)
             tick(SetupStepId.BACKUPS, false)
@@ -585,6 +586,17 @@ class SetupRunner(
                     }
                     c.createDatabase(pid, location, allowed) { log(step, it) }
                 }
+                markDone(step)
+            }
+            SetupStepId.OWNERS -> {
+                // Who may create the first organization (rules 30): the account that runs this assistant and,
+                // when it is another one, the Google account the app signs in with.
+                val emails = listOfNotNull(requireCli().loginList().firstOrNull(), settings.appAccountEmail)
+                    .map { it.trim().lowercase() }
+                    .filter { SetupValidators.ownerEmail(it) }
+                    .distinct()
+                require(emails.isNotEmpty()) { "no Google account" }
+                requireOps(step).setProjectOwners(projectId(), emails)
                 markDone(step)
             }
             SetupStepId.RULES -> {
