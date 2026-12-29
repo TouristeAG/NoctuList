@@ -2909,7 +2909,6 @@ class EventManagerViewModel(
             }
         }
         com.eventmanager.app.email.SiteMailRelay.install { siteMailTarget() }
-        registerEntryHistory()
         platformContext?.let { ctx ->
             val sm = SettingsManager(ctx)
             val savedVenue = sm.getPeopleCounterSelectedVenueId()
@@ -12149,12 +12148,7 @@ class EventManagerViewModel(
 
 
     /** The entries history for the settings and the delete windows (Firebase only), registered at start. */
-    /** Called from the init block, which runs before this property's line. */
-    private fun registerEntryHistory() {
-        com.eventmanager.app.ui.components.entries.EntryHistoryRegistry.access = entryHistoryAccess
-    }
-
-    private val entryHistoryAccess: com.eventmanager.app.ui.components.entries.EntryHistoryAccess by lazy { object : com.eventmanager.app.ui.components.entries.EntryHistoryAccess {
+    private val entryHistoryAccess: com.eventmanager.app.ui.components.entries.EntryHistoryAccess = object : com.eventmanager.app.ui.components.entries.EntryHistoryAccess {
         override val enabled: Boolean get() = entriesRecorder.isEnabled
 
         override suspend fun loadAll(fresh: Boolean): List<com.eventmanager.app.data.models.EntryRecord> = withContext(Dispatchers.IO) {
@@ -12194,7 +12188,13 @@ class EventManagerViewModel(
         }
 
         override fun today(): java.time.LocalDate = java.time.LocalDate.parse(entriesRecorder.today())
-    } }
+    }
+
+    // Right after the property: init blocks and properties run in file order, so an earlier
+    // init block would see it still null.
+    init {
+        com.eventmanager.app.ui.components.entries.EntryHistoryRegistry.access = entryHistoryAccess
+    }
 
     /**
      * Removes the entries past "Conserver les entrées", once a night, from an admin's device only
