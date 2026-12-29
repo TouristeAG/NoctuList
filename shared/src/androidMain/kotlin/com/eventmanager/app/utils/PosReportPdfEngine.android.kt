@@ -56,7 +56,7 @@ internal object PosReportPdfEngine {
     }
 
     private fun addCover(layout: PdfLayout, report: PosAccountingReport) {
-        layout.drawTitle("Décompte POS")
+        layout.drawTitle("Décompte de la Caisse")
         layout.drawBody("Période : ${report.period.label}")
         report.period.closureLabel?.let { layout.drawBody("Fermeture : $it") }
         layout.drawBody("Devise : ${report.currencyCode}")
@@ -71,7 +71,7 @@ internal object PosReportPdfEngine {
             weights = floatArrayOf(2.5f, 1f),
             header = null,
             rows = listOf(
-                listOf("Nombre de ventes POS", report.totalPosSalesCount.toString()),
+                listOf("Nombre de ventes de la Caisse", report.totalPosSalesCount.toString()),
                 listOf("Encaissements espèces / carte", money(report.totalCashCollected, report.currencyCode)),
                 listOf("Crédit interne consommé", money(report.totalCreditUsed, report.currencyCode)),
                 listOf("Économies remises bar", money(report.totalBarDiscountSavings, report.currencyCode)),
@@ -132,7 +132,7 @@ internal object PosReportPdfEngine {
 
     private fun addPosSalesDetail(layout: PdfLayout, report: PosAccountingReport) {
         if (report.posSales.isEmpty()) return
-        layout.section("Détail des ventes POS")
+        layout.section("Détail des ventes de la Caisse")
         report.posSales.forEach { sale -> addSaleBlock(layout, sale, report.currencyCode) }
     }
 
@@ -216,7 +216,7 @@ internal object PosReportPdfEngine {
             "Fuseau horaire : Europe/Zurich. Décalage paramètres : ${if (offset >= 0) "+" else ""}$offset h. " +
                 "Fermeture appliquée : $closure. " +
                 "Tous les montants sont en ${report.currencyCode}. " +
-                "Ce document inclut les ventes POS, ajustements manuels, crédits de shift et annulations.",
+                "Ce document inclut les ventes de la Caisse, ajustements manuels, crédits de shift et annulations.",
         )
     }
 
@@ -224,7 +224,7 @@ internal object PosReportPdfEngine {
         String.format(Locale.getDefault(), "%.2f %s", value, currency)
 
     private fun transferTypeLabel(type: AccountTransferType): String = when (type) {
-        AccountTransferType.POS_SALE -> "Vente POS"
+        AccountTransferType.POS_SALE -> "Vente Caisse"
         AccountTransferType.MANUAL_ADJUSTMENT -> "Ajustement manuel"
         AccountTransferType.SHIFT_CREDIT -> "Crédit shift"
         AccountTransferType.SHIFT_REVERSAL -> "Annulation shift"

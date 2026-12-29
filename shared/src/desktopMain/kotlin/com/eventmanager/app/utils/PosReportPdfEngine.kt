@@ -70,7 +70,7 @@ internal object PosReportPdfEngine {
     }
 
     private fun addCover(document: Document, report: PosAccountingReport) {
-        document.add(Paragraph("Décompte POS", titleFont).apply { spacingAfter = 12f })
+        document.add(Paragraph("Décompte de la Caisse", titleFont).apply { spacingAfter = 12f })
         document.add(Paragraph("Période : ${report.period.label}", bodyFont))
         report.period.closureLabel?.let {
             document.add(Paragraph("Fermeture : $it", bodyFont))
@@ -86,7 +86,7 @@ internal object PosReportPdfEngine {
     private fun addSummarySection(document: Document, report: PosAccountingReport) {
         section(document, "Synthèse comptable")
         val table = PdfPTable(floatArrayOf(2.5f, 1f)).apply { widthPercentage = 100f }
-        row(table, "Nombre de ventes POS", report.totalPosSalesCount.toString())
+        row(table, "Nombre de ventes de la Caisse", report.totalPosSalesCount.toString())
         row(table, "Encaissements espèces / carte", money(report.totalCashCollected, report.currencyCode))
         row(table, "Crédit interne consommé", money(report.totalCreditUsed, report.currencyCode))
         row(table, "Économies remises bar", money(report.totalBarDiscountSavings, report.currencyCode))
@@ -144,7 +144,7 @@ internal object PosReportPdfEngine {
 
     private fun addPosSalesDetail(document: Document, report: PosAccountingReport) {
         if (report.posSales.isEmpty()) return
-        section(document, "Détail des ventes POS")
+        section(document, "Détail des ventes de la Caisse")
         report.posSales.forEach { sale -> addSaleBlock(document, sale, report.currencyCode) }
     }
 
@@ -234,7 +234,7 @@ internal object PosReportPdfEngine {
                 "Fuseau horaire : Europe/Zurich. Décalage paramètres : ${if (offset >= 0) "+" else ""}$offset h. " +
                     "Fermeture appliquée : $closure. " +
                     "Tous les montants sont en ${report.currencyCode}. " +
-                    "Ce document inclut les ventes POS, ajustements manuels, crédits de shift et annulations.",
+                    "Ce document inclut les ventes de la Caisse, ajustements manuels, crédits de shift et annulations.",
                 smallFont,
             ),
         )
@@ -275,7 +275,7 @@ internal object PosReportPdfEngine {
         String.format(Locale.getDefault(), "%.2f %s", value, currency)
 
     private fun transferTypeLabel(type: AccountTransferType): String = when (type) {
-        AccountTransferType.POS_SALE -> "Vente POS"
+        AccountTransferType.POS_SALE -> "Vente Caisse"
         AccountTransferType.MANUAL_ADJUSTMENT -> "Ajustement manuel"
         AccountTransferType.SHIFT_CREDIT -> "Crédit shift"
         AccountTransferType.SHIFT_REVERSAL -> "Annulation shift"

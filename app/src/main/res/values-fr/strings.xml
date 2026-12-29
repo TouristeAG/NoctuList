@@ -32,13 +32,13 @@
     <string name="transfers_sheet_label">Feuille des transferts</string>
     <string name="account_amount_label">Montant du compte</string>
     <string name="currency_setting_label">Devise</string>
-    <string name="currency_setting_description">Devise affichée pour les soldes et le POS</string>
+    <string name="currency_setting_description">Devise affichée pour les soldes et la Caisse</string>
     <string name="purchase_credit_buffer_label">Tampon d\'achat</string>
     <string name="purchase_credit_buffer_description">Écart maximum absorbé par le crédit (ex. 5). Le compte peut descendre jusqu\'à −tampon. 0 = pas de découvert. Synchronisé entre appareils.</string>
     <string name="pos_negative_balance_title">Compte désormais négatif</string>
     <string name="pos_negative_balance_message">Le tampon de crédits a été utilisé. Le solde du compte est maintenant %1$s.</string>
     <string name="amount_label">Montant</string>
-    <string name="pos_welcome_button">POS</string>
+    <string name="pos_welcome_button">Caisse</string>
     <string name="cloakroom_mode">Vestiaire</string>
     <string name="admin_label">Admin</string>
     <string name="admin_yes">Oui</string>
@@ -165,7 +165,7 @@
     <string name="factory_reset_title">Réinitialisation d\'usine</string>
     <string name="factory_reset_description">Supprimer toutes les données locales, paramètres et identifiants, puis relancer l\'assistant de configuration</string>
     <string name="factory_reset_confirm_title">Réinitialiser cette application ?</string>
-    <string name="factory_reset_confirm_message">Cela efface définitivement sur cet appareil les invités, bénévoles, shifts, données POS, paramètres de sync et clés importées. Les données Google Sheets ne sont pas supprimées. Vous devrez reconfigurer l\'application.</string>
+    <string name="factory_reset_confirm_message">Cela efface définitivement sur cet appareil les invités, bénévoles, shifts, données de la Caisse, paramètres de sync et clés importées. Les données Google Sheets ne sont pas supprimées. Vous devrez reconfigurer l\'application.</string>
     <string name="factory_reset_confirm_button">Tout effacer</string>
     <string name="factory_reset_in_progress">Réinitialisation…</string>
     <string name="check_for_updates">Rechercher des mises à jour</string>
