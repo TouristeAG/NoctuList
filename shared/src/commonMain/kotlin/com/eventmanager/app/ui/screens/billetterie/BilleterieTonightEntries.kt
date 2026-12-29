@@ -148,17 +148,22 @@ fun billeterieEntriesFigures(
         }
     }
     val people = volunteersIn + permanentIn + temporaryIn + plusOneIn
+    val volunteersShown = maxOf(volunteers, volunteersIn)
+    val permanentShown = maxOf(permanent, permanentIn)
+    val temporaryShown = maxOf(temporary, temporaryIn)
+    val plusOneShown = maxOf(plusOne, plusOneIn)
     return BilleterieEntriesFigures(
         people = people,
-        onList = maxOf(volunteers + permanent + temporary + plusOne, people),
+        // The sum of the four groups as shown, so the total always matches them.
+        onList = volunteersShown + permanentShown + temporaryShown + plusOneShown,
         volunteersIn = volunteersIn,
-        volunteers = maxOf(volunteers, volunteersIn),
+        volunteers = volunteersShown,
         permanentIn = permanentIn,
-        permanent = maxOf(permanent, permanentIn),
+        permanent = permanentShown,
         temporaryIn = temporaryIn,
-        temporary = maxOf(temporary, temporaryIn),
+        temporary = temporaryShown,
         plusOneIn = plusOneIn,
-        plusOne = maxOf(plusOne, plusOneIn),
+        plusOne = plusOneShown,
     )
 }
 
