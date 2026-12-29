@@ -871,7 +871,9 @@ internal fun GraphCardWithExport(
     isPhone: Boolean = true,
     valueFormatter: (Float) -> String = { it.toInt().toString() },
     yAxisLabel: String = "",
-    description: String? = null
+    description: String? = null,
+    /** The top of the axis when the figure has a fixed maximum (100 for a percentage). */
+    valueCap: Float? = null,
 ) {
     val platformContext = LocalPlatformContext.current
     val lineColorArgb = MaterialTheme.colorScheme.primary.toArgb()
@@ -891,7 +893,8 @@ internal fun GraphCardWithExport(
         valueFormatter = valueFormatter,
         yAxisLabel = yAxisLabel,
         description = description,
-        onLongPress = { showExportDialog = true }
+        onLongPress = { showExportDialog = true },
+        valueCap = valueCap,
     )
 
     // Export options dialog
@@ -2692,10 +2695,12 @@ private fun GraphCard(
     dataPoints: List<DataPoint>,
     timePeriod: TimePeriod,
     isPhone: Boolean = true,
-    valueFormatter: (Float) -> String = { it.toInt().toString() }, // Kept for future custom formatting
+    valueFormatter: (Float) -> String = { it.toInt().toString() },
     yAxisLabel: String = "", // Kept for future y-axis labeling
     description: String? = null,
-    onLongPress: (() -> Unit)? = null
+    onLongPress: (() -> Unit)? = null,
+    /** The top of the axis when the figure has a fixed maximum (100 for a percentage). */
+    valueCap: Float? = null,
 ) {
     val useTouchGestures = !LocalPlatformContext.current.isDesktop
     StatsCard(
@@ -2779,7 +2784,9 @@ private fun GraphCard(
                 label = title,
                 dataPoints = dataPoints,
                 timePeriod = timePeriod,
-                isPhone = isPhone
+                isPhone = isPhone,
+                valueFormatter = valueFormatter,
+                valueCap = valueCap,
             )
         }
     }
@@ -2815,7 +2822,11 @@ private fun InteractiveLineGraph(
     label: String,
     dataPoints: List<DataPoint>,
     timePeriod: TimePeriod,
-    isPhone: Boolean = true
+    isPhone: Boolean = true,
+    /** Axis labels and the pointed value ("82%" for a percentage). */
+    valueFormatter: (Float) -> String = { it.toInt().toString() },
+    /** A fixed top of the axis (100 for a percentage); otherwise the highest value plus some room. */
+    valueCap: Float? = null,
 ) {
     val platformContext = LocalPlatformContext.current
     val useTouchGestures = !platformContext.isDesktop
@@ -2824,8 +2835,8 @@ private fun InteractiveLineGraph(
 
     val height = statsPlotHeight(if (isPhone) 180.dp else 220.dp)
     val trendPoints = remember(dataPoints) { calculateTrendLine(dataPoints) }
-    val maxValue = remember(dataPoints) {
-        (dataPoints.maxOfOrNull { it.value } ?: 0f).let { if (it == 0f) 1f else it * 1.15f }
+    val maxValue = remember(dataPoints, valueCap) {
+        valueCap ?: (dataPoints.maxOfOrNull { it.value } ?: 0f).let { if (it == 0f) 1f else it * 1.15f }
     }
     val minValue = 0f
 
@@ -2895,7 +2906,7 @@ private fun InteractiveLineGraph(
                 horizontalAlignment = Alignment.End
             ) {
                 Text(
-                    text = maxValue.toInt().toString(),
+                    text = valueFormatter(maxValue),
                     style = MaterialTheme.typography.labelSmall,
                     color = statsAxisColor(),
                     fontSize = statsAxisFont(),
@@ -2903,7 +2914,7 @@ private fun InteractiveLineGraph(
                 )
                 
                 Text(
-                    text = ((maxValue + minValue) / 2f).toInt().toString(),
+                    text = valueFormatter((maxValue + minValue) / 2f),
                     style = MaterialTheme.typography.labelSmall,
                     color = statsAxisColor(),
                     fontSize = statsAxisFont(),
@@ -2911,7 +2922,7 @@ private fun InteractiveLineGraph(
                 )
                 
                 Text(
-                    text = minValue.toInt().toString(),
+                    text = valueFormatter(minValue),
                     style = MaterialTheme.typography.labelSmall,
                     color = statsAxisColor(),
                     fontSize = statsAxisFont(),
@@ -2953,7 +2964,7 @@ private fun InteractiveLineGraph(
                         GraphTooltip(
                             value = interactionState.hoveredValue,
                             label = interactionState.hoveredLabel,
-                            valueFormatter = { it.toInt().toString() },
+                            valueFormatter = valueFormatter,
                             xPosition = interactionState.xPosition
                         )
                     }

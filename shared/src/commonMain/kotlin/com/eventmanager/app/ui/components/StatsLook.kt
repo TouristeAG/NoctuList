@@ -47,9 +47,11 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -257,13 +259,7 @@ internal fun StatsCard(
         Box(clicks) {
             CompositionLocalProvider(LocalStatsSeen provides seen) { Column(content = content) }
             Row(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                if (!info.isNullOrBlank()) {
-                    CornerTip(info) {
-                        IconButton(onClick = {}, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Outlined.Info, stringResource(Res.string.dashboard_about_chart), Modifier.size(18.dp), scheme.onSurfaceVariant)
-                        }
-                    }
-                }
+                if (!info.isNullOrBlank()) InfoButton(info)
                 ExportButton(onExport)
             }
         }
@@ -277,6 +273,27 @@ private fun ExportButton(onExport: (() -> Unit)?) {
     CornerTip(label) {
         IconButton(onClick = onExport, modifier = Modifier.size(34.dp)) {
             Icon(Icons.Default.FileDownload, label, Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * The "i" of a statistic: a tap or a click shows what the figure is, on every platform (a plain
+ * tooltip opens only on hover or long press, so a tap on a phone did nothing). The explanation stays
+ * until a tap elsewhere; hovering still shows it on desktop.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InfoButton(text: String) {
+    val state = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(text, Modifier.widthIn(max = 300.dp)) } },
+        state = state,
+    ) {
+        IconButton(onClick = { scope.launch { state.show() } }, modifier = Modifier.size(34.dp)) {
+            Icon(Icons.Outlined.Info, stringResource(Res.string.dashboard_about_chart), Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

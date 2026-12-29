@@ -150,6 +150,9 @@ fun DesktopBilleterieResultScreen(
     liveJobs: List<Job> = emptyList(),
     onConfirmFriendEntry: (Job, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
+    onLetInAgain: ((com.eventmanager.app.data.models.Volunteer) -> Unit)? = null,
+    /** Records one +1 of the allowed +n of the person let in; null hides it. */
+    onPlusOne: ((com.eventmanager.app.data.models.Guest?, com.eventmanager.app.data.models.Volunteer?) -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val platformContext = com.eventmanager.app.platform.LocalPlatformContext.current
@@ -160,8 +163,10 @@ fun DesktopBilleterieResultScreen(
     var temporaryGuestValidated by remember(result) {
         mutableStateOf(result is BilleterieScanResult.TemporaryGuestFound && result.alreadyValidated)
     }
+    // A volunteer already in, let in again without spending a single entry.
+    var letInAgain by remember(result) { mutableStateOf(false) }
     val canScanNext = when (result) {
-        is BilleterieScanResult.TicketsAvailable -> ticketConfirmed
+        is BilleterieScanResult.TicketsAvailable -> ticketConfirmed || letInAgain
         is BilleterieScanResult.TemporaryGuestFound -> temporaryGuestValidated
         else -> true
     }
@@ -199,6 +204,13 @@ fun DesktopBilleterieResultScreen(
             autoReturnSeconds = autoReturn,
             keyboardHint = if (canScanNext) stringResource(Res.string.desktop_billeterie_scan_next_shortcut) else null,
             onTemporaryValidated = { temporaryGuestValidated = true },
+            onLetInAgain = onLetInAgain?.let { record ->
+                { volunteer: com.eventmanager.app.data.models.Volunteer ->
+                    letInAgain = true
+                    record(volunteer)
+                }
+            },
+            onPlusOne = onPlusOne,
         )
     }
 }

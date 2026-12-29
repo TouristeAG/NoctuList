@@ -169,8 +169,8 @@ fun BilleterieCounterCard(viewModel: EventManagerViewModel, size: HomeSize, modi
 }
 
 /**
- * Tablet and desktop: title, venue and Priorité on top, the count, − and +, the long press tip
- * under them, then the hold-to-reset bar as wide as the buttons. The phone keeps its one-line form.
+ * Title, venue and Priorité on top (on the phone the venue goes under the title), the count, − and +,
+ * the long press tip under them, then the hold-to-reset bar as wide as the buttons.
  */
 @Composable
 internal fun CounterBoard(
@@ -206,60 +206,55 @@ internal fun CounterBoard(
         )
     }
 
-    when (size) {
-        HomeSize.Phone -> frame(RoundedCornerShape(20.dp), 16.dp, 14.dp, 8.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(Res.string.billetterie_counter_short, state.venue?.name.orEmpty()),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).clickable(enabled = state.venues.size > 1) {
-                        val i = state.venues.indexOfFirst { it.id == state.venue?.id }
-                        state.venues.getOrNull((i + 1) % state.venues.size)?.let { actions.pickVenue(it.id) }
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    val phone = size == HomeSize.Phone
+    val shape = RoundedCornerShape(if (phone) 22.dp else 24.dp)
+    frame(shape, if (phone) 18.dp else 24.dp, if (phone) 18.dp else 22.dp, if (phone) 12.dp else 14.dp) {
+        if (phone) {
+            // The phone is narrow: the venue goes under the title, Priorité stays at the top right.
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(Res.string.billetterie_counter), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    VenuePicker(state, actions)
+                }
                 PriorityToggle(state.priority, actions)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CounterButton("−", primary = false, enabled = canEdit, width = 64.dp, height = 64.dp, onTap = { minus(1) }, onHold = { minus(10) })
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { number(56.sp) }
-                CounterButton("+", primary = true, enabled = canEdit, width = 64.dp, height = 64.dp, onTap = { plus(1) }, onHold = { plus(10) })
-            }
-            note()
-        }
-        HomeSize.Tablet, HomeSize.Desktop -> frame(RoundedCornerShape(24.dp), 24.dp, 22.dp, 14.dp) {
+        } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(Res.string.billetterie_counter), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 VenuePicker(state, actions)
                 PriorityToggle(state.priority, actions)
             }
-            Column(
-                (if (fill) Modifier.weight(1f) else Modifier.padding(vertical = 14.dp)).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                number(if (size == HomeSize.Desktop) 96.sp else 88.sp)
-                Text(stringResource(Res.string.billetterie_people_in_room), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CounterButton("−", primary = false, enabled = canEdit, width = null, height = 76.dp, onTap = { minus(1) }, onHold = { minus(10) }, modifier = Modifier.weight(1f))
-                    CounterButton("+", primary = true, enabled = canEdit, width = null, height = 76.dp, onTap = { plus(1) }, onHold = { plus(10) }, modifier = Modifier.weight(2f))
-                }
-                Text(
-                    stringResource(Res.string.billetterie_long_press_ten),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            HoldToReset(canEdit, actions.reset)
-            note()
         }
+        Column(
+            (if (fill) Modifier.weight(1f) else Modifier.padding(vertical = if (phone) 6.dp else 14.dp)).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            number(
+                when (size) {
+                    HomeSize.Desktop -> 96.sp
+                    HomeSize.Tablet -> 88.sp
+                    HomeSize.Phone -> 76.sp
+                },
+            )
+            Text(stringResource(Res.string.billetterie_people_in_room), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val buttonHeight = if (phone) 72.dp else 76.dp
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CounterButton("−", primary = false, enabled = canEdit, width = null, height = buttonHeight, onTap = { minus(1) }, onHold = { minus(10) }, modifier = Modifier.weight(1f))
+                CounterButton("+", primary = true, enabled = canEdit, width = null, height = buttonHeight, onTap = { plus(1) }, onHold = { plus(10) }, modifier = Modifier.weight(2f))
+            }
+            Text(
+                stringResource(Res.string.billetterie_long_press_ten),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        HoldToReset(canEdit, actions.reset)
+        note()
     }
 }
 

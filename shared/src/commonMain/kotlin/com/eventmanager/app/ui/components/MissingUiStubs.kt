@@ -34,6 +34,8 @@ fun DeleteVolunteerDialog(
 ) {
     val platformContext = LocalPlatformContext.current
     var deleteShifts by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var deleteEntries by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val historyIds = androidx.compose.runtime.remember(volunteer.id) { listOf(volunteer.id) }
     AdminDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.delete_volunteer_title),
@@ -41,7 +43,12 @@ fun DeleteVolunteerDialog(
         iconTone = AdminTone.Danger,
         actions = {
             CancelAction(text = stringResource(Res.string.cancel))
-            Action(text = stringResource(Res.string.delete), onClick = { close { onConfirm(deleteShifts) } }, kind = AdminButtonKind.Danger)
+            Action(text = stringResource(Res.string.delete), onClick = {
+                close {
+                    onConfirm(deleteShifts)
+                    if (deleteEntries) com.eventmanager.app.ui.components.entries.deleteEntryHistoryOf(historyIds)
+                }
+            }, kind = AdminButtonKind.Danger)
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -52,6 +59,7 @@ fun DeleteVolunteerDialog(
                     Text(stringResource(Res.string.delete_volunteer_also_delete_shifts_other, shiftCount))
                 }
             }
+            com.eventmanager.app.ui.components.entries.EntryHistoryCheckbox(historyIds, deleteEntries, { deleteEntries = it })
         }
     }
 }

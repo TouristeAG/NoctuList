@@ -32,7 +32,7 @@ import com.eventmanager.app.ui.screens.BenefitsScreen
 import com.eventmanager.app.ui.screens.JobTrackingScreen
 import com.eventmanager.app.ui.screens.SettingsScreen
 import com.eventmanager.app.ui.screens.VolunteerScreen
-import com.eventmanager.app.ui.screens.dashboard.DashboardDesktopScreen
+import com.eventmanager.app.ui.screens.dashboard.AdminDashboardScreen
 import com.eventmanager.app.ui.viewmodel.EventManagerViewModel
 import com.eventmanager.app.data.sync.FileAppLogger
 import com.eventmanager.app.platform.elapsedRealtimeMs
@@ -161,7 +161,7 @@ private fun WarmupPage(tab: AdminTab, viewModel: EventManagerViewModel, settings
     val venues by viewModel.venues.collectAsState()
     val spaces by viewModel.enabledSpaces.collectAsState()
     when (tab) {
-        AdminTab.Dashboard -> DashboardDesktopScreen(
+        AdminTab.Dashboard -> AdminDashboardScreen(
             guests = guests,
             volunteers = volunteers,
             jobs = jobs,

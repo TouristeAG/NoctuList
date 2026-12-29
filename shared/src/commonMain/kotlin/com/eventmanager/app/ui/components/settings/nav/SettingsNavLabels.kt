@@ -70,6 +70,7 @@ fun settingsChildTitleRes(id: SettingsChildId): StringResource = when (id) {
     SettingsChildId.OnlineDocuments -> Res.string.settings_child_online_documents
     SettingsChildId.OnlineMedia -> Res.string.settings_child_online_media
     SettingsChildId.MaintenanceVolunteers -> Res.string.settings_child_volunteers
+    SettingsChildId.MaintenanceEntries -> Res.string.settings_child_entries
     SettingsChildId.MaintenanceUpdates -> Res.string.settings_child_updates
     SettingsChildId.MaintenanceReset -> Res.string.settings_child_reset
     SettingsChildId.AppearanceTheme -> Res.string.settings_child_theme

@@ -57,6 +57,8 @@ object InstitutionSettingsKeys {
 
     /** Allow billeterie/ticket-check interfaces to send venue announcements (synced across org devices). */
     const val ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED = "announcements_non_admin_send_enabled"
+    /** How long door entries are kept: an EntriesAge name, or FOREVER. */
+    const val ENTRIES_RETENTION = "entries_retention"
 
     /** Quick messages of the announcement window, one per line; blank means the default list. */
     const val ANNOUNCEMENT_QUICK_MESSAGES = "announcement_quick_messages"
@@ -298,6 +300,7 @@ object InstitutionSettingsKeys {
         FIREBASE_ORG_INVITATIONS,
         PROFILE_PHOTOS_ENABLED,
         ANNOUNCEMENTS_NON_ADMIN_SEND_ENABLED,
+        ENTRIES_RETENTION,
         ANNOUNCEMENT_QUICK_MESSAGES,
         SPACE_TICKETING_ENABLED,
         SPACE_POS_ENABLED,

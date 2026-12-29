@@ -4307,6 +4307,7 @@ actual fun SettingsScreen(
                     ).show()
                 },
                 onFactoryReset = { showFactoryResetDialog = true },
+                entriesBlock = { com.eventmanager.app.ui.components.entries.EntriesSettingsBlock() },
             )
         }
         

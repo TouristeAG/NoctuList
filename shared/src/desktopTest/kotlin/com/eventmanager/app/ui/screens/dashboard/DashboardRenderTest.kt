@@ -19,6 +19,10 @@ import androidx.compose.ui.use
 import com.eventmanager.app.data.models.AccountHolderType
 import com.eventmanager.app.data.models.AccountTransfer
 import com.eventmanager.app.data.models.AccountTransferType
+import com.eventmanager.app.data.models.EntryKind
+import com.eventmanager.app.data.models.EntryReason
+import com.eventmanager.app.data.models.EntryRecord
+import com.eventmanager.app.data.models.EntryVia
 import com.eventmanager.app.data.models.Gender
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.Job
@@ -83,15 +87,38 @@ class DashboardRenderTest {
             posVenueName = venues[i % 2].name, createdAt = evening(today.minusDays((i % 40).toLong())) + (i % 5) * 1_800_000L,
         )
     }
+    /** Door passes of the last weeks: volunteers, permanents, temporaries, friends, a few repeats, every way in. */
+    private val entries = buildList {
+        listOf(0L, 1, 2, 7, 8, 9, 14, 15, 16, 21).forEach { back ->
+            val day = today.minusDays(back)
+            (0 until 18 - back.toInt() % 5).forEach { k ->
+                val kind = EntryKind.entries[k % EntryKind.entries.size]
+                val at = day.atTime(20, 0).atZone(AppTimeZone.zoneId).toInstant().toEpochMilli() + k * 1_500_000L
+                add(
+                    EntryRecord(
+                        id = "e$back-$k", orgId = "o", day = day.toString(), at = at, kind = kind,
+                        personId = if (kind == EntryKind.PERMANENT_GUEST) guests[k % 14].nanoId else "v${k % 12}",
+                        personName = if (kind == EntryKind.PERMANENT_GUEST) guests[k % 14].name else names[k % 12],
+                        people = 1 + k % 3, reason = EntryReason.GUEST_LIST, via = EntryVia.entries[k % EntryVia.entries.size], repeat = k % 9 == 8,
+                    ),
+                )
+            }
+        }
+    }
     private val data = todayData(today, now, guests, volunteers, jobs, configs, offset)
     private val reviews = listOf(ReviewItem("Comptes à valider", 2) {}, ReviewItem("Demandes Guest-List", 1) {})
 
-    private fun paint(name: String, width: Int, height: Int, dark: Boolean = false, motion: Boolean = true, tenths: Int = 40, last: Long = tenths * 100_000_000L + 50_000_000L, stats: StatsSection? = null, act: (ImageComposeScene) -> Unit = {}) {
+    private fun paint(name: String, width: Int, height: Int, dark: Boolean = false, motion: Boolean = true, tenths: Int = 40, last: Long = tenths * 100_000_000L + 50_000_000L, stats: StatsSection? = null, form: DashboardForm = DashboardForm.Desktop, records: List<EntryRecord>? = null, act: (ImageComposeScene) -> Unit = {}) {
         val previous = Locale.getDefault()
         Locale.setDefault(Locale.FRENCH)
         ShiftsLocale.current = Locale.FRENCH
         val context = PlatformContext(Files.createTempDirectory("dashboard-render").toFile())
         val settings = SettingsManager(context)
+        // Made once, outside the scene: a new loader at each frame would read the entries again.
+        val loadEntries = records?.let { list ->
+            val read: suspend (String, String) -> List<EntryRecord> = { _, _ -> list }
+            read
+        }
         try {
             val image = ImageComposeScene(width, height, Density(1f)) {
                 CompositionLocalProvider(LocalPlatformContext provides context, LocalAdminMotion provides motion) {
@@ -99,14 +126,18 @@ class DashboardRenderTest {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             Background(settings)
                             DashboardFrame(
-                                showStats = true, showPos = true, onOpenPosReport = {}, onOpenGuestListPdf = {}, announcements = {}, startOnStats = stats != null,
+                                showStats = true, showPos = true, onOpenPosReport = {}, onOpenGuestListPdf = {}, announcements = {}, startOnStats = stats != null, form = form,
                                 today = {
-                                    TodayPage(data, recentSales(transfers, today, offset), 412.5, "CHF", "23:42", "Prochain jour à 06:00", reviews, TodayActions()) {
-                                        DashboardCard(it) { CounterBoard(CounterBoardState(venues, venues[0], priority = true, canEdit = true), CounterBoardActions(), HomeSize.Desktop, framed = false) }
+                                    val phone = form == DashboardForm.Phone
+                                    TodayPage(
+                                        data, recentSales(transfers, today, offset), 412.5, "CHF", "23:42", "Prochain jour à 06:00", reviews, TodayActions(),
+                                        creditDays = dailyCredits(transfers, today, offset), phoneColumn = form != DashboardForm.Desktop, phone = phone,
+                                    ) {
+                                        DashboardCard(it) { CounterBoard(CounterBoardState(venues, venues[0], priority = true, canEdit = true), CounterBoardActions(), if (phone) HomeSize.Phone else HomeSize.Desktop, framed = false) }
                                     }
                                 },
                                 statistics = {
-                                    StatisticsPage(StatsInput(guests, volunteers, jobs, venues, configs, transfers, emptyList(), offset, "CHF"), true, settings, 28.dp, stats ?: StatsSection.Volunteers)
+                                    StatisticsPage(StatsInput(guests, volunteers, jobs, venues, configs, transfers, emptyList(), offset, "CHF"), true, settings, if (form == DashboardForm.Phone) 8.dp else 28.dp, stats ?: StatsSection.Volunteers, compact = form == DashboardForm.Phone, loadEntries = loadEntries)
                                 },
                             )
                         }
@@ -173,6 +204,19 @@ class DashboardRenderTest {
         // A sale after midnight belongs to the evening before; six days back is in, seven is out.
         val sales = listOf(sale(evening(today)), sale(night), sale(nextEvening), sale(night, other), sale(evening(today.minusDays(6))), sale(evening(today.minusDays(7))))
         assertEquals(SalesSummary(30.0, 15.0, 3), recentSales(sales, today, offset))
+        // Same days for the small bars: today last, the evening six days back first.
+        val days = dailyCredits(sales, today, offset)
+        assertEquals(7, days.size)
+        assertEquals(listOf(5.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0), days)
+    }
+
+    @Test
+    fun phoneAndTablet() {
+        paint("phone-today", 390, 2600, form = DashboardForm.Phone)
+        paint("phone-stats", 390, 1600, stats = StatsSection.Volunteers, form = DashboardForm.Phone)
+        paint("phone-zoom", 390, 844, last = 8_100_000_000L, stats = StatsSection.Volunteers, form = DashboardForm.Phone) { it.click(195f, 420f) }
+        paint("tablet-portrait", 800, 2400, form = DashboardForm.Tablet)
+        paint("tablet-landscape", 1280, 1100, form = DashboardForm.Tablet)
     }
 
     @Test
@@ -190,5 +234,21 @@ class DashboardRenderTest {
         paint("stats-guests", 1440, 1300, stats = StatsSection.GuestList)
         paint("stats-pos-dark", 1440, 3600, dark = true, stats = StatsSection.Pos)
         paint("stats-small", 1000, 900, stats = StatsSection.Volunteers)
+    }
+
+    @Test
+    fun entriesSection() {
+        paint("stats-entries", 1440, 2000, stats = StatsSection.Entries, records = entries)
+        paint("stats-entries-dark", 1440, 2000, dark = true, stats = StatsSection.Entries, records = entries)
+        paint("stats-entries-empty", 1440, 900, stats = StatsSection.Entries, records = emptyList())
+        paint("phone-stats-entries", 390, 2600, stats = StatsSection.Entries, form = DashboardForm.Phone, records = entries)
+        paint("tablet-stats-entries", 800, 2400, stats = StatsSection.Entries, form = DashboardForm.Tablet, records = entries)
+        paint("zoom-entries-nights", 1440, 1000, last = 8_100_000_000L, stats = StatsSection.Entries, records = entries) { it.click(300f, 400f) }
+    }
+
+    @Test
+    fun entriesSectionOnlyWithTheRecord() {
+        assertEquals(listOf(StatsSection.Volunteers, StatsSection.GuestList, StatsSection.Pos), visibleSections(showPos = true))
+        assertEquals(listOf(StatsSection.Volunteers, StatsSection.GuestList, StatsSection.Entries), visibleSections(showPos = false, showEntries = true))
     }
 }

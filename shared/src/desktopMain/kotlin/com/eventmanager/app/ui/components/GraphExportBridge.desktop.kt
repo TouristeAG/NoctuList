@@ -50,6 +50,30 @@ internal actual object GraphExportBridge {
         return file
     }
 
+    actual suspend fun exportTableXlsx(
+        platformContext: PlatformContext,
+        fileNamePrefix: String,
+        sheetName: String,
+        headers: List<String>,
+        rows: List<List<String>>,
+    ): File {
+        val cache = PlatformFileManager(platformContext).getCacheDirectory()
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        val file = File(cache, "${fileNamePrefix}_${timestamp}.xlsx")
+        XSSFWorkbook().use { workbook ->
+            val sheet = workbook.createSheet(sheetName.take(31))
+            val head = sheet.createRow(0)
+            headers.forEachIndexed { i, h -> head.createCell(i).setCellValue(h) }
+            rows.forEachIndexed { r, row ->
+                val line = sheet.createRow(r + 1)
+                row.forEachIndexed { i, v -> line.createCell(i).setCellValue(v) }
+            }
+            headers.indices.forEach { sheet.setColumnWidth(it, 5000) }
+            FileOutputStream(file).use { workbook.write(it) }
+        }
+        return file
+    }
+
     actual suspend fun exportLineGraph(
         platformContext: PlatformContext,
         title: String,

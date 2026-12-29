@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eventmanager.app.data.models.BenefitCalculator
+import com.eventmanager.app.data.models.EntryKind
+import com.eventmanager.app.data.models.EntryVia
 import com.eventmanager.app.data.models.Guest
 import com.eventmanager.app.data.models.Job
 import com.eventmanager.app.data.models.JobTypeConfig
@@ -147,8 +149,55 @@ private fun dotOf(subject: FicheSubject): Color = when {
     else -> DotPermanent
 }
 
-/** One row of the list. */
-private class DoorRowData(val subject: FicheSubject, val name: String, val accesses: List<VenueAccess>)
+/**
+ * One row of the list. [enteredAt]: the person's last entry tonight in the entries record.
+ * [uniqueLeft]: for a volunteer, the single entries still left for friends (as on the fiche).
+ */
+private class DoorRowData(
+    val subject: FicheSubject,
+    val name: String,
+    val accesses: List<VenueAccess>,
+    val enteredAt: Long?,
+    val uniqueLeft: Int = 0,
+    /** +1 of the allowed +n not in yet, for someone already in (entries record only). */
+    val plusLeft: Int = 0,
+)
+
+/**
+ * The single entries a volunteer still has, grouped by +n, as the fiche spends them (the unique
+ * entry box and the "+ Faire entrer un·e ami·e" button). Empty when nothing is left.
+ */
+internal fun volunteerUniqueEntryGroups(
+    volunteer: Volunteer,
+    jobs: List<Job>,
+    jobTypeConfigs: List<JobTypeConfig>,
+    offsetHours: Int,
+): List<FutureEntryGroup> {
+    val own = jobs.filter { it.volunteerId == volunteer.id }
+    if (own.isEmpty()) return emptyList()
+    val excluded = BenefitCalculator.isVolunteerOrionActive(own, jobTypeConfigs, System.currentTimeMillis(), offsetHours)
+    return groupFutureEntriesByInvites(own, jobTypeConfigs.associateBy { it.name }, offsetHours = offsetHours, meetingNovaBenefitsExcludedForOrion = excluded)
+        .filter { it.totalRemaining > 0 }
+}
+
+/**
+ * Whether a row shows without a search. Someone already in leaves the list, except a volunteer who
+ * still has single entries left: a friend may join later and staff open the fiche to let them in.
+ */
+internal fun doorRowListed(entered: Boolean, uniqueLeft: Int, searching: Boolean, plusLeft: Int = 0): Boolean =
+    searching || !entered || uniqueLeft > 0 || plusLeft > 0
+
+/**
+ * The +1 a person may still bring from their +n: none when their single entry brought its +n (the
+ * stepper) or when a temporary ticket is not for tonight; an entry of an older version (people above
+ * 1) already counted part of it.
+ */
+internal fun plusOnesAllowed(plus: Int, entryPeople: Int, uniqueEntry: Boolean, ticketTonight: Boolean): Int =
+    if (uniqueEntry || !ticketTonight) 0 else (plus - (entryPeople - 1).coerceAtLeast(0)).coerceAtLeast(0)
+
+/** The id the entries record keeps this person under. */
+private val FicheSubject.entryPersonId: String
+    get() = com.eventmanager.app.data.entries.entryPersonId(guest, volunteer)
 
 /**
  * The Guest List of the door, as the DesktopGuestList, TabletGuestList and PhoneGuestList boards:
@@ -193,19 +242,64 @@ fun BilleterieDoorGuestList(
     var selected by remember { mutableStateOf<FicheSubject?>(null) }
     var sheetOpen by remember { mutableStateOf(false) }
     var historyOpen by remember { mutableStateOf(false) }
-    // Entries validated from this screen, to say "Entrée validée à" rather than "Déjà entré·e à".
+    // Entries validated from this screen, to say "Entré·e à" rather than "Déjà entré·e à".
     val justValidated = remember { mutableStateMapOf<String, Boolean>() }
+    // What was done here, for the banner until the record has it (and on Sheets, which has none).
+    val localEntries = remember { mutableStateMapOf<String, FicheEntry>() }
+    val localFriends = remember { mutableStateMapOf<String, List<Long>>() }
+    val cover = rememberEntryCoverState()
+    // A fiche opened from a name search records its entry as found by search, else from the list.
+    var ficheVia by remember { mutableStateOf(EntryVia.GUEST_LIST) }
+    val entries by (viewModel?.entriesTonight?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
+    val recordOn = viewModel?.isEntriesRecordEnabled() == true
+    // Last entry tonight per person; what they brought along does not count as their own entry.
+    val ownEntryById = remember(entries, today) {
+        val day = today.toString()
+        entries.asSequence()
+            .filter { it.day == day && it.kind != EntryKind.FRIEND }
+            .groupBy { it.personId }
+            .mapValues { (_, list) -> list.maxBy { it.at } }
+    }
+    // The +1 of their +n each person let in tonight.
+    val plusOnesById = remember(entries, today) {
+        val day = today.toString()
+        entries.filter { it.day == day && it.isAllowancePlusOne }.groupingBy { it.personId }.eachCount()
+    }
 
-    val tonight = remember(guests, volunteersById, today, venue, venues, allOrgsMode, accessesById) {
+    val tonight = remember(guests, volunteersById, today, venue, venues, allOrgsMode, accessesById, ownEntryById, plusOnesById, jobs, jobTypeConfigs, offsetHours, recordOn) {
         guests.asSequence()
             .filter { g -> !g.isTemporaryGuest || g.isTonightTemporary(zone, today) }
             .filter { g -> MultiOrgMerge.matchesGuestVenueSelection(g, venue, venues, allOrgsMode) }
             .map { g ->
                 val volunteer = if (g.isVolunteerBenefit) g.volunteerId?.let { volunteersById[it] } else null
+                val subject = FicheSubject(g, volunteer)
+                val own = ownEntryById[subject.entryPersonId]
+                val enteredAt = own?.at
+                val isIn = enteredAt != null || (g.isTemporaryGuest && g.temporaryEntryValidated)
+                // Someone in with +1 still to come stays listed (entries record only, the list is tonight's).
+                val plusLeft = if (recordOn && isIn) {
+                    val allowed = plusOnesAllowed(
+                        g.invitations.coerceAtLeast(0),
+                        own?.people ?: 1,
+                        own?.reason == com.eventmanager.app.data.models.EntryReason.UNIQUE_ENTRY,
+                        ticketTonight = true,
+                    )
+                    (allowed - (plusOnesById[subject.entryPersonId] ?: 0)).coerceAtLeast(0)
+                } else {
+                    0
+                }
                 DoorRowData(
-                    FicheSubject(g, volunteer),
+                    subject,
                     volunteer?.billeterieName ?: g.billeterieName,
                     g.temporaryAccessIdSet().mapNotNull { accessesById[it] },
+                    enteredAt,
+                    // Only worth computing for a volunteer already in: it decides whether they stay listed.
+                    if (volunteer != null && enteredAt != null) {
+                        volunteerUniqueEntryGroups(volunteer, jobs, jobTypeConfigs, offsetHours).sumOf { it.totalRemaining }
+                    } else {
+                        0
+                    },
+                    plusLeft,
                 )
             }
             .sortedBy { it.name.lowercase() }
@@ -215,17 +309,18 @@ fun BilleterieDoorGuestList(
         val q = query.trim()
         if (q.isEmpty()) tonight else tonight.filter { it.name.contains(q, ignoreCase = true) }
     }
-    // Someone already in leaves the list; a name search still finds them, to see when they came in.
+    // Someone already in leaves the list (a name search still finds them, to see when they came in),
+    // unless they still have a +1 to come or, for a volunteer, single entries left for a friend.
     val rows = remember(searched, category, query) {
         val searching = query.isNotBlank()
-        searched.filter { it.inCategory(category) && (searching || !it.entered) }
+        searched.filter { it.inCategory(category) && doorRowListed(it.entered, it.uniqueLeft, searching, it.plusLeft) }
     }
     val counts = remember(searched, query) {
         val searching = query.isNotBlank()
-        DoorCategory.entries.associateWith { cat -> searched.count { it.inCategory(cat) && (searching || !it.entered) } }
+        DoorCategory.entries.associateWith { cat -> searched.count { it.inCategory(cat) && doorRowListed(it.entered, it.uniqueLeft, searching, it.plusLeft) } }
     }
     val tempTotal = remember(tonight) { tonight.count { it.subject.guest?.isTemporaryGuest == true } }
-    val tempIn = remember(tonight) { tonight.count { it.subject.guest?.let { g -> g.isTemporaryGuest && g.temporaryEntryValidated } == true } }
+    val tempIn = remember(tonight) { tonight.count { it.subject.guest?.isTemporaryGuest == true && it.entered } }
 
     // Keep the open fiche on the live data (a validation updates the guest).
     val liveSelected = remember(selected, tonight) {
@@ -246,6 +341,7 @@ fun BilleterieDoorGuestList(
             val venueColumn = if (ficheShown) 180.dp else 220.dp
             LaunchedEffect(Unit) {
                 BilleteriePendingFiche.take()?.let { match ->
+                    ficheVia = EntryVia.SEARCH
                     val subject = FicheSubject.of(match)
                     selected = tonight.firstOrNull { row ->
                         row.subject.key == subject.key ||
@@ -254,6 +350,8 @@ fun BilleterieDoorGuestList(
                     if (!wide) sheetOpen = true
                 }
             }
+            // Another person, or the sheet closed: no cover left over from the last one.
+            LaunchedEffect(liveSelected?.key) { cover.dismiss() }
             val fiche: @Composable ColumnScope.(Boolean) -> Unit = { sheet ->
                 val subject = if (sheet) liveSelected else liveSelected ?: shownSubject
                 if (subject == null) {
@@ -266,6 +364,11 @@ fun BilleterieDoorGuestList(
                         )
                     }
                 } else {
+                    val key = subject.key
+                    val name = subject.volunteer?.billeterieName ?: subject.guest?.billeterieName.orEmpty()
+                    val personId = subject.entryPersonId
+                    val recorded = remember(entries, today, personId) { ficheEntryOf(entries, personId, today.toString()) }
+                    val recordedFriends = remember(entries, today, personId) { ficheFriendsOf(entries, personId, today.toString()) }
                     BilleterieFiche(
                         subject = subject,
                         jobs = jobs,
@@ -276,10 +379,40 @@ fun BilleterieDoorGuestList(
                         justValidated = justValidated[subject.key] == true,
                         sheet = sheet,
                         onValidateTemporary = { guest ->
-                            justValidated[subject.key] = true
-                            viewModel?.validateTemporaryGuestEntry(guest)
+                            justValidated[key] = true
+                            localEntries[key] = FicheEntry(System.currentTimeMillis(), 1, unique = false)
+                            cover.play(name)
+                            viewModel?.validateTemporaryGuestEntry(guest, via = ficheVia)
                         },
-                        onConfirmUnique = { job, invites -> viewModel?.markBenefitAsUsed(job, invites) },
+                        onConfirmUnique = { job, invites, people ->
+                            localEntries[key] = FicheEntry(System.currentTimeMillis(), people, unique = true)
+                            cover.play(name, people)
+                            viewModel?.markBenefitAsUsed(job, invites, ficheVia)
+                        },
+                        entry = recorded ?: localEntries[key],
+                        // The record also has other doors' friends; this screen's list covers the moment before it lands.
+                        friends = localFriends[key].orEmpty().let { here -> if (recordedFriends.size >= here.size) recordedFriends else here },
+                        onMarkEntered = if (recordOn && viewModel != null) {
+                            {
+                                localEntries[key] = FicheEntry(System.currentTimeMillis(), 1, unique = false)
+                                cover.play(name)
+                                viewModel.recordGrantedFiche(subject, jobs, jobTypeConfigs, offsetHours, ficheVia)
+                            }
+                        } else {
+                            null
+                        },
+                        onFriendEntry = if (viewModel != null) {
+                            { job, invites -> viewModel.markBenefitAsUsed(job, invites, ficheVia, friend = true) }
+                        } else {
+                            null
+                        },
+                        onFriendSpent = { localFriends[key] = localFriends[key].orEmpty() + System.currentTimeMillis() },
+                        plusOnes = remember(entries, today, personId) { plusOnesOf(entries, personId, today.toString()) },
+                        onPlusOne = if (recordOn && viewModel != null) {
+                            { viewModel.recordPlusOne(subject.guest, subject.volunteer, ficheVia) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -342,7 +475,10 @@ fun BilleterieDoorGuestList(
                                     TableRow(
                                         row = row,
                                         selected = row.subject.key == liveSelected?.key,
-                                        onClick = { selected = if (selected?.key == row.subject.key) null else row.subject },
+                                        onClick = {
+                                            ficheVia = if (query.isBlank()) EntryVia.GUEST_LIST else EntryVia.SEARCH
+                                            selected = if (selected?.key == row.subject.key) null else row.subject
+                                        },
                                         accessWidth = if (ficheShown) null else accessColumn,
                                         venueWidth = venueColumn,
                                         modifier = Modifier.adminEntrance(index.coerceAtMost(10), key = category to venue).animateItem(),
@@ -359,7 +495,8 @@ fun BilleterieDoorGuestList(
                         ) {
                             Row {
                                 Spacer(Modifier.width(16.dp))
-                                Column(
+                                EntryCoverHost(
+                                    cover,
                                     Modifier
                                         .width(ficheWidth)
                                         .fillMaxHeight()
@@ -367,9 +504,11 @@ fun BilleterieDoorGuestList(
                                         .background(adminCardColor())
                                         .border(1.dp, adminBorderColor(), RoundedCornerShape(22.dp))
                                         // Clicks inside the fiche must not close it.
-                                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                                        .padding(22.dp),
-                                ) { this.fiche(false) }
+                                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                                    discSize = 132.dp,
+                                ) {
+                                    Column(Modifier.fillMaxSize().padding(22.dp)) { this.fiche(false) }
+                                }
                             }
                         }
                     }
@@ -417,7 +556,11 @@ fun BilleterieDoorGuestList(
                             itemsIndexed(rows, key = { _, row -> row.subject.key }) { index, row ->
                                 PhoneRow(
                                     row = row,
-                                    onClick = { selected = row.subject; sheetOpen = true },
+                                    onClick = {
+                                        ficheVia = if (query.isBlank()) EntryVia.GUEST_LIST else EntryVia.SEARCH
+                                        selected = row.subject
+                                        sheetOpen = true
+                                    },
                                     modifier = Modifier.adminEntrance(index.coerceAtMost(10), key = category to venue).animateItem(),
                                 )
                             }
@@ -427,13 +570,20 @@ fun BilleterieDoorGuestList(
                 }
                 if (sheetOpen && liveSelected != null) {
                     ModalBottomSheet(
-                        onDismissRequest = { sheetOpen = false },
+                        onDismissRequest = { sheetOpen = false; cover.dismiss() },
                         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                         containerColor = com.eventmanager.app.ui.components.admin.adminPopupColor(),
+                        // The handle is drawn inside, so the green cover takes the whole sheet.
+                        dragHandle = null,
                     ) {
                         com.eventmanager.app.ui.components.admin.OpaquePopupSurfaces {
-                            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 34.dp)) { this.fiche(true) }
+                            EntryCoverHost(cover, Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    androidx.compose.material3.BottomSheetDefaults.DragHandle()
+                                    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 34.dp)) { this.fiche(true) }
+                                }
+                            }
                         }
                     }
                 }
@@ -443,6 +593,7 @@ fun BilleterieDoorGuestList(
                     { guest ->
                         historyOpen = false
                         val volunteer = if (guest.isVolunteerBenefit) guest.volunteerId?.let { volunteersById[it] } else null
+                        ficheVia = EntryVia.SEARCH
                         selected = FicheSubject(guest, volunteer)
                         if (!wide) sheetOpen = true
                     },
@@ -505,8 +656,26 @@ private fun TempFigures(entered: Int, total: Int, modifier: Modifier = Modifier)
     }
 }
 
+/**
+ * What a row says about a person already in: "Entré·e à 03:14", and for a volunteer who can still
+ * bring a friend, "Entré·e à 03:14 · 2 entrées uniques restantes".
+ */
+@Composable
+private fun doorRowEnteredText(row: DoorRowData): String {
+    val base = row.enteredAt?.let { stringResource(Res.string.billetterie_banner_entered_tonight, billeterieEntryTime(it)) }
+        ?: stringResource(Res.string.billetterie_entered_tag)
+    val plus = if (row.plusLeft > 0) stringResource(Res.string.billetterie_row_plus_left, row.plusLeft) else null
+    val unique = when {
+        row.uniqueLeft <= 0 -> null
+        row.uniqueLeft == 1 -> stringResource(Res.string.billetterie_unique_left_one)
+        else -> stringResource(Res.string.billetterie_unique_left, row.uniqueLeft)
+    }
+    return listOfNotNull(base, plus, unique).joinToString(" · ")
+}
+
+/** In tonight: a temporary guest's own validation, or any entry of the record for every other type. */
 private val DoorRowData.entered: Boolean
-    get() = subject.guest?.let { it.isTemporaryGuest && it.temporaryEntryValidated } == true
+    get() = enteredAt != null || subject.guest?.let { it.isTemporaryGuest && it.temporaryEntryValidated } == true
 
 private fun DoorRowData.inCategory(cat: DoorCategory): Boolean {
     val g = subject.guest ?: return cat == DoorCategory.All || cat == DoorCategory.Volunteers
@@ -694,7 +863,7 @@ private fun TableRow(row: DoorRowData, selected: Boolean, onClick: () -> Unit, a
                     Text(row.accesses.joinToString(" · ") { it.name }, style = MaterialTheme.typography.labelMedium, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (row.entered) {
-                    Text(stringResource(Res.string.billetterie_entered_tag), style = MaterialTheme.typography.labelMedium, color = com.eventmanager.app.ui.components.admin.positiveColor(), maxLines = 1)
+                    Text(doorRowEnteredText(row), style = MaterialTheme.typography.labelMedium, color = com.eventmanager.app.ui.components.admin.positiveColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -742,6 +911,9 @@ private fun PhoneRow(row: DoorRowData, onClick: () -> Unit, modifier: Modifier =
                 Box(Modifier.size(9.dp).clip(CircleShape).background(dotOf(row.subject)))
                 Text(viaOf(row.subject, null, withVenue = true), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (row.entered) {
+                Text(doorRowEnteredText(row), style = MaterialTheme.typography.labelMedium, color = com.eventmanager.app.ui.components.admin.positiveColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = scheme.onSurfaceVariant)
     }
@@ -764,25 +936,35 @@ fun ColumnScope.BilleterieFiche(
     justValidated: Boolean,
     sheet: Boolean,
     onValidateTemporary: (Guest) -> Unit,
-    onConfirmUnique: (Job, Int) -> Unit,
+    /** A single entry spent: the job, its +n, and how many people came in with it. */
+    onConfirmUnique: (Job, Int, Int) -> Unit,
+    /** The person's entry tonight: the entries record, else what was done on this screen. */
+    entry: FicheEntry? = null,
+    /** Times of the friends the person let in tonight with a single entry each. */
+    friends: List<Long> = emptyList(),
+    /** Records the entry of a person let in (list, free entry); null hides the control (Sheets). */
+    onMarkEntered: (() -> Unit)? = null,
+    /** Spends one more single entry for a friend of a volunteer already in; null hides the button. */
+    onFriendEntry: ((Job, Int) -> Unit)? = null,
+    /** A friend entry was really spent (the entries left went down): add its line. */
+    onFriendSpent: () -> Unit = {},
+    /** How many +1 of their allowed +n the person let in tonight. */
+    plusOnes: Int = 0,
+    /** Records one +1 of the allowed +n; null hides that way (Sheets). */
+    onPlusOne: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val guest = subject.guest
     val volunteer = subject.volunteer
     val name = volunteer?.billeterieName ?: guest?.billeterieName.orEmpty()
+    // Friend lines that appear while the fiche is open pop their check.
+    val openedAt = remember(subject.key) { System.currentTimeMillis() }
 
     val status = remember(volunteer, jobs, jobTypeConfigs, offsetHours) {
         volunteer?.let { BenefitCalculator.calculateVolunteerBenefitStatus(volunteer = it, jobs = jobs, jobTypeConfigs = jobTypeConfigs, offsetHours = offsetHours) }
     }
     val uniqueGroups: List<FutureEntryGroup> = remember(volunteer, jobs, jobTypeConfigs, offsetHours) {
-        if (volunteer == null) {
-            emptyList()
-        } else {
-            val own = jobs.filter { it.volunteerId == volunteer.id }
-            val excluded = BenefitCalculator.isVolunteerOrionActive(own, jobTypeConfigs, System.currentTimeMillis(), offsetHours)
-            groupFutureEntriesByInvites(own, jobTypeConfigs.associateBy { it.name }, offsetHours = offsetHours, meetingNovaBenefitsExcludedForOrion = excluded)
-                .filter { it.totalRemaining > 0 }
-        }
+        volunteer?.let { volunteerUniqueEntryGroups(it, jobs, jobTypeConfigs, offsetHours) }.orEmpty()
     }
     val rank = billeterieRankName(status?.rank)
     val isTemp = guest?.isTemporaryGuest == true
@@ -794,28 +976,81 @@ fun ColumnScope.BilleterieFiche(
     val freeEntry = status?.benefits?.freeEntry == true || onList
     val uniqueLeft = uniqueGroups.sumOf { it.totalRemaining }
 
-    val state = when {
-        isTemp && guest!!.temporaryEntryValidated -> if (justValidated) FicheState.JustValidated else FicheState.Used
-        isTemp -> FicheState.Pending
-        freeEntry -> FicheState.Granted
-        uniqueLeft > 0 -> FicheState.Unique
-        else -> FicheState.Refused
-    }
+    val state = ficheStateOf(
+        isTemporary = isTemp,
+        temporaryValidated = guest?.temporaryEntryValidated == true,
+        justValidated = justValidated,
+        entered = entry != null,
+        freeEntry = freeEntry,
+        uniqueLeft = uniqueLeft,
+    )
     val validatedAt = guest?.let { temporaryEntryValidatedLabel(it) }.orEmpty()
     val bannerTitle = when (state) {
         FicheState.Pending -> stringResource(Res.string.billetterie_banner_not_yet)
-        FicheState.JustValidated -> stringResource(Res.string.billetterie_banner_validated_at, validatedAt)
+        FicheState.JustValidated -> entry?.let { ficheEnteredTitle(it) } ?: stringResource(Res.string.billetterie_banner_entered_tonight, validatedAt)
         FicheState.Used -> stringResource(Res.string.billetterie_banner_entered_at, validatedAt)
         FicheState.Granted -> stringResource(Res.string.billetterie_banner_on_list)
         FicheState.Unique -> stringResource(Res.string.billetterie_banner_unique)
         FicheState.Refused -> stringResource(Res.string.billetterie_banner_no_entry)
+        FicheState.Entered -> ficheEnteredTitle(entry!!)
     }
     val bannerSub = when (state) {
         FicheState.Unique -> if (uniqueLeft > 1) stringResource(Res.string.billetterie_unique_left, uniqueLeft) else null
+        FicheState.Entered -> when {
+            volunteer == null || uniqueLeft <= 0 -> null
+            uniqueLeft == 1 -> stringResource(Res.string.billetterie_unique_left_one)
+            else -> stringResource(Res.string.billetterie_unique_left, uniqueLeft)
+        }
         else -> null
     }
+    // Someone in brings their +1 one at a time: first from their allowed +n (nothing to say), then a
+    // volunteer can spend a single entry per extra friend (the button says so). One button for both.
+    val friendGroup = uniqueGroups.filter { it.jobs.isNotEmpty() }.minByOrNull { it.invites }
+    val personIn = state == FicheState.Entered || state == FicheState.JustValidated || state == FicheState.Used
+    // A single entry brought its +n with it (the stepper): no allowance is left for that night. An
+    // entry of an older version kept its +n in its people. A temporary ticket's +n is for its own night.
+    val ficheToday = com.eventmanager.app.ui.utils.rememberGuestListEffectiveToday(offsetHours = offsetHours)
+    val ticketTonight = !isTemp || guest?.isTonightTemporary(com.eventmanager.app.ui.utils.GuestListDefaultZoneId, ficheToday) == true
+    val allowed = plusOnesAllowed(plus, entry?.people ?: 1, entry?.unique == true, ticketTonight)
+    val uniqueForFriend = if (volunteer != null && onFriendEntry != null && friendGroup != null) uniqueLeft else 0
+    val plusMode = if (personIn) plusOneModeOf(if (onPlusOne != null) allowed else 0, plusOnes, uniqueForFriend) else PlusOneMode.None
+    val canAddFriend = plusMode != PlusOneMode.None
+    // Writes paused by the update lock: no entry action is offered, the update message is shown instead.
+    val writesPaused = billeterieWritesPaused()
+    val entryActionBlocked = writesPaused && (
+        state == FicheState.Unique ||
+            (state == FicheState.Pending && guest != null) ||
+            (state == FicheState.Granted && onMarkEntered != null) ||
+            canAddFriend
+        )
+    // One friend at a time: the button waits until the spent entry shows in the entries left (the
+    // spend is asynchronous), so a double tap never spends two. Only a real spend adds a line, and
+    // exactly one: the spend is cleared as soon as it is seen, so a later change of the entries left
+    // (another door, a second emission) adds nothing. If nothing changes (no entry could be spent),
+    // the button comes back after a few seconds.
+    var friendSpendFrom by remember(subject.key) { mutableStateOf<Int?>(null) }
+    var friendLocked by remember(subject.key) { mutableStateOf(false) }
+    val latestFriendSpent by androidx.compose.runtime.rememberUpdatedState(onFriendSpent)
+    LaunchedEffect(uniqueLeft, friendSpendFrom) {
+        val from = friendSpendFrom ?: return@LaunchedEffect
+        if (uniqueLeft < from) {
+            friendSpendFrom = null
+            latestFriendSpent()
+        } else {
+            kotlinx.coroutines.delay(5_000)
+            friendSpendFrom = null
+            friendLocked = false
+        }
+    }
+    // The local write can show before a second tap of a double tap lands: stay locked a moment.
+    LaunchedEffect(friendLocked, friendSpendFrom) {
+        if (friendLocked && friendSpendFrom == null) {
+            kotlinx.coroutines.delay(1_000)
+            friendLocked = false
+        }
+    }
     val chips: List<String> = when {
-        state != FicheState.Granted -> emptyList()
+        state != FicheState.Granted && state != FicheState.Entered -> emptyList()
         isVolunteerish -> buildList {
             rank?.let { add(it) }
             billeterieInviteChip(plus)?.let { add(it) }
@@ -867,6 +1102,26 @@ fun ColumnScope.BilleterieFiche(
 
         BilleterieFicheBanner(state, bannerTitle, bannerSub, Modifier.adminEntrance(1, key = subject.key to state), chips = chips)
 
+        if (personIn && allowed > 0 && onPlusOne != null) {
+            Text(
+                stringResource(Res.string.billetterie_plus_ones_in, plusOnes.coerceAtMost(allowed), allowed),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (plusOnes > 0) com.eventmanager.app.ui.components.admin.positiveColor() else scheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+        }
+
+        if (state == FicheState.Entered && friends.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                friends.forEach { at ->
+                    androidx.compose.runtime.key(at) {
+                        FriendLine(stringResource(Res.string.billetterie_friend_of, name, billeterieEntryTime(at)), animate = at >= openedAt)
+                    }
+                }
+            }
+        }
+
         // Venue and special accesses, always as two separate things.
         val accesses = remember(guest, accessesById) { guest?.takeIf { it.isTemporaryGuest }?.temporaryAccessIdSet()?.mapNotNull { accessesById[it] }.orEmpty() }
         if (guest != null || venueRaw.isNotBlank()) {
@@ -892,22 +1147,126 @@ fun ColumnScope.BilleterieFiche(
             }
         }
 
-        if (state == FicheState.Unique) {
-            BilleterieUniqueEntryBox(
-                groups = uniqueGroups,
-                question = stringResource(Res.string.billetterie_how_many_people, billeterieFirstName(name)),
-                onConfirm = { job, invites, _ -> onConfirmUnique(job, invites) },
-                onDark = false,
+        if (state == FicheState.Unique && !writesPaused) {
+            androidx.compose.runtime.key(subject.key) {
+                BilleterieUniqueEntryBox(
+                    groups = uniqueGroups,
+                    question = stringResource(Res.string.billetterie_unique_how_many, name),
+                    onConfirm = onConfirmUnique,
+                    onDark = false,
+                )
+            }
+        }
+    }
+    // Each control is keyed on the person, so another fiche never inherits a used swipe. Once the
+    // person is in, the fiche shows the "Entré·e à" banner instead: a second pass is a new scan.
+    if (entryActionBlocked) {
+        Spacer(Modifier.height(16.dp))
+        BilleterieWritesPausedNote(onDark = false)
+    }
+    if (state == FicheState.Pending && guest != null && !writesPaused) {
+        Spacer(Modifier.height(16.dp))
+        androidx.compose.runtime.key(subject.key) {
+            EntryConfirmControl(
+                onConfirm = { onValidateTemporary(guest) },
+                swipeText = stringResource(Res.string.billetterie_swipe_validate),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
-    if (state == FicheState.Pending && guest != null) {
+    if (state == FicheState.Granted && onMarkEntered != null && !writesPaused) {
         Spacer(Modifier.height(16.dp))
-        EntryConfirmControl(
-            onConfirm = { onValidateTemporary(guest) },
-            swipeText = stringResource(Res.string.billetterie_swipe_validate),
-            modifier = Modifier.fillMaxWidth(),
+        androidx.compose.runtime.key(subject.key) {
+            EntryConfirmControl(
+                onConfirm = onMarkEntered,
+                swipeText = stringResource(Res.string.billetterie_mark_entered),
+                buttonText = stringResource(Res.string.billetterie_mark_entered),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+    if (canAddFriend && !writesPaused) {
+        Spacer(Modifier.height(16.dp))
+        BilleteriePlusOneButton(
+            enabled = !friendLocked,
+            uniqueLeft = if (plusMode == PlusOneMode.UniqueEntry) uniqueLeft else null,
+            onDark = false,
+        ) {
+            if (!friendLocked) {
+                friendLocked = true
+                when (plusMode) {
+                    PlusOneMode.Allowance -> onPlusOne?.invoke()
+                    PlusOneMode.UniqueEntry -> {
+                        friendSpendFrom = uniqueLeft
+                        onFriendEntry!!(friendGroup!!.jobs.first(), friendGroup.invites)
+                    }
+                    PlusOneMode.None -> Unit
+                }
+            }
+        }
+    }
+}
+
+/** "Ami·e de Léa Martin · 03:20", with a check that pops when the line is new. */
+@Composable
+private fun FriendLine(text: String, animate: Boolean) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(adminFieldColor())
+            .border(1.dp, adminBorderColor(), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        com.eventmanager.app.ui.components.admin.SuccessCheck(animate = animate, diameter = 30.dp)
+        Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** "+ Faire entrer un·e ami·e": one more single entry each time. */
+/**
+ * "+ Faire entrer un +1". With [uniqueLeft] the +1 spends a single entry, and the button says so
+ * ("Utilise 1 entrée unique (2 restantes)"); a +1 of the allowed +n says nothing more. [onDark] is
+ * the coloured scanner verdict.
+ */
+@Composable
+internal fun BilleteriePlusOneButton(enabled: Boolean, uniqueLeft: Int?, onDark: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val tint = if (onDark) Color.White else scheme.primary
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .adminPress(interaction, pressedScale = 0.97f, hoverScale = 1.01f)
+            .clip(RoundedCornerShape(28.dp))
+            .background(tint.copy(alpha = if (enabled) (if (onDark) 0.16f else 0.12f) else 0.06f))
+            .border(1.dp, tint.copy(alpha = if (enabled) 0.45f else 0.2f), RoundedCornerShape(28.dp))
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            stringResource(Res.string.billetterie_add_plus_one),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = tint.copy(alpha = if (enabled) 1f else 0.45f),
         )
+        if (uniqueLeft != null) {
+            Text(
+                if (uniqueLeft == 1) {
+                    stringResource(Res.string.billetterie_plus_one_uses_unique_last)
+                } else {
+                    stringResource(Res.string.billetterie_plus_one_uses_unique, uniqueLeft)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = tint.copy(alpha = if (enabled) 0.85f else 0.4f),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

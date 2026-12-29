@@ -10,7 +10,7 @@ import com.eventmanager.app.ui.components.admin.ProvideAdminMotion
 import com.eventmanager.app.ui.components.KeepScreenAwakeForSpace
 import com.eventmanager.app.ui.components.KeepScreenAwakeToggle
 import com.eventmanager.app.ui.components.KeepAwakeSpace
-import com.eventmanager.app.ui.screens.dashboard.DashboardDesktopScreen
+import com.eventmanager.app.ui.screens.dashboard.AdminDashboardScreen
 import com.eventmanager.app.ui.screens.cloakroom.CloakroomFlow
 import com.eventmanager.app.ui.screens.photobooth.PhotoBoothSpace
 import androidx.compose.animation.AnimatedContent
@@ -845,7 +845,7 @@ actual fun AppRootContent(
                                     label = "desktopAdminTab",
                                 ) { shownTab ->
                                 when (shownTab) {
-                                    AdminTab.Dashboard -> DashboardDesktopScreen(
+                                    AdminTab.Dashboard -> AdminDashboardScreen(
                                         guests = guests,
                                         volunteers = volunteers,
                                         jobs = jobs,

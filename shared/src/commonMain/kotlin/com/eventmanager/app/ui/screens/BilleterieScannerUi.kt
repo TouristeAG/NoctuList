@@ -60,16 +60,20 @@ internal val ScannerDark = Color(0xFF121212)
 internal val ScannerCardDark = Color(0xFF1E1E1E)
 
 sealed class BilleterieScanResult {
+    /** [previousEntryAt]: when this person already came in tonight (entries record), else null. */
     data class FreeEntry(
         val volunteer: Volunteer,
         val benefitStatus: VolunteerBenefitStatus,
         val perkTexts: List<String> = emptyList(),
+        val previousEntryAt: Long? = null,
     ) : BilleterieScanResult()
 
+    /** [previousEntryAt]: when this volunteer already came in tonight (entries record), else null. */
     data class TicketsAvailable(
         val volunteer: Volunteer,
         val benefitStatus: VolunteerBenefitStatus,
         val volunteerJobs: List<Job>,
+        val previousEntryAt: Long? = null,
     ) : BilleterieScanResult()
 
     data class NoEntry(
@@ -78,7 +82,8 @@ sealed class BilleterieScanResult {
         val perkTexts: List<String> = emptyList(),
     ) : BilleterieScanResult()
 
-    data class GuestFound(val guest: Guest) : BilleterieScanResult()
+    /** [previousEntryAt]: when this guest already came in tonight (entries record), else null. */
+    data class GuestFound(val guest: Guest, val previousEntryAt: Long? = null) : BilleterieScanResult()
 
     /**
      * Firebase-only. A temporary guest holds one entry, so the screen shows their venue accesses
@@ -284,6 +289,9 @@ fun BilleterieScanResultOverlay(
     onValidateTemporaryGuest: (Guest) -> Unit = {},
     liveJobs: List<Job> = emptyList(),
     onConfirmFriendEntry: (Job, Int) -> Unit = { _, _ -> },
+    onLetInAgain: ((Volunteer) -> Unit)? = null,
+    /** Records one +1 of the allowed +n of the person let in; null hides it. */
+    onPlusOne: ((com.eventmanager.app.data.models.Guest?, com.eventmanager.app.data.models.Volunteer?) -> Unit)? = null,
 ) {
     val platformContext = com.eventmanager.app.platform.LocalPlatformContext.current
     val autoReturn = remember(platformContext) {
@@ -302,6 +310,8 @@ fun BilleterieScanResultOverlay(
         liveJobs = liveJobs,
         onConfirmFriendEntry = onConfirmFriendEntry,
         autoReturnSeconds = autoReturn,
+        onLetInAgain = onLetInAgain,
+        onPlusOne = onPlusOne,
     )
 }
 

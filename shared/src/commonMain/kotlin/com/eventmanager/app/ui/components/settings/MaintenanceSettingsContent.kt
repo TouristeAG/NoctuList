@@ -39,6 +39,8 @@ fun MaintenanceSettingsContent(
     onClearCache: () -> Unit,
     onFactoryReset: () -> Unit,
     onUninstall: (() -> Unit)? = null,
+    /** The "Données d'entrées" block (Firebase only), drawn after the volunteers. */
+    entriesBlock: (@Composable () -> Unit)? = null,
 ) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
     Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.MaintenanceVolunteers)) {
         SettingsBlock(title = settingsChildTitle(SettingsChildId.MaintenanceVolunteers)) {
@@ -47,6 +49,7 @@ fun MaintenanceSettingsContent(
             SettingsRow(title = stringResource(Res.string.cleanup_inactive_volunteers), onClick = onCleanup)
         }
     }
+    entriesBlock?.invoke()
     Column(Modifier.fillMaxWidth().settingsAnchor(SettingsChildId.MaintenanceUpdates)) {
         SettingsBlock(title = settingsChildTitle(SettingsChildId.MaintenanceUpdates)) {
             SettingsRow(

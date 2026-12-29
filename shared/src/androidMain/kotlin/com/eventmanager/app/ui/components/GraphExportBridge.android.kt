@@ -57,6 +57,31 @@ internal actual object GraphExportBridge {
         return file
     }
 
+    actual suspend fun exportTableXlsx(
+        platformContext: PlatformContext,
+        fileNamePrefix: String,
+        sheetName: String,
+        headers: List<String>,
+        rows: List<List<String>>,
+    ): File {
+        val context = platformContext.androidContext
+        val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        val file = File(context.cacheDir, "${fileNamePrefix}_${timestamp}.xlsx")
+        val workbook = GraphExportAndroid.createXssfWorkbook()
+        val sheet = workbook.createSheet(sheetName.take(31))
+        val head = sheet.createRow(0)
+        headers.forEachIndexed { i, h -> head.createCell(i).setCellValue(h) }
+        rows.forEachIndexed { r, row ->
+            val line = sheet.createRow(r + 1)
+            row.forEachIndexed { i, v -> line.createCell(i).setCellValue(v) }
+        }
+        headers.indices.forEach { sheet.setColumnWidth(it, 5000) }
+        FileOutputStream(file).use { workbook.write(it) }
+        workbook.close()
+        return file
+    }
+
     actual suspend fun exportLineGraph(
         platformContext: PlatformContext,
         title: String,

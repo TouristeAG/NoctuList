@@ -2757,10 +2757,16 @@ class EventManagerViewModel(
 
     /**
      * Consumes a temporary guest's single entry. Idempotent, so two doors validating the same QR
-     * at once cannot double-count, and the guest drops off the day list either way.
+     * at once cannot double-count, and the guest drops off the day list either way. A validation
+     * made here is also kept in the entries record, found [via] the scan or the list.
      */
-    fun validateTemporaryGuestEntry(guest: Guest, validatedBy: String = "") {
+    fun validateTemporaryGuestEntry(
+        guest: Guest,
+        validatedBy: String = "",
+        via: com.eventmanager.app.data.models.EntryVia = com.eventmanager.app.data.models.EntryVia.GUEST_LIST,
+    ) {
         if (!isTemporaryGuestFeaturesEnabled()) return
+        val entryId = com.eventmanager.app.data.utils.NanoIdGenerator.generateEntryId()
         viewModelScope.launch {
             try {
                 val current = repository.getGuestByNanoId(guest.nanoId) ?: guest
@@ -2771,6 +2777,7 @@ class EventManagerViewModel(
                     lastModified = System.currentTimeMillis(),
                 )
                 repository.updateGuest(validated)
+                recordEntry(com.eventmanager.app.data.entries.temporaryGuestEntry(validated, via), entryId)
                 syncCoordinator?.afterGuestSaved(validated)
                 withContext(Dispatchers.Main) { refreshGuestData() }
             } catch (e: Exception) {
@@ -2894,10 +2901,15 @@ class EventManagerViewModel(
                 // Also the clock of the announcements: a card leaves after its keep time, the list at day change.
                 runCatching { ensureAnnouncementFeed() }
                 runCatching { refreshAnnouncementInbox() }
+                // Follows the organisations and moves to the next night at the date change.
+                runCatching { entriesRecorder.refresh() }
+                // Entries past "Conserver les entrées": once a night, from an admin device.
+                try { applyEntriesRetention() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { println("Entries retention failed: ${e.message}") }
                 delay(VOLUNTEER_PORTAL_CHECK_MS)
             }
         }
         com.eventmanager.app.email.SiteMailRelay.install { siteMailTarget() }
+        registerEntryHistory()
         platformContext?.let { ctx ->
             val sm = SettingsManager(ctx)
             val savedVenue = sm.getPeopleCounterSelectedVenueId()
@@ -6894,9 +6906,16 @@ class EventManagerViewModel(
 
     /**
      * Consumes one future event entry from a job (stellar after-midnight or manual single-use pool).
-     * Updates the job locally and via SyncCoordinator, then recalculates the guest list.
+     * Updates the job locally and via SyncCoordinator, then recalculates the guest list. The use is kept in
+     * the entries record: the volunteer and their +n, or with [friend] one extra person they brought.
      */
-    fun markBenefitAsUsed(job: Job, selectedInvitesOverride: Int? = null) {
+    fun markBenefitAsUsed(
+        job: Job,
+        selectedInvitesOverride: Int? = null,
+        entryVia: com.eventmanager.app.data.models.EntryVia = com.eventmanager.app.data.models.EntryVia.GUEST_LIST,
+        friend: Boolean = false,
+    ) {
+        val entryId = com.eventmanager.app.data.utils.NanoIdGenerator.generateEntryId()
         viewModelScope.launch {
             benefitConsumeMutex.withLock {
                 try {
@@ -6953,6 +6972,47 @@ class EventManagerViewModel(
                     )
 
                     repository.updateJob(updatedJob)
+                    // The name kept with the entry: the volunteer, else the stored copy, else their Guest List row.
+                    val entryVolunteer = _volunteers.value.firstOrNull { it.id == updatedJob.volunteerId }
+                        ?: runCatching { repository.getVolunteerById(updatedJob.volunteerId) }.getOrNull()
+                    val rowName = _guests.value
+                        .firstOrNull { it.isVolunteerBenefit && it.volunteerId == updatedJob.volunteerId }
+                        ?.fullName.orEmpty()
+                    // A single entry spent for a volunteer already in tonight: their own pass is the repeat,
+                    // the +n it brings are friends, never repeats, so they still count in the figures.
+                    val previous = if (friend) null else lastEntryTonight(updatedJob.volunteerId)
+                    if (previous != null && effectiveInvites > 0) {
+                        entryVolunteer?.let { v ->
+                            recordEntry(
+                                com.eventmanager.app.data.entries.volunteerRepeatEntry(v, com.eventmanager.app.data.models.EntryReason.UNIQUE_ENTRY, entryVia),
+                                com.eventmanager.app.data.utils.NanoIdGenerator.generateEntryId(),
+                            )
+                        }
+                        recordEntry(
+                            com.eventmanager.app.data.entries.benefitEntry(
+                                volunteer = entryVolunteer,
+                                job = updatedJob,
+                                invites = effectiveInvites,
+                                friend = true,
+                                via = entryVia,
+                                fallbackName = rowName,
+                                friends = effectiveInvites,
+                            ),
+                            entryId,
+                        )
+                    } else {
+                        recordEntry(
+                            com.eventmanager.app.data.entries.benefitEntry(
+                                volunteer = entryVolunteer,
+                                job = updatedJob,
+                                invites = effectiveInvites,
+                                friend = friend,
+                                via = entryVia,
+                                fallbackName = rowName,
+                            ),
+                            entryId,
+                        )
+                    }
 
                     syncCoordinator?.afterBenefitEntryConsumed(updatedJob)
                         ?: if (updatedJob.sheetsId != null) {
@@ -12040,6 +12100,121 @@ class EventManagerViewModel(
                 t.countAtLastUpload = count
                 return@withLock
             }
+        }
+    }
+
+    // ===================== ENTRIES =====================
+
+    /** Every entry at the door, Firebase only. The people counter stays apart and manual. */
+    private val entriesRecorder by lazy {
+        com.eventmanager.app.data.entries.EntriesRecorder(
+            gateway = { photoRequestGateway() },
+            enabled = { platformContext != null && getActiveBackendType() == BackendType.FIREBASE },
+            orgIds = { settingsManagerCached?.let { com.eventmanager.app.data.remote.firebaseSyncOrgIds(it) }.orEmpty() },
+            fallbackOrgId = ::resolveActiveFirebaseOrgIdForWrites,
+            offsetHours = ::dateChangeOffsetHours,
+            deviceId = { settingsManagerCached?.getOrCreatePersistentDeviceId().orEmpty() },
+            email = { com.eventmanager.app.data.remote.FirebaseAuthBridge.currentUserEmail()?.trim().orEmpty() },
+            scope = kotlinx.coroutines.CoroutineScope(viewModelScope.coroutineContext + Dispatchers.IO),
+            writable = { !RequiredUpdateLock.isEngaged },
+        )
+    }
+
+    /** Entries of the current and previous night (date change offset), newest first. Empty on Sheets. */
+    val entriesTonight: StateFlow<List<com.eventmanager.app.data.models.EntryRecord>>
+        get() = entriesRecorder.entriesTonight
+
+    /** False on Google Sheets: nothing is recorded and no screen should show the record. */
+    fun isEntriesRecordEnabled(): Boolean = entriesRecorder.isEnabled
+
+    /**
+     * Records one entry and returns it at once (with its repeat flag); null on Sheets. Make [id] once per
+     * door action. Never call it from a composition: only from the action that lets the person in.
+     */
+    fun recordEntry(
+        draft: com.eventmanager.app.data.entries.EntryDraft,
+        id: String = com.eventmanager.app.data.utils.NanoIdGenerator.generateEntryId(),
+    ): com.eventmanager.app.data.models.EntryRecord? {
+        entriesRecorder.refresh()
+        return entriesRecorder.record(draft, id)
+    }
+
+    /** This person's last entry tonight (companions they brought left out), or null. */
+    fun lastEntryTonight(personId: String): com.eventmanager.app.data.models.EntryRecord? =
+        entriesRecorder.lastEntryTonight(personId)
+
+    /** Entries of the nights [fromDay]..[toDay] ("yyyy-MM-dd"), oldest first, cached per range. Throws on a failed read. */
+    suspend fun loadEntries(fromDay: String, toDay: String): List<com.eventmanager.app.data.models.EntryRecord> =
+        entriesRecorder.loadEntries(fromDay, toDay)
+
+
+    /** The entries history for the settings and the delete windows (Firebase only), registered at start. */
+    /** Called from the init block, which runs before this property's line. */
+    private fun registerEntryHistory() {
+        com.eventmanager.app.ui.components.entries.EntryHistoryRegistry.access = entryHistoryAccess
+    }
+
+    private val entryHistoryAccess: com.eventmanager.app.ui.components.entries.EntryHistoryAccess by lazy { object : com.eventmanager.app.ui.components.entries.EntryHistoryAccess {
+        override val enabled: Boolean get() = entriesRecorder.isEnabled
+
+        override suspend fun loadAll(fresh: Boolean): List<com.eventmanager.app.data.models.EntryRecord> = withContext(Dispatchers.IO) {
+            if (fresh) entriesRecorder.clearCache()
+            entriesRecorder.loadAllEntries()
+        }
+
+        override suspend fun delete(entries: List<com.eventmanager.app.data.models.EntryRecord>): Int = withContext(Dispatchers.IO) {
+            entriesRecorder.deleteEntries(entries)
+        }
+
+        override fun deletePeopleHistory(personIds: Collection<String>) {
+            val ids = personIds.toList()
+            if (ids.isEmpty() || !entriesRecorder.isEnabled) return
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    val history = com.eventmanager.app.data.entries.entriesOfPeople(entriesRecorder.loadAllEntries(), ids)
+                    entriesRecorder.deleteEntries(history)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    println("Entry history delete failed: ${e.message}")
+                    _syncError.value = "Failed to delete the entry history: ${e.message}"
+                }
+            }
+        }
+
+        override fun retention(): com.eventmanager.app.data.entries.EntriesAge? =
+            com.eventmanager.app.data.entries.EntriesAge.parse(settingsManagerCached?.getEntriesRetention())
+
+        override fun setRetention(age: com.eventmanager.app.data.entries.EntriesAge?) {
+            val settings = settingsManagerCached ?: return
+            settings.saveEntriesRetention(age?.name ?: com.eventmanager.app.data.entries.EntriesAge.FOREVER)
+            settings.setEntriesRetentionLastRun("")
+            backupInstitutionSettingsToSheets()
+            viewModelScope.launch { runCatching { applyEntriesRetention() } }
+        }
+
+        override fun today(): java.time.LocalDate = java.time.LocalDate.parse(entriesRecorder.today())
+    } }
+
+    /**
+     * Removes the entries past "Conserver les entrées", once a night, from an admin's device only
+     * (the rules let only admins delete entries). Nothing happens while the setting is "Pour toujours".
+     */
+    private suspend fun applyEntriesRetention() {
+        val settings = settingsManagerCached ?: return
+        if (!entriesRecorder.isEnabled) return
+        val age = com.eventmanager.app.data.entries.EntriesAge.parse(settings.getEntriesRetention()) ?: return
+        val today = entriesRecorder.today()
+        if (settings.getEntriesRetentionLastRun() == today) return
+        withContext(Dispatchers.IO) {
+            val admin = runCatching {
+                com.eventmanager.app.data.remote.FirebaseOrgAdminAccess.currentUserIsOrgAdmin(platformContext, settings)
+            }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else false }
+            if (!admin) return@withContext
+            val lastOld = age.firstKeptDay(java.time.LocalDate.parse(today)).minusDays(1).toString()
+            val old = entriesRecorder.loadEntries(com.eventmanager.app.data.entries.EntriesRecorder.EARLIEST_DAY, lastOld)
+            entriesRecorder.deleteEntries(old)
+            settings.setEntriesRetentionLastRun(today)
         }
     }
 
