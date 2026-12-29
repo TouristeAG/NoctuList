@@ -2,7 +2,7 @@
   "latestVersionCode": 60,
   "latestVersionName": "4.0.1",
   "minSupportedVersionCode": "56",
-  "changelogShort": "Sécurité renforcée : profils admin protégés, création d'organisation limitée, mises à jour vérifiées sur ordinateur.",
+  "changelogShort": "Mise à jour de sécurité et petites corrections.",
   "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/app-release-4.0.1.apk",
   "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1-arm64.dmg",
   "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1-x86_64.dmg",
@@ -18,28 +18,12 @@
       "mandatory": false,
       "items": [
         {
-          "title": "Profils admin protégés",
-          "text": "Seul un appareil admin peut créer un profil admin ou changer ses droits."
-        },
-        {
-          "title": "Nouvelles organisations",
-          "text": "Seul l'admin d'une autre organisation du projet ou un propriétaire du projet peut créer une organisation. Une nouvelle étape « Propriétaires du projet » le règle dans la configuration Firebase."
-        },
-        {
-          "title": "Code d'invitation",
-          "text": "Retirer un membre de l'équipe change le code d'invitation. La date du dernier changement s'affiche sous le QR code."
-        },
-        {
-          "title": "Limite d'e-mails",
-          "text": "Le site envoie au plus 100 e-mails par heure et 400 par jour pour tout le projet."
-        },
-        {
-          "title": "Mises à jour sur ordinateur",
-          "text": "Une mise à jour ne s'installe que si sa signature et son contenu sont vérifiés. Sinon le fichier est supprimé."
+          "title": "Sécurité",
+          "text": "Les profils admin et la création d'organisations sont mieux protégés. Sur ordinateur, les mises à jour sont vérifiées avant d'être installées."
         },
         {
           "title": "Corrections",
-          "text": "Textes lisibles sur les cartes sombres d'Android, le POS s'appelle Caisse en français, animation de la Guest List de la porte plus calme."
+          "text": "Textes plus lisibles sur Android, le POS s'appelle Caisse en français."
         }
       ]
     },
