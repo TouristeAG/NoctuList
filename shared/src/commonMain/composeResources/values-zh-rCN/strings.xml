@@ -4713,7 +4713,7 @@
     <string name="billetterie_no_entries_tonight">今晚还没有人入场</string>
     <string name="billetterie_entries_tonight_title">今晚的入场</string>
     <string name="billetterie_entry_friend_of">%1$s 的朋友</string>
-    <string name="billetterie_of_list_entered">/ %1$d 已入场</string>
+    <string name="billetterie_of_list_entered">已入场，共 %1$d 人预计</string>
     <string name="stats_section_entries">入场</string>
     <string name="stats_entries_toc_nights">夜晚</string>
     <string name="stats_entries_toc_arrivals">到场</string>

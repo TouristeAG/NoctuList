@@ -4736,7 +4736,7 @@ Placez une carte sur le lecteur et testez à nouveau pour lire un UID.</string>
     <string name="billetterie_no_entries_tonight">Personne n'est encore entré·e aujourd’hui</string>
     <string name="billetterie_entries_tonight_title">Entrées d’aujourd’hui</string>
     <string name="billetterie_entry_friend_of">Ami·e de %1$s</string>
-    <string name="billetterie_of_list_entered">/ %1$d entré·e·s</string>
+    <string name="billetterie_of_list_entered">entré·e·s sur %1$d attendu·e·s</string>
     <string name="stats_section_entries">Entrées</string>
     <string name="stats_entries_toc_nights">Soirées</string>
     <string name="stats_entries_toc_arrivals">Arrivées</string>

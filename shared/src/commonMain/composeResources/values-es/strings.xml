@@ -4713,7 +4713,7 @@ Coloque una tarjeta en el lector y vuelva a probar para leer un UID.</string>
     <string name="billetterie_no_entries_tonight">Nadie ha entrado todavía esta noche</string>
     <string name="billetterie_entries_tonight_title">Entradas de esta noche</string>
     <string name="billetterie_entry_friend_of">Amigo·a de %1$s</string>
-    <string name="billetterie_of_list_entered">/ %1$d dentro</string>
+    <string name="billetterie_of_list_entered">dentro, de %1$d esperados</string>
     <string name="stats_section_entries">Entradas</string>
     <string name="stats_entries_toc_nights">Noches</string>
     <string name="stats_entries_toc_arrivals">Llegadas</string>

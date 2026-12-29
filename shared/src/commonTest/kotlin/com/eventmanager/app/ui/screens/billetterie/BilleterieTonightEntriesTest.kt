@@ -49,8 +49,9 @@ class BilleterieTonightEntriesTest {
         // Expected: Luca + 1, Ana + 2, Bo = 6 people: 1 volunteer, 2 permanent, 3 +1.
         val all = billeterieEntriesFigures(listOf(benefitRow, permanent, permanent2), tonight, zone, today)
         assertEquals(2 + 1 + 3 + 1, all.people)
-        // A walk-in raises the total: never more in than expected.
-        assertEquals(7, all.onList)
+        // A walk-in raises its group: the total is the sum of the groups shown, never below who is in.
+        assertEquals(8, all.onList)
+        assertEquals(all.onList, all.volunteers + all.permanent + all.temporary + all.plusOne)
         // Each entry is one person of its group, its other people and the friend are +1.
         assertEquals(2, all.volunteersIn)
         assertEquals(2, all.volunteers)
@@ -63,7 +64,7 @@ class BilleterieTonightEntriesTest {
         // A chosen venue: only the people of that list count.
         val listed = billeterieEntriesFigures(listOf(benefitRow, permanent, permanent2), tonight, zone, today, onlyListed = true)
         assertEquals(2 + 1 + 3, listed.people)
-        assertEquals(6, listed.onList)
+        assertEquals(7, listed.onList)
         assertEquals(1, listed.volunteersIn)
         assertEquals(1, listed.volunteers)
         assertEquals(4, listed.plusOneIn)

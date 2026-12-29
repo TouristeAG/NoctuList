@@ -4718,7 +4718,7 @@ USB रीडर प्लग इन करें या ब्लूटूथ A
     <string name="billetterie_no_entries_tonight">आज रात अभी तक कोई नहीं आया</string>
     <string name="billetterie_entries_tonight_title">आज रात की एंट्री</string>
     <string name="billetterie_entry_friend_of">%1$s के मित्र</string>
-    <string name="billetterie_of_list_entered">/ %1$d अंदर</string>
+    <string name="billetterie_of_list_entered">अंदर, %1$d अपेक्षित में से</string>
     <string name="stats_section_entries">प्रवेश</string>
     <string name="stats_entries_toc_nights">रातें</string>
     <string name="stats_entries_toc_arrivals">आगमन</string>
