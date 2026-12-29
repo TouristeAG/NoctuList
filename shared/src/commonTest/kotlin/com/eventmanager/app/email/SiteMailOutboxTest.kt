@@ -84,6 +84,13 @@ class SiteMailOutboxTest {
     }
 
     @Test
+    fun answerOverTheProjectMailCapIsRateLimited() = runBlocking {
+        val gateway = FakeGateway { mapOf("status" to "REJECTED", "reason" to "RATE", "failure" to "") }
+        assertEquals(SiteMailOutcome(SiteMailResult.RateLimited), outbox(gateway).send("lea@mail.example", "m", "A"))
+        assertEquals(listOf("mail1"), gateway.deleted)
+    }
+
+    @Test
     fun rejectedAnswerCarriesTheFailureCode() = runBlocking {
         val gateway = FakeGateway { mapOf("status" to "REJECTED", "reason" to "SEND_FAILED", "failure" to "delegation:unauthorized_client") }
         assertEquals(

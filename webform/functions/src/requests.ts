@@ -26,7 +26,7 @@ import {
 } from "./common";
 import { unlinkGoogle } from "./google";
 import { parseTemplate } from "./certificate";
-import { safeRecipient, parseMailTemplate, sendMail, buildQrMail, type MailTransport } from "./mail";
+import { RATE_FAILURE, safeRecipient, parseMailTemplate, sendMail, buildQrMail, type MailTransport } from "./mail";
 import { kotlinTrim, parseRequest, type PortalRequest } from "./validate";
 import { randomUUID } from "node:crypto";
 import {
@@ -50,6 +50,8 @@ export type RequestReason =
   | "NO_TEMPLATE"
   | "NOTHING_TO_CERTIFY"
   | "SEND_FAILED"
+  // The project-wide mail cap is reached: try again later.
+  | "RATE"
   | "SAVE_FAILED"
   | "LINKED_ELSEWHERE"
   | "ADMIN_LINK"
@@ -558,7 +560,7 @@ async function sendQr(db: Firestore, mail: MailTransport, orgId: string, request
   // Volunteer.id is the document id; it only goes into the QR image.
   const message = await buildQrMail(parseMailTemplate(template.data()), stringOf(owner.get("name")), owner.id);
   const result = await sendMail({ ...message, to, fromName: association.trim().slice(0, MAX_LABEL) }, mail);
-  return result.sent ? DONE : rejected("SEND_FAILED");
+  return result.sent ? DONE : rejected(result.failure === RATE_FAILURE ? "RATE" : "SEND_FAILED");
 }
 
 /**
@@ -580,7 +582,7 @@ async function sendGuestQr(db: Firestore, mail: MailTransport, orgId: string, re
   if (template === null) throw new Deferred("NO_TEMPLATE");
   const message = await buildQrMail(template, stringOf(owner.get("name")), owner.id);
   const result = await sendMail({ ...message, to, fromName: association.trim().slice(0, MAX_LABEL) }, mail);
-  return result.sent ? DONE : rejected("SEND_FAILED");
+  return result.sent ? DONE : rejected(result.failure === RATE_FAILURE ? "RATE" : "SEND_FAILED");
 }
 
 /** Day as YYYYMMDD in the association time zone (Europe/Zurich). */

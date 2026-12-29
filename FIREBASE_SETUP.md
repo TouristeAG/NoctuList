@@ -303,6 +303,10 @@ volunteer portal above.
    The first deploy then asks:
    - `GMAIL_USER`: the association's Gmail address.
    - `REGION`: press Enter to keep `europe-west1`, or type the region from step 3.
+   - `MAIL_PER_HOUR` and `MAIL_PER_DAY`: press Enter to keep 100 and 400. They cap the e-mails the
+     server sends for the whole project (QR codes, certificates, mails sent for devices without
+     Gmail). Over the cap a mail is refused and the app or the portal says to try again in an hour.
+     A device with its own Gmail account is not counted.
 
    Answer `Y` if it asks to enable Google Cloud services. If it ends with an Eventarc or
    permission error, wait 5 minutes and run the last line again.

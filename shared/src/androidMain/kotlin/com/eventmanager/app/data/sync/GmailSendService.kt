@@ -76,6 +76,7 @@ fun siteMailFailureMessage(context: Context, result: SiteMailResult): String = c
     when (result) {
         SiteMailResult.TooLarge -> R.string.email_site_too_large
         SiteMailResult.Rejected -> R.string.email_site_rejected
+        SiteMailResult.RateLimited -> R.string.email_site_rate
         else -> R.string.email_site_no_answer
     }
 )

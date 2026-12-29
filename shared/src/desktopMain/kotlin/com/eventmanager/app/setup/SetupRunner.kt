@@ -725,6 +725,7 @@ class SetupRunner(
         val (id, headline) = when (outcome.result) {
             SiteMailResult.Unavailable -> SetupErrorId.MAIL_TEST_NO_ORGANIZATION to "No organization or signed-in team account on this device"
             SiteMailResult.NoAnswer -> SetupErrorId.MAIL_TEST_UNAVAILABLE to "The server did not answer in time"
+            SiteMailResult.RateLimited -> SetupErrorId.MAIL_TEST_UNAVAILABLE to "The project reached its e-mail cap (MAIL_PER_HOUR, MAIL_PER_DAY): try again in an hour"
             else -> {
                 val code = outcome.failure.trim()
                 MailSetup.failureToError(code) to if (code.isEmpty()) "Refused by the server" else "Mail failure: $code"

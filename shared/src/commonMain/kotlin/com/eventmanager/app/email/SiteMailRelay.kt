@@ -13,6 +13,8 @@ enum class SiteMailResult {
     Sent,
     /** The server answered but refused it (bad address, Gmail error). */
     Rejected,
+    /** The project sent as many mails as its cap allows for this hour or day (reason RATE): try later. */
+    RateLimited,
     /** No answer in time: the server is not deployed, asleep too long, or offline. */
     NoAnswer,
     /** The message is over the Firestore document limit (large logo or wallet pass). */
@@ -80,7 +82,7 @@ class SiteMailOutbox(
                 lastStatus = data["status"]?.toString().orEmpty()
                 when (lastStatus) {
                     "DONE" -> return SiteMailOutcome(SiteMailResult.Sent).also { forget(id) }
-                    "REJECTED" -> return SiteMailOutcome(SiteMailResult.Rejected, failureOf(data)).also { forget(id) }
+                    "REJECTED" -> return rejectedOutcome(data).also { forget(id) }
                 }
             }
         } catch (e: CancellationException) {
@@ -93,6 +95,10 @@ class SiteMailOutbox(
         if (lastStatus == "PENDING") forget(id)
         return SiteMailOutcome(SiteMailResult.NoAnswer)
     }
+
+    private fun rejectedOutcome(data: Map<String, Any?>): SiteMailOutcome =
+        if (data["reason"] == "RATE") SiteMailOutcome(SiteMailResult.RateLimited)
+        else SiteMailOutcome(SiteMailResult.Rejected, failureOf(data))
 
     /** The server writes a short code; anything else in the field is not shown. */
     private fun failureOf(data: Map<String, Any?>): String =

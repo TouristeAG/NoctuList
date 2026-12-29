@@ -62,7 +62,7 @@ writeFileSync(here("firebase.json"), JSON.stringify(config, null, 2) + "\n");
 // Mail is captured to Firestore in the emulator; the password is a placeholder.
 writeFileSync(
   here("../../webform/functions/.env.local"),
-  "PORTAL_MAIL_TRANSPORT=capture\nGMAIL_USER=test@example.org\nREGION=europe-west1\n",
+  "PORTAL_MAIL_TRANSPORT=capture\nGMAIL_USER=test@example.org\nREGION=europe-west1\nMAIL_PER_HOUR=1000\nMAIL_PER_DAY=5000\n",
 );
 writeFileSync(here("../../webform/functions/.secret.local"), "GMAIL_APP_PASSWORD=test\n");
 console.log("firebase.json regenerated for the emulators");
