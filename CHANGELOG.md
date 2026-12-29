@@ -4,6 +4,31 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 4.0.0 — DRAFT (not released)
+
+Optional update: minSupportedVersionCode stays 56, devices move to 4.0 over time. Until then an older device records no entries and lets a guest limited to some venues in everywhere. Firestore rules go to version 29 (28: benefits text, 29: entries ledger). Site and rules must be published again on every project. Room schema 60 to 61.
+
+### Changes
+
+- **App-wide redesign.** Nunito type scale, one page header, one admin kit (surfaces, controls, motion) on every admin page, new home on desktop, tablet and phone.
+- **Billetterie.** New homes, name search, door Guest List, animated verdicts, clock card, venue filter, tonight's lists and accesses. One people counter shared with the dashboard.
+- **Entry ledger.** Every entry (scan, NFC card, Guest List card, all profile types) is appended to `orgs/{org}/entries`; a second pass the same night shows the first time and is recorded too; "+1" entries; entry charts in Statistics. Old fields kept for older versions. (Only if feature/entries-billetterie is merged.)
+- **Dashboard.** New admin dashboard on desktop and Android.
+- **Guest-List / Guests split.** Result page with live venue counters and guests per night; Guests page for permanent guests, temporary lists and requests.
+- **Several venues per guest.** New guest windows; `Guest.venueNames` (Room 61, Firestore field `venueNames`, Firebase only). One venue still goes in the single field, so older versions fall back to "all venues".
+- **Volunteers, Shifts, Benefits pages.** Tabbed profiles with balance history, Shifts by day and by volunteer, the bar discount is called "rabais" everywhere.
+- **Benefits text in NoctuSpace.** Rich text written in the app (system WebKit window on macOS, WebView on Android), published to `orgs/{org}/portalInfo/benefits`, readable only by volunteers with a portal page (rules v28). Site cache portal-v29.
+- **Announcements.** New `orgs/{org}/announcements` feed (old venue fields kept), bell in every space, sender space shown, quick messages synced, sound switch.
+- **POS, Vestiaire, PhotoBooth.** Restyled, per-space blur and card opacity, NoctuList drink pack, PhotoBooth admin gallery and format morph.
+- **Settings.** Redesigned pages, update window on the kit (update source option removed), En ligne in six blocks, Firebase guide restyle, Backups setup step.
+- **Animations setting** for the whole app; admin pages preloaded during the startup screen.
+- **Themes.** Green third colour replaced in five themes; new dark topographic palette.
+- **PDF.** Guest list PDF and POS report in the admin style.
+
+### First start of 4.x
+
+- One-time reset of the space look settings to the 4.0 defaults (`look_defaults_v4_applied`).
+
 ## 3.6.0 — 2026-12-20
 
 Optional update: devices on 3.5.1 and 3.5.2 keep working and do not see the Intégration space. Firestore rules go to version 27. The site, the rules and the online functions must be published again to use the new features; site and rules go together.
