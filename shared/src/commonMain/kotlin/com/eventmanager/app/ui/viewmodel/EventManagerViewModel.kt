@@ -8446,7 +8446,8 @@ class EventManagerViewModel(
                     name = temp.guestName,
                     email = "",
                     phoneNumber = "",
-                    invitations = 1,
+                    // A temporary guest comes alone unless an admin gives a +n.
+                    invitations = 0,
                     venueName = "BOTH",
                     notes = temp.comment,
                     isVolunteerBenefit = false,

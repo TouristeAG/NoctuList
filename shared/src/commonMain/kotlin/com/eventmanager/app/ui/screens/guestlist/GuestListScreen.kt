@@ -229,7 +229,12 @@ internal fun GuestListPage(
     phone: Boolean? = null,
 ) {
     val invites = actions.mode == GuestListMode.Invites
-    val state = remember { GuestListState(data.today, if (invites) GuestFilter.Permanent else GuestFilter.All, extras.initialSort) }
+    val state = remember {
+        GuestListState(data.today, if (invites) GuestFilter.Permanent else GuestFilter.All, extras.initialSort).also {
+            // Requests to answer sit on the Temporaires tab: open there while some wait.
+            if (invites && extras.pending.isNotEmpty()) it.tab = InvitesTab.Temporary
+        }
+    }
     // The Invité·e·s tabs are the list filter: Permanent·e·s or Temporaires, never the volunteers.
     if (invites) state.filter = if (state.tab == InvitesTab.Permanent) GuestFilter.Permanent else GuestFilter.Temporary
     // Follow midnight (with the day-change offset) when the admin stays on today.

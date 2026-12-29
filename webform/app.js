@@ -7,7 +7,7 @@ import {
   setDoc,
   updateDoc,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { applyStaticI18n, currentLang, setLang, setLabelOverrides, t } from "./i18n.js?v=mist-1";
+import { applyStaticI18n, currentLang, setLang, setLabelOverrides, t } from "./i18n.js?v=guestform-2";
 import { EMULATOR_PORTS, isLocalDev } from "./firebase-env.js?v=mist-1";
 
 const loadingEl = document.getElementById("state-loading");
@@ -18,9 +18,12 @@ const peopleEl = document.getElementById("people");
 const addBtn = document.getElementById("add-person");
 const errorEl = document.getElementById("error");
 const quotaLegendEl = document.getElementById("quota-legend");
+const countEl = document.getElementById("people-count");
+const maxNoteEl = document.getElementById("max-note");
 const langEl = document.getElementById("lang");
 
 let offeredAccesses = [];
+let maxGuests = 10;
 
 const NANO_ALPHABET = "_-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
@@ -98,6 +101,36 @@ function showQuotaError(access) {
   errorEl.classList.remove("hidden");
 }
 
+/** Explains, under the person's own accesses, why a full access cannot be ticked. */
+function showAccessFullNote(row, access) {
+  const note = row.querySelector(".access-note");
+  if (!note) return;
+  note.dataset.accessId = access.id;
+  note.textContent = t(accessCap(access) === 1 ? "accessFullHintOne" : "accessFullHint", { n: accessCap(access), name: access.name });
+  note.classList.remove("hidden");
+}
+
+function hideAccessNotes(accessId = null) {
+  peopleEl.querySelectorAll(".access-note").forEach((note) => {
+    if (accessId && note.dataset.accessId !== accessId) return;
+    note.classList.add("hidden");
+    note.textContent = "";
+  });
+}
+
+/** Counter, add button and the "maximum reached" note follow the number of rows. */
+function refreshPeopleUi() {
+  const rows = peopleEl.children.length;
+  const atMax = rows >= maxGuests;
+  addBtn.classList.toggle("hidden", atMax);
+  if (maxNoteEl) {
+    maxNoteEl.classList.toggle("hidden", !atMax || maxGuests <= 1);
+    maxNoteEl.textContent = atMax && maxGuests > 1 ? t("maxReached", { max: maxGuests }) : "";
+  }
+  if (countEl) countEl.textContent = maxGuests > 1 ? t("peopleCount", { n: rows, max: maxGuests }) : "";
+  peopleEl.querySelectorAll(".remove-person").forEach((btn) => btn.classList.toggle("hidden", rows <= 1));
+}
+
 function refreshQuotaUi() {
   const capped = offeredAccesses.filter((access) => accessCap(access) > 0);
   if (!quotaLegendEl) return;
@@ -107,7 +140,11 @@ function refreshQuotaUi() {
   } else {
     quotaLegendEl.classList.remove("hidden");
     quotaLegendEl.textContent = capped
-      .map((access) => `${access.name} ${countRequested(access.id)}/${accessCap(access)}`)
+      .map((access) => {
+        const used = countRequested(access.id);
+        const cap = accessCap(access);
+        return `${access.name} ${used}/${cap}${used >= cap ? ` (${t("accessFull")})` : ""}`;
+      })
       .join(" · ");
   }
   offeredAccesses.forEach((access) => {
@@ -115,8 +152,11 @@ function refreshQuotaUi() {
     const used = countRequested(access.id);
     const full = cap > 0 && used >= cap;
     chipsForAccess(access.id).forEach((chip) => {
-      chip.classList.toggle("full", full && !chip.classList.contains("on"));
+      const blocked = full && !chip.classList.contains("on");
+      chip.classList.toggle("full", blocked);
+      chip.setAttribute("aria-disabled", blocked ? "true" : "false");
     });
+    if (!full) hideAccessNotes(access.id);
   });
 }
 
@@ -210,8 +250,18 @@ function personRow(index, accesses, selectedIds = []) {
   wrap.innerHTML = `
     <div class="person-head">
       <input data-name required />
+      <button type="button" class="remove-person" aria-label="">×</button>
     </div>
   `;
+  const remove = wrap.querySelector(".remove-person");
+  remove.setAttribute("aria-label", t("removePerson"));
+  remove.title = t("removePerson");
+  remove.addEventListener("click", () => {
+    if (peopleEl.children.length <= 1) return;
+    wrap.remove();
+    relabelPeople();
+    refreshPeopleUi();
+  });
   wrap.querySelector("[data-name]").placeholder = t("namePlaceholder", { n: index + 1 });
   if (accesses.length) {
     const block = document.createElement("div");
@@ -234,7 +284,7 @@ function personRow(index, accesses, selectedIds = []) {
         if (turningOn) {
           const cap = accessCap(access);
           if (cap > 0 && countRequested(access.id) >= cap) {
-            showQuotaError(access);
+            showAccessFullNote(wrap, access);
             return;
           }
         }
@@ -244,8 +294,12 @@ function personRow(index, accesses, selectedIds = []) {
       });
       chips.appendChild(chip);
     });
+    const note = document.createElement("p");
+    note.className = "access-note hidden";
+    note.setAttribute("role", "status");
     block.appendChild(label);
     block.appendChild(chips);
+    block.appendChild(note);
     wrap.appendChild(block);
   }
   return wrap;
@@ -264,8 +318,15 @@ function relabelPeople() {
     input.placeholder = t("namePlaceholder", { n: index + 1 });
     const label = row.querySelector(".access-label");
     if (label) label.textContent = t("accessLabel");
+    const remove = row.querySelector(".remove-person");
+    if (remove) {
+      remove.setAttribute("aria-label", t("removePerson"));
+      remove.title = t("removePerson");
+    }
   });
+  hideAccessNotes();
   refreshQuotaUi();
+  refreshPeopleUi();
 }
 
 function bindLanguage() {
@@ -324,7 +385,7 @@ async function main() {
   }
 
   offeredAccesses = parseAccesses(form.offeredAccessIds);
-  const maxGuests = Math.max(1, Math.min(100, Number(form.maxGuests) || 10));
+  maxGuests = Math.max(1, Math.min(100, Number(form.maxGuests) || 10));
   const title = document.getElementById("title");
   title.dataset.locked = "1";
   title.textContent = form.eventName || form.artistName || t("title");
@@ -335,25 +396,32 @@ async function main() {
   const askPhone = form.askPhone !== false;
   const emailField = document.getElementById("email-field");
   const phoneField = document.getElementById("phone-field");
-  if (emailField) emailField.hidden = !askEmail;
-  if (phoneField) phoneField.hidden = !askPhone;
+  // The "hidden" class, not the attribute: the site's label style would show a hidden label.
+  if (emailField) emailField.classList.toggle("hidden", !askEmail);
+  if (phoneField) phoneField.classList.toggle("hidden", !askPhone);
   if (askEmail) {
     document.getElementById("email").value = form.prefillEmail || "";
   }
   if (askPhone) {
     document.getElementById("phone").value = form.prefillPhone || "";
   }
-  document.getElementById("disclaimer").hidden = offeredAccesses.length === 0;
+  document.getElementById("disclaimer").classList.toggle("hidden", offeredAccesses.length === 0);
   setLabelOverrides(form.fieldLabelsJson);
   applyStaticI18n();
   renderLogos(form);
   peopleEl.appendChild(personRow(0, offeredAccesses));
   refreshQuotaUi();
+  refreshPeopleUi();
   addBtn.addEventListener("click", () => {
-    if (peopleEl.children.length >= maxGuests) return;
-    peopleEl.appendChild(personRow(peopleEl.children.length, offeredAccesses));
-    addBtn.hidden = peopleEl.children.length >= maxGuests;
+    if (peopleEl.children.length >= maxGuests) {
+      refreshPeopleUi();
+      return;
+    }
+    const row = personRow(peopleEl.children.length, offeredAccesses);
+    peopleEl.appendChild(row);
     refreshQuotaUi();
+    refreshPeopleUi();
+    row.querySelector("[data-name]").focus();
   });
 
   formEl.addEventListener("submit", async (event) => {

@@ -165,3 +165,46 @@ label.comments { margin-top: 20px; }
 }
 .photo-preview.done:not(.has-photo) { display: none; }
 .photo-status { margin: 14px 0 0; }
+
+/* Guest list form: counter, remove button and limit notes */
+.people-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 26px;
+}
+.people-head .people-heading { margin: 0; }
+.people-count {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.remove-person {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--field);
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.remove-person:hover { border-color: var(--primary); color: var(--on); }
+.access-note,
+.limit-note {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--field);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--on);
+}
+.limit-note { margin-top: 14px; }

@@ -28,7 +28,7 @@ internal fun ResultShortcuts(data: GuestListData, state: GuestListState, extras:
     val scheme = MaterialTheme.colorScheme
     val duplicates = data.temporariesOn(state.day).count { extras.matchesVenue(it, state.venue) && data.isDuplicate(it, state.day) }
     val requests = extras.pending.size
-    val onOpenInvites = actions.onOpenInvites
+    val onOpenInvites = actions.onOpenRequests ?: actions.onOpenInvites
     val motion = adminMotionOn()
     if ((requests == 0 || onOpenInvites == null) && duplicates == 0 && !state.onlyDuplicates) return
     Row(modifier.adminScrollRow(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

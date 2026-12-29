@@ -71,6 +71,7 @@ import com.eventmanager.app.ui.components.admin.AdminPhoneHeader
 import com.eventmanager.app.ui.screens.billetterie.HomeSize
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.PointOfSale
+import com.eventmanager.app.ui.screens.guestlist.GuestRequestsDialog
 
 /**
  * Where the dashboard is shown. [Desktop] is the computer app; [Tablet] keeps the desktop layout
@@ -146,11 +147,12 @@ internal fun AdminDashboardScreen(
     val credits = remember(balances) { volunteerCredits(balances) }
 
     var reviewingAccounts by remember { mutableStateOf(false) }
+    var reviewingGuestLists by remember { mutableStateOf(false) }
     var addingShift by remember { mutableStateOf(false) }
 
     CompositionLocalProvider(LocalShiftsMotion provides motion) {
         key(languageTag) {
-            val reviews = rememberReviews(viewModel, adminTabs, onOpenTab) { reviewingAccounts = true }
+            val reviews = rememberReviews(viewModel, adminTabs, onOpenTab, onReviewGuestLists = { reviewingGuestLists = true }) { reviewingAccounts = true }
             DashboardFrame(
                 showStats = showStats,
                 showPos = spaces.pos,
@@ -201,6 +203,7 @@ internal fun AdminDashboardScreen(
             )
         }
         if (reviewingAccounts) SignupReviewListDialog(viewModel, compact = phone) { reviewingAccounts = false }
+        if (reviewingGuestLists) GuestRequestsDialog(viewModel) { reviewingGuestLists = false }
         if (addingShift && phone) {
             // On a phone, the same add window as the Shifts page there.
             val shiftsData = remember(jobs, volunteers, jobTypeConfigs, venues, offsetHours) { ShiftsData(jobs, volunteers, jobTypeConfigs, venues, offsetHours) }
@@ -247,6 +250,7 @@ private fun rememberReviews(
     viewModel: EventManagerViewModel,
     adminTabs: List<AdminTab>,
     onOpenTab: (AdminTab) -> Unit,
+    onReviewGuestLists: () -> Unit,
     onReviewAccounts: () -> Unit,
 ): List<ReviewItem> {
     val forms by viewModel.signupForms.collectAsState()
@@ -256,7 +260,7 @@ private fun rememberReviews(
     val certificatesOn = rememberCertificateReviewActive(viewModel)
     return listOf(
         ReviewItem(stringResource(Res.string.dashboard_review_accounts), reviewQueue(forms).size, onReviewAccounts),
-        ReviewItem(stringResource(Res.string.dashboard_review_guest_lists), guestForms.size) { onOpenTab(AdminTab.Guests) },
+        ReviewItem(stringResource(Res.string.dashboard_review_guest_lists), guestForms.size, onReviewGuestLists),
         ReviewItem(stringResource(Res.string.dashboard_review_certificates), if (certificatesOn) certificates.size else 0) { onOpenTab(AdminTab.Volunteers) },
         ReviewItem(stringResource(Res.string.dashboard_review_onboarding), if (AdminTab.Onboarding in adminTabs) onboarding else 0) { onOpenTab(AdminTab.Onboarding) },
     ).filter { it.count > 0 }

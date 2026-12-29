@@ -66,6 +66,8 @@ internal class GuestListActions(
     val temporaryAddMenu: List<AddMenuEntry> = emptyList(),
     /** From the Guest-List: opens the Invité·e·s page. */
     val onOpenInvites: (() -> Unit)? = null,
+    /** Opens the window that lists the guest list requests to answer. */
+    val onOpenRequests: (() -> Unit)? = null,
     /** From the Guest-List: opens the PDF creator. */
     val onOpenPdf: (() -> Unit)? = null,
 ) {

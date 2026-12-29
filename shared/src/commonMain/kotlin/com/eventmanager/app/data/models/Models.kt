@@ -216,6 +216,8 @@ data class ManualTemporaryGuestBatch(
     val barDiscountPercent: Int = 0,
     /** Several venues for the list (see [Guest.venueNames]); [venueName] is then blank. */
     val venueNames: String = "",
+    /** The +n each person of the list may bring in. None by default. */
+    val invitations: Int = 0,
 ) {
     val guestNames: List<String> get() = guests.map { it.name }
 }

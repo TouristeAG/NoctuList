@@ -73,6 +73,7 @@ internal fun GuestListHost(
     // Forms waiting for a review, shown in the "Demandes à valider" card.
     val pendingForms by (viewModel?.pendingGuestForms?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
     var reviewing by remember { mutableStateOf<GuestForm?>(null) }
+    var showRequests by remember { mutableStateOf(false) }
     val pending = pendingItems(pendingForms, viewModel, data, onOpen = { reviewing = it })
 
     val allOrgsMode = viewModel?.isFirebaseAllOrgsMode() == true
@@ -113,6 +114,7 @@ internal fun GuestListHost(
         onAddTemporary = onAddTemporary,
         temporaryAddMenu = temporaryAddMenu,
         onOpenInvites = onOpenInvites,
+        onOpenRequests = if (viewModel != null) ({ showRequests = true }) else null,
         onOpenPdf = onOpenPdf,
     )
 
@@ -125,6 +127,9 @@ internal fun GuestListHost(
     val form = reviewing
     if (form != null && viewModel != null) {
         GuestFormReviewDialog(form = form, viewModel = viewModel, onDismiss = { reviewing = null })
+    }
+    if (showRequests && viewModel != null) {
+        GuestRequestsDialog(viewModel = viewModel, onDismiss = { showRequests = false })
     }
 }
 

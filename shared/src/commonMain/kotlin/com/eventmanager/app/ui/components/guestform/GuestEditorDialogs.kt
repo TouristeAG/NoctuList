@@ -193,6 +193,8 @@ private data class ListValues(
     val email: String = "",
     val notes: String = "",
     val discount: Int = 0,
+    /** +n for each person of the list; a temporary guest comes alone by default. */
+    val invitations: Int = 0,
 )
 
 /** Active venue names, in the association's order. */
@@ -308,6 +310,7 @@ fun GuestAddDialog(
                                     venueNames = many,
                                     contactEmail = if (temporaryFeaturesEnabled) list.email.trim() else "",
                                     barDiscountPercent = if (barDiscountEnabled) list.discount else 0,
+                                    invitations = if (temporaryFeaturesEnabled) list.invitations else 0,
                                 )
                             )
                         }
@@ -444,6 +447,7 @@ fun GuestEditDialog(
             email = guest.temporaryContactEmail,
             notes = guest.notes,
             discount = guest.barDiscountPercent.coerceIn(0, 100),
+            invitations = guest.invitations.coerceAtLeast(0),
         )
     }
     val initialPerson = remember(guest) { PersonValues(0, guest.name, guest.temporaryAccessIdSet()) }
@@ -497,6 +501,7 @@ fun GuestEditDialog(
                                 temporaryContactEmail = if (temporaryFeaturesEnabled) list.email.trim() else guest.temporaryContactEmail,
                                 temporaryAccessIds = if (temporaryFeaturesEnabled) encodeTemporaryAccessIds(person.accessIds) else guest.temporaryAccessIds,
                                 barDiscountPercent = if (barDiscountEnabled && temporaryFeaturesEnabled) list.discount else guest.barDiscountPercent,
+                                invitations = if (temporaryFeaturesEnabled) list.invitations else guest.invitations,
                                 lastModified = now,
                             )
                             if (listVenuesShown && allowedChange) base.withListVenues(list.venues, choices) else base
@@ -711,9 +716,7 @@ private fun TemporaryAddBody(
                     kind = AdminButtonKind.Secondary,
                     icon = Icons.Default.Add,
                 )
-                if (barDiscountEnabled) {
-                    DiscountField(list.discount, { onListChange(list.copy(discount = it)) }, Modifier.fillMaxWidth().padding(top = 4.dp))
-                }
+                ListExtrasRow(list, onListChange, plusN = temporaryFeaturesEnabled, discount = barDiscountEnabled, Modifier.fillMaxWidth().padding(top = 4.dp))
                 LabeledField(
                     label = stringResource(Res.string.notes),
                     value = list.notes,
@@ -768,8 +771,8 @@ private fun TemporaryEditBody(
                         })
                     }
                 }
-                if (barDiscountEnabled && temporaryFeaturesEnabled) {
-                    DiscountField(list.discount, { onListChange(list.copy(discount = it)) }, Modifier.fillMaxWidth())
+                if (temporaryFeaturesEnabled) {
+                    ListExtrasRow(list, onListChange, plusN = true, discount = barDiscountEnabled, Modifier.fillMaxWidth())
                 }
                 LabeledField(
                     label = stringResource(Res.string.notes),
@@ -998,6 +1001,16 @@ private fun InvitationsField(value: Int, onChange: (Int) -> Unit, modifier: Modi
                 color = if (value > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** A temporary list's +n and rabais side by side, like a permanent guest's; either may be left out. */
+@Composable
+private fun ListExtrasRow(list: ListValues, onListChange: (ListValues) -> Unit, plusN: Boolean, discount: Boolean, modifier: Modifier = Modifier) {
+    if (!plusN && !discount) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (plusN) InvitationsField(list.invitations, { onListChange(list.copy(invitations = it)) }, Modifier.weight(1f))
+        if (discount) DiscountField(list.discount, { onListChange(list.copy(discount = it)) }, Modifier.weight(if (plusN) 1.4f else 1f))
     }
 }
 

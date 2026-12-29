@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=ns-4" />
   <script src="/theme.js?v=mist-1"></script>
   <link rel="stylesheet" href="/theme.css?v=clean-5" />
-  <link rel="stylesheet" href="/styles.css?v=clean-1" />
+  <link rel="stylesheet" href="/styles.css?v=guestform-2" />
 </head>
 <body>
   <canvas id="topo" aria-hidden="true"></canvas>
@@ -52,11 +52,15 @@
         <span data-i18n="phone">Emergency phone</span>
         <input id="phone" type="tel" autocomplete="tel" />
       </label>
-      <h2 class="people-heading" data-i18n="peopleHeading">People on the guest list</h2>
+      <div class="people-head">
+        <h2 class="people-heading" data-i18n="peopleHeading">People on the guest list</h2>
+        <span class="people-count" id="people-count"></span>
+      </div>
       <p class="quota-legend hidden" id="quota-legend"></p>
       <div id="people"></div>
       <button type="button" class="ghost" id="add-person" data-i18n="addPerson">Add a person</button>
-      <p class="disclaimer" id="disclaimer" hidden data-i18n="disclaimer">
+      <p class="limit-note hidden" id="max-note" role="status"></p>
+      <p class="disclaimer hidden" id="disclaimer" data-i18n="disclaimer">
         Accesses you tick are a request only. They are never guaranteed: confirmation comes on the night, depending on the show.
       </p>
       <label class="comments">
@@ -69,6 +73,6 @@
   </main>
   <script type="module" src="/topo.js?v=topo-perf-2"></script>
   <script type="module" src="/ns-select.js?v=1"></script>
-  <script type="module" src="/app.js?v=mist-1"></script>
+  <script type="module" src="/app.js?v=guestform-2"></script>
 </body>
 </html>

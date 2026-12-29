@@ -311,7 +311,7 @@ class FirebaseRemoteBackend(
             if (name.isEmpty()) continue
             val guest = Guest(
                 name = name,
-                invitations = 1,
+                invitations = batch.invitations.coerceIn(0, 99),
                 venueName = "BOTH",
                 notes = batch.comments,
                 isTemporaryGuest = true,
