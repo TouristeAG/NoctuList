@@ -4719,6 +4719,8 @@ Placez carte in lecteur et testez ad novus pro lire UID.</string>
     <string name="billetterie_entries_tonight_title">Introitus hodierni</string>
     <string name="billetterie_entry_friend_of">Amicus: %1$s</string>
     <string name="billetterie_of_list_entered">intus, ex %1$d exspectatis</string>
+    <string name="billetterie_people_in_one">intus</string>
+    <string name="billetterie_people_in">intus</string>
     <string name="stats_section_entries">Introitus</string>
     <string name="stats_entries_toc_nights">Noctes</string>
     <string name="stats_entries_toc_arrivals">Adventus</string>

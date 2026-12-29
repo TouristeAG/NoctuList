@@ -4740,6 +4740,8 @@ Place a card on the reader and test again to read a UID.</string>
     <string name="billetterie_entries_tonight_title">Today's entries</string>
     <string name="billetterie_entry_friend_of">Friend of %1$s</string>
     <string name="billetterie_of_list_entered">in, out of %1$d expected</string>
+    <string name="billetterie_people_in_one">in</string>
+    <string name="billetterie_people_in">in</string>
     <string name="stats_section_entries">Entries</string>
     <string name="stats_entries_toc_nights">Nights</string>
     <string name="stats_entries_toc_arrivals">Arrivals</string>

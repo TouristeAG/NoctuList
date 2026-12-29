@@ -4714,6 +4714,8 @@
     <string name="billetterie_entries_tonight_title">今天的入場</string>
     <string name="billetterie_entry_friend_of">%1$s 的朋友</string>
     <string name="billetterie_of_list_entered">已入場，共 %1$d 人預計</string>
+    <string name="billetterie_people_in_one">已入場</string>
+    <string name="billetterie_people_in">已入場</string>
     <string name="stats_section_entries">入場</string>
     <string name="stats_entries_toc_nights">夜晚</string>
     <string name="stats_entries_toc_arrivals">到場</string>
