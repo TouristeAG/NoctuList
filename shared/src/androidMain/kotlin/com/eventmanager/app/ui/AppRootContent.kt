@@ -950,19 +950,13 @@ androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.compon
                                         if (!dockSyncPillToCorner) SyncStatusPill(viewModel = viewModel)
                                     },
                                     historyDialog = { onPick, onDismiss ->
-                                        val historyJobs by viewModel.jobs.collectAsState()
-                                        val historyConfigs by viewModel.jobTypeConfigs.collectAsState()
-                                        com.eventmanager.app.ui.screens.TemporaryGuestsTimelineDialog(
+                                        com.eventmanager.app.ui.screens.billetterie.EntriesWindow(
+                                            viewModel = viewModel,
                                             guests = doorGuests,
                                             volunteers = doorVolunteers,
-                                            jobs = historyJobs,
-                                            jobTypeConfigs = historyConfigs,
                                             onGuestClick = onPick,
-                                            onVolunteerEntryClick = { volunteerId ->
-                                                doorGuests.firstOrNull { it.isVolunteerBenefit && it.volunteerId == volunteerId }?.let(onPick) ?: onDismiss()
-                                            },
+                                            onVolunteerClick = { v -> doorGuests.firstOrNull { it.isVolunteerBenefit && it.volunteerId == v.id }?.let(onPick) },
                                             onDismiss = onDismiss,
-                                            temporaryFeaturesEnabled = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel).enabled,
                                         )
                                     },
                                 )

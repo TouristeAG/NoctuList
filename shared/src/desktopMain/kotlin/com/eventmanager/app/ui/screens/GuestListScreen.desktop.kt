@@ -456,7 +456,22 @@ actual fun GuestListScreen(
     }
     }
 
-    if (showTemporaryGuestsTimeline) {
+    if (showTemporaryGuestsTimeline && viewModel != null) {
+        com.eventmanager.app.ui.screens.billetterie.EntriesWindow(
+            viewModel = viewModel,
+            guests = guests,
+            volunteers = volunteers,
+            onGuestClick = { guest ->
+                showTemporaryGuestsTimeline = false
+                showGuestDetail = guest
+            },
+            onVolunteerClick = { v ->
+                showTemporaryGuestsTimeline = false
+                if (readOnly) showVolunteerBenefits = v else showVolunteerProfile = v
+            },
+            onDismiss = { showTemporaryGuestsTimeline = false },
+        )
+    } else if (showTemporaryGuestsTimeline) {
         DesktopTemporaryGuestsTimelineDialog(
             guests = guests,
             zone = zone,
