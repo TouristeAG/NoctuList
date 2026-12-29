@@ -2,6 +2,8 @@ package com.eventmanager.app.ui
 
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -17,7 +19,12 @@ actual fun AppRoot(
     platformContext: PlatformContext,
     onThemeModeChanged: (String) -> Unit
 ) {
-    CompositionLocalProvider(LocalPlatformContext provides platformContext) {
+    // Desktop wraps the app in a Surface, which sets the text colour from the theme.
+    // Android has none, so text without an explicit colour stayed black on dark themes.
+    CompositionLocalProvider(
+        LocalPlatformContext provides platformContext,
+        LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+    ) {
         InterceptPlatformTextInput(
             interceptor = { request, nextHandler ->
                 nextHandler.startInputMethod(
