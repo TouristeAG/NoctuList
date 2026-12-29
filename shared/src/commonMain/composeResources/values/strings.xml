@@ -153,6 +153,7 @@
     <string name="install_update">Install update</string>
     <string name="download_error_title">Download failed</string>
     <string name="download_error_message">Could not download update: %1$s</string>
+    <string name="update_verification_failed">the file did not pass the security check and was deleted. Download NoctuList from %1$s (%2$s)</string>
     <string name="change_update_sources">Change update sources</string>
     <string name="update_sources_title">Update Sources</string>
     <string name="update_sources_warning">The GitHub URL must point to a valid version.json file for update checks to work. Only modify these settings if you know what you are doing.</string>

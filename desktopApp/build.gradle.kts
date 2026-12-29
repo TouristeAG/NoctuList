@@ -111,3 +111,24 @@ compose.desktop {
         }
     }
 }
+
+// Release signing (.github/PUBLISHING.md), on the owner's computer only: the private key never
+// goes to GitHub or the CI. Sign:  ./gradlew :desktopApp:signRelease -PsigningKey=<primary.key>
+// New key pairs:                   ./gradlew :desktopApp:signRelease -PgenerateKeys=<folder>
+tasks.register<JavaExec>("signRelease") {
+    group = "release"
+    description = "Signs the desktop files of the GitHub release named in version.json."
+    val main = kotlin.jvm().compilations.getByName("main")
+    classpath = files(main.output.allOutputs, main.runtimeDependencyFiles ?: files())
+    mainClass.set("com.eventmanager.app.release.ReleaseSignerKt")
+    workingDir = rootProject.projectDir
+    val signingKey = providers.gradleProperty("signingKey").orNull
+    val generateKeys = providers.gradleProperty("generateKeys").orNull
+    val releaseDir = providers.gradleProperty("releaseDir").orNull
+    args = when {
+        generateKeys != null -> listOf("--generate-keys", generateKeys)
+        signingKey != null -> listOf("--key", signingKey, "--manifest", rootProject.file("version.json").path) +
+            (releaseDir?.let { listOf("--release-dir", it) } ?: emptyList())
+        else -> emptyList()
+    }
+}

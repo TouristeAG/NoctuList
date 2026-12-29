@@ -337,6 +337,7 @@
     <string name="install_update">Installer la mise à jour</string>
     <string name="download_error_title">Échec du téléchargement</string>
     <string name="download_error_message">Impossible de télécharger la mise à jour : %1$s</string>
+    <string name="update_verification_failed">le fichier n’a pas passé le contrôle de sécurité et a été supprimé. Téléchargez NoctuList depuis %1$s (%2$s)</string>
     <string name="change_update_sources">Modifier les sources de mise à jour</string>
     <string name="update_sources_title">Sources de mise à jour</string>
     <string name="update_sources_warning">L'URL GitHub doit pointer vers un fichier version.json valide pour que les vérifications de mise à jour fonctionnent. Ne modifiez ces paramètres que si vous savez ce que vous faites.</string>

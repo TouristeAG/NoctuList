@@ -152,6 +152,7 @@
     <string name="install_update">安装更新</string>
     <string name="download_error_title">下载失败</string>
     <string name="download_error_message">无法下载更新：%1$s</string>
+    <string name="update_verification_failed">文件未通过安全检查，已被删除。请从 %1$s 下载 NoctuList（%2$s）</string>
     <string name="change_update_sources">更改更新来源</string>
     <string name="update_sources_title">更新来源</string>
     <string name="update_sources_warning">GitHub URL 必须指向有效的 version.json 文件，更新检查才能正常工作。除非您知道自己在做什么，否则请勿修改这些设置。</string>

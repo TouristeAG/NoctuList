@@ -26,6 +26,13 @@ data class UpdateManifest(
      * never carry that key again.
      */
     val changelogVersions: List<ChangelogEntry>? = null,
+    /**
+     * Desktop release signature, written by ReleaseSigner and checked before any install
+     * (UpdateSignatureVerifier): base64 of `{"versionCode":N,"files":{"<name>":"<sha256>"}}`.
+     */
+    val signedPayload: String? = null,
+    /** Base64 Ed25519 signature of the [signedPayload] bytes. */
+    val signature: String? = null,
 ) {
     /**
      * Versions released after [installedVersionCode], up to the offered one, newest first.

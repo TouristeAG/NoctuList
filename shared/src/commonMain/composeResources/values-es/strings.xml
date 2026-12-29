@@ -152,6 +152,7 @@
     <string name="install_update">Instalar actualización</string>
     <string name="download_error_title">Error de descarga</string>
     <string name="download_error_message">No se pudo descargar la actualización: %1$s</string>
+    <string name="update_verification_failed">el archivo no superó el control de seguridad y se ha eliminado. Descargue NoctuList desde %1$s (%2$s)</string>
     <string name="change_update_sources">Cambiar fuentes de actualización</string>
     <string name="update_sources_title">Fuentes de Actualización</string>
     <string name="update_sources_warning">La URL de GitHub debe apuntar a un archivo version.json válido para que las comprobaciones de actualización funcionen. Solo modifica estos ajustes si sabes lo que estás haciendo.</string>

@@ -153,6 +153,7 @@
     <string name="install_update">अद्यतन स्थापित करें</string>
     <string name="download_error_title">डाउनलोड विफल रहा</string>
     <string name="download_error_message">अद्यतन डाउनलोड नहीं किया जा सका: %1$s</string>
+    <string name="update_verification_failed">फ़ाइल सुरक्षा जाँच में पास नहीं हुई और हटा दी गई। NoctuList को %1$s से डाउनलोड करें (%2$s)</string>
     <string name="change_update_sources">अद्यतन स्रोत बदलें</string>
     <string name="update_sources_title">अद्यतन स्रोत</string>
     <string name="update_sources_warning">अपडेट जांच के काम करने के लिए GitHub URL को एक वैध संस्करण.json फ़ाइल की ओर इंगित करना चाहिए। इन सेटिंग्स को केवल तभी संशोधित करें यदि आप जानते हैं कि आप क्या कर रहे हैं।</string>

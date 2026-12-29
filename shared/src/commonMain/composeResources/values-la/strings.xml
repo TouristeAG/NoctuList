@@ -153,6 +153,7 @@
     <string name="install_update">Installer renovatio</string>
     <string name="download_error_title">Download defecit</string>
     <string name="download_error_message">Non update download: %1$s</string>
+    <string name="update_verification_failed">fasciculus probationem securitatis non superavit et deletus est. Deprome NoctuList ex %1$s (%2$s)</string>
     <string name="change_update_sources">Modifier fontes renovatio</string>
     <string name="update_sources_title">Sources renovatio</string>
     <string name="update_sources_warning">Domicilium GitHub ad validam versionem indicandum est.json fasciculum renovationis ad operandum. Tantum muta hos occasus si quid agas scis.</string>

@@ -11,7 +11,9 @@ git push origin main
 git tag X.Y.Z
 git push origin X.Y.Z
 
-# 3. That's it. GitHub Actions does the rest ↓
+# 3. Once the release is published: sign the desktop files (step 5b), commit, push
+./gradlew :desktopApp:signRelease -PsigningKey=$HOME/.noctulist-release/primary.key
+git add version.json && git commit -m "chore: sign X.Y.Z desktop files" && git push origin main
 ```
 
 Pushing the tag automatically triggers **`.github/workflows/release.yml`**, which:
@@ -96,6 +98,27 @@ Windows installers and the AppImage). Do not upload them by hand.
 > may be Gatekeeper-blocked). Ship a native `arm64` DMG for a first-class experience
 > on M-series Macs.
 
+### 5b. Sign the desktop files (about two minutes, on your computer)
+
+The desktop app installs an update only when `version.json` carries a valid signature of the
+release files: `signedPayload` (the SHA-256 of every `NoctuList-*` file, with the version code)
+and `signature` (Ed25519). Without it, or if a file on GitHub was changed, computers refuse the
+automatic install, delete the file and point to the GitHub page instead. Android is not
+affected (the APK signature already protects it).
+
+```bash
+./gradlew :desktopApp:signRelease -PsigningKey=$HOME/.noctulist-release/primary.key
+```
+
+It downloads the release named by `latestVersionName` with `gh`, signs, checks the result with
+the app's built-in keys, then writes the two fields into `version.json`. Commit and push it, then
+do step 6. Signing again (after a new upload) just replaces the two fields.
+
+Keys: `primary.key` signs. `backup.key` is a second pair whose public key is also built into the
+app, for the day the primary one is lost; keep it somewhere else (a password manager), never on
+GitHub or the CI. To make new pairs: `-PgenerateKeys=<folder>`, then put both public keys in
+`UpdateSignatureVerifier` and ship that version before signing with them.
+
 ### 6. Update the in-app update manifest
 
 Apps poll the update manifest from:
@@ -104,8 +127,8 @@ Apps poll the update manifest from:
 https://raw.githubusercontent.com/TouristeAG/AdminList/main/version.json
 ```
 
-After the release is published, copy `version.json` from this repo to the
-**AdminList** repo (or your canonical manifest branch) so existing installs
+After the release is published and signed (step 5b), copy `version.json` from this repo
+to the **AdminList** repo (or your canonical manifest branch) so existing installs
 see the new update prompt.
 
 ---
