@@ -4,7 +4,7 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
-## 4.0.0 — DRAFT (not released)
+## 4.0.0 — 2026-12-29
 
 Optional update: minSupportedVersionCode stays 56, devices move to 4.0 over time. Until then an older device records no entries and lets a guest limited to some venues in everywhere. Firestore rules go to version 29 (28: benefits text, 29: entries ledger). Site and rules must be published again on every project. Room schema 60 to 61.
 
@@ -12,9 +12,13 @@ Optional update: minSupportedVersionCode stays 56, devices move to 4.0 over time
 
 - **App-wide redesign.** Nunito type scale, one page header, one admin kit (surfaces, controls, motion) on every admin page, new home on desktop, tablet and phone.
 - **Billetterie.** New homes, name search, door Guest List, animated verdicts, clock card, venue filter, tonight's lists and accesses. One people counter shared with the dashboard.
-- **Entry ledger.** Every entry (scan, NFC card, Guest List card, all profile types) is appended to `orgs/{org}/entries`; a second pass the same night shows the first time and is recorded too; "+1" entries; entry charts in Statistics. Old fields kept for older versions. (Only if feature/entries-billetterie is merged.)
+- **Entry ledger.** Every entry (scan, NFC card, Guest List card, all profile types) is appended to `orgs/{org}/entries`; a second pass the same night shows the first time and is recorded too; "+1" entries; entry charts in Statistics. Old fields kept for older versions.
+- **Entries window.** Replaces Soirée / Futurs / Historique at the door and in the admin Guest List: tonight from the entries record, the next 7 days (temporary lists, single guests, volunteers who gain access), the last 7 nights.
 - **Dashboard.** New admin dashboard on desktop and Android.
 - **Guest-List / Guests split.** Result page with live venue counters and guests per night; Guests page for permanent guests, temporary lists and requests.
+- **Guest list requests.** The dashboard review item and the Guest-List requests pill open the request directly (a list first when there are several); the Guests page opens on Temporary when requests wait.
+- **Public guest list form.** Unasked email/phone fields are really hidden (`label {display:block}` overrode `hidden`), people counter, remove button, add button hidden at the max with a note, inline note when an access is full. Cache tags guestform-2.
+- **Temporary guests +n.** New temporaries get invitations 0 (was hard-coded 1 in the Firebase backend and the Sheets refresh); +n field next to rabais, Firebase only. Existing temporaries keep their value.
 - **Several venues per guest.** New guest windows; `Guest.venueNames` (Room 61, Firestore field `venueNames`, Firebase only). One venue still goes in the single field, so older versions fall back to "all venues".
 - **Volunteers, Shifts, Benefits pages.** Tabbed profiles with balance history, Shifts by day and by volunteer, the bar discount is called "rabais" everywhere.
 - **Benefits text in NoctuSpace.** Rich text written in the app (system WebKit window on macOS, WebView on Android), published to `orgs/{org}/portalInfo/benefits`, readable only by volunteers with a portal page (rules v28). Site cache portal-v29.
@@ -24,6 +28,7 @@ Optional update: minSupportedVersionCode stays 56, devices move to 4.0 over time
 - **Animations setting** for the whole app; admin pages preloaded during the startup screen.
 - **Themes.** Green third colour replaced in five themes; new dark topographic palette.
 - **PDF.** Guest list PDF and POS report in the admin style.
+- **Android drop-downs.** A tap on an open drop-down field closes it instead of reopening it (`AdminDropdownTapArea` guard).
 
 ### First start of 4.x
 

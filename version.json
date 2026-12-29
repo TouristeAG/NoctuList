@@ -1,17 +1,52 @@
 {
-  "latestVersionCode": 58,
-  "latestVersionName": "3.6.0",
+  "latestVersionCode": 59,
+  "latestVersionName": "4.0.0",
   "minSupportedVersionCode": "56",
-  "changelogShort": "Nouvel espace Intégration pour suivre l'arrivée des nouvelles personnes, réglages rangés par groupes, nouveau style pour NoctuSpace.",
-  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/app-release-3.6.0.apk",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0-arm64.dmg",
-  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0-x86_64.dmg",
-  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0.msi",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0.exe",
-  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0.deb",
-  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/3.6.0/NoctuList-3.6.0.AppImage",
+  "changelogShort": "Nouvelle apparence dans toute l'app, entrées enregistrées à la porte, Guest-List séparée de la page Guests, plusieurs lieux par Guest.",
+  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/app-release-4.0.0.apk",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0-arm64.dmg",
+  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0-x86_64.dmg",
+  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0.msi",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0.exe",
+  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0.deb",
+  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0.AppImage",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
   "changelogVersions": [
+    {
+      "versionCode": 59,
+      "versionName": "4.0.0",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "Nouvelle apparence",
+          "text": "Toute l'app passe à un même style : police Nunito, mêmes en-têtes, fenêtres et boutons sur toutes les pages admin, nouvel accueil. Un réglage active ou coupe les animations."
+        },
+        {
+          "title": "Billetterie et entrées",
+          "text": "La Billetterie est revue, avec recherche par nom et Guest List de la porte. Chaque entrée est enregistrée avec l'heure. Un deuxième passage le même soir affiche l'heure du premier."
+        },
+        {
+          "title": "Fenêtre Entrées",
+          "text": "À la porte et dans la Guest-List, la fenêtre Entrées montre qui est entré ce soir et à quelle heure, les listes des 7 prochains jours et les 7 derniers soirs."
+        },
+        {
+          "title": "Guest-List et Guests",
+          "text": "La Guest-List est séparée en deux pages. Une demande envoyée par le formulaire s'ouvre directement depuis le tableau de bord. Un Guest peut avoir accès à plusieurs lieux."
+        },
+        {
+          "title": "Guests temporaires",
+          "text": "Les Guests temporaires n'ont plus de +1 par défaut. Un +n se règle à côté du rabais."
+        },
+        {
+          "title": "Formulaire Guest List",
+          "text": "Le formulaire ne montre plus le mail ou le téléphone quand ils ne sont pas demandés, et explique quand le maximum de personnes ou d'accès est atteint."
+        },
+        {
+          "title": "Pages refaites",
+          "text": "Tableau de bord, Bénévoles, Shifts, Avantages, Annonces, POS, Vestiaire, PhotoBooth, Réglages et PDF ont une nouvelle mise en page."
+        }
+      ]
+    },
     {
       "versionCode": 58,
       "versionName": "3.6.0",
