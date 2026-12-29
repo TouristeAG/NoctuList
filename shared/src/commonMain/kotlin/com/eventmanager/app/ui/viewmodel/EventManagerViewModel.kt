@@ -149,6 +149,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.withLock
 import com.eventmanager.app.platform.PlatformContext
 import com.eventmanager.app.platform.isDesktop
@@ -172,6 +173,7 @@ class EventManagerViewModel(
         const val VM_LOG_TAG = "EventManagerVM"
         const val PHOTO_REQUEST_BACKGROUND_POLL_MS = 20_000L
         const val VOLUNTEER_PORTAL_CHECK_MS = 30_000L
+        const val FIREBASE_SYNC_STATUS_MIN_INTERVAL_MS = 250L
         private const val ONBOARDING_PURGE_RETRY_MS = 30_000L
 
         /** Quiet time after a change of the cards, the links or the volunteers before the cards are repaired. */
@@ -409,6 +411,14 @@ class EventManagerViewModel(
     private val profilePhotoStorage: ProfilePhotoStorageGateway =
         GitLiveProfilePhotoStorageGateway(platformContext, settingsManagerCached)
 
+    /**
+     * Firebase fires a sync status change for every listener event and queued write, dozens in a
+     * row when a page opens. Requests are merged here and handled at most every
+     * [FIREBASE_SYNC_STATUS_MIN_INTERVAL_MS] (see the collector in `init`).
+     */
+    private val firebaseSyncStatusRequests = Channel<Unit>(Channel.CONFLATED)
+    private val firebaseSyncStatusMutex = Mutex()
+
     /** Routes Sheets vs Firebase intents. Null when no platform context. */
     private val syncCoordinator: SyncCoordinator? = if (
         platformContext != null && twoWaySyncService != null && syncManager != null
@@ -436,7 +446,7 @@ class EventManagerViewModel(
                 scheduleCoalescedRemoteRepositoryRefresh()
             },
             onFirebaseSyncStatusChanged = {
-                viewModelScope.launch { refreshFirebaseSyncStatus() }
+                firebaseSyncStatusRequests.trySend(Unit)
             },
         )
     } else null
@@ -2862,7 +2872,13 @@ class EventManagerViewModel(
         loadData()
         startBackgroundSync()
         loadLastSyncTime()
-        viewModelScope.launch { refreshFirebaseSyncStatus() }
+        viewModelScope.launch {
+            firebaseSyncStatusRequests.trySend(Unit)
+            for (request in firebaseSyncStatusRequests) {
+                refreshFirebaseSyncStatus()
+                delay(FIREBASE_SYNC_STATUS_MIN_INTERVAL_MS)
+            }
+        }
         // Clean up any existing duplicates in the database
         cleanupDuplicates()
         // A space turned on or off on another device: the Sheets background sync writes it
@@ -3027,10 +3043,22 @@ class EventManagerViewModel(
         }
     }
 
+    /**
+     * Built off the UI thread: the snapshot reads a dozen settings and decodes the configured
+     * organisations, which froze the window on Windows when repeated for each sync event.
+     * The mutex keeps an older snapshot from overwriting a newer one.
+     */
     private suspend fun refreshFirebaseSyncStatus() {
-        if (settingsManagerCached?.getBackendType() != BackendType.FIREBASE) return
-        _firebaseSyncStatus.value = syncCoordinator?.snapshotFirebaseSyncStatus()
-            ?: FirebaseSyncStatus.offline()
+        firebaseSyncStatusMutex.withLock {
+            val status = withContext(Dispatchers.IO) {
+                if (settingsManagerCached?.getBackendType() != BackendType.FIREBASE) {
+                    null
+                } else {
+                    syncCoordinator?.snapshotFirebaseSyncStatus() ?: FirebaseSyncStatus.offline()
+                }
+            } ?: return
+            _firebaseSyncStatus.value = status
+        }
     }
 
     /**
