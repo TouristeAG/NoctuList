@@ -1377,15 +1377,13 @@ androidx.compose.runtime.CompositionLocalProvider(com.eventmanager.app.ui.compon
                                 KeepScreenAwakeToggle(KeepAwakeSpace.Billeterie)
                             },
                             historyDialog = { onPick, onDismiss ->
-                                val historyContext = com.eventmanager.app.platform.LocalPlatformContext.current
-                                val historyOffset = remember(historyContext) { com.eventmanager.app.data.sync.settingsManagerFor(historyContext).getDateChangeOffsetHours() }
-                                com.eventmanager.app.ui.screens.DesktopTemporaryGuestsTimelineDialog(
+                                com.eventmanager.app.ui.screens.billetterie.EntriesWindow(
+                                    viewModel = viewModel,
                                     guests = doorGuests,
-                                    zone = com.eventmanager.app.ui.utils.GuestListDefaultZoneId,
-                                    offsetHours = historyOffset,
+                                    volunteers = doorVolunteers,
                                     onGuestClick = onPick,
+                                    onVolunteerClick = { v -> doorGuests.firstOrNull { it.isVolunteerBenefit && it.volunteerId == v.id }?.let(onPick) },
                                     onDismiss = onDismiss,
-                                    temporaryFeaturesEnabled = com.eventmanager.app.ui.components.rememberTemporaryGuestFeatures(viewModel).enabled,
                                 )
                             },
                         )
