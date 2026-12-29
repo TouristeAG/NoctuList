@@ -4,6 +4,28 @@ All notable changes to NoctuList are documented here. Version numbers follow [Se
 
 ---
 
+## 4.0.1 — 2026-12-29
+
+Optional security update: minSupportedVersionCode stays 56. Firestore rules go to version 30 and the Functions get a project-wide mail cap; both are already published on both projects. Older versions keep working except for creating an organization.
+
+### Security
+
+- **Admin profiles.** Non-admin devices can no longer create guests or volunteers with any value the app reads as admin, change the flag, or hide it in the legacy `json` envelope (the top-level flag is required when an envelope is sent). The catch-all rule no longer covers guests and volunteers.
+- **Organization creation.** The first admin must name an org where they are admin (`sourceOrgId`) or have a verified address in `projectConfig/owners.emails` (new setup step "Project owners", helper `set-project-owners`). An admin device that keeps its invitation code creates the org after the join is refused.
+- **Google sign-in only** for team sessions in Firestore and Storage rules.
+- **Invitation code rotation.** Removing a member always rotates the invitation code; codes and AES-GCM nonces use `SecureRandom`; the Team page shows when the code last changed.
+- **Mail cap.** `MAIL_PER_HOUR` (100) and `MAIL_PER_DAY` (400) params, counter in `projectConfig/mailQuota`, reason `RATE` shown in the app and the portal. The setup writes both params.
+- **Signed desktop updates.** `version.json` carries an Ed25519 signature over the release file hashes; desktops verify it with two built-in keys before installing, and delete a refused file. New `:desktopApp:signRelease` task (see `.github/PUBLISHING.md`).
+
+### Fixes
+
+- Android: theme text colour at the app root (black text on dark cards).
+- French: the POS space is called Caisse.
+- Door guest list: the row entrance plays only when the list opens or a filter changes.
+- Dead code, unused libraries and unused strings removed.
+
+---
+
 ## 4.0.0 — 2026-12-29
 
 Optional update: minSupportedVersionCode stays 56, devices move to 4.0 over time. Until then an older device records no entries and lets a guest limited to some venues in everywhere. Firestore rules go to version 29 (28: benefits text, 29: entries ledger). Site and rules must be published again on every project. Room schema 60 to 61.

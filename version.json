@@ -1,17 +1,48 @@
 {
-  "latestVersionCode": 59,
-  "latestVersionName": "4.0.0",
+  "latestVersionCode": 60,
+  "latestVersionName": "4.0.1",
   "minSupportedVersionCode": "56",
-  "changelogShort": "Nouvelle apparence dans toute l'app, entrées enregistrées à la porte, Guest-List séparée de la page Guests, plusieurs lieux par Guest.",
-  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/app-release-4.0.0.apk",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0-arm64.dmg",
-  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0-x86_64.dmg",
-  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0.msi",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0.exe",
-  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0.deb",
-  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.0/NoctuList-4.0.0.AppImage",
+  "changelogShort": "Sécurité renforcée : profils admin protégés, création d'organisation limitée, mises à jour vérifiées sur ordinateur.",
+  "downloadUrl": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/app-release-4.0.1.apk",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1-arm64.dmg",
+  "desktopDownloadUrlDmgX86": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1-x86_64.dmg",
+  "desktopDownloadUrlMsi": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1.msi",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1.exe",
+  "desktopDownloadUrlDeb": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1.deb",
+  "desktopDownloadUrlAppImage": "https://github.com/TouristeAG/NoctuList/releases/download/4.0.1/NoctuList-4.0.1.AppImage",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.eventmanager.app",
   "changelogVersions": [
+    {
+      "versionCode": 60,
+      "versionName": "4.0.1",
+      "mandatory": false,
+      "items": [
+        {
+          "title": "Profils admin protégés",
+          "text": "Seul un appareil admin peut créer un profil admin ou changer ses droits."
+        },
+        {
+          "title": "Nouvelles organisations",
+          "text": "Seul l'admin d'une autre organisation du projet ou un propriétaire du projet peut créer une organisation. Une nouvelle étape « Propriétaires du projet » le règle dans la configuration Firebase."
+        },
+        {
+          "title": "Code d'invitation",
+          "text": "Retirer un membre de l'équipe change le code d'invitation. La date du dernier changement s'affiche sous le QR code."
+        },
+        {
+          "title": "Limite d'e-mails",
+          "text": "Le site envoie au plus 100 e-mails par heure et 400 par jour pour tout le projet."
+        },
+        {
+          "title": "Mises à jour sur ordinateur",
+          "text": "Une mise à jour ne s'installe que si sa signature et son contenu sont vérifiés. Sinon le fichier est supprimé."
+        },
+        {
+          "title": "Corrections",
+          "text": "Textes lisibles sur les cartes sombres d'Android, le POS s'appelle Caisse en français, animation de la Guest List de la porte plus calme."
+        }
+      ]
+    },
     {
       "versionCode": 59,
       "versionName": "4.0.0",
